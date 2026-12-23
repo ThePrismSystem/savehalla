@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import java.io.File
 import java.nio.file.Files
@@ -47,6 +48,20 @@ class RommClientTest {
             answer(200, """{"SYSTEM":{"VERSION":"5.5.2","GIT_BRANCH":null,"SHOW_SETUP_WIZARD":false},"OIDC":{}}""")
             assertEquals(Heartbeat("5.5.2"), client.heartbeat())
             assertEquals("/api/heartbeat", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun answerCutOffMidwayIsUnreachable() =
+        runBlocking {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body("""{"SYSTEM":{"VERSION":"5.5.2"}}""")
+                    .onResponseBody(SocketEffect.CloseSocket())
+                    .build(),
+            )
+            assertFailsWith<RommException.Unreachable> { client.heartbeat() }
+            Unit
         }
 
     @Test

@@ -66,6 +66,35 @@ class HelperRequestHandlerTest {
     }
 
     @Test
+    fun walkOfAMissingFolderIsNotFound() {
+        val (response, _) = handler.handle(Walk(10, "/data/data/pkg/files/none", 12))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun walkSkipsAFolderItCannotOpen() {
+        val shut = File(files, "shut").also { it.mkdirs() }
+        File(shut, "hidden.bin").writeText("x")
+        check(shut.setReadable(false) && shut.setExecutable(false)) { "These tests don't run as root" }
+        try {
+            val paths = entries(Walk(12, "/data/data/pkg/files", 12)).map { it.path }
+            assertTrue("digits.txt" in paths, paths.toString())
+            assertTrue("shut/hidden.bin" !in paths, paths.toString())
+        } finally {
+            shut.setReadable(true)
+            shut.setExecutable(true)
+        }
+    }
+
+    @Test
+    fun fileThatCannotBeReadIsAnIoFailure() {
+        val locked = File(files, "locked.bin").also { it.writeText("x") }
+        check(locked.setReadable(false) && !locked.canRead()) { "These tests don't run as root" }
+        val (response, _) = handler.handle(Read(11, "/data/data/pkg/files/locked.bin", 0, 10))
+        assertEquals(FailureCode.IO, assertIs<Failure>(response).code)
+    }
+
+    @Test
     fun walkListsRelativePaths() {
         val paths = entries(Walk(2, "/data/data/pkg/files", 12)).map { it.path }.toSet()
         assertTrue("GC/USA/Card A/01-GZLE-x.gci" in paths, paths.toString())

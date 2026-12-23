@@ -48,7 +48,7 @@ class EventFollower(
     private fun followLog() {
         repeat(LOG_ATTEMPTS) { attempt ->
             try {
-                val process = ProcessBuilder("logcat", "-b", "events", "-T", "1", "-v", "brief").start()
+                val process = ProcessBuilder(LOGCAT, "-b", "events", "-T", "1", "-v", "brief").start()
                 process.inputStream.bufferedReader().forEachLine { line ->
                     val event = synchronized(parser) { parser.parse(line, watched, clock()) }
                     if (event != null) deliver(event)
@@ -93,6 +93,8 @@ class EventFollower(
     private fun clock() = System.currentTimeMillis()
 
     private companion object {
+        /** By full path: the helper runs as root and shouldn't depend on its PATH. */
+        const val LOGCAT = "/system/bin/logcat"
         const val TAG = "SaveHallaHelper"
         const val LOG_ATTEMPTS = 3
         const val RETRY_MS = 2_000L

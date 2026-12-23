@@ -147,6 +147,14 @@ class HelperSessionTest {
     }
 
     @Test
+    fun callFailsWhenTheHelperStopsReading() =
+        runBlocking {
+            helperIn.close()
+            assertFailsWith<HelperGone> { session.call { Stat(it, "/a") } }
+            Unit
+        }
+
+    @Test
     fun callAfterCloseFails() =
         runBlocking {
             session.close()

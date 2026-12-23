@@ -11,7 +11,8 @@ object AppWaker {
     fun wake(pkg: String) {
         val command =
             listOf(
-                "am",
+                // By full path: the helper runs as root and shouldn't depend on its PATH.
+                "/system/bin/am",
                 "broadcast",
                 "--user",
                 "0",
