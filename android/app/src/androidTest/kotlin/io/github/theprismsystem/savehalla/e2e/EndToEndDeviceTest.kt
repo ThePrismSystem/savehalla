@@ -244,7 +244,13 @@ class EndToEndDeviceTest {
                 ).walkTopDown().filter { it.name == SAVE.substringAfterLast('/') }.toList()
             assertEquals(listOf(before.toList()), kept.map { it.readBytes().toList() })
 
-            // The stand-in wrote over RomM's save as it ran; closing it sends that to the shared slot.
+            // The stand-in writes over RomM's save as it runs; closing it sends that to the shared slot.
+            await("the stand-in's own save") {
+                read(
+                    SAVE,
+                )?.let { !it.copyOfRange(GCI_ENTRY, it.size).contentEquals(newer.copyOfRange(GCI_ENTRY, newer.size)) }
+                    ?: false
+            }
             shell("am force-stop $STAND_IN_PACKAGE")
             await("the stand-in's change in RomM", UPLOAD_TIMEOUT_MS) {
                 autosaves(romm, romId).any {

@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentifier
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -44,6 +45,7 @@ import java.security.MessageDigest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
 class EmulatorSyncTest {
@@ -200,6 +202,7 @@ class EmulatorSyncTest {
             }
         }
 
+    private var helperGone = false
     private val access =
         object : SaveRootAccess {
             override suspend fun exists(path: String) = File(path).exists()
@@ -210,6 +213,7 @@ class EmulatorSyncTest {
                 root: String,
                 maxDepth: Int,
             ): List<FileEntry>? {
+                if (helperGone) throw HelperGone()
                 val start = File(root)
                 if (!start.isDirectory) return null
                 return start
@@ -366,6 +370,14 @@ class EmulatorSyncTest {
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList(), pulled = 1), sync(twoWay = twoWay()))
         assertEquals("restored", File(root, gci).readText())
         assertEquals(root.path, restored.single().collect.saveRoot)
+    }
+
+    @Test
+    fun helperThatStopsMidRunAsksForRetry() {
+        write(gci)
+        helperGone = true
+        assertIs<BackupOutcome.Retry>(assertIs<SyncResult.Ran>(sync()).outcome)
+        assertEquals(emptyList(), saves)
     }
 
     @Test

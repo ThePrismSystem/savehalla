@@ -118,6 +118,22 @@ class HelperDeviceTest {
         }
 
     @Test
+    fun linkAtThePartsNameIsReplacedNotFollowed() =
+        runBlocking {
+            val folder = File(context.filesDir, "linked").also { it.deleteRecursively() }
+            val elsewhere = File(context.filesDir, "elsewhere.bin").also { it.writeBytes(byteArrayOf(1)) }
+            val target = File(folder.also { it.mkdirs() }, "save.bin")
+            Os.symlink(elsewhere.path, target.path + ".savehalla-part")
+            assertIs<Ok>(session.call(byteArrayOf(4, 5, 6)) { WriteFile(it, target.path, 0, true) }.first)
+            assertContentEquals(byteArrayOf(1), elsewhere.readBytes())
+            assertContentEquals(byteArrayOf(4, 5, 6), target.readBytes())
+            assertEquals(Os.stat(folder.path).st_uid, Os.lstat(target.path).st_uid)
+            folder.deleteRecursively()
+            elsewhere.delete()
+            Unit
+        }
+
+    @Test
     fun refusesPathOfUnwatchedPackage() =
         runBlocking {
             val (response, _) = session.call { Read(it, "/data/data/com.android.providers.settings/databases/x", 0, 1) }
@@ -143,6 +159,35 @@ class HelperDeviceTest {
                 shell("am force-stop $SETTINGS")
                 assertEquals(pid, died.await().pid)
             }
+        }
+
+    @Test
+    fun clientThatStartsWatchingLateLearnsWhatIsRunning() =
+        runBlocking {
+            shell("am force-stop $SETTINGS")
+            withTimeout(TIMEOUT_MS) {
+                val started =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                    }
+                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
+                shell("am start -a android.settings.SETTINGS")
+                val pid = started.await().pid
+                val late = requireNotNull(HelperClient(context).connect(scope))
+                try {
+                    late.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
+                    val replayed =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            late.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED && it.pid == pid }
+                        }
+                    assertIs<Ok>(late.call { Watch(it, listOf(SETTINGS)) }.first)
+                    replayed.await()
+                } finally {
+                    late.close()
+                    shell("am force-stop $SETTINGS")
+                }
+            }
+            Unit
         }
 
     private fun shell(command: String) {

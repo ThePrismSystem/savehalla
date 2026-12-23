@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
@@ -197,16 +198,20 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
         runner: Runners,
-    ): SyncResult {
-        val root = saveRoot(definition, pkg, access)
-        return if (root ==
-            null
-        ) {
-            SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
-        } else {
-            backUp(definition, pkg, root, access, runner)
+    ): SyncResult =
+        try {
+            val root = saveRoot(definition, pkg, access)
+            if (root ==
+                null
+            ) {
+                SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
+            } else {
+                backUp(definition, pkg, root, access, runner)
+            }
+        } catch (_: HelperGone) {
+            // Whatever was left goes in the next run, once the helper is back.
+            SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
         }
-    }
 
     /** The folder the emulator's own settings name, else the first of the definition's that exists. */
     private suspend fun saveRoot(

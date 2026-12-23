@@ -71,7 +71,9 @@ class SyncEmulatorWorker(
             return Result.success()
         }
         return try {
-            report(pkg, sync(pkg, client, launched.session))
+            val ran = sync(pkg, client, launched.session)
+            // A helper that went away mid-run can leave games unread; run again once it's back.
+            if (launched.session.isGone) Result.retry() else report(pkg, ran)
         } finally {
             launched.session.close()
         }

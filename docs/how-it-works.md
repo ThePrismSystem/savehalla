@@ -41,9 +41,9 @@ SaveHalla asks RomM, for at most 2 seconds, whether it has a newer save for any 
 emulator's games. If it doesn't, or doesn't answer in time, the emulator goes on.
 
 When RomM has a newer save, a popup over the emulator says so. Press A for Use RomM's
-or B for Keep this one. The emulator goes on once you answer, or after 60 seconds at
-most. Without an answer it starts with the device's save, and the choice waits on the
-Status screen. The popup needs permission to draw over other apps, which the helper
+or B for Keep this one. The emulator goes on once you answer, or after 45 seconds
+without one. Then it starts with the device's save, and the choice waits on the Status
+screen. The popup needs permission to draw over other apps, which the helper
 turns on the first time it's needed.
 
 Only saves are checked at launch. Newer save states come after you close the game.
@@ -79,8 +79,12 @@ named after the app's package.
   and delete files, pause an emulator as it starts and let it go on, and let SaveHalla
   draw over other apps.
 - It writes a file whole: the new bytes go to a file beside it, which replaces the old
-  one once it's complete, so an interrupted write leaves the old file. The new file
-  gets the owner of the file it replaces, or of its folder.
+  one once it's complete, so an interrupted write leaves the old file, and the file
+  beside it is deleted when SaveHalla disconnects. The new file gets the owner of the
+  file it replaces, or of its folder.
+- The emulator owns the folders it writes to, so the helper never follows a symlink
+  there: it makes the new file itself, sets its owner through the open file, and
+  refuses a path that passes through a symlink below the emulator's folder.
 - It reads and writes only inside the folders of the emulator packages the app names when it
   connects: each one's private folder and its `Android/data` folder on every storage
   volume. It resolves symlinks and `..` before checking, so
@@ -117,9 +121,10 @@ by the name the emulator gives them.
 
 ## What SaveHalla sends to RomM
 
-- At sign-in: a random ID made for this install, the device's name, the app's name
-  and version, and the permissions it asks for (`me.read`, `roms.read`,
-  `platforms.read`, `assets.read`, `assets.write`, `devices.read`, `devices.write`).
+- At sign-in: a hash of Android's ID for SaveHalla on this device (so a reinstall is
+  still the same device in RomM), the device's name, the app's name and version, and
+  the permissions it asks for (`me.read`, `roms.read`, `platforms.read`,
+  `assets.read`, `assets.write`, `devices.read`, `devices.write`).
 - To match games: requests for the list of systems and of games with their files.
 - For each upload: the save or save state file, the RomM game it belongs to, the
   emulator and its version, this device's ID, and for saves a slot named after the

@@ -18,7 +18,11 @@ import java.util.concurrent.atomic.AtomicLong
 
 class HelperGone(
     cause: Throwable? = null,
-) : IOException("The helper isn't answering", cause)
+) : IOException(MESSAGE, cause) {
+    companion object {
+        const val MESSAGE = "The helper isn't answering"
+    }
+}
 
 /**
  * The app's side of a connection to the helper: requests and their answers, and the helper's events.
@@ -66,6 +70,9 @@ class HelperSession(
         }
         return answer.await()
     }
+
+    /** True once the helper has hung up or [close] was called. */
+    val isGone: Boolean get() = !reader.isActive
 
     /** Returns once the helper has hung up or [close] was called. */
     suspend fun awaitGone() {

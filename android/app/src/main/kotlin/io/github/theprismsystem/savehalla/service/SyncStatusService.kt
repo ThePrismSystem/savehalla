@@ -24,6 +24,7 @@ import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -90,7 +91,8 @@ class SyncStatusService : Service() {
             val guard = LaunchGuard(this@SyncStatusService, graph)
             var told: Pair<Set<String>, List<String>>? = null
             val events =
-                launch {
+                // Collecting before the watch goes out, which the helper answers with what's already running.
+                launch(start = CoroutineStart.UNDISPATCHED) {
                     session.events.collect { event ->
                         if (event.type == EventType.HELD) launch { guard.onHeld(session, event.pkg, event.pid) }
                         queue(detector.onEvent(event))

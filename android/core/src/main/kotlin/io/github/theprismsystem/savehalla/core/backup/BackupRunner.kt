@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -145,6 +146,8 @@ class BackupRunner(
         try {
             environment.copy("${emulator.saveRoot}/${state.path}", into)
             true
+        } catch (e: HelperGone) {
+            throw e
         } catch (_: IOException) {
             recordError(state.target, emulator.pkg, "Couldn't read ${into.name}")
             false
@@ -260,7 +263,8 @@ class BackupRunner(
                         settings.keepVersions,
                         result.artifact,
                         unit,
-                        target.game.path in plan.overwrite,
+                        // Back up only never pulls, so a save this install never saw is kept as an older version.
+                        settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
                     ),
                 )
                 val entries = plan.entries[target.game.path].orEmpty()

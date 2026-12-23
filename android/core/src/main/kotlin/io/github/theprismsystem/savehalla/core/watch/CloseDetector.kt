@@ -46,6 +46,22 @@ class CloseDetector(
     /** Packages with a process alive, as far as the events tell. */
     fun running(): Set<String> = packages.filterValues { it.pids.isNotEmpty() }.keys.toSet()
 
+    /**
+     * Events that bring a client connecting now to where this detector is for [pkgs]: each running
+     * emulator's processes, and when it went to the background. One already reported closed is left out.
+     */
+    fun replay(
+        pkgs: Set<String>,
+        nowMs: Long,
+    ): List<HelperEvent> =
+        packages
+            .filter { (pkg, state) -> pkg in pkgs && state.pids.isNotEmpty() && !state.closed }
+            .flatMap { (pkg, state) ->
+                val started = state.pids.sorted().map { HelperEvent(EventType.STARTED, pkg, it, nowMs) }
+                val paused = state.pausedAt?.let { HelperEvent(EventType.PAUSED, pkg, started.first().pid, it) }
+                started + listOfNotNull(paused)
+            }
+
     fun onTick(nowMs: Long): List<String> =
         packages.flatMap { (pkg, state) ->
             val pausedAt = state.pausedAt
