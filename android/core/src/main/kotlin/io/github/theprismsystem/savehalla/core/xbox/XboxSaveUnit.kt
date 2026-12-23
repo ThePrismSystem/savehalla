@@ -48,7 +48,7 @@ object XboxSaveUnit {
     fun contentHash(entries: List<Entry>): String = combined(entries)
 
     /** No Xbox file is a clock, so this is [contentHash], except that a single file is its own hash. */
-    fun identityHash(entries: List<Entry>): String = entries.singleOrNull()?.let { md5(it.bytes) } ?: combined(entries)
+    fun identityHash(entries: List<Entry>): String = if (entries.size == 1) md5(entries[0].bytes) else combined(entries)
 
     fun write(
         entries: List<Entry>,
@@ -86,7 +86,7 @@ object XboxSaveUnit {
                     Entry(
                         name,
                         zip.getInputStream(entry).use { it.readBytes() },
-                        entry.lastModifiedTime?.toMillis() ?: entry.time,
+                        entry.lastModifiedTime.toMillis(),
                     )
                 }.sortedBy { it.name }
         }

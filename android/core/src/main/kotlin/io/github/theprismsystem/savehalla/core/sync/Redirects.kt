@@ -28,7 +28,6 @@ data class Redirects(
         folders.keys
             .filter { relative.isEmpty() || it.startsWith("$relative/") }
             .map { if (relative.isEmpty()) it else it.removePrefix("$relative/") }
-            .filter { it.isNotEmpty() }
 
     private fun keyOf(relative: String): String? =
         folders.keys.filter { relative == it || relative.startsWith("$it/") }.maxByOrNull { it.length }

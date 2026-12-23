@@ -19,7 +19,10 @@ class RedirectedRootAccess(
             else -> null
         }
 
-    private fun real(path: String): String = relativeOf(path)?.let { redirects.real(root, it) } ?: path
+    private fun real(path: String): String {
+        val relative = relativeOf(path)
+        return if (relative == null) path else redirects.real(root, relative)
+    }
 
     override suspend fun exists(path: String): Boolean = inner.exists(real(path))
 

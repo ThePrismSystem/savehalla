@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 /**
@@ -29,7 +30,7 @@ object MelonPlanner {
         val chosen = prefs.text(keys.folderKey)?.takeUnless { prefs.flag(keys.besideGameKey, true) }
         val shared = chosen?.let { DocumentTree.toPath(it)?.trimEnd('/') }
         val layout = if (prefs.flag(keys.srmKey, false)) SRM_LAYOUT else definition.layout
-        val location = prefs.text(keys.stateLocationKey)?.lowercase() ?: SAVE_DIR
+        val location = (prefs.text(keys.stateLocationKey) ?: SAVE_DIR).lowercase()
         val statesWithSaves = location == SAVE_DIR || (location == ROM_DIR && chosen == null)
         val groups =
             if (chosen != null && shared == null) {
@@ -64,17 +65,15 @@ object MelonPlanner {
     private class Prefs(
         text: String?,
     ) {
-        private val values: Map<String, Element> =
-            text
-                ?.let(XmlText::parse)
-                ?.documentElement
-                ?.childNodes
-                ?.let { nodes ->
-                    (0 until nodes.length)
-                        .map(nodes::item)
-                        .filterIsInstance<Element>()
-                        .associateBy { it.getAttribute("name") }
-                }.orEmpty()
+        private val values: Map<String, Element> = text?.let(XmlText::parse)?.let(::byName).orEmpty()
+
+        private fun byName(document: Document): Map<String, Element> {
+            val nodes = document.documentElement.childNodes
+            return (0 until nodes.length)
+                .map(nodes::item)
+                .filterIsInstance<Element>()
+                .associateBy { it.getAttribute("name") }
+        }
 
         fun flag(
             key: String,

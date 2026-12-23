@@ -13,7 +13,7 @@ object HelperWrites {
     suspend fun send(
         path: String,
         read: (ByteArray) -> Int,
-        mtimeMs: Long? = null,
+        mtimeMs: Long?,
         call: suspend (ByteArray, (Long) -> HelperRequest) -> HelperResponse,
     ) {
         var offset = 0L

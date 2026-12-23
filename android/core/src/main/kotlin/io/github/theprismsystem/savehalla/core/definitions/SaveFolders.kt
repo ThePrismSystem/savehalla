@@ -48,7 +48,7 @@ data class PerGameFolders(
 ) {
     /** Title ID to folder, from the file's [text]. */
     fun read(text: String): Map<String, String> {
-        val nodes = XmlText.parse(text)?.documentElement?.childNodes ?: return emptyMap()
+        val nodes = (XmlText.parse(text) ?: return emptyMap()).documentElement.childNodes
         return (0 until nodes.length)
             .map(nodes::item)
             .filterIsInstance<Element>()

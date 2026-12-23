@@ -365,10 +365,13 @@ class EmulatorSync(
                     game.platform?.let { platform -> definition.platforms.any { PlatformSlugs.same(it, platform) } } ==
                         true
                 }
+            val saves = definition.melonSaves
             val plan =
-                definition.melonSaves?.let { saves ->
+                if (saves != null) {
                     MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(saves.file, pkg)), games)
-                } ?: RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
+                } else {
+                    RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
+                }
             stores.records.update { all ->
                 val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty()
                 all.copy(
