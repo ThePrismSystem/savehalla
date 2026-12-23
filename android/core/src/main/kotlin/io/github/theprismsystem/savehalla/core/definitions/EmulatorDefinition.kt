@@ -35,6 +35,8 @@ data class EmulatorDefinition(
     val profileFrom: SaveRootSource? = null,
     /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
     val perCore: Boolean = false,
+    /** Saves named after each game's file, placed by melonDS Android's settings. */
+    val melonSaves: MelonSaves? = null,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )
@@ -61,3 +63,17 @@ fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, Strin
             value?.let { source.option to it }
         }.toMap()
 }
+
+/** melonDS Android's save settings in the preferences [file] (a [PathTemplate]); the other fields are its keys. */
+@Serializable
+data class MelonSaves(
+    val file: String,
+    /** True, or missing, puts saves beside each game. */
+    val besideGameKey: String,
+    /** A string set whose first value is the save folder, used when saves aren't beside the game. */
+    val folderKey: String,
+    /** True names saves `<game>.srm` in place of `<game>.sav`. */
+    val srmKey: String,
+    /** Where states go: `save_dir` (the default), `rom_dir` or `internal_dir`. */
+    val stateLocationKey: String,
+)

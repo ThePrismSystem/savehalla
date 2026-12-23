@@ -298,9 +298,30 @@ class DefinitionFixturesTest {
         val duo = definition("ppsspp-duo")
         assertEquals(listOf("org.ppsspp.ppssppduo"), duo.packages)
         assertEquals("ppsspp_standalone", duo.layout)
-        val link =
-            "content://com.android.externalstorage.documents/tree/6B10-F074%3Aroms%2Fpsp/document/6B10-F074%3Aroms%2Fpsp"
+        val tree = "6B10-F074%3Aroms%2Fpsp"
+        val link = "content://com.android.externalstorage.documents/tree/$tree/document/$tree"
         assertEquals("/storage/6B10-F074/roms/psp", checkNotNull(duo.saveRootFrom).rootFrom("$link\n"))
+    }
+
+    @Test
+    fun watermelondsReadsMelonDsSaveSettings() {
+        val melon = definition("watermelonds")
+        assertEquals(listOf("me.magnum.melondualds"), melon.packages)
+        assertEquals("melonds", melon.layout)
+        assertEquals(listOf("nds"), melon.extensions["nds"])
+        assertEquals(
+            MelonSaves(
+                "{app_data}/shared_prefs/{package}_preferences.xml",
+                "use_rom_dir",
+                "sram_dir",
+                "save_file_use_srm_extension",
+                "save_state_location",
+            ),
+            melon.melonSaves,
+        )
+        val game = GameIdentity("nds", "Kart (USA)", "Kart (USA)", "Kart (USA)", 0)
+        assertEquals(3, melon.states.single().matches("Kart (USA).ml3", game, "Kart (USA)"))
+        assertNull(melon.states.single().matches("Kart (USA).sav", game, "Kart (USA)"))
     }
 
     @Test

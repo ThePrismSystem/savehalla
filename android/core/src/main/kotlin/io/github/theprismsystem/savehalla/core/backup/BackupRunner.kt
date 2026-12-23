@@ -48,7 +48,7 @@ data class EmulatorRun(
     val profile: String? = null,
     /** The folder sigil reads the saves from: the save root, or a core's folder below it. */
     val sigilRoot: String = saveRoot,
-    /** Folders below the save root the emulator keeps elsewhere ([io.github.theprismsystem.savehalla.core.sync.Redirects]). */
+    /** Folders below the save root the emulator keeps elsewhere, as `Redirects` holds them. */
     val redirects: Map<String, String> = emptyMap(),
 )
 

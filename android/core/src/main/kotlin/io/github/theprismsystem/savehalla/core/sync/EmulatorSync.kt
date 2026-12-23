@@ -14,7 +14,6 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
-import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -29,6 +28,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchPlanner
@@ -157,10 +157,12 @@ class EmulatorSync(
         access: SaveRootAccess,
     ): LaunchGlance? {
         val definition =
-            definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null && !it.perCore }
+            definitions.firstOrNull { pkg in it.packages }?.takeIf {
+                skipReason(pkg, it) == null && !it.perCore && it.melonSaves == null
+            }
         val root = definition?.let { saveRoot(it, pkg, access) }
         return root?.let {
-            val redirects = redirects(checkNotNull(definition), pkg, access)
+            val redirects = access.redirectsFor(checkNotNull(definition), pkg)
             val routed = redirects.over(access, root)
             val saves = definition.copy(states = emptyList())
             val cards = HashMap<String, List<String>>()
@@ -251,11 +253,11 @@ class EmulatorSync(
             if (root == null) {
                 SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
             } else {
-                val redirects = redirects(definition, pkg, access)
+                val redirects = access.redirectsFor(definition, pkg)
                 val routed = redirects.over(access, root)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, routed)
                 refresh()
-                if (definition.perCore) {
+                if (definition.perCore || definition.melonSaves != null) {
                     CoreRun(
                         definition,
                         pkg,
@@ -291,24 +293,6 @@ class EmulatorSync(
                     PathTemplate.resolve(it, pkg)
                 }
         ).firstOrNull { access.exists(it) }
-    }
-
-    /** The folders the emulator's settings move out of the save root; none for most emulators. */
-    private suspend fun redirects(
-        definition: EmulatorDefinition,
-        pkg: String,
-        access: SaveRootAccess,
-    ): Redirects {
-        val folders = definition.saveFolders ?: return Redirects(emptyMap())
-        val global =
-            folders.global?.let { source ->
-                access.readText(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
-            }
-        val perGame =
-            folders.perGame?.let { source ->
-                access.readText(PathTemplate.resolve(source.file, pkg))?.let(source::read)
-            }
-        return SaveFolders.redirects(global, perGame.orEmpty())
     }
 
     private suspend fun backUp(
@@ -364,7 +348,10 @@ class EmulatorSync(
         return SyncResult.Ran(outcome, if (group == null) needsAnswer else emptyList(), result.pulled, result.deferred)
     }
 
-    /** A per-core emulator: left alone when it syncs with this RomM itself, else synced one core group at a time. */
+    /**
+     * A per-core emulator, left alone when it syncs with this RomM itself, or one that saves beside its games:
+     * synced one group of games sharing a save folder and layout at a time.
+     */
     private inner class CoreRun(
         private val definition: EmulatorDefinition,
         private val pkg: String,
@@ -378,7 +365,10 @@ class EmulatorSync(
                     game.platform?.let { platform -> definition.platforms.any { PlatformSlugs.same(it, platform) } } ==
                         true
                 }
-            val plan = RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
+            val plan =
+                definition.melonSaves?.let { saves ->
+                    MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(saves.file, pkg)), games)
+                } ?: RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
             stores.records.update { all ->
                 val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty()
                 all.copy(

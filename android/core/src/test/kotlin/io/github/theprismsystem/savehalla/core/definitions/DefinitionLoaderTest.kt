@@ -30,6 +30,7 @@ class DefinitionLoaderTest {
                 "ppsspp-duo",
                 "retroarch",
                 "vita3k",
+                "watermelonds",
                 "xendroid",
             ),
             all.map { it.id }.sorted(),

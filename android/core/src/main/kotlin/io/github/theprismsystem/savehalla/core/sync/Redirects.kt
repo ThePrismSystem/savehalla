@@ -1,5 +1,9 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
+
 /**
  * Folders below a save root that the emulator keeps somewhere else: the relative path a layout
  * expects, such as `saves/<title id>`, to the real folder the player picked. Sigil and the backup
@@ -34,4 +38,18 @@ data class Redirects(
         access: SaveRootAccess,
         root: String,
     ): SaveRootAccess = if (folders.isEmpty()) access else RedirectedRootAccess(access, root, this)
+}
+
+/** The folders [definition]'s settings move out of its save root; none for most emulators. */
+suspend fun SaveRootAccess.redirectsFor(
+    definition: EmulatorDefinition,
+    pkg: String,
+): Redirects {
+    val folders = definition.saveFolders ?: return Redirects(emptyMap())
+    val global =
+        folders.global?.let { source ->
+            readText(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
+        }
+    val perGame = folders.perGame?.let { source -> readText(PathTemplate.resolve(source.file, pkg))?.let(source::read) }
+    return SaveFolders.redirects(global, perGame.orEmpty())
 }

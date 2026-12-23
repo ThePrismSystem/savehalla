@@ -22,6 +22,7 @@ object DefinitionLoader {
             "ppsspp-duo",
             "retroarch",
             "vita3k",
+            "watermelonds",
             "xendroid",
         )
     private val json = Json { ignoreUnknownKeys = false }

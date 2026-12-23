@@ -37,7 +37,10 @@ data class SaveFolders(
     }
 }
 
-/** A prefs-xml file ([file] is a [PathTemplate]) whose strings named `<keyPrefix><title id>` each name a game's folder. */
+/**
+ * A prefs-xml file ([file] is a [PathTemplate]) whose strings named `<keyPrefix><title id>` each name
+ * a game's folder.
+ */
 @Serializable
 data class PerGameFolders(
     val file: String,
