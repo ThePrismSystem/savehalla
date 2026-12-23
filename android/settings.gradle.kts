@@ -11,6 +11,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // libsu is published only on JitPack; nothing else may come from there.
+        maven("https://jitpack.io") {
+            content {
+                includeGroup("com.github.topjohnwu.libsu")
+            }
+        }
     }
 }
 

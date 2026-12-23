@@ -24,6 +24,8 @@ class FakeHelper(
     root: File,
     packages: Set<String>,
     scope: CoroutineScope,
+    version: Long = 1,
+    onStop: () -> Unit = {},
 ) {
     val reads = AtomicInteger()
     private val toHelper = PipedOutputStream()
@@ -33,9 +35,9 @@ class FakeHelper(
     private val handler =
         HelperRequestHandler(
             policy = { PathPolicy(packages, listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
-            onHello = { HelloOk(it.id, HelperProtocol.VERSION, 1, "external", 0) },
+            onHello = { HelloOk(it.id, HelperProtocol.VERSION, version, "external", 0) },
             onWatch = {},
-            onStop = {},
+            onStop = onStop,
         )
     val session = HelperSession(appIn, toHelper, scope)
 

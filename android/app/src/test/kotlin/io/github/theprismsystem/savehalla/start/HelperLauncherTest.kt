@@ -1,0 +1,177 @@
+package io.github.theprismsystem.savehalla.start
+
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.files.FakeHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class HelperLauncherTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val root = Files.createTempDirectory("launch").toFile()
+    private val helpers = mutableListOf<FakeHelper>()
+    private var now = 0L
+    private var connects = 0
+    private var stops = 0
+
+    /** The version of the helper listening now, or null when none is. */
+    private var running: Long? = null
+
+    private inner class FakeStarter(
+        override val id: String,
+        private val isAvailable: Boolean = true,
+        private val result: StartResult = StartResult.Sent,
+        private val startsVersion: Long? = APP_VERSION,
+    ) : Starter {
+        val commands = mutableListOf<String>()
+
+        override suspend fun available() = isAvailable
+
+        override suspend fun start(command: String): StartResult {
+            commands += command
+            if (result == StartResult.Sent) running = startsVersion
+            return result
+        }
+    }
+
+    private fun connect(): HelperSession? {
+        connects++
+        val version = running ?: return null
+        val helper =
+            FakeHelper(root, emptySet(), scope, version) {
+                stops++
+                running = null
+            }
+        helpers += helper
+        return helper.session
+    }
+
+    private fun launcher(vararg starters: Starter) =
+        HelperLauncher(
+            starters = starters.toList(),
+            connect = { connect() },
+            appVersionCode = APP_VERSION,
+            packages = { listOf("org.dolphinemu.dolphinemu") },
+            command = { "start with $it" },
+            timing = Timing({ now }) { now += it },
+        )
+
+    @AfterTest
+    fun cleanUp() {
+        helpers.forEach { it.close() }
+        scope.cancel()
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun usesRunningHelper() =
+        runBlocking {
+            running = APP_VERSION
+            val thor = FakeStarter("thor")
+            val result = assertIs<LaunchResult.Running>(launcher(thor).ensureRunning(null))
+            assertEquals(APP_VERSION, result.hello.helperVersionCode)
+            assertEquals(emptyList(), thor.commands)
+        }
+
+    @Test
+    fun restartsAHelperFromAnotherVersion() =
+        runBlocking {
+            running = APP_VERSION - 1
+            val thor = FakeStarter("thor")
+            val result = assertIs<LaunchResult.Running>(launcher(thor).ensureRunning(null))
+            assertEquals(1, stops)
+            assertEquals(listOf("start with thor"), thor.commands)
+            assertEquals(APP_VERSION, result.hello.helperVersionCode)
+        }
+
+    @Test
+    fun prefersThorServiceWhenAvailable() =
+        runBlocking {
+            val su = FakeStarter("su")
+            val thor = FakeStarter("thor")
+            assertIs<LaunchResult.Running>(launcher(su, thor).ensureRunning(null))
+            assertEquals(listOf("start with thor"), thor.commands)
+            assertEquals(emptyList(), su.commands)
+        }
+
+    @Test
+    fun preferredStarterGoesFirst() =
+        runBlocking {
+            val su = FakeStarter("su")
+            val thor = FakeStarter("thor")
+            assertIs<LaunchResult.Running>(launcher(su, thor).ensureRunning("su"))
+            assertEquals(listOf("start with su"), su.commands)
+            assertEquals(emptyList(), thor.commands)
+        }
+
+    @Test
+    fun fallsBackToSu() =
+        runBlocking {
+            val su = FakeStarter("su")
+            val thor = FakeStarter("thor", isAvailable = false)
+            assertIs<LaunchResult.Running>(launcher(su, thor).ensureRunning(null))
+            assertEquals(listOf("start with su"), su.commands)
+        }
+
+    @Test
+    fun failedStarterFallsBackToTheNext() =
+        runBlocking {
+            val su = FakeStarter("su")
+            val thor = FakeStarter("thor", result = StartResult.Failed("binder died"))
+            assertIs<LaunchResult.Running>(launcher(su, thor).ensureRunning(null))
+            assertEquals(listOf("start with su"), su.commands)
+        }
+
+    @Test
+    fun failureIsReported() =
+        runBlocking {
+            val thor = FakeStarter("thor", result = StartResult.Failed("binder died"))
+            assertEquals(LaunchResult.Failed("thor", "binder died"), launcher(thor).ensureRunning(null))
+        }
+
+    @Test
+    fun noRootWhenNoStarterAvailable() =
+        runBlocking {
+            val result = launcher(FakeStarter("su", isAvailable = false), FakeStarter("thor", isAvailable = false))
+            assertEquals(LaunchResult.NoRoot, result.ensureRunning(null))
+        }
+
+    @Test
+    fun deniedIsReported() =
+        runBlocking {
+            val thor = FakeStarter("thor", isAvailable = false)
+            assertEquals(
+                LaunchResult.Denied,
+                launcher(FakeStarter("su", result = StartResult.Denied), thor).ensureRunning(null),
+            )
+        }
+
+    @Test
+    fun noReplyAfterTenSeconds() =
+        runBlocking {
+            val thor = FakeStarter("thor", startsVersion = null)
+            assertEquals(LaunchResult.NoReply("thor"), launcher(thor).ensureRunning(null))
+            assertEquals(1 + 40, connects)
+            assertEquals(10_000L, now)
+        }
+
+    @Test
+    fun helperOfAnotherVersionAfterStartIsNotUsed() =
+        runBlocking {
+            val thor = FakeStarter("thor", startsVersion = APP_VERSION - 1)
+            assertEquals(LaunchResult.NoReply("thor"), launcher(thor).ensureRunning(null))
+            assertTrue(helpers.isNotEmpty())
+        }
+
+    private companion object {
+        const val APP_VERSION = 7L
+    }
+}

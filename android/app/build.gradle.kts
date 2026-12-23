@@ -70,6 +70,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     // argosy-sigil, unmodified (MPL-2.0); scripts/verify-sigil.sh checks its SHA-256.
     implementation(files("libs/sigil-v2.0.0-android.aar"))
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.libsu.core)
 
     // The core module's coverage counts in this report.
     kover(project(":core"))
