@@ -107,10 +107,14 @@ class SyncStatusService : Service() {
                         delay(TICK_MS)
                     }
                 }
-            session.awaitGone()
-            events.cancel()
-            ticker.cancel()
-            session.close()
+            try {
+                session.awaitGone()
+            } finally {
+                // Also when the service stops: an open session would keep the helper from waking the app.
+                events.cancel()
+                ticker.cancel()
+                session.close()
+            }
         }
 
     /** Tells the helper the watched emulators and those it holds as they start. */
