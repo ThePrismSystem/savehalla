@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -183,6 +184,14 @@ class BackupRunnerTest {
         assertEquals(NOW, saved.uploadedAtMs)
         assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), saved.snapshot)
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun twoWayUploadsToAutosave() {
+        settings = settings.copy(mode = SyncMode.TWO_WAY)
+        collector.answer(gshe, collected(1))
+        run(plan(gshe))
+        assertEquals("autosave", romm.saves.single().slot)
     }
 
     @Test

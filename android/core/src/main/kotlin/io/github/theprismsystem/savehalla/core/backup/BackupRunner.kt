@@ -235,7 +235,7 @@ class BackupRunner(
             key: String,
         ): BackupOutcome? =
             attempt(target, pkg) {
-                val slot = settings.deviceName ?: deviceId
+                val slot = settings.uploadSlot(deviceId)
                 client.uploadSave(
                     SaveUpload(
                         target.romId,

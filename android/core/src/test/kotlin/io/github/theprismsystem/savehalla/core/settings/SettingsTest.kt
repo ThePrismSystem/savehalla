@@ -18,4 +18,24 @@ class SettingsTest {
         assertEquals(false, ready.copy(deviceId = null).backsUp("org.dolphinemu.dolphinemu"))
         assertEquals(false, ready.copy(signedOut = true).backsUp("org.dolphinemu.dolphinemu"))
     }
+
+    @Test
+    fun backupOnlyUploadsToTheDeviceSlot() {
+        assertEquals("Thor", ready.copy(deviceName = "Thor").uploadSlot("dev"))
+        assertEquals("dev", ready.uploadSlot("dev"))
+    }
+
+    @Test
+    fun twoWayUploadsToAutosave() {
+        assertEquals("autosave", ready.copy(deviceName = "Thor", mode = SyncMode.TWO_WAY).uploadSlot("dev"))
+    }
+
+    @Test
+    fun pullsOnlyInTwoWayForWatchedEmulators() {
+        val twoWay = ready.copy(mode = SyncMode.TWO_WAY)
+        assertEquals(false, ready.pullsFor("org.dolphinemu.dolphinemu"))
+        assertEquals(true, twoWay.pullsFor("org.dolphinemu.dolphinemu"))
+        assertEquals(false, twoWay.pullsFor("dev.eden.eden_emulator"))
+        assertEquals(false, twoWay.copy(signedOut = true).pullsFor("org.dolphinemu.dolphinemu"))
+    }
 }
