@@ -29,6 +29,9 @@
     <string name="row_waiting">%1$s · waiting for RomM</string>
     <string name="row_failed">%1$s · upload failed, trying again at %2$s</string>
     <string name="row_not_in_romm">%1$s · not in RomM</string>
+    <string name="row_downloaded">%1$s · downloaded %2$s</string>
+    <string name="row_conflict">%1$s · both changed, pick one</string>
+    <string name="row_state_conflict">%1$s · save state %2$d · both changed, pick one</string>
     <string name="focus_platform">%1$s · %2$s</string>
     <plurals name="slot_versions"><item quantity="one">%d version</item><item quantity="other">%d versions</item></plurals>
     <string name="slot_empty">No copy</string>
@@ -62,6 +65,14 @@
     <string name="which_pick">Pick</string>
     <string name="which_not_in_romm">It\'s not in RomM</string>
     <string name="which_later">Decide later</string>
+    <string name="conflict_title">Both saves changed</string>
+    <string name="conflict_body">%1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
+    <string name="conflict_state_body">Save state %2$d of %1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
+    <string name="conflict_from">Saved on %s</string>
+    <string name="conflict_keep_romm">Keep RomM\'s</string>
+    <string name="conflict_keep_device">Keep this device\'s</string>
+    <string name="conflict_later">Decide later</string>
+    <string name="conflict_note">The save you don\'t keep isn\'t lost. SaveHalla keeps a copy for 30 days, and RomM keeps older versions.</string>
 
     <!-- Emulators -->
     <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game</item><item quantity="other">Version %1$s · %2$d games</item></plurals>
@@ -164,4 +175,7 @@
     <string name="notif_failed_title">Couldn\'t upload %s</string>
     <string name="notif_failed_text">RomM answered: %s. SaveHalla will try again.</string>
     <string name="notif_expedited">Uploading saves to RomM</string>
+    <string name="notif_conflict_text">Pick which save of %s to keep.</string>
+    <string name="notif_newer_title">RomM has a newer save</string>
+    <string name="notif_newer_text">RomM had a newer save for %1$s. It\'ll come down next time the game starts or closes.</string>
 </resources>

@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -126,5 +127,48 @@ class StatusRowsTest {
             )
         assertEquals(1, needs.size)
         assertEquals(emptyList(), recent)
+    }
+
+    @Test
+    fun conflictsNeedAnAnswerAndLeaveRecent() {
+        val save = Conflict("/g/a.iso", 3, "org.dolphinemu.dolphinemu")
+        val state = Conflict("/g/a.iso", 3, "org.dolphinemu.dolphinemu", slot = 2)
+        val records =
+            SyncRecords(
+                mapOf("/g/a.iso" to uploaded(5)),
+                conflicts =
+                    mapOf(
+                        save.key to save,
+                        state.key to state,
+                    ),
+            )
+        val (needs, recent) =
+            StatusRows.from(
+                records,
+                mapOf("/g/a.iso" to MatchResult.Matched(rom(3), MatchedBy.HASH)),
+                SyncActivity(),
+                emulators,
+            )
+        assertEquals(
+            listOf(
+                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null),
+                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null, slot = 2),
+            ),
+            needs,
+        )
+        assertEquals("/g/a.iso#2", needs[1].key)
+        assertEquals(emptyList(), recent)
+    }
+
+    @Test
+    fun pulledLastShowsDownloaded() {
+        val (_, recent) =
+            rows(
+                mapOf(
+                    "/g/a.iso" to uploaded(5).copy(pulledAtMs = 9),
+                    "/g/b.iso" to uploaded(8).copy(pulledAtMs = 4),
+                ),
+            )
+        assertEquals(listOf(RowKind.DOWNLOADED to 9L, RowKind.UPLOADED to 8L), recent.map { it.kind to it.atMs })
     }
 }

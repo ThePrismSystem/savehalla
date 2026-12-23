@@ -308,7 +308,11 @@ class TwoWaySyncTest {
         source.saves = listOf(remote("synced"))
         refuseUpload = RommException.Conflict("moved on")
         sync()
-        assertNotNull(records.read().conflicts[gshe.game.path])
+        val conflict = assertNotNull(records.read().conflicts[gshe.game.path])
+        assertEquals(
+            Triple(70, "2026-12-23T10:00:00", "dev-2"),
+            Triple(conflict.remoteId, conflict.remoteUpdatedAt, conflict.remoteDevice),
+        )
         assertNull(record().lastError)
     }
 

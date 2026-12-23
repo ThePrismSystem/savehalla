@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui
 
+import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
 import io.github.theprismsystem.savehalla.ui.games.GamesViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
@@ -13,6 +14,12 @@ class AppModels(
     val games: GamesViewModel,
     val emulators: EmulatorsViewModel,
     val settings: SettingsViewModel,
-    val which: WhichGameViewModel,
+    val asks: Asks,
     val setup: SetupViewModel,
+)
+
+/** The questions shown over the app: "Which game is this?" and "Both saves changed". */
+class Asks(
+    val which: WhichGameViewModel,
+    val conflict: ConflictViewModel,
 )

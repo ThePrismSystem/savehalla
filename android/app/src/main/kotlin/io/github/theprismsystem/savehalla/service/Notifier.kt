@@ -17,7 +17,7 @@ import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.Summary
 
-enum class AttentionKind { HELPER_STOPPED, SIGNED_OUT, WHICH_GAME, UPLOAD_FAILED }
+enum class AttentionKind { HELPER_STOPPED, SIGNED_OUT, WHICH_GAME, UPLOAD_FAILED, CONFLICT, NEWER_IN_ROMM }
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
 @DeviceOnly
@@ -59,7 +59,7 @@ class Notifier(
     fun expedited(): Notification =
         builder(STATUS).setContentTitle(context.getString(R.string.notif_expedited)).setSilent(true).build()
 
-    /** [game] names the game for WHICH_GAME and UPLOAD_FAILED; [detail] is what RomM answered for UPLOAD_FAILED. */
+    /** [game] names the game, for all but the first two kinds; [detail] is what RomM answered for UPLOAD_FAILED. */
     fun attention(
         kind: AttentionKind,
         game: String?,
@@ -79,6 +79,10 @@ class Notifier(
                 AttentionKind.UPLOAD_FAILED ->
                     context.getString(R.string.notif_failed_title, game.orEmpty()) to
                         context.getString(R.string.notif_failed_text, detail.orEmpty())
+                AttentionKind.CONFLICT ->
+                    string(R.string.conflict_title) to context.getString(R.string.notif_conflict_text, game.orEmpty())
+                AttentionKind.NEWER_IN_ROMM ->
+                    string(R.string.notif_newer_title) to context.getString(R.string.notif_newer_text, game.orEmpty())
             }
         post(
             ATTENTION_ID + kind.ordinal,
@@ -95,7 +99,8 @@ class Notifier(
             Summary.AllInRomm -> string(R.string.notif_all_in_romm)
             is Summary.Uploading -> context.getString(R.string.notif_uploading, summary.games.joinToString(", "))
             is Summary.Waiting -> string(R.string.notif_waiting)
-            is Summary.NeedsAnswer -> string(R.string.notif_which_title)
+            is Summary.NeedsAnswer ->
+                context.resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
             Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)
             Summary.SignedOut -> string(R.string.notif_signed_out_title)
             Summary.Empty -> string(R.string.status_empty)

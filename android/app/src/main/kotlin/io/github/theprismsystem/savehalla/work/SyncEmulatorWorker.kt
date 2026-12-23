@@ -136,10 +136,7 @@ class SyncEmulatorWorker(
         if (result !is SyncResult.Ran) return Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
-        result.needsAnswer.firstOrNull()?.let { graph.notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
-        newRommRefusal(before)?.let { (path, answer) ->
-            graph.notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, answer)
-        }
+        attend(result, before)
         return when (result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
             BackupOutcome.SignedOut -> {
@@ -149,6 +146,24 @@ class SyncEmulatorWorker(
             }
             else -> Result.success()
         }
+    }
+
+    /** Asks for what only the player can settle, naming the first game each time. */
+    private fun attend(
+        result: SyncResult.Ran,
+        before: SyncRecords,
+    ) {
+        val notifier = graph.notifier
+        result.needsAnswer.firstOrNull()?.let { notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
+        newRommRefusal(before)?.let { (path, answer) ->
+            notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, answer)
+        }
+        graph.records
+            .read()
+            .conflicts.values
+            .firstOrNull { it.key !in before.conflicts }
+            ?.let { notifier.attention(AttentionKind.CONFLICT, File(it.path).name) }
+        result.deferred.firstOrNull()?.let { notifier.attention(AttentionKind.NEWER_IN_ROMM, File(it).name) }
     }
 
     /** A game RomM refused in this run and not before, with what RomM answered. */

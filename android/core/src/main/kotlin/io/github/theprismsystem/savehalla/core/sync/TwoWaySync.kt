@@ -84,6 +84,7 @@ class TwoWaySync(
                 .map { TwoWayStep.of(it, answers) }
         noteConflicts(input, steps)
         val outcome = runner.run(input.pass.run, uploads(input, steps))
+        refusedFromRomm(input.pass.run.pkg, remote)
         val pulls =
             if (outcome is BackupOutcome.Done) {
                 TwoWayPulls(twoWay, records, now).pull(input, steps)
@@ -122,6 +123,27 @@ class TwoWaySync(
                 }.associateBy { it.key }
         records.update { all ->
             all.copy(conflicts = all.conflicts.filterValues { it.pkg != pkg || it.path !in paths } + found)
+        }
+    }
+
+    /** Gives the saves RomM refused (a 409 knows nothing of RomM's copy) the details of RomM's newest save. */
+    private fun refusedFromRomm(
+        pkg: String,
+        remote: RemoteView,
+    ) {
+        records.update { all ->
+            all.copy(
+                conflicts =
+                    all.conflicts.mapValues { (_, conflict) ->
+                        val save = remote.saves[conflict.romId]
+                        val refused = conflict.pkg == pkg && conflict.slot == null && conflict.remoteId == null
+                        if (refused && save != null) {
+                            conflict.withRemote(save.id, save.updatedAt, save.originDeviceId)
+                        } else {
+                            conflict
+                        }
+                    },
+            )
         }
     }
 

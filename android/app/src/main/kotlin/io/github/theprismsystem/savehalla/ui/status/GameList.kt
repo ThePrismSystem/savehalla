@@ -62,10 +62,10 @@ internal fun GameList(
     modifier: Modifier,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    val firstPath = (state.needs + state.recent).firstOrNull()?.path
+    val firstKey = (state.needs + state.recent).firstOrNull()?.key
     val device = stringResource(if (state.onThor) R.string.this_thor else R.string.this_device)
     val row = @Composable { game: StatusRow ->
-        GameRow(game, state.nowMs, game == selected, game.path == firstPath, select, actions.onOpen)
+        GameRow(game, state.nowMs, game == selected, game.key == firstKey, select, actions.onOpen)
     }
     LazyColumn(modifier) {
         section(R.string.status_needs_header, device, state.needs, "needs", row)
@@ -83,7 +83,7 @@ private fun LazyListScope.section(
 ) {
     if (rows.isEmpty()) return
     item(key = "$key-header") { SectionHeader(header, device) }
-    items(rows, key = { "$key:${it.path}" }) { row(it) }
+    items(rows, key = { "$key:${it.key}" }) { row(it) }
 }
 
 @Composable
@@ -145,7 +145,7 @@ private fun GameRow(
                 (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) onOpen(row) }
             }.pointerInput(row.path, selected) { detectTapGestures { tap() } }
             .semantics(mergeDescendants = true) {
-                needsAnswer = row.kind == RowKind.WHICH_GAME
+                needsAnswer = row.kind.asks
                 role = Role.Button
                 onClick { true.also { tap() } }
             }.then(if (selected) Modifier.background(Tokens.SurfaceHigh, shape) else Modifier.bottomDivider())
@@ -167,7 +167,7 @@ private fun GameRow(
                 style = MaterialTheme.typography.bodySmall,
                 color =
                     when (row.kind) {
-                        RowKind.WHICH_GAME -> Tokens.NeedsAnswer
+                        RowKind.WHICH_GAME, RowKind.CONFLICT -> Tokens.NeedsAnswer
                         RowKind.FAILED -> Tokens.Error
                         else -> Tokens.TextSecondary
                     },
@@ -197,4 +197,9 @@ internal fun rowLine(
         RowKind.WAITING -> stringResource(R.string.row_waiting, row.emulator)
         RowKind.FAILED -> stringResource(R.string.row_failed, row.emulator, time(row.retryAtMs ?: now, now))
         RowKind.NOT_IN_ROMM -> stringResource(R.string.row_not_in_romm, row.emulator)
+        RowKind.DOWNLOADED ->
+            stringResource(R.string.row_downloaded, row.emulator, row.atMs?.let { time(it, now) }.orEmpty())
+        RowKind.CONFLICT ->
+            row.slot?.let { stringResource(R.string.row_state_conflict, row.emulator, it) }
+                ?: stringResource(R.string.row_conflict, row.emulator)
     }

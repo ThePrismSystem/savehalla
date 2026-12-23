@@ -82,10 +82,10 @@ fun StatusScreen(
     modifier: Modifier = Modifier,
 ) {
     val rows = state.needs + state.recent
-    var selectedPath by rememberSaveable { mutableStateOf<String?>(null) }
-    val selected = rows.firstOrNull { it.path == selectedPath } ?: rows.firstOrNull()
+    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = rows.firstOrNull { it.key == selectedKey } ?: rows.firstOrNull()
     val select = { row: StatusRow ->
-        selectedPath = row.path
+        selectedKey = row.key
         actions.onFocusGame(row)
     }
     Column(
@@ -133,7 +133,7 @@ private fun faceButton(
         else -> false
     }
 
-internal fun canUpload(row: StatusRow) = row.kind != RowKind.WHICH_GAME && row.kind != RowKind.UPLOADING
+internal fun canUpload(row: StatusRow) = !row.kind.asks && row.kind != RowKind.UPLOADING
 
 @Composable
 private fun Headline(

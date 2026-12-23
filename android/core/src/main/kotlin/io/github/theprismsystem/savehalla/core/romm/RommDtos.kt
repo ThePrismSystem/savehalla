@@ -17,6 +17,11 @@ internal data class SystemDto(
 )
 
 @Serializable
+internal data class DeviceDto(
+    val name: String? = null,
+)
+
+@Serializable
 internal data class DeviceInitDto(
     @SerialName("client_device_identifier") val identifier: String,
     val name: String,

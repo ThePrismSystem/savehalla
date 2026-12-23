@@ -1,0 +1,154 @@
+package io.github.theprismsystem.savehalla.ui
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.status.RowKind
+import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.ui.conflict.CONFLICT_TAG
+import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
+import io.github.theprismsystem.savehalla.ui.conflict.ConflictUiState
+import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
+import io.github.theprismsystem.savehalla.ui.status.StatusActions
+import io.github.theprismsystem.savehalla.ui.status.StatusScreen
+import io.github.theprismsystem.savehalla.ui.status.StatusUiState
+import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertEquals
+
+@RunWith(AndroidJUnit4::class)
+class ConflictScreenDeviceTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val now = 1_766_400_000_000L
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun text(id: Int) = context.getString(id)
+
+    private fun show(
+        state: ConflictUiState =
+            ConflictUiState(
+                "/g/kirby.iso",
+                "Kirby Air Ride",
+                null,
+                now - 60_000,
+                now - 120_000,
+                "Odin",
+            ),
+    ): Pair<MutableList<Choice>, MutableList<Unit>> {
+        val answers = mutableListOf<Choice>()
+        val later = mutableListOf<Unit>()
+        rule.setContent {
+            SaveHallaTheme { ConflictScreen(state, now, { answers += it }, { later += Unit }) }
+        }
+        return answers to later
+    }
+
+    /** A row of the status list, not the focus panel's copy of its line. */
+    private fun statusRow(line: String) = rule.onNode(hasText(line) and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+
+    @Test
+    fun conflictShowsBothSides() {
+        show()
+        rule.onNodeWithText(text(R.string.conflict_title)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.conflict_body, "Kirby Air Ride")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.this_device)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.romm)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.conflict_from, "Odin")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.conflict_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun stateConflictNamesItsSlot() {
+        show(ConflictUiState("/g/kirby.iso#2", "Kirby Air Ride", 2, now - 60_000, now - 120_000, null))
+        rule.onNodeWithText(context.getString(R.string.conflict_state_body, "Kirby Air Ride", 2)).assertIsDisplayed()
+    }
+
+    @Test
+    fun keepRommsStoresTheChoiceAndQueuesASync() {
+        val (answers, _) = show()
+        rule.onNode(hasText(text(R.string.conflict_keep_romm)) and hasClickAction()).performClick()
+        rule.runOnIdle { assertEquals(listOf(Choice.KEEP_ROMM), answers) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun gamepadButtonsAnswer() {
+        val (answers, later) = show()
+        val screen = rule.onNodeWithTag(CONFLICT_TAG).assertIsFocused()
+        screen.performKeyInput { pressKey(Key.ButtonB) }
+        screen.performKeyInput { pressKey(Key.ButtonA) }
+        screen.performKeyInput { pressKey(Key.ButtonX) }
+        rule.runOnIdle {
+            assertEquals(listOf(Choice.KEEP_DEVICE, Choice.KEEP_ROMM), answers)
+            assertEquals(1, later.size)
+        }
+    }
+
+    @Test
+    fun decideLaterLeavesTheConflict() {
+        val (answers, later) = show()
+        rule.onNode(hasText(text(R.string.conflict_later)) and hasClickAction()).performClick()
+        rule.runOnIdle {
+            assertEquals(emptyList(), answers)
+            assertEquals(1, later.size)
+        }
+    }
+
+    @Test
+    fun conflictRowOpensTheChoice() {
+        val opened = mutableListOf<StatusRow>()
+        val row = StatusRow("/g/kirby.iso", "Kirby Air Ride", "Dolphin", RowKind.CONFLICT, null, null)
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.NeedsAnswer(1), listOf(row), emptyList(), emptyMap(), false, now, now),
+                    StatusActions(onOpen = { opened += it }),
+                )
+            }
+        }
+        statusRow(context.getString(R.string.row_conflict, "Dolphin")).assertIsDisplayed().performClick()
+        rule.runOnIdle { assertEquals(listOf(row), opened) }
+    }
+
+    @Test
+    fun saveAndStateConflictsOfOneGameBothShow() {
+        val save = StatusRow("/g/kirby.iso", "Kirby Air Ride", "Dolphin", RowKind.CONFLICT, null, null)
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(
+                        Summary.NeedsAnswer(2),
+                        listOf(save, save.copy(slot = 3)),
+                        emptyList(),
+                        emptyMap(),
+                        false,
+                        now,
+                        now,
+                    ),
+                    StatusActions(),
+                )
+            }
+        }
+        statusRow(context.getString(R.string.row_conflict, "Dolphin")).assertIsDisplayed()
+        statusRow(context.getString(R.string.row_state_conflict, "Dolphin", 3)).assertIsDisplayed()
+    }
+}

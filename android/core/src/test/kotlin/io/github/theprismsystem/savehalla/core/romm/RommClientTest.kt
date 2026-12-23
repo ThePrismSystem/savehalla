@@ -447,4 +447,19 @@ class RommClientTest {
             """{"id":5,"rom_id":12,"file_name":"GSHE01.s01","updated_at":"2026-12-22T10:00:00",""" +
                 """"content_hash":"9e10","emulator":"dolphin_standalone","origin_device_id":"dev-1"}"""
     }
+
+    @Test
+    fun deviceNameReadsTheDevice() =
+        runBlocking {
+            answer(200, """{"id": "dev-2", "name": "Odin", "user_id": 1}""")
+            assertEquals("Odin", client.sync.deviceName("dev-2"))
+            assertEquals("/api/devices/dev-2", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun deviceWithoutANameIsNull() =
+        runBlocking {
+            answer(200, """{"id": "dev-2", "name": null, "user_id": 1}""")
+            assertNull(client.sync.deviceName("dev-2"))
+        }
 }

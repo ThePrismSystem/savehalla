@@ -47,8 +47,8 @@ internal fun FocusPanel(
                     color = Tokens.TextSecondary,
                 )
             }
-            if (row.kind == RowKind.WHICH_GAME) {
-                // Until the player picks the RomM game there is no copy to compare, only the question.
+            if (row.kind.asks) {
+                // The question comes first; the conflict choice shows both copies when it opens.
                 Text(
                     rowLine(row, state.nowMs),
                     Modifier.padding(top = 14.dp),
@@ -109,7 +109,7 @@ private fun contents(
 }
 
 @Composable
-private fun SlotCard(
+internal fun SlotCard(
     label: String,
     atMs: Long?,
     footer: String?,

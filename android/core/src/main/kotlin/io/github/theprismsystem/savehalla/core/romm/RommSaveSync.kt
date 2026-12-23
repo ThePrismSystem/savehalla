@@ -65,6 +65,10 @@ class RommSaveSync internal constructor(
         api.download(api.url("api/states/$id/content").build(), into)
     }
 
+    /** The name the device [id] was signed in with, if it gave one. */
+    suspend fun deviceName(id: String): String? =
+        api.get(api.url("api/devices").addPathSegment(id).build(), DeviceDto.serializer()).name
+
     private companion object {
         const val IDS_PER_REQUEST = 100
     }
