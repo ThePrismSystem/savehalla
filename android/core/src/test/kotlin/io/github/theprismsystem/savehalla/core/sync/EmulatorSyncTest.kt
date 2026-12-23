@@ -532,6 +532,53 @@ class EmulatorSyncTest {
     }
 
     @Test
+    fun retroArchWithoutItsConfigWaitsForACore() {
+        val game = retroArchGame()
+        File(ra, "retroarch.cfg").delete()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(setOf(game.path), records.read().noCore)
+    }
+
+    @Test
+    fun coreWithoutAnInfoFileWaits() {
+        val game = retroArchGame()
+        File(raData, "info/mgba_libretro.info").delete()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun playlistsNameCoresTheHistoryDoesnt() {
+        val playlists = File(raData, "playlists")
+        val game = retroArchGame(history = false, config = raConfig + "playlist_directory = \"${playlists.path}\"\n")
+        File(playlists, "builds").mkdirs()
+        File(playlists, "notes.txt").writeText("not a playlist")
+        File(playlists, "Nintendo - Game Boy Advance.lpl")
+            .writeText("{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}]}")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    @Test
+    fun savesBesideStatesInOneFolderAreBackedUp() {
+        val both = File(ra, "both")
+        retroArchGame(
+            config = raConfig + "savefile_directory = \"${both.path}\"\nsavestate_directory = \"${both.path}\"\n",
+        )
+        write("both/mGBA/Quest (USA).srm", under = ra)
+        write("both/mGBA/Quest (USA).state1", under = ra)
+        // The save and the state.
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(2, 0), emptyList()), raSync())
+        assertEquals("${both.path}/mGBA", requests.single().saveRoot)
+        assertEquals("mgba", saves.single().emulator)
+        assertEquals("mgba", states.single().emulator)
+    }
+
+    @Test
     fun retroArchStatesAreFoundByTheRomsName() {
         retroArchGame()
         write("states/mGBA/Quest (USA).state1", under = ra)

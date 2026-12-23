@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -401,9 +402,7 @@ class EmulatorSync(
             // State files carry the game's ID in their names too; they upload as states, not through sigil.
             val saves =
                 SaveSnapshot(
-                    snapshot.entries.filterKeys { path ->
-                        definition.states.none { path.startsWith("${it.folder}/") }
-                    },
+                    snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, stemFolder) } },
                 )
             val located =
                 stemFolder?.let { SaveLocator.locateByStem(targets, saves, it) }

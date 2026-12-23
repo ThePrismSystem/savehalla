@@ -66,3 +66,13 @@ private fun asciiOfHex(hex: String): String? {
     if (bytes.isEmpty() || null in bytes) return null
     return bytes.filterNotNull().joinToString("") { it.toChar().toString() }
 }
+
+/**
+ * Whether [path], relative to the save root, is a state rather than a save: any file in [folder],
+ * except that where saves share it ([saveFolder], as RetroArch allows) only files named like states.
+ */
+fun StateRule.holds(
+    path: String,
+    saveFolder: String?,
+): Boolean =
+    path.startsWith("$folder/") && (folder != saveFolder || Regex(pattern).matches(path.substringAfterLast('/')))
