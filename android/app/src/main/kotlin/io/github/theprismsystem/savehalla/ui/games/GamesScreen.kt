@@ -25,6 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +40,8 @@ import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
+import io.github.theprismsystem.savehalla.ui.shell.LegendItem
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.shell.focusRow
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
@@ -50,6 +57,7 @@ data class GamesActions(
     val onFilter: (GameFilter) -> Unit = {},
     val onQuestion: (String) -> Unit = {},
     val onAddFolder: () -> Unit = {},
+    val onVersions: (String) -> Unit = {},
 )
 
 @Composable
@@ -77,7 +85,7 @@ fun GamesScreen(
         if (state.rows.isEmpty()) {
             Empty(state.filter, actions.onAddFolder)
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 state.rows.groupBy { it.group }.forEach { (group, rows) ->
                     item(key = "group:$group") {
                         Text(
@@ -90,9 +98,14 @@ fun GamesScreen(
                     items(
                         rows,
                         key = { it.path },
-                    ) { row -> GameItem(row, state.titleIds[row.path], actions.onQuestion) }
+                    ) { row -> GameItem(row, state.titleIds[row.path], actions) }
                 }
             }
+            ButtonLegend(
+                listOf(LegendItem("Y", stringResource(R.string.games_versions))),
+                null,
+                Modifier.padding(vertical = 6.dp),
+            )
         }
     }
 }
@@ -125,19 +138,30 @@ private fun Empty(
 private fun GameItem(
     row: GameRow,
     titleId: String?,
-    onQuestion: (String) -> Unit,
+    actions: GamesActions,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val requester = remember { FocusRequester() }
     val focused by interaction.collectIsFocusedAsState()
     val ring = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val asks = row.match is MatchResult.Several
+    val matched = row.match is MatchResult.Matched
+    val activate =
+        when {
+            asks -> ({ actions.onQuestion(row.path) })
+            matched -> ({ actions.onVersions(row.path) })
+            else -> null
+        }
     Column(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .focusRow(requester, interaction, if (asks) ({ onQuestion(row.path) }) else null)
-            .bottomDivider()
+            .focusRow(requester, interaction, activate)
+            .onKeyEvent { event ->
+                (matched && event.type == KeyEventType.KeyUp && event.key == Key.ButtonY).also {
+                    if (it) actions.onVersions(row.path)
+                }
+            }.bottomDivider()
             .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(8.dp)) else Modifier)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {

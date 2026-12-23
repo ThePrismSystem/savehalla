@@ -56,6 +56,17 @@
     <string name="game_matched_by_id">Matched by game ID %s</string>
     <string name="game_matched_by_answer">Matched by your answer</string>
     <string name="game_matched_by_title">Matched by name</string>
+    <string name="games_versions">Versions</string>
+    <string name="versions_title">Versions of %1$s</string>
+    <string name="versions_row">%1$s · %2$s</string>
+    <string name="versions_empty">RomM has no saves of this game yet.</string>
+    <string name="versions_restore">Restore</string>
+    <string name="versions_confirm_title">Restore the save from %1$s?</string>
+    <string name="versions_confirm_body">SaveHalla keeps your current save as a safety copy for 30 days, then sends this version to RomM as the newest save.</string>
+    <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
+    <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
+    <string name="versions_failed">Couldn\'t restore this version, so the save on this device is unchanged. %1$s</string>
+    <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="emulators_syncs_itself">RetroArch syncs with RomM itself</string>
     <string name="emulators_syncs_itself_detail">Its cloud sync sends saves and save states to your RomM server, so SaveHalla leaves RetroArch alone.</string>

@@ -166,6 +166,37 @@ class PullRunnerTest {
         assertNull(record().pulledAtMs)
     }
 
+    private fun restoreVersion() = runBlocking { runner.restoreVersion(pass, gshe, remoteSave, listOf(gci(gshe))) }
+
+    @Test
+    fun restoredVersionReplacesTheSaveWithoutAsking() {
+        assertEquals(PullOutcome.Pulled, restoreVersion())
+        assertTrue(
+            restorer.requests
+                .single()
+                .first.overwriteLocal,
+        )
+        assertEquals("restored save", File(root, gci(gshe)).readText())
+        assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+    }
+
+    @Test
+    fun restoredVersionLeavesTheRecordSoTheNextSyncUploadsIt() {
+        restoreVersion()
+        assertEquals("mine", record().contentHash)
+        assertNull(record().pulledAtMs)
+        val state = records.read().sigilState.getValue("gamecube/$LAYOUT")
+        assertEquals(listOf<Byte>(4), Base64.getDecoder().decode(state).toList())
+    }
+
+    @Test
+    fun failedVersionRestorePutsTheSafetyCopyBack() {
+        restorer.result = RestoreResult.Refused("IO", "disk full")
+        restorer.writes = "half written"
+        assertIs<PullOutcome.Failed>(restoreVersion())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
     @Test
     fun failedRestoreKeepsTheRecordAndTheSafetyCopy() {
         restorer.result = RestoreResult.Refused("IO", "disk full")

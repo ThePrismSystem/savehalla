@@ -90,6 +90,21 @@ class RommIntegrationTest {
         }
 
     @Test
+    fun listsEveryVersionInASlot() =
+        runBlocking {
+            val device = shared(0)
+            val rom = disc(device.client)
+            val slot = "versions-$unique"
+            repeat(3) { version -> device.client.uploadSave(save(rom, device, slot, "version $version", keep = null)) }
+            assertEquals(
+                3,
+                device.client.sync
+                    .saves(listOf(rom), slot)
+                    .size,
+            )
+        }
+
+    @Test
     fun uploadSaveKeepsOnlyTheLimit() =
         runBlocking {
             val device = shared(0)

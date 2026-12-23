@@ -31,6 +31,8 @@ import io.github.theprismsystem.savehalla.ui.shell.Destination
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.ui.versions.VersionsActions
+import io.github.theprismsystem.savehalla.ui.versions.VersionsScreen
 
 /** First setup until backups have started, then the app's screens. */
 @Composable
@@ -45,7 +47,7 @@ fun SaveHallaRoot(models: AppModels) {
     }
 }
 
-/** The four destinations, with "Which game is this?" or "Both saves changed" over them while one is open. */
+/** The four destinations, with "Which game is this?", a game's versions or "Both saves changed" over them. */
 @Composable
 fun AppScreens(models: AppModels) {
     val question by models.asks.which.state
@@ -61,8 +63,14 @@ fun AppScreens(models: AppModels) {
     val open = question
     val choice = conflict
     val asks = models.asks
+    val versions by asks.versions.state.collectAsStateWithLifecycle()
+    val shown = versions
     if (open != null) {
         Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
+    } else if (shown != null) {
+        Surface(color = Tokens.Ground) {
+            VersionsScreen(shown, VersionsActions(asks.versions::restore, asks.versions::close))
+        }
     } else if (choice != null) {
         val now = remember(choice.key) { System.currentTimeMillis() }
         Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
@@ -73,7 +81,12 @@ fun AppScreens(models: AppModels) {
                 Destination.STATUS -> Status(models)
                 Destination.GAMES -> {
                     val state by models.games.state.collectAsStateWithLifecycle()
-                    state?.let { GamesScreen(it, GamesActions(models.games::filter, asks.which::open, addFolder)) }
+                    state?.let {
+                        GamesScreen(
+                            it,
+                            GamesActions(models.games::filter, asks.which::open, addFolder, asks.versions::open),
+                        )
+                    }
                 }
                 Destination.EMULATORS -> {
                     val state by models.emulators.state.collectAsStateWithLifecycle()
