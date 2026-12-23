@@ -210,4 +210,13 @@ class VersionsTest {
         assertEquals(RestoreOutcome.Failed(HelperGone.MESSAGE), outcome)
         assertEquals("old save", File(root, gci(gshe)).readText())
     }
+
+    @Test
+    fun anIoErrorWithoutAMessageSaysTheHelperStoppedAnswering() {
+        val quiet = Versions(runner, LocalRootAccess(), { glance }) { throw java.io.IOException() }
+        assertEquals(
+            RestoreOutcome.Failed(HelperGone.MESSAGE),
+            runBlocking { quiet.restore(gshe.game.path, save(2, "x"), PKG) },
+        )
+    }
 }

@@ -121,4 +121,15 @@ class SaveLocatorTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun aPlaylistIsLeftOutOfItsOwnSaves() {
+        val game = LocalGame("/roms/Saga.m3u", 10, 1, "psx", null, null)
+        val snapshot =
+            SaveSnapshot(listOf("roms/Saga.m3u", "roms/Saga.srm").associateWith { FileEntry(it, false, 1, 1) })
+        assertEquals(
+            mapOf(game.path to listOf("roms/Saga.srm")),
+            SaveLocator.locateByStem(listOf(GameTarget(game, 1, game.path)), snapshot, "roms"),
+        )
+    }
 }

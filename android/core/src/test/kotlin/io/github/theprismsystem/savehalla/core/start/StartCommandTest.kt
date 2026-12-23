@@ -64,4 +64,11 @@ class StartCommandTest {
             assertFailsWith<IllegalArgumentException>(apk) { StartCommand.bootLine(apk, "script") }
         }
     }
+
+    @Test
+    fun bootLineRefusesAStarterThatIsntAWord() {
+        assertFailsWith<IllegalArgumentException> {
+            StartCommand.bootLine("/data/app/~~A==/io.x-B==/base.apk", "script;reboot")
+        }
+    }
 }
