@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.core.start
 
+import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -12,7 +15,27 @@ class BootScriptTest {
     private val dir: File = Files.createTempDirectory("boot").toFile()
     private val file = File(dir, "boot_start.sh")
     private val line = StartCommand.build("io.github.theprismsystem.savehalla", StartFile.STARTER, 7)
-    private val boot = BootScript(file)
+    private val ownership = Ownership()
+    private val boot = BootScript(file, ownership)
+
+    /** Records which file each replacement copies its owner, mode and label from; can fail like a full disk. */
+    private class Ownership : FileOwnership {
+        val copied = mutableListOf<Pair<String, String>>()
+        var fail = false
+
+        override fun likeFile(
+            model: File,
+            target: File,
+        ) {
+            if (fail) throw IOException("No space left on device")
+            copied += model.name to target.name
+        }
+
+        override fun likeFolder(
+            folder: File,
+            target: File,
+        ) = error("not used")
+    }
 
     @AfterTest
     fun cleanUp() {
@@ -56,5 +79,31 @@ class BootScriptTest {
     fun noBootScriptIsNotFound() {
         assertFalse(boot.set(line, enabled = true))
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun theNewScriptReplacesTheOldWholeWithItsOwnerAndLabel() {
+        file.writeText("#!/system/bin/sh\n")
+        boot.set(line, enabled = true)
+        val (model, target) = ownership.copied.single()
+        assertEquals("boot_start.sh", model)
+        assertTrue(target != model)
+        assertEquals(listOf("boot_start.sh"), dir.list().orEmpty().toList())
+    }
+
+    @Test
+    fun aWriteThatFailsLeavesTheScriptAsItWas() {
+        file.writeText("#!/system/bin/sh\necho fan\n")
+        ownership.fail = true
+        assertFailsWith<IOException> { boot.set(line, enabled = true) }
+        assertEquals("#!/system/bin/sh\necho fan\n", file.readText())
+        assertEquals(listOf("boot_start.sh"), dir.list().orEmpty().toList())
+    }
+
+    @Test
+    fun anUnchangedScriptIsNotWritten() {
+        file.writeText("#!/system/bin/sh\n$line\n")
+        boot.set(line, enabled = true)
+        assertEquals(emptyList(), ownership.copied)
     }
 }

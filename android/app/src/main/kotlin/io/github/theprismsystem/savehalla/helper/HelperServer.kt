@@ -82,7 +82,7 @@ class HelperServer(
             override fun allowOverlay() = AppOps.allowOverlay()
 
             override fun setBootLine(enabled: Boolean) =
-                BootScript(File(BOOT_SCRIPT))
+                BootScript(File(BOOT_SCRIPT), OsFileOwnership())
                     .set(StartCommand.build(BuildConfig.APPLICATION_ID, StartFile.STARTER, versionCode), enabled)
         }
 
