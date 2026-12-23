@@ -199,6 +199,7 @@ class BackupRunnerTest {
         assertEquals("2512 of org.dolphinemu.dolphinemu", saved.emulatorVersion)
         assertEquals("content1", saved.contentHash)
         assertEquals(NOW, saved.uploadedAtMs)
+        assertEquals("Thor", saved.slot)
         assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), saved.snapshot)
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
     }
@@ -209,6 +210,7 @@ class BackupRunnerTest {
         collector.answer(gshe, collected(1))
         run(plan(gshe))
         assertEquals("autosave", romm.saves.single().slot)
+        assertEquals("autosave", record(gshe)?.slot)
     }
 
     @Test
@@ -399,6 +401,7 @@ class BackupRunnerTest {
         assertEquals("state at /root/$path", romm.bodies.last())
         val saved = assertNotNull(record(gshe))
         assertEquals(mapOf(1 to "sha"), saved.stateHashes)
+        assertEquals(mapOf(1 to "romm-GSHE01.s01"), saved.stateRemoteHashes)
         assertEquals(entry(path), saved.snapshot[path])
         assertEquals(entry(gci(gshe)), saved.snapshot[gci(gshe)])
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())

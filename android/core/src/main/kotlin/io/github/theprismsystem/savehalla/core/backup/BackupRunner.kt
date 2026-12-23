@@ -257,6 +257,7 @@ class BackupRunner(
                             it.copy(
                                 snapshot = it.snapshot + entries,
                                 contentHash = result.contentHash,
+                                slot = slot,
                                 uploadedAtMs = environment.now(),
                                 lastError = null,
                                 emulatorVersion = version,
@@ -296,13 +297,18 @@ class BackupRunner(
             return try {
                 if (copied(emulator, state, file)) {
                     attempt(state.target, pkg) {
-                        client.uploadState(StateUpload(state.target.romId, layout, version, deviceId, file.name, file))
+                        val stored =
+                            client.uploadState(
+                                StateUpload(state.target.romId, layout, version, deviceId, file.name, file),
+                            )
                         records.update { all ->
                             all.withGame(state.target.game.path, state.target.romId, pkg) {
                                 it.copy(
                                     snapshot = it.snapshot + (state.path to state.entry),
-                                    stateHashes =
-                                        it.stateHashes + (state.slot to state.sha256),
+                                    stateHashes = it.stateHashes + (state.slot to state.sha256),
+                                    stateRemoteHashes =
+                                        stored.contentHash?.let { hash -> it.stateRemoteHashes + (state.slot to hash) }
+                                            ?: (it.stateRemoteHashes - state.slot),
                                 )
                             }
                         }

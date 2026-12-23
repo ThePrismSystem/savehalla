@@ -27,6 +27,10 @@ data class GameRecord(
     val pkg: String? = null,
     /** The version of the emulator that made the save last uploaded. */
     val emulatorVersion: String? = null,
+    /** The RomM slot [contentHash] was last synced with. */
+    val slot: String? = null,
+    /** RomM's own hash of each state slot as it was when last synced. */
+    val stateRemoteHashes: Map<Int, String> = emptyMap(),
 )
 
 /** Changes the game's record as [pkg] backs it up; a game now matched to another ROM starts a fresh one. */
