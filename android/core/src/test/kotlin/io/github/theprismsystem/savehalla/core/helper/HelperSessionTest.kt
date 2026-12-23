@@ -20,6 +20,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -61,6 +62,17 @@ class HelperSessionTest {
                 assertFailsWith<HelperGone> { session.call { Stat(it, "/a") } }
             }
             Unit
+        }
+
+    @Test
+    fun isGoneOnceTheHelperHangsUp() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                assertFalse(session.isGone)
+                fromHelper.close()
+                session.awaitGone()
+                assertTrue(session.isGone)
+            }
         }
 
     @Test

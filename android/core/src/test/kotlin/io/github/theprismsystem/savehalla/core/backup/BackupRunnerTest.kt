@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -22,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -121,6 +123,7 @@ class BackupRunnerTest {
     private val collector = FakeCollector()
     private val romm = FakeRomm()
     private var copyFails = false
+    private var helperGone = false
     private val runner =
         BackupRunner(
             collector,
@@ -133,6 +136,7 @@ class BackupRunnerTest {
                 { NOW },
                 { events += "uploading $it" },
             ) { path, into ->
+                if (helperGone) throw HelperGone()
                 if (copyFails) throw IOException("gone")
                 into.writeText("state at $path")
             },
@@ -422,6 +426,14 @@ class BackupRunnerTest {
         val outcome = run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
         assertTrue(outcome is BackupOutcome.Retry)
         assertNull(record(gshe))
+    }
+
+    @Test
+    fun helperGoneWhileCopyingAStateEndsTheRun() {
+        val path = "StateSaves/GSHE01.s01"
+        helperGone = true
+        assertFailsWith<HelperGone> { run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path))))) }
+        assertNull(record(gshe)?.lastError)
     }
 
     @Test

@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
@@ -123,7 +124,12 @@ class EmulatorSync(
         return if (skip != null) {
             SyncResult.Skipped(skip)
         } else {
-            withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+            try {
+                withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+            } catch (e: HelperGone) {
+                // Whatever was left goes in the next run, once the helper is back.
+                SyncResult.Ran(BackupOutcome.Retry(e.message.orEmpty()), emptyList())
+            }
         }
     }
 

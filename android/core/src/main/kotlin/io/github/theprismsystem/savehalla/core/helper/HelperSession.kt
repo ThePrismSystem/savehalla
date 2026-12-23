@@ -67,6 +67,9 @@ class HelperSession(
         return answer.await()
     }
 
+    /** True once the helper has hung up or [close] was called. */
+    val isGone: Boolean get() = !reader.isActive
+
     /** Returns once the helper has hung up or [close] was called. */
     suspend fun awaitGone() {
         reader.join()
