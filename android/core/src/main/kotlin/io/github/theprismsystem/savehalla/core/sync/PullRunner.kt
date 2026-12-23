@@ -78,7 +78,17 @@ class PullRunner(
                     identity == null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
                     else ->
                         fetch(target, pass.run.pkg) { client.downloadSave(remote.id, deviceId, unit) }
-                            ?: restore(pass, SaveRestore(target, identity, unit, located, overwriteLocal))
+                            ?: restore(
+                                pass,
+                                SaveRestore(
+                                    target,
+                                    identity,
+                                    unit,
+                                    located,
+                                    overwriteLocal,
+                                    TwoWayPlanner.remoteToken(remote),
+                                ),
+                            )
                 }
             } finally {
                 unit.delete()
@@ -103,12 +113,14 @@ class PullRunner(
             }
         }
 
+    /** [token] is what the next sync compares with RomM's save, recorded once it's restored. */
     private class SaveRestore(
         val target: GameTarget,
         val identity: GameIdentity,
         val unit: File,
         val located: List<String>,
         val overwriteLocal: Boolean,
+        val token: String,
     )
 
     private class StatePlace(
@@ -180,7 +192,7 @@ class PullRunner(
                     all
                         .withGame(save.target.game.path, save.target.romId, run.pkg) {
                             it.copy(
-                                contentHash = result.contentHash,
+                                contentHash = save.token,
                                 slot = Settings.SHARED_SLOT,
                                 pulledAtMs = environment.now(),
                                 lastError = null,

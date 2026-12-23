@@ -268,10 +268,21 @@ class TwoWaySyncTest {
         assertEquals(1, result.pulled)
         assertEquals(BackupOutcome.Done(0, 0), result.outcome)
         assertEquals("restored save", File(root, gci(gshe)).readText())
-        assertEquals("restored-hash", record().contentHash)
+        assertEquals("theirs", record().contentHash)
         assertEquals(File(root, gci(gshe)).length(), record().snapshot[gci(gshe)]?.size)
         assertEquals(emptyList(), uploads)
         assertEquals(false, restores.single().overwriteLocal)
+    }
+
+    @Test
+    fun changeAfterAPullUploads() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        changeHere()
+        assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
+        assertEquals("autosave", uploads.single().slot)
+        assertEquals(emptyMap(), records.read().conflicts)
     }
 
     @Test

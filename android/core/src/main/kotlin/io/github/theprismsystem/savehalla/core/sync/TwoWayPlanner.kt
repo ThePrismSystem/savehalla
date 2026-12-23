@@ -83,7 +83,7 @@ class TwoWayPlanner(
             }
         val remoteSave = remote.saves[target.romId]
         val synced = record?.contentHash?.takeIf { record.slot == Settings.SHARED_SLOT }
-        val save = SyncDecision.decide(local, remoteSave?.let { it.contentHash ?: "$REMOTE_ID${it.id}" }, synced)
+        val save = SyncDecision.decide(local, remoteSave?.let(::remoteToken), synced)
         val states = states(target, plan, record, remote.states[target.romId].orEmpty())
         return if (!hasSave &&
             remoteSave == null &&
@@ -152,11 +152,14 @@ class TwoWayPlanner(
             }
         }
 
-    private companion object {
+    companion object {
         /** Stand-ins that can't be a real hash: a change whose hash isn't known yet, and an unchanged side. */
-        const val LOCAL_CHANGE = "\u0000changed here"
-        const val REMOTE_CHANGE = "\u0000changed in RomM"
-        const val SYNCED = "\u0000as last synced"
-        const val REMOTE_ID = "\u0000RomM save "
+        private const val LOCAL_CHANGE = "\u0000changed here"
+        private const val REMOTE_CHANGE = "\u0000changed in RomM"
+        private const val SYNCED = "\u0000as last synced"
+        private const val REMOTE_ID = "\u0000RomM save "
+
+        /** What stands for RomM's save in the comparison: its hash, or its ID when RomM has no hash for it. */
+        fun remoteToken(save: RommSave): String = save.contentHash ?: "$REMOTE_ID${save.id}"
     }
 }

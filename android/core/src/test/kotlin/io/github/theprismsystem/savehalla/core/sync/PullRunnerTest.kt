@@ -136,7 +136,8 @@ class PullRunnerTest {
         assertEquals(mapOf("SlotA" to "8"), request.collect.options)
         assertEquals(listOf<Byte>(4), request.collect.state?.toList())
         val saved = record()
-        assertEquals("restored-hash", saved.contentHash)
+        // The base the next sync compares with is RomM's hash, which another client may not have made with sigil.
+        assertEquals("romm-hash", saved.contentHash)
         assertEquals("autosave", saved.slot)
         assertEquals(NOW, saved.pulledAtMs)
         assertNull(saved.lastError)
@@ -289,5 +290,15 @@ class PullRunnerTest {
         const val LAYOUT = "dolphin_standalone"
         const val STATE = "StateSaves/GSHE01.s01"
         const val NOW = 5_000L
+    }
+
+    @Test
+    fun saveWithoutRommsHashRecordsItsId() {
+        val unhashed = remoteSave.copy(contentHash = null)
+        assertEquals(
+            PullOutcome.Pulled,
+            runBlocking { runner.pullSave(pass, gshe, unhashed, listOf(gci(gshe)), false) },
+        )
+        assertEquals(TwoWayPlanner.remoteToken(unhashed), record().contentHash)
     }
 }
