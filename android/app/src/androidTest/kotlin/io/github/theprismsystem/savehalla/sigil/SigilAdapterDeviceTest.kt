@@ -109,6 +109,21 @@ class SigilAdapterDeviceTest {
     }
 
     @Test
+    fun collectRightAfterARestoreIsUnchanged() {
+        val theirs = File(work, "theirs")
+        assertIs<CollectResult.Collected>(collector.collect(request(game()), theirs))
+        edit()
+        val mine = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "mine")))
+        val restored =
+            assertIs<RestoreResult.Restored>(
+                restorer.restore(RestoreRequest(request(game(), mine.state), overwriteLocal = true), theirs),
+            )
+        val after =
+            assertIs<CollectResult.Collected>(collector.collect(request(game(), restored.state), File(work, "after")))
+        assertEquals(false, after.changed)
+    }
+
+    @Test
     fun restoreOverAChangeSinceTheLastSyncIsAConflict() {
         val unit = File(work, "unit")
         val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), unit))
