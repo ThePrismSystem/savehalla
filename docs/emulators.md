@@ -150,7 +150,8 @@ Sources:
 
 - Packages: `com.armsx3`, `com.armsx3.play`
 - Systems: PS3
-- Save folder: `{android_data}/files/config`
+- Save folder: the `config` folder inside the folder picked in ARMSX3 (`systemDir` in
+  `shared_prefs/ARMSX2.xml`), else `{android_data}/files/config`
 - Installed games: as aPS3e
 - Save layout in sigil: `armsx3`
 - Save states: not backed up
@@ -158,6 +159,7 @@ Sources:
 Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/ps3.md: layout armsx3, rooted at files/config/ or the folder the player picked, user 00000001
+- ARMSX3 on a device: shared_prefs/ARMSX2.xml systemDir names the folder the player picked, and its config/ holds dev_hdd0 and config.yml
 
 ## Cemu
 
@@ -194,13 +196,14 @@ Sources:
 
 - Packages: `dev.nxnative.android.peanuts`
 - Systems: Switch
-- Save folder: `{app_data}/files`, else `{android_data}/files`
+- Save folder: `{android_data}/files`, else `{app_data}/files`
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
 Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder
+- Peanuts on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy beside each, which sigil leaves out; the private files folder holds none
 
 ## RetroArch
 
@@ -213,7 +216,8 @@ Sources:
 RetroArch names a game's saves and states after its file, and sorts them into a folder named after
 the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
 the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
-waits. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
+waits. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
+read as the folders they point to, and the history file is the one `content_history_path` names. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
 SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
 Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
 
@@ -223,4 +227,6 @@ Sources:
 - frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder
 - runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise
 - tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together
+- libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree
+- configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/
 - argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm

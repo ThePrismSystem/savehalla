@@ -17,10 +17,11 @@
     ]
   },
   "saveRoot": [
-    "{app_data}/files",
-    "{android_data}/files"
+    "{android_data}/files",
+    "{app_data}/files"
   ],
   "sources": [
-    "argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/<title id>/ and saves/<title id>_device/ in the app's files folder"
+    "argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/<title id>/ and saves/<title id>_device/ in the app's files folder",
+    "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none"
   ]
 }

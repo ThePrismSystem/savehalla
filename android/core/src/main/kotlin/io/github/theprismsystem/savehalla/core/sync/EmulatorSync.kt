@@ -277,8 +277,7 @@ class EmulatorSync(
                 access
                     .readText(
                         PathTemplate.resolve(source.file, pkg),
-                    )?.let(source::read)
-                    ?.let { DocumentTree.toPath(it) }
+                    )?.let(source::rootFrom)
             }
         return (
             listOfNotNull(named) +

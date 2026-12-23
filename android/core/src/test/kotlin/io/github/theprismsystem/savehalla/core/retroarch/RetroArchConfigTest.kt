@@ -35,7 +35,7 @@ class RetroArchConfigTest {
         val config = parse("")
         assertEquals(Sorting("$root/saves", byCore = true, byContent = false, inContentDir = false), config.saves)
         assertEquals(Sorting("$root/states", byCore = true, byContent = false, inContentDir = false), config.states)
-        assertEquals(appData, config.historyDir)
+        assertEquals("$appData/content_history.lpl", config.historyFile)
         assertEquals("$root/playlists", config.playlistDir)
         assertEquals("$appData/info", config.infoDir)
         assertNull(config.cloudSync)
@@ -87,5 +87,43 @@ class RetroArchConfigTest {
         )
         assertFalse(sync.coversRomm("https://other.example"))
         assertFalse(CloudSync("https://romm.example/dav/", syncsSaves = true).coversRomm("https://romm.example"))
+    }
+
+    @Test
+    fun safFoldersAreRead() {
+        val config =
+            parse(
+                "savefile_directory = \"saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2F" +
+                    "1A2B-3C4D%253Aroms%252Fsaves\"\n",
+            )
+        assertEquals("/storage/1A2B-3C4D/roms/saves", config.saves.folder)
+    }
+
+    @Test
+    fun theHistoryFileTheConfigNamesIsRead() {
+        val history = "/storage/emulated/0/RetroArch/playlists/builtin/content_history.lpl"
+        assertEquals(history, parse("content_history_path = \"$history\"\n").historyFile)
+    }
+
+    @Test
+    fun anEmptyHistoryPathFallsBackToTheHistoryFolder() {
+        val config = parse("content_history_path = \"\"\ncontent_history_dir = \"/storage/emulated/0/RA/history\"\n")
+        assertEquals("/storage/emulated/0/RA/history/content_history.lpl", config.historyFile)
+    }
+
+    @Test
+    fun anEmptyHistoryFolderMeansTheAppsFolder() {
+        assertEquals("$appData/content_history.lpl", parse("content_history_dir = \"\"\n").historyFile)
+    }
+
+    @Test
+    fun aHistoryPathInTheConfigsFolder() {
+        assertEquals("$root/history.lpl", parse("content_history_path = \":/history.lpl\"\n").historyFile)
+    }
+
+    @Test
+    fun aFolderOfAnotherProviderStaysAsItIs() {
+        val other = "content://com.example.cloud/tree/saves"
+        assertEquals(other, parse("savefile_directory = \"$other\"\n").saves.folder)
     }
 }

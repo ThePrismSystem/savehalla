@@ -67,7 +67,7 @@ class RetroArchPlanner(
     }
 
     private suspend fun cores(config: RetroArchConfig): Map<String, String> {
-        val history = access.readText("${config.historyDir}/$HISTORY")?.let(RetroArchHistory::cores).orEmpty()
+        val history = access.readText(config.historyFile)?.let(RetroArchHistory::cores).orEmpty()
         val playlists =
             access
                 .walk(config.playlistDir, 1)
@@ -113,7 +113,6 @@ class RetroArchPlanner(
 
     private companion object {
         const val CONFIG = "retroarch.cfg"
-        const val HISTORY = "content_history.lpl"
         const val PLAYLIST = ".lpl"
         const val APP_DATA = "{app_data}"
     }

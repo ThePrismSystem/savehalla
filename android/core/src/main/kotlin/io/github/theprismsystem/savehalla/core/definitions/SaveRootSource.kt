@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.w3c.dom.Document
@@ -29,7 +30,8 @@ enum class SourceFormat {
 }
 
 /**
- * A file of the emulator's ([file] is a [PathTemplate]) that names its save root. With [onlyIf], a prefs-xml
+ * A file of the emulator's ([file] is a [PathTemplate]) that names its save root, or the folder that
+ * holds it in [subfolder]. With [onlyIf], a prefs-xml
  * value counts only while another preference says it's in use: an emulator can keep a custom folder's path
  * after switching back to its default one.
  */
@@ -39,7 +41,14 @@ data class SaveRootSource(
     val format: SourceFormat,
     val key: String? = null,
     val onlyIf: PreferenceCondition? = null,
+    val subfolder: String? = null,
 ) {
+    /** The save root as a path: the folder [text] names, and [subfolder] under it. */
+    fun rootFrom(text: String): String? {
+        val folder = read(text)?.let { DocumentTree.toPath(it) } ?: return null
+        return if (subfolder == null) folder else "$folder/$subfolder"
+    }
+
     /** The save root the file's [text] names: a path or a document tree link, or null. */
     fun read(text: String): String? =
         when (format) {
