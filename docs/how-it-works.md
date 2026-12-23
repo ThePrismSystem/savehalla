@@ -171,8 +171,9 @@ day and when you turn it on.
 - It skips games you answered "Which game is this?" for, games kept as folders, games
   installed inside an emulator and multi-disc playlists. A cue or gdi sheet goes first,
   then its track files once RomM lists the game.
-- After uploading, it asks RomM to scan that system, so the game shows up there. Until
-  the scan adds it, the Games screen says the game is uploaded and waiting for RomM.
+- After uploading, it asks RomM to scan that system, so the game shows up there, and
+  looks again 15 minutes later. When RomM doesn't allow that scan, the Games screen says
+  the game is uploaded and waits for RomM's next scan.
 
 ## RetroArch
 
