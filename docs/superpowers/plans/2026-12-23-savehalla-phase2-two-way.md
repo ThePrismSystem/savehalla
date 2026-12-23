@@ -191,9 +191,9 @@ when {
 }
 ```
 
-  - `data class RemoteView(val saves: Map<Int, RommSave>, val states: Map<Int, Map<Int, RommState>>)` with `companion fun of(saves: List<RommSave>, states: List<RommState>, layout: String, stateSlot: (RommState) -> Int?)`: per ROM the newest save whose `emulator` is `layout`, and per ROM and slot the newest such state.
-  - `data class GameDecision(val target: GameTarget, val save: SyncAction, val remoteSave: RommSave?, val states: Map<Int, Pair<SyncAction, RommState?>>)`.
-  - `object TwoWayPlanner { fun decide(targets: List<GameTarget>, localHash: (GameTarget) -> String?, localStates: (GameTarget) -> Map<Int, String>, records: SyncRecords, remote: RemoteView): List<GameDecision> }`: `synced` is the record's `contentHash` and `stateHashes`; a game RomM and the device both lack is left out.
+- `data class RemoteView(val saves: Map<Int, RommSave>, val states: Map<Int, Map<Int, RommState>>)` with `companion fun of(saves: List<RommSave>, states: List<RommState>, layout: String, stateSlot: (RommState) -> Int?)`: per ROM the newest save whose `emulator` is `layout`, and per ROM and slot the newest such state.
+- `data class GameDecision(val target: GameTarget, val save: SyncAction, val remoteSave: RommSave?, val states: Map<Int, Pair<SyncAction, RommState?>>)`.
+- `object TwoWayPlanner { fun decide(targets: List<GameTarget>, localHash: (GameTarget) -> String?, localStates: (GameTarget) -> Map<Int, String>, records: SyncRecords, remote: RemoteView): List<GameDecision> }`: `synced` is the record's `contentHash` and `stateHashes`; a game RomM and the device both lack is left out.
 
 - [ ] **Step 1: Write the failing tests**
 
