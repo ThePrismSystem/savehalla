@@ -61,6 +61,12 @@ data class StatusUiState(
     val uploadingGame: String? = null,
 )
 
+/** The game the Status screen has focused, with the screen's state, for the bottom screen. */
+data class FocusUi(
+    val row: StatusRow,
+    val state: StatusUiState,
+)
+
 /** What the screen can ask for; the activity wires each to the view model or a destination. */
 data class StatusActions(
     val onFocusGame: (StatusRow) -> Unit = {},
@@ -75,6 +81,9 @@ val NeedsAnswer = SemanticsPropertyKey<Boolean>("NeedsAnswer")
 internal var SemanticsPropertyReceiver.needsAnswer by NeedsAnswer
 
 const val SUMMARY_TAG = "summary"
+
+/** The focused game's column, which moves to the bottom screen on a device that has one. */
+const val FOCUS_COLUMN_TAG = "focus-column"
 private const val WIDE_DP = 600
 
 @Composable
@@ -82,6 +91,8 @@ fun StatusScreen(
     state: StatusUiState,
     actions: StatusActions,
     modifier: Modifier = Modifier,
+    /** The bottom screen shows the focused game and the face-button legend, so this screen drops both. */
+    panelElsewhere: Boolean = false,
 ) {
     val rows = state.needs + state.recent
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,9 +109,11 @@ fun StatusScreen(
         Headline(state.summary, state.uploadingGame, actions.onStartHelper)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val panel = @Composable { panelModifier: Modifier ->
-                selected?.let { FocusPanel(it, state, actions, panelModifier) }
+                selected?.takeUnless { panelElsewhere }?.let {
+                    FocusPanel(it, state, actions, panelModifier.testTag(FOCUS_COLUMN_TAG))
+                }
             }
-            if (maxWidth >= WIDE_DP.dp) {
+            if (maxWidth >= WIDE_DP.dp && !panelElsewhere) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     GameList(state, selected, select, actions, Modifier.weight(1f))
                     panel(Modifier.width(286.dp))
@@ -112,16 +125,21 @@ fun StatusScreen(
             }
         }
         ButtonLegend(
-            listOf(
-                LegendItem("A", stringResource(R.string.legend_open)),
-                LegendItem("X", stringResource(R.string.legend_answer_next)),
-                LegendItem("Y", stringResource(R.string.legend_upload_now)),
-            ),
+            if (panelElsewhere) emptyList() else statusLegend(),
             state.lastCheckMs?.let { stringResource(R.string.last_check, time(it, state.nowMs)) },
             Modifier.padding(top = 6.dp),
         )
     }
 }
+
+/** What the face buttons do on the Status screen. */
+@Composable
+internal fun statusLegend(): List<LegendItem> =
+    listOf(
+        LegendItem("A", stringResource(R.string.legend_open)),
+        LegendItem("X", stringResource(R.string.legend_answer_next)),
+        LegendItem("Y", stringResource(R.string.legend_upload_now)),
+    )
 
 private fun faceButton(
     key: Key,

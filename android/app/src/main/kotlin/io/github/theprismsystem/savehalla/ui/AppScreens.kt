@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,6 +123,11 @@ private fun Destinations(
 @Composable
 private fun Status(models: AppModels) {
     val state by models.status.state.collectAsStateWithLifecycle()
+    val elsewhere by models.status.panelElsewhere.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        models.status.shown(true)
+        onDispose { models.status.shown(false) }
+    }
     state?.let { current ->
         StatusScreen(
             current,
@@ -132,6 +138,7 @@ private fun Status(models: AppModels) {
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,
             ),
+            panelElsewhere = elsewhere,
         )
     }
 }
