@@ -1,5 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.upload.DiscFiles
+import java.io.File
+
 /**
  * Which files in a save root are each game's, so only games whose files changed are collected.
  * Sigil decides what goes in the upload; this only decides when to ask it. A file is a game's when
@@ -29,7 +32,10 @@ object SaveLocator {
         return targets.associate { it.game.path to locateOne(it, files, cards) }
     }
 
-    /** Saves named after the game's file, as RetroArch keeps them, directly in [folder]. */
+    /**
+     * Saves named after the game's file, as RetroArch keeps them, directly in [folder]. When that's
+     * the game's own folder, the game file and a disc sheet's tracks aren't saves.
+     */
     fun locateByStem(
         targets: List<GameTarget>,
         snapshot: SaveSnapshot,
@@ -42,8 +48,19 @@ object SaveLocator {
             }
         return targets.associate { target ->
             val prefix = "${stemOf(target.contentPath)}."
-            target.game.path to files.filter { it.substringAfterLast('/').startsWith(prefix) }.sorted()
+            val game = gameFileNames(target.contentPath)
+            target.game.path to
+                files
+                    .filter {
+                        val name = it.substringAfterLast('/')
+                        name.startsWith(prefix) && name !in game
+                    }.sorted()
         }
+    }
+
+    private fun gameFileNames(contentPath: String): Set<String> {
+        val file = File(contentPath)
+        return (DiscFiles.of(file).orEmpty().map { it.name } + file.name).toSet()
     }
 
     private fun locateOne(

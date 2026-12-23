@@ -1,11 +1,11 @@
 package io.github.theprismsystem.savehalla.core.backup
-
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.snapshot
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.target
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -99,5 +99,26 @@ class SaveLocatorTest {
     fun directoriesAreNotSaves() {
         val folder = SaveSnapshot(mapOf("GC/GSHE" to FileEntry("GC/GSHE", true, 0, 1)))
         assertEquals(emptyList(), SaveLocator.locate(listOf(gshe), folder, ::noCards)[gshe.game.path])
+    }
+
+    @Test
+    fun savesBesideTheGameLeaveTheGameAndItsTracksOut() {
+        val dir =
+            kotlin.io.path
+                .createTempDirectory("stem")
+                .toFile()
+        try {
+            java.io.File(dir, "Quest.cue").writeText("FILE \"Quest.bin\" BINARY\n  TRACK 01 MODE2/2352\n")
+            java.io.File(dir, "Quest.bin").writeText("track")
+            val game = LocalGame("${dir.path}/Quest.cue", 10, 1, "psx", null, null)
+            val files = listOf("roms/Quest.cue", "roms/Quest.bin", "roms/Quest.srm", "roms/Quest.1.mcr")
+            val snapshot = SaveSnapshot(files.associateWith { FileEntry(it, false, 1, 1) })
+            assertEquals(
+                mapOf(game.path to listOf("roms/Quest.1.mcr", "roms/Quest.srm")),
+                SaveLocator.locateByStem(listOf(GameTarget(game, 1, game.path)), snapshot, "roms"),
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }
