@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.os.Build
 import android.os.Environment
@@ -53,7 +54,7 @@ class SetupViewModel(
             graph,
             viewModelScope,
             deviceName(app),
-            AndroidSettings.Secure.getString(app.contentResolver, AndroidSettings.Secure.ANDROID_ID),
+            androidId(app),
         ) { refresh() }
 
     val state: StateFlow<SetupUiState?> =
@@ -159,3 +160,11 @@ class SetupViewModel(
             Global.getString(app.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
     }
 }
+
+/**
+ * Android's ID for apps signed with SaveHalla's key on this device. It outlives a reinstall, so RomM
+ * sees the same device again; only a hash of it leaves the device.
+ */
+@SuppressLint("HardwareIds")
+private fun androidId(app: Application): String? =
+    AndroidSettings.Secure.getString(app.contentResolver, AndroidSettings.Secure.ANDROID_ID)

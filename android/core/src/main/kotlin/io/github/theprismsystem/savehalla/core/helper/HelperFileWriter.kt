@@ -36,17 +36,21 @@ internal class HelperFileWriter(
             }
         if (problem != null) return Failure(request.id, FailureCode.BAD_REQUEST, problem)
         if (request.offset == 0L) start(target, root, part, payload) else append(part, payload)
-        if (request.last) {
-            if (linkBetween(root, part)) return Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} moved")
-            Files.move(
-                part.toPath(),
-                target.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
-            open -= part
+        return when {
+            !request.last -> Ok(request.id)
+            // Checked again: the folders could have changed while the parts came in.
+            linkBetween(root, part) -> Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} moved")
+            else -> {
+                Files.move(
+                    part.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+                open -= part
+                Ok(request.id)
+            }
         }
-        return Ok(request.id)
     }
 
     fun remove(request: RemoveFile): HelperResponse {

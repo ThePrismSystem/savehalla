@@ -124,9 +124,6 @@ class HelperRequestHandler(
         path: String,
     ): Failure = Failure(id, FailureCode.NOT_FOUND, "$path doesn't exist")
 
-    private fun File.entry(name: String): FileEntry? =
-        if (exists()) FileEntry(name, isDirectory, if (isDirectory) 0 else length(), lastModified()) else null
-
     companion object {
         const val MAX_TEXT = 1_048_576
         const val MAX_WALK_ENTRIES = FolderWalk.MAX_ENTRIES
@@ -135,3 +132,6 @@ class HelperRequestHandler(
         private val NONE = ByteArray(0)
     }
 }
+
+private fun File.entry(name: String): FileEntry? =
+    if (exists()) FileEntry(name, isDirectory, if (isDirectory) 0 else length(), lastModified()) else null

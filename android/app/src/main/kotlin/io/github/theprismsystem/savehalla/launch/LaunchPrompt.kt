@@ -21,9 +21,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A starting emulator's process the helper holds, and the session that can let it run. */
 @DeviceOnly
@@ -82,10 +82,11 @@ class LaunchPrompt(
                 }
             try {
                 withContext(Dispatchers.Main) { popup.show(shown) { answer.complete(it) } }
-                select {
-                    answer.onAwait { it }
-                    released.onAwait { null }
-                    onTimeout(answerMs) { null }
+                withTimeoutOrNull(answerMs) {
+                    select {
+                        answer.onAwait { it }
+                        released.onAwait { null }
+                    }
                 }
             } finally {
                 released.cancel()
