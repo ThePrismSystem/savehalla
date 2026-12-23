@@ -91,7 +91,10 @@ class BackupPlanner(
                 now.entries
                     .filter { (path, entry) -> !entry.isDirectory && path.substringBeforeLast('/', "") == rule.folder }
                     .mapNotNull { (path, _) ->
-                        rule.matches(path.substringAfterLast('/'), identity)?.let { it to path }
+                        rule.matches(path.substringAfterLast('/'), identity, stemOf(target.contentPath))?.let {
+                            it to
+                                path
+                        }
                     }
             }.toMap()
     }
@@ -116,3 +119,6 @@ class BackupPlanner(
         }
     }
 }
+
+/** A game file's name without its folder or extension. */
+fun stemOf(path: String): String = path.substringAfterLast('/').substringBeforeLast('.')

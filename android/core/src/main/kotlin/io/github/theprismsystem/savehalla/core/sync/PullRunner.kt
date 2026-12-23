@@ -180,7 +180,7 @@ class PullRunner(
                 save.identity,
                 run.definition.layout,
                 save.target.contentPath,
-                run.saveRoot,
+                run.sigilRoot,
                 run.listing,
                 run.options,
                 settings().profiles[run.pkg] ?: run.profile,

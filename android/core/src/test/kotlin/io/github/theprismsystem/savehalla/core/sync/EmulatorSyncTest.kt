@@ -138,7 +138,11 @@ class EmulatorSyncTest {
             override suspend fun platforms(): List<RommPlatform> {
                 platformCalls++
                 catalogFailure?.let { throw it }
-                return listOf(RommPlatform(1, "ngc", "GameCube"), RommPlatform(2, "psx", "PlayStation"))
+                return listOf(
+                    RommPlatform(1, "ngc", "GameCube"),
+                    RommPlatform(2, "psx", "PlayStation"),
+                    RommPlatform(3, "gba", "Game Boy Advance"),
+                )
             }
 
             override suspend fun roms(
@@ -146,7 +150,7 @@ class EmulatorSyncTest {
                 offset: Int,
                 limit: Int,
             ): RomPage {
-                val slug = if (platformId == 1) "ngc" else "psx"
+                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba").getValue(platformId)
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
         }
@@ -446,6 +450,94 @@ class EmulatorSyncTest {
         write(gci, "changed")
         sync(listOf(withProfile))
         assertEquals("02", requests.last().profile)
+    }
+
+    private val raPkg = "com.retroarch.aarch64"
+    private val ra = File(dir, "retroarch").apply { mkdirs() }
+    private val raData = File(dir, "retroarch-data")
+    private val quest = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)
+    private val retroarch =
+        EmulatorDefinition(
+            "retroarch",
+            "RetroArch",
+            listOf(raPkg),
+            "libretro",
+            listOf("gba"),
+            mapOf("gba" to listOf("gba")),
+            listOf(ra.path),
+            states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)),
+            perCore = true,
+        )
+    private val raConfig = "content_history_dir = \"${raData.path}\"\nlibretro_info_path = \"${raData.path}/info\"\n"
+    private val webdav = "cloud_sync_enable = \"true\"\ncloud_sync_driver = \"webdav\"\n"
+
+    private fun retroArchGame(
+        history: Boolean = true,
+        config: String = raConfig,
+    ): File {
+        settings.update { it.copy(watched = setOf(raPkg), serverUrl = "https://romm.example") }
+        val game = File(games, "Quest (USA).gba").apply { writeText("rom") }
+        identities[game.name] = quest
+        roms += rom(9, "AGBQUEST", platform = "gba")
+        write("retroarch.cfg", config, ra)
+        File(raData, "info/mgba_libretro.info").apply { parentFile.mkdirs() }.writeText("corename = \"mGBA\"\n")
+        if (history) {
+            File(raData, "content_history.lpl")
+                .writeText(
+                    "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}]}",
+                )
+        }
+        return game
+    }
+
+    private fun raSync() = sync(listOf(dolphin, retroarch), forPackage = raPkg)
+
+    @Test
+    fun retroArchSyncingWithThisRommIsSkipped() {
+        retroArchGame(config = raConfig + webdav + "webdav_url = \"https://romm.example/api/sync/retroarch/\"\n")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Skipped(SkipReason.SYNCS_ITSELF), raSync())
+        assertEquals(setOf(raPkg), records.read().ownSync)
+        assertEquals(emptyList(), saves)
+    }
+
+    @Test
+    fun syncToAnotherServerIsIgnored() {
+        retroArchGame(config = raConfig + webdav + "webdav_url = \"https://other.example/api/sync/retroarch/\"\n")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
+        assertEquals(emptySet(), records.read().ownSync)
+    }
+
+    @Test
+    fun gameUsesItsCoresLayout() {
+        retroArchGame()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        write("saves/mGBA/Quest (USA) II.srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
+        val request = requests.single()
+        assertEquals("mgba", request.layout)
+        assertEquals("${ra.path}/saves/mGBA", request.saveRoot)
+        assertEquals(setOf("Quest (USA).srm", "Quest (USA) II.srm"), request.listing.toSet())
+        assertEquals("mgba", saves.single().emulator)
+    }
+
+    @Test
+    fun gameWithoutACoreIsNoted() {
+        val game = retroArchGame(history = false)
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), raSync())
+        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun retroArchStatesAreFoundByTheRomsName() {
+        retroArchGame()
+        write("states/mGBA/Quest (USA).state1", under = ra)
+        write("states/mGBA/Quest (USA) II.state2", under = ra)
+        raSync()
+        assertEquals("mgba", states.single().emulator)
     }
 
     @Test

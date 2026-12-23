@@ -56,6 +56,9 @@
     <string name="game_matched_by_id">Matched by game ID %s</string>
     <string name="game_matched_by_answer">Matched by your answer</string>
     <string name="game_matched_by_title">Matched by name</string>
+    <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
+    <string name="emulators_syncs_itself">RetroArch syncs with RomM itself</string>
+    <string name="emulators_syncs_itself_detail">Its cloud sync sends saves and save states to your RomM server, so SaveHalla leaves RetroArch alone.</string>
     <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
 
     <!-- Which game is this? -->

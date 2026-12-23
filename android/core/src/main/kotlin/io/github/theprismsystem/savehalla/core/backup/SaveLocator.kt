@@ -29,6 +29,23 @@ object SaveLocator {
         return targets.associate { it.game.path to locateOne(it, files, cards) }
     }
 
+    /** Saves named after the game's file, as RetroArch keeps them, directly in [folder]. */
+    fun locateByStem(
+        targets: List<GameTarget>,
+        snapshot: SaveSnapshot,
+        folder: String,
+    ): Map<String, List<String>> {
+        val files =
+            snapshot.entries.filterValues { !it.isDirectory }.keys.filter {
+                it.substringBeforeLast('/') ==
+                    folder
+            }
+        return targets.associate { target ->
+            val prefix = "${stemOf(target.contentPath)}."
+            target.game.path to files.filter { it.substringAfterLast('/').startsWith(prefix) }.sorted()
+        }
+    }
+
     private fun locateOne(
         target: GameTarget,
         files: List<String>,

@@ -31,6 +31,8 @@ data class EmulatorDefinition(
     val installedGames: List<String> = emptyList(),
     /** The emulator's setting naming the profile it plays as; `{root}` is the save root. */
     val profileFrom: SaveRootSource? = null,
+    /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
+    val perCore: Boolean = false,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )

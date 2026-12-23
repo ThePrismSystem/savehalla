@@ -125,6 +125,20 @@ private fun Supported(
                 colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
             )
         }
+        if (row.syncsItself) {
+            Text(
+                stringResource(R.string.emulators_syncs_itself),
+                Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Tokens.Text,
+            )
+            Text(
+                stringResource(R.string.emulators_syncs_itself_detail),
+                Modifier.padding(bottom = 6.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = Tokens.TextSecondary,
+            )
+        }
         if (row.profiles.isNotEmpty()) {
             Text(
                 stringResource(R.string.emu_profile),

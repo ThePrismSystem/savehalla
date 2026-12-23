@@ -25,6 +25,7 @@ class DefinitionLoaderTest {
                 "pcsx2",
                 "peanuts",
                 "ppsspp",
+                "retroarch",
                 "vita3k",
                 "xendroid",
             ),

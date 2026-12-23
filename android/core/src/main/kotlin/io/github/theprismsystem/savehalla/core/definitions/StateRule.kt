@@ -11,6 +11,9 @@ enum class IdForm {
 
     /** The title ID's hex read as ASCII: GameCube and Wii title ID 475A4C45 is GZLE. */
     ASCII_TITLE_ID,
+
+    /** The game file's name without its extension, as RetroArch names states. */
+    CONTENT_STEM,
 }
 
 /** State files in [folder] (relative to the save root) whose names match [pattern], with groups `id` and `slot`. */
@@ -21,21 +24,34 @@ data class StateRule(
     val id: IdForm,
 )
 
-/** The slot [fileName] holds for [game], or null when it isn't one of the game's states. */
+/**
+ * The slot [fileName] holds for [game], or null when it isn't one of the game's states. [stem] is the
+ * game file's name without its extension, for states named after it.
+ */
 fun StateRule.matches(
     fileName: String,
     game: GameIdentity,
+    stem: String? = null,
 ): Int? {
     val expected =
         when (id) {
             IdForm.TITLE_ID -> game.titleId
             IdForm.SAVE_ID -> game.saveId
             IdForm.ASCII_TITLE_ID -> asciiOfHex(game.titleId)
+            IdForm.CONTENT_STEM -> stem
         }
     val match = Regex(pattern).matchEntire(fileName)
     val named = match?.groups?.get("id")?.value
     val sameGame = expected != null && named != null && named.equals(expected, ignoreCase = true)
-    return if (sameGame) match.groups["slot"]?.value?.toIntOrNull() else null
+    // RetroArch's first slot has no number: Game.state.
+    return if (sameGame) {
+        match.groups["slot"]
+            ?.value
+            ?.ifEmpty { "0" }
+            ?.toIntOrNull()
+    } else {
+        null
+    }
 }
 
 private const val HEX = 16

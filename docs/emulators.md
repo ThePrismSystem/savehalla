@@ -201,3 +201,26 @@ Sources:
 Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder
+
+## RetroArch
+
+- Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`
+- Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast
+- Settings: `retroarch.cfg` in `{android_data}/files`, else `{app_data}/files`
+- Save layout in sigil: the core that plays the game, by its library name without `_libretro`, such as `mgba`
+- Save states: `<game file name>.state` and `.state1` and up, in the state folder
+
+RetroArch names a game's saves and states after its file, and sorts them into a folder named after
+the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
+the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
+waits. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
+SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
+Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
+
+Sources:
+
+- pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir
+- frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder
+- runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise
+- tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together
+- argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm

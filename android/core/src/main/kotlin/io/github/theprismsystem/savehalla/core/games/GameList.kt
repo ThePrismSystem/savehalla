@@ -12,6 +12,8 @@ data class GameRow(
     val title: String,
     val group: String,
     val match: MatchResult?,
+    /** RetroArch has no core for it yet, so its saves wait until it's played there. */
+    val noCore: Boolean = false,
 )
 
 object GameList {
@@ -33,6 +35,7 @@ object GameList {
         matches: Map<String, MatchResult>,
         filter: GameFilter,
         emulators: Map<String, String>,
+        noCore: Set<String> = emptySet(),
     ): List<GameRow> =
         index.games
             .map { game ->
@@ -41,7 +44,7 @@ object GameList {
                 val title =
                     rom?.let { it.name ?: it.fsName } ?: game.path.substringAfterLast('/').substringBeforeLast('.')
                 val platform = game.platform.orEmpty()
-                GameRow(game.path, title, emulators[platform] ?: platform, match)
+                GameRow(game.path, title, emulators[platform] ?: platform, match, game.path in noCore)
             }.filter { row ->
                 when (filter) {
                     GameFilter.ALL -> true

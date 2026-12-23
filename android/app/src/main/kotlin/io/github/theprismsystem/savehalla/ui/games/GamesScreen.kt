@@ -155,6 +155,13 @@ private fun GameItem(
                 color = if (asks) Tokens.NeedsAnswer else Tokens.TextSecondary,
             )
         }
+        if (row.noCore) {
+            Text(
+                stringResource(R.string.games_no_core),
+                style = MaterialTheme.typography.bodySmall,
+                color = Tokens.TextSecondary,
+            )
+        }
     }
 }
 

@@ -80,4 +80,10 @@ class GameListTest {
             )
         assertEquals(GameRow("/n/mario.z64", "mario", "n64", null), rows.single())
     }
+
+    @Test
+    fun gameWithoutACoreIsMarked() {
+        val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, noCore = setOf("/p/crisis.cso"))
+        assertEquals(listOf("/p/crisis.cso"), rows.filter { it.noCore }.map { it.path })
+    }
 }

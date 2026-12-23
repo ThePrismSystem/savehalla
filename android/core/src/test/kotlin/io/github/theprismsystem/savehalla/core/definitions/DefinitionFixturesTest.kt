@@ -5,6 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DefinitionFixturesTest {
     private fun definition(id: String) = DefinitionLoader.loadAll().single { it.id == id }
@@ -252,5 +253,24 @@ class DefinitionFixturesTest {
         val peanuts = definition("peanuts")
         assertEquals(listOf("{app_data}/files", "{android_data}/files"), peanuts.saveRoot)
         assertEquals(listOf("switch"), peanuts.platforms)
+    }
+
+    @Test
+    fun retroarchStatesAreNamedAfterTheRom() {
+        val rule = definition("retroarch").states.single()
+        val game = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)
+        assertEquals(0, rule.matches("Quest (USA).state", game, "Quest (USA)"))
+        assertEquals(3, rule.matches("Quest (USA).state3", game, "Quest (USA)"))
+        assertNull(rule.matches("Quest (USA).state.auto", game, "Quest (USA)"))
+        assertNull(rule.matches("Quest (USA) II.state1", game, "Quest (USA)"))
+    }
+
+    @Test
+    fun retroarchSyncsPerCore() {
+        val retroarch = definition("retroarch")
+        assertEquals(listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"), retroarch.packages)
+        assertEquals(listOf("{android_data}/files", "{app_data}/files"), retroarch.saveRoot)
+        assertTrue(retroarch.perCore)
+        assertEquals(listOf("md", "gen", "smd"), retroarch.extensions["genesis"])
     }
 }

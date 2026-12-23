@@ -1,0 +1,104 @@
+{
+  "id": "retroarch",
+  "name": "RetroArch",
+  "packages": [
+    "com.retroarch.aarch64",
+    "com.retroarch",
+    "com.retroarch.ra32"
+  ],
+  "layout": "libretro",
+  "platforms": [
+    "gb",
+    "gbc",
+    "gba",
+    "n64",
+    "nds",
+    "genesis",
+    "32x",
+    "sms",
+    "gamegear",
+    "segacd",
+    "psx",
+    "psp",
+    "saturn",
+    "dreamcast"
+  ],
+  "extensions": {
+    "gb": [
+      "gb"
+    ],
+    "gbc": [
+      "gbc"
+    ],
+    "gba": [
+      "gba"
+    ],
+    "n64": [
+      "n64",
+      "z64",
+      "v64"
+    ],
+    "nds": [
+      "nds"
+    ],
+    "genesis": [
+      "md",
+      "gen",
+      "smd"
+    ],
+    "32x": [
+      "32x"
+    ],
+    "sms": [
+      "sms"
+    ],
+    "gamegear": [
+      "gg"
+    ],
+    "segacd": [
+      "cue",
+      "chd"
+    ],
+    "psx": [
+      "cue",
+      "chd",
+      "pbp",
+      "m3u"
+    ],
+    "psp": [
+      "iso",
+      "cso",
+      "pbp"
+    ],
+    "saturn": [
+      "cue",
+      "chd"
+    ],
+    "dreamcast": [
+      "gdi",
+      "cdi",
+      "chd"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files",
+    "{app_data}/files"
+  ],
+  "states": [
+    {
+      "folder": "",
+      "pattern": "^(?<id>.+)\\.state(?<slot>\\d*)$",
+      "id": "CONTENT_STEM"
+    }
+  ],
+  "perCore": true,
+  "sources": [
+    "pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir",
+    "frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder",
+    "runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise",
+    "tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together",
+    "configuration.c: cloud_sync_enable, cloud_sync_driver and webdav_url",
+    "argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm",
+    "argosy-sigil 2.0.0: SNES, NES, PC Engine, Neo Geo Pocket, WonderSwan and Lynx are located but not synced, so they are left out"
+  ]
+}

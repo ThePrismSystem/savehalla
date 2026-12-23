@@ -134,6 +134,38 @@ class SigilLayoutsDeviceTest {
         assertIs<CollectResult.Collected>(collectAs("peanuts", game, root))
     }
 
+    @Test
+    fun libretroCoresCollectCartSavesNamedAfterTheRom() {
+        val cores =
+            mapOf(
+                "gb" to "gambatte",
+                "gbc" to "gambatte",
+                "gba" to "mgba",
+                "n64" to "mupen64plus_next",
+                "genesis" to "genesis_plus_gx",
+                "sms" to "genesis_plus_gx",
+                "gamegear" to "genesis_plus_gx",
+                "32x" to "picodrive",
+                "nds" to "melonds",
+            )
+        val results =
+            cores
+                .map { (platform, core) ->
+                    val root = File(work, "ra-$platform/saves/$core")
+                    val extension = if (core == "melonds") "sav" else "srm"
+                    File(
+                        root,
+                        "Some Game (USA).$extension",
+                    ).apply { parentFile?.mkdirs() }.writeText("ram of $platform")
+                    val content = File(work, "roms/$platform/Some Game (USA).rom")
+                    val game = GameIdentity(platform, "Some Game (USA)", "Some Game (USA)", "Some Game (USA)", 0)
+                    val request =
+                        CollectRequest(game, core, content.path, root.path, emptyList(), emptyMap(), null, null)
+                    platform to collector.collect(request, File(work, "unit-$platform"))
+                }.toMap()
+        assertEquals(emptyMap(), results.filterValues { it !is CollectResult.Collected })
+    }
+
     private companion object {
         const val ACCOUNT = 0x17C
         const val HEADER = 0xA000

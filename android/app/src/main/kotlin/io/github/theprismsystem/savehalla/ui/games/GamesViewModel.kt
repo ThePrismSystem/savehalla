@@ -58,7 +58,8 @@ class GamesViewModel(
                             it
                     }
                 }.toMap()
-        return GamesUiState(filter, GameList.rows(library, matches, filter, names), titleIds)
+        val noCore = graph.records.read().noCore
+        return GamesUiState(filter, GameList.rows(library, matches, filter, names, noCore), titleIds)
     }
 
     private companion object {

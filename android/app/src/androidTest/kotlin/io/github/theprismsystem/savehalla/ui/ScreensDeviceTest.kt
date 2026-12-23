@@ -26,8 +26,14 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.games.GameFilter
+import io.github.theprismsystem.savehalla.core.games.GameRow
+import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsUiState
 import io.github.theprismsystem.savehalla.ui.games.Candidate
 import io.github.theprismsystem.savehalla.ui.games.GamesActions
 import io.github.theprismsystem.savehalla.ui.games.GamesScreen
@@ -160,6 +166,41 @@ class ScreensDeviceTest {
         settings(folderError = true)
         scrollTo(R.string.err_folder_location)
         rule.onNodeWithText(text(R.string.err_folder_location)).assertIsDisplayed()
+    }
+
+    @Test
+    fun gameWithoutACoreSaysToPlayItInRetroArch() {
+        val row = GameRow("/roms/gba/Quest.gba", "Quest", "RetroArch", MatchResult.NotInRomm, noCore = true)
+        rule.setContent {
+            SaveHallaTheme { GamesScreen(GamesUiState(GameFilter.ALL, listOf(row), emptyMap()), GamesActions()) }
+        }
+        rule.onNodeWithText(text(R.string.games_no_core)).assertIsDisplayed()
+    }
+
+    @Test
+    fun retroArchThatSyncsItselfSaysSo() {
+        val row =
+            EmulatorRow(
+                null,
+                "com.retroarch.aarch64",
+                "RetroArch",
+                "1.20",
+                3,
+                null,
+                true,
+                emptyList(),
+                syncsItself = true,
+            )
+        rule.setContent {
+            SaveHallaTheme {
+                EmulatorsScreen(
+                    EmulatorsUiState(listOf(row), emptyList(), emptyMap()),
+                    EmulatorsActions(),
+                )
+            }
+        }
+        rule.onNodeWithText(text(R.string.emulators_syncs_itself)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.emulators_syncs_itself_detail)).assertIsDisplayed()
     }
 
     @Test
