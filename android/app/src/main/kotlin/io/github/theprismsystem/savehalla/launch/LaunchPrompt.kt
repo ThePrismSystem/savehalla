@@ -25,6 +25,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 /** A starting emulator's process the helper holds, and the session that can let it run. */
+@DeviceOnly
 class Held(
     val session: HelperSession,
     val pkg: String,

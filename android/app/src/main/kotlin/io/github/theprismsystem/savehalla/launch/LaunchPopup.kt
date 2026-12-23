@@ -84,6 +84,7 @@ class LaunchPopup(
      * Takes A and B for the whole window as soon as it has focus, before Compose has a focused
      * element to send them to.
      */
+    @DeviceOnly
     private class Keys(
         context: Context,
         private val onAnswer: (Boolean) -> Unit,
@@ -101,6 +102,7 @@ class LaunchPopup(
     }
 
     /** Compose outside an activity needs a lifecycle and saved state of its own. */
+    @DeviceOnly
     private class Owner : SavedStateRegistryOwner {
         private val registry = LifecycleRegistry(this)
         private val saved = SavedStateRegistryController.create(this)

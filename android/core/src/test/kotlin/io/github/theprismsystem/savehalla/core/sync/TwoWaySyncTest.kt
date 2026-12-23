@@ -33,6 +33,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -141,6 +142,7 @@ class TwoWaySyncTest {
         var saves = listOf<RommSave>()
         var states = listOf<RommState>()
         var fail: RommException? = null
+        var downloadFail: RommException? = null
         var listings = 0
 
         override suspend fun saves(
@@ -158,7 +160,10 @@ class TwoWaySyncTest {
             id: Int,
             deviceId: String,
             into: File,
-        ) = into.writeText("unit $id")
+        ) {
+            downloadFail?.let { throw it }
+            into.writeText("unit $id")
+        }
 
         override suspend fun downloadState(
             id: Int,
@@ -384,6 +389,65 @@ class TwoWaySyncTest {
         assertEquals("state 6", File(root, "StateSaves/GSHE01.s02").readText())
         assertEquals(1, result.pulled)
         assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to "r2"), record().stateRemoteHashes)
+    }
+
+    @Test
+    fun stateChangedOnBothSidesNeedsAnAnswer() {
+        synced()
+        write("StateSaves/GSHE01.s01", "my state")
+        source.saves = listOf(remote("synced"))
+        sync()
+        write("StateSaves/GSHE01.s01", "my newer state")
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
+        sync()
+        val conflict = assertNotNull(records.read().conflicts[Conflicts.key(gshe.game.path, 1)])
+        assertEquals(7, conflict.remoteId)
+        assertEquals("dev-2", conflict.remoteDevice)
+        assertEquals("my newer state", File(root, "StateSaves/GSHE01.s01").readText())
+        assertEquals(1, stateUploads.size)
+    }
+
+    @Test
+    fun failedUploadPullsNothing() {
+        synced()
+        changeHere()
+        refuseUpload = RommException.Unreachable(IOException("down"))
+        source.saves = listOf(remote("synced"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        val result = sync()
+        assertIs<BackupOutcome.Retry>(result.outcome)
+        assertEquals(0, result.pulled)
+        assertFalse(File(root, "StateSaves/GSHE01.s02").exists())
+    }
+
+    @Test
+    fun signedOutDuringAPullStopsTheRun() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.downloadFail = RommException.Unauthorized()
+        assertEquals(BackupOutcome.SignedOut, sync().outcome)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun unreachableDuringAPullAsksForRetry() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.downloadFail = RommException.Unreachable(IOException("down"))
+        assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(sync().outcome).game)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun failedPullKeepsTheSaveAndNotesTheError() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.downloadFail = RommException.Http(404, "gone")
+        val result = sync()
+        assertEquals(BackupOutcome.Done(0, 0), result.outcome)
+        assertEquals(0, result.pulled)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+        assertNotNull(record().lastError)
     }
 
     @Test
