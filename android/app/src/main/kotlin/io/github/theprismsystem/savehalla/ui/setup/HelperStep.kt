@@ -13,10 +13,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val THOR = "thor"
+
+private fun starterAction(starter: String): Int =
+    when (starter) {
+        THOR -> R.string.action_start_thor
+        StartFile.STARTER -> R.string.starter_script
+        else -> R.string.action_start_su
+    }
 
 /** Starts the helper with a starter this device has; the step moves on once it answers. */
 @Composable
@@ -35,16 +43,7 @@ internal fun ColumnScope.HelperStep(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 starters.forEachIndexed { index, starter ->
-                    val label =
-                        stringResource(
-                            if (starter ==
-                                THOR
-                            ) {
-                                R.string.action_start_thor
-                            } else {
-                                R.string.action_start_su
-                            },
-                        )
+                    val label = stringResource(starterAction(starter))
                     if (index == 0) {
                         PrimaryButton(label, { onStart(starter) })
                     } else {
@@ -60,6 +59,7 @@ internal fun ColumnScope.HelperStep(
         LaunchResult.Denied -> Problem(stringResource(R.string.helper_denied))
         is LaunchResult.NoReply -> Problem(stringResource(R.string.helper_no_reply))
         is LaunchResult.Failed -> Problem(stringResource(R.string.helper_failed, problem.reason))
+        is LaunchResult.NeedsPlayer -> Body(stringResource(R.string.setup_script_steps, problem.path))
         else -> Unit
     }
 }

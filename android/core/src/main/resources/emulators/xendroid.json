@@ -1,0 +1,26 @@
+{
+  "id": "xendroid",
+  "name": "XenDroid",
+  "packages": [
+    "xendroid.compose",
+    "xendroid.compose.fork"
+  ],
+  "layout": "xendroid",
+  "platforms": [
+    "xbox360"
+  ],
+  "extensions": {
+    "xbox360": [
+      "iso",
+      "xex",
+      "zar"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files/compose"
+  ],
+  "sources": [
+    "emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir(\"compose\")",
+    "argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/<XUID>/<title id>/00000001/"
+  ]
+}

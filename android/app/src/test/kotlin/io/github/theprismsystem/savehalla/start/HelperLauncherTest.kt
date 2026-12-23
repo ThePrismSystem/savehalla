@@ -72,6 +72,38 @@ class HelperLauncherTest {
     }
 
     @Test
+    fun scriptStarterGoesLastAndWaitsForThePlayer() =
+        runBlocking {
+            val script =
+                FakeStarter("script", result = StartResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"))
+            val su = FakeStarter("su", result = StartResult.Failed("no binary"))
+            val result = launcher(script, su).ensureRunning(null)
+            assertEquals(LaunchResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"), result)
+            assertEquals(listOf("start with su"), su.commands)
+            assertEquals(listOf("start with script"), script.commands)
+        }
+
+    @Test
+    fun scriptStarterIsNotUsedWhenAnotherStartsTheHelper() =
+        runBlocking {
+            val script =
+                FakeStarter("script", result = StartResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"))
+            val thor = FakeStarter("thor")
+            assertIs<LaunchResult.Running>(launcher(script, thor).ensureRunning(null))
+            assertEquals(emptyList(), script.commands)
+        }
+
+    @Test
+    fun scriptPreferredAsksThePlayerWithoutTryingRoot() =
+        runBlocking {
+            val su = FakeStarter("su")
+            val script =
+                FakeStarter("script", result = StartResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"))
+            assertIs<LaunchResult.NeedsPlayer>(launcher(su, script).ensureRunning("script"))
+            assertEquals(emptyList(), su.commands)
+        }
+
+    @Test
     fun usesRunningHelper() =
         runBlocking {
             running = APP_VERSION

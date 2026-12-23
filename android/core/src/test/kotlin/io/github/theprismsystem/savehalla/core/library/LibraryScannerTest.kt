@@ -23,10 +23,8 @@ class LibraryScannerTest {
                 platform: String?,
             ): GameIdentity? {
                 calls += File(path).name to platform
-                return if (File(
-                        path,
-                    ).name.startsWith("$platform-")
-                ) {
+                // A folder game is known by its folder's name, as its marker file has a fixed one.
+                return if (File(path).name.startsWith("$platform-") || "/$platform-" in path) {
                     GameIdentity(platform!!, "ID", "ID", "ID", 0)
                 } else {
                     null
@@ -39,6 +37,7 @@ class LibraryScannerTest {
             definition("dolphin", mapOf("gamecube" to listOf("iso", "rvz"))),
             definition("pcsx2", mapOf("ps2" to listOf("iso", "chd"))),
             definition("duckstation", mapOf("psx" to listOf("cue", "m3u", "chd", "bin"))),
+            definition("vita3k", mapOf("psvita" to listOf("vpk"))).copy(folderGames = listOf("sce_sys/param.sfo")),
         )
 
     private val scanner = LibraryScanner(definitions, identifier, hashLimit = LIMIT)
@@ -180,5 +179,77 @@ class LibraryScannerTest {
 
     private companion object {
         const val LIMIT = 1024L
+    }
+
+    @Test
+    fun folderWithAMarkerIsOneGame() {
+        val app = File(dir, "vita/psvita-PCSE00001").apply { mkdirs() }
+        File(app, "sce_sys/param.sfo").apply { parentFile.mkdirs() }.writeText("sfo")
+        File(app, "eboot.bin").writeText("code")
+        val game = scanner.scan(listOf(dir), LibraryIndex(emptyList())).games.single()
+        assertEquals(app.path, game.path)
+        assertEquals("psvita", game.platform)
+        assertEquals("ID", game.identity?.titleId)
+        assertEquals(null, game.hashes)
+        assertEquals(true, game.isFolder)
+    }
+
+    @Test
+    fun filesInsideAFolderGameAreNotGamesThemselves() {
+        val app = File(dir, "psvita-PCSE00002").apply { mkdirs() }
+        File(app, "sce_sys/param.sfo").apply { parentFile.mkdirs() }.writeText("sfo")
+        File(app, "inner.vpk").writeText("not a game")
+        assertEquals(listOf(app.path), scanner.scan(listOf(dir), LibraryIndex(emptyList())).games.map { it.path })
+    }
+
+    @Test
+    fun folderGameIsNeverHashed() {
+        val app = File(dir, "psvita-PCSE00003").apply { mkdirs() }
+        File(app, "sce_sys/param.sfo").apply { parentFile.mkdirs() }.writeText("sfo")
+        val game = scanner.scan(listOf(dir), LibraryIndex(emptyList())).games.single()
+        assertEquals(game, scanner.ensureHashes(game))
+    }
+
+    @Test
+    fun rescanKeepsGamesInstalledInAnEmulator() {
+        val installed =
+            LocalGame(
+                "/data/vita/ux0/app/PCSE00001",
+                0,
+                5,
+                "psvita",
+                null,
+                null,
+                isFolder = true,
+                installedBy = "org.vita3k.emulator",
+            )
+        assertEquals(listOf(installed), scanner.scan(listOf(dir), LibraryIndex(listOf(installed))).games)
+    }
+
+    @Test
+    fun installedGameIsIdentifiedFromItsMarker() {
+        val copy = File(dir, "psvita-PCSE00001/param.sfo").apply { parentFile.mkdirs() }.apply { writeText("sfo") }
+        val game =
+            scanner.installedGame(
+                "/data/vita/ux0/app/PCSE00001",
+                9,
+                "sce_sys/param.sfo",
+                copy,
+                "org.vita3k.emulator",
+            )
+        assertEquals(
+            LocalGame(
+                "/data/vita/ux0/app/PCSE00001",
+                0,
+                9,
+                "psvita",
+                game.identity,
+                null,
+                isFolder = true,
+                installedBy = "org.vita3k.emulator",
+            ),
+            game,
+        )
+        assertEquals("ID", game.identity?.titleId)
     }
 }

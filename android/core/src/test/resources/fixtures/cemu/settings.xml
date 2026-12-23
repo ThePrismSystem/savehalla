@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<content>
+    <GamePaths>
+        <Entry>/storage/emulated/0/WiiU</Entry>
+        <Entry>content://com.android.externalstorage.documents/tree/1234-ABCD%3AWiiU</Entry>
+    </GamePaths>
+    <GameCache>
+        <Entry>/not/a/folder</Entry>
+    </GameCache>
+</content>

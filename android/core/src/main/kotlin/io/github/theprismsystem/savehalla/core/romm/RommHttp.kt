@@ -39,13 +39,13 @@ internal class RommHttp(
         url: HttpUrl,
         body: RequestBody,
         serializer: KSerializer<T>,
-    ): T = decode(check(postRaw(url, body)), serializer)
+    ): T = decode(check(send(url) { post(body) }), serializer)
 
-    /** The answer whatever its status, for calls that read errors themselves. */
-    suspend fun postRaw(
+    /** Sends the request [build] makes, with the token, and gives the answer whatever its status. */
+    suspend fun send(
         url: HttpUrl,
-        body: RequestBody,
-    ): Answer = call(request(url).post(body).build(), ::answer)
+        build: Request.Builder.() -> Unit,
+    ): Answer = call(request(url).apply(build).build(), ::answer)
 
     /** Writes a successful answer's body to [into]; any other answer throws as [check] does and leaves no file. */
     suspend fun download(

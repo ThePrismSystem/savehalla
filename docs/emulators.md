@@ -6,11 +6,16 @@ its packages, where it keeps saves and save states, and where each fact came fro
 `{android_data}` is the package's folder under `Android/data`, `{app_data}` its
 private folder, and `{shared}` the device's shared storage.
 
+Game folders the emulator's settings name are scanned along with the ones picked in
+SaveHalla. Games installed inside an emulator's own folder are read through the helper
+while that emulator syncs.
+
 ## Dolphin
 
 - Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`
 - Systems: GameCube, Wii
 - Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`, else `{android_data}/files`
+- Game folders: `[General] ISOPath0`, `ISOPath1` and so on in `Config/Dolphin.ini`
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
 
@@ -27,6 +32,7 @@ Sources:
 - Packages: `dev.eden.eden_emulator`, `dev.legacy.eden_emulator`, `dev.igawa6.edenduo`
 - Systems: Switch
 - Save folder: `{android_data}/files`
+- Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
 - Save layout in sigil: `eden`
 - Save states: not backed up
 
@@ -40,6 +46,7 @@ Sources:
 - Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar`, `io.github.lime3ds.android`
 - Systems: 3DS
 - Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `CITRA_DIRECTORY`
+- Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`
 - Save layout in sigil: `azahar`
 - Save states: `states`, files matching `^(?<id>[0-9A-F]{16})\.(?<slot>\d{2})\.cst$`
 
@@ -55,6 +62,7 @@ Sources:
 - Packages: `com.github.stenzek.duckstation`
 - Systems: PlayStation
 - Save folder: `{android_data}/files`
+- Game folders: `[GameList] RecursivePaths` and `Paths` in `settings.ini`
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
 - Memory cards are named after the game, so a game's card is found by the IDs on it
@@ -82,6 +90,7 @@ Sources:
 - Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
 - Systems: PlayStation 2
 - Save folder: `{android_data}/files`
+- Game folders: `[GameList] RecursivePaths` and `Paths` in `inis/PCSX2.ini`
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
 
@@ -96,6 +105,7 @@ Sources:
 - Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`
 - Systems: PSP
 - Save folder: the folder named in `{app_data}/files/memstick_dir.txt`, else `{android_data}/files`, else `{shared}`
+- Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, the game browser's last folder
 - Save layout in sigil: `ppsspp_standalone`
 - Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
 
@@ -104,3 +114,113 @@ Sources:
 - UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder
 - Core/SaveState.cpp: states are \<game ID>_\<version>_\<slot>.ppst in PSP/PPSSPP_STATE
 - argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA
+
+## Vita3K
+
+- Packages: `org.vita3k.emulator`, `org.vita3kplus.emulator`
+- Systems: PS Vita
+- Save folder: `pref-path` in `{android_data}/files/config.yml`, else `{android_data}/files/vita`
+- Installed games: each folder in `ux0/app` holding `sce_sys/param.sfo`
+- Profile: `user-id` in `config.yml` until you pick one in SaveHalla
+- Save layout in sigil: `vita3k`
+- Save states: not backed up
+
+Sources:
+
+- vita3k/app/src/app_init.cpp (Android): config.yml sits in the external files folder and the Vita tree in its vita/ folder
+- vita3k/config/include/config/config.h: pref-path moves the Vita tree; user-id is the profile Vita3K plays as
+- vita3k/packages/src/pkg.cpp: installed apps are ux0/app/\<TITLE_ID>, with sce_sys/param.sfo
+- argosy-sigil 2.0.0 docs/platforms/psvita.md: layout vita3k, saves at ux0/user/{profile}/savedata/{save_id}/, default user 00
+
+## aPS3e
+
+- Packages: `aenu.aps3e`
+- Systems: PS3
+- Save folder: `{android_data}/files/aps3e/config`
+- Installed games: each folder in `dev_hdd0/game` holding `PS3_GAME/PARAM.SFO` or `PARAM.SFO`
+- Save layout in sigil: `aps3e`
+- Save states: not backed up
+
+Sources:
+
+- aPS3e Application.java: the app's data is getExternalFilesDir("aps3e"), with RPCS3's tree in config/
+- argosy-sigil 2.0.0 docs/platforms/ps3.md: layout aps3e, saves at dev_hdd0/home/00000001/savedata/
+
+## ARMSX3
+
+- Packages: `com.armsx3`, `com.armsx3.play`
+- Systems: PS3
+- Save folder: `{android_data}/files/config`
+- Installed games: as aPS3e
+- Save layout in sigil: `armsx3`
+- Save states: not backed up
+
+Sources:
+
+- argosy-sigil 2.0.0 docs/platforms/ps3.md: layout armsx3, rooted at files/config/ or the folder the player picked, user 00000001
+
+## Cemu
+
+- Packages: `info.cemu.cemu`
+- Systems: Wii U
+- Save folder: `{android_data}/files`, else `{app_data}/files`
+- Game folders: `GamePaths/Entry` in `settings.xml`
+- Save layout in sigil: `cemu`
+- Save states: not backed up
+
+Only `.wua` files tell sigil which game they are; other Wii U files are matched by their hash or name.
+
+Sources:
+
+- src/android/app/src/main/java/info/cemu/cemu/common/android/context/ContextExtensions.kt: the user folder is getExternalFilesDir(null), else filesDir
+- src/android/app/src/main/java/info/cemu/cemu/CemuApplication.kt: settings and mlc01 sit in that user folder
+- src/config/CemuConfig.cpp: game folders are GamePaths/Entry in settings.xml
+- argosy-sigil 2.0.0 docs/platforms/wiiu.md: layout cemu, saves at mlc01/usr/save/\<high>/\<low>/user/\<profile>/
+
+## XenDroid
+
+- Packages: `xendroid.compose`, `xendroid.compose.fork`
+- Systems: Xbox 360
+- Save folder: `{android_data}/files/compose`
+- Save layout in sigil: `xendroid`
+- Save states: not backed up
+
+Sources:
+
+- emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir("compose")
+- argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/\<XUID>/\<title id>/00000001/
+
+## Peanuts
+
+- Packages: `dev.nxnative.android.peanuts`
+- Systems: Switch
+- Save folder: `{app_data}/files`, else `{android_data}/files`
+- Save layout in sigil: `peanuts`
+- Save states: not backed up
+
+Sources:
+
+- argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder
+
+## RetroArch
+
+- Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`
+- Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast
+- Settings: `retroarch.cfg` in `{android_data}/files`, else `{app_data}/files`
+- Save layout in sigil: the core that plays the game, by its library name without `_libretro`, such as `mgba`
+- Save states: `<game file name>.state` and `.state1` and up, in the state folder
+
+RetroArch names a game's saves and states after its file, and sorts them into a folder named after
+the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
+the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
+waits. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
+SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
+Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
+
+Sources:
+
+- pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir
+- frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder
+- runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise
+- tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together
+- argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm

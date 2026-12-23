@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,12 +26,16 @@ import io.github.theprismsystem.savehalla.ui.games.GamesScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
+import io.github.theprismsystem.savehalla.ui.settings.UploadSignInScreen
+import io.github.theprismsystem.savehalla.ui.setup.SetupActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupRoute
 import io.github.theprismsystem.savehalla.ui.shell.AppShell
 import io.github.theprismsystem.savehalla.ui.shell.Destination
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.ui.versions.VersionsActions
+import io.github.theprismsystem.savehalla.ui.versions.VersionsScreen
 
 /** First setup until backups have started, then the app's screens. */
 @Composable
@@ -45,54 +50,84 @@ fun SaveHallaRoot(models: AppModels) {
     }
 }
 
-/** The four destinations, with "Which game is this?" or "Both saves changed" over them while one is open. */
+/** The four destinations, or what opens over them: a question, a game's versions, or a sign-in. */
 @Composable
 fun AppScreens(models: AppModels) {
-    val question by models.asks.which.state
-        .collectAsStateWithLifecycle()
-    val conflict by models.asks.conflict.state
-        .collectAsStateWithLifecycle()
     val pickFolder =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let { models.settings.addFolder(it.toString()) }
         }
     val addFolder = { pickFolder.launch(null) }
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
-    val open = question
-    val choice = conflict
-    val asks = models.asks
-    if (open != null) {
-        Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
-    } else if (choice != null) {
-        val now = remember(choice.key) { System.currentTimeMillis() }
-        Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
-    } else {
+    if (!overlayShown(models.asks)) {
         val mode by models.settings.syncMode.collectAsStateWithLifecycle()
-        AppShell(destination, { destination = it }, mode) {
-            when (destination) {
-                Destination.STATUS -> Status(models)
-                Destination.GAMES -> {
-                    val state by models.games.state.collectAsStateWithLifecycle()
-                    state?.let { GamesScreen(it, GamesActions(models.games::filter, asks.which::open, addFolder)) }
-                }
-                Destination.EMULATORS -> {
-                    val state by models.emulators.state.collectAsStateWithLifecycle()
-                    state?.let {
-                        EmulatorsScreen(
-                            it,
-                            EmulatorsActions(models.emulators::watch, models.emulators::profile),
-                        )
-                    }
-                }
-                Destination.SETTINGS -> Settings(models, addFolder)
+        AppShell(destination, { destination = it }, mode) { Destinations(models, destination, addFolder) }
+    }
+}
+
+/** Shows the first of the open overlays, if any, and says whether it did. */
+@Composable
+private fun overlayShown(asks: Asks): Boolean {
+    val upload by asks.uploads.state.collectAsStateWithLifecycle()
+    val question by asks.which.state.collectAsStateWithLifecycle()
+    val versions by asks.versions.state.collectAsStateWithLifecycle()
+    val conflict by asks.conflict.state.collectAsStateWithLifecycle()
+    val signIn = upload.signIn
+    val open = question
+    val shown = versions
+    val choice = conflict
+    when {
+        signIn != null -> {
+            val flow = asks.uploads.signIn
+            val actions = SetupActions(flow::address, flow::check, flow::newCode, flow::tryAgain)
+            Surface(color = Tokens.Ground) { UploadSignInScreen(signIn, actions, asks.uploads::close) }
+        }
+        open != null -> Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
+        shown != null ->
+            Surface(color = Tokens.Ground) {
+                VersionsScreen(shown, VersionsActions(asks.versions::restore, asks.versions::close))
+            }
+        choice != null -> {
+            val now = remember(choice.key) { System.currentTimeMillis() }
+            Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
+        }
+    }
+    return signIn != null || open != null || shown != null || choice != null
+}
+
+@Composable
+private fun Destinations(
+    models: AppModels,
+    destination: Destination,
+    addFolder: () -> Unit,
+) {
+    val asks = models.asks
+    when (destination) {
+        Destination.STATUS -> Status(models)
+        Destination.GAMES -> {
+            val state by models.games.state.collectAsStateWithLifecycle()
+            state?.let {
+                GamesScreen(it, GamesActions(models.games::filter, asks.which::open, addFolder, asks.versions::open))
             }
         }
+        Destination.EMULATORS -> {
+            val state by models.emulators.state.collectAsStateWithLifecycle()
+            state?.let {
+                EmulatorsScreen(it, EmulatorsActions(models.emulators::watch, models.emulators::profile))
+            }
+        }
+        Destination.SETTINGS -> Settings(models, addFolder)
     }
 }
 
 @Composable
 private fun Status(models: AppModels) {
     val state by models.status.state.collectAsStateWithLifecycle()
+    val elsewhere by models.status.panelElsewhere.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        models.status.shown(true)
+        onDispose { models.status.shown(false) }
+    }
     state?.let { current ->
         StatusScreen(
             current,
@@ -103,6 +138,7 @@ private fun Status(models: AppModels) {
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,
             ),
+            panelElsewhere = elsewhere,
         )
     }
 }
@@ -125,10 +161,12 @@ private fun Settings(
     addFolder: () -> Unit,
 ) {
     val state by models.settings.state.collectAsStateWithLifecycle()
+    val uploads by models.asks.uploads.state
+        .collectAsStateWithLifecycle()
     val settings = models.settings
     state?.let {
         SettingsScreen(
-            it,
+            it.copy(uploads = uploads),
             SettingsActions(
                 settings::notification,
                 settings::keepVersions,
@@ -141,6 +179,7 @@ private fun Settings(
                 },
                 settings::restartHelper,
                 settings::mode,
+                models.asks.uploads::turn,
             ),
         )
     }

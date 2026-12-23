@@ -5,18 +5,24 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.ui.AppModels
 import io.github.theprismsystem.savehalla.ui.Asks
 import io.github.theprismsystem.savehalla.ui.SaveHallaRoot
+import io.github.theprismsystem.savehalla.ui.bottom.BottomScreenController
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
 import io.github.theprismsystem.savehalla.ui.games.GamesViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
+import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
+import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
+import kotlinx.coroutines.launch
 
 @DeviceOnly
 class MainActivity : ComponentActivity() {
@@ -26,13 +32,17 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private val which: WhichGameViewModel by viewModels()
     private val conflict: ConflictViewModel by viewModels()
+    private val versions: VersionsViewModel by viewModels()
     private val setup: SetupViewModel by viewModels()
+    private val uploads: UploadGamesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         SyncStatusService.startIfWanted(this)
-        val models = AppModels(status, games, emulators, settings, Asks(which, conflict), setup)
+        val models = AppModels(status, games, emulators, settings, Asks(which, conflict, versions, uploads), setup)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
+        val bottom = BottomScreenController(this, status.focused, StatusActions(onUploadNow = status::uploadNow))
+        lifecycleScope.launch { bottom.showing.collect { status.panelElsewhere.value = it } }
     }
 }

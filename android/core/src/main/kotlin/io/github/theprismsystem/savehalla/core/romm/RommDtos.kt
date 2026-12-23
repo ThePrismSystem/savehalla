@@ -51,6 +51,7 @@ internal data class DeviceTokenDto(
     @SerialName("access_token") val accessToken: String,
     @SerialName("device_id") val deviceId: String,
     @SerialName("expires_at") val expiresAt: String? = null,
+    val scopes: List<String> = emptyList(),
 )
 
 @Serializable
@@ -133,3 +134,20 @@ internal data class StateDto(
 ) {
     fun toState() = RommState(id, fileName, updatedAt, romId, contentHash, emulator, originDeviceId)
 }
+
+@Serializable
+internal data class UploadStartDto(
+    @SerialName("rom_id") val romId: Int?,
+    val filename: String,
+)
+
+@Serializable
+internal data class UploadStartedDto(
+    @SerialName("upload_id") val uploadId: String,
+)
+
+@Serializable
+internal data class ScanDto(
+    val type: String,
+    val platforms: List<Int>,
+)

@@ -24,6 +24,8 @@ class SetupSignIn(
     private val deviceName: String,
     /** Android's ID for this app on this device, which stays the same after a reinstall. */
     private val androidId: String?,
+    /** What to ask RomM to allow. */
+    private val scopes: suspend () -> List<String>,
     private val onSignedIn: () -> Unit,
 ) {
     private val current = MutableStateFlow<SignInUi>(SignInUi.Address(""))
@@ -75,7 +77,7 @@ class SetupSignIn(
         val signIn = DeviceSignIn(graph.signInClient(server), sleep = { delay(it) }, now = System::currentTimeMillis)
         val result =
             try {
-                signIn.run(installId, deviceName, BuildConfig.VERSION_NAME) { code ->
+                signIn.run(installId, deviceName, BuildConfig.VERSION_NAME, scopes()) { code ->
                     val link = server.resolve(code.verificationPath)?.toString() ?: code.verificationPath
                     val qrLink = server.resolve(code.verificationPathComplete)?.toString() ?: link
                     current.value = SignInUi.Code(code, link, qrLink)

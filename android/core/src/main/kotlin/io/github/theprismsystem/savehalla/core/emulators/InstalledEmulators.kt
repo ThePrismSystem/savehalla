@@ -15,6 +15,8 @@ data class EmulatorRow(
     val watched: Boolean,
     /** The profiles to pick from, when the emulator keeps saves for more than one. */
     val profiles: List<String>,
+    /** Its own sync sends saves and states to this RomM server, so SaveHalla leaves it alone. */
+    val syncsItself: Boolean = false,
 )
 
 /** What earlier runs found: games per definition ID, save roots and profiles per package. */
@@ -22,6 +24,7 @@ data class EmulatorFacts(
     val games: Map<String, Int> = emptyMap(),
     val saveRoots: Map<String, String> = emptyMap(),
     val profiles: Map<String, List<String>> = emptyMap(),
+    val ownSync: Set<String> = emptySet(),
 )
 
 object InstalledEmulators {
@@ -51,6 +54,7 @@ object InstalledEmulators {
                             .orEmpty()
                             .takeIf { it.size > 1 }
                             .orEmpty(),
+                        pkg in facts.ownSync,
                     )
                 }
             }

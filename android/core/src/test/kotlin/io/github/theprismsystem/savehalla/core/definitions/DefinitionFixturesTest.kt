@@ -5,6 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DefinitionFixturesTest {
     private fun definition(id: String) = DefinitionLoader.loadAll().single { it.id == id }
@@ -150,5 +151,126 @@ class DefinitionFixturesTest {
     @Test
     fun emptyTextIsNull() {
         assertNull(requireNotNull(definition("ppsspp").saveRootFrom).read("  \n"))
+    }
+
+    private fun folders(
+        id: String,
+        file: String,
+    ): List<String> = definition(id).gameFolders.single().read(File(fixture(id), file).readText())
+
+    @Test
+    fun dolphinReadsItsGameFolders() {
+        assertEquals(listOf("/storage/emulated/0/Games/GameCube"), folders("dolphin", "Config/Dolphin.ini"))
+    }
+
+    @Test
+    fun edenReadsItsGameFolders() {
+        assertEquals(
+            listOf("/storage/emulated/0/Switch", "/storage/1234-ABCD/Switch"),
+            folders("eden", "config/config.ini"),
+        )
+    }
+
+    @Test
+    fun duckstationReadsItsGameFolders() {
+        assertEquals(
+            listOf("/storage/emulated/0/PSX", "/storage/1234-ABCD/PSX", "/storage/1234-ABCD/More"),
+            folders("duckstation", "settings.ini"),
+        )
+    }
+
+    @Test
+    fun pcsx2ReadsItsGameFolders() {
+        assertEquals(listOf("/storage/emulated/0/PS2"), folders("pcsx2", "inis/PCSX2.ini"))
+    }
+
+    @Test
+    fun ppssppReadsItsGameFolder() {
+        assertEquals(listOf("/storage/emulated/0/PSP Games"), folders("ppsspp", "PSP/SYSTEM/ppsspp.ini"))
+    }
+
+    @Test
+    fun azaharReadsItsGameFolder() {
+        val file = "shared_prefs/org.azahar_emu.azahar_preferences.xml"
+        assertEquals(listOf("/storage/emulated/0/3DS"), folders("azahar", file))
+    }
+
+    @Test
+    fun vita3kFindsItsSaveRootAndPrefPath() {
+        val vita3k = definition("vita3k")
+        assertEquals(listOf("{android_data}/files/vita"), vita3k.saveRoot)
+        val config = File(fixture("vita3k"), "config.yml").readText()
+        assertEquals("/storage/1234-ABCD/Vita3K", requireNotNull(vita3k.saveRootFrom).read(config))
+        assertEquals("01", requireNotNull(vita3k.profileFrom).read(config))
+    }
+
+    @Test
+    fun vita3kListsInstalledApps() {
+        val vita3k = definition("vita3k")
+        assertEquals(listOf("ux0/app"), vita3k.installedGames)
+        assertEquals(listOf("sce_sys/param.sfo"), vita3k.folderGames)
+    }
+
+    @Test
+    fun aps3eFindsDevHdd0Games() {
+        val aps3e = definition("aps3e")
+        assertEquals(listOf("{android_data}/files/aps3e/config"), aps3e.saveRoot)
+        assertEquals(listOf("dev_hdd0/game"), aps3e.installedGames)
+        assertEquals(listOf("PS3_GAME/PARAM.SFO", "PARAM.SFO"), aps3e.folderGames)
+    }
+
+    @Test
+    fun armsx3UsesItsConfigFolder() {
+        val armsx3 = definition("armsx3")
+        assertEquals(listOf("com.armsx3", "com.armsx3.play"), armsx3.packages)
+        assertEquals(listOf("{android_data}/files/config"), armsx3.saveRoot)
+        assertEquals("armsx3", armsx3.layout)
+    }
+
+    @Test
+    fun cemuFindsMlcSaves() {
+        val cemu = definition("cemu")
+        assertEquals(listOf("info.cemu.cemu"), cemu.packages)
+        assertEquals(listOf("{android_data}/files", "{app_data}/files"), cemu.saveRoot)
+        assertEquals(listOf("wua", "wux", "wud", "rpx"), cemu.extensions["wiiu"])
+    }
+
+    @Test
+    fun cemuReadsGamePathsFromSettings() {
+        assertEquals(listOf("/storage/emulated/0/WiiU", "/storage/1234-ABCD/WiiU"), folders("cemu", "settings.xml"))
+    }
+
+    @Test
+    fun xendroidFindsContentSaves() {
+        val xendroid = definition("xendroid")
+        assertEquals(listOf("xendroid.compose", "xendroid.compose.fork"), xendroid.packages)
+        assertEquals(listOf("{android_data}/files/compose"), xendroid.saveRoot)
+        assertEquals("xendroid", xendroid.layout)
+    }
+
+    @Test
+    fun peanutsFindsSavesInItsFilesFolder() {
+        val peanuts = definition("peanuts")
+        assertEquals(listOf("{app_data}/files", "{android_data}/files"), peanuts.saveRoot)
+        assertEquals(listOf("switch"), peanuts.platforms)
+    }
+
+    @Test
+    fun retroarchStatesAreNamedAfterTheRom() {
+        val rule = definition("retroarch").states.single()
+        val game = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)
+        assertEquals(0, rule.matches("Quest (USA).state", game, "Quest (USA)"))
+        assertEquals(3, rule.matches("Quest (USA).state3", game, "Quest (USA)"))
+        assertNull(rule.matches("Quest (USA).state.auto", game, "Quest (USA)"))
+        assertNull(rule.matches("Quest (USA) II.state1", game, "Quest (USA)"))
+    }
+
+    @Test
+    fun retroarchSyncsPerCore() {
+        val retroarch = definition("retroarch")
+        assertEquals(listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"), retroarch.packages)
+        assertEquals(listOf("{android_data}/files", "{app_data}/files"), retroarch.saveRoot)
+        assertTrue(retroarch.perCore)
+        assertEquals(listOf("md", "gen", "smd"), retroarch.extensions["genesis"])
     }
 }

@@ -17,7 +17,15 @@ import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.Summary
 
-enum class AttentionKind { HELPER_STOPPED, SIGNED_OUT, WHICH_GAME, UPLOAD_FAILED, CONFLICT, NEWER_IN_ROMM }
+enum class AttentionKind {
+    HELPER_STOPPED,
+    SIGNED_OUT,
+    WHICH_GAME,
+    UPLOAD_FAILED,
+    CONFLICT,
+    NEWER_IN_ROMM,
+    HELPER_START_SCRIPT,
+}
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
 @DeviceOnly
@@ -59,7 +67,10 @@ class Notifier(
     fun expedited(): Notification =
         builder(STATUS).setContentTitle(context.getString(R.string.notif_expedited)).setSilent(true).build()
 
-    /** [game] names the game, for all but the first two kinds; [detail] is what RomM answered for UPLOAD_FAILED. */
+    /**
+     * [game] names the game, for the kinds about one game; [detail] is what RomM answered for
+     * UPLOAD_FAILED, and the start file's path for HELPER_START_SCRIPT.
+     */
     fun attention(
         kind: AttentionKind,
         game: String?,
@@ -83,6 +94,9 @@ class Notifier(
                     string(R.string.conflict_title) to context.getString(R.string.notif_conflict_text, game.orEmpty())
                 AttentionKind.NEWER_IN_ROMM ->
                     string(R.string.notif_newer_title) to context.getString(R.string.notif_newer_text, game.orEmpty())
+                AttentionKind.HELPER_START_SCRIPT ->
+                    string(R.string.notif_helper_stopped_title) to
+                        context.getString(R.string.helper_start_script, detail.orEmpty())
             }
         post(
             ATTENTION_ID + kind.ordinal,

@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 2
+    const val VERSION = 3
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -127,6 +127,17 @@ data class AllowOverlay(
 @SerialName("running")
 data class Running(
     override val id: Long,
+) : ControlRequest
+
+/**
+ * Adds the line that starts the helper through the start file to the firmware's boot script, or
+ * takes it out; answered NOT_FOUND when the firmware has no boot script.
+ */
+@Serializable
+@SerialName("set-boot-line")
+data class SetBootLine(
+    override val id: Long,
+    val enabled: Boolean,
 ) : ControlRequest
 
 @Serializable

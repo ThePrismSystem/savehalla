@@ -44,6 +44,10 @@ data class EmulatorRun(
     val saveRoot: String,
     val listing: List<String>,
     val options: Map<String, String>,
+    /** The profile the emulator's own settings name, used until the player picks one. */
+    val profile: String? = null,
+    /** The folder sigil reads the saves from: the save root, or a core's folder below it. */
+    val sigilRoot: String = saveRoot,
 )
 
 sealed interface BackupOutcome {
@@ -223,10 +227,10 @@ class BackupRunner(
             identity,
             layout,
             target.contentPath,
-            emulator.saveRoot,
+            emulator.sigilRoot,
             emulator.listing,
             emulator.options,
-            settings.profiles[pkg],
+            settings.profiles[pkg] ?: emulator.profile,
             records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
         )
 

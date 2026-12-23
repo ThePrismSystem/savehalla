@@ -18,6 +18,8 @@ class HelperRequestHandlerTest {
     private val held = mutableSetOf("pkg" to 7)
     private val resumed = mutableListOf<Pair<String, Int>>()
     private var overlays = 0
+    private val bootLines = mutableListOf<Boolean>()
+    private var bootScript = true
     private var stopped = false
     private val order = mutableListOf<String>()
     private val ownership = RecordingOwnership()
@@ -53,6 +55,11 @@ class HelperRequestHandlerTest {
 
                     override fun allowOverlay() {
                         overlays++
+                    }
+
+                    override fun setBootLine(enabled: Boolean): Boolean {
+                        bootLines += enabled
+                        return bootScript
                     }
                 },
         )
@@ -453,5 +460,19 @@ class HelperRequestHandlerTest {
         // The request names no package: the helper only ever lets its own app draw over others.
         assertEquals(Ok(9), handler.handle(AllowOverlay(9)).first)
         assertEquals(1, overlays)
+    }
+
+    @Test
+    fun bootLineRequestReachesTheBootScript() {
+        assertEquals(Ok(10), handler.handle(SetBootLine(10, enabled = true)).first)
+        assertEquals(Ok(11), handler.handle(SetBootLine(11, enabled = false)).first)
+        assertEquals(listOf(true, false), bootLines)
+    }
+
+    @Test
+    fun noBootScriptIsNotFound() {
+        bootScript = false
+        val answer = handler.handle(SetBootLine(12, enabled = true)).first
+        assertEquals(FailureCode.NOT_FOUND, (answer as Failure).code)
     }
 }

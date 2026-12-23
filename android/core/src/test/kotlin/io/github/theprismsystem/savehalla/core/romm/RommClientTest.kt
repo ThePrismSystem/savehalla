@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -72,7 +73,7 @@ class RommClientTest {
                 """{"device_code":"dc","user_code":"ABCD-EFGH","verification_path":"/pair",""" +
                     """"verification_path_complete":"/pair?code=ABCD-EFGH","expires_in":600,"interval":5}""",
             )
-            val code = client.startDeviceSignIn("id-1", "Thor", "0.1.0", RommClient.SCOPES)
+            val code = client.startDeviceSignIn("id-1", "Thor", "0.1.0", SignInScopes.of(uploadGames = false))
             assertEquals(DeviceCode("dc", "ABCD-EFGH", "/pair", "/pair?code=ABCD-EFGH", 600, 5), code)
             val request = server.takeRequest()
             assertEquals("/api/auth/device/init", request.url.encodedPath)
@@ -102,7 +103,11 @@ class RommClientTest {
             answer(400, """{"detail":"slow_down"}""")
             answer(400, """{"detail":"access_denied"}""")
             answer(400, """{"detail":"expired_token"}""")
-            answer(200, """{"id":3,"access_token":"tok","device_id":"dev-9","scopes":[],"expires_at":null}""")
+            answer(
+                200,
+                """{"id":3,"access_token":"tok","device_id":"dev-9",""" +
+                    """"scopes":["roms.read","roms.write"],"expires_at":null}""",
+            )
             val results = List(5) { client.pollDeviceToken("dc") }
             assertEquals(
                 listOf(
@@ -110,7 +115,7 @@ class RommClientTest {
                     TokenPoll.SlowDown,
                     TokenPoll.Denied,
                     TokenPoll.Expired,
-                    TokenPoll.Granted("tok", "dev-9", null),
+                    TokenPoll.Granted("tok", "dev-9", null, setOf("roms.read", "roms.write")),
                 ),
                 results,
             )

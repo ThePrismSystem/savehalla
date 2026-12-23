@@ -44,9 +44,18 @@
     }
   ],
   "cardsNamedByTitle": true,
+  "gameFolders": [
+    {
+      "file": "{root}/settings.ini",
+      "format": "ini",
+      "section": "GameList",
+      "keyPattern": "RecursivePaths|Paths"
+    }
+  ],
   "sources": [
     "src/core/system.cpp: states are <serial>_<slot>.sav, and <serial>_resume.sav for the resume state",
     "src/core/settings.cpp: the [MemoryCards] section and its card types",
-    "argosy-sigil docs/platforms/psx.md: duckstation cards memcards/<title>_1.mcd by default"
+    "argosy-sigil docs/platforms/psx.md: duckstation cards memcards/<title>_1.mcd by default",
+    "DuckStation settings.ini: game folders are [GameList] RecursivePaths and Paths"
   ]
 }

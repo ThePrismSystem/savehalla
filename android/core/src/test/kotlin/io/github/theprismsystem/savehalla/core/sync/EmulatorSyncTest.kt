@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.OptionSource
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
@@ -77,6 +78,14 @@ class EmulatorSyncTest {
                 ),
         )
 
+    private val withFolders =
+        dolphin.copy(
+            gameFolders =
+                listOf(
+                    GameFolderSource("{root}/Config/Dolphin.ini", SourceFormat.INI, "General", "ISOPath\\d+"),
+                ),
+        )
+
     private val settings =
         JsonFileStore(File(dir, "settings.json"), Settings.serializer()) {
             Settings(
@@ -129,7 +138,11 @@ class EmulatorSyncTest {
             override suspend fun platforms(): List<RommPlatform> {
                 platformCalls++
                 catalogFailure?.let { throw it }
-                return listOf(RommPlatform(1, "ngc", "GameCube"), RommPlatform(2, "psx", "PlayStation"))
+                return listOf(
+                    RommPlatform(1, "ngc", "GameCube"),
+                    RommPlatform(2, "psx", "PlayStation"),
+                    RommPlatform(3, "gba", "Game Boy Advance"),
+                )
             }
 
             override suspend fun roms(
@@ -137,7 +150,7 @@ class EmulatorSyncTest {
                 offset: Int,
                 limit: Int,
             ): RomPage {
-                val slug = if (platformId == 1) "ngc" else "psx"
+                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba").getValue(platformId)
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
         }
@@ -370,6 +383,208 @@ class EmulatorSyncTest {
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList(), pulled = 1), sync(twoWay = twoWay()))
         assertEquals("restored", File(root, gci).readText())
         assertEquals(root.path, restored.single().collect.saveRoot)
+    }
+
+    @Test
+    fun gameFoldersTheEmulatorNamesAreScanned() {
+        val more = File(dir, "more").apply { mkdirs() }
+        disc.renameTo(File(more, disc.name))
+        settings.update { it.copy(gameFolders = emptyList()) }
+        write("Config/Dolphin.ini", "[General]\nISOPaths = 1\nISOPath0 = ${more.path}\n")
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(withFolders)))
+        assertEquals(mapOf(pkg to listOf(more.path)), settings.read().emulatorFolders)
+    }
+
+    @Test
+    fun aNewEmulatorFolderIsScannedTheSameDay() {
+        settings.update { it.copy(gameFolders = emptyList()) }
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), sync(listOf(withFolders)))
+        write("Config/Dolphin.ini", "[General]\nISOPath0 = ${games.path}\n")
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(withFolders)))
+    }
+
+    @Test
+    fun gamesInstalledInTheEmulatorAreFoundThroughTheHelper() {
+        val installed = dolphin.copy(installedGames = listOf("Games"), folderGames = listOf("sys/marker.txt"))
+        settings.update { it.copy(gameFolders = emptyList()) }
+        identities["marker.txt"] = gshe
+        write("Games/GSHE/sys/marker.txt", "marker")
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(installed)))
+        assertEquals("$root/Games/GSHE", requests.single().contentPath)
+        assertEquals(
+            pkg,
+            library
+                .read()
+                .games
+                .single()
+                .installedBy,
+        )
+    }
+
+    @Test
+    fun anUninstalledGameLeavesTheLibrary() {
+        val installed = dolphin.copy(installedGames = listOf("Games"), folderGames = listOf("sys/marker.txt"))
+        settings.update { it.copy(gameFolders = emptyList()) }
+        identities["marker.txt"] = gshe
+        write("Games/GSHE/sys/marker.txt", "marker")
+        sync(listOf(installed))
+        File(root, "Games/GSHE").deleteRecursively()
+        sync(listOf(installed))
+        assertEquals(emptyList(), library.read().games)
+    }
+
+    @Test
+    fun theEmulatorsOwnProfileIsUsedUntilThePlayerPicksOne() {
+        val withProfile =
+            dolphin.copy(
+                profileFrom = SaveRootSource("{root}/config.yml", SourceFormat.YAML_KEY, "user-id"),
+            )
+        write("config.yml", "user-id: 01\n")
+        write(gci)
+        sync(listOf(withProfile))
+        assertEquals("01", requests.single().profile)
+        settings.update { it.copy(profiles = mapOf(pkg to "02")) }
+        write(gci, "changed")
+        sync(listOf(withProfile))
+        assertEquals("02", requests.last().profile)
+    }
+
+    private val raPkg = "com.retroarch.aarch64"
+    private val ra = File(dir, "retroarch").apply { mkdirs() }
+    private val raData = File(dir, "retroarch-data")
+    private val quest = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)
+    private val retroarch =
+        EmulatorDefinition(
+            "retroarch",
+            "RetroArch",
+            listOf(raPkg),
+            "libretro",
+            listOf("gba"),
+            mapOf("gba" to listOf("gba")),
+            listOf(ra.path),
+            states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)),
+            perCore = true,
+        )
+    private val raConfig = "content_history_dir = \"${raData.path}\"\nlibretro_info_path = \"${raData.path}/info\"\n"
+    private val webdav = "cloud_sync_enable = \"true\"\ncloud_sync_driver = \"webdav\"\n"
+
+    private fun retroArchGame(
+        history: Boolean = true,
+        config: String = raConfig,
+    ): File {
+        settings.update { it.copy(watched = setOf(raPkg), serverUrl = "https://romm.example") }
+        val game = File(games, "Quest (USA).gba").apply { writeText("rom") }
+        identities[game.name] = quest
+        roms += rom(9, "AGBQUEST", platform = "gba")
+        write("retroarch.cfg", config, ra)
+        File(raData, "info/mgba_libretro.info").apply { parentFile.mkdirs() }.writeText("corename = \"mGBA\"\n")
+        if (history) {
+            File(raData, "content_history.lpl")
+                .writeText(
+                    "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}]}",
+                )
+        }
+        return game
+    }
+
+    private fun raSync() = sync(listOf(dolphin, retroarch), forPackage = raPkg)
+
+    @Test
+    fun retroArchSyncingWithThisRommIsSkipped() {
+        retroArchGame(config = raConfig + webdav + "webdav_url = \"https://romm.example/api/sync/retroarch/\"\n")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Skipped(SkipReason.SYNCS_ITSELF), raSync())
+        assertEquals(setOf(raPkg), records.read().ownSync)
+        assertEquals(emptyList(), saves)
+    }
+
+    @Test
+    fun syncToAnotherServerIsIgnored() {
+        retroArchGame(config = raConfig + webdav + "webdav_url = \"https://other.example/api/sync/retroarch/\"\n")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
+        assertEquals(emptySet(), records.read().ownSync)
+    }
+
+    @Test
+    fun gameUsesItsCoresLayout() {
+        retroArchGame()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        write("saves/mGBA/Quest (USA) II.srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
+        val request = requests.single()
+        assertEquals("mgba", request.layout)
+        assertEquals("${ra.path}/saves/mGBA", request.saveRoot)
+        assertEquals(setOf("Quest (USA).srm", "Quest (USA) II.srm"), request.listing.toSet())
+        assertEquals("mgba", saves.single().emulator)
+    }
+
+    @Test
+    fun gameWithoutACoreIsNoted() {
+        val game = retroArchGame(history = false)
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), raSync())
+        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun retroArchWithoutItsConfigWaitsForACore() {
+        val game = retroArchGame()
+        File(ra, "retroarch.cfg").delete()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(setOf(game.path), records.read().noCore)
+    }
+
+    @Test
+    fun coreWithoutAnInfoFileWaits() {
+        val game = retroArchGame()
+        File(raData, "info/mgba_libretro.info").delete()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun playlistsNameCoresTheHistoryDoesnt() {
+        val playlists = File(raData, "playlists")
+        val game = retroArchGame(history = false, config = raConfig + "playlist_directory = \"${playlists.path}\"\n")
+        File(playlists, "builds").mkdirs()
+        File(playlists, "notes.txt").writeText("not a playlist")
+        File(playlists, "Nintendo - Game Boy Advance.lpl")
+            .writeText("{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}]}")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    @Test
+    fun savesBesideStatesInOneFolderAreBackedUp() {
+        val both = File(ra, "both")
+        retroArchGame(
+            config = raConfig + "savefile_directory = \"${both.path}\"\nsavestate_directory = \"${both.path}\"\n",
+        )
+        write("both/mGBA/Quest (USA).srm", under = ra)
+        write("both/mGBA/Quest (USA).state1", under = ra)
+        // The save and the state.
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(2, 0), emptyList()), raSync())
+        assertEquals("${both.path}/mGBA", requests.single().saveRoot)
+        assertEquals("mgba", saves.single().emulator)
+        assertEquals("mgba", states.single().emulator)
+    }
+
+    @Test
+    fun retroArchStatesAreFoundByTheRomsName() {
+        retroArchGame()
+        write("states/mGBA/Quest (USA).state1", under = ra)
+        write("states/mGBA/Quest (USA) II.state2", under = ra)
+        raSync()
+        assertEquals("mgba", states.single().emulator)
     }
 
     @Test

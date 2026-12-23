@@ -45,9 +45,18 @@
       "id": "TITLE_ID"
     }
   ],
+  "gameFolders": [
+    {
+      "file": "{root}/inis/PCSX2.ini",
+      "format": "ini",
+      "section": "GameList",
+      "keyPattern": "RecursivePaths|Paths"
+    }
+  ],
   "sources": [
     "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
     "NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/<CRC>.ini can override it, which Phase 1 doesn't read",
-    "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards"
+    "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards",
+    "PCSX2 inis/PCSX2.ini: game folders are [GameList] RecursivePaths and Paths, as in DuckStation"
   ]
 }

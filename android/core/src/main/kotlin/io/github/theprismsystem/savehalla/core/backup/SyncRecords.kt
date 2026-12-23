@@ -18,6 +18,10 @@ data class SyncRecords(
     val conflicts: Map<String, Conflict> = emptyMap(),
     /** The player's answers to conflicts, by [Conflict.key], for the next sync to act on. */
     val answers: Map<String, Choice> = emptyMap(),
+    /** Packages whose own sync sends saves and states to this RomM server, so SaveHalla leaves them alone. */
+    val ownSync: Set<String> = emptySet(),
+    /** Games a per-core emulator has no core for yet, by path. */
+    val noCore: Set<String> = emptySet(),
 )
 
 /** [snapshot] holds the save and state files as they were when last backed up or found unchanged. */

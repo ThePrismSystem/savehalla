@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Stop
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import kotlinx.coroutines.delay
 import java.io.IOException
 
@@ -28,6 +29,14 @@ sealed interface LaunchResult {
     data class NoReply(
         val starter: String,
     ) : LaunchResult
+
+    /**
+     * Nothing here can start the helper by itself, so the player runs the start file at [path]
+     * from the firmware's menu.
+     */
+    data class NeedsPlayer(
+        val path: String,
+    ) : LaunchResult
 }
 
 /** The clock and the wait the launcher polls with; tests pass their own. */
@@ -42,7 +51,8 @@ class Timing(
 
 /**
  * Makes sure a helper of the app's own version is running: uses one that is, stops one of another
- * version, and otherwise starts one with the preferred starter, then the Thor service, then su.
+ * version, and otherwise starts one with the preferred starter, then the Thor service, then su, and
+ * last writes the start file for the player to run.
  */
 class HelperLauncher(
     private val starters: List<Starter>,
@@ -82,7 +92,7 @@ class HelperLauncher(
         var last: LaunchResult = LaunchResult.NoRoot
         for (starter in order(preferred).filter { it.available() }) {
             last = attempt(starter)
-            if (last is LaunchResult.Running || last == LaunchResult.Denied) break
+            if (last is LaunchResult.Running || last is LaunchResult.NeedsPlayer || last == LaunchResult.Denied) break
         }
         return last
     }
@@ -92,6 +102,7 @@ class HelperLauncher(
             StartResult.Sent -> awaitHelper(starter.id)
             StartResult.Denied -> LaunchResult.Denied
             is StartResult.Failed -> LaunchResult.Failed(starter.id, result.reason)
+            is StartResult.NeedsPlayer -> LaunchResult.NeedsPlayer(result.path)
         }
 
     private suspend fun awaitHelper(starter: String): LaunchResult {
@@ -132,13 +143,9 @@ class HelperLauncher(
     }
 
     private fun order(preferred: String?): List<Starter> =
-        starters.sortedBy {
-            when (it.id) {
-                preferred -> 0
-                THOR -> 1
-                else -> 2
-            }
-        }
+        starters.sortedWith(
+            compareBy({ it.id != preferred }, { it.id == StartFile.STARTER }, { it.id != THOR }),
+        )
 
     private companion object {
         const val THOR = "thor"

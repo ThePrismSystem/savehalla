@@ -95,6 +95,32 @@ class PullRunner(
             }
         }
 
+    /**
+     * Puts an older [version] of the game's save in place of the device's, asking nothing. Neither
+     * sigil's state nor the record learns of it, so the next sync finds the save changed and uploads
+     * it as the newest.
+     */
+    suspend fun restoreVersion(
+        pass: PullPass,
+        target: GameTarget,
+        version: RommSave,
+        located: List<String>,
+    ): PullOutcome =
+        withDevice { deviceId ->
+            val identity = target.game.identity
+            val unit = File(environment.tempDir.apply { mkdirs() }, "version-${version.id}.unit")
+            try {
+                when (identity) {
+                    null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
+                    else ->
+                        fetch(target, pass.run.pkg) { client.downloadSave(version.id, deviceId, unit) }
+                            ?: restore(pass, SaveRestore(target, identity, unit, located, true, null))
+                }
+            } finally {
+                unit.delete()
+            }
+        }
+
     /** Writes RomM's [remote] state at [path], relative to the save root, as the game's [slot]. */
     suspend fun pullState(
         pass: PullPass,
@@ -113,14 +139,17 @@ class PullRunner(
             }
         }
 
-    /** [token] is what the next sync compares with RomM's save, recorded once it's restored. */
+    /**
+     * [token] is what the next sync compares with RomM's save, recorded once it's restored; an older
+     * version has none, so the record stays as it was and the next sync uploads the save.
+     */
     private class SaveRestore(
         val target: GameTarget,
         val identity: GameIdentity,
         val unit: File,
         val located: List<String>,
         val overwriteLocal: Boolean,
-        val token: String,
+        val token: String?,
     )
 
     private class StatePlace(
@@ -180,24 +209,28 @@ class PullRunner(
                 save.identity,
                 run.definition.layout,
                 save.target.contentPath,
-                run.saveRoot,
+                run.sigilRoot,
                 run.listing,
                 run.options,
-                settings().profiles[run.pkg],
+                settings().profiles[run.pkg] ?: run.profile,
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
             )
         return when (val result = restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)) {
             is RestoreResult.Restored -> {
                 records.update { all ->
-                    all
-                        .withGame(save.target.game.path, save.target.romId, run.pkg) {
-                            it.copy(
-                                contentHash = save.token,
-                                slot = Settings.SHARED_SLOT,
-                                pulledAtMs = environment.now(),
-                                lastError = null,
-                            )
-                        }.copy(sigilState = all.sigilState + (key to BASE64_OUT.encodeToString(result.state)))
+                    if (save.token != null) {
+                        all
+                            .withGame(save.target.game.path, save.target.romId, run.pkg) {
+                                it.copy(
+                                    contentHash = save.token,
+                                    slot = Settings.SHARED_SLOT,
+                                    pulledAtMs = environment.now(),
+                                    lastError = null,
+                                )
+                            }.copy(sigilState = all.sigilState + (key to BASE64_OUT.encodeToString(result.state)))
+                    } else {
+                        all.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(lastError = null) }
+                    }
                 }
                 PullOutcome.Pulled
             }

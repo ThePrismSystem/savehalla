@@ -26,8 +26,15 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.games.GameFilter
+import io.github.theprismsystem.savehalla.core.games.GameRow
+import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsUiState
 import io.github.theprismsystem.savehalla.ui.games.Candidate
 import io.github.theprismsystem.savehalla.ui.games.GamesActions
 import io.github.theprismsystem.savehalla.ui.games.GamesScreen
@@ -77,11 +84,21 @@ class ScreensDeviceTest {
     private fun settings(
         signOuts: MutableList<Unit> = mutableListOf(),
         folderError: Boolean = false,
+        emulatorFolders: List<Pair<String, String>> = emptyList(),
     ) {
         rule.setContent {
             var current by remember { mutableStateOf(Settings(serverUrl = "https://romm.example", deviceId = "d1")) }
             val state =
-                SettingsUiState(current, "romm.example", HelperCardState(true, "su", now), 2, now, now, folderError)
+                SettingsUiState(
+                    current,
+                    "romm.example",
+                    HelperCardState(true, "su", now),
+                    2,
+                    now,
+                    now,
+                    folderError,
+                    emulatorFolders,
+                )
             val actions =
                 SettingsActions(
                     onNotification = { current = current.copy(notification = it) },
@@ -95,6 +112,25 @@ class ScreensDeviceTest {
     private fun scrollTo(id: Int) = rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(id)))
 
     @Test
+    fun stoppedHelperFromTheStartFileSaysHowToStartIt() {
+        val settings = Settings(serverUrl = "https://romm.example", deviceId = "d1", starter = StartFile.STARTER)
+        val state = SettingsUiState(settings, "romm.example", HelperCardState(false, null, null), 0, now, now)
+        rule.setContent { SaveHallaTheme { SettingsScreen(state, SettingsActions()) } }
+        val steps =
+            hasText(
+                InstrumentationRegistry.getInstrumentation().targetContext.getString(
+                    R.string.helper_start_script,
+                    StartFile.PATH,
+                ),
+            )
+        // A narrow screen lists the card with the settings, where it's drawn only once scrolled to.
+        if (rule.onAllNodes(steps).fetchSemanticsNodes().isEmpty()) {
+            rule.onNode(hasScrollAction()).performScrollToNode(steps)
+        }
+        rule.onNode(steps).assertIsDisplayed()
+    }
+
+    @Test
     fun pickingACandidateStoresTheAnswer() {
         val answers = which()
         rule.onNodeWithText("Pokemon XG").performClick()
@@ -106,6 +142,14 @@ class ScreensDeviceTest {
         val answers = which()
         rule.onNodeWithText(text(R.string.which_not_in_romm)).performClick()
         rule.runOnIdle { assertEquals(listOf<Int?>(null), answers) }
+    }
+
+    @Test
+    fun settingsListsTheFoldersEmulatorsName() {
+        settings(emulatorFolders = listOf("/storage/emulated/0/Games/GC" to "Dolphin"))
+        scrollTo(R.string.settings_folders_emulators)
+        rule.onNodeWithText(text(R.string.settings_folders_emulators)).assertIsDisplayed()
+        rule.onNodeWithText("/storage/emulated/0/Games/GC · Dolphin").assertIsDisplayed()
     }
 
     @Test
@@ -142,6 +186,41 @@ class ScreensDeviceTest {
         settings(folderError = true)
         scrollTo(R.string.err_folder_location)
         rule.onNodeWithText(text(R.string.err_folder_location)).assertIsDisplayed()
+    }
+
+    @Test
+    fun gameWithoutACoreSaysToPlayItInRetroArch() {
+        val row = GameRow("/roms/gba/Quest.gba", "Quest", "RetroArch", MatchResult.NotInRomm, noCore = true)
+        rule.setContent {
+            SaveHallaTheme { GamesScreen(GamesUiState(GameFilter.ALL, listOf(row), emptyMap()), GamesActions()) }
+        }
+        rule.onNodeWithText(text(R.string.games_no_core)).assertIsDisplayed()
+    }
+
+    @Test
+    fun retroArchThatSyncsItselfSaysSo() {
+        val row =
+            EmulatorRow(
+                null,
+                "com.retroarch.aarch64",
+                "RetroArch",
+                "1.20",
+                3,
+                null,
+                true,
+                emptyList(),
+                syncsItself = true,
+            )
+        rule.setContent {
+            SaveHallaTheme {
+                EmulatorsScreen(
+                    EmulatorsUiState(listOf(row), emptyList(), emptyMap()),
+                    EmulatorsActions(),
+                )
+            }
+        }
+        rule.onNodeWithText(text(R.string.emulators_syncs_itself)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.emulators_syncs_itself_detail)).assertIsDisplayed()
     }
 
     @Test

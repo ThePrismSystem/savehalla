@@ -17,12 +17,12 @@ sealed interface MatchResult {
     data object NotInRomm : MatchResult
 }
 
-enum class MatchedBy { HASH, ID, ANSWER }
+enum class MatchedBy { HASH, ID, ANSWER, TITLE }
 
 /**
  * Finds a local game in RomM: the player's answer first, then the file's hash, then its game ID on
- * the same platform. A file too large to hash during the scan is hashed only when the ID gives no
- * single answer.
+ * the same platform, then its name. A file too large to hash during the scan is hashed only when the
+ * ID gives no single answer.
  */
 class Matcher(
     private val ensureHashes: (LocalGame) -> LocalGame,
@@ -33,7 +33,7 @@ class Matcher(
         answers: MatchAnswers,
     ): MatchResult =
         answered(game, catalog, answers) ?: game.hashes?.let { byHash(catalog.byHash(it)) }
-            ?: byIdOrLateHash(game, catalog)
+            ?: byIdOrLateHash(game, catalog).let { if (it == MatchResult.NotInRomm) byTitle(game, catalog) else it }
 
     /** An answer naming a game RomM no longer has counts as no answer. */
     private fun answered(
@@ -58,6 +58,48 @@ class Matcher(
             1 -> MatchResult.Matched(roms.single(), MatchedBy.HASH)
             else -> MatchResult.Several(roms)
         }
+
+    /**
+     * A RomM game on the same platform with the same name. A region both name must agree, and so must
+     * a title ID both know.
+     */
+    private fun byTitle(
+        game: LocalGame,
+        catalog: RommCatalog,
+    ): MatchResult {
+        val platform = game.platform ?: game.identity?.platform
+        val name = game.path.substringAfterLast('/')
+        val key = TitleKey.of(name)
+        val regions = TitleKey.regions(name)
+        val titleId = game.identity?.titleId.orEmpty()
+        val found =
+            if (platform == null || key.isEmpty()) {
+                emptyList()
+            } else {
+                catalog.onPlatform(platform).filter { rom ->
+                    key in listOfNotNull(rom.name, rom.fsName).map(TitleKey::of) &&
+                        sameRegion(regions, rom) &&
+                        (
+                            titleId.isEmpty() ||
+                                rom.titleId.isNullOrEmpty() ||
+                                rom.titleId.equals(titleId, ignoreCase = true)
+                        )
+                }
+            }
+        return when (found.size) {
+            0 -> MatchResult.NotInRomm
+            1 -> MatchResult.Matched(found.single(), MatchedBy.TITLE)
+            else -> MatchResult.Several(found)
+        }
+    }
+
+    private fun sameRegion(
+        regions: Set<String>,
+        rom: CatalogRom,
+    ): Boolean {
+        val theirs = rom.regions.map { it.lowercase() }.toSet() + TitleKey.regions(rom.fsName)
+        return regions.isEmpty() || theirs.isEmpty() || WORLD in regions + theirs || regions.any { it in theirs }
+    }
 
     private fun byIdOrLateHash(
         game: LocalGame,
@@ -86,5 +128,9 @@ class Matcher(
             byId.isEmpty() -> MatchResult.NotInRomm
             else -> MatchResult.Several(byId)
         }
+    }
+
+    private companion object {
+        const val WORLD = "world"
     }
 }

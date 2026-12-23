@@ -95,4 +95,10 @@ class InstalledEmulatorsTest {
         assertEquals(1, counts["ppsspp"])
         assertEquals(null, counts["azahar"])
     }
+
+    @Test
+    fun emulatorThatSyncsWithRommItselfIsMarked() {
+        val (supported, _) = rows(facts = EmulatorFacts(ownSync = setOf(ppsspp)))
+        assertEquals(listOf(false, true), supported.map { it.syncsItself })
+    }
 }

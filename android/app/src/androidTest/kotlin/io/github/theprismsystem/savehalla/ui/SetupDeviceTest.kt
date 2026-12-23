@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.setup.GamesUi
@@ -134,6 +135,23 @@ class SetupDeviceTest {
         rule.onNodeWithText(text(R.string.action_start_su)).performClick()
         rule.onNodeWithText(text(R.string.helper_denied)).assertIsDisplayed()
         rule.runOnIdle { assertEquals(listOf("su"), started) }
+    }
+
+    @Test
+    fun scriptStarterSaysWhereToRunTheStartFile() {
+        val started = mutableListOf<String>()
+        rule.setContent {
+            var helper by remember { mutableStateOf(HelperUi(listOf("thor", "script"))) }
+            val actions =
+                SetupActions(onStartHelper = {
+                    started += it
+                    helper = helper.copy(problem = LaunchResult.NeedsPlayer(StartFile.PATH))
+                })
+            SaveHallaTheme { SetupFlow(state(SetupStep.HELPER, helper = helper), actions, null, EmulatorsActions()) }
+        }
+        rule.onNodeWithText(text(R.string.starter_script)).performClick()
+        rule.onNodeWithText(text(R.string.setup_script_steps, StartFile.PATH)).assertIsDisplayed()
+        rule.runOnIdle { assertEquals(listOf("script"), started) }
     }
 
     @Test

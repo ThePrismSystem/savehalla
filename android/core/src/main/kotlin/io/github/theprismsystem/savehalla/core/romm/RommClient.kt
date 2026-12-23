@@ -26,6 +26,9 @@ class RommClient(
     /** The calls two-way sync makes. */
     val sync = RommSaveSync(api)
 
+    /** The calls that send RomM a game it lacks. */
+    val games = RommGames(api)
+
     suspend fun heartbeat(): Heartbeat =
         Heartbeat(api.get(api.url("api/heartbeat").build(), HeartbeatDto.serializer()).system.version)
 
@@ -53,13 +56,13 @@ class RommClient(
             json(
                 RommHttp.JSON.encodeToString(DeviceTokenRequestDto.serializer(), DeviceTokenRequestDto(deviceCode)),
             )
-        val answer = api.postRaw(api.url("api/auth/device/token").build(), body)
+        val answer = api.send(api.url("api/auth/device/token").build()) { post(body) }
         if (answer.code == RommHttp.BAD_REQUEST) {
             val detail = api.detailOf(answer.body)
             return POLL_DETAILS[detail] ?: throw RommException.Http(answer.code, detail)
         }
         val granted = api.decode(api.check(answer), DeviceTokenDto.serializer())
-        return TokenPoll.Granted(granted.accessToken, granted.deviceId, granted.expiresAt)
+        return TokenPoll.Granted(granted.accessToken, granted.deviceId, granted.expiresAt, granted.scopes.toSet())
     }
 
     override suspend fun platforms(): List<RommPlatform> =
@@ -141,17 +144,6 @@ class RommClient(
 
     companion object {
         /** What SaveHalla asks for at sign-in: reading the library and writing saves. */
-        val SCOPES =
-            listOf(
-                "me.read",
-                "roms.read",
-                "platforms.read",
-                "assets.read",
-                "assets.write",
-                "devices.read",
-                "devices.write",
-            )
-
         private const val CLIENT = "SaveHalla"
         private const val PLATFORM = "android"
         private val BINARY_TYPE = "application/octet-stream".toMediaType()

@@ -48,6 +48,7 @@ class EmulatorsViewModel(
                 InstalledEmulators.gameCounts(graph.library.read(), graph.definitions),
                 records.saveRoots,
                 records.profileChoices,
+                records.ownSync,
             )
         val (supported, unsupported) =
             InstalledEmulators.rows(

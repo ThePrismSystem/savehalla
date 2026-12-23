@@ -55,6 +55,28 @@
     <string name="game_matched_by_file">Matched by file</string>
     <string name="game_matched_by_id">Matched by game ID %s</string>
     <string name="game_matched_by_answer">Matched by your answer</string>
+    <string name="game_matched_by_title">Matched by name</string>
+    <string name="games_versions">Versions</string>
+    <string name="settings_upload_games">Upload games RomM doesn\'t have</string>
+    <string name="settings_upload_games_detail">Sends the game file to RomM so its saves can sync. Uploads run on Wi-Fi only.</string>
+    <string name="settings_upload_games_signin">Uploading games needs more permission in RomM. Sign in again and approve it.</string>
+    <string name="settings_upload_games_refused">RomM didn\'t allow this device to upload games, so uploading stays off.</string>
+    <string name="upload_progress">Uploading %1$s to RomM</string>
+    <string name="upload_waiting_for_scan">%1$s is uploaded. RomM adds it at its next library scan, and its saves sync after that.</string>
+    <string name="upload_no_platform">%2$s can\'t be uploaded because RomM has no %1$s platform. SaveHalla tries again once you add the platform in RomM.</string>
+    <string name="versions_title">Versions of %1$s</string>
+    <string name="versions_row">%1$s · %2$s</string>
+    <string name="versions_empty">RomM has no saves of this game yet.</string>
+    <string name="versions_restore">Restore</string>
+    <string name="versions_confirm_title">Restore the save from %1$s?</string>
+    <string name="versions_confirm_body">SaveHalla keeps your current save as a safety copy for 30 days, then sends this version to RomM as the newest save.</string>
+    <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
+    <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
+    <string name="versions_failed">Couldn\'t restore this version, so the save on this device is unchanged. %1$s</string>
+    <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
+    <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
+    <string name="emulators_syncs_itself">RetroArch syncs with RomM itself</string>
+    <string name="emulators_syncs_itself_detail">Its cloud sync sends saves and save states to your RomM server, so SaveHalla leaves RetroArch alone.</string>
     <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
 
     <!-- Which game is this? -->
@@ -105,6 +127,8 @@
     <string name="settings_start_at_boot">Start at boot</string>
     <string name="settings_start_at_boot_help">Starts the helper after every restart.</string>
     <string name="settings_game_folders">Game folders</string>
+    <string name="settings_folders_emulators">Also read from emulator settings</string>
+    <string name="settings_folders_from_emulator">%1$s · %2$s</string>
     <string name="action_remove_folder">Remove %s</string>
     <string name="settings_account">RomM account</string>
     <string name="settings_signed_in">Signed in to %s</string>
@@ -120,6 +144,9 @@
     <string name="settings_root_from">Root from</string>
     <string name="root_thor">Thor root service</string>
     <string name="root_su">Root manager (su)</string>
+    <string name="starter_script">Run script as Root</string>
+    <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. SaveHalla continues once the helper starts.</string>
+    <string name="helper_start_script">The helper isn\'t running, so closed games aren\'t uploaded. To start it, choose Run script as Root in your handheld\'s settings and pick %1$s.</string>
     <string name="action_restart_helper">Restart helper</string>
     <string name="settings_uploads_today">Uploads today</string>
     <string name="settings_last_check">Last check</string>

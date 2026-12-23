@@ -4,10 +4,12 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -25,9 +27,9 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
-import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
@@ -154,7 +156,7 @@ class EndToEndDeviceTest {
                 .config[SemanticsProperties.Text]
                 .first()
                 .text
-        romm.approve(code, RommClient.SCOPES)
+        romm.approve(code, SignInScopes.of(uploadGames = false))
 
         // The helper the device script started is running, so setup goes on to the games.
         showing(R.string.setup_games_access)
@@ -262,6 +264,50 @@ class EndToEndDeviceTest {
         }
     }
 
+    @Test
+    fun restoringAnOlderVersionSendsItToRomm() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val romm = startSyncing(SyncMode.BACKUP_ONLY)
+            val romId = romm.romId(DISC)
+            val slot = graph.settings.read().deviceName
+            val inSlot = { romm.saves(romId).filter { it.optString("slot") == slot } }
+
+            shell("am start -W -n $STAND_IN_PACKAGE/.WriteSavesActivity")
+            await("the stand-in's first save") { read(SAVE) != null }
+            shell("am force-stop $STAND_IN_PACKAGE")
+            await("the first save in RomM", UPLOAD_TIMEOUT_MS) { inSlot().size == 1 }
+            val first = checkNotNull(read(SAVE))
+
+            shell("am start -W -n $STAND_IN_PACKAGE/.WriteSavesActivity")
+            await("the stand-in's second save") { read(SAVE)?.contentEquals(first) == false }
+            shell("am force-stop $STAND_IN_PACKAGE")
+            await("the second save in RomM", UPLOAD_TIMEOUT_MS) { inSlot().size == 2 }
+
+            rule.onNode(hasText(text(R.string.nav_games)) and hasClickAction()).performClick()
+            val game = hasText(GAME, substring = true) and hasClickAction()
+            await("the game in the list") { exists(game) }
+            rule.onNode(game).performClick()
+            val restore = hasText(text(R.string.versions_restore)) and hasClickAction()
+            await("both versions") { rule.onAllNodes(restore).fetchSemanticsNodes().size == 2 }
+            // Newest first, so the older version is the second.
+            rule.onAllNodes(restore)[1].performClick()
+            rule.onNode(hasText(text(R.string.versions_restore)) and hasAnyAncestor(isDialog())).performClick()
+            showing(R.string.versions_restored)
+            assertContentEquals(
+                first.copyOfRange(GCI_ENTRY, first.size),
+                read(SAVE)?.let { it.copyOfRange(GCI_ENTRY, it.size) },
+            )
+
+            // Sigil writes the card's directory entry itself, so RomM keeps the restored save as a
+            // third version, whose data is the first one's.
+            await("the restored version as RomM's newest", UPLOAD_TIMEOUT_MS) {
+                val newest = inSlot().maxWith(compareBy({ it.getString("updated_at") }, { it.getInt("id") }))
+                val data = romm.content(newest.getInt("id"))
+                data.copyOfRange(GCI_ENTRY, data.size).contentEquals(first.copyOfRange(GCI_ENTRY, first.size))
+            }
+        }
+    }
+
     private fun autosaves(
         romm: RommAdmin,
         romId: Int,
@@ -303,6 +349,7 @@ class EndToEndDeviceTest {
         const val TAG = "SaveHallaEndToEnd"
         const val URL_ARG = "rommUrl"
         const val DISC = "SaveHalla Disc (USA).iso"
+        const val GAME = "SaveHalla Disc"
         const val STAND_IN = "SaveHalla stand-in"
         const val STAND_IN_PACKAGE = "io.github.theprismsystem.savehalla.fakeemulator"
         const val STATE = "GSHE01.s01"

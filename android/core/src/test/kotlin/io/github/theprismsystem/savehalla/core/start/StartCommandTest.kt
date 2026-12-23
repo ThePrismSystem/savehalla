@@ -39,4 +39,36 @@ class StartCommandTest {
             )
         }
     }
+
+    @Test
+    fun bootLineNamesTheApkItselfAndNoVersion() {
+        val apk = "/data/app/~~Ab-c_9==/io.github.theprismsystem.savehalla-Xy_Z1==/base.apk"
+        assertEquals(
+            "CLASSPATH=$apk setsid app_process /system/bin " +
+                "--nice-name=savehalla-helper io.github.theprismsystem.savehalla.helper.HelperMain " +
+                "--starter script >/dev/null 2>&1 &",
+            StartCommand.bootLine(apk, "script"),
+        )
+        assertTrue(StartCommand.startsHelper(StartCommand.bootLine(apk, "script"), "script"))
+    }
+
+    @Test
+    fun bootLineTakesAnAppMovedToAnSdCard() {
+        val apk = "/mnt/expand/0a1b2c3d-4e5f-6789-abcd-ef0123456789/app/~~Q==/io.x-Y==/base.apk"
+        assertTrue(StartCommand.bootLine(apk, "script").startsWith("CLASSPATH=$apk "))
+    }
+
+    @Test
+    fun bootLineRefusesAnythingButAnInstalledApk() {
+        for (apk in listOf("/sdcard/evil.apk", "/data/app/x/base.apk;reboot", "/data/app/../local/tmp/base.apk", "")) {
+            assertFailsWith<IllegalArgumentException>(apk) { StartCommand.bootLine(apk, "script") }
+        }
+    }
+
+    @Test
+    fun bootLineRefusesAStarterThatIsntAWord() {
+        assertFailsWith<IllegalArgumentException> {
+            StartCommand.bootLine("/data/app/~~A==/io.x-B==/base.apk", "script;reboot")
+        }
+    }
 }

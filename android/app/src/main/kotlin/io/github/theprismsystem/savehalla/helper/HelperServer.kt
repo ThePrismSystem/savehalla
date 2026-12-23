@@ -23,6 +23,9 @@ import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.start.BootScript
+import io.github.theprismsystem.savehalla.core.start.StartCommand
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import kotlinx.serialization.SerializationException
@@ -76,9 +79,12 @@ class HelperServer(
             override fun releaseAll() = synchronized(detector) { gate.releaseAll() }.forEach(::release)
 
             override fun allowOverlay() = AppOps.allowOverlay()
+
+            override fun setBootLine(enabled: Boolean) = BootLine.set(enabled)
         }
 
     fun run() {
+        if (starter == StartFile.STARTER) BootLine.refresh()
         follower.start()
         thread(isDaemon = true, name = "close-ticker") {
             while (true) {
@@ -249,6 +255,32 @@ class HelperServer(
         const val TAG = "SaveHallaHelper"
         const val TICK_MS = 5_000L
         const val HOLD_TICK_MS = 250L
+
+        /** The script AYN's firmware runs as root at boot. */
         val NONE = ByteArray(0)
     }
+}
+
+/** The boot script's line that starts this helper; the helper's class path is its APK. */
+@DeviceOnly
+private object BootLine {
+    private const val TAG = "SaveHallaHelper"
+    private const val SCRIPT = "/data/boot_start.sh"
+
+    fun set(enabled: Boolean) = script().set(line(), enabled)
+
+    /** Points the line at this APK when the helper starts from the script, as it does after an update. */
+    fun refresh() {
+        try {
+            script().refresh(line())
+        } catch (e: IOException) {
+            Log.w(TAG, "Couldn't update the boot script", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Couldn't update the boot script", e)
+        }
+    }
+
+    private fun script() = BootScript(File(SCRIPT), OsFileOwnership())
+
+    private fun line() = StartCommand.bootLine(System.getProperty("java.class.path").orEmpty(), StartFile.STARTER)
 }

@@ -23,6 +23,16 @@ data class EmulatorDefinition(
     val states: List<StateRule> = emptyList(),
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
     val cardsNamedByTitle: Boolean = false,
+    /** The emulator's settings that name its game folders. */
+    val gameFolders: List<GameFolderSource> = emptyList(),
+    /** Paths relative to a folder that make it one game, such as a Vita app's `sce_sys/param.sfo`. */
+    val folderGames: List<String> = emptyList(),
+    /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
+    val installedGames: List<String> = emptyList(),
+    /** The emulator's setting naming the profile it plays as; `{root}` is the save root. */
+    val profileFrom: SaveRootSource? = null,
+    /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
+    val perCore: Boolean = false,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )

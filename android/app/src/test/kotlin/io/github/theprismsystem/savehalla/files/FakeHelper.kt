@@ -95,6 +95,8 @@ class FakeHelper(
 
         override fun allowOverlay() = Unit
 
+        override fun setBootLine(enabled: Boolean) = false
+
         override fun releaseAll() = Unit
 
         override fun ack(

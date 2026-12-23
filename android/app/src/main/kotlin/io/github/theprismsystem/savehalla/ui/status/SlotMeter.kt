@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -16,7 +17,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -41,6 +44,22 @@ fun SlotMeter(
         Slot(romm)
     }
 }
+
+/** The meter drawn [scale] times larger, for a screen with room to spare. */
+@Composable
+fun LargeSlotMeter(
+    device: SlotState,
+    romm: SlotState,
+    modifier: Modifier = Modifier,
+    scale: Float = LARGE_SCALE,
+) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+        SlotMeter(device, romm, modifier)
+    }
+}
+
+private const val LARGE_SCALE = 2.5f
 
 private fun colorOf(state: SlotState): Color =
     when (state) {

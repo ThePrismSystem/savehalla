@@ -32,9 +32,18 @@
       "id": "TITLE_ID"
     }
   ],
+  "gameFolders": [
+    {
+      "file": "{root}/PSP/SYSTEM/ppsspp.ini",
+      "format": "ini",
+      "section": "General",
+      "keyPattern": "CurrentDirectory"
+    }
+  ],
   "sources": [
     "UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder",
     "Core/SaveState.cpp: states are <game ID>_<version>_<slot>.ppst in PSP/PPSSPP_STATE",
-    "argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA"
+    "argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA",
+    "PPSSPP PSP/SYSTEM/ppsspp.ini: the game browser's folder is [General] CurrentDirectory"
   ]
 }

@@ -4,10 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.w3c.dom.Document
 import org.w3c.dom.Element
-import org.xml.sax.SAXException
-import java.io.ByteArrayInputStream
-import javax.xml.parsers.DocumentBuilderFactory
-import javax.xml.parsers.ParserConfigurationException
 
 @Serializable
 enum class SourceFormat {
@@ -18,6 +14,18 @@ enum class SourceFormat {
     /** A text file whose first line is the value. */
     @SerialName("text")
     TEXT,
+
+    /** An INI file; used for game folders, whose keys can repeat. */
+    @SerialName("ini")
+    INI,
+
+    /** An XML file listing values as elements; used for game folders. */
+    @SerialName("xml-list")
+    XML_LIST,
+
+    /** A YAML file whose top-level `key: value` line holds the value. */
+    @SerialName("yaml-key")
+    YAML_KEY,
 }
 
 /**
@@ -36,14 +44,28 @@ data class SaveRootSource(
     fun read(text: String): String? =
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
+            SourceFormat.YAML_KEY -> yamlValue(text)
+            SourceFormat.INI, SourceFormat.XML_LIST -> error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
-                parse(text)?.let { prefs ->
+                XmlText.parse(text)?.let { prefs ->
                     prefs
                         .preference(requireNotNull(key) { "prefs-xml needs a key" })
                         ?.textContent
                         ?.takeIf { onlyIf == null || prefs.value(onlyIf.key) == onlyIf.value }
                 }
         }?.ifEmpty { null }
+
+    private fun yamlValue(text: String): String? {
+        val name = requireNotNull(key) { "yaml-key needs a key" }
+        return text
+            .lineSequence()
+            .firstOrNull { it.startsWith("$name:") }
+            ?.substringAfter(':')
+            ?.trim()
+            ?.removeSurrounding("\"")
+            ?.removeSurrounding("'")
+            ?.trimEnd('/')
+    }
 
     private fun Document.preference(name: String): Element? {
         val nodes = documentElement.childNodes
@@ -56,17 +78,6 @@ data class SaveRootSource(
     /** A preference of any type: a string's text, or the `value` of a number or boolean. */
     private fun Document.value(name: String): String? =
         preference(name)?.let { if (it.tagName == "string") it.textContent else it.getAttribute("value") }
-
-    private fun parse(xml: String): Document? =
-        try {
-            val factory = DocumentBuilderFactory.newInstance()
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
-        } catch (_: SAXException) {
-            null
-        } catch (_: ParserConfigurationException) {
-            null
-        }
 }
 
 /** The preference [key] must hold [value]. */

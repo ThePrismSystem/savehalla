@@ -232,6 +232,16 @@ The maintainer didn't decide these; they are the designer's calls and can be cha
 - Files over 256 MiB are hashed only when their game ID gives no single match, so the first scan of a large library takes minutes instead of hours.
 - Game folders come from the player in Phase 1.
 
+Phase 3 notes, where building it changed one of these calls or the design above:
+
+- Starter 3 runs the helper from the APK with the same start command as the other two. The `/data/local/tmp` copy with a hash check wouldn't protect the start file in `Download/`; the app rewrites that file whenever its line differs, and the boot line lives in `/data/boot_start.sh`, which only root can write.
+- Shared memory cards: sigil merges RomM's save into the card on the device, so RomM's merge endpoint isn't used.
+- Game folders also come from each watched emulator's settings, and games installed inside an emulator's folder are read through the helper.
+- A title match needs the regions both names give to agree, and the Games screen marks it "Matched by name".
+- The Thor's bottom screen shows the Status screen's column for the selected game (its two slots large, its details and the button legend) while the Status screen is open, and the Status screen drops the column meanwhile.
+- Game uploads need only `roms.write`; without `tasks.run` the game waits for RomM's own scan. They run on unmetered networks twice a day, and skip multi-disc playlists, folder games and installed games.
+- Versions of RetroArch games can be listed but not restored.
+
 ## Open
 
 - Release signing: a new keystore for this app and its GitHub secrets, set up with the maintainer's go-ahead.

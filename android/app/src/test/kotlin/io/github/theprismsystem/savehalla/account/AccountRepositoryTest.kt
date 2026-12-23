@@ -39,7 +39,7 @@ class AccountRepositoryTest {
 
     @Test
     fun signInStoresTokenAndDevice() {
-        account.signIn(SignInResult.SignedIn("tok", "dev-1"), "https://romm.example.net", "Thor")
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://romm.example.net", "Thor")
         assertEquals("tok", account.token())
         val stored = settings.read()
         assertEquals("https://romm.example.net", stored.serverUrl)
@@ -49,8 +49,32 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun signInKeepsWhatRommAllowed() {
+        account.signIn(
+            SignInResult.SignedIn("tok", "dev-1", setOf("roms.read", "roms.write")),
+            "https://romm.example.net",
+            "Thor",
+        )
+        assertEquals(setOf("roms.read", "roms.write"), settings.read().scopes)
+    }
+
+    @Test
+    fun uploadsStopWhenANewSignInMayNotWriteGames() {
+        settings.update { it.copy(uploadGames = true) }
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://romm.example.net", "Thor")
+        assertFalse(settings.read().uploadGames)
+    }
+
+    @Test
+    fun uploadsStayOnWhenANewSignInMayWriteGames() {
+        settings.update { it.copy(uploadGames = true) }
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.write")), "https://romm.example.net", "Thor")
+        assertTrue(settings.read().uploadGames)
+    }
+
+    @Test
     fun markSignedOutKeepsTheDevice() {
-        account.signIn(SignInResult.SignedIn("tok", "dev-1"), "https://romm.example.net", "Thor")
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://romm.example.net", "Thor")
         account.markSignedOut()
         assertTrue(settings.read().signedOut)
         assertEquals("dev-1", settings.read().deviceId)
@@ -59,14 +83,14 @@ class AccountRepositoryTest {
     @Test
     fun signInAgainClearsSignedOut() {
         account.markSignedOut()
-        account.signIn(SignInResult.SignedIn("new", "dev-2"), "https://romm.example.net", "Thor")
+        account.signIn(SignInResult.SignedIn("new", "dev-2", setOf("roms.read")), "https://romm.example.net", "Thor")
         assertFalse(settings.read().signedOut)
         assertEquals("new", account.token())
     }
 
     @Test
     fun signOutClearsTokenDeviceAndBackupStarted() {
-        account.signIn(SignInResult.SignedIn("tok", "dev-1"), "https://romm.example.net", "Thor")
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://romm.example.net", "Thor")
         settings.update { it.copy(backupStarted = true, keepVersions = 5) }
         account.signOut()
         assertNull(account.token())

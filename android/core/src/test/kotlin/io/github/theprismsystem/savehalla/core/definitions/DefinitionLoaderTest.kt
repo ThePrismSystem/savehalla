@@ -11,9 +11,24 @@ class DefinitionLoaderTest {
     private val all = DefinitionLoader.loadAll()
 
     @Test
-    fun loadsSevenDefinitions() {
+    fun loadsEveryDefinition() {
         assertEquals(
-            listOf("armsx1", "azahar", "dolphin", "duckstation", "eden", "pcsx2", "ppsspp"),
+            listOf(
+                "aps3e",
+                "armsx1",
+                "armsx3",
+                "azahar",
+                "cemu",
+                "dolphin",
+                "duckstation",
+                "eden",
+                "pcsx2",
+                "peanuts",
+                "ppsspp",
+                "retroarch",
+                "vita3k",
+                "xendroid",
+            ),
             all.map { it.id }.sorted(),
         )
     }

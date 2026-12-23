@@ -178,4 +178,40 @@ class HelperSessionTest {
         const val PIPE = 1 shl 20
         const val TIMEOUT = 5_000L
     }
+
+    @Test
+    fun seesWatchesThePackageBeforeAskingWhatRuns() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = async(Dispatchers.IO) { session.sees("org.emu") }
+                val watch = readRequest() as Watch
+                assertEquals(listOf("org.emu"), watch.packages)
+                reply(Ok(watch.id))
+                val running = readRequest() as Running
+                reply(RunningPackages(running.id, listOf("org.emu")))
+                assertTrue(seen.await())
+            }
+        }
+
+    @Test
+    fun anUnexpectedAnswerCountsThePackageAsRunning() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = async(Dispatchers.IO) { session.sees("org.emu") }
+                reply(Ok(readRequest().id))
+                reply(Ok(readRequest().id))
+                assertTrue(seen.await())
+            }
+        }
+
+    @Test
+    fun aPackageTheHelperDoesntListIsNotRunning() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = async(Dispatchers.IO) { session.sees("org.emu") }
+                reply(Ok(readRequest().id))
+                reply(RunningPackages(readRequest().id, listOf("org.other")))
+                assertFalse(seen.await())
+            }
+        }
 }

@@ -1,0 +1,31 @@
+{
+  "id": "aps3e",
+  "name": "aPS3e",
+  "packages": [
+    "aenu.aps3e"
+  ],
+  "layout": "aps3e",
+  "platforms": [
+    "ps3"
+  ],
+  "extensions": {
+    "ps3": [
+      "iso",
+      "pkg"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files/aps3e/config"
+  ],
+  "folderGames": [
+    "PS3_GAME/PARAM.SFO",
+    "PARAM.SFO"
+  ],
+  "installedGames": [
+    "dev_hdd0/game"
+  ],
+  "sources": [
+    "aPS3e Application.java: the app's data is getExternalFilesDir(\"aps3e\"), with RPCS3's tree in config/",
+    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout aps3e, saves at dev_hdd0/home/00000001/savedata/, PARAM.SFO up to 4 levels down"
+  ]
+}

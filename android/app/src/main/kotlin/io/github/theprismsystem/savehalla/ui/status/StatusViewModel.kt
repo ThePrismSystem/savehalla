@@ -38,6 +38,11 @@ class StatusViewModel(
     private val work = WorkManager.getInstance(app)
     private val versions = MutableStateFlow<Map<Int, Int>>(emptyMap())
     private val ticks = flow { while (true) emit(System.currentTimeMillis()).also { delay(TICK_MS) } }
+    private val focusedKey = MutableStateFlow<String?>(null)
+    private val onScreen = MutableStateFlow(false)
+
+    /** True while the bottom screen shows the focused game, so the Status screen leaves it out. */
+    val panelElsewhere = MutableStateFlow(false)
 
     val state: StateFlow<StatusUiState?> =
         combine(
@@ -49,6 +54,8 @@ class StatusViewModel(
         ) { now, sync, periodic, uploading, _ -> build(now, sync, periodic, uploading) }
             .combine(versions) { state, counts ->
                 state.copy(details = state.details.mapValues { (_, d) -> d.copy(versions = d.romId?.let(counts::get)) })
+            }.combine(graph.uploadingGame) { state, path ->
+                state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
             }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
@@ -133,8 +140,26 @@ class StatusViewModel(
             )
         }
 
+    /**
+     * The game the Status screen has focused while it's on screen: the one picked last, or the
+     * first row, as the screen picks before the player moves.
+     */
+    val focused: StateFlow<FocusUi?> =
+        combine(state, focusedKey, onScreen) { current, key, shown ->
+            current?.takeIf { shown }?.let { status ->
+                val rows = status.needs + status.recent
+                (rows.firstOrNull { it.key == key } ?: rows.firstOrNull())?.let { FocusUi(it, status) }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+
+    /** The Status screen came on screen, or left it. */
+    fun shown(on: Boolean) {
+        onScreen.value = on
+    }
+
     /** Counts RomM's versions in this device's slot when a game gets focus. */
     fun focus(row: StatusRow) {
+        focusedKey.value = row.key
         val romId =
             state.value
                 ?.details
