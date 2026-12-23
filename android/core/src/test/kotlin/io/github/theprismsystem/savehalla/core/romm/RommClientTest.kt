@@ -152,10 +152,10 @@ class RommClientTest {
         }
 
     @Test
-    fun romWithoutTotalCountsItsItems() =
+    fun romPageWithoutTotalSaysSo() =
         runBlocking {
             answer(200, """{"items":[],"total":null,"limit":50,"offset":0,"char_index":{},"rom_id_index":[]}""")
-            assertEquals(RomPage(emptyList(), 0), client.roms(4, 0, 50))
+            assertEquals(RomPage(emptyList(), null), client.roms(4, 0, 50))
         }
 
     @Test

@@ -1,0 +1,187 @@
+package io.github.theprismsystem.savehalla.core.match
+
+import io.github.theprismsystem.savehalla.core.library.FileHashes
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class MatcherTest {
+    private val hashes = FileHashes("0badf00d", "a".repeat(32), "b".repeat(40))
+    private var hashed = 0
+    private var hashesOnDemand: FileHashes = hashes
+    private val matcher =
+        Matcher { game ->
+            hashed++
+            game.copy(hashes = hashesOnDemand)
+        }
+
+    private fun rom(
+        id: Int,
+        platform: String = "ngc",
+        titleId: String? = null,
+        vararg hashes: String,
+    ) = CatalogRom(id, "Game $id", "game$id.iso", platform, titleId, emptyList(), null, hashes.toSet())
+
+    private fun game(
+        path: String = "/games/x.iso",
+        platform: String = "gamecube",
+        titleId: String = "47534845",
+        hashes: FileHashes? = this.hashes,
+    ) = LocalGame(path, 10, 1, platform, GameIdentity(platform, titleId, "GSHE", "GSHE", 0), hashes)
+
+    private fun match(
+        game: LocalGame,
+        vararg roms: CatalogRom,
+        answers: MatchAnswers = MatchAnswers(emptyMap()),
+    ) = matcher.match(game, RommCatalog(roms.toList()), answers)
+
+    @Test
+    fun answerWins() {
+        val byHash = rom(1, hashes = arrayOf(hashes.md5))
+        val chosen = rom(2)
+        assertEquals(
+            MatchResult.Matched(chosen, MatchedBy.ANSWER),
+            match(game(), byHash, chosen, answers = MatchAnswers(mapOf("/games/x.iso" to 2))),
+        )
+    }
+
+    @Test
+    fun answerNotInRomm() {
+        val byHash = rom(1, hashes = arrayOf(hashes.md5))
+        assertEquals(
+            MatchResult.NotInRomm,
+            match(game(), byHash, answers = MatchAnswers(mapOf("/games/x.iso" to null))),
+        )
+    }
+
+    @Test
+    fun answerForAGameRommNoLongerHasIsIgnored() {
+        val byHash = rom(1, hashes = arrayOf(hashes.sha1))
+        assertEquals(
+            MatchResult.Matched(byHash, MatchedBy.HASH),
+            match(game(), byHash, answers = MatchAnswers(mapOf("/games/x.iso" to 99))),
+        )
+    }
+
+    @Test
+    fun hashMatches() {
+        val wanted = rom(1, hashes = arrayOf("ffffffff", hashes.sha1))
+        assertEquals(MatchResult.Matched(wanted, MatchedBy.HASH), match(game(titleId = "00000000"), rom(2), wanted))
+    }
+
+    @Test
+    fun crcAloneDoesNotMatch() {
+        assertEquals(MatchResult.NotInRomm, match(game(titleId = "00000000"), rom(1, hashes = arrayOf(hashes.crc32))))
+    }
+
+    @Test
+    fun sameHashTwiceIsSeveral() {
+        val a = rom(1, hashes = arrayOf(hashes.md5))
+        val b = rom(2, platform = "wii", hashes = arrayOf(hashes.md5))
+        assertEquals(MatchResult.Several(listOf(a, b)), match(game(), a, b))
+    }
+
+    @Test
+    fun idMatchesOnSamePlatform() {
+        val wanted = rom(1, titleId = "47534845")
+        assertEquals(MatchResult.Matched(wanted, MatchedBy.ID), match(game(), wanted))
+    }
+
+    @Test
+    fun idIsComparedWithoutCase() {
+        val wanted = rom(1, platform = "switch", titleId = "0100F2C0115B6000")
+        assertEquals(
+            MatchResult.Matched(wanted, MatchedBy.ID),
+            match(game(platform = "switch", titleId = "0100f2c0115b6000"), wanted),
+        )
+    }
+
+    @Test
+    fun idOnOtherPlatformDoesNotMatch() {
+        assertEquals(MatchResult.NotInRomm, match(game(), rom(1, platform = "wii", titleId = "47534845")))
+    }
+
+    @Test
+    fun otherRegionDoesNotMatch() {
+        // GSHP on the device, GSHE in RomM.
+        assertEquals(MatchResult.NotInRomm, match(game(titleId = "47534850"), rom(1, titleId = "47534845")))
+    }
+
+    @Test
+    fun twoRomsWithIdIsSeveral() {
+        val a = rom(1, titleId = "47534845")
+        val b = rom(2, titleId = "47534845")
+        assertEquals(MatchResult.Several(listOf(a, b)), match(game(), a, b))
+    }
+
+    @Test
+    fun largeFileHashedOnlyWhenIdFails() {
+        val wanted = rom(1, hashes = arrayOf(hashes.md5))
+        assertEquals(
+            MatchResult.Matched(wanted, MatchedBy.HASH),
+            match(game(hashes = null, titleId = "00000000"), wanted),
+        )
+        assertEquals(1, hashed)
+    }
+
+    @Test
+    fun largeFileIsNotHashedWhenIdMatches() {
+        val wanted = rom(1, titleId = "47534845")
+        assertEquals(MatchResult.Matched(wanted, MatchedBy.ID), match(game(hashes = null), wanted))
+        assertEquals(0, hashed)
+    }
+
+    @Test
+    fun largeFileWithSeveralByIdIsHashedToPickOne() {
+        val a = rom(1, titleId = "47534845")
+        val b = rom(2, titleId = "47534845", hashes = arrayOf(hashes.sha1))
+        assertEquals(MatchResult.Matched(b, MatchedBy.HASH), match(game(hashes = null), a, b))
+        assertEquals(1, hashed)
+    }
+
+    @Test
+    fun largeFileWithSeveralByIdAndNoHashMatchStaysSeveral() {
+        val a = rom(1, titleId = "47534845")
+        val b = rom(2, titleId = "47534845")
+        assertEquals(MatchResult.Several(listOf(a, b)), match(game(hashes = null), a, b))
+    }
+
+    @Test
+    fun nothingIsNotInRomm() {
+        assertEquals(
+            MatchResult.NotInRomm,
+            match(game(hashes = null), rom(1, titleId = "1"), rom(2, hashes = arrayOf("c".repeat(32)))),
+        )
+        assertEquals(1, hashed)
+    }
+
+    @Test
+    fun gameWithoutIdMatchesByHashOnly() {
+        val gba = LocalGame("/g/a.gba", 10, 1, "gba", GameIdentity("gba", "", "", "", 0), hashes)
+        val wanted = rom(1, platform = "gba", titleId = null, hashes = arrayOf(hashes.md5))
+        assertEquals(
+            MatchResult.Matched(wanted, MatchedBy.HASH),
+            matcher.match(gba, RommCatalog(listOf(wanted)), MatchAnswers(emptyMap())),
+        )
+        val unknown = LocalGame("/g/b.iso", 10, 1, null, null, null)
+        assertEquals(
+            MatchResult.NotInRomm,
+            matcher.match(unknown, RommCatalog(listOf(rom(2, titleId = ""))), MatchAnswers(emptyMap())),
+        )
+    }
+
+    @Test
+    fun platformAliasesMatch() {
+        assertEquals(true, PlatformSlugs.same("ngc", "gamecube"))
+        assertEquals(true, PlatformSlugs.same("GC", "ngc"))
+        assertEquals(true, PlatformSlugs.same("n3ds", "3ds"))
+        assertEquals(true, PlatformSlugs.same("ps", "psx"))
+        assertEquals(true, PlatformSlugs.same("ps2", "ps2"))
+        assertEquals(false, PlatformSlugs.same("ps", "ps2"))
+        assertEquals(false, PlatformSlugs.same("wii", "gamecube"))
+        val wanted = rom(1, platform = "gc", titleId = "47534845")
+        assertEquals(MatchResult.Matched(wanted, MatchedBy.ID), match(game(), wanted))
+    }
+}

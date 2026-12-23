@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import io.github.theprismsystem.savehalla.core.match.CatalogSource
 import io.github.theprismsystem.savehalla.core.signin.DeviceAuth
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl
@@ -16,7 +17,8 @@ class RommClient(
     baseUrl: HttpUrl,
     token: () -> String?,
     http: OkHttpClient,
-) : DeviceAuth {
+) : DeviceAuth,
+    CatalogSource {
     private val api = RommHttp(baseUrl, token, http)
 
     suspend fun heartbeat(): Heartbeat =
@@ -55,12 +57,12 @@ class RommClient(
         return TokenPoll.Granted(granted.accessToken, granted.deviceId, granted.expiresAt)
     }
 
-    suspend fun platforms(): List<RommPlatform> =
+    override suspend fun platforms(): List<RommPlatform> =
         api
             .get(api.url("api/platforms").build(), ListSerializer(PlatformDto.serializer()))
             .map { RommPlatform(it.id, it.slug, it.name) }
 
-    suspend fun roms(
+    override suspend fun roms(
         platformId: Int,
         offset: Int,
         limit: Int,
@@ -74,7 +76,7 @@ class RommClient(
                 .addQueryParameter("limit", limit.toString())
                 .build()
         val page = api.get(url, RomPageDto.serializer())
-        return RomPage(page.items.map { it.toCatalogRom() }, page.total ?: page.items.size)
+        return RomPage(page.items.map { it.toCatalogRom() }, page.total)
     }
 
     suspend fun uploadSave(upload: SaveUpload): RommSave {

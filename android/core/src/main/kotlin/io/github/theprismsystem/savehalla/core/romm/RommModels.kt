@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import kotlinx.serialization.Serializable
 import java.io.File
 
 data class Heartbeat(
@@ -41,10 +42,12 @@ data class RommPlatform(
 
 data class RomPage(
     val items: List<CatalogRom>,
-    val total: Int,
+    /** RomM sometimes leaves it out. */
+    val total: Int?,
 )
 
 /** A game in RomM, with every hash RomM holds for it and its files, in lower case. */
+@Serializable
 data class CatalogRom(
     val id: Int,
     val name: String?,
