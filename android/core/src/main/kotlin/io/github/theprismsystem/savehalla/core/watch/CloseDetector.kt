@@ -39,6 +39,9 @@ class CloseDetector(
         }
     }
 
+    /** Packages with a process alive, as far as the events tell. */
+    fun running(): Set<String> = packages.filterValues { it.pids.isNotEmpty() }.keys.toSet()
+
     fun onTick(nowMs: Long): List<String> =
         packages.flatMap { (pkg, state) ->
             val pausedAt = state.pausedAt

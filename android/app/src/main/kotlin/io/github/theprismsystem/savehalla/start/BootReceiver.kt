@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
+import io.github.theprismsystem.savehalla.work.SyncGraph
 
 /** Starts the helper once the player has unlocked the device after a boot. */
 @DeviceOnly
@@ -13,11 +15,16 @@ class BootReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED && START_AT_BOOT) StartHelperWorker.enqueue(context)
-    }
-
-    private companion object {
-        // Becomes the "Start at boot" setting with the settings store.
-        const val START_AT_BOOT = true
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED ||
+            !SyncGraph
+                .get(context)
+                .settings
+                .read()
+                .startAtBoot
+        ) {
+            return
+        }
+        StartHelperWorker.enqueue(context)
+        SyncStatusService.startIfWanted(context)
     }
 }

@@ -1,0 +1,74 @@
+package io.github.theprismsystem.savehalla.helper
+
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.Data
+import io.github.theprismsystem.savehalla.core.helper.Entries
+import io.github.theprismsystem.savehalla.core.helper.Failure
+import io.github.theprismsystem.savehalla.core.helper.FailureCode
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.FrameCodec
+import io.github.theprismsystem.savehalla.core.helper.HelperResponse
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.ReadText
+import io.github.theprismsystem.savehalla.core.helper.Stat
+import io.github.theprismsystem.savehalla.core.helper.StatResult
+import io.github.theprismsystem.savehalla.core.helper.Text
+import io.github.theprismsystem.savehalla.core.helper.Walk
+import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+
+/** Save root reads through the root helper, which can open emulators' private folders. */
+@DeviceOnly
+class HelperRootAccess(
+    private val session: HelperSession,
+) : SaveRootAccess {
+    override suspend fun exists(path: String): Boolean =
+        (session.call { Stat(it, path) }.first as? StatResult)?.entry != null
+
+    override suspend fun readText(path: String): String? = (session.call { ReadText(it, path) }.first as? Text)?.text
+
+    override suspend fun walk(
+        root: String,
+        maxDepth: Int,
+    ): List<FileEntry>? =
+        when (val response = session.call { Walk(it, root, maxDepth) }.first) {
+            is Entries -> response.entries
+            is Failure -> if (response.code == FailureCode.NOT_FOUND) null else throw IOException(describe(response))
+            else -> throw IOException(describe(response))
+        }
+
+    override suspend fun copy(
+        path: String,
+        into: File,
+    ) {
+        into.outputStream().use { out -> chunks(path) { out.write(it) } }
+    }
+
+    override suspend fun sha256(path: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        chunks(path) { digest.update(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Reads the file a megabyte at a time. */
+    private suspend fun chunks(
+        path: String,
+        consume: (ByteArray) -> Unit,
+    ) {
+        var position = 0L
+        var done = false
+        while (!done) {
+            val (response, bytes) = session.call { Read(it, path, position, FrameCodec.MAX_PAYLOAD) }
+            if (response !is Data) throw IOException(describe(response))
+            consume(bytes)
+            position += bytes.size
+            done = response.eof || bytes.isEmpty()
+        }
+    }
+
+    private fun describe(response: HelperResponse): String =
+        (response as? Failure)?.let { "${it.code}: ${it.message}" } ?: "Unexpected answer from the helper: $response"
+}

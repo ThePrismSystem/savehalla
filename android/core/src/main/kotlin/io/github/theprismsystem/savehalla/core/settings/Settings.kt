@@ -21,6 +21,9 @@ data class Settings(
     /** Emulator package to the profile its saves are read from, for emulators with profiles. */
     val profiles: Map<String, String> = emptyMap(),
 ) {
+    /** Whether a closed [pkg] gets its saves uploaded: backup started, signed in, and the emulator watched. */
+    fun backsUp(pkg: String): Boolean = backupStarted && deviceId != null && !signedOut && pkg in watched
+
     companion object {
         /** The choices the versions setting offers; null is "Off". */
         val KEEP_CHOICES: List<Int?> = listOf(null, 3, 5, 10, 20, 50)

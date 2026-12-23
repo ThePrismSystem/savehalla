@@ -15,6 +15,8 @@ object AppWaker {
                 "broadcast",
                 "--user",
                 "0",
+                // Reaches the app even after it was force-stopped or never opened since install.
+                "--include-stopped-packages",
                 "-n",
                 "${BuildConfig.APPLICATION_ID}/${HelperNames.WAKE_RECEIVER}",
                 "-a",

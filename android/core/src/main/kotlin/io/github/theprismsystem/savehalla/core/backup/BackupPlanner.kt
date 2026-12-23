@@ -30,9 +30,9 @@ data class BackupPlan(
 
 /** Picks the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */
 class BackupPlanner(
-    private val stateHash: (String) -> String,
+    private val stateHash: suspend (String) -> String,
 ) {
-    fun plan(
+    suspend fun plan(
         definition: EmulatorDefinition,
         targets: List<GameTarget>,
         located: Map<String, List<String>>,
@@ -65,7 +65,7 @@ class BackupPlanner(
         entries.isNotEmpty() &&
             (record == null || entries.any { (path, entry) -> SaveSnapshot.differs(entry, record.snapshot[path]) })
 
-    private fun statesOf(
+    private suspend fun statesOf(
         definition: EmulatorDefinition,
         target: GameTarget,
         now: SaveSnapshot,
@@ -84,7 +84,7 @@ class BackupPlanner(
     }
 
     /** A state file not touched since its last upload isn't read again. */
-    private fun stateTarget(
+    private suspend fun stateTarget(
         target: GameTarget,
         slot: Int,
         path: String,

@@ -15,6 +15,18 @@ class CloseDetectorTest {
     ) = detector.onEvent(HelperEvent(type, PKG, pid, at))
 
     @Test
+    fun runningListsPackagesWithALiveProcess() {
+        assertEquals(emptySet(), detector.running())
+        event(EventType.STARTED, pid = 1)
+        event(EventType.STARTED, pid = 2)
+        detector.onEvent(HelperEvent(EventType.STARTED, "other.emu", 3, 0))
+        event(EventType.DIED, pid = 1)
+        assertEquals(setOf(PKG, "other.emu"), detector.running())
+        event(EventType.DIED, pid = 2)
+        assertEquals(setOf("other.emu"), detector.running())
+    }
+
+    @Test
     fun deathClosesAtOnce() {
         event(EventType.STARTED)
         assertEquals(listOf(PKG), event(EventType.DIED))

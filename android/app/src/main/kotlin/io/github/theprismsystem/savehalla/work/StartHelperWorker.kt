@@ -6,18 +6,15 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
-import io.github.theprismsystem.savehalla.core.start.StartCommand
-import io.github.theprismsystem.savehalla.helper.HelperClient
-import io.github.theprismsystem.savehalla.start.HelperLauncher
+import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.start.LaunchResult
-import io.github.theprismsystem.savehalla.start.SuStarter
-import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.coroutineScope
 
-/** Starts the root helper, as after a boot. */
+/**
+ * Starts the root helper and tells it which emulators to watch. The helper keeps watching after
+ * this disconnects, and wakes the app when one of them closes.
+ */
 @DeviceOnly
 class StartHelperWorker(
     context: Context,
@@ -25,18 +22,15 @@ class StartHelperWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         coroutineScope {
-            val version = BuildConfig.VERSION_CODE.toLong()
-            val launcher =
-                HelperLauncher(
-                    starters = listOf(ThorServiceStarter(), SuStarter()),
-                    connect = { HelperClient(applicationContext).connect(this) },
-                    appVersionCode = version,
-                    packages = { DefinitionLoader.loadAll().flatMap { it.packages } },
-                    command = { StartCommand.build(applicationContext.packageName, it, version) },
-                )
-            when (val launched = launcher.ensureRunning(preferred = null)) {
+            val graph = SyncGraph.get(applicationContext)
+            val settings = graph.settings.read()
+            when (val launched = graph.launcher(this).ensureRunning(preferred = settings.starter)) {
                 is LaunchResult.Running -> {
-                    launched.session.close()
+                    try {
+                        launched.session.call { Watch(it, settings.watched.toList()) }
+                    } finally {
+                        launched.session.close()
+                    }
                     Result.success()
                 }
                 else -> Result.failure()

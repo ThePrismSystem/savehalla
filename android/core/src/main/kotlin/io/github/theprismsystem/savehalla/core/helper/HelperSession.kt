@@ -57,6 +57,11 @@ class HelperSession(
         return answer.await()
     }
 
+    /** Returns once the helper has hung up or [close] was called. */
+    suspend fun awaitGone() {
+        reader.join()
+    }
+
     fun close() {
         shutDown()
         reader.cancel()

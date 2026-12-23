@@ -48,10 +48,17 @@ main() {
   "$ADB" shell "CLASSPATH=$apk setsid app_process /system/bin --nice-name=savehalla-helper $HELPER --starter external --version 1 </dev/null >/dev/null 2>&1 &"
   wait_for_helper
 
+  # The helper's wake-up broadcast, sent as root the way the helper sends it, for a package
+  # named for this run so WakeDeviceTest finds exactly one upload queued for it.
+  local wake_pkg="io.github.theprismsystem.savehalla.wake.t$(date +%s)"
+  "$ADB" shell su 0 am broadcast --user 0 --include-stopped-packages \
+    -n "$PKG/io.github.theprismsystem.savehalla.work.WakeReceiver" \
+    -a io.github.theprismsystem.savehalla.EMULATOR_CLOSED --es package "$wake_pkg" >/dev/null
+
   # am instrument, not connectedDebugAndroidTest: that task reinstalls the app and removes it
   # afterwards, which takes the APK away from the running helper.
   local results
-  results="$("$ADB" shell am instrument -w "$RUNNER" | tr -d '\r')"
+  results="$("$ADB" shell am instrument -w -e wakePackage "$wake_pkg" "$RUNNER" | tr -d '\r')"
   echo "$results"
   if ! grep -q '^OK (' <<<"$results"; then
     echo "instrumented tests failed" >&2

@@ -82,6 +82,8 @@ class SigilSaveCollector(
             if (e.code == SigilException.UNSUPPORTED_FORMAT) emptyList() else throw e
         }
 
+    override fun subdirs(layout: String): List<String> = Sigil.layoutSubdirs(layout)
+
     private fun sigil(game: GameIdentity): SigilResult =
         SigilResult.persisted(game.platform, game.titleId, game.saveId, game.features, game.rawSerial)
 

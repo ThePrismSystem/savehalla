@@ -71,6 +71,8 @@ class BackupRunnerTest {
             layout: String,
             saveRoot: String,
         ) = emptyList<String>()
+
+        override fun subdirs(layout: String) = listOf("GC")
     }
 
     private inner class FakeRomm : SaveUploader {

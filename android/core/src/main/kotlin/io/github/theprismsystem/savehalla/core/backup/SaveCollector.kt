@@ -22,6 +22,9 @@ interface SaveCollector {
         cardPath: String,
     ): List<String>
 
+    /** The folders under the save root the emulator writes saves into, relative to the root. */
+    fun subdirs(layout: String): List<String>
+
     /** The emulator's user profiles, for layouts that have them; empty otherwise. */
     fun profiles(
         layout: String,

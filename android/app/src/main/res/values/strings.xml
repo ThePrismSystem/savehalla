@@ -1,4 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SaveHalla</string>
+    <string name="status_empty">Nothing uploaded yet. Close a game in a watched emulator and its saves go to RomM.</string>
+
+    <!-- Notifications -->
+    <string name="channel_status">Sync status</string>
+    <string name="channel_status_desc">Shows whether every save is in RomM.</string>
+    <string name="channel_attention">Needs you</string>
+    <string name="channel_attention_desc">Answers SaveHalla needs and problems that stop uploads.</string>
+    <string name="notif_all_in_romm">Every save is in RomM</string>
+    <string name="notif_uploading">Uploading %s</string>
+    <string name="notif_waiting">Waiting for RomM</string>
+    <string name="notif_helper_stopped_title">Helper stopped</string>
+    <string name="notif_helper_stopped_text">Closed games aren\'t uploaded. Tap to start it.</string>
+    <string name="notif_signed_out_title">Sign in to RomM again</string>
+    <string name="notif_signed_out_text">RomM didn\'t accept this device\'s sign-in, so uploads stopped.</string>
+    <string name="notif_which_title">Which game is this?</string>
+    <string name="notif_which_text">Pick the RomM game for %s.</string>
+    <string name="notif_failed_title">Couldn\'t upload %s</string>
+    <string name="notif_failed_text">RomM answered: %s. SaveHalla will try again.</string>
+    <string name="notif_expedited">Uploading saves to RomM</string>
 </resources>

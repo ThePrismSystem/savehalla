@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.snapshot
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,7 +32,7 @@ class BackupPlannerTest {
         located: Map<String, List<String>>,
         now: SaveSnapshot,
         records: Map<String, GameRecord> = emptyMap(),
-    ) = planner.plan(dolphin, targets, located, now, SyncRecords(records))
+    ) = runBlocking { planner.plan(dolphin, targets, located, now, SyncRecords(records)) }
 
     @Test
     fun firstRunCollectsGamesWithSaves() {

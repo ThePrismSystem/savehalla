@@ -47,6 +47,18 @@ class HelperSessionTest {
     }
 
     @Test
+    fun awaitGoneReturnsWhenTheHelperHangsUp() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val gone = async { session.awaitGone() }
+                fromHelper.close()
+                gone.await()
+                assertFailsWith<HelperGone> { session.call { Stat(it, "/a") } }
+            }
+            Unit
+        }
+
+    @Test
     fun matchesRepliesById() =
         runBlocking {
             withTimeout(TIMEOUT) {
