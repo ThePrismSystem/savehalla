@@ -82,4 +82,10 @@ class SaveRootSourceTest {
     fun noValueNoRoot() {
         assertNull(SaveRootSource("p.xml", SourceFormat.PREFS_XML, "root", subfolder = "config").rootFrom("<map/>"))
     }
+
+    @Test
+    fun aLinkToAnotherProviderNamesNoRoot() {
+        val source = SaveRootSource("p.xml", SourceFormat.PREFS_XML, "root", subfolder = "config")
+        assertNull(source.rootFrom("<map><string name=\"root\">content://com.example.cloud/tree/x</string></map>"))
+    }
 }

@@ -104,4 +104,26 @@ class RetroArchConfigTest {
         val history = "/storage/emulated/0/RetroArch/playlists/builtin/content_history.lpl"
         assertEquals(history, parse("content_history_path = \"$history\"\n").historyFile)
     }
+
+    @Test
+    fun anEmptyHistoryPathFallsBackToTheHistoryFolder() {
+        val config = parse("content_history_path = \"\"\ncontent_history_dir = \"/storage/emulated/0/RA/history\"\n")
+        assertEquals("/storage/emulated/0/RA/history/content_history.lpl", config.historyFile)
+    }
+
+    @Test
+    fun anEmptyHistoryFolderMeansTheAppsFolder() {
+        assertEquals("$appData/content_history.lpl", parse("content_history_dir = \"\"\n").historyFile)
+    }
+
+    @Test
+    fun aHistoryPathInTheConfigsFolder() {
+        assertEquals("$root/history.lpl", parse("content_history_path = \":/history.lpl\"\n").historyFile)
+    }
+
+    @Test
+    fun aFolderOfAnotherProviderStaysAsItIs() {
+        val other = "content://com.example.cloud/tree/saves"
+        assertEquals(other, parse("savefile_directory = \"$other\"\n").saves.folder)
+    }
 }

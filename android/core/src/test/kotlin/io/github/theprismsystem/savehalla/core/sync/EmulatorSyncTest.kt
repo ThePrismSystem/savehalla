@@ -718,6 +718,14 @@ class EmulatorSyncTest {
     }
 
     @Test
+    fun withoutTheEmulatorsFileTheUsualSaveRootIsUsed() {
+        write(gci)
+        val missing = File(dir, "memstick_dir.txt").path
+        sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(missing, SourceFormat.TEXT))))
+        assertEquals(dolphin.saveRoot.first(), requests.single().saveRoot)
+    }
+
+    @Test
     fun severalRomsNeedAnAnswer() {
         roms = mutableListOf(rom(7, "47534845"), rom(8, "47534845"))
         write(gci)

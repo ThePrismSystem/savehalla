@@ -75,4 +75,9 @@ class DocumentTreeTest {
             ),
         )
     }
+
+    @Test
+    fun safFolderOfAnotherProviderHasNoPath() {
+        assertEquals(null, DocumentTree.toPath("saf://content:%2F%2Fcom.example.cloud%2Ftree%2Fsaves"))
+    }
 }
