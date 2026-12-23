@@ -117,8 +117,8 @@ by the name the emulator gives them.
 
 ## What SaveHalla sends to RomM
 
-- At sign-in: a random ID made for this install, the device's name, the app's name
-  and version, and the permissions it asks for (`me.read`, `roms.read`,
+- At sign-in: a hash of Android's ID for SaveHalla on this device (so a reinstall is
+  still the same device in RomM), the device's name, the app's name and version, and the permissions it asks for (`me.read`, `roms.read`,
   `platforms.read`, `assets.read`, `assets.write`, `devices.read`, `devices.write`).
 - To match games: requests for the list of systems and of games with their files.
 - For each upload: the save or save state file, the RomM game it belongs to, the

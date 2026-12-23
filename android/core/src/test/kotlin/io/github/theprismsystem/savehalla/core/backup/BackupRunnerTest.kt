@@ -342,6 +342,14 @@ class BackupRunnerTest {
     }
 
     @Test
+    fun backupOnlyUploadsOverSavesThisInstallNeverSaw() {
+        // After a reinstall RomM may see a new device, whose own slot holds the last install's saves.
+        collector.answer(gshe, collected(1))
+        run(plan(gshe))
+        assertEquals(true, romm.saves.single().overwrite)
+    }
+
+    @Test
     fun conflictRecordsAndContinues() {
         collector.answer(gshe, collected(1))
         romm.failSave = { RommException.Conflict("newer") }

@@ -260,7 +260,8 @@ class BackupRunner(
                         settings.keepVersions,
                         result.artifact,
                         unit,
-                        target.game.path in plan.overwrite,
+                        // Back up only never pulls, so a save this install never saw is kept as an older version.
+                        settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
                     ),
                 )
                 val entries = plan.entries[target.game.path].orEmpty()

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.provider.Settings as AndroidSettings
 
 /** First setup: which step is on screen, and the work behind each one. */
 class SetupViewModel(
@@ -48,7 +49,12 @@ class SetupViewModel(
     )
 
     val signIn =
-        SetupSignIn(graph, viewModelScope, deviceName(app)) { refresh() }
+        SetupSignIn(
+            graph,
+            viewModelScope,
+            deviceName(app),
+            AndroidSettings.Secure.getString(app.contentResolver, AndroidSettings.Secure.ANDROID_ID),
+        ) { refresh() }
 
     val state: StateFlow<SetupUiState?> =
         combine(ticks, changes, local, signIn.state) { _, _, current, signIn -> build(current, signIn) }

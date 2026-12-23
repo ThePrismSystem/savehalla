@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.ui.setup
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.signin.DeviceSignIn
+import io.github.theprismsystem.savehalla.core.signin.InstallId
 import io.github.theprismsystem.savehalla.core.signin.ServerAddress
 import io.github.theprismsystem.savehalla.core.signin.ServerCheck
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
@@ -15,13 +16,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
-import java.util.UUID
 
 /** The sign-in step: checks the address, then runs RomM's device sign-in and keeps the token. */
 class SetupSignIn(
     private val graph: SyncGraph,
     private val scope: CoroutineScope,
     private val deviceName: String,
+    /** Android's ID for this app on this device, which stays the same after a reinstall. */
+    private val androidId: String?,
     private val onSignedIn: () -> Unit,
 ) {
     private val current = MutableStateFlow<SignInUi>(SignInUi.Address(""))
@@ -68,7 +70,7 @@ class SetupSignIn(
 
     private suspend fun signIn(server: HttpUrl) {
         val settings = graph.settings.read()
-        val installId = settings.installId ?: UUID.randomUUID().toString()
+        val installId = settings.installId ?: InstallId.from(androidId)
         if (settings.installId == null) graph.settings.update { it.copy(installId = installId) }
         val signIn = DeviceSignIn(graph.signInClient(server), sleep = { delay(it) }, now = System::currentTimeMillis)
         val result =
