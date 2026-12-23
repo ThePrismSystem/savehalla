@@ -134,7 +134,10 @@ stops, the Status screen and the notification say so, with a button to start it.
 The Run script as Root menu has no hook at boot of its own. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so with Start at boot on, the helper adds its
 start line to that file, and takes it out when you turn Start at boot off. Only root
-can write that file. On a handheld without it, the notification after a restart says
+can write that file. The line names SaveHalla's installed APK file, which Android
+deletes when the app is updated or uninstalled, so the line never runs anything else
+as root. After an update, starting the helper once from the menu points the line at
+the new APK. On a handheld without the file, the notification after a restart says
 how to start the helper from the menu.
 
 ## Which game a file is
@@ -150,8 +153,9 @@ The matching goes in this order:
 2. By game ID: the ID read from the game's header, such as `GSHE01` for a GameCube
    disc, against RomM's games for that system.
 3. By name: the file's name against the names of RomM's games for that system,
-   leaving out tags in brackets, punctuation and "The". When both names give a
-   region, the regions must agree. The Games screen marks these "Matched by name".
+   leaving out tags in brackets, punctuation, accents and "The". When both names give
+   a region, the regions must agree, and so must the game IDs when both are known.
+   The Games screen marks these "Matched by name".
 4. When more than one RomM game fits, SaveHalla asks "Which game is this?" and keeps
    your answer. You can also say the game isn't in RomM; its saves then stay on the
    device.
