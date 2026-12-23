@@ -59,6 +59,10 @@
       "integration_id": 15368
     },
     {
+      "context": "android-device",
+      "integration_id": 15368
+    },
+    {
       "context": "codecov/patch",
       "integration_id": 254
     }

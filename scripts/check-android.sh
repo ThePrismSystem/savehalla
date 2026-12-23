@@ -3,17 +3,19 @@
 # run `all` locally before pushing. Needs JDK 17 and the Android SDK
 # (ANDROID_HOME); Gradle comes from the wrapper in android/.
 
-ANDROID_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../android" && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ANDROID_DIR="$(cd "$SCRIPTS_DIR/../android" && pwd)"
 
 usage() {
   cat <<USAGE
 Usage: $0 <step>
 
 Steps:
-  lint    ktlint, detekt and Android Lint, failing on any warning
+  lint    The sigil library's hash, then ktlint, detekt and Android Lint, failing on any warning
   test    Unit tests of both modules, then Kover failing under 80% of lines
   build   Debug and release (minified) APKs
   all     Every step above
+  device  The root helper's tests on an attached google_apis emulator (scripts/device-test.sh)
 USAGE
 }
 
@@ -22,6 +24,7 @@ gradle() {
 }
 
 step_lint() {
+  "$SCRIPTS_DIR/verify-sigil.sh"
   gradle ktlintCheck detekt lintDebug
 }
 
@@ -33,11 +36,15 @@ step_build() {
   gradle assembleDebug assembleRelease
 }
 
+step_device() {
+  "$SCRIPTS_DIR/device-test.sh"
+}
+
 main() {
   set -euo pipefail
   local step="${1:-}"
   case "$step" in
-    lint | test | build)
+    lint | test | build | device)
       "step_$step"
       ;;
     all)

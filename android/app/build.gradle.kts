@@ -23,6 +23,14 @@ android {
         // The release workflow passes the version its tag names (scripts/release-version.sh).
         versionCode = providers.gradleProperty("savehalla.versionCode").map(String::toInt).getOrElse(1)
         versionName = providers.gradleProperty("savehalla.versionName").getOrElse("0.0.0")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Native libraries stay extracted on the device, where sigil loads them.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {
@@ -60,6 +68,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // argosy-sigil, unmodified (MPL-2.0); scripts/verify-sigil.sh checks its SHA-256.
+    implementation(files("libs/sigil-v2.0.0-android.aar"))
 
     // The core module's coverage counts in this report.
     kover(project(":core"))
@@ -67,6 +77,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlin.test.junit)
 }
 
 detekt {

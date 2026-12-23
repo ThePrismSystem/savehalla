@@ -1,0 +1,101 @@
+package io.github.theprismsystem.savehalla.helper
+
+import android.util.Log
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.EventType
+import io.github.theprismsystem.savehalla.core.helper.HelperEvent
+import io.github.theprismsystem.savehalla.core.watch.EventLogParser
+import io.github.theprismsystem.savehalla.core.watch.ProcSnapshot
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
+
+/**
+ * Follows `logcat -b events` for the watched packages' starts, deaths and trips to the background.
+ * Every 2 seconds it also checks that the processes it knows of are still in /proc, which catches
+ * a death the log missed. If logcat can't be kept running, /proc is all it reads.
+ */
+@DeviceOnly
+class EventFollower(
+    private val onEvent: (HelperEvent) -> Unit,
+    private val proc: File = File("/proc"),
+) {
+    private val parser = EventLogParser()
+    private val running = ConcurrentHashMap<Int, String>()
+
+    @Volatile
+    private var watched: Set<String> = emptySet()
+
+    @Volatile
+    private var logWorks = true
+
+    fun start() {
+        thread(isDaemon = true, name = "event-log") { followLog() }
+        thread(isDaemon = true, name = "proc-poll") { pollProc() }
+    }
+
+    /** Starts watching [packages]; those already running are reported as started. */
+    fun watch(packages: Set<String>) {
+        watched = packages
+        val now = ProcSnapshot.read(proc, packages)
+        synchronized(parser) { parser.seed(now) }
+        now.forEach { (pid, pkg) ->
+            if (running.putIfAbsent(pid, pkg) == null) onEvent(HelperEvent(EventType.STARTED, pkg, pid, clock()))
+        }
+    }
+
+    private fun followLog() {
+        repeat(LOG_ATTEMPTS) { attempt ->
+            try {
+                val process = ProcessBuilder("logcat", "-b", "events", "-T", "1", "-v", "brief").start()
+                process.inputStream.bufferedReader().forEachLine { line ->
+                    val event = synchronized(parser) { parser.parse(line, watched, clock()) }
+                    if (event != null) deliver(event)
+                }
+                process.waitFor()
+            } catch (e: IOException) {
+                Log.w(TAG, "logcat failed", e)
+            }
+            Log.w(TAG, "logcat stopped (attempt ${attempt + 1} of $LOG_ATTEMPTS)")
+            Thread.sleep(RETRY_MS * (attempt + 1))
+        }
+        logWorks = false
+        Log.w(TAG, "Reading /proc only from now on")
+    }
+
+    private fun pollProc() {
+        while (true) {
+            Thread.sleep(POLL_MS)
+            if (logWorks) checkKnownProcesses() else readProc()
+        }
+    }
+
+    private fun checkKnownProcesses() {
+        running.forEach { (pid, pkg) ->
+            if (!File(proc, pid.toString()).exists()) deliver(HelperEvent(EventType.DIED, pkg, pid, clock()))
+        }
+    }
+
+    private fun readProc() {
+        ProcSnapshot.diff(HashMap(running), ProcSnapshot.read(proc, watched), clock()).forEach(::deliver)
+    }
+
+    private fun deliver(event: HelperEvent) {
+        when (event.type) {
+            EventType.STARTED, EventType.RESUMED -> running[event.pid] = event.pkg
+            EventType.DIED -> running.remove(event.pid)
+            EventType.PAUSED -> Unit
+        }
+        onEvent(event)
+    }
+
+    private fun clock() = System.currentTimeMillis()
+
+    private companion object {
+        const val TAG = "SaveHallaHelper"
+        const val LOG_ATTEMPTS = 3
+        const val RETRY_MS = 2_000L
+        const val POLL_MS = 2_000L
+    }
+}

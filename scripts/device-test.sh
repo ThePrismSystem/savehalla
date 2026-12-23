@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Runs the root helper's instrumented tests on an emulator with a google_apis image, where
+# adb root works. Starts the helper as root, runs the tests, checks that another user is
+# refused, and stops the helper. Set ANDROID_SERIAL when more than one device is attached.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ANDROID_DIR="$ROOT/android"
+PKG="io.github.theprismsystem.savehalla.debug"
+RUNNER="$PKG.test/androidx.test.runner.AndroidJUnitRunner"
+HELPER="io.github.theprismsystem.savehalla.helper.HelperMain"
+PROBE="io.github.theprismsystem.savehalla.helper.HelperProbe"
+ADB="${ADB:-adb}"
+
+gradle() {
+  "$ANDROID_DIR/gradlew" -p "$ANDROID_DIR" "$@"
+}
+
+stop_helper() {
+  "$ADB" shell "pid=\$(pidof savehalla-helper); [ -z \"\$pid\" ] || kill \$pid" || true
+}
+
+wait_for_helper() {
+  local tries
+  for tries in $(seq 1 20); do
+    if "$ADB" shell grep -q "@$PKG.helper" /proc/net/unix; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "the helper didn't start listening after $tries seconds" >&2
+  return 1
+}
+
+main() {
+  "$ADB" wait-for-device
+  "$ADB" root >/dev/null
+  "$ADB" wait-for-device
+  "$ADB" shell setenforce 0
+  gradle installDebug installDebugAndroidTest
+
+  local apk
+  apk="$("$ADB" shell pm path "$PKG" | head -n 1 | tr -d '\r')"
+  apk="${apk#package:}"
+
+  stop_helper
+  trap stop_helper EXIT
+  "$ADB" shell "CLASSPATH=$apk setsid app_process /system/bin --nice-name=savehalla-helper $HELPER --starter external --version 1 </dev/null >/dev/null 2>&1 &"
+  wait_for_helper
+
+  # am instrument, not connectedDebugAndroidTest: that task reinstalls the app and removes it
+  # afterwards, which takes the APK away from the running helper.
+  local results
+  results="$("$ADB" shell am instrument -w "$RUNNER" | tr -d '\r')"
+  echo "$results"
+  if ! grep -q '^OK (' <<<"$results"; then
+    echo "instrumented tests failed" >&2
+    exit 1
+  fi
+
+  local code=0
+  "$ADB" shell "su 2000 sh -c 'CLASSPATH=$apk app_process /system/bin $PROBE'" || code=$?
+  if [[ "$code" -ne 3 ]]; then
+    echo "the probe run as the shell user exited $code, expected 3 (refused)" >&2
+    exit 1
+  fi
+}
+
+main "$@"

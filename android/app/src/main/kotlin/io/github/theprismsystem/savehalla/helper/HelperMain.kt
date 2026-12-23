@@ -1,0 +1,49 @@
+package io.github.theprismsystem.savehalla.helper
+
+import android.net.LocalServerSocket
+import android.util.Log
+import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.PackagesList
+import java.io.File
+import java.io.IOException
+import kotlin.system.exitProcess
+
+/**
+ * The root helper's entry point, started with app_process from the app's APK:
+ * `CLASSPATH=<apk> app_process /system/bin --nice-name=savehalla-helper
+ * io.github.theprismsystem.savehalla.helper.HelperMain --starter <su|thor|external> --version <versionCode>`.
+ */
+@DeviceOnly
+object HelperMain {
+    private const val TAG = "SaveHallaHelper"
+    private const val EXIT_NO_APP = 2
+    private const val EXIT_TAKEN = 3
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val starter = option(args, "--starter") ?: "external"
+        val version = option(args, "--version")?.toLongOrNull() ?: BuildConfig.VERSION_CODE.toLong()
+        val packages = runCatching { File("/data/system/packages.list").readText() }.getOrDefault("")
+        val appUid = PackagesList.uidOf(packages, BuildConfig.APPLICATION_ID)
+        if (appUid == null) {
+            Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")
+            exitProcess(EXIT_NO_APP)
+        }
+        val socket =
+            try {
+                LocalServerSocket(HelperNames.socket(BuildConfig.APPLICATION_ID))
+            } catch (e: IOException) {
+                Log.i(TAG, "Another helper is already running", e)
+                exitProcess(EXIT_TAKEN)
+            }
+        Log.i(TAG, "Helper $version started by $starter, serving UID $appUid")
+        HelperServer(socket, appUid, starter, version).run()
+        exitProcess(0)
+    }
+
+    private fun option(
+        args: Array<String>,
+        name: String,
+    ): String? = args.indexOf(name).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+}
