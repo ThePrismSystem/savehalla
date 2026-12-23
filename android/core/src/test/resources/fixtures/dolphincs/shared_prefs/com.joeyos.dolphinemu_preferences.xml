@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="customUserDirPath">/storage/1234-ABCD/Emulation/dolphin-emu</string>
+    <int name="userDirectoryMode" value="3" />
+    <int name="previousUserDirMode" value="0" />
+    <string name="migrationSourcePath">/storage/emulated/0/Android/data/com.joeyos.dolphinemu/files</string>
+</map>

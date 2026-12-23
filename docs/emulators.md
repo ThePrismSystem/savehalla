@@ -10,7 +10,7 @@ private folder, and `{shared}` the device's shared storage.
 
 - Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`
 - Systems: GameCube, Wii
-- Save folder: `{android_data}/files`
+- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`, else `{android_data}/files`
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
 
@@ -20,6 +20,7 @@ Sources:
 - Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini
 - Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
 - argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths
+- com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)
 
 ## Eden
 

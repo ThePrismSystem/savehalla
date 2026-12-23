@@ -20,30 +20,42 @@ enum class SourceFormat {
     TEXT,
 }
 
-/** A file of the emulator's ([file] is a [PathTemplate]) that names its save root. */
+/**
+ * A file of the emulator's ([file] is a [PathTemplate]) that names its save root. With [onlyIf], a prefs-xml
+ * value counts only while another preference says it's in use: an emulator can keep a custom folder's path
+ * after switching back to its default one.
+ */
 @Serializable
 data class SaveRootSource(
     val file: String,
     val format: SourceFormat,
     val key: String? = null,
+    val onlyIf: PreferenceCondition? = null,
 ) {
     /** The save root the file's [text] names: a path or a document tree link, or null. */
     fun read(text: String): String? =
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
-            SourceFormat.PREFS_XML -> preference(text, requireNotNull(key) { "prefs-xml needs a key" })
+            SourceFormat.PREFS_XML ->
+                parse(text)?.let { prefs ->
+                    prefs
+                        .preference(requireNotNull(key) { "prefs-xml needs a key" })
+                        ?.textContent
+                        ?.takeIf { onlyIf == null || prefs.value(onlyIf.key) == onlyIf.value }
+                }
         }?.ifEmpty { null }
 
-    private fun preference(
-        xml: String,
-        name: String,
-    ): String? {
-        val strings = parse(xml)?.getElementsByTagName("string") ?: return null
-        return (0 until strings.length)
-            .map { strings.item(it) as Element }
+    private fun Document.preference(name: String): Element? {
+        val nodes = documentElement.childNodes
+        return (0 until nodes.length)
+            .map(nodes::item)
+            .filterIsInstance<Element>()
             .firstOrNull { it.getAttribute("name") == name }
-            ?.textContent
     }
+
+    /** A preference of any type: a string's text, or the `value` of a number or boolean. */
+    private fun Document.value(name: String): String? =
+        preference(name)?.let { if (it.tagName == "string") it.textContent else it.getAttribute("value") }
 
     private fun parse(xml: String): Document? =
         try {
@@ -56,3 +68,10 @@ data class SaveRootSource(
             null
         }
 }
+
+/** The preference [key] must hold [value]. */
+@Serializable
+data class PreferenceCondition(
+    val key: String,
+    val value: String,
+)
