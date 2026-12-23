@@ -12,6 +12,8 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.OptionSource
+import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
+import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
@@ -182,12 +184,10 @@ class EmulatorSyncTest {
             ) = emptyList<String>()
 
             override fun subdirs(layout: String) =
-                if (layout ==
-                    "duckstation"
-                ) {
-                    listOf("memcards")
-                } else {
-                    listOf("GC", "Wii")
+                when (layout) {
+                    "duckstation" -> listOf("memcards")
+                    "peanuts" -> listOf("saves")
+                    else -> listOf("GC", "Wii")
                 }
         }
 
@@ -723,6 +723,37 @@ class EmulatorSyncTest {
         val missing = File(dir, "memstick_dir.txt").path
         sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(missing, SourceFormat.TEXT))))
         assertEquals(dolphin.saveRoot.first(), requests.single().saveRoot)
+    }
+
+    private fun prefs(
+        name: String,
+        vararg strings: Pair<String, String>,
+    ) = File(dir, name).apply {
+        writeText(
+            strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" },
+        )
+    }
+
+    @Test
+    fun savesInTheEmulatorsGlobalFolderAreBackedUp() {
+        val global = File(dir, "sd/saves/switch")
+        write("47534845/main", under = global)
+        val settings = prefs("peanuts.xml", "save_dir" to global.path)
+        val folders = SaveFolders(global = SaveRootSource(settings.path, SourceFormat.PREFS_XML, "save_dir"))
+        sync(listOf(dolphin.copy(layout = "peanuts", saveFolders = folders)))
+        val request = requests.single()
+        assertEquals(listOf("saves/47534845/main"), request.listing.filter { it.startsWith("saves/") })
+        assertEquals(mapOf("saves" to global.path), request.redirects)
+    }
+
+    @Test
+    fun aGamesOwnFolderIsBackedUpAsItsSaves() {
+        val picked = File(dir, "sd/mine/gshe")
+        write("main", under = picked)
+        val settings = prefs("launcher.xml", "folder_save_47534845" to picked.path)
+        val folders = SaveFolders(perGame = PerGameFolders(settings.path, "folder_save_"))
+        sync(listOf(dolphin.copy(layout = "peanuts", saveFolders = folders)))
+        assertEquals(listOf("saves/47534845/main"), requests.single().listing.filter { it.startsWith("saves/") })
     }
 
     @Test

@@ -19,6 +19,8 @@ data class EmulatorDefinition(
     val saveRoot: List<String>,
     /** A file of the emulator's that names its save root, tried before [saveRoot]. */
     val saveRootFrom: SaveRootSource? = null,
+    /** The emulator's settings that move games' save folders out of the save root. */
+    val saveFolders: SaveFolders? = null,
     val options: List<OptionSource> = emptyList(),
     val states: List<StateRule> = emptyList(),
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */

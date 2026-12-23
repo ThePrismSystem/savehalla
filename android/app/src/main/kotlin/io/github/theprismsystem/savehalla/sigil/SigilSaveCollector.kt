@@ -7,7 +7,23 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.sync.Redirects
+import io.github.theprismsystem.savehalla.files.RedirectedFileAccess
 import java.io.File
+
+/** How sigil reaches [request]'s saves: through its redirects when the emulator moved some of them. */
+@DeviceOnly
+internal fun accessFor(
+    request: CollectRequest,
+    access: (String) -> SigilFileAccess,
+): SigilFileAccess =
+    if (request.redirects.isEmpty()) {
+        access(
+            request.saveRoot,
+        )
+    } else {
+        RedirectedFileAccess(Redirects(request.redirects), access)
+    }
 
 /** Sigil's collect, card and profile calls; [access] picks how sigil reaches each save root. */
 @DeviceOnly
@@ -34,7 +50,7 @@ class SigilSaveCollector(
                     emptyList(),
                     false,
                     request.profile,
-                    access(request.saveRoot),
+                    accessFor(request, access),
                 )
             if (result.unitSize == 0L || result.artifact.isEmpty()) {
                 into.delete()

@@ -54,7 +54,7 @@ class Versions(
                         .orEmpty()
                         .keys
                         .toList()
-                pulls.restoreVersion(PullPass(seen.run, access), target, version, located)
+                pulls.restoreVersion(seen.run.pullPass(access), target, version, located)
             }
         return when (outcome) {
             PullOutcome.Pulled -> RestoreOutcome.Restored

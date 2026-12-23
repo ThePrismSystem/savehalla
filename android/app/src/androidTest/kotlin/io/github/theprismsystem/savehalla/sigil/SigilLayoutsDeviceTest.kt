@@ -6,6 +6,8 @@ import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
+import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -141,6 +143,29 @@ class SigilLayoutsDeviceTest {
                 .use { zip -> zip.entries().toList().map { it.name } }
         assertEquals(2, names.size, names.toString())
         assertTrue(names.none { ".work" in it }, names.toString())
+    }
+
+    @Test
+    fun peanutsReadsAndRestoresAGamesPickedFolder() {
+        val id = "0100000000010000"
+        val root = File(work, "peanuts").apply { mkdirs() }
+        val picked = File(work, "sd/zelda")
+        save(File(picked, "save.bin"))
+        val game = GameIdentity("switch", id, id, id, 0)
+        val redirects = mapOf("saves/$id" to picked.path, "saves/${id}_device" to "${picked.path}_device")
+        val request =
+            CollectRequest(game, "peanuts", root.path, root.path, emptyList(), emptyMap(), null, null, redirects)
+        val unit = File(work, "unit-picked")
+        val collected = assertIs<CollectResult.Collected>(collector.collect(request, unit))
+
+        File(picked, "save.bin").delete()
+        val restored =
+            SigilSaveRestorer { PosixFileAccess }
+                .restore(RestoreRequest(request.copy(state = collected.state), overwriteLocal = true), unit)
+
+        assertIs<RestoreResult.Restored>(restored)
+        assertEquals("save of zelda", File(picked, "save.bin").readText())
+        assertTrue(!File(root, "saves").exists())
     }
 
     @Test

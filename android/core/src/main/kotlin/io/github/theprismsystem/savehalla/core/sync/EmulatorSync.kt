@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -159,23 +160,25 @@ class EmulatorSync(
             definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null && !it.perCore }
         val root = definition?.let { saveRoot(it, pkg, access) }
         return root?.let {
-            val saves = checkNotNull(definition).copy(states = emptyList())
+            val redirects = redirects(checkNotNull(definition), pkg, access)
+            val routed = redirects.over(access, root)
+            val saves = definition.copy(states = emptyList())
             val cards = HashMap<String, List<String>>()
             val matched = targets(saves, catalog.cached(), hash = false).first
             val scan =
-                Scan(saves, root, access, matched) { path ->
+                Scan(saves, root, routed, matched) { path ->
                     cards.getOrPut(path) {
                         collector.cardIds(saves.layout, root, "$root/$path")
                     }
                 }
-            val snapshot = snapshot(root, collector.subdirs(saves.layout), access)
+            val snapshot = snapshot(root, collector.subdirs(saves.layout), routed)
             val (targets, _, plan) = scan.plan(snapshot)
             val files =
                 snapshot.entries
                     .filterValues { !it.isDirectory }
                     .keys
                     .sorted()
-            LaunchGlance(runOf(pkg, definition, root, files, access), targets, plan)
+            LaunchGlance(runOf(pkg, definition, root, files, routed).copy(redirects = redirects.folders), targets, plan)
         }
     }
 
@@ -204,6 +207,7 @@ class EmulatorSync(
         val definition: EmulatorDefinition,
         val root: String,
         val group: CoreGroup? = null,
+        val redirects: Redirects = Redirects(emptyMap()),
     ) {
         /** The group's games, each with an identity sigil can take. */
         fun matched(all: List<GameTarget>): List<GameTarget> =
@@ -247,18 +251,20 @@ class EmulatorSync(
             if (root == null) {
                 SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
             } else {
-                EmulatorFolders(stores, scanner).note(definition, pkg, root, access)
+                val redirects = redirects(definition, pkg, access)
+                val routed = redirects.over(access, root)
+                EmulatorFolders(stores, scanner).note(definition, pkg, root, routed)
                 refresh()
                 if (definition.perCore) {
                     CoreRun(
                         definition,
                         pkg,
                         root,
-                        access,
+                        routed,
                         runner,
                     ).run()
                 } else {
-                    backUp(Place(definition, root), pkg, access, runner)
+                    backUp(Place(definition, root, redirects = redirects), pkg, routed, runner)
                 }
             }
         } catch (_: HelperGone) {
@@ -285,6 +291,24 @@ class EmulatorSync(
                     PathTemplate.resolve(it, pkg)
                 }
         ).firstOrNull { access.exists(it) }
+    }
+
+    /** The folders the emulator's settings move out of the save root; none for most emulators. */
+    private suspend fun redirects(
+        definition: EmulatorDefinition,
+        pkg: String,
+        access: SaveRootAccess,
+    ): Redirects {
+        val folders = definition.saveFolders ?: return Redirects(emptyMap())
+        val global =
+            folders.global?.let { source ->
+                access.readText(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
+            }
+        val perGame =
+            folders.perGame?.let { source ->
+                access.readText(PathTemplate.resolve(source.file, pkg))?.let(source::read)
+            }
+        return SaveFolders.redirects(global, perGame.orEmpty())
     }
 
     private suspend fun backUp(
@@ -314,7 +338,7 @@ class EmulatorSync(
         val run =
             runOf(pkg, definition, root, files, access).let { run ->
                 group?.let { run.inFolder(it.saveFolder) }
-                    ?: run
+                    ?: run.copy(redirects = place.redirects.folders)
             }
         val settings = stores.settings.read()
         val deviceId = settings.deviceId
