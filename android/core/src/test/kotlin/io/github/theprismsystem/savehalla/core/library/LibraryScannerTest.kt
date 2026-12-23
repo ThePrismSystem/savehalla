@@ -1,0 +1,184 @@
+package io.github.theprismsystem.savehalla.core.library
+
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+
+class LibraryScannerTest {
+    private val dir: File = Files.createTempDirectory("library").toFile()
+    private val calls = mutableListOf<Pair<String, String?>>()
+
+    /** Knows a game by the platform its file name starts with: "ps2-..." is a PS2 game. */
+    private val identifier =
+        object : GameIdentifier {
+            override fun identify(
+                path: String,
+                platform: String?,
+            ): GameIdentity? {
+                calls += File(path).name to platform
+                return if (File(
+                        path,
+                    ).name.startsWith("$platform-")
+                ) {
+                    GameIdentity(platform!!, "ID", "ID", "ID", 0)
+                } else {
+                    null
+                }
+            }
+        }
+
+    private val definitions =
+        listOf(
+            definition("dolphin", mapOf("gamecube" to listOf("iso", "rvz"))),
+            definition("pcsx2", mapOf("ps2" to listOf("iso", "chd"))),
+            definition("duckstation", mapOf("psx" to listOf("cue", "m3u", "chd", "bin"))),
+        )
+
+    private val scanner = LibraryScanner(definitions, identifier, hashLimit = LIMIT)
+
+    @AfterTest
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    private fun definition(
+        id: String,
+        extensions: Map<String, List<String>>,
+    ) = EmulatorDefinition(
+        id,
+        id,
+        listOf("pkg.$id"),
+        id,
+        extensions.keys.toList(),
+        extensions,
+        listOf("{android_data}"),
+    )
+
+    private fun file(
+        path: String,
+        text: String = "data",
+    ): File = File(dir, path).also { it.parentFile?.mkdirs() }.also { it.writeText(text) }
+
+    private fun scan(previous: LibraryIndex = LibraryIndex(emptyList())) = scanner.scan(listOf(dir), previous)
+
+    private fun names(index: LibraryIndex) = index.games.map { File(it.path).name }
+
+    @Test
+    fun findsGamesByExtension() {
+        file("GameCube/gamecube-luigi.rvz")
+        file("PS2/nested/ps2-ico.chd")
+        val index = scan()
+        assertEquals(listOf("gamecube-luigi.rvz", "ps2-ico.chd"), names(index))
+        val luigi = index.games.first()
+        assertEquals("gamecube", luigi.platform)
+        assertEquals("gamecube", luigi.identity?.platform)
+        assertEquals(4L, luigi.size)
+        assertNotNull(luigi.hashes)
+    }
+
+    @Test
+    fun skipsHiddenAndUnknown() {
+        file(".hidden/gamecube-a.iso")
+        file(".gamecube-b.iso")
+        file("notes.txt")
+        file("cover.png")
+        assertEquals(emptyList(), scan().games)
+    }
+
+    @Test
+    fun triesPlatformsForSharedExtension() {
+        file("ps2-ico.iso")
+        val game = scan().games.single()
+        assertEquals("ps2", game.platform)
+        assertEquals(listOf<Pair<String, String?>>("ps2-ico.iso" to "gamecube", "ps2-ico.iso" to "ps2"), calls)
+    }
+
+    @Test
+    fun sharedExtensionNobodyKnowsHasNoPlatform() {
+        file("mystery.iso")
+        val game = scan().games.single()
+        assertNull(game.platform)
+        assertNull(game.identity)
+    }
+
+    @Test
+    fun singlePlatformExtensionKeepsItsPlatformWithoutAnId() {
+        file("homebrew.rvz")
+        assertEquals("gamecube", scan().games.single().platform)
+    }
+
+    @Test
+    fun reusesUnchangedEntries() {
+        file("gamecube-luigi.rvz")
+        val first = scan()
+        calls.clear()
+        val second = scan(first)
+        assertEquals(first, second)
+        assertEquals(emptyList<Pair<String, String?>>(), calls)
+    }
+
+    @Test
+    fun rescansChangedFile() {
+        val rom = file("gamecube-luigi.rvz")
+        val first = scan()
+        rom.writeText("changed and longer")
+        calls.clear()
+        val second = scan(first)
+        assertEquals(18L, second.games.single().size)
+        assertEquals(listOf<Pair<String, String?>>("gamecube-luigi.rvz" to "gamecube"), calls)
+    }
+
+    @Test
+    fun skipsHashOverLimit() {
+        val big = File(dir, "gamecube-big.iso")
+        RandomAccessFile(big, "rw").use { it.setLength(LIMIT + 1) }
+        assertNull(scan().games.single().hashes)
+    }
+
+    @Test
+    fun ensureHashesHashesOnDemand() {
+        val big = File(dir, "gamecube-big.iso")
+        RandomAccessFile(big, "rw").use { it.setLength(LIMIT + 1) }
+        val game = scan().games.single()
+        val hashed = scanner.ensureHashes(game)
+        assertEquals(FileHasher.hash(big), hashed.hashes)
+        assertSame(hashed, scanner.ensureHashes(hashed))
+    }
+
+    @Test
+    fun cueTracksAreNotGames() {
+        file(
+            "FF7/psx-ff7.cue",
+            "FILE \"psx-ff7 (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\nFILE \"psx-ff7 (Track 2).bin\" BINARY\n",
+        )
+        file("FF7/psx-ff7 (Track 1).bin")
+        file("FF7/psx-ff7 (Track 2).bin")
+        assertEquals(listOf("psx-ff7.cue"), names(scan()))
+    }
+
+    @Test
+    fun m3uWins() {
+        file("FF7/psx-ff7.m3u", "# discs\npsx-ff7 (Disc 1).cue\n\npsx-ff7 (Disc 2).cue\n")
+        file("FF7/psx-ff7 (Disc 1).cue", "FILE \"psx-ff7 (Disc 1).bin\" BINARY\n")
+        file("FF7/psx-ff7 (Disc 1).bin")
+        file("FF7/psx-ff7 (Disc 2).cue", "FILE \"psx-ff7 (Disc 2).bin\" BINARY\n")
+        file("FF7/psx-ff7 (Disc 2).bin")
+        assertEquals(listOf("psx-ff7.m3u"), names(scan()))
+    }
+
+    @Test
+    fun missingFolderIsSkipped() {
+        assertEquals(emptyList(), scanner.scan(listOf(File(dir, "none")), LibraryIndex(emptyList())).games)
+    }
+
+    private companion object {
+        const val LIMIT = 1024L
+    }
+}
