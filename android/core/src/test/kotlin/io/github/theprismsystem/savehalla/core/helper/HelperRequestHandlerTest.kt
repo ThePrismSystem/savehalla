@@ -18,13 +18,17 @@ class HelperRequestHandlerTest {
     private val resumed = mutableListOf<Pair<String, Int>>()
     private var overlays = 0
     private var stopped = false
+    private val order = mutableListOf<String>()
     private val ownership = RecordingOwnership()
     private val handler =
         HelperRequestHandler(
             policy = { PathPolicy(setOf("pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
             onWatch = { watch = it },
-            onStop = { stopped = true },
+            onStop = {
+                stopped = true
+                order += "stop"
+            },
             ownership = ownership,
             emulators =
                 object : EmulatorControl {
@@ -40,6 +44,10 @@ class HelperRequestHandlerTest {
                         pid: Int,
                     ) {
                         resumed += pkg to pid
+                    }
+
+                    override fun releaseAll() {
+                        order += "release all"
                     }
 
                     override fun allowOverlay() {
@@ -258,6 +266,12 @@ class HelperRequestHandlerTest {
     fun stopCallsOnStop() {
         assertEquals(Ok(10), handler.handle(Stop(10)).first)
         assertTrue(stopped)
+    }
+
+    @Test
+    fun stopLetsHeldEmulatorsRunFirst() {
+        handler.handle(Stop(10))
+        assertEquals(listOf("release all", "stop"), order)
     }
 
     @Test

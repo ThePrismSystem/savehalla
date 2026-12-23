@@ -20,6 +20,15 @@ class LaunchGateTest {
     ) = gate.onEvent(HelperEvent(type, PKG, pid, at), hold, closed)
 
     @Test
+    fun releaseAllEndsEveryHold() {
+        event(EventType.BOUND, pid = 1)
+        event(EventType.BOUND, pid = 2, at = 5)
+        gate.ack(PKG, 2)
+        assertEquals(listOf(LaunchGate.Hold(PKG, 1, 0), LaunchGate.Hold(PKG, 2, 5, acked = true)), gate.releaseAll())
+        assertEquals(emptyList(), gate.due(Long.MAX_VALUE))
+    }
+
+    @Test
     fun holdsAColdStart() {
         assertEquals(LaunchGate.Hold(PKG, 1, 0), event(EventType.BOUND))
     }

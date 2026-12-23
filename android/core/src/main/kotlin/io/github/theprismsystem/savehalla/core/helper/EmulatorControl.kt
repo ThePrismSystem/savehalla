@@ -17,6 +17,9 @@ interface EmulatorControl {
         pid: Int,
     )
 
+    /** Lets every held process run again, before the helper stops. */
+    fun releaseAll()
+
     /** Lets the helper's own app draw over the emulators, for the launch popup. */
     fun allowOverlay()
 }

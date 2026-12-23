@@ -52,6 +52,9 @@ class LaunchGate(
         pid: Int,
     ): Hold? = holds[pid]?.takeIf { it.pkg == pkg }?.also { holds.remove(pid) }
 
+    /** Ends and returns every hold, for a helper that is about to stop. */
+    fun releaseAll(): List<Hold> = holds.values.toList().also { holds.clear() }
+
     /** Ends and returns the holds whose time is up at [nowMs]. */
     fun due(nowMs: Long): List<Hold> {
         val ended = holds.values.filter { nowMs - it.atMs >= if (it.acked) limitMs else answerMs }

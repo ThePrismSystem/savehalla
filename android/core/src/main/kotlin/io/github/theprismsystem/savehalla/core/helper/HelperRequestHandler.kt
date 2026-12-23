@@ -56,7 +56,12 @@ class HelperRequestHandler(
             is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
             is Running -> RunningPackages(request.id, emulators.running().sorted())
             is AllowOverlay -> Ok(request.id).also { emulators.allowOverlay() }
-            is Stop -> Ok(request.id).also { onStop() }
+            is Stop ->
+                Ok(request.id).also {
+                    // A process left held would stay frozen once the helper is gone.
+                    emulators.releaseAll()
+                    onStop()
+                }
         }
 
     private fun hello(request: Hello): HelperResponse =

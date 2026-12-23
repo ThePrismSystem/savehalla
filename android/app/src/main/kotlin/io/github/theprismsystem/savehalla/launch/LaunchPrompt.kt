@@ -101,7 +101,7 @@ class LaunchPrompt(
         try {
             held.session.call { Resume(it, held.pkg, held.pid) }
         } catch (_: HelperGone) {
-            // A helper that's gone has let every process run.
+            // A helper stops only after letting every held process run.
         }
     }
 }
