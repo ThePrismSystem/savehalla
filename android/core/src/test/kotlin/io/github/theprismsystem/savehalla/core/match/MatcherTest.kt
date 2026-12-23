@@ -256,4 +256,11 @@ class MatcherTest {
         val game = LocalGame("/games/Pikmin.iso", 10, 1, null, null, FileHashes("1", "2", "3"))
         assertEquals(MatchResult.NotInRomm, match(game, rom))
     }
+
+    @Test
+    fun titleMatchSkipsARommGameWithAnotherTitleId() {
+        val europe = CatalogRom(5, null, "Zelda Wind Waker.iso", "ngc", "GZLP01", emptyList(), null, emptySet())
+        val disc = game(path = "/games/Zelda Wind Waker.iso", titleId = "GZLE01", hashes = FileHashes("1", "2", "3"))
+        assertEquals(MatchResult.NotInRomm, match(disc, europe))
+    }
 }

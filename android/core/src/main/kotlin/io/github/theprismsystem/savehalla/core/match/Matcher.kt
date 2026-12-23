@@ -59,7 +59,10 @@ class Matcher(
             else -> MatchResult.Several(roms)
         }
 
-    /** A RomM game on the same platform with the same name; a region both name must agree. */
+    /**
+     * A RomM game on the same platform with the same name. A region both name must agree, and so must
+     * a title ID both know.
+     */
     private fun byTitle(
         game: LocalGame,
         catalog: RommCatalog,
@@ -68,12 +71,19 @@ class Matcher(
         val name = game.path.substringAfterLast('/')
         val key = TitleKey.of(name)
         val regions = TitleKey.regions(name)
+        val titleId = game.identity?.titleId.orEmpty()
         val found =
             if (platform == null || key.isEmpty()) {
                 emptyList()
             } else {
                 catalog.onPlatform(platform).filter { rom ->
-                    key in listOfNotNull(rom.name, rom.fsName).map(TitleKey::of) && sameRegion(regions, rom)
+                    key in listOfNotNull(rom.name, rom.fsName).map(TitleKey::of) &&
+                        sameRegion(regions, rom) &&
+                        (
+                            titleId.isEmpty() ||
+                                rom.titleId.isNullOrEmpty() ||
+                                rom.titleId.equals(titleId, ignoreCase = true)
+                        )
                 }
             }
         return when (found.size) {

@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.match
 
+import java.text.Normalizer
+
 /**
  * What a game's name and a RomM game's name are compared by when neither the file's hash nor its
  * game ID found it: the name without tags in brackets, extension, punctuation or article.
@@ -10,6 +12,7 @@ object TitleKey {
     private val TRAILING_ARTICLE = Regex(""",\s*the\b""", RegexOption.IGNORE_CASE)
     private val LEADING_ARTICLE = Regex("""^\s*the\s+""", RegexOption.IGNORE_CASE)
     private val NOT_A_LETTER = Regex("""[^\p{L}\p{Nd}]""")
+    private val LATIN_MARKS = Regex("""(?<=\p{IsLatin})\p{M}+""")
     private val BRACKETED = Regex("""\(([^)]*)\)""")
     private val REGIONS =
         setOf(
@@ -30,7 +33,7 @@ object TitleKey {
         )
 
     fun of(name: String): String =
-        name
+        withoutAccents(name)
             .replace(EXTENSION, "")
             .replace(TAGS, " ")
             .replace(TRAILING_ARTICLE, "")
@@ -38,6 +41,13 @@ object TitleKey {
             .replace("&", " and ")
             .lowercase()
             .replace(NOT_A_LETTER, "")
+
+    /** Latin letters lose their accents (é to e); marks on other scripts, such as kana's, stay. */
+    private fun withoutAccents(name: String): String =
+        Normalizer.normalize(
+            Normalizer.normalize(name, Normalizer.Form.NFD).replace(LATIN_MARKS, ""),
+            Normalizer.Form.NFC,
+        )
 
     /** The regions named in round brackets, such as `(USA, Europe)`, lower-cased. */
     fun regions(name: String): Set<String> =

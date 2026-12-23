@@ -38,4 +38,9 @@ class TitleKeyTest {
         assertEquals(setOf("usa", "europe"), TitleKey.regions("Mario Kart (USA, Europe).iso"))
         assertEquals(emptySet(), TitleKey.regions("Game (Rev 1).iso"))
     }
+
+    @Test
+    fun accentsAreIgnored() {
+        assertEquals(TitleKey.of("Pokemon Emerald (USA).gba"), TitleKey.of("Pokémon Emerald (USA).gba"))
+    }
 }
