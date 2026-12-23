@@ -27,6 +27,10 @@ data class EmulatorDefinition(
     val gameFolders: List<GameFolderSource> = emptyList(),
     /** Paths relative to a folder that make it one game, such as a Vita app's `sce_sys/param.sfo`. */
     val folderGames: List<String> = emptyList(),
+    /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
+    val installedGames: List<String> = emptyList(),
+    /** The emulator's setting naming the profile it plays as; `{root}` is the save root. */
+    val profileFrom: SaveRootSource? = null,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )

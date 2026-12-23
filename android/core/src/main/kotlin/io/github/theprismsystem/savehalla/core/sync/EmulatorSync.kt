@@ -172,7 +172,11 @@ class EmulatorSync(
                 .map { it.file }
                 .distinct()
                 .associateWith { access.readText("$root/$it") }
-        return EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] })
+        val profile =
+            definition.profileFrom?.let { source ->
+                access.readText(EmulatorFolders.file(source.file, pkg, root))?.let(source::read)
+            }
+        return EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] }, profile)
     }
 
     private class Runners(
@@ -242,7 +246,7 @@ class EmulatorSync(
         access: SaveRootAccess,
         runner: Runners,
     ): SyncResult {
-        noteFolders(definition, pkg, root, access)
+        EmulatorFolders(stores, scanner).note(definition, pkg, root, access)
         refresh()
         val (matched, needsAnswer) = targets(definition, catalog.cached())
         val folders = (collector.subdirs(definition.layout) + definition.states.map { it.folder }).distinct()
@@ -319,33 +323,6 @@ class EmulatorSync(
                     access.sha256("$root/$it")
                 }.plan(definition, targets, located, snapshot, stores.records.read())
             return Triple(targets, located, plan)
-        }
-    }
-
-    /** Keeps the game folders the emulator's settings name; a change makes the next refresh rescan at once. */
-    private suspend fun noteFolders(
-        definition: EmulatorDefinition,
-        pkg: String,
-        root: String,
-        access: SaveRootAccess,
-    ) {
-        val folders =
-            definition.gameFolders
-                .flatMap { source ->
-                    access
-                        .readText(
-                            PathTemplate.resolve(source.file, pkg).replace("{root}", root),
-                        )?.let(source::read)
-                        .orEmpty()
-                }.distinct()
-        if (folders !=
-            stores.settings
-                .read()
-                .emulatorFolders[pkg]
-                .orEmpty()
-        ) {
-            stores.settings.update { it.copy(emulatorFolders = it.emulatorFolders + (pkg to folders)) }
-            stores.times.update { it.copy(libraryMs = 0) }
         }
     }
 

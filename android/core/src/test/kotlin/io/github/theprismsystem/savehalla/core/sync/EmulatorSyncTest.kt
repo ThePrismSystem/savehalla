@@ -402,6 +402,53 @@ class EmulatorSyncTest {
     }
 
     @Test
+    fun gamesInstalledInTheEmulatorAreFoundThroughTheHelper() {
+        val installed = dolphin.copy(installedGames = listOf("Games"), folderGames = listOf("sys/marker.txt"))
+        settings.update { it.copy(gameFolders = emptyList()) }
+        identities["marker.txt"] = gshe
+        write("Games/GSHE/sys/marker.txt", "marker")
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(installed)))
+        assertEquals("$root/Games/GSHE", requests.single().contentPath)
+        assertEquals(
+            pkg,
+            library
+                .read()
+                .games
+                .single()
+                .installedBy,
+        )
+    }
+
+    @Test
+    fun anUninstalledGameLeavesTheLibrary() {
+        val installed = dolphin.copy(installedGames = listOf("Games"), folderGames = listOf("sys/marker.txt"))
+        settings.update { it.copy(gameFolders = emptyList()) }
+        identities["marker.txt"] = gshe
+        write("Games/GSHE/sys/marker.txt", "marker")
+        sync(listOf(installed))
+        File(root, "Games/GSHE").deleteRecursively()
+        sync(listOf(installed))
+        assertEquals(emptyList(), library.read().games)
+    }
+
+    @Test
+    fun theEmulatorsOwnProfileIsUsedUntilThePlayerPicksOne() {
+        val withProfile =
+            dolphin.copy(
+                profileFrom = SaveRootSource("{root}/config.yml", SourceFormat.YAML_KEY, "user-id"),
+            )
+        write("config.yml", "user-id: 01\n")
+        write(gci)
+        sync(listOf(withProfile))
+        assertEquals("01", requests.single().profile)
+        settings.update { it.copy(profiles = mapOf(pkg to "02")) }
+        write(gci, "changed")
+        sync(listOf(withProfile))
+        assertEquals("02", requests.last().profile)
+    }
+
+    @Test
     fun helperThatStopsMidRunAsksForRetry() {
         write(gci)
         helperGone = true

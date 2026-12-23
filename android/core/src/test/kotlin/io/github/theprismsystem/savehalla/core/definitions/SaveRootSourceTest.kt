@@ -20,4 +20,30 @@ class SaveRootSourceTest {
         val prefs = "<map><string name=\"root\">/storage/x</string><string name=\"mode\">default</string></map>"
         assertNull(source.read(prefs))
     }
+
+    private val prefPath = SaveRootSource("{android_data}/files/config.yml", SourceFormat.YAML_KEY, "pref-path")
+
+    @Test
+    fun readsAYamlKey() {
+        assertEquals(
+            "/storage/1234-ABCD/Vita3K",
+            prefPath.read("---\nbackend-renderer: Vulkan\npref-path: /storage/1234-ABCD/Vita3K/\n"),
+        )
+    }
+
+    @Test
+    fun yamlKeyInAnotherSectionIsIgnored() {
+        assertNull(prefPath.read("other:\n  pref-path: /nope\n"))
+    }
+
+    @Test
+    fun quotedYamlValueLosesItsQuotes() {
+        assertEquals("/a b", prefPath.read("pref-path: \"/a b\"\n"))
+        assertEquals("/c", prefPath.read("pref-path: '/c'\n"))
+    }
+
+    @Test
+    fun emptyYamlValueIsNull() {
+        assertNull(prefPath.read("pref-path: ''\n"))
+    }
 }

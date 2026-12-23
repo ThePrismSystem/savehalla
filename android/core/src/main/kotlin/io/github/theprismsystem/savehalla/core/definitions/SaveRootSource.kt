@@ -26,6 +26,10 @@ enum class SourceFormat {
     /** An XML file listing values as elements; used for game folders. */
     @SerialName("xml-list")
     XML_LIST,
+
+    /** A YAML file whose top-level `key: value` line holds the value. */
+    @SerialName("yaml-key")
+    YAML_KEY,
 }
 
 /**
@@ -44,6 +48,7 @@ data class SaveRootSource(
     fun read(text: String): String? =
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
+            SourceFormat.YAML_KEY -> yamlValue(text)
             SourceFormat.INI, SourceFormat.XML_LIST -> error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
                 parse(text)?.let { prefs ->
@@ -53,6 +58,18 @@ data class SaveRootSource(
                         ?.takeIf { onlyIf == null || prefs.value(onlyIf.key) == onlyIf.value }
                 }
         }?.ifEmpty { null }
+
+    private fun yamlValue(text: String): String? {
+        val name = requireNotNull(key) { "yaml-key needs a key" }
+        return text
+            .lineSequence()
+            .firstOrNull { it.startsWith("$name:") }
+            ?.substringAfter(':')
+            ?.trim()
+            ?.removeSurrounding("\"")
+            ?.removeSurrounding("'")
+            ?.trimEnd('/')
+    }
 
     private fun Document.preference(name: String): Element? {
         val nodes = documentElement.childNodes

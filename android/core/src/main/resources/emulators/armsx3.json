@@ -1,0 +1,31 @@
+{
+  "id": "armsx3",
+  "name": "ARMSX3",
+  "packages": [
+    "com.armsx3",
+    "com.armsx3.play"
+  ],
+  "layout": "armsx3",
+  "platforms": [
+    "ps3"
+  ],
+  "extensions": {
+    "ps3": [
+      "iso",
+      "pkg"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files/config"
+  ],
+  "folderGames": [
+    "PS3_GAME/PARAM.SFO",
+    "PARAM.SFO"
+  ],
+  "installedGames": [
+    "dev_hdd0/game"
+  ],
+  "sources": [
+    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout armsx3, rooted at files/config/ or the folder the player picked, user 00000001"
+  ]
+}

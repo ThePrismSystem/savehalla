@@ -209,4 +209,47 @@ class LibraryScannerTest {
         val game = scanner.scan(listOf(dir), LibraryIndex(emptyList())).games.single()
         assertEquals(game, scanner.ensureHashes(game))
     }
+
+    @Test
+    fun rescanKeepsGamesInstalledInAnEmulator() {
+        val installed =
+            LocalGame(
+                "/data/vita/ux0/app/PCSE00001",
+                0,
+                5,
+                "psvita",
+                null,
+                null,
+                isFolder = true,
+                installedBy = "org.vita3k.emulator",
+            )
+        assertEquals(listOf(installed), scanner.scan(listOf(dir), LibraryIndex(listOf(installed))).games)
+    }
+
+    @Test
+    fun installedGameIsIdentifiedFromItsMarker() {
+        val copy = File(dir, "psvita-PCSE00001/param.sfo").apply { parentFile.mkdirs() }.apply { writeText("sfo") }
+        val game =
+            scanner.installedGame(
+                "/data/vita/ux0/app/PCSE00001",
+                9,
+                "sce_sys/param.sfo",
+                copy,
+                "org.vita3k.emulator",
+            )
+        assertEquals(
+            LocalGame(
+                "/data/vita/ux0/app/PCSE00001",
+                0,
+                9,
+                "psvita",
+                game.identity,
+                null,
+                isFolder = true,
+                installedBy = "org.vita3k.emulator",
+            ),
+            game,
+        )
+        assertEquals("ID", game.identity?.titleId)
+    }
 }

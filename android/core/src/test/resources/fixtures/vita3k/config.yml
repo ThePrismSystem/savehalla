@@ -1,0 +1,6 @@
+---
+backend-renderer: Vulkan
+pref-path: /storage/1234-ABCD/Vita3K/
+user-id: 01
+user-auto-connect: true
+...

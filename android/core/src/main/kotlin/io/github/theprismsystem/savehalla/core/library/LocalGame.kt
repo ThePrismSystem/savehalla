@@ -15,6 +15,8 @@ data class LocalGame(
     val hashes: FileHashes?,
     /** A folder that is one game, such as an installed Vita app; it's never hashed. */
     val isFolder: Boolean = false,
+    /** The emulator package whose own folder holds this game; such games are read through the helper. */
+    val installedBy: String? = null,
 )
 
 @Serializable

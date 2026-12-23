@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.Serializable
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.xml.sax.SAXException
 import java.io.ByteArrayInputStream
@@ -52,26 +53,27 @@ data class GameFolderSource(
 
     private fun xmlValues(text: String): List<String> {
         val path = requireNotNull(element) { "An xml-list source needs an element" }.split('/')
-        val document =
-            try {
-                val factory = DocumentBuilderFactory.newInstance()
-                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                factory.newDocumentBuilder().parse(ByteArrayInputStream(text.toByteArray()))
-            } catch (_: SAXException) {
-                return emptyList()
-            } catch (_: ParserConfigurationException) {
-                return emptyList()
-            }
-        val nodes = document.getElementsByTagName(path.last())
+        val nodes = parse(text)?.getElementsByTagName(path.last()) ?: return emptyList()
         return (0 until nodes.length)
             .map { nodes.item(it) as Element }
             .filter { node ->
-                path.dropLast(1).reversed().foldIndexed(true) { i, ok, name ->
-                    ok &&
-                        node.ancestor(i + 1)?.tagName == name
+                path.dropLast(1).reversed().withIndex().all { (i, name) ->
+                    node.ancestor(i + 1)?.tagName ==
+                        name
                 }
             }.map { it.textContent }
     }
+
+    private fun parse(text: String): Document? =
+        try {
+            val factory = DocumentBuilderFactory.newInstance()
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            factory.newDocumentBuilder().parse(ByteArrayInputStream(text.toByteArray()))
+        } catch (_: SAXException) {
+            null
+        } catch (_: ParserConfigurationException) {
+            null
+        }
 
     private fun Element.ancestor(levels: Int): Element? {
         var node: Element? = this

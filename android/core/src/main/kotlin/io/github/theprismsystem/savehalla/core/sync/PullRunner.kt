@@ -183,7 +183,7 @@ class PullRunner(
                 run.saveRoot,
                 run.listing,
                 run.options,
-                settings().profiles[run.pkg],
+                settings().profiles[run.pkg] ?: run.profile,
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
             )
         return when (val result = restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)) {

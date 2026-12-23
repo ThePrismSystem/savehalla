@@ -44,6 +44,8 @@ data class EmulatorRun(
     val saveRoot: String,
     val listing: List<String>,
     val options: Map<String, String>,
+    /** The profile the emulator's own settings name, used until the player picks one. */
+    val profile: String? = null,
 )
 
 sealed interface BackupOutcome {
@@ -226,7 +228,7 @@ class BackupRunner(
             emulator.saveRoot,
             emulator.listing,
             emulator.options,
-            settings.profiles[pkg],
+            settings.profiles[pkg] ?: emulator.profile,
             records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
         )
 

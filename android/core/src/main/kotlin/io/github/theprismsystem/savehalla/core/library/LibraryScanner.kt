@@ -44,7 +44,8 @@ class LibraryScanner(
             files
                 .filter { it.canonicalPath !in named }
                 .map { file -> reuse(known[file.path], file) ?: read(file) } +
-                gameFolders.map { folder -> reuse(known[folder.path], folder) ?: readFolder(folder) }
+                gameFolders.map { folder -> reuse(known[folder.path], folder) ?: readFolder(folder) } +
+                previous.games.filter { it.installedBy != null }
         return LibraryIndex(games.sortedBy { it.path })
     }
 
@@ -67,6 +68,29 @@ class LibraryScanner(
     }
 
     private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
+
+    /**
+     * A game installed in an emulator's own folder at [path], identified from [copy], a copy of its
+     * [marker] the helper made, as the app can't read the emulator's folder itself.
+     */
+    fun installedGame(
+        path: String,
+        mtimeMs: Long,
+        marker: String,
+        copy: File,
+        pkg: String,
+    ): LocalGame {
+        val candidates = markers[marker].orEmpty()
+        val found =
+            candidates.firstNotNullOfOrNull { platform ->
+                identifier.identify(copy.path, platform)?.let {
+                    platform to
+                        it
+                }
+            }
+        val platform = found?.first ?: candidates.singleOrNull()
+        return LocalGame(path, 0, mtimeMs, platform, found?.second, null, isFolder = true, installedBy = pkg)
+    }
 
     private fun readFolder(folder: File): LocalGame {
         val marker = checkNotNull(marker(folder))

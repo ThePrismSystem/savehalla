@@ -1,0 +1,42 @@
+{
+  "id": "vita3k",
+  "name": "Vita3K",
+  "packages": [
+    "org.vita3k.emulator",
+    "org.vita3kplus.emulator"
+  ],
+  "layout": "vita3k",
+  "platforms": [
+    "psvita"
+  ],
+  "extensions": {
+    "psvita": [
+      "vpk"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files/vita"
+  ],
+  "saveRootFrom": {
+    "file": "{android_data}/files/config.yml",
+    "format": "yaml-key",
+    "key": "pref-path"
+  },
+  "folderGames": [
+    "sce_sys/param.sfo"
+  ],
+  "installedGames": [
+    "ux0/app"
+  ],
+  "profileFrom": {
+    "file": "{android_data}/files/config.yml",
+    "format": "yaml-key",
+    "key": "user-id"
+  },
+  "sources": [
+    "vita3k/app/src/app_init.cpp (Android): config.yml sits in the external files folder and the Vita tree in its vita/ folder",
+    "vita3k/config/include/config/config.h: pref-path moves the Vita tree; user-id is the profile Vita3K plays as",
+    "vita3k/packages/src/pkg.cpp: installed apps are ux0/app/<TITLE_ID>, with sce_sys/param.sfo",
+    "argosy-sigil 2.0.0 docs/platforms/psvita.md: layout vita3k, saves at ux0/user/{profile}/savedata/{save_id}/, default user 00"
+  ]
+}

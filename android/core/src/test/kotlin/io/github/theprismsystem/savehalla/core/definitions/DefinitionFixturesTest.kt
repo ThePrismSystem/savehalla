@@ -193,4 +193,36 @@ class DefinitionFixturesTest {
         val file = "shared_prefs/org.azahar_emu.azahar_preferences.xml"
         assertEquals(listOf("/storage/emulated/0/3DS"), folders("azahar", file))
     }
+
+    @Test
+    fun vita3kFindsItsSaveRootAndPrefPath() {
+        val vita3k = definition("vita3k")
+        assertEquals(listOf("{android_data}/files/vita"), vita3k.saveRoot)
+        val config = File(fixture("vita3k"), "config.yml").readText()
+        assertEquals("/storage/1234-ABCD/Vita3K", requireNotNull(vita3k.saveRootFrom).read(config))
+        assertEquals("01", requireNotNull(vita3k.profileFrom).read(config))
+    }
+
+    @Test
+    fun vita3kListsInstalledApps() {
+        val vita3k = definition("vita3k")
+        assertEquals(listOf("ux0/app"), vita3k.installedGames)
+        assertEquals(listOf("sce_sys/param.sfo"), vita3k.folderGames)
+    }
+
+    @Test
+    fun aps3eFindsDevHdd0Games() {
+        val aps3e = definition("aps3e")
+        assertEquals(listOf("{android_data}/files/aps3e/config"), aps3e.saveRoot)
+        assertEquals(listOf("dev_hdd0/game"), aps3e.installedGames)
+        assertEquals(listOf("PS3_GAME/PARAM.SFO", "PARAM.SFO"), aps3e.folderGames)
+    }
+
+    @Test
+    fun armsx3UsesItsConfigFolder() {
+        val armsx3 = definition("armsx3")
+        assertEquals(listOf("com.armsx3", "com.armsx3.play"), armsx3.packages)
+        assertEquals(listOf("{android_data}/files/config"), armsx3.saveRoot)
+        assertEquals("armsx3", armsx3.layout)
+    }
 }

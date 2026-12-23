@@ -43,9 +43,8 @@ class GameFolderSourceTest {
                 SourceFormat.PREFS_XML,
                 key = "game_path",
             )
-        val xml =
-            """<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-            <map><string name="game_path">content://com.android.externalstorage.documents/tree/1234-ABCD%3A3DS</string></map>"""
+        val link = "content://com.android.externalstorage.documents/tree/1234-ABCD%3A3DS"
+        val xml = "<map><string name=\"game_path\">$link</string></map>"
         assertEquals(listOf("/storage/1234-ABCD/3DS"), source.read(xml))
     }
 
@@ -59,7 +58,9 @@ class GameFolderSourceTest {
     @Test
     fun readsCemuGamePaths() {
         val source = GameFolderSource("{root}/settings.xml", SourceFormat.XML_LIST, element = "GamePaths/Entry")
-        val xml = "<content><GamePaths><Entry>/storage/emulated/0/WiiU</Entry><Entry>/x</Entry></GamePaths><Other><Entry>/no</Entry></Other></content>"
+        val xml =
+            "<content><GamePaths><Entry>/storage/emulated/0/WiiU</Entry><Entry>/x</Entry></GamePaths>" +
+                "<Other><Entry>/no</Entry></Other></content>"
         assertEquals(listOf("/storage/emulated/0/WiiU", "/x"), source.read(xml))
     }
 
