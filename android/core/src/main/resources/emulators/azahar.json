@@ -1,0 +1,45 @@
+{
+  "id": "azahar",
+  "name": "Azahar",
+  "packages": [
+    "org.azahar_emu.azahar",
+    "io.github.rfandango.azahar",
+    "io.github.lime3ds.android"
+  ],
+  "layout": "azahar",
+  "platforms": [
+    "3ds"
+  ],
+  "extensions": {
+    "3ds": [
+      "3ds",
+      "cci",
+      "cxi",
+      "app",
+      "cia",
+      "z3ds",
+      "zcci",
+      "zcxi",
+      "zcia"
+    ]
+  },
+  "saveRoot": [],
+  "saveRootFrom": {
+    "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+    "format": "prefs-xml",
+    "key": "CITRA_DIRECTORY"
+  },
+  "states": [
+    {
+      "folder": "states",
+      "pattern": "^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$",
+      "id": "TITLE_ID"
+    }
+  ],
+  "sources": [
+    "src/android/app/src/main/java/org/citra/citra_emu/utils/PermissionsHandler.kt: the user folder is CITRA_DIRECTORY in the default shared preferences, a document tree link",
+    "src/core/savestate.cpp: states are <title ID, 16 hex digits>.<slot, two digits>.cst",
+    "src/common/common_paths.h: STATES_DIR is states",
+    "argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc"
+  ]
+}

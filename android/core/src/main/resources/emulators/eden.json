@@ -1,0 +1,28 @@
+{
+  "id": "eden",
+  "name": "Eden",
+  "packages": [
+    "dev.eden.eden_emulator",
+    "dev.legacy.eden_emulator",
+    "dev.igawa6.edenduo"
+  ],
+  "layout": "eden",
+  "platforms": [
+    "switch"
+  ],
+  "extensions": {
+    "switch": [
+      "nsp",
+      "xci",
+      "nsz",
+      "xcz"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "sources": [
+    "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",
+    "argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title"
+  ]
+}

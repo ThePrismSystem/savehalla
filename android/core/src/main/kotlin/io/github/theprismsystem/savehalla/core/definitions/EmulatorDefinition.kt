@@ -1,0 +1,51 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import kotlinx.serialization.Serializable
+
+/**
+ * What SaveHalla knows about one emulator: its packages, its sigil layout (also its emulator tag in
+ * RomM), what it opens, where its saves are, which of its settings sigil needs, and its states.
+ */
+@Serializable
+data class EmulatorDefinition(
+    val id: String,
+    val name: String,
+    val packages: List<String>,
+    val layout: String,
+    val platforms: List<String>,
+    /** Sigil platform slug to lower-case file extensions, without the dot. */
+    val extensions: Map<String, List<String>>,
+    /** Candidate save roots as [PathTemplate]s; the first that exists wins. */
+    val saveRoot: List<String>,
+    /** A file of the emulator's that names its save root, tried before [saveRoot]. */
+    val saveRootFrom: SaveRootSource? = null,
+    val options: List<OptionSource> = emptyList(),
+    val states: List<StateRule> = emptyList(),
+    /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
+    val cardsNamedByTitle: Boolean = false,
+    /** Where each fact came from. */
+    val sources: List<String> = emptyList(),
+)
+
+/** One of the emulator's INI settings that sigil takes as an option. [file] is relative to the save root. */
+@Serializable
+data class OptionSource(
+    val file: String,
+    val section: String,
+    val key: String,
+    val option: String,
+    val default: String? = null,
+)
+
+/**
+ * Sigil's options for this emulator. [read] gives a file's text relative to the save root, or null.
+ * An option whose setting is missing takes its default, or is left out when it has none.
+ */
+fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, String> {
+    val files = options.map { it.file }.distinct().associateWith { file -> read(file)?.let(IniFile::parse) }
+    return options
+        .mapNotNull { source ->
+            val value = files[source.file]?.get(source.section)?.get(source.key) ?: source.default
+            value?.let { source.option to it }
+        }.toMap()
+}

@@ -1,0 +1,38 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class IniFileTest {
+    @Test
+    fun readsSectionsAndKeys() {
+        assertEquals(mapOf("Core" to mapOf("SlotA" to "8")), IniFile.parse("[Core]\nSlotA = 8\n"))
+    }
+
+    @Test
+    fun skipsComments() {
+        val parsed = IniFile.parse("; top\n[Core]\n# note\nSlotA=1\n  ; indented\n")
+        assertEquals(mapOf("Core" to mapOf("SlotA" to "1")), parsed)
+    }
+
+    @Test
+    fun keepsQtKeys() {
+        val parsed = IniFile.parse("[UI]\nPaths\\gamedirs\\1\\path=x\n")
+        assertEquals("x", parsed.getValue("UI")["Paths\\gamedirs\\1\\path"])
+    }
+
+    @Test
+    fun lastValueWins() {
+        assertEquals("2", IniFile.parse("[A]\nk=1\nk=2\n").getValue("A").getValue("k"))
+    }
+
+    @Test
+    fun keysBeforeAnySectionGoInTheEmptySection() {
+        assertEquals(mapOf("" to mapOf("k" to "v")), IniFile.parse("k = v"))
+    }
+
+    @Test
+    fun linesWithoutEqualsAreIgnored() {
+        assertEquals(mapOf("A" to emptyMap<String, String>()), IniFile.parse("[A]\njunk\n"))
+    }
+}

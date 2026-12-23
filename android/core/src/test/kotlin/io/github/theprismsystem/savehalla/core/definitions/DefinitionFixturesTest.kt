@@ -1,0 +1,132 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class DefinitionFixturesTest {
+    private fun definition(id: String) = DefinitionLoader.loadAll().single { it.id == id }
+
+    private fun fixture(id: String): File = File(requireNotNull(javaClass.getResource("/fixtures/$id")).toURI())
+
+    private fun readerFor(id: String): (String) -> String? =
+        { path ->
+            File(fixture(id), path).takeIf { it.isFile }?.readText()
+        }
+
+    private val luigi = GameIdentity("gamecube", "475A4C45", "GZLE", "GZLE", 0)
+
+    @Test
+    fun dolphinStateSlot() {
+        assertEquals(3, definition("dolphin").states.single().matches("GZLE01.s03", luigi))
+    }
+
+    @Test
+    fun dolphinStateOtherGame() {
+        assertNull(definition("dolphin").states.single().matches("GALE01.s01", luigi))
+    }
+
+    @Test
+    fun dolphinFixtureStateMatches() {
+        val rule = definition("dolphin").states.single()
+        val names = File(fixture("dolphin"), rule.folder).list().orEmpty().sorted()
+        assertEquals(listOf(3), names.mapNotNull { rule.matches(it, luigi) })
+    }
+
+    @Test
+    fun azaharStateSlot() {
+        val game = GameIdentity("3ds", "0004000000033500", "00040000/00033500", "0004000000033500", 0)
+        assertEquals(2, definition("azahar").states.single().matches("0004000000033500.02.cst", game))
+    }
+
+    @Test
+    fun azaharMovieStateIsNotASlot() {
+        val game = GameIdentity("3ds", "0004000000033500", "00040000/00033500", "0004000000033500", 0)
+        val rule = definition("azahar").states.single()
+        assertNull(rule.matches("0004000000033500.movie0000000000000001.02.cst", game))
+    }
+
+    @Test
+    fun duckstationStateSlot() {
+        val game = GameIdentity("psx", "SLUS-00594", "SLUS-00594", "SLUS_005.94", 0)
+        assertEquals(2, definition("duckstation").states.single().matches("SLUS-00594_2.sav", game))
+    }
+
+    @Test
+    fun duckstationResumeStateIsNotASlot() {
+        val game = GameIdentity("psx", "SLUS-00594", "SLUS-00594", "SLUS_005.94", 0)
+        assertNull(definition("duckstation").states.single().matches("SLUS-00594_resume.sav", game))
+    }
+
+    @Test
+    fun pcsx2StateSlot() {
+        val game = GameIdentity("ps2", "SLUS-20152", "BASLUS-20152", "SLUS_201.52", 0)
+        val rule = definition("pcsx2").states.single()
+        assertEquals(1, rule.matches("SLUS-20152 (1A2B3C4D).01.p2s", game))
+        assertNull(rule.matches("SLUS-20152 (1A2B3C4D).01.p2s.backup", game))
+    }
+
+    @Test
+    fun ppssppStateSlot() {
+        val game = GameIdentity("psp", "ULUS10041", "ULUS10041", "ULUS-10041", 0)
+        assertEquals(4, definition("ppsspp").states.single().matches("ULUS10041_1.00_4.ppst", game))
+    }
+
+    @Test
+    fun badHexTitleIdNeverMatches() {
+        val broken = GameIdentity("gamecube", "XYZ", "", "", 0)
+        assertNull(definition("dolphin").states.single().matches("GZLE01.s03", broken))
+    }
+
+    @Test
+    fun dolphinOptionsFromFixture() {
+        assertEquals(mapOf("SlotA" to "1"), definition("dolphin").readOptions(readerFor("dolphin")))
+    }
+
+    @Test
+    fun duckstationDefaultsCardType() {
+        val options = definition("duckstation").readOptions(readerFor("duckstation"))
+        assertEquals(mapOf("Card1Type" to "PerGameTitle"), options)
+    }
+
+    @Test
+    fun pcsx2OptionsFromFixture() {
+        val options = definition("pcsx2").readOptions(readerFor("pcsx2"))
+        assertEquals(mapOf("Slot1_Filename" to "Mcd001.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
+    }
+
+    @Test
+    fun azaharRootFromPreferences() {
+        val source = requireNotNull(definition("azahar").saveRootFrom)
+        val prefs = File(fixture("azahar"), "shared_prefs/org.azahar_emu.azahar_preferences.xml").readText()
+        assertEquals(
+            "content://com.android.externalstorage.documents/tree/primary%3AAzahar",
+            source.read(prefs),
+        )
+    }
+
+    @Test
+    fun ppssppRootFromText() {
+        val source = requireNotNull(definition("ppsspp").saveRootFrom)
+        val text = File(fixture("ppsspp"), "memstick_dir.txt").readText()
+        assertEquals("/storage/emulated/0/PSP Games", source.read(text))
+    }
+
+    @Test
+    fun missingPreferenceKeyIsNull() {
+        val source = requireNotNull(definition("azahar").saveRootFrom)
+        assertNull(source.read("<map><string name=\"other\">x</string></map>"))
+    }
+
+    @Test
+    fun unreadablePreferencesAreNull() {
+        assertNull(requireNotNull(definition("azahar").saveRootFrom).read("not xml"))
+    }
+
+    @Test
+    fun emptyTextIsNull() {
+        assertNull(requireNotNull(definition("ppsspp").saveRootFrom).read("  \n"))
+    }
+}

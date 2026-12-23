@@ -1,0 +1,76 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import kotlinx.serialization.SerializationException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DefinitionLoaderTest {
+    private val all = DefinitionLoader.loadAll()
+
+    @Test
+    fun loadsSevenDefinitions() {
+        assertEquals(
+            listOf("armsx1", "azahar", "dolphin", "duckstation", "eden", "pcsx2", "ppsspp"),
+            all.map { it.id }.sorted(),
+        )
+    }
+
+    @Test
+    fun everyLayoutIsKnownToSigil() {
+        all.forEach { assertTrue(it.layout in SIGIL_LAYOUTS, "${it.id} has layout ${it.layout}") }
+    }
+
+    @Test
+    fun packagesAreUnique() {
+        val packages = all.flatMap { it.packages }
+        assertEquals(packages.size, packages.toSet().size)
+    }
+
+    @Test
+    fun forPackageFindsDolphin() {
+        assertEquals("dolphin", DefinitionLoader.forPackage("org.dolphinemu.dolphinemu")?.id)
+    }
+
+    @Test
+    fun forPackageOfUnknownAppIsNull() {
+        assertNull(DefinitionLoader.forPackage("com.example.notanemulator"))
+    }
+
+    @Test
+    fun stateRegexesCompile() {
+        all.flatMap { it.states }.forEach { Regex(it.pattern) }
+    }
+
+    @Test
+    fun everyDefinitionNamesItsSources() {
+        all.forEach { assertTrue(it.sources.isNotEmpty(), it.id) }
+    }
+
+    @Test
+    fun extensionsAreLowerCaseWithoutDots() {
+        all.flatMap { it.extensions.values.flatten() }.forEach {
+            assertEquals(it.lowercase(), it)
+            assertTrue(!it.startsWith("."), it)
+        }
+    }
+
+    @Test
+    fun extraDefinitionsAreAdded() {
+        val extra =
+            """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
+                """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
+                """"sources":["test"]}"""
+        assertEquals("fake", DefinitionLoader.forPackage("com.example.fake", listOf(extra))?.id)
+    }
+
+    @Test
+    fun unknownKeyFails() {
+        val typo =
+            """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +
+                """"saveRoot":[],"sources":[],"savRoot":[]}"""
+        assertFailsWith<SerializationException> { DefinitionLoader.loadAll(listOf(typo)) }
+    }
+}
