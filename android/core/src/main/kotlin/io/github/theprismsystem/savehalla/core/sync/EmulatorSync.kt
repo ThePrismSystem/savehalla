@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -123,6 +124,31 @@ class EmulatorSync(
             SyncResult.Skipped(skip)
         } else {
             withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+        }
+    }
+
+    /**
+     * What the launch check needs: the stored library and RomM games, and one walk of the save root.
+     * No refresh, no hashing, no wait for the root to be quiet, and no states.
+     */
+    suspend fun glance(
+        pkg: String,
+        access: SaveRootAccess,
+    ): LaunchGlance? {
+        val definition = definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null }
+        val root = definition?.let { saveRoot(it, pkg, access) }
+        return root?.let {
+            val saves = checkNotNull(definition).copy(states = emptyList())
+            val cards = HashMap<String, List<String>>()
+            val matched = targets(saves, catalog.cached(), hash = false).first
+            val scan =
+                Scan(saves, root, access, matched) { path ->
+                    cards.getOrPut(path) {
+                        collector.cardIds(saves.layout, root, "$root/$path")
+                    }
+                }
+            val (targets, _, plan) = scan.plan(snapshot(root, collector.subdirs(saves.layout), access))
+            LaunchGlance(definition, targets, plan)
         }
     }
 
@@ -297,13 +323,18 @@ class EmulatorSync(
         }
     }
 
-    /** Matched games, and the paths of games that match several RomM games. Hashes read to match are kept. */
+    /**
+     * Matched games, and the paths of games that match several RomM games. With [hash], hashes
+     * matching needs are read and kept; without, only the stored ones count.
+     */
     private fun targets(
         definition: EmulatorDefinition,
         catalog: RommCatalog,
+        hash: Boolean = true,
     ): Pair<List<GameTarget>, List<String>> {
         val hashed = HashMap<String, LocalGame>()
-        val matcher = Matcher { game -> scanner.ensureHashes(game).also { hashed[it.path] = it } }
+        val matcher =
+            if (hash) Matcher { game -> scanner.ensureHashes(game).also { hashed[it.path] = it } } else Matcher { it }
         val answers = stores.answers.read()
         val results =
             stores.library

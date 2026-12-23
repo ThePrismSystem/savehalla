@@ -14,6 +14,8 @@ import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Resume
+import io.github.theprismsystem.savehalla.core.helper.Running
+import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Watch
@@ -75,6 +77,7 @@ class HelperHoldDeviceTest {
                 shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = held.await().pid
                 assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
+                assertEquals(listOf(FAKE), assertIs<RunningPackages>(session.call { Running(it) }.first).packages)
                 delay(PAST_ANSWER_MS)
                 assertEquals("T", state(pid))
                 assertNull(saveSize())

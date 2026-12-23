@@ -21,29 +21,23 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.RunningPackages
-import io.github.theprismsystem.savehalla.core.library.LibraryScanner
-import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.romm.RommClient
-import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
-import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
-import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
 import io.github.theprismsystem.savehalla.sigil.SigilSaveRestorer
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -115,15 +109,7 @@ class SyncEmulatorWorker(
                 PullEnvironment(safety, now, File(applicationContext.cacheDir, "pull/$pkg")),
             )
         val twoWay = TwoWay(client.sync, puller) { running(session, pkg) }
-        val sync =
-            EmulatorSync(
-                graph.stores,
-                graph.definitions,
-                LibraryScanner(graph.definitions, SigilGameIdentifier()),
-                CatalogSync(client, graph.catalog),
-                collector,
-                SyncClock(System::currentTimeMillis) { delay(it) },
-            )
+        val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()
         return sync.sync(pkg, access, runner, twoWay) to before
     }

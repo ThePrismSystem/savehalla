@@ -1,0 +1,151 @@
+package io.github.theprismsystem.savehalla.core.launch
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class LaunchCheckTest {
+    private val pkg = "org.dolphinemu.dolphinemu"
+    private var saves = listOf<RommSave>()
+    private var slowMs = 0L
+    private var failure: Exception? = null
+    private val asked = mutableListOf<Pair<List<Int>, String>>()
+
+    private val source =
+        object : SaveSource {
+            override suspend fun saves(
+                romIds: List<Int>,
+                slot: String,
+            ): List<RommSave> {
+                asked += romIds to slot
+                delay(slowMs)
+                failure?.let { throw it }
+                return saves.filter { it.romId in romIds }
+            }
+
+            override suspend fun states(romIds: List<Int>) = emptyList<RommState>()
+
+            override suspend fun downloadSave(
+                id: Int,
+                deviceId: String,
+                into: File,
+            ) = Unit
+
+            override suspend fun downloadState(
+                id: Int,
+                into: File,
+            ) = Unit
+        }
+
+    /** GSHE's save as recorded at the last sync with [hash], and GALE without a save on the device. */
+    private var records =
+        SyncRecords(
+            mapOf(
+                gshe.game.path to GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe))), "synced", 1, slot = "autosave"),
+            ),
+        )
+    private var changed = false
+    private val glances = mutableListOf<String>()
+
+    private fun glance(asked: String): LaunchGlance? {
+        glances += asked
+        val entries = mapOf(gci(gshe) to entry(gci(gshe), mtime = if (changed) 2 else 1))
+        val plan =
+            BackupPlan(
+                collect = if (changed) listOf(gshe) else emptyList(),
+                states = emptyList(),
+                entries = mapOf(gshe.game.path to entries, gale.game.path to emptyMap()),
+            )
+        return LaunchGlance(dolphin, listOf(gshe, gale), plan).takeIf { asked == pkg }
+    }
+
+    private val check = LaunchCheck(source, { records }, ::glance)
+
+    private fun save(
+        romId: Int,
+        hash: String,
+        layout: String = "dolphin_standalone",
+    ) = RommSave(70 + romId, "save.zip", "autosave", "2026-12-23T10:00:00", hash, romId, layout, "dev-2")
+
+    @Test
+    fun nothingNewerResumes() =
+        runTest {
+            saves = listOf(save(1, "synced"))
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+        }
+
+    @Test
+    fun newerInRommIsOffered() =
+        runTest {
+            saves = listOf(save(1, "theirs"), save(2, "gale"))
+            assertEquals(
+                LaunchDecision.Offer(
+                    listOf(LaunchOffer(gshe, save(1, "theirs"), false), LaunchOffer(gale, save(2, "gale"), false)),
+                ),
+                check.check(pkg, "dev-1"),
+            )
+        }
+
+    @Test
+    fun changedOnBothSidesIsAnOfferedConflict() =
+        runTest {
+            changed = true
+            saves = listOf(save(1, "theirs"))
+            assertEquals(
+                LaunchDecision.Offer(listOf(LaunchOffer(gshe, save(1, "theirs"), true))),
+                check.check(pkg, "dev-1"),
+            )
+        }
+
+    @Test
+    fun slowRommResumesWithinTheBudget() =
+        runTest {
+            saves = listOf(save(1, "theirs"))
+            slowMs = 5_000
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+            assertEquals(LaunchCheck.BUDGET_MS, currentTime)
+        }
+
+    @Test
+    fun unreachableRommResumes() =
+        runTest {
+            failure = RommException.Unreachable(IOException("down"))
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+            failure = HelperGone()
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+        }
+
+    @Test
+    fun onlyThatEmulatorsGamesAreChecked() =
+        runTest {
+            saves = listOf(save(1, "theirs", layout = "duckstation"))
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+            assertEquals(listOf(pkg), glances)
+            assertEquals(LaunchDecision.Resume, check.check("dev.eden.eden_emulator", "dev-1"))
+            assertEquals(1, asked.size)
+        }
+
+    @Test
+    fun oneListingForAllTheGames() =
+        runTest {
+            check.check(pkg, "dev-1")
+            assertEquals(listOf(listOf(1, 2) to "autosave"), asked)
+        }
+}

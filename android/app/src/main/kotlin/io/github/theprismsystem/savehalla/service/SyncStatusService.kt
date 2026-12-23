@@ -10,6 +10,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Watch
@@ -18,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
+import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -85,10 +87,12 @@ class SyncStatusService : Service() {
         coroutineScope {
             graph.helperRunning.value = true
             val detector = CloseDetector()
+            val guard = LaunchGuard(graph)
             var watched = emptySet<String>()
             val events =
                 launch {
                     session.events.collect { event ->
+                        if (event.type == EventType.HELD) launch { guard.onHeld(session, event.pkg, event.pid) }
                         queue(detector.onEvent(event))
                         RunningEmulators.packages = detector.running()
                     }

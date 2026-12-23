@@ -303,6 +303,16 @@ class EmulatorSyncTest {
             ),
         ) { emptySet() }
 
+    private fun glanceSync() =
+        EmulatorSync(
+            stores,
+            listOf(dolphin),
+            LibraryScanner(listOf(dolphin), identifier),
+            CatalogSync(source, JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() }),
+            collector,
+            SyncClock({ now }, { sleeps += it }),
+        )
+
     private fun sync(
         definitions: List<EmulatorDefinition> = listOf(dolphin),
         hashLimit: Long = LibraryScanner.DEFAULT_HASH_LIMIT,
@@ -369,6 +379,35 @@ class EmulatorSyncTest {
         assertEquals(0, listings)
         assertEquals("Thor", saves.single().slot)
         assertEquals(emptyList(), restored)
+    }
+
+    @Test
+    fun glanceFindsChangedSavesWithoutHashingOrWaiting() {
+        write(gci)
+        write("StateSaves/GSHE01.s01", "state")
+        sync()
+        val sync = glanceSync()
+        val unchanged = runBlocking { sync.glance(pkg, access) }
+        assertEquals(listOf(7), unchanged?.targets?.map { it.romId })
+        assertEquals(emptyList(), unchanged?.plan?.collect)
+        assertEquals(
+            setOf(gci),
+            unchanged
+                ?.plan
+                ?.entries
+                ?.values
+                ?.flatMap { it.keys }
+                ?.toSet(),
+        )
+        File(root, gci).apply { writeText("newer save") }.setLastModified(System.currentTimeMillis() + 60_000)
+        val identifiedBefore = identified
+        val sleepsBefore = sleeps.size
+        val changed = runBlocking { sync.glance(pkg, access) }
+        assertEquals(listOf(7), changed?.plan?.collect?.map { it.romId })
+        assertEquals(emptyList(), changed?.plan?.states)
+        assertEquals(identifiedBefore, identified)
+        assertEquals(sleepsBefore, sleeps.size)
+        assertEquals(null, runBlocking { sync.glance("org.other.emulator", access) })
     }
 
     @Test

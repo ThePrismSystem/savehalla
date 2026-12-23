@@ -6,11 +6,14 @@ import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
+import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
+import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -20,15 +23,19 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
+import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
+import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import io.github.theprismsystem.savehalla.start.HelperLauncher
 import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
 import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl
@@ -71,6 +78,19 @@ class SyncGraph private constructor(
             .serverUrl
             ?.toHttpUrlOrNull()
             ?.let { RommClient(it, account::token, http) }
+
+    /** One emulator's sync, reading its saves through [collector]. */
+    fun emulatorSync(
+        client: RommClient,
+        collector: SaveCollector,
+    ) = EmulatorSync(
+        stores,
+        definitions,
+        LibraryScanner(definitions, SigilGameIdentifier()),
+        CatalogSync(client, catalog),
+        collector,
+        SyncClock(System::currentTimeMillis) { delay(it) },
+    )
 
     /** A client for [url] that sends no token, for checking a server and signing in to it. */
     fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
