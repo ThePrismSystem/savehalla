@@ -6,22 +6,46 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- The emulators SaveHalla backs up, to read their versions. -->
     <queries>
+        <!-- Emulator packages: the supported ones and muninn's catalog, to read their versions. -->
+        <package android:name="aenu.aps3e" />
+        <package android:name="aenu.ax360e" />
+        <package android:name="aenu.ax360e.free" />
         <package android:name="com.armsx2" />
         <package android:name="com.armsx2.nightly" />
+        <package android:name="com.armsx3" />
+        <package android:name="com.armsx3.play" />
         <package android:name="com.github.stenzek.duckstation" />
         <package android:name="com.joeyos.dolphinemu" />
         <package android:name="com.nanodata.armsx" />
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="com.retroarch.ra32" />
+        <package android:name="com.rfandango.haku_x" />
+        <package android:name="dev.asterwake.android" />
+        <package android:name="dev.bananative.android" />
         <package android:name="dev.eden.eden_emulator" />
         <package android:name="dev.igawa6.edenduo" />
         <package android:name="dev.legacy.eden_emulator" />
+        <package android:name="dev.nxnative.android.evolved" />
+        <package android:name="dev.nxnative.android.peanuts" />
+        <package android:name="dev.threedecker.nx" />
+        <package android:name="emu.x360mobile.com" />
+        <package android:name="info.cemu.cemu" />
         <package android:name="io.github.lime3ds.android" />
+        <package android:name="io.github.pocketnative" />
         <package android:name="io.github.rfandango.azahar" />
+        <package android:name="me.magnum.melondualds" />
+        <package android:name="net.rpcsx" />
         <package android:name="org.azahar_emu.azahar" />
         <package android:name="org.dolphinemu.dolphinemu" />
         <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppssppduo" />
         <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="org.vita3k.emulator" />
+        <package android:name="org.vita3kplus.emulator" />
+        <package android:name="xendroid.compose" />
+        <package android:name="xendroid.compose.fork" />
         <package android:name="xyz.aethersx2.android" />
     </queries>
 

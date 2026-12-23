@@ -21,6 +21,14 @@ class StatusModelTest {
     }
 
     @Test
+    fun answeringRemovesTheGameEverywhere() {
+        val pending = PendingAnswers(mapOf("a.pkg" to listOf("/x", "/y"), "b.pkg" to listOf("/x")))
+        assertEquals(PendingAnswers(mapOf("a.pkg" to listOf("/y"), "b.pkg" to emptyList())), pending.without("/x"))
+        assertEquals("a.pkg", pending.emulatorOf("/y"))
+        assertEquals(null, pending.emulatorOf("/z"))
+    }
+
+    @Test
     fun allInRomm() = assertEquals(Summary.AllInRomm, StatusModel.summary(calm))
 
     @Test

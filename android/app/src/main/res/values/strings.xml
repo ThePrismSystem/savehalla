@@ -42,6 +42,74 @@
     <string name="legend_upload_now">Upload now</string>
     <string name="last_check">Last check with RomM %s</string>
 
+    <!-- Games -->
+    <string name="games_filter_all">All</string>
+    <string name="games_filter_needs_answer">Needs an answer</string>
+    <string name="games_filter_not_in_romm">Not in RomM</string>
+    <string name="games_empty">No games found yet. Add the folders that hold your games.</string>
+    <string name="games_empty_needs_answer">No games need an answer.</string>
+    <string name="games_empty_not_in_romm">Every game is in RomM.</string>
+    <string name="action_add_folder">Add folder</string>
+    <string name="game_matched_by_file">Matched by file</string>
+    <string name="game_matched_by_id">Matched by game ID %s</string>
+    <string name="game_matched_by_answer">Matched by your answer</string>
+    <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
+
+    <!-- Which game is this? -->
+    <string name="which_title">Which game is this?</string>
+    <string name="which_body">More than one RomM game matches %s. Pick the one this file is.</string>
+    <string name="which_candidate_detail">%1$s · %2$s</string>
+    <string name="which_pick">Pick</string>
+    <string name="which_not_in_romm">It\'s not in RomM</string>
+    <string name="which_later">Decide later</string>
+
+    <!-- Emulators -->
+    <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game</item><item quantity="other">Version %1$s · %2$d games</item></plurals>
+    <string name="emu_saves_in">Saves in %s</string>
+    <string name="emu_watch">Watch %s</string>
+    <string name="emu_profile">Which profile\'s saves to upload</string>
+    <string name="emu_unsupported_header">Not supported yet</string>
+    <string name="emu_unsupported_detail">SaveHalla doesn\'t know where %s keeps its saves yet.</string>
+    <string name="emu_none_installed">No supported emulators are installed.</string>
+
+    <!-- Settings -->
+    <string name="settings_mode">Sync mode</string>
+    <string name="settings_mode_help">Uploads saves to RomM and never changes saves on this device.</string>
+    <string name="settings_notification">Notification</string>
+    <string name="settings_notification_always">Always show</string>
+    <string name="settings_notification_when_needed">Only when needed</string>
+    <string name="settings_notification_always_help">Shows whether every save is in RomM.</string>
+    <string name="settings_notification_when_needed_help">Stays silent unless something needs you.</string>
+    <string name="settings_versions">Keep previous versions</string>
+    <string name="settings_versions_off">Off</string>
+    <string name="settings_versions_last">Last %d</string>
+    <plurals name="settings_versions_help"><item quantity="other">RomM keeps the last %d saves of each game.</item></plurals>
+    <string name="settings_versions_off_help">RomM keeps only the newest save of each game.</string>
+    <string name="settings_start_at_boot">Start at boot</string>
+    <string name="settings_start_at_boot_help">Starts the helper after every restart.</string>
+    <string name="settings_game_folders">Game folders</string>
+    <string name="action_remove_folder">Remove %s</string>
+    <string name="settings_account">RomM account</string>
+    <string name="settings_signed_in">Signed in to %s</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out of RomM?</string>
+    <string name="sign_out_body">Uploads stop until you sign in again. Saves already in RomM stay there.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="helper_running">Helper running</string>
+    <string name="helper_stopped">Helper stopped</string>
+    <plurals name="helper_detail"><item quantity="one">Started by %1$s at %2$s. It watches %3$d emulator and accepts requests from this app only.</item><item quantity="other">Started by %1$s at %2$s. It watches %3$d emulators and accepts requests from this app only.</item></plurals>
+    <string name="starter_thor">the Thor\'s root service</string>
+    <string name="starter_su">su</string>
+    <string name="settings_root_from">Root from</string>
+    <string name="root_thor">Thor root service</string>
+    <string name="root_su">Root manager (su)</string>
+    <string name="action_restart_helper">Restart helper</string>
+    <string name="settings_uploads_today">Uploads today</string>
+    <string name="settings_last_check">Last check</string>
+    <string name="settings_support">Support SaveHalla on Ko-fi</string>
+    <string name="settings_support_help">Opens ko-fi.com/theprismsystem in your browser.</string>
+    <string name="err_no_browser">No browser is installed to open ko-fi.com/theprismsystem.</string>
+
     <!-- Notifications -->
     <string name="channel_status">Sync status</string>
     <string name="channel_status_desc">Shows whether every save is in RomM.</string>

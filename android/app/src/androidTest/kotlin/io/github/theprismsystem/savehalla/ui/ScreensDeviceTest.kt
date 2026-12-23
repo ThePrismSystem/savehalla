@@ -1,0 +1,156 @@
+package io.github.theprismsystem.savehalla.ui
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.anyIntent
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.games.GameFilter
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.ui.games.Candidate
+import io.github.theprismsystem.savehalla.ui.games.GamesActions
+import io.github.theprismsystem.savehalla.ui.games.GamesScreen
+import io.github.theprismsystem.savehalla.ui.games.GamesUiState
+import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
+import io.github.theprismsystem.savehalla.ui.games.WhichGameUiState
+import io.github.theprismsystem.savehalla.ui.settings.HelperCardState
+import io.github.theprismsystem.savehalla.ui.settings.KOFI_URL
+import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
+import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
+import io.github.theprismsystem.savehalla.ui.settings.SettingsUiState
+import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import org.hamcrest.Matchers.allOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertEquals
+
+@RunWith(AndroidJUnit4::class)
+class ScreensDeviceTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val now = 1_766_400_000_000L
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun which(): MutableList<Int?> {
+        val answers = mutableListOf<Int?>()
+        val candidates =
+            listOf(
+                Candidate(2, "Pokemon XD", "Nintendo GameCube", "USA", "xd.rvz"),
+                Candidate(3, "Pokemon XG", "Nintendo GameCube", null, "xg.rvz"),
+            )
+        rule.setContent {
+            SaveHallaTheme {
+                WhichGameScreen(
+                    WhichGameUiState("/g/xg.rvz", "xg.rvz", candidates),
+                    { answers += it },
+                    {},
+                )
+            }
+        }
+        return answers
+    }
+
+    private fun settings(signOuts: MutableList<Unit> = mutableListOf()) {
+        rule.setContent {
+            var current by remember { mutableStateOf(Settings(serverUrl = "https://romm.example", deviceId = "d1")) }
+            val state = SettingsUiState(current, "romm.example", HelperCardState(true, "su", now), 2, now, now)
+            val actions =
+                SettingsActions(
+                    onNotification = { current = current.copy(notification = it) },
+                    onSignOut = { signOuts += Unit },
+                )
+            SaveHallaTheme { SettingsScreen(state, actions) }
+        }
+    }
+
+    private fun scrollTo(id: Int) = rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(id)))
+
+    @Test
+    fun pickingACandidateStoresTheAnswer() {
+        val answers = which()
+        rule.onNodeWithText("Pokemon XG").performClick()
+        rule.runOnIdle { assertEquals(listOf<Int?>(3), answers) }
+    }
+
+    @Test
+    fun notInRommStoresNull() {
+        val answers = which()
+        rule.onNodeWithText(text(R.string.which_not_in_romm)).performClick()
+        rule.runOnIdle { assertEquals(listOf<Int?>(null), answers) }
+    }
+
+    @Test
+    fun notificationOptionShowsItsHelpText() {
+        settings()
+        rule.onNodeWithText(text(R.string.settings_notification_always_help)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.settings_notification_when_needed)).performClick()
+        rule.onNodeWithText(text(R.string.settings_notification_when_needed_help)).assertIsDisplayed()
+    }
+
+    @Test
+    fun signOutAsksFirstAndNamesTheConsequence() {
+        val signOuts = mutableListOf<Unit>()
+        settings(signOuts)
+        scrollTo(R.string.action_sign_out)
+        rule.onNodeWithText(text(R.string.action_sign_out)).performClick()
+        rule.onNodeWithText(text(R.string.sign_out_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.sign_out_body)).assertIsDisplayed()
+        rule.runOnIdle { assertEquals(0, signOuts.size) }
+        rule.onNode(hasText(text(R.string.action_sign_out)) and hasAnyAncestor(isDialog())).performClick()
+        rule.runOnIdle { assertEquals(1, signOuts.size) }
+    }
+
+    @Test
+    fun emptyGamesShowsAddFolder() {
+        var adds = 0
+        rule.setContent {
+            SaveHallaTheme {
+                GamesScreen(
+                    GamesUiState(GameFilter.ALL, emptyList(), emptyMap()),
+                    GamesActions(onAddFolder = { adds++ }),
+                )
+            }
+        }
+        rule.onNodeWithText(text(R.string.games_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_add_folder)).performClick()
+        rule.runOnIdle { assertEquals(1, adds) }
+    }
+
+    @Test
+    fun kofiRowOpensTheKofiPage() {
+        Intents.init()
+        try {
+            intending(anyIntent()).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
+            settings()
+            scrollTo(R.string.settings_support)
+            rule.onNodeWithText(text(R.string.settings_support)).performClick()
+            intended(allOf(hasAction(Intent.ACTION_VIEW), hasData(Uri.parse(KOFI_URL))))
+        } finally {
+            Intents.release()
+        }
+    }
+}

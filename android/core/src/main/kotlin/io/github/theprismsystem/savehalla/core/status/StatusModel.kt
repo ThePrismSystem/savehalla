@@ -24,6 +24,10 @@ data class PendingAnswers(
             .flatten()
             .toSet()
             .size
+
+    fun without(path: String) = copy(byEmulator = byEmulator.mapValues { (_, paths) -> paths - path })
+
+    fun emulatorOf(path: String): String? = byEmulator.entries.firstOrNull { path in it.value }?.key
 }
 
 sealed interface Summary {

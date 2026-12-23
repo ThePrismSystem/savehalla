@@ -8,6 +8,10 @@ import kotlinx.serialization.Serializable
 data class SyncRecords(
     val games: Map<String, GameRecord> = emptyMap(),
     val sigilState: Map<String, String> = emptyMap(),
+    /** The save root each emulator package's last run found. */
+    val saveRoots: Map<String, String> = emptyMap(),
+    /** The profiles an emulator package keeps saves for, when sigil asked which one to read. */
+    val profileChoices: Map<String, List<String>> = emptyMap(),
 )
 
 /** [snapshot] holds the save and state files as they were when last backed up or found unchanged. */

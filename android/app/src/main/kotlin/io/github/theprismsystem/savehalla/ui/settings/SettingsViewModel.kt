@@ -1,0 +1,124 @@
+package io.github.theprismsystem.savehalla.ui.settings
+
+import android.app.Application
+import android.content.Intent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.settings.NotificationMode
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.service.SyncStatusService
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.IOException
+import java.net.URI
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** The settings, the helper's state and the day's uploads; each change is written at once. */
+class SettingsViewModel(
+    app: Application,
+) : AndroidViewModel(app) {
+    private val graph = SyncGraph.get(app)
+    private val changes = MutableStateFlow(0)
+    private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+
+    val state: StateFlow<SettingsUiState?> =
+        combine(ticks, changes) { _, _ -> build() }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+
+    private suspend fun build(): SettingsUiState {
+        val settings = graph.settings.read()
+        val hello = graph.launcher(viewModelScope).running()
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val uploads =
+            graph.records.read().games.values.count { record ->
+                record.uploadedAtMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == today } == true
+            }
+        val server = settings.serverUrl?.takeIf { settings.deviceId != null }?.let { URI(it).host ?: it }
+        return SettingsUiState(
+            settings,
+            server,
+            HelperCardState(hello != null, hello?.starter, hello?.startedAtMs),
+            uploads,
+            graph.times
+                .read()
+                .catalogMs
+                .takeIf { it > 0 },
+            System.currentTimeMillis(),
+        )
+    }
+
+    private fun change(block: (Settings) -> Settings) {
+        graph.settings.update(block)
+        changes.update { it + 1 }
+    }
+
+    fun notification(mode: NotificationMode) {
+        change { it.copy(notification = mode) }
+        if (mode == NotificationMode.ALWAYS) SyncStatusService.startIfWanted(getApplication()) else stopService()
+    }
+
+    fun keepVersions(keep: Int?) = change { it.copy(keepVersions = keep) }
+
+    fun startAtBoot(on: Boolean) = change { it.copy(startAtBoot = on) }
+
+    /** Adds a game folder; the next run scans the library again. */
+    fun addFolder(path: String) {
+        change { it.copy(gameFolders = (it.gameFolders + path).distinct()) }
+        graph.times.update { it.copy(libraryMs = 0) }
+    }
+
+    fun removeFolder(path: String) {
+        change { it.copy(gameFolders = it.gameFolders - path) }
+        graph.times.update { it.copy(libraryMs = 0) }
+    }
+
+    fun signOut() {
+        graph.account.signOut()
+        stopService()
+        changes.update { it + 1 }
+    }
+
+    /** Stops the helper and starts a new one, which is told the watched emulators again. */
+    fun restartHelper() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = graph.settings.read()
+            val launched = graph.launcher(viewModelScope).restart(settings.starter)
+            if (launched is LaunchResult.Running) {
+                try {
+                    launched.session.call { Watch(it, settings.watched.toList()) }
+                } catch (_: IOException) {
+                    // The card shows the helper stopped on its next refresh.
+                } finally {
+                    launched.session.close()
+                }
+            }
+            changes.update { it + 1 }
+        }
+    }
+
+    private fun stopService() {
+        val app = getApplication<Application>()
+        app.stopService(Intent(app, SyncStatusService::class.java))
+    }
+
+    private companion object {
+        const val TICK_MS = 10_000L
+        const val STOP_MS = 5_000L
+    }
+}

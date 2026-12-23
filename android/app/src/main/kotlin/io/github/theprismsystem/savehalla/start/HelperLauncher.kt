@@ -62,6 +62,22 @@ class HelperLauncher(
         return start(preferred)
     }
 
+    /** The running helper's greeting, without starting one; null when none of this version runs. */
+    suspend fun running(): HelloOk? {
+        val session = connect() ?: return null
+        return try {
+            hello(session)
+        } finally {
+            session.close()
+        }
+    }
+
+    /** Stops the running helper, if any, and starts a new one. */
+    suspend fun restart(preferred: String?): LaunchResult {
+        connect()?.let { retire(it) }
+        return start(preferred)
+    }
+
     private suspend fun start(preferred: String?): LaunchResult {
         var last: LaunchResult = LaunchResult.NoRoot
         for (starter in order(preferred).filter { it.available() }) {

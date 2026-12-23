@@ -140,6 +140,8 @@ class EmulatorSyncTest {
 
     private val requests = mutableListOf<CollectRequest>()
     private val cards = mutableMapOf<String, List<String>>()
+    private var answer: CollectResult? = null
+
     private val collector =
         object : SaveCollector {
             override fun collect(
@@ -148,7 +150,7 @@ class EmulatorSyncTest {
             ): CollectResult {
                 requests += request
                 into.writeText("unit")
-                return CollectResult.Collected("save.gci", "content", "identity", true, byteArrayOf(1), 4)
+                return answer ?: CollectResult.Collected("save.gci", "content", "identity", true, byteArrayOf(1), 4)
             }
 
             override fun cardIds(
@@ -312,6 +314,21 @@ class EmulatorSyncTest {
     fun unknownPackageIsNotSupported() {
         settings.update { it.copy(watched = setOf("com.example.emu")) }
         assertEquals(SyncResult.Skipped(SkipReason.NOT_SUPPORTED), sync(forPackage = "com.example.emu"))
+    }
+
+    @Test
+    fun keepsTheSaveRootItFound() {
+        write(gci)
+        sync()
+        assertEquals(mapOf(pkg to root.path), records.read().saveRoots)
+    }
+
+    @Test
+    fun profileQuestionKeepsTheChoices() {
+        write(gci)
+        answer = CollectResult.Refused("AMBIGUOUS", null, listOf("user1", "user2"))
+        assertEquals(SyncResult.Ran(BackupOutcome.NeedsProfile(listOf("user1", "user2")), emptyList()), sync())
+        assertEquals(mapOf(pkg to listOf("user1", "user2")), records.read().profileChoices)
     }
 
     @Test

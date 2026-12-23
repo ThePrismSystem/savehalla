@@ -21,4 +21,5 @@ object Tokens {
     val Primary = Color(0xFF5C7CFF)
     val NeedsAnswer = Color(0xFFFFC86B)
     val Error = Color(0xFFFFB4AB)
+    val Running = Color(0xFF6EE7B7)
 }

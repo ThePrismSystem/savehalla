@@ -28,11 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -52,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 @Composable
@@ -149,7 +148,7 @@ private fun GameRow(
                 needsAnswer = row.kind == RowKind.WHICH_GAME
                 role = Role.Button
                 onClick { true.also { tap() } }
-            }.then(if (selected) Modifier.background(Tokens.SurfaceHigh, shape) else Modifier.divider())
+            }.then(if (selected) Modifier.background(Tokens.SurfaceHigh, shape) else Modifier.bottomDivider())
             .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), shape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -180,11 +179,6 @@ private fun GameRow(
 }
 
 private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
-
-private fun Modifier.divider() =
-    drawBehind {
-        drawLine(Tokens.Divider, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-    }
 
 @Composable
 internal fun rowLine(

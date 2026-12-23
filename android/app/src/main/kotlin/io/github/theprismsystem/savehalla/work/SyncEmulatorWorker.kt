@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -144,20 +142,7 @@ class SyncEmulatorWorker(
                     record.lastError != before.games[path]?.lastError
             }?.let { (path, record) -> path to record.lastError.orEmpty().removePrefix(ROMM_ANSWERED) }
 
-    private fun versionOf(pkg: String): String =
-        try {
-            val manager = applicationContext.packageManager
-            val info =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    manager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    manager.getPackageInfo(pkg, 0)
-                }
-            info.versionName.orEmpty()
-        } catch (_: PackageManager.NameNotFoundException) {
-            ""
-        }
+    private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
 
     companion object {
         const val KEY_PACKAGE = "package"

@@ -204,7 +204,14 @@ class EmulatorSync(
                 .distinct()
                 .associateWith { access.readText("$root/$it") }
         val run = EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] })
-        return SyncResult.Ran(runner.run(run, plan), needsAnswer)
+        val outcome = runner.run(run, plan)
+        stores.records.update { all ->
+            val choices =
+                (outcome as? BackupOutcome.NeedsProfile)?.let { all.profileChoices + (pkg to it.profiles) }
+                    ?: all.profileChoices
+            all.copy(saveRoots = all.saveRoots + (pkg to root), profileChoices = choices)
+        }
+        return SyncResult.Ran(outcome, needsAnswer)
     }
 
     /** Rescans the game folders and rereads RomM's games when a day has passed; RomM failing keeps the last copy. */

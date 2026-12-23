@@ -82,6 +82,26 @@ class HelperLauncherTest {
         }
 
     @Test
+    fun runningReportsTheHelperWithoutStartingOne() =
+        runBlocking {
+            val thor = FakeStarter("thor")
+            assertEquals(null, launcher(thor).running())
+            running = APP_VERSION
+            assertEquals(APP_VERSION, launcher(thor).running()?.helperVersionCode)
+            assertEquals(emptyList(), thor.commands)
+        }
+
+    @Test
+    fun restartStopsTheHelperAndStartsAnother() =
+        runBlocking {
+            running = APP_VERSION
+            val thor = FakeStarter("thor")
+            assertIs<LaunchResult.Running>(launcher(thor).restart(null))
+            assertEquals(1, stops)
+            assertEquals(listOf("start with thor"), thor.commands)
+        }
+
+    @Test
     fun restartsAHelperFromAnotherVersion() =
         runBlocking {
             running = APP_VERSION - 1
