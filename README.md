@@ -1,5 +1,7 @@
 # SaveHalla
 
+[![codecov](https://codecov.io/gh/ThePrismSystem/savehalla/graph/badge.svg?token=EJ2WKY4553)](https://codecov.io/gh/ThePrismSystem/savehalla)
+
 SaveHalla uploads the saves and save states of your Android emulators to
 [RomM](https://github.com/rommapp/romm) when you close a game, so you have a backup
 and can pick the game up on another device. It works from outside the emulators: you
