@@ -26,11 +26,10 @@ import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
-import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
-import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
+import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -90,7 +89,7 @@ class SyncEmulatorWorker(
         session: HelperSession,
     ): Pair<SyncResult, SyncRecords> {
         val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
-        val collector = SigilSaveCollector { root -> FileAccessFor.pick(root, session) }
+        val collector = SaveTools.collector(session)
         val environment =
             BackupEnvironment(
                 File(applicationContext.cacheDir, "backup/$pkg"),

@@ -5,6 +5,8 @@ import android.system.Os
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.helper.Entries
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
@@ -19,6 +21,13 @@ import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Walk
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.WriteFile
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
+import io.github.theprismsystem.savehalla.core.sync.RestoreResult
+import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
+import io.github.theprismsystem.savehalla.files.RootFileAccess
+import io.github.theprismsystem.savehalla.xbox.XboxFolderCollector
+import io.github.theprismsystem.savehalla.xbox.XboxFolderRestorer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +127,33 @@ class HelperDeviceTest {
         }
 
     @Test
+    fun anXboxDriveKeepsItsTimesThroughTheHelper() =
+        runBlocking {
+            val drive = File(context.filesDir, "hakux/Partition1").also { it.deleteRecursively() }
+            val meta = File(drive, "UDATA/4d530064/TitleMeta.xbx")
+            meta.parentFile?.mkdirs()
+            meta.writeText("meta")
+            meta.setLastModified(XBOX_TIME)
+            val access = RootFileAccess(session)
+            val game = GameIdentity("xbox", "4D530064", "4D530064", "4D530064", 0)
+            val listing = listOf("UDATA/4d530064/TitleMeta.xbx")
+            val request = CollectRequest(game, XboxSaveUnit.LAYOUT, "", drive.path, listing, emptyMap(), null, null)
+            val unit = File(context.cacheDir, "hakux-unit.zip")
+            val collected = assertIs<CollectResult.Collected>(XboxFolderCollector(access).collect(request, unit))
+            meta.delete()
+
+            val restored =
+                XboxFolderRestorer(access).restore(RestoreRequest(request.copy(state = collected.state), true), unit)
+
+            assertIs<RestoreResult.Restored>(restored)
+            assertEquals("meta", meta.readText())
+            assertEquals(XBOX_TIME, meta.lastModified())
+            drive.parentFile?.deleteRecursively()
+            unit.delete()
+            Unit
+        }
+
+    @Test
     fun linkAtThePartsNameIsReplacedNotFollowed() =
         runBlocking {
             val folder = File(context.filesDir, "linked").also { it.deleteRecursively() }
@@ -200,6 +236,7 @@ class HelperDeviceTest {
         const val LABEL = "security.selinux"
         const val TIMEOUT_MS = 30_000L
         const val MANY = 2_000
+        const val XBOX_TIME = 1_766_000_000_000L
 
         init {
             check(BuildConfig.DEBUG) { "Device tests run against the debug build" }

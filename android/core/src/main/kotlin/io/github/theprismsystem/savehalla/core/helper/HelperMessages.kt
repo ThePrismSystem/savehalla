@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 3
+    const val VERSION = 4
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -77,6 +77,8 @@ data class WriteFile(
     val path: String,
     val offset: Long,
     val last: Boolean,
+    /** The time the file gets once its last part is in; null leaves it the time of the write. */
+    val mtimeMs: Long? = null,
 ) : HelperRequest
 
 @Serializable

@@ -16,6 +16,7 @@ object DefinitionLoader {
             "dolphin",
             "duckstation",
             "eden",
+            "hakux",
             "pcsx2",
             "peanuts",
             "ppsspp",

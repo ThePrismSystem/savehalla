@@ -1,0 +1,176 @@
+package io.github.theprismsystem.savehalla.xbox
+
+import com.nendo.sigil.SigilFileEntry
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
+import io.github.theprismsystem.savehalla.core.sync.RestoreResult
+import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
+import io.github.theprismsystem.savehalla.files.TimedFileAccess
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipFile
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+
+class XboxFoldersTest {
+    private val dir: File = Files.createTempDirectory("hakux").toFile()
+    private val drive = File(dir, "Partition1").apply { mkdirs() }
+    private val game = GameIdentity("xbox", "MS-100", "4D530064", "MS-100", 0)
+    private val time = 1_766_000_000_000L
+
+    /** Plain files with their times, as the helper serves hakuX's drive. */
+    private object Folders : TimedFileAccess {
+        override fun list(
+            root: String,
+            path: String,
+        ): List<SigilFileEntry>? = File(root, path).listFiles()?.map { SigilFileEntry(it.name, it.isDirectory) }
+
+        override fun read(
+            root: String,
+            path: String,
+        ): ByteArray? = File(root, path).takeIf { it.isFile }?.readBytes()
+
+        override fun write(
+            root: String,
+            path: String,
+            data: ByteArray,
+        ): Boolean {
+            File(root, path).apply { parentFile.mkdirs() }.writeBytes(data)
+            return true
+        }
+
+        override fun write(
+            root: String,
+            path: String,
+            data: ByteArray,
+            mtimeMs: Long,
+        ): Boolean = write(root, path, data).also { File(root, path).setLastModified(mtimeMs) }
+
+        override fun remove(
+            root: String,
+            path: String,
+        ): Boolean = File(root, path).delete()
+
+        override fun mtime(
+            root: String,
+            path: String,
+        ): Long? = File(root, path).takeIf { it.isFile }?.lastModified()
+    }
+
+    private val collector = XboxFolderCollector(Folders)
+    private val restorer = XboxFolderRestorer(Folders)
+
+    @AfterTest
+    fun clean() {
+        dir.deleteRecursively()
+    }
+
+    private fun file(
+        path: String,
+        text: String,
+        at: Long = time,
+    ) = File(drive, path).apply {
+        parentFile.mkdirs()
+        writeText(text)
+        setLastModified(at)
+    }
+
+    private fun listing() =
+        drive
+            .walkTopDown()
+            .filter { it.isFile }
+            .map { it.relativeTo(drive).path }
+            .toList()
+
+    private fun request(state: ByteArray? = null) =
+        CollectRequest(game, XboxSaveUnit.LAYOUT, "/games/halo.iso", drive.path, listing(), emptyMap(), null, state)
+
+    private fun collect(state: ByteArray? = null): CollectResult.Collected =
+        assertIs<CollectResult.Collected>(collector.collect(request(state), File(dir, "unit.zip")))
+
+    @Test
+    fun theUnitHoldsTheGamesFoldersWithTheirTimes() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        file("UDATA/4d530064/0001/SaveMeta.xbx", "save", time + 2_000)
+        file("TDATA/4d530064/cache.bin", "cache")
+        file("UDATA/4d530065/TitleMeta.xbx", "other game")
+        val unit = collect()
+        assertEquals("4d530064.zip", unit.artifact)
+        assertEquals("6f63dba96a66e6828b509179c0ed2132", unit.contentHash)
+        val times =
+            ZipFile(File(dir, "unit.zip")).use { zip ->
+                zip.entries().toList().associate {
+                    it.name to
+                        it.lastModifiedTime.toMillis()
+                }
+            }
+        assertEquals(time + 2_000, times["UDATA/4d530064/0001/SaveMeta.xbx"])
+        assertEquals(3, times.size)
+    }
+
+    @Test
+    fun aGameWithoutSavesHasNone() {
+        file("UDATA/4d530065/TitleMeta.xbx", "other game")
+        assertIs<CollectResult.NoSaves>(collector.collect(request(), File(dir, "unit.zip")))
+    }
+
+    @Test
+    fun savesUnchangedSinceTheLastUploadAreNotChanged() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val first = collect()
+        assertFalse(collect(first.state).changed)
+    }
+
+    @Test
+    fun restoreReplacesTheFoldersAndKeepsTimes() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        file("UDATA/4d530064/0001/SaveMeta.xbx", "save", time + 2_000)
+        val synced = collect()
+        val unit = File(dir, "unit.zip").copyTo(File(dir, "from-romm.zip"))
+        File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").writeText("played since")
+        file("UDATA/4d530064/0002/SaveMeta.xbx", "a newer slot")
+
+        val result = restorer.restore(RestoreRequest(request(synced.state), overwriteLocal = true), unit)
+
+        assertIs<RestoreResult.Restored>(result)
+        assertEquals("save", File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").readText())
+        assertEquals(time + 2_000, File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").lastModified())
+        assertFalse(File(drive, "UDATA/4d530064/0002/SaveMeta.xbx").exists())
+    }
+
+    @Test
+    fun restoreKeepsTheDrivesOwnSpelling() {
+        file("udata/4D530064/TitleMeta.xbx", "meta")
+        val synced = collect()
+        val unit = File(dir, "unit.zip").copyTo(File(dir, "from-romm.zip"))
+        restorer.restore(RestoreRequest(request(synced.state), overwriteLocal = true), unit)
+        assertEquals(listOf("udata/4D530064/TitleMeta.xbx"), listing())
+    }
+
+    @Test
+    fun localChangesSinceTheLastSyncAreAConflict() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val synced = collect()
+        val unit = File(dir, "unit.zip").copyTo(File(dir, "from-romm.zip"))
+        File(drive, "UDATA/4d530064/TitleMeta.xbx").writeText("played since")
+
+        val result = restorer.restore(RestoreRequest(request(synced.state), overwriteLocal = false), unit)
+
+        assertEquals(RestoreResult.Conflict, result)
+        assertEquals("played since", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
+    }
+
+    @Test
+    fun aUnitWithAnotherGamesFilesIsRefused() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val other = File(dir, "other.zip")
+        XboxSaveUnit.write(listOf(XboxSaveUnit.Entry("UDATA/4d530065/x", byteArrayOf(1), time)), other)
+        assertIs<RestoreResult.Refused>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), other))
+        assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
+    }
+}

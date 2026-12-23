@@ -46,6 +46,7 @@ internal class HelperFileWriter(
                     StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE,
                 )
+                request.mtimeMs?.let { target.setLastModified(it) }
                 open -= part
                 Ok(request.id)
             }

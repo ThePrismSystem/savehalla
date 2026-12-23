@@ -325,6 +325,16 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun hakuxKeepsItsDriveAsFolders() {
+        val hakux = definition("hakux")
+        assertEquals(listOf("com.rfandango.haku_x"), hakux.packages)
+        assertEquals("hakux", hakux.layout)
+        assertEquals(listOf("xbox"), hakux.platforms)
+        assertEquals(listOf("iso", "xiso"), hakux.extensions["xbox"])
+        assertEquals(listOf("{app_data}/files/native/hdd/Partition1"), hakux.saveRoot)
+    }
+
+    @Test
     fun retroarchStatesAreNamedAfterTheRom() {
         val rule = definition("retroarch").states.single()
         val game = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)

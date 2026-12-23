@@ -290,6 +290,13 @@ class HelperRequestHandlerTest {
     }
 
     @Test
+    fun writeKeepsTheTimeItIsGiven() {
+        val request = WriteFile(1, "/data/data/pkg/files/digits.txt", 0, true, mtimeMs = 1_700_000_000_000)
+        assertIs<Ok>(handler.handle(request, "abc".encodeToByteArray()).first)
+        assertEquals(1_700_000_000_000, File(files, "digits.txt").lastModified())
+    }
+
+    @Test
     fun writeReplacesAFileWhole() {
         assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, true, "abc"))
         assertEquals("abc", File(files, "digits.txt").readText())

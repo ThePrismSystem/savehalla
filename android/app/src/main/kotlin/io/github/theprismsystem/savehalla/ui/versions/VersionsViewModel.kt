@@ -19,9 +19,8 @@ import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.Versions
-import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
-import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
+import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -157,7 +156,7 @@ class VersionsViewModel(
             try {
                 val session = launched.session
                 val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
-                val sync = graph.emulatorSync(client, SigilSaveCollector { root -> FileAccessFor.pick(root, session) })
+                val sync = graph.emulatorSync(client, SaveTools.collector(session))
                 val versions =
                     Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->
                         session.sees(pkg)
