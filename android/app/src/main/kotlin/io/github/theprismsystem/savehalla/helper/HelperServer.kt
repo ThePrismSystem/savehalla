@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
+import io.github.theprismsystem.savehalla.core.helper.HelperReply
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
@@ -29,8 +30,8 @@ import kotlin.system.exitProcess
 
 /**
  * Serves the app's connections: one thread each, only for the app's UID. Emulator events go to
- * every client watching that package. With no client connected, an emulator that closes wakes
- * the app so it can back up.
+ * every client watching that package. When no connected client watches an emulator that closes,
+ * the helper wakes the app so it can back up.
  */
 @DeviceOnly
 class HelperServer(
@@ -151,9 +152,8 @@ class HelperServer(
             response: HelperResponse,
             payload: ByteArray,
         ) {
-            val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).encodeToByteArray()
             try {
-                synchronized(output) { FrameCodec.write(output, header, payload) }
+                synchronized(output) { HelperReply.write(output, response, payload) }
             } catch (e: IOException) {
                 Log.i(TAG, "Couldn't answer a client", e)
             }

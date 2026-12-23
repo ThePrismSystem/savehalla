@@ -83,6 +83,19 @@ class HelperDeviceTest {
         }
 
     @Test
+    fun walksAFolderOfManySaves() =
+        runBlocking {
+            val saves = File(requireNotNull(context.getExternalFilesDir(null)), "many/SAVEDATA")
+            saves.deleteRecursively()
+            saves.mkdirs()
+            repeat(MANY) { File(saves, "ULUS%05d_GAME_DATA_SLOT.BIN".format(it)).createNewFile() }
+            val (response, _) = withTimeout(TIMEOUT_MS) { session.call { Walk(it, saves.path, 12) } }
+            assertEquals(MANY, assertIs<Entries>(response).entries.size)
+            saves.deleteRecursively()
+            Unit
+        }
+
+    @Test
     fun refusesPathOfUnwatchedPackage() =
         runBlocking {
             val (response, _) = session.call { Read(it, "/data/data/com.android.providers.settings/databases/x", 0, 1) }
@@ -118,6 +131,7 @@ class HelperDeviceTest {
     private companion object {
         const val SETTINGS = "com.android.settings"
         const val TIMEOUT_MS = 30_000L
+        const val MANY = 2_000
 
         init {
             check(BuildConfig.DEBUG) { "Device tests run against the debug build" }

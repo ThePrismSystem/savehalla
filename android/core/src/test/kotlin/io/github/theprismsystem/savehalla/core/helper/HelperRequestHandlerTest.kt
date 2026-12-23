@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -50,6 +51,18 @@ class HelperRequestHandlerTest {
     fun helloWithOtherProtocolFails() {
         val (response, _) = handler.handle(Hello(1, HelperProtocol.VERSION + 1, 7, listOf("pkg")))
         assertEquals(FailureCode.WRONG_PROTOCOL, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun walkAtTheEntryCapFitsInAFrame() {
+        val saves = File(files, "PSP/SAVEDATA").also { it.mkdirs() }
+        repeat(
+            HelperRequestHandler.MAX_WALK_ENTRIES,
+        ) { File(saves, "ULUS%05d_GAME_DATA_SLOT.BIN".format(it)).createNewFile() }
+        val (response, _) = handler.handle(Walk(9, "/data/data/pkg/files/PSP", 12))
+        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, assertIs<Entries>(response).entries.size)
+        val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).encodeToByteArray()
+        FrameCodec.write(ByteArrayOutputStream(), header)
     }
 
     @Test

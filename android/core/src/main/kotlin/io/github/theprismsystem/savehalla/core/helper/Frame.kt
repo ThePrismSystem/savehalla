@@ -19,7 +19,8 @@ class FrameTooLarge(
 
 /** Each part is a big-endian 32-bit length followed by that many bytes: the header, then the payload. */
 object FrameCodec {
-    const val MAX_HEADER = 65_536
+    /** Room for a full walk and for the largest text file even if every character needs escaping. */
+    const val MAX_HEADER = 8 * 1_048_576
     const val MAX_PAYLOAD = 1_048_576
 
     fun write(
