@@ -53,6 +53,7 @@ class GameUploaderTest {
         val sent = mutableListOf<String>()
         val scans = mutableListOf<List<Int>>()
         var scanAllowed = true
+        var scanFails: Exception? = null
         var fail: Exception? = null
 
         override suspend fun platforms() =
@@ -69,6 +70,7 @@ class GameUploaderTest {
 
         override suspend fun scan(platformIds: List<Int>): Boolean {
             scans += platformIds
+            scanFails?.let { throw it }
             return scanAllowed
         }
     }
@@ -115,6 +117,22 @@ class GameUploaderTest {
         uploads.fail = null
         run(quest)
         assertEquals(listOf("3 Quest.gba null"), uploads.sent)
+    }
+
+    @Test
+    fun scanRommCantRunLeavesTheGameWaitingForRommsOwnScan() {
+        val quest = game("Quest.gba", "gba")
+        uploads.scanFails = RommException.Http(503, "no task worker")
+        val summary = run(quest)
+        assertEquals(listOf(quest.path), summary.uploaded)
+        assertTrue(
+            records
+                .read()
+                .games
+                .getValue(quest.path)
+                .waitingForScan,
+        )
+        assertFalse(summary.followUp)
     }
 
     @Test

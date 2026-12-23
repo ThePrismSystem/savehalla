@@ -43,7 +43,7 @@ class GameUploader(
                 files != null && send(game, platform.id, files) -> sent += game.path to platform.id
             }
         }
-        val scanned = sent.isEmpty() || uploads.scan(sent.map { it.second }.distinct())
+        val scanned = sent.isEmpty() || scan(sent.map { it.second }.distinct())
         val paths = sent.map { it.first }.toSet()
         records.update { all ->
             all.copy(
@@ -67,6 +67,14 @@ class GameUploader(
                 .any { it.rest.isNotEmpty() }
         return UploadSummary(paths.toList(), (scanned && paths.isNotEmpty()) || tracksWaiting)
     }
+
+    /** Whether RomM started a scan of [platformIds]; one it refuses or can't run leaves the games to its own scan. */
+    private suspend fun scan(platformIds: List<Int>): Boolean =
+        try {
+            uploads.scan(platformIds)
+        } catch (_: RommException) {
+            false
+        }
 
     private fun lacking(
         games: List<LocalGame>,
