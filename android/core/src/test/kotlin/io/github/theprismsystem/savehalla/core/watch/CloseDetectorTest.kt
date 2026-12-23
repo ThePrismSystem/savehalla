@@ -14,6 +14,44 @@ class CloseDetectorTest {
         at: Long = 0,
     ) = detector.onEvent(HelperEvent(type, PKG, pid, at))
 
+    /** A detector rebuilt from [detector]'s replay, as a client that connects late would be. */
+    private fun replayed(): CloseDetector =
+        CloseDetector().also { late ->
+            detector.replay(setOf(PKG), 0).forEach(late::onEvent)
+        }
+
+    @Test
+    fun lateClientClosesAnEmulatorAlreadyInTheBackground() {
+        event(EventType.STARTED, at = 0)
+        event(EventType.PAUSED, at = 1_000)
+        val late = replayed()
+        assertEquals(emptyList(), late.onTick(30_999))
+        assertEquals(listOf(PKG), late.onTick(31_000))
+    }
+
+    @Test
+    fun lateClientClosesAnEmulatorInFrontWhenItDies() {
+        event(EventType.STARTED, at = 0)
+        val late = replayed()
+        assertEquals(setOf(PKG), late.running())
+        assertEquals(emptyList(), late.onTick(60_000))
+        assertEquals(listOf(PKG), late.onEvent(HelperEvent(EventType.DIED, PKG, 1, 60_000)))
+    }
+
+    @Test
+    fun nothingIsReplayedForAnEmulatorAlreadyReportedClosed() {
+        event(EventType.STARTED, at = 0)
+        event(EventType.PAUSED, at = 0)
+        detector.onTick(30_000)
+        assertEquals(emptyList(), detector.replay(setOf(PKG), 0))
+    }
+
+    @Test
+    fun onlyTheAskedPackagesAreReplayed() {
+        event(EventType.STARTED, at = 0)
+        assertEquals(emptyList(), detector.replay(setOf("other.emulator"), 0))
+    }
+
     @Test
     fun runningListsPackagesWithALiveProcess() {
         assertEquals(emptySet(), detector.running())

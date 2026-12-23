@@ -22,6 +22,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
+import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import kotlinx.serialization.SerializationException
@@ -210,12 +211,24 @@ class HelperServer(
                     send(Failure(0, FailureCode.BAD_REQUEST, e.message.orEmpty()), NONE)
                     return
                 }
+            val before = watched
             val (response, payload) = handler.handle(request, frame.payload)
             send(response, payload)
+            if (request is Watch) catchUp(watched - before)
             if (request is Stop) {
                 Log.i(TAG, "Stopped by the app")
                 exitProcess(0)
             }
+        }
+
+        /**
+         * Tells a client that starts watching [pkgs] which of them are already running and since when
+         * they've been in the background, so it can tell when they close.
+         */
+        private fun catchUp(pkgs: Set<String>) {
+            if (pkgs.isEmpty()) return
+            val events = synchronized(detector) { detector.replay(pkgs, System.currentTimeMillis()) }
+            events.forEach { send(EventPush(event = it), NONE) }
         }
 
         fun send(

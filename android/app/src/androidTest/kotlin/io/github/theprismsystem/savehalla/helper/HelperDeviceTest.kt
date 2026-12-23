@@ -161,6 +161,35 @@ class HelperDeviceTest {
             }
         }
 
+    @Test
+    fun clientThatStartsWatchingLateLearnsWhatIsRunning() =
+        runBlocking {
+            shell("am force-stop $SETTINGS")
+            withTimeout(TIMEOUT_MS) {
+                val started =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                    }
+                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
+                shell("am start -a android.settings.SETTINGS")
+                val pid = started.await().pid
+                val late = requireNotNull(HelperClient(context).connect(scope))
+                try {
+                    late.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
+                    val replayed =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            late.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED && it.pid == pid }
+                        }
+                    assertIs<Ok>(late.call { Watch(it, listOf(SETTINGS)) }.first)
+                    replayed.await()
+                } finally {
+                    late.close()
+                    shell("am force-stop $SETTINGS")
+                }
+            }
+            Unit
+        }
+
     private fun shell(command: String) {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
