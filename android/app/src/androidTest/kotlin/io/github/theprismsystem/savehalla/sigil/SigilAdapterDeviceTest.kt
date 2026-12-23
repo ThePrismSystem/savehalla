@@ -1,0 +1,116 @@
+package io.github.theprismsystem.savehalla.sigil
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nendo.sigil.PosixFileAccess
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.RandomAccessFile
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** Sigil on synthetic GameCube files in the app's own folder, read without root. */
+@RunWith(AndroidJUnit4::class)
+class SigilAdapterDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val work = File(instrumentation.targetContext.filesDir, "sigil-test")
+    private val saveRoot = File(work, "dolphin")
+    private val disc = File(work, "games/SaveHalla Disc (USA).iso")
+    private val gci = File(saveRoot, "GC/USA/Card A/01-GSHE-SaveHalla.gci")
+    private val collector = SigilSaveCollector { PosixFileAccess }
+
+    @Before
+    fun copyFixtures() {
+        work.deleteRecursively()
+        copy("sigil/games/SaveHalla Disc (USA).iso", disc)
+        copy("sigil/GC/USA/Card A/01-GSHE-SaveHalla.gci", gci)
+    }
+
+    @After
+    fun cleanUp() {
+        work.deleteRecursively()
+    }
+
+    private fun copy(
+        asset: String,
+        to: File,
+    ) {
+        to.parentFile?.mkdirs()
+        instrumentation.context.assets
+            .open(asset)
+            .use { input -> to.outputStream().use { input.copyTo(it) } }
+    }
+
+    private fun game(): GameIdentity = requireNotNull(SigilGameIdentifier().identify(disc.path, "gamecube"))
+
+    private fun request(
+        game: GameIdentity,
+        state: ByteArray? = null,
+    ) = CollectRequest(game, LAYOUT, disc.path, saveRoot.path, emptyList(), OPTIONS, null, state)
+
+    @Test
+    fun identifiesSyntheticGameCubeHeader() {
+        val game = game()
+        assertEquals("gamecube", game.platform)
+        assertEquals("47534845", game.titleId)
+        assertEquals("GSHE", game.saveId)
+    }
+
+    @Test
+    fun collectNamesTheGci() {
+        val collected = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "unit")))
+        assertEquals("01-GSHE-SaveHalla.gci", collected.artifact)
+        assertEquals(gci.length(), collected.size)
+    }
+
+    @Test
+    fun collectsAUnitWithHashes() {
+        val unit = File(work, "unit")
+        val collected = assertIs<CollectResult.Collected>(collector.collect(request(game()), unit))
+        assertTrue(collected.artifact.isNotEmpty())
+        assertTrue(collected.contentHash.isNotEmpty())
+        assertTrue(collected.identityHash.isNotEmpty())
+        assertTrue(collected.changed)
+        assertEquals(unit.length(), collected.size)
+    }
+
+    @Test
+    fun secondCollectWithStateIsUnchanged() {
+        val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "first")))
+        val second =
+            assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
+        assertEquals(false, second.changed)
+        assertEquals(first.identityHash, second.identityHash)
+    }
+
+    @Test
+    fun collectAfterEditIsChanged() {
+        val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "first")))
+        RandomAccessFile(gci, "rw").use {
+            it.seek(GCI_DATA)
+            it.write("a different save".toByteArray())
+        }
+        val second =
+            assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
+        assertTrue(second.changed)
+    }
+
+    @Test
+    fun noSavesForOtherGame() {
+        val other = GameIdentity("gamecube", "47414C45", "GALE", "GALE", 0)
+        assertEquals(CollectResult.NoSaves, collector.collect(request(other), File(work, "unit")))
+    }
+
+    private companion object {
+        const val LAYOUT = "dolphin_standalone"
+        val OPTIONS = mapOf("SlotA" to "8")
+        const val GCI_DATA = 0x40L
+    }
+}

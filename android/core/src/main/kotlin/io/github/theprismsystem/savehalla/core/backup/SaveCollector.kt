@@ -1,0 +1,94 @@
+package io.github.theprismsystem.savehalla.core.backup
+
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import java.io.File
+
+/**
+ * Gathers a game's saves into the unit that goes to RomM; sigil on the device. Which files are the
+ * game's is only known once they are read (a GameCube save names its game in its header), so
+ * collecting is also how the saves are found.
+ */
+interface SaveCollector {
+    /** Writes the game's unit to [into]. */
+    fun collect(
+        request: CollectRequest,
+        into: File,
+    ): CollectResult
+
+    /** The game IDs the saves on a memory card carry. */
+    fun cardIds(
+        layout: String,
+        saveRoot: String,
+        cardPath: String,
+    ): List<String>
+
+    /** The emulator's user profiles, for layouts that have them; empty otherwise. */
+    fun profiles(
+        layout: String,
+        saveRoot: String,
+    ): List<String>
+}
+
+/** [listing] is the save root's files, relative to it; empty lets sigil list the root itself. */
+data class CollectRequest(
+    val game: GameIdentity,
+    val layout: String,
+    val contentPath: String,
+    val saveRoot: String,
+    val listing: List<String>,
+    val options: Map<String, String>,
+    val profile: String?,
+    /** What the last upload of this platform and emulator left; null the first time. */
+    val state: ByteArray?,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is CollectRequest &&
+            game == other.game &&
+            layout == other.layout &&
+            contentPath == other.contentPath &&
+            saveRoot == other.saveRoot &&
+            listing == other.listing &&
+            options == other.options &&
+            profile == other.profile &&
+            state.contentEqualsNullable(other.state)
+
+    override fun hashCode(): Int =
+        listOf(game, layout, contentPath, saveRoot, listing, options, profile, state?.contentHashCode()).hashCode()
+}
+
+sealed interface CollectResult {
+    data class Collected(
+        val artifact: String,
+        val contentHash: String,
+        val identityHash: String,
+        /** The saves differ from the last upload's. */
+        val changed: Boolean,
+        /** Store it once the upload succeeded. */
+        val state: ByteArray,
+        val size: Long,
+    ) : CollectResult {
+        override fun equals(other: Any?): Boolean =
+            other is Collected &&
+                artifact == other.artifact &&
+                contentHash == other.contentHash &&
+                identityHash == other.identityHash &&
+                changed == other.changed &&
+                state.contentEquals(other.state) &&
+                size == other.size
+
+        override fun hashCode(): Int =
+            listOf(artifact, contentHash, identityHash, changed, state.contentHashCode(), size).hashCode()
+    }
+
+    data object NoSaves : CollectResult
+
+    /** Sigil wouldn't collect: [code] is its error's name, such as AMBIGUOUS or UNCOLLECTED. */
+    data class Refused(
+        val code: String,
+        val problem: String?,
+        val profiles: List<String>,
+    ) : CollectResult
+}
+
+private fun ByteArray?.contentEqualsNullable(other: ByteArray?): Boolean =
+    if (this == null) other == null else other != null && contentEquals(other)
