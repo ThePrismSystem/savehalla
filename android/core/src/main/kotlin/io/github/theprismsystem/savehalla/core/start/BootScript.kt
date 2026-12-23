@@ -32,6 +32,12 @@ class BootScript(
         return true
     }
 
+    /** Puts [line] in place of an earlier helper line; adds none when start at boot is off. */
+    fun refresh(line: String): Boolean =
+        file.isFile &&
+            file.readLines().any { StartCommand.startsHelper(it, StartFile.STARTER) } &&
+            set(line, enabled = true)
+
     private fun replace(text: String) {
         val next = File(file.parentFile, ".${file.name}.savehalla")
         try {

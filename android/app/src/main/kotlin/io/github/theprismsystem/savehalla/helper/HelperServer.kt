@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.helper
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.util.Log
-import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.EventPush
@@ -81,12 +80,11 @@ class HelperServer(
 
             override fun allowOverlay() = AppOps.allowOverlay()
 
-            override fun setBootLine(enabled: Boolean) =
-                BootScript(File(BOOT_SCRIPT), OsFileOwnership())
-                    .set(StartCommand.build(BuildConfig.APPLICATION_ID, StartFile.STARTER, versionCode), enabled)
+            override fun setBootLine(enabled: Boolean) = BootLine.set(enabled)
         }
 
     fun run() {
+        if (starter == StartFile.STARTER) BootLine.refresh()
         follower.start()
         thread(isDaemon = true, name = "close-ticker") {
             while (true) {
@@ -259,7 +257,30 @@ class HelperServer(
         const val HOLD_TICK_MS = 250L
 
         /** The script AYN's firmware runs as root at boot. */
-        const val BOOT_SCRIPT = "/data/boot_start.sh"
         val NONE = ByteArray(0)
     }
+}
+
+/** The boot script's line that starts this helper; the helper's class path is its APK. */
+@DeviceOnly
+private object BootLine {
+    private const val TAG = "SaveHallaHelper"
+    private const val SCRIPT = "/data/boot_start.sh"
+
+    fun set(enabled: Boolean) = script().set(line(), enabled)
+
+    /** Points the line at this APK when the helper starts from the script, as it does after an update. */
+    fun refresh() {
+        try {
+            script().refresh(line())
+        } catch (e: IOException) {
+            Log.w(TAG, "Couldn't update the boot script", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Couldn't update the boot script", e)
+        }
+    }
+
+    private fun script() = BootScript(File(SCRIPT), OsFileOwnership())
+
+    private fun line() = StartCommand.bootLine(System.getProperty("java.class.path").orEmpty(), StartFile.STARTER)
 }

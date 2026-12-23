@@ -14,7 +14,11 @@ import kotlin.test.assertTrue
 class BootScriptTest {
     private val dir: File = Files.createTempDirectory("boot").toFile()
     private val file = File(dir, "boot_start.sh")
-    private val line = StartCommand.build("io.github.theprismsystem.savehalla", StartFile.STARTER, 7)
+    private val line =
+        StartCommand.bootLine(
+            "/data/app/~~A==/io.github.theprismsystem.savehalla-B==/base.apk",
+            StartFile.STARTER,
+        )
     private val ownership = Ownership()
     private val boot = BootScript(file, ownership)
 
@@ -106,4 +110,27 @@ class BootScriptTest {
         boot.set(line, enabled = true)
         assertEquals(emptyList(), ownership.copied)
     }
+
+    @Test
+    fun refreshPointsAnExistingLineAtTheCurrentApp() {
+        val before =
+            StartCommand.bootLine(
+                "/data/app/~~Old==/io.github.theprismsystem.savehalla-1==/base.apk",
+                StartFile.STARTER,
+            )
+        file.writeText("echo fan\n$before\n")
+        assertTrue(boot.refresh(line))
+        assertEquals("echo fan\n$line\n", file.readText())
+    }
+
+    @Test
+    fun refreshAddsNoLineWhenStartAtBootIsOff() {
+        file.writeText("echo fan\n")
+        assertFalse(boot.refresh(line))
+        assertEquals("echo fan\n", file.readText())
+        assertEquals(emptyList(), ownership.copied)
+    }
+
+    @Test
+    fun refreshWithoutABootScriptDoesNothing() = assertFalse(boot.refresh(line))
 }
