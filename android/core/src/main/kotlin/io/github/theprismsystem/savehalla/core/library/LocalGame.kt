@@ -22,4 +22,23 @@ data class LocalGame(
 @Serializable
 data class LibraryIndex(
     val games: List<LocalGame>,
-)
+) {
+    /**
+     * This scan with what other syncs wrote while it ran: the games installed in emulators, and
+     * hashes read since for files that haven't changed.
+     */
+    fun keepingChangesIn(now: LibraryIndex): LibraryIndex {
+        val latest = now.games.associateBy { it.path }
+        val scanned =
+            games.filter { it.installedBy == null }.map { game ->
+                val later = latest[game.path]
+                val hashedSince =
+                    game.hashes == null &&
+                        later?.hashes != null &&
+                        later.size == game.size &&
+                        later.mtimeMs == game.mtimeMs
+                if (hashedSince) later else game
+            }
+        return LibraryIndex((scanned + now.games.filter { it.installedBy != null }).sortedBy { it.path })
+    }
+}

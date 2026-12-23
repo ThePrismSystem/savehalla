@@ -422,7 +422,8 @@ class EmulatorSync(
         val settings = stores.settings.read()
         if (now - times.libraryMs >= DAY_MS) {
             val folders = (settings.gameFolders + settings.emulatorFolders.values.flatten()).distinct()
-            stores.library.write(scanner.scan(folders.map(::File), stores.library.read()))
+            val scanned = scanner.scan(folders.map(::File), stores.library.read())
+            stores.library.update { scanned.keepingChangesIn(it) }
             stores.times.update { it.copy(libraryMs = now) }
         }
         if (now - times.catalogMs >= DAY_MS) {
