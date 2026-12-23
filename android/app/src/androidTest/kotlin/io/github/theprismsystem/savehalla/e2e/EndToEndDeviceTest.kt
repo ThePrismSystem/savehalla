@@ -25,9 +25,9 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
-import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
@@ -154,7 +154,7 @@ class EndToEndDeviceTest {
                 .config[SemanticsProperties.Text]
                 .first()
                 .text
-        romm.approve(code, RommClient.SCOPES)
+        romm.approve(code, SignInScopes.of(uploadGames = false))
 
         // The helper the device script started is running, so setup goes on to the games.
         showing(R.string.setup_games_access)

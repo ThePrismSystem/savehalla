@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.SetupState
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
+import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -55,6 +56,7 @@ class SetupViewModel(
             viewModelScope,
             deviceName(app),
             androidId(app),
+            { SignInScopes.of(graph.settings.read().uploadGames) },
         ) { refresh() }
 
     val state: StateFlow<SetupUiState?> =
@@ -155,16 +157,16 @@ class SetupViewModel(
     private companion object {
         const val TICK_MS = 2_000L
         const val STOP_MS = 5_000L
-
-        fun deviceName(app: Application): String =
-            Global.getString(app.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
     }
 }
+
+internal fun deviceName(app: Application): String =
+    Global.getString(app.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
 
 /**
  * Android's ID for apps signed with SaveHalla's key on this device. It outlives a reinstall, so RomM
  * sees the same device again; only a hash of it leaves the device.
  */
 @SuppressLint("HardwareIds")
-private fun androidId(app: Application): String? =
+internal fun androidId(app: Application): String? =
     AndroidSettings.Secure.getString(app.contentResolver, AndroidSettings.Secure.ANDROID_ID)

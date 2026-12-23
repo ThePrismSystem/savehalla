@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import io.github.theprismsystem.savehalla.core.signin.SignInScopes
+import io.github.theprismsystem.savehalla.core.upload.GameUpload
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -64,14 +66,26 @@ class RommIntegrationTest {
     @Test
     fun pendingSignInIsPending() =
         runBlocking {
-            val code = anonymous.startDeviceSignIn("pending-$unique", "pending-$unique", VERSION, RommClient.SCOPES)
+            val code =
+                anonymous.startDeviceSignIn(
+                    "pending-$unique",
+                    "pending-$unique",
+                    VERSION,
+                    SignInScopes.of(uploadGames = false),
+                )
             assertEquals(TokenPoll.Pending, anonymous.pollDeviceToken(code.deviceCode))
         }
 
     @Test
     fun deniedSignInIsDenied() =
         runBlocking {
-            val code = anonymous.startDeviceSignIn("denied-$unique", "denied-$unique", VERSION, RommClient.SCOPES)
+            val code =
+                anonymous.startDeviceSignIn(
+                    "denied-$unique",
+                    "denied-$unique",
+                    VERSION,
+                    SignInScopes.of(uploadGames = false),
+                )
             adminPost("api/auth/device/deny", buildJsonObject { put("user_code", code.userCode) }.toString())
             assertEquals(TokenPoll.Denied, anonymous.pollDeviceToken(code.deviceCode))
         }
@@ -81,12 +95,10 @@ class RommIntegrationTest {
         runBlocking {
             val client = shared(0).client
             val platforms = client.platforms().associateBy { it.slug }
-            val disc = client.roms(requireNotNull(platforms["ngc"]).id, 0, PAGE).items.single()
-            assertEquals("SaveHalla Disc (USA).iso", disc.fsName)
+            val disc = client.roms(requireNotNull(platforms["ngc"]).id, 0, PAGE).items.single { it.fsName == DISC }
             assertEquals("47534845", disc.titleId)
             assertTrue(disc.hashes.isNotEmpty())
-            val cartridge = client.roms(requireNotNull(platforms["gba"]).id, 0, PAGE).items.single()
-            assertEquals("SaveHalla Test (USA).gba", cartridge.fsName)
+            assertTrue(client.roms(requireNotNull(platforms["gba"]).id, 0, PAGE).items.any { it.fsName == CARTRIDGE })
         }
 
     @Test
@@ -222,6 +234,30 @@ class RommIntegrationTest {
         }
 
     @Test
+    fun uploadsAGameInChunksAndScansIt() =
+        runBlocking {
+            val device = signIn("upload-$unique", SignInScopes.of(uploadGames = true))
+            val gba = device.client.platforms().single { it.slug == "gba" }
+            val name = "SaveHalla Upload $unique.gba"
+            val file = File(dir, name).also { it.writeBytes(ByteArray(GAME_BYTES) { index -> (index * 7).toByte() }) }
+            val sent = mutableListOf<Long>()
+            device.client.games.uploadGame(GameUpload(gba.id, file, chunkBytes = CHUNK_BYTES)) { sent += it }
+            assertEquals(listOf(50L, 100L, 150L), sent)
+            assertTrue(device.client.games.scan(listOf(gba.id)))
+            val deadline = System.currentTimeMillis() + SCAN_WAIT_MS
+            var found = false
+            while (!found && System.currentTimeMillis() < deadline) {
+                found =
+                    device.client
+                        .roms(gba.id, 0, PAGE)
+                        .items
+                        .any { it.fsName == name }
+                if (!found) delay(MS_PER_SECOND)
+            }
+            assertTrue(found, "RomM's scan didn't add $name")
+        }
+
+    @Test
     fun badTokenIsUnauthorized() =
         runBlocking {
             assertFailsWith<RommException.Unauthorized> { RommClient(url, { "rmm_not_a_token" }, http).platforms() }
@@ -234,14 +270,17 @@ class RommIntegrationTest {
         return sharedDevices[index]
     }
 
-    private suspend fun signIn(name: String): Device {
-        val code = anonymous.startDeviceSignIn(name, name, VERSION, RommClient.SCOPES)
+    private suspend fun signIn(
+        name: String,
+        scopes: List<String> = SignInScopes.of(uploadGames = false),
+    ): Device {
+        val code = anonymous.startDeviceSignIn(name, name, VERSION, scopes)
         val approval =
             buildJsonObject {
                 put("user_code", code.userCode)
                 putJsonArray(
                     "approved_scopes",
-                ) { RommClient.SCOPES.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+                ) { scopes.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
             }
         adminPost("api/auth/device/approve", approval.toString())
         repeat(POLLS) {
@@ -259,7 +298,7 @@ class RommIntegrationTest {
         return client
             .roms(ngc.id, 0, PAGE)
             .items
-            .single()
+            .single { it.fsName == DISC }
             .id
     }
 
@@ -336,6 +375,11 @@ class RommIntegrationTest {
         const val VERSION = "0.0.0-itest"
         const val PAGE = 50
         const val POLLS = 10
+        const val DISC = "SaveHalla Disc (USA).iso"
+        const val CARTRIDGE = "SaveHalla Test (USA).gba"
+        const val SCAN_WAIT_MS = 120_000L
+        const val GAME_BYTES = 150
+        const val CHUNK_BYTES = 64
         const val MS_PER_SECOND = 1_000L
         private val sharedDevices = mutableListOf<Device>()
 

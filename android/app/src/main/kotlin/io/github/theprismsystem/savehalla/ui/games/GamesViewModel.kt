@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameList
+import io.github.theprismsystem.savehalla.core.games.RowNotes
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -59,7 +60,11 @@ class GamesViewModel(
                     }
                 }.toMap()
         val noCore = graph.records.read().noCore
-        return GamesUiState(filter, GameList.rows(library, matches, filter, names, noCore), titleIds)
+        return GamesUiState(
+            filter,
+            GameList.rows(library, matches, filter, names, RowNotes(noCore, graph.uploads.read())),
+            titleIds,
+        )
     }
 
     private companion object {

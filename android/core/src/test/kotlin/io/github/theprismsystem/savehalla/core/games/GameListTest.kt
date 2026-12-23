@@ -6,6 +6,9 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.upload.UploadNote
+import io.github.theprismsystem.savehalla.core.upload.UploadRecord
+import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -83,7 +86,44 @@ class GameListTest {
 
     @Test
     fun gameWithoutACoreIsMarked() {
-        val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, noCore = setOf("/p/crisis.cso"))
+        val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, RowNotes(noCore = setOf("/p/crisis.cso")))
         assertEquals(listOf("/p/crisis.cso"), rows.filter { it.noCore }.map { it.path })
+    }
+
+    @Test
+    fun gameRommLacksSaysWhereItsUploadStands() {
+        val uploads =
+            UploadRecords(
+                games = mapOf("/g/homebrew.dol" to UploadRecord(1, 1, 3, "homebrew.dol", waitingForScan = true)),
+                noPlatform = mapOf("/g/unscanned.iso" to "gamecube"),
+            )
+        val rows =
+            GameList.rows(
+                index,
+                matches + ("/g/unscanned.iso" to MatchResult.NotInRomm),
+                GameFilter.ALL,
+                emulators,
+                RowNotes(uploads = uploads),
+            )
+        assertEquals(
+            mapOf(
+                "/g/homebrew.dol" to UploadNote.WaitingForScan,
+                "/g/unscanned.iso" to UploadNote.NoPlatform("gamecube"),
+            ),
+            rows.filter { it.upload != null }.associate { it.path to it.upload },
+        )
+    }
+
+    @Test
+    fun uploadedGameRommNowHasNeedsNoNote() {
+        val uploads =
+            UploadRecords(
+                games =
+                    mapOf(
+                        "/g/zelda.iso" to UploadRecord(1, 1, 3, "zelda.iso", waitingForScan = true),
+                    ),
+            )
+        val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
+        assertEquals(emptyList(), rows.filter { it.upload != null })
     }
 }

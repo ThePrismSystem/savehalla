@@ -49,6 +49,8 @@ class StatusViewModel(
         ) { now, sync, periodic, uploading, _ -> build(now, sync, periodic, uploading) }
             .combine(versions) { state, counts ->
                 state.copy(details = state.details.mapValues { (_, d) -> d.copy(versions = d.romId?.let(counts::get)) })
+            }.combine(graph.uploadingGame) { state, path ->
+                state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
             }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 

@@ -57,6 +57,8 @@ data class StatusUiState(
     val onThor: Boolean,
     val lastCheckMs: Long?,
     val nowMs: Long,
+    /** The game file being sent to RomM because it lacked the game, by name. */
+    val uploadingGame: String? = null,
 )
 
 /** What the screen can ask for; the activity wires each to the view model or a destination. */
@@ -93,7 +95,7 @@ fun StatusScreen(
             event.type == KeyEventType.KeyDown && faceButton(event.key, selected, actions)
         },
     ) {
-        Headline(state.summary, actions.onStartHelper)
+        Headline(state.summary, state.uploadingGame, actions.onStartHelper)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val panel = @Composable { panelModifier: Modifier ->
                 selected?.let { FocusPanel(it, state, actions, panelModifier) }
@@ -138,6 +140,7 @@ internal fun canUpload(row: StatusRow) = !row.kind.asks && row.kind != RowKind.U
 @Composable
 private fun Headline(
     summary: Summary,
+    uploadingGame: String?,
     onStartHelper: () -> Unit,
 ) {
     val asks = summary is Summary.NeedsAnswer
@@ -149,6 +152,13 @@ private fun Headline(
             color = if (asks) Tokens.NeedsAnswer else Tokens.Text,
             fontWeight = if (asks) FontWeight.Medium else FontWeight.Light,
         )
+        uploadingGame?.let {
+            Text(
+                stringResource(R.string.upload_progress, it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Tokens.TextSecondary,
+            )
+        }
         if (summary == Summary.HelperStopped) {
             Button(onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
         }

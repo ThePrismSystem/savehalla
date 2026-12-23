@@ -40,6 +40,7 @@ import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
@@ -179,14 +180,21 @@ private fun GameItem(
                 color = if (asks) Tokens.NeedsAnswer else Tokens.TextSecondary,
             )
         }
-        if (row.noCore) {
-            Text(
-                stringResource(R.string.games_no_core),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
-            )
-        }
+        Notes(row)
     }
+}
+
+/** What stands in the way of the game's saves: RetroArch has no core for it, or it isn't in RomM yet. */
+@Composable
+private fun Notes(row: GameRow) {
+    val text =
+        when (val note = row.upload) {
+            UploadNote.WaitingForScan -> stringResource(R.string.upload_waiting_for_scan, row.title)
+            is UploadNote.NoPlatform -> stringResource(R.string.upload_no_platform, note.platform, row.title)
+            null -> null
+        }
+    val notes = listOfNotNull(stringResource(R.string.games_no_core).takeIf { row.noCore }, text)
+    notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary) }
 }
 
 @Composable

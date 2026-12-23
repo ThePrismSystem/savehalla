@@ -27,10 +27,12 @@ sealed interface TokenPoll {
 
     data object Expired : TokenPoll
 
+    /** [scopes] are what the player approved, which can be fewer than were asked for. */
     data class Granted(
         val token: String,
         val deviceId: String,
         val expiresAt: String?,
+        val scopes: Set<String>,
     ) : TokenPoll
 }
 

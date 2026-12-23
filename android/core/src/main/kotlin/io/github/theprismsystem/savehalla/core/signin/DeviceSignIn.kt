@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.signin
 
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
-import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.TokenPoll
 
 /** The two calls of RomM's device sign-in, which [RommClient] makes. */
@@ -17,9 +16,11 @@ interface DeviceAuth {
 }
 
 sealed interface SignInResult {
+    /** [scopes] are what the player approved. */
     data class SignedIn(
         val token: String,
         val deviceId: String,
+        val scopes: Set<String>,
     ) : SignInResult
 
     data object Denied : SignInResult
@@ -40,9 +41,10 @@ class DeviceSignIn(
         identifier: String,
         deviceName: String,
         appVersion: String,
+        scopes: List<String>,
         onCode: (DeviceCode) -> Unit,
     ): SignInResult {
-        val code = client.startDeviceSignIn(identifier, deviceName, appVersion, RommClient.SCOPES)
+        val code = client.startDeviceSignIn(identifier, deviceName, appVersion, scopes)
         onCode(code)
         val deadline = now() + code.expiresIn * MS
         var interval = code.interval * MS
@@ -54,7 +56,7 @@ class DeviceSignIn(
                 TokenPoll.SlowDown -> interval += SLOW_DOWN_MS
                 TokenPoll.Denied -> result = SignInResult.Denied
                 TokenPoll.Expired -> result = SignInResult.Expired
-                is TokenPoll.Granted -> result = SignInResult.SignedIn(poll.token, poll.deviceId)
+                is TokenPoll.Granted -> result = SignInResult.SignedIn(poll.token, poll.deviceId, poll.scopes)
             }
         }
         if (result == null) sleep(deadline - now())

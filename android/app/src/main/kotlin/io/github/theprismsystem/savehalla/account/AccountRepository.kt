@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.account
 
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.signin.SignInResult
+import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** The signed-in RomM account: the token in [vault], the server and device in [settings]. */
@@ -18,7 +19,14 @@ class AccountRepository(
     ) {
         vault.save(result.token)
         settings.update {
-            it.copy(serverUrl = server, deviceName = deviceName, deviceId = result.deviceId, signedOut = false)
+            it.copy(
+                serverUrl = server,
+                deviceName = deviceName,
+                deviceId = result.deviceId,
+                signedOut = false,
+                scopes = result.scopes,
+                uploadGames = it.uploadGames && SignInScopes.allowUploads(result.scopes),
+            )
         }
     }
 

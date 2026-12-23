@@ -57,6 +57,13 @@
     <string name="game_matched_by_answer">Matched by your answer</string>
     <string name="game_matched_by_title">Matched by name</string>
     <string name="games_versions">Versions</string>
+    <string name="settings_upload_games">Upload games RomM doesn\'t have</string>
+    <string name="settings_upload_games_detail">Sends the game file to RomM so its saves can sync. Uploads run on Wi-Fi only.</string>
+    <string name="settings_upload_games_signin">Uploading games needs more permission in RomM. Sign in again and approve it.</string>
+    <string name="settings_upload_games_refused">RomM didn\'t allow this device to upload games, so uploading stays off.</string>
+    <string name="upload_progress">Uploading %1$s to RomM</string>
+    <string name="upload_waiting_for_scan">%1$s is uploaded. RomM adds it at its next library scan, and its saves sync after that.</string>
+    <string name="upload_no_platform">%2$s can\'t be uploaded because RomM has no %1$s platform. SaveHalla tries again once you add the platform in RomM.</string>
     <string name="versions_title">Versions of %1$s</string>
     <string name="versions_row">%1$s · %2$s</string>
     <string name="versions_empty">RomM has no saves of this game yet.</string>

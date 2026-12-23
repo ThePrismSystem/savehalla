@@ -31,6 +31,7 @@ import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
@@ -69,6 +70,12 @@ class SyncGraph private constructor(
 
     /** The game each emulator's run is uploading now, by package. */
     val uploading = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** The games sent to RomM because it lacked them. */
+    val uploads = store("uploads.json", UploadRecords.serializer()) { UploadRecords() }
+
+    /** The game file being sent to RomM now, by path. */
+    val uploadingGame = MutableStateFlow<String?>(null)
 
     /** False once starting or reaching the helper failed, until it runs again. */
     val helperRunning = MutableStateFlow(true)

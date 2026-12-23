@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
 import io.github.theprismsystem.savehalla.ui.games.GamesViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
+import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
@@ -29,12 +30,13 @@ class MainActivity : ComponentActivity() {
     private val conflict: ConflictViewModel by viewModels()
     private val versions: VersionsViewModel by viewModels()
     private val setup: SetupViewModel by viewModels()
+    private val uploads: UploadGamesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         SyncStatusService.startIfWanted(this)
-        val models = AppModels(status, games, emulators, settings, Asks(which, conflict, versions), setup)
+        val models = AppModels(status, games, emulators, settings, Asks(which, conflict, versions, uploads), setup)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
     }
 }

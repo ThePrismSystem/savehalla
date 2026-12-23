@@ -25,6 +25,10 @@ data class Settings(
     /** Emulator package to the profile its saves are read from, for emulators with profiles. */
     val profiles: Map<String, String> = emptyMap(),
     val mode: SyncMode = SyncMode.BACKUP_ONLY,
+    /** Send RomM the games it lacks; on only while the last sign-in got permission for it. */
+    val uploadGames: Boolean = false,
+    /** What RomM allowed at the last sign-in. */
+    val scopes: Set<String> = emptySet(),
 ) {
     /** Whether a closed [pkg] gets its saves uploaded: backup started, signed in, and the emulator watched. */
     fun backsUp(pkg: String): Boolean = backupStarted && deviceId != null && !signedOut && pkg in watched
