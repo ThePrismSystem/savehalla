@@ -100,6 +100,7 @@ class PullRunnerTest {
     private inner class FakeRestorer : SaveRestorer {
         var result: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(9))
         var writes: String? = "restored save"
+        var writesTo = gci(gshe)
         val requests = mutableListOf<Pair<RestoreRequest, String>>()
 
         override fun restore(
@@ -107,7 +108,7 @@ class PullRunnerTest {
             unit: File,
         ): RestoreResult {
             requests += request to unit.readText()
-            writes?.let { File(root, gci(gshe)).writeText(it) }
+            writes?.let { File(root, writesTo).writeText(it) }
             return result
         }
     }
@@ -206,6 +207,19 @@ class PullRunnerTest {
         assertEquals("mine", record().contentHash)
         assertEquals("IO: disk full", record().lastError)
         assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+    }
+
+    @Test
+    fun failedRestoreOnASharedCardPutsTheWholeCardBack() {
+        val card = "GC/MemoryCardA.USA.59.raw"
+        File(root, card).also { it.parentFile.mkdirs() }.writeText("both games")
+        restorer.writesTo = card
+        restorer.writes = "half written"
+        restorer.result = RestoreResult.Refused("IO", "disk full")
+        val outcome = runBlocking { runner.pullSave(pass, gshe, remoteSave, listOf(card), false) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals("both games", File(root, card).readText())
+        assertEquals("both games", File(kept().single(), card).readText())
     }
 
     @Test
