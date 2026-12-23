@@ -1,0 +1,159 @@
+package io.github.theprismsystem.savehalla.core.romm
+
+import kotlinx.serialization.builtins.ListSerializer
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+
+/** The RomM 5.5 API calls SaveHalla makes. Every call throws [RommException] when it fails. */
+class RommClient(
+    baseUrl: HttpUrl,
+    token: () -> String?,
+    http: OkHttpClient,
+) {
+    private val api = RommHttp(baseUrl, token, http)
+
+    suspend fun heartbeat(): Heartbeat =
+        Heartbeat(api.get(api.url("api/heartbeat").build(), HeartbeatDto.serializer()).system.version)
+
+    suspend fun startDeviceSignIn(
+        identifier: String,
+        name: String,
+        clientVersion: String,
+        scopes: List<String>,
+    ): DeviceCode {
+        val request = DeviceInitDto(identifier, name, CLIENT, PLATFORM, clientVersion, scopes)
+        val body = json(RommHttp.JSON.encodeToString(DeviceInitDto.serializer(), request))
+        val code = api.post(api.url("api/auth/device/init").build(), body, DeviceCodeDto.serializer())
+        return DeviceCode(
+            code.deviceCode,
+            code.userCode,
+            code.verificationPath,
+            code.verificationPathComplete,
+            code.expiresIn,
+            code.interval,
+        )
+    }
+
+    suspend fun pollDeviceToken(deviceCode: String): TokenPoll {
+        val body =
+            json(
+                RommHttp.JSON.encodeToString(DeviceTokenRequestDto.serializer(), DeviceTokenRequestDto(deviceCode)),
+            )
+        val answer = api.postRaw(api.url("api/auth/device/token").build(), body)
+        if (answer.code == RommHttp.BAD_REQUEST) {
+            val detail = api.detailOf(answer.body)
+            return POLL_DETAILS[detail] ?: throw RommException.Http(answer.code, detail)
+        }
+        val granted = api.decode(api.check(answer), DeviceTokenDto.serializer())
+        return TokenPoll.Granted(granted.accessToken, granted.deviceId, granted.expiresAt)
+    }
+
+    suspend fun platforms(): List<RommPlatform> =
+        api
+            .get(api.url("api/platforms").build(), ListSerializer(PlatformDto.serializer()))
+            .map { RommPlatform(it.id, it.slug, it.name) }
+
+    suspend fun roms(
+        platformId: Int,
+        offset: Int,
+        limit: Int,
+    ): RomPage {
+        val url =
+            api
+                .url("api/roms")
+                .addQueryParameter("platform_ids", platformId.toString())
+                .addQueryParameter("with_files", "true")
+                .addQueryParameter("offset", offset.toString())
+                .addQueryParameter("limit", limit.toString())
+                .build()
+        val page = api.get(url, RomPageDto.serializer())
+        return RomPage(page.items.map { it.toCatalogRom() }, page.total ?: page.items.size)
+    }
+
+    suspend fun uploadSave(upload: SaveUpload): RommSave {
+        val url =
+            api
+                .url("api/saves")
+                .addQueryParameter("rom_id", upload.romId.toString())
+                .addQueryParameter("emulator", upload.emulator)
+                .addQueryParameter("emulator_version", upload.emulatorVersion)
+                .addQueryParameter("slot", upload.slot)
+                .addQueryParameter("device_id", upload.deviceId)
+                .addQueryParameter("content_hash", upload.contentHash)
+                .addQueryParameter("autocleanup", (upload.keep != null).toString())
+        upload.keep?.let { url.addQueryParameter("autocleanup_limit", it.toString()) }
+        val body = multipart("saveFile", upload.fileName, upload.body)
+        return api.post(url.build(), body, SaveDto.serializer()).toSave()
+    }
+
+    suspend fun uploadState(upload: StateUpload): RommState {
+        val url =
+            api
+                .url("api/states")
+                .addQueryParameter("rom_id", upload.romId.toString())
+                .addQueryParameter("emulator", upload.emulator)
+                .addQueryParameter("emulator_version", upload.emulatorVersion)
+                .addQueryParameter("device_id", upload.deviceId)
+                .build()
+        val state = api.post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer())
+        return RommState(state.id, state.fileName, state.updatedAt)
+    }
+
+    suspend fun saves(
+        romId: Int,
+        slot: String,
+    ): List<RommSave> {
+        val url =
+            api
+                .url("api/saves")
+                .addQueryParameter("rom_id", romId.toString())
+                .addQueryParameter("slot", slot)
+                .build()
+        return api.get(url, ListSerializer(SaveDto.serializer())).map { it.toSave() }
+    }
+
+    private fun json(text: String): RequestBody = text.toRequestBody(JSON_TYPE)
+
+    private fun multipart(
+        field: String,
+        fileName: String,
+        file: File,
+    ): MultipartBody =
+        MultipartBody
+            .Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(field, fileName, file.asRequestBody(BINARY_TYPE))
+            .build()
+
+    companion object {
+        /** What SaveHalla asks for at sign-in: reading the library and writing saves. */
+        val SCOPES =
+            listOf(
+                "me.read",
+                "roms.read",
+                "platforms.read",
+                "assets.read",
+                "assets.write",
+                "devices.read",
+                "devices.write",
+            )
+
+        private const val CLIENT = "SaveHalla"
+        private const val PLATFORM = "android"
+        private val BINARY_TYPE = "application/octet-stream".toMediaType()
+        private val JSON_TYPE = "application/json".toMediaType()
+        private val POLL_DETAILS =
+            mapOf(
+                "authorization_pending" to TokenPoll.Pending,
+                "slow_down" to TokenPoll.SlowDown,
+                "access_denied" to TokenPoll.Denied,
+                "expired_token" to TokenPoll.Expired,
+            )
+    }
+}

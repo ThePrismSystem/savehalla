@@ -8,12 +8,12 @@ coverage:
         target: 90%
 
 # The patch status waits for every upload, so it is never worked out from a
-# partial run. Each part uploads once.
+# partial run. android-test and romm-integration upload once each.
 codecov:
   notify:
-    after_n_builds: 1
+    after_n_builds: 2
 comment:
-  after_n_builds: 1
+  after_n_builds: 2
 
 # An upload that doesn't arrive keeps the last commit's numbers instead of
 # counting as no coverage. Each part uploads under its own flag.
@@ -24,3 +24,6 @@ flag_management:
     - name: android
       paths:
         - "android/**"
+    - name: integration
+      paths:
+        - "android/core/**"

@@ -1,0 +1,26 @@
+package io.github.theprismsystem.savehalla.core.romm
+
+import java.io.IOException
+
+/** What went wrong talking to RomM. Messages never hold the server's address or the token. */
+sealed class RommException(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause) {
+    /** RomM refused this device's token (401 or 403). */
+    class Unauthorized : RommException("RomM didn't accept this device's sign-in")
+
+    /** Another device saved to the slot since this device last synced (409). */
+    class Conflict(
+        val detail: String?,
+    ) : RommException("RomM has a newer save in this slot")
+
+    class Http(
+        val code: Int,
+        val detail: String?,
+    ) : RommException("RomM answered $code" + (detail?.let { ": $it" } ?: ""))
+
+    class Unreachable(
+        cause: IOException,
+    ) : RommException("RomM can't be reached (${cause::class.simpleName})", cause)
+}

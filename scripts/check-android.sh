@@ -15,7 +15,8 @@ Steps:
   test    Unit tests of both modules, then Kover failing under 80% of lines
   build   Debug and release (minified) APKs
   all     Every step above
-  device  The root helper's tests on an attached google_apis emulator (scripts/device-test.sh)
+  device       The root helper's tests on an attached google_apis emulator (scripts/device-test.sh)
+  integration  The RomM client against RomM 5.5.2 in Docker (scripts/romm-test-server.sh)
 USAGE
 }
 
@@ -40,11 +41,21 @@ step_device() {
   "$SCRIPTS_DIR/device-test.sh"
 }
 
+step_integration() {
+  local vars line
+  trap '"$SCRIPTS_DIR/romm-test-server.sh" down' EXIT
+  vars="$("$SCRIPTS_DIR/romm-test-server.sh" up)"
+  while IFS= read -r line; do
+    export "${line?}"
+  done <<<"$vars"
+  gradle -Psavehalla.integration :core:integrationTest :core:koverXmlReport
+}
+
 main() {
   set -euo pipefail
   local step="${1:-}"
   case "$step" in
-    lint | test | build | device)
+    lint | test | build | device | integration)
       "step_$step"
       ;;
     all)
