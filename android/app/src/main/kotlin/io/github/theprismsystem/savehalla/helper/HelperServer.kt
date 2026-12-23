@@ -53,7 +53,7 @@ class HelperServer(
             while (true) {
                 Thread.sleep(TICK_MS)
                 val closed = synchronized(detector) { detector.onTick(System.currentTimeMillis()) }
-                closed.forEach(::wakeIfAlone)
+                closed.forEach(::wakeUnlessWatched)
             }
         }
         while (true) accept()
@@ -81,11 +81,12 @@ class HelperServer(
     private fun onEvent(event: HelperEvent) {
         val closed = synchronized(detector) { detector.onEvent(event) }
         clients.filter { event.pkg in it.watched }.forEach { it.send(EventPush(event = event), NONE) }
-        closed.forEach(::wakeIfAlone)
+        closed.forEach(::wakeUnlessWatched)
     }
 
-    private fun wakeIfAlone(pkg: String) {
-        if (clients.isEmpty()) AppWaker.wake(pkg)
+    /** Wakes the app for a closed emulator unless a connected client watches it and got the event. */
+    private fun wakeUnlessWatched(pkg: String) {
+        if (clients.none { pkg in it.watched }) AppWaker.wake(pkg)
     }
 
     /** Packages stay watched after their client leaves, so a close can still wake the app. */
