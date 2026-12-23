@@ -26,4 +26,12 @@ class ApprovalLinkTest {
             ),
         )
     }
+
+    @Test
+    fun aLinkThatIsNotAWebAddressStaysAsItIs() {
+        assertEquals(
+            "ftp://other.example/pair",
+            ApprovalLink.of("https://romm.example/".toHttpUrl(), code("ftp://other.example/pair")),
+        )
+    }
 }
