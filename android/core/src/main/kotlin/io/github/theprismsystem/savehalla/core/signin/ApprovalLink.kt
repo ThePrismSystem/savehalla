@@ -8,5 +8,8 @@ object ApprovalLink {
     fun of(
         server: HttpUrl,
         code: DeviceCode,
-    ): String = server.resolve(code.verificationPathComplete)?.toString() ?: code.verificationPathComplete
+    ): String {
+        val link = server.resolve(code.verificationPathComplete)
+        return if (link == null) code.verificationPathComplete else link.toString()
+    }
 }
