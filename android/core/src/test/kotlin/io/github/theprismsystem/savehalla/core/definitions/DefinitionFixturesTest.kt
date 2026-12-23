@@ -224,6 +224,15 @@ class DefinitionFixturesTest {
         val armsx3 = definition("armsx3")
         assertEquals(listOf("com.armsx3", "com.armsx3.play"), armsx3.packages)
         assertEquals(listOf("{android_data}/files/config"), armsx3.saveRoot)
+        assertEquals(
+            SaveRootSource(
+                "{app_data}/shared_prefs/ARMSX2.xml",
+                SourceFormat.PREFS_XML,
+                "systemDir",
+                subfolder = "config",
+            ),
+            armsx3.saveRootFrom,
+        )
         assertEquals("armsx3", armsx3.layout)
     }
 
@@ -251,7 +260,7 @@ class DefinitionFixturesTest {
     @Test
     fun peanutsFindsSavesInItsFilesFolder() {
         val peanuts = definition("peanuts")
-        assertEquals(listOf("{app_data}/files", "{android_data}/files"), peanuts.saveRoot)
+        assertEquals(listOf("{android_data}/files", "{app_data}/files"), peanuts.saveRoot)
         assertEquals(listOf("switch"), peanuts.platforms)
     }
 

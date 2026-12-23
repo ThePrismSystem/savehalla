@@ -15,6 +15,12 @@
       "pkg"
     ]
   },
+  "saveRootFrom": {
+    "file": "{app_data}/shared_prefs/ARMSX2.xml",
+    "format": "prefs-xml",
+    "key": "systemDir",
+    "subfolder": "config"
+  },
   "saveRoot": [
     "{android_data}/files/config"
   ],
@@ -26,6 +32,7 @@
     "dev_hdd0/game"
   ],
   "sources": [
-    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout armsx3, rooted at files/config/ or the folder the player picked, user 00000001"
+    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout armsx3, rooted at files/config/ or the folder the player picked, user 00000001",
+    "ARMSX3 on a device: shared_prefs/ARMSX2.xml systemDir names the folder the player picked, and its config/ holds dev_hdd0 and config.yml"
   ]
 }

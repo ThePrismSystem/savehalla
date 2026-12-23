@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** Sigil's layouts for the emulators added after the first seven, on synthetic games and saves. */
 @RunWith(AndroidJUnit4::class)
@@ -124,6 +125,22 @@ class SigilLayoutsDeviceTest {
             }.writeBytes(ByteArray(HEADER))
         val game = GameIdentity("xbox360", "4D5307DC", "4D5307DC", "4D5307DC", 0)
         assertIs<CollectResult.Collected>(collectAs("xendroid", game, root))
+    }
+
+    @Test
+    fun peanutsLeavesItsWorkCopyOut() {
+        val root = File(work, "peanuts")
+        save(File(root, "saves/0100000000010000/save.bin"))
+        save(File(root, "saves/0100000000010000/option.bin"))
+        File(root, "saves/0100000000010000.work/save.bin").apply { parentFile?.mkdirs() }.writeText("half written")
+        val game = GameIdentity("switch", "0100000000010000", "0100000000010000", "0100000000010000", 0)
+        assertIs<CollectResult.Collected>(collectAs("peanuts", game, root))
+        val names =
+            java.util.zip
+                .ZipFile(File(work, "unit-peanuts"))
+                .use { zip -> zip.entries().toList().map { it.name } }
+        assertEquals(2, names.size, names.toString())
+        assertTrue(names.none { ".work" in it }, names.toString())
     }
 
     @Test
