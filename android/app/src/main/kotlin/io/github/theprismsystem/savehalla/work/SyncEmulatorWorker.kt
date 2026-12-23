@@ -23,6 +23,8 @@ import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.files.FileAccessFor
@@ -83,7 +85,7 @@ class SyncEmulatorWorker(
         client: RommClient,
         session: HelperSession,
     ): Pair<SyncResult, SyncRecords> {
-        val access = HelperRootAccess(session)
+        val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
         val collector = SigilSaveCollector { root -> FileAccessFor.pick(root, session) }
         val environment =
             BackupEnvironment(

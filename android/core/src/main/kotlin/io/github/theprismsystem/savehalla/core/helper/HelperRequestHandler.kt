@@ -1,15 +1,9 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.nio.file.FileVisitOption
-import java.nio.file.FileVisitResult
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
-import java.util.EnumSet
 
 /** Answers the app's requests. It only reads, and only inside the folders [policy] allows. */
 class HelperRequestHandler(
@@ -53,38 +47,7 @@ class HelperRequestHandler(
     private fun walk(request: Walk): HelperResponse {
         val root = policy().check(request.root)
         if (!root.isDirectory) return notFound(request.id, request.root)
-        val start = root.toPath()
-        val entries = mutableListOf<FileEntry>()
-        val visitor =
-            object : SimpleFileVisitor<Path>() {
-                override fun preVisitDirectory(
-                    dir: Path,
-                    attrs: BasicFileAttributes,
-                ): FileVisitResult = add(dir, attrs)
-
-                override fun visitFile(
-                    file: Path,
-                    attrs: BasicFileAttributes,
-                ): FileVisitResult = add(file, attrs)
-
-                override fun visitFileFailed(
-                    file: Path,
-                    exc: IOException,
-                ): FileVisitResult = FileVisitResult.CONTINUE
-
-                private fun add(
-                    path: Path,
-                    attrs: BasicFileAttributes,
-                ): FileVisitResult {
-                    if (path == start) return FileVisitResult.CONTINUE
-                    val relative = start.relativize(path).joinToString("/")
-                    entries += FileEntry(relative, attrs.isDirectory, attrs.size(), attrs.lastModifiedTime().toMillis())
-                    return if (entries.size >= MAX_WALK_ENTRIES) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
-                }
-            }
-        val depth = request.maxDepth.coerceIn(0, MAX_DEPTH)
-        Files.walkFileTree(start, EnumSet.noneOf(FileVisitOption::class.java), depth, visitor)
-        return Entries(request.id, entries)
+        return Entries(request.id, FolderWalk.walk(root, request.maxDepth))
     }
 
     private fun list(request: ListDir): HelperResponse {
@@ -132,10 +95,9 @@ class HelperRequestHandler(
 
     companion object {
         const val MAX_TEXT = 1_048_576
-        const val MAX_WALK_ENTRIES = 20_000
+        const val MAX_WALK_ENTRIES = FolderWalk.MAX_ENTRIES
 
         /** As deep as sigil lists a save root. */
-        const val MAX_DEPTH = 12
         private val NONE = ByteArray(0)
     }
 }
