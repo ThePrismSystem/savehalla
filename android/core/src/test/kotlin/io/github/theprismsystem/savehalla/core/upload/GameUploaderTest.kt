@@ -1,5 +1,4 @@
 package io.github.theprismsystem.savehalla.core.upload
-
 import io.github.theprismsystem.savehalla.core.library.FileHashes
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -8,7 +7,11 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -25,7 +28,9 @@ class GameUploaderTest {
     private var catalog = RommCatalog(listOf(rom(1, "Known.gba", "gba", setOf(KNOWN_MD5))))
     private var answers = MatchAnswers()
     private val progress = mutableListOf<String?>()
-    private val uploader = GameUploader(uploads, records, { catalog }, { answers }) { progress += it }
+    private val uploader = GameUploader(uploads, records, { catalog }, { answers }, ::hashLate) { progress += it }
+
+    private fun hashLate(game: LocalGame) = game.copy(hashes = FileHashes("crc", "md5-${File(game.path).name}", "sha1"))
 
     @AfterTest
     fun cleanUp() {
@@ -55,6 +60,9 @@ class GameUploaderTest {
         var scanAllowed = true
         var scanFails: Exception? = null
         var fail: Exception? = null
+        var failFor: Pair<String, Exception>? = null
+        val entered = CompletableDeferred<Unit>()
+        var gate: CompletableDeferred<Unit>? = null
 
         override suspend fun platforms() =
             listOf(RommPlatform(3, "gba", "Game Boy Advance"), RommPlatform(5, "psx", "PlayStation"))
@@ -64,6 +72,9 @@ class GameUploaderTest {
             progress: (Long) -> Unit,
         ) {
             fail?.let { throw it }
+            failFor?.let { (name, e) -> if (upload.fileName == name) throw e }
+            entered.complete(Unit)
+            gate?.await()
             sent += "${upload.platformId} ${upload.fileName} ${upload.romId}"
             progress(upload.file.length())
         }
@@ -238,6 +249,7 @@ class GameUploaderTest {
 
     private companion object {
         const val KNOWN_MD5 = "known-md5"
+        const val TIMEOUT_MS = 10_000L
     }
 
     @Test
@@ -260,4 +272,48 @@ class GameUploaderTest {
 
     @Test
     fun sheetThatCantBeReadIsNotUploaded() = assertEquals(null, DiscFiles.of(File(dir, "Missing.cue")))
+
+    @Test
+    fun aSecondRunWhileOneIsUnderWayLeavesItToThatOne() {
+        val quest = game("Quest.gba", "gba")
+        val gate = CompletableDeferred<Unit>()
+        uploads.gate = gate
+        val other = GameUploader(uploads, records, { catalog }, { answers }, ::hashLate) {}
+        runBlocking {
+            val first = async(Dispatchers.IO) { uploader.run(listOf(quest)) }
+            uploads.entered.await()
+            uploads.gate = null
+            val second = withTimeout(TIMEOUT_MS) { other.run(listOf(quest)) }
+            gate.complete(Unit)
+            assertEquals(listOf(quest.path), first.await().uploaded)
+            assertEquals(emptyList(), second.uploaded)
+        }
+        assertEquals(listOf("3 Quest.gba null"), uploads.sent)
+    }
+
+    @Test
+    fun aGameThatsGoneSinceTheScanIsNotUploaded() {
+        val gone = game("Gone.gba", "gba")
+        File(gone.path).delete()
+        run(gone)
+        assertEquals(emptyList(), uploads.sent)
+        assertEquals(emptyMap(), records.read().games)
+    }
+
+    @Test
+    fun aFileThatCantBeReadDoesntStopTheOthers() {
+        val locked = game("Locked.gba", "gba")
+        val quest = game("Quest.gba", "gba")
+        uploads.failFor = "Locked.gba" to IOException("Permission denied")
+        assertEquals(listOf(quest.path), run(locked, quest).uploaded)
+        assertEquals(listOf("3 Quest.gba null"), uploads.sent)
+    }
+
+    @Test
+    fun aGameTooLargeToHashDuringTheScanIsHashedBeforeItsUploaded() {
+        val big = game("Big.gba", "gba").copy(hashes = null)
+        catalog = RommCatalog(listOf(rom(9, "Renamed.gba", "gba", setOf("md5-Big.gba"))))
+        run(big)
+        assertEquals(emptyList(), uploads.sent)
+    }
 }

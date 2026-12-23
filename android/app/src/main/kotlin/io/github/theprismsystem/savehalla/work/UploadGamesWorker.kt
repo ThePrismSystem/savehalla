@@ -11,10 +11,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.upload.GameUploader
+import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import java.util.concurrent.TimeUnit
 
 /**
@@ -50,7 +52,13 @@ class UploadGamesWorker(
                 }
             }
         val uploader =
-            GameUploader(client.games, graph.uploads, catalog, graph.answers::read) {
+            GameUploader(
+                client.games,
+                graph.uploads,
+                catalog,
+                graph.answers::read,
+                LibraryScanner(graph.definitions, SigilGameIdentifier())::ensureHashes,
+            ) {
                 graph.uploadingGame.value =
                     it
             }

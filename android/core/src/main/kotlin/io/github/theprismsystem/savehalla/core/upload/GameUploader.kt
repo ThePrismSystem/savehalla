@@ -9,7 +9,9 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.sync.Mutex
 import java.io.File
+import java.io.IOException
 
 /** The games a run sent, and whether a run soon after should read RomM's games again. */
 data class UploadSummary(
@@ -27,9 +29,20 @@ class GameUploader(
     private val records: JsonFileStore<UploadRecords>,
     private val catalog: suspend () -> RommCatalog,
     private val answers: () -> MatchAnswers,
+    private val ensureHashes: (LocalGame) -> LocalGame,
     private val uploading: (String?) -> Unit,
 ) {
+    /** Sends what RomM lacks; a run that starts while another is under way leaves it to that one. */
     suspend fun run(games: List<LocalGame>): UploadSummary {
+        if (!oneRun.tryLock()) return UploadSummary(emptyList(), followUp = false)
+        try {
+            return sendAll(games)
+        } finally {
+            oneRun.unlock()
+        }
+    }
+
+    private suspend fun sendAll(games: List<LocalGame>): UploadSummary {
         val platforms = uploads.platforms()
         val current = catalog()
         sendTracks(current, platforms)
@@ -82,7 +95,7 @@ class GameUploader(
     ): List<LocalGame> {
         val given = answers()
         val sent = records.read().games
-        val matcher = Matcher { it }
+        val matcher = Matcher(ensureHashes)
         return games.filter { game ->
             !game.isFolder &&
                 game.installedBy == null &&
@@ -100,6 +113,7 @@ class GameUploader(
         files: List<File>,
     ): Boolean {
         val first = files.first()
+        if (!first.isFile) return false
         val taken = upload(game.path, GameUpload(platformId, first))
         if (taken) {
             val record = UploadRecord(game.size, game.mtimeMs, platformId, first.name, files.drop(1).map { it.name })
@@ -152,8 +166,16 @@ class GameUploader(
         } catch (_: RommException) {
             // Tried again on the next run.
             false
+        } catch (_: IOException) {
+            // A file that can't be read now is tried again on the next run.
+            false
         } finally {
             uploading(null)
         }
+    }
+
+    private companion object {
+        /** Runs started together, such as the twice-daily one and one asked for, would send the same games. */
+        val oneRun = Mutex()
     }
 }
