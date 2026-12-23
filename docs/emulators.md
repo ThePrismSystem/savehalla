@@ -57,6 +57,26 @@ Sources:
 - src/common/common_paths.h: STATES_DIR is states
 - argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc
 
+## WatermelonDS
+
+- Packages: `me.magnum.melondualds`
+- Systems: Nintendo DS, from `.nds` files
+- Settings: `{app_data}/shared_prefs/me.magnum.melondualds_preferences.xml`
+- Save folder: beside the game by default. With `use_rom_dir` turned off, the folder picked in `sram_dir`.
+- Save layout in sigil: `melonds`, or `libretro` when `save_file_use_srm_extension` names saves `.srm`
+- Save states: `<game file name>.ml<slot>`, backed up only when they're kept with the saves: `save_state_location` is `save_dir`, the default, or `rom_dir` while saves are beside the game too
+
+A save folder picked from a provider other than the device's own storage can't be read, so those
+games wait.
+
+Sources:
+
+- WatermelonDS (a melonDS Android fork) impl/SharedPreferencesSettingsRepository.kt: use_rom_dir (default true) puts saves beside the game; otherwise sram_dir, a string set holding a tree URI, is the save folder
+- impl/emulator/SramProvider.kt: the save is the game's file name with its extension replaced by sav, or srm when save_file_use_srm_extension is on
+- impl/SharedPreferencesSettingsRepository.kt getSaveStateDirectory: save_state_location save_dir (the default) keeps states with the saves, rom_dir beside the game, internal_dir in the app's files
+- impl/FileSystemSaveStatesRepository.kt: states are \<game file name without extension>.ml\<slot>
+- argosy-sigil 2.0.0 docs/platforms/nds.md: layout melonds is {stem}.sav; the default (libretro) row is {stem}.srm
+
 ## DuckStation
 
 - Packages: `com.github.stenzek.duckstation`
@@ -188,6 +208,26 @@ Sources:
 - src/android/app/src/main/java/info/cemu/cemu/CemuApplication.kt: settings and mlc01 sit in that user folder
 - src/config/CemuConfig.cpp: game folders are GamePaths/Entry in settings.xml
 - argosy-sigil 2.0.0 docs/platforms/wiiu.md: layout cemu, saves at mlc01/usr/save/\<high>/\<low>/user/\<profile>/
+
+## hakuX
+
+- Packages: `com.rfandango.haku_x`
+- Systems: Xbox, from `.iso` and `.xiso` files
+- Save folder: `{app_data}/files/native/hdd/Partition1`, the E: drive, kept as plain folders
+- Save layout: `hakux`, SaveHalla's own
+- Save states: not backed up
+
+Sigil reads Xbox saves only from a drive image, so SaveHalla builds sigil's Xbox save itself: a zip
+of the game's `UDATA/<title id>/` and `TDATA/<title id>/` folders, each file with its time. A
+restore replaces both folders and sets each file's time, since an Xbox game lists its saves by
+them. A title update installed in `TDATA/<title id>/$u` goes with the saves.
+
+Sources:
+
+- hakuX android/app/src/main/java/com/rfandango/haku_x/data/hdd/HddStore.kt and XboxHdd.kt: the core keeps the Xbox drive as folders in files/native/hdd, one Partition\<n> folder per partition; E: is Partition1, with saves in UDATA/\<title id>/ and a title's data in TDATA/\<title id>/, names matched without case
+- data/GameScanner.kt: games are .iso, .xiso, .cso and .cci files; SaveHalla reads the .iso and .xiso ones
+- argosy-sigil 2.0.0 docs/platforms/xbox.md: the save is a zip of UDATA/\<save id>/ and TDATA/\<save id>/ with each file's time; sigil reads them only from a disk image
+- RomM 5.5.2 backend/handler/filesystem/assets_handler.py hash_zip_contents and zip_identity_hash: how RomM hashes the zip
 
 ## XenDroid
 

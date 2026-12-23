@@ -9,8 +9,8 @@ open. The helper does only that, and only for the app.
 1. You close a game. The helper sees the emulator go: its last process died, or it
    has been in the background for 30 seconds.
 2. The helper tells the app, waking it if it isn't running.
-3. The app finds the emulator's save folder, then reads the saves and save states
-   through the helper. For memory card saves it uses
+3. The app finds the emulator's save folder, and any folders its settings move saves
+   to, then reads the saves and save states through the helper. For memory card saves it uses
    [argosy-sigil](#argosy-sigil), which knows each emulator's layout. When one card
    holds several games, sigil takes just that game's save off it.
 4. It works out which game each save belongs to (see below) and uploads what changed
@@ -104,7 +104,8 @@ named after the app's package.
 - It writes a file whole: the new bytes go to a file beside it, which replaces the old
   one once it's complete, so an interrupted write leaves the old file, and the file
   beside it is deleted when SaveHalla disconnects. The new file gets the owner of the
-  file it replaces, or of its folder.
+  file it replaces, or of its folder. An Xbox save's files also get back the times they
+  had when they were backed up.
 - The emulator owns the folders it writes to, so the helper never follows a symlink
   there: it makes the new file itself, sets its owner through the open file, and
   refuses a path that passes through a symlink below the emulator's folder.
@@ -225,4 +226,6 @@ It uploads game files only with "Upload games RomM doesn't have" on.
 
 [argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies
 game files and finds and copies emulator saves. SaveHalla ships version 2.0.0
-unmodified, and `scripts/verify-sigil.sh` checks its SHA-256.
+unmodified, and `scripts/verify-sigil.sh` checks its SHA-256. Sigil reads Xbox saves
+only from a drive image, so for hakuX, which keeps its drive as plain folders, SaveHalla
+builds the same zip sigil would.

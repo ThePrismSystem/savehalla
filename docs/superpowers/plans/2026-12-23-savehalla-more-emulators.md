@@ -32,6 +32,7 @@
 **Files:** Create `core/.../sync/Redirects.kt`, `core/.../sync/RedirectedRootAccess.kt`; tests `RedirectsTest`, `RedirectedRootAccessTest`.
 
 **Interfaces:**
+
 - Produces `data class Redirects(val folders: Map<String, String>)` (relative prefix below the root to a real folder); `fun real(root: String, relative: String): String` (longest matching prefix wins, else `"$root/$relative"`); `fun under(relative: String): List<String>` (deeper prefixes below a walked folder).
 - Produces `class RedirectedRootAccess(inner: SaveRootAccess, root: String, redirects: Redirects) : SaveRootAccess`; `walk("$root/saves", d)` merges the redirected folders in, and leaves out what a deeper redirect replaces.
 
@@ -43,6 +44,7 @@
 **Files:** Create `core/.../definitions/SaveFolders.kt` (+ test); modify `EmulatorDefinition.kt` (`saveFolders: SaveFolders? = null`), `EmulatorSync.kt`, `EmulatorRun`/`CollectRequest` (`redirects: Map<String, String> = emptyMap()`), app `SigilSaveCollector`/`SigilSaveRestorer` (wrap access in `RedirectedFileAccess`), `LaunchGuard`/`VersionsViewModel` callers if they build access.
 
 **Interfaces:**
+
 - `@Serializable data class SaveFolders(val global: SaveRootSource? = null, val perGame: PerGameFolders? = null)`, `PerGameFolders(file: String, keyPrefix: String)` (prefs XML strings named `<prefix><title id>`).
 - `fun SaveFolders.redirects(global: String?, perGame: Map<String, String>): Redirects`: `saves` → global when set; `saves/<id>` → picked and `saves/<id>_device` → `<picked>_device` when the picked folder isn't the global one.
 
