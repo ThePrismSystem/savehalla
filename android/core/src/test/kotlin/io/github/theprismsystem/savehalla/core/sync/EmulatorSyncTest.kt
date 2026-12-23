@@ -180,12 +180,21 @@ class EmulatorSyncTest {
         object : SaveUploader {
             override suspend fun uploadSave(upload: SaveUpload): RommSave {
                 saves += upload
-                return RommSave(1, upload.fileName, upload.slot, "now", upload.contentHash)
+                return RommSave(
+                    1,
+                    upload.fileName,
+                    upload.slot,
+                    "now",
+                    upload.contentHash,
+                    upload.romId,
+                    upload.emulator,
+                    null,
+                )
             }
 
             override suspend fun uploadState(upload: StateUpload): RommState {
                 states += upload
-                return RommState(1, upload.fileName, "now")
+                return RommState(1, upload.fileName, "now", upload.romId, null, upload.emulator, null)
             }
         }
 

@@ -89,7 +89,16 @@ class BackupRunnerTest {
             saves += upload
             bodies += upload.body.readText()
             events += "save ${upload.romId}"
-            return RommSave(saves.size, upload.fileName, upload.slot, "2026-12-22T00:00:00Z", upload.contentHash)
+            return RommSave(
+                saves.size,
+                upload.fileName,
+                upload.slot,
+                "2026-12-22T00:00:00Z",
+                upload.contentHash,
+                upload.romId,
+                upload.emulator,
+                upload.deviceId,
+            )
         }
 
         override suspend fun uploadState(upload: StateUpload): RommState {
@@ -97,7 +106,15 @@ class BackupRunnerTest {
             states += upload
             bodies += upload.body.readText()
             events += "state ${upload.fileName}"
-            return RommState(states.size, upload.fileName, "2026-12-22T00:00:00Z")
+            return RommState(
+                states.size,
+                upload.fileName,
+                "2026-12-22T00:00:00Z",
+                upload.romId,
+                "romm-${upload.fileName}",
+                upload.emulator,
+                upload.deviceId,
+            )
         }
     }
 

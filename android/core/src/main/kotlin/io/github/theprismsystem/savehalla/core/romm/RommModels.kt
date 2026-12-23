@@ -70,6 +70,8 @@ data class SaveUpload(
     val keep: Int?,
     val fileName: String,
     val body: File,
+    /** Replace the slot's save even when another device saved to it since this one last synced. */
+    val overwrite: Boolean = false,
 )
 
 data class StateUpload(
@@ -87,10 +89,20 @@ data class RommSave(
     val slot: String?,
     val updatedAt: String,
     val contentHash: String?,
+    val romId: Int,
+    /** The sigil layout ID the save was uploaded with. */
+    val emulator: String?,
+    val originDeviceId: String?,
 )
 
+/** RomM keeps one state per file name and game, and replaces it when that name is uploaded again. */
 data class RommState(
     val id: Int,
     val fileName: String,
     val updatedAt: String,
+    val romId: Int,
+    /** RomM's own hash of the file, not one SaveHalla computes. */
+    val contentHash: String?,
+    val emulator: String?,
+    val originDeviceId: String?,
 )
