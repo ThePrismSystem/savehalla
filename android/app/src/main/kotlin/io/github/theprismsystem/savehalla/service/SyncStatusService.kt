@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -41,8 +40,6 @@ class SyncStatusService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val graph by lazy { SyncGraph.get(this) }
 
-    @Volatile
-    private var helperRunning = false
     private var shown: Summary? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -78,7 +75,7 @@ class SyncStatusService : Service() {
         while (currentCoroutineContext().isActive) {
             val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
             if (launched is LaunchResult.Running) follow(launched.session)
-            helperRunning = false
+            graph.helperRunning.value = false
             delay(RECONNECT_MS)
         }
     }
@@ -86,7 +83,7 @@ class SyncStatusService : Service() {
     /** Feeds the helper's events to a close detector until the helper hangs up. */
     private suspend fun follow(session: HelperSession) =
         coroutineScope {
-            helperRunning = true
+            graph.helperRunning.value = true
             val detector = CloseDetector()
             var watched = emptySet<String>()
             val events =
@@ -138,33 +135,12 @@ class SyncStatusService : Service() {
         }
     }
 
-    private fun statusInput(): StatusInput {
-        val settings = graph.settings.read()
-        val work = WorkManager.getInstance(this).getWorkInfosByTag(SyncEmulatorWorker.TAG).get()
-        val uploading =
-            work
-                .filter { it.state == WorkInfo.State.RUNNING }
-                .flatMap { info ->
-                    info.tags.filter { it.startsWith(PACKAGE_TAG) }.map { graph.nameOf(it.removePrefix(PACKAGE_TAG)) }
-                }.distinct()
-        return StatusInput(
-            helperRunning = helperRunning,
-            signedOut = settings.signedOut,
-            uploading = uploading,
-            waiting = work.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
-            needsAnswer = graph.pending.read().count,
-            anythingUploaded =
-                graph.records
-                    .read()
-                    .games.values
-                    .any { it.uploadedAtMs != null },
-        )
-    }
+    private fun statusInput(): StatusInput =
+        graph.statusInput(WorkManager.getInstance(this).getWorkInfosByTag(SyncEmulatorWorker.TAG).get())
 
     companion object {
         private const val TICK_MS = 5_000L
         private const val RECONNECT_MS = 10_000L
-        private val PACKAGE_TAG = SyncEmulatorWorker.tag("")
 
         /** Starts the service when the ongoing notification is on and backing up has started. */
         fun startIfWanted(context: Context) {

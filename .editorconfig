@@ -21,3 +21,5 @@ indent_style = space
 indent_size = 4
 # Matches detekt's MaxLineLength, so ktlint wraps what detekt would reject.
 max_line_length = 120
+# Compose functions are named like types, as in detekt's FunctionNaming.
+ktlint_function_naming_ignore_when_annotated_with = Composable

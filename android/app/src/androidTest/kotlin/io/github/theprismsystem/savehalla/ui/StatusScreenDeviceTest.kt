@@ -1,0 +1,124 @@
+package io.github.theprismsystem.savehalla.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.status.RowKind
+import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.ui.shell.LEGEND_TAG
+import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
+import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
+import io.github.theprismsystem.savehalla.ui.status.StatusActions
+import io.github.theprismsystem.savehalla.ui.status.StatusScreen
+import io.github.theprismsystem.savehalla.ui.status.StatusUiState
+import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@RunWith(AndroidJUnit4::class)
+class StatusScreenDeviceTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val now = 1_766_400_000_000L
+
+    private fun row(
+        title: String,
+        kind: RowKind,
+    ) = StatusRow("/g/$title.iso", title, "Dolphin", kind, now - 60_000, null, if (kind == RowKind.WHICH_GAME) 2 else 0)
+
+    private val needs = listOf(row("Pokemon XG", RowKind.WHICH_GAME))
+    private val recent = listOf(row("Luigi's Mansion", RowKind.UPLOADED), row("Crazy Taxi", RowKind.UPLOADED))
+
+    private fun show(
+        summary: Summary = Summary.AllInRomm,
+        fontScale: Float = 1f,
+    ) {
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                SaveHallaTheme {
+                    StatusScreen(
+                        StatusUiState(summary, needs, recent, emptyMap(), false, now, now),
+                        StatusActions(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    /** A game row, not the focus panel's title for the same game. */
+    private fun gameRow(title: String) = rule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+
+    @Test
+    fun showsSummarySentence() {
+        show()
+        rule.onNodeWithTag(SUMMARY_TAG).assertTextEquals(text(R.string.status_all_in_romm))
+    }
+
+    @Test
+    fun needsAnswerRowUsesAmber() {
+        show()
+        gameRow("Pokemon XG").assert(SemanticsMatcher.expectValue(NeedsAnswer, true))
+        gameRow("Crazy Taxi").assert(SemanticsMatcher.expectValue(NeedsAnswer, false))
+    }
+
+    @Test
+    fun dpadMovesFocusDownTheList() {
+        show()
+        gameRow("Pokemon XG").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        gameRow("Luigi's Mansion").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        gameRow("Crazy Taxi").assertIsFocused()
+    }
+
+    @Test
+    fun legendShowsThreeButtons() {
+        show()
+        listOf(R.string.legend_open, R.string.legend_answer_next, R.string.legend_upload_now).forEach {
+            rule
+                .onNode(
+                    hasText(text(it), substring = true) and hasAnyAncestor(hasTestTag(LEGEND_TAG)),
+                ).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun fontScale2xKeepsSummaryVisible() {
+        // The longest summary, so it has to wrap at twice the font size.
+        show(Summary.HelperStopped, fontScale = 2f)
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule
+            .onNodeWithTag(SUMMARY_TAG)
+            .assertIsDisplayed()
+            .assertTextEquals(text(R.string.status_helper_stopped))
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 1)
+        assertFalse(layout.didOverflowHeight)
+    }
+}

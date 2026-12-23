@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import androidx.work.WorkInfo
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.account.AccountRepository
@@ -15,6 +16,8 @@ import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
+import io.github.theprismsystem.savehalla.core.status.StatusInput
+import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
@@ -24,6 +27,7 @@ import io.github.theprismsystem.savehalla.start.HelperLauncher
 import io.github.theprismsystem.savehalla.start.SuStarter
 import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -44,6 +48,13 @@ class SyncGraph private constructor(
     val times = store("refresh-times.json", RefreshTimes.serializer()) { RefreshTimes() }
     val catalog = store("catalog.json", CatalogCache.serializer()) { CatalogCache() }
     val pending = store("pending-answers.json", PendingAnswers.serializer()) { PendingAnswers() }
+    val waiting = store("waiting-uploads.json", WaitingUploads.serializer()) { WaitingUploads() }
+
+    /** The game each emulator's run is uploading now, by package. */
+    val uploading = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** False once starting or reaching the helper failed, until it runs again. */
+    val helperRunning = MutableStateFlow(true)
     val stores = SyncStores(settings, records, library, answers, times)
     val account = AccountRepository(settings, TokenVault(context))
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll()
@@ -71,6 +82,31 @@ class SyncGraph private constructor(
 
     /** The emulator's name in its definition, for the status line. */
     fun nameOf(pkg: String): String = definitions.firstOrNull { pkg in it.packages }?.name ?: pkg
+
+    /** What the summary sentence needs; [uploading] names the games in flight, else the running emulators. */
+    fun statusInput(
+        sync: List<WorkInfo>,
+        uploading: List<String> = emptyList(),
+    ): StatusInput {
+        val running =
+            sync
+                .filter { it.state == WorkInfo.State.RUNNING }
+                .flatMap { SyncEmulatorWorker.packagesOf(it) }
+                .map(::nameOf)
+                .distinct()
+        return StatusInput(
+            helperRunning = helperRunning.value,
+            signedOut = settings.read().signedOut,
+            uploading = uploading.ifEmpty { running },
+            waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
+            needsAnswer = pending.read().count,
+            anythingUploaded =
+                records
+                    .read()
+                    .games.values
+                    .any { it.uploadedAtMs != null },
+        )
+    }
 
     private fun <T> store(
         name: String,

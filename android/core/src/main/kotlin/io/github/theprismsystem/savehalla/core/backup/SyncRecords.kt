@@ -19,14 +19,19 @@ data class GameRecord(
     val uploadedAtMs: Long? = null,
     val stateHashes: Map<Int, String> = emptyMap(),
     val lastError: String? = null,
+    /** The emulator package that last backed the game up. */
+    val pkg: String? = null,
+    /** The version of the emulator that made the save last uploaded. */
+    val emulatorVersion: String? = null,
 )
 
-/** Changes the game's record; a game now matched to another ROM starts a fresh one. */
+/** Changes the game's record as [pkg] backs it up; a game now matched to another ROM starts a fresh one. */
 internal fun SyncRecords.withGame(
     path: String,
     romId: Int,
+    pkg: String,
     change: (GameRecord) -> GameRecord,
 ): SyncRecords {
     val current = games[path]?.takeIf { it.romId == romId } ?: GameRecord(romId)
-    return copy(games = games + (path to change(current)))
+    return copy(games = games + (path to change(current).copy(pkg = pkg)))
 }

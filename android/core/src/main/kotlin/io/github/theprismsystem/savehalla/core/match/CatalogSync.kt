@@ -21,6 +21,8 @@ interface CatalogSource {
 @Serializable
 data class CatalogCache(
     val roms: List<CatalogRom> = emptyList(),
+    /** RomM's name for each platform slug read. */
+    val platforms: Map<String, String> = emptyMap(),
 )
 
 /** Reads RomM's games for the given platforms and keeps the last copy for when RomM can't be reached. */
@@ -32,11 +34,12 @@ class CatalogSync(
     suspend fun refresh(platforms: Set<String>): RommCatalog {
         val wanted = client.platforms().filter { platform -> platforms.any { PlatformSlugs.same(it, platform.slug) } }
         val roms = wanted.flatMap { allRoms(it.id) }
-        store.write(CatalogCache(roms))
-        return RommCatalog(roms)
+        val names = wanted.associate { it.slug to it.name }
+        store.write(CatalogCache(roms, names))
+        return RommCatalog(roms, names)
     }
 
-    fun cached(): RommCatalog = RommCatalog(store.read().roms)
+    fun cached(): RommCatalog = store.read().let { RommCatalog(it.roms, it.platforms) }
 
     private suspend fun allRoms(platformId: Int): List<CatalogRom> {
         val roms = mutableListOf<CatalogRom>()

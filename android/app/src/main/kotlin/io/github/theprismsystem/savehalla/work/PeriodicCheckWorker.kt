@@ -25,7 +25,7 @@ class PeriodicCheckWorker(
     }
 
     companion object {
-        private const val NAME = "periodic-check"
+        const val NAME = "periodic-check"
         private const val HOURS = 6L
 
         fun schedule(context: Context) {

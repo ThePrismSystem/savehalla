@@ -21,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -108,7 +109,12 @@ class BackupRunnerTest {
             romm,
             records,
             { settings },
-            BackupEnvironment(tempDir, { pkg -> "2512 of $pkg" }, { NOW }) { path, into ->
+            BackupEnvironment(
+                tempDir,
+                { pkg -> "2512 of $pkg" },
+                { NOW },
+                { events += "uploading $it" },
+            ) { path, into ->
                 if (copyFails) throw IOException("gone")
                 into.writeText("state at $path")
             },
@@ -171,6 +177,8 @@ class BackupRunnerTest {
         assertNull(request.state)
         val saved = assertNotNull(record(gshe))
         assertEquals(1, saved.romId)
+        assertEquals("org.dolphinemu.dolphinemu", saved.pkg)
+        assertEquals("2512 of org.dolphinemu.dolphinemu", saved.emulatorVersion)
         assertEquals("content1", saved.contentHash)
         assertEquals(NOW, saved.uploadedAtMs)
         assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), saved.snapshot)
@@ -229,9 +237,9 @@ class BackupRunnerTest {
         collector.answer(gale, collected(2))
         romm.failSave = { RommException.Unreachable(IOException("down")) }
         val outcome = run(plan(gshe, gale))
-        assertTrue(outcome is BackupOutcome.Retry)
+        assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(outcome).game)
         assertEquals(before, record(gshe))
-        assertEquals(listOf("collect /g/gshe.iso"), events)
+        assertEquals(listOf("collect /g/gshe.iso", "uploading /g/gshe.iso", "uploading null"), events)
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
     }
 
@@ -249,7 +257,7 @@ class BackupRunnerTest {
         collector.answer(gale, collected(2))
         romm.failSave = { RommException.Unauthorized() }
         assertEquals(BackupOutcome.SignedOut, run(plan(gshe, gale)))
-        assertEquals(listOf("collect /g/gshe.iso"), events)
+        assertEquals(listOf("collect /g/gshe.iso"), events.filterNot { it.startsWith("uploading") })
     }
 
     @Test
@@ -266,7 +274,7 @@ class BackupRunnerTest {
         assertEquals(BackupOutcome.Done(2, 0), run(plan(gshe, gale)))
         assertEquals(
             listOf("collect /g/gshe.iso", "collect /g/gale.iso", "save 2", "collect /g/gshe.iso", "save 1"),
-            events,
+            events.filterNot { it.startsWith("uploading") },
         )
     }
 
@@ -291,6 +299,7 @@ class BackupRunnerTest {
         collector.answer(gale, collected(2))
         assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
         assertEquals("DAMAGED", record(gshe)?.lastError)
+        assertEquals("org.dolphinemu.dolphinemu", record(gshe)?.pkg)
     }
 
     @Test
@@ -344,7 +353,18 @@ class BackupRunnerTest {
         collector.answer(gshe, collected(1))
         val outcome = run(plan(gshe, states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
         assertEquals(BackupOutcome.Done(2, 0), outcome)
-        assertEquals(listOf("collect /g/gshe.iso", "save 1", "state GSHE01.s01"), events)
+        assertEquals(
+            listOf(
+                "collect /g/gshe.iso",
+                "uploading /g/gshe.iso",
+                "save 1",
+                "uploading null",
+                "uploading /g/gshe.iso",
+                "state GSHE01.s01",
+                "uploading null",
+            ),
+            events,
+        )
         val upload = romm.states.single()
         assertEquals(1, upload.romId)
         assertEquals("dolphin_standalone", upload.emulator)

@@ -1,7 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SaveHalla</string>
+    <string name="nav_status">Status</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_emulators">Emulators</string>
+    <string name="nav_settings">Settings</string>
+    <string name="this_thor">This Thor</string>
+    <string name="this_device">This device</string>
+    <string name="romm">RomM</string>
+    <string name="settings_mode_value">Backup only</string>
+
+    <!-- Status: summary sentence -->
+    <string name="status_all_in_romm">Every save is in RomM.</string>
+    <string name="status_uploading_one">Uploading %1$s.</string>
+    <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
+    <plurals name="status_needs_answer"><item quantity="one">One game needs an answer.</item><item quantity="other">%d games need an answer.</item></plurals>
+    <plurals name="status_waiting"><item quantity="one">RomM can\'t be reached. One upload is waiting.</item><item quantity="other">RomM can\'t be reached. %d uploads are waiting.</item></plurals>
+    <string name="status_helper_stopped">The helper isn\'t running, so closed games aren\'t uploaded.</string>
+    <string name="status_signed_out">RomM didn\'t accept this device\'s sign-in. Sign in again to keep uploading.</string>
     <string name="status_empty">Nothing uploaded yet. Close a game in a watched emulator and its saves go to RomM.</string>
+    <string name="action_start_helper">Start helper</string>
+    <string name="status_needs_header">Needs an answer</string>
+    <string name="status_recent_header">Recent</string>
+    <string name="status_col_slots">%1$s · RomM</string>
+    <plurals name="row_which_game"><item quantity="other">%d RomM games match · pick one</item></plurals>
+    <string name="row_uploaded">%1$s · uploaded %2$s</string>
+    <string name="row_uploading">%1$s · uploading</string>
+    <string name="row_waiting">%1$s · waiting for RomM</string>
+    <string name="row_failed">%1$s · upload failed, trying again at %2$s</string>
+    <string name="row_not_in_romm">%1$s · not in RomM</string>
+    <string name="focus_platform">%1$s · %2$s</string>
+    <plurals name="slot_versions"><item quantity="one">%d version</item><item quantity="other">%d versions</item></plurals>
+    <string name="slot_empty">No copy</string>
+    <string name="focus_contents_save">In-game save from %1$s %2$s.</string>
+    <plurals name="focus_contents_states"><item quantity="one">Save state in slot %s.</item><item quantity="other">Save states in slots %s.</item></plurals>
+    <string name="focus_copies_match">The copies match.</string>
+    <string name="focus_copy_waiting">This copy hasn\'t reached RomM yet.</string>
+    <string name="action_upload_now">Upload now</string>
+    <string name="legend_open">Open</string>
+    <string name="legend_answer_next">Answer next</string>
+    <string name="legend_upload_now">Upload now</string>
+    <string name="last_check">Last check with RomM %s</string>
 
     <!-- Notifications -->
     <string name="channel_status">Sync status</string>

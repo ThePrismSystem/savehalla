@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 /** The games RomM has on the platforms SaveHalla backs up. */
 class RommCatalog(
     val roms: List<CatalogRom>,
+    private val platformNames: Map<String, String> = emptyMap(),
 ) {
     private val hashIndex: Map<String, List<CatalogRom>> =
         roms.flatMap { rom -> rom.hashes.map { it to rom } }.groupBy({ it.first }, { it.second })
@@ -30,4 +31,6 @@ class RommCatalog(
         }
 
     fun byId(id: Int): CatalogRom? = idIndex[id]
+
+    fun platformName(slug: String): String? = platformNames[slug]
 }

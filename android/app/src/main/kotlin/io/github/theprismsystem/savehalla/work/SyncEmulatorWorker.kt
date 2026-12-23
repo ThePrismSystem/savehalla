@@ -11,6 +11,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -36,6 +37,7 @@ import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -66,6 +68,7 @@ class SyncEmulatorWorker(
         client: RommClient,
     ): Result {
         val launched = graph.launcher(this).ensureRunning(graph.settings.read().starter)
+        graph.helperRunning.value = launched is LaunchResult.Running
         if (launched !is LaunchResult.Running) {
             graph.notifier.attention(AttentionKind.HELPER_STOPPED, null)
             return Result.success()
@@ -89,6 +92,7 @@ class SyncEmulatorWorker(
                 File(applicationContext.cacheDir, "backup/$pkg"),
                 ::versionOf,
                 System::currentTimeMillis,
+                { path -> graph.uploading.update { if (path == null) it - pkg else it + (pkg to path) } },
             ) { path, into ->
                 access.copy(path, into)
             }
@@ -112,6 +116,7 @@ class SyncEmulatorWorker(
     ): Result {
         val (result, before) = ran
         if (result !is SyncResult.Ran) return Result.success()
+        graph.waiting.update { it.after(pkg, result.outcome) }
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
         result.needsAnswer.firstOrNull()?.let { graph.notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
         newRommRefusal(before)?.let { (path, answer) ->
@@ -161,6 +166,10 @@ class SyncEmulatorWorker(
         private const val BACKOFF_SECONDS = 30L
 
         fun tag(pkg: String) = "sync:$pkg"
+
+        /** The emulator packages a sync run's tags name. */
+        fun packagesOf(info: WorkInfo): List<String> =
+            info.tags.filter { it.startsWith(tag("")) }.map { it.removePrefix(tag("")) }
 
         fun enqueue(
             context: Context,

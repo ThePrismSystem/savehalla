@@ -29,6 +29,8 @@ data class BackupEnvironment(
     val tempDir: File,
     val emulatorVersion: (String) -> String,
     val now: () -> Long,
+    /** Told the path of the game whose upload starts, and null when it ends. */
+    val uploading: suspend (String?) -> Unit = {},
     val copy: suspend (path: String, into: File) -> Unit,
 )
 
@@ -50,9 +52,10 @@ sealed interface BackupOutcome {
     /** RomM refused the token; nothing more is uploaded until the player signs in again. */
     data object SignedOut : BackupOutcome
 
-    /** RomM couldn't be reached or failed; try the whole run again later. */
+    /** RomM couldn't be reached or failed while uploading [game]; try the whole run again later. */
     data class Retry(
         val reason: String,
+        val game: String? = null,
     ) : BackupOutcome
 
     /** The emulator has several profiles and the player hasn't said whose saves to back up. */
@@ -88,45 +91,49 @@ class BackupRunner(
     /** Runs an upload: a refused token stops the run, an unreachable or failing server asks for a retry. */
     private suspend fun attempt(
         target: GameTarget,
+        pkg: String,
         block: suspend () -> Unit,
-    ): BackupOutcome? =
-        try {
+    ): BackupOutcome? {
+        environment.uploading(target.game.path)
+        return try {
             block()
             null
         } catch (_: RommException.Unauthorized) {
             BackupOutcome.SignedOut
         } catch (e: RommException.Unreachable) {
-            BackupOutcome.Retry(e.message.orEmpty())
+            BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
         } catch (e: RommException.Http) {
-            if (e.code >=
-                SERVER_ERROR
-            ) {
-                BackupOutcome.Retry(e.message.orEmpty())
+            if (e.code >= SERVER_ERROR) {
+                BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
             } else {
-                null.also { recordError(target, e.message.orEmpty()) }
+                null.also { recordError(target, pkg, e.message.orEmpty()) }
             }
         } catch (e: RommException.Conflict) {
-            null.also { recordError(target, e.message.orEmpty()) }
+            null.also { recordError(target, pkg, e.message.orEmpty()) }
+        } finally {
+            environment.uploading(null)
         }
+    }
 
     private fun recordError(
         target: GameTarget,
+        pkg: String,
         message: String,
     ) {
-        records.update { all -> all.withGame(target.game.path, target.romId) { it.copy(lastError = message) } }
+        records.update { all -> all.withGame(target.game.path, target.romId, pkg) { it.copy(lastError = message) } }
     }
 
     /** Copies a state file out of the save root; one that can't be read is noted on its game and skipped. */
     private suspend fun copied(
-        saveRoot: String,
+        emulator: EmulatorRun,
         state: StateTarget,
         into: File,
     ): Boolean =
         try {
-            environment.copy("$saveRoot/${state.path}", into)
+            environment.copy("${emulator.saveRoot}/${state.path}", into)
             true
         } catch (_: IOException) {
-            recordError(state.target, "Couldn't read ${into.name}")
+            recordError(state.target, emulator.pkg, "Couldn't read ${into.name}")
             false
         }
 
@@ -137,7 +144,8 @@ class BackupRunner(
         private val deviceId: String,
     ) {
         private val layout = emulator.definition.layout
-        private val version = environment.emulatorVersion(emulator.pkg)
+        private val pkg = emulator.pkg
+        private val version = environment.emulatorVersion(pkg)
         private var uploaded = 0
         private var unchanged = 0
 
@@ -159,7 +167,7 @@ class BackupRunner(
                         if (putBack.add(target.game.path)) {
                             queue.addLast(target)
                         } else {
-                            recordError(target, listOfNotNull(UNCOLLECTED, step.problem).joinToString(": "))
+                            recordError(target, pkg, listOfNotNull(UNCOLLECTED, step.problem).joinToString(": "))
                         }
                 }
             }
@@ -202,14 +210,14 @@ class BackupRunner(
             emulator.saveRoot,
             emulator.listing,
             emulator.options,
-            settings.profiles[emulator.pkg],
+            settings.profiles[pkg],
             records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
         )
 
         private fun keep(target: GameTarget): Step {
             val entries = plan.entries[target.game.path].orEmpty()
             records.update { all ->
-                all.withGame(target.game.path, target.romId) {
+                all.withGame(target.game.path, target.romId, pkg) {
                     it.copy(
                         snapshot =
                             it.snapshot + entries,
@@ -226,7 +234,7 @@ class BackupRunner(
             unit: File,
             key: String,
         ): BackupOutcome? =
-            attempt(target) {
+            attempt(target, pkg) {
                 val slot = settings.deviceName ?: deviceId
                 client.uploadSave(
                     SaveUpload(
@@ -242,16 +250,18 @@ class BackupRunner(
                     ),
                 )
                 val entries = plan.entries[target.game.path].orEmpty()
+                val state = BASE64_OUT.encodeToString(result.state)
                 records.update { all ->
                     all
-                        .withGame(target.game.path, target.romId) {
+                        .withGame(target.game.path, target.romId, pkg) {
                             it.copy(
                                 snapshot = it.snapshot + entries,
                                 contentHash = result.contentHash,
                                 uploadedAtMs = environment.now(),
                                 lastError = null,
+                                emulatorVersion = version,
                             )
-                        }.copy(sigilState = all.sigilState + (key to BASE64_OUT.encodeToString(result.state)))
+                        }.copy(sigilState = all.sigilState + (key to state))
                 }
                 uploaded++
             }
@@ -268,6 +278,7 @@ class BackupRunner(
                     Step.Next.also {
                         recordError(
                             target,
+                            pkg,
                             listOfNotNull(result.code, result.problem).joinToString(": "),
                         )
                     }
@@ -283,11 +294,11 @@ class BackupRunner(
         private suspend fun state(state: StateTarget): BackupOutcome? {
             val file = File(environment.tempDir, state.path.substringAfterLast('/'))
             return try {
-                if (copied(emulator.saveRoot, state, file)) {
-                    attempt(state.target) {
+                if (copied(emulator, state, file)) {
+                    attempt(state.target, pkg) {
                         client.uploadState(StateUpload(state.target.romId, layout, version, deviceId, file.name, file))
                         records.update { all ->
-                            all.withGame(state.target.game.path, state.target.romId) {
+                            all.withGame(state.target.game.path, state.target.romId, pkg) {
                                 it.copy(
                                     snapshot = it.snapshot + (state.path to state.entry),
                                     stateHashes =

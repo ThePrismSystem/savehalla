@@ -85,6 +85,15 @@ class CatalogSyncTest {
         }
 
     @Test
+    fun keepsPlatformNames() =
+        runBlocking {
+            CatalogSync(FakeRomm(mapOf(ngc to 1, ps2 to 1)), store()).refresh(setOf("gamecube"))
+            val restarted = CatalogSync(FakeRomm(emptyMap()), store()).cached()
+            assertEquals("Nintendo GameCube", restarted.platformName("ngc"))
+            assertEquals(null, restarted.platformName("ps2"))
+        }
+
+    @Test
     fun cachedSurvivesRestart() =
         runBlocking {
             CatalogSync(FakeRomm(mapOf(ngc to 3)), store()).refresh(setOf("gamecube"))
