@@ -23,13 +23,17 @@ data class StateTarget(
 
 /**
  * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up;
- * [stateFiles], every state file found for it by slot, changed or not.
+ * [stateFiles], every state file found for it by slot, changed or not. Two-way sync adds the games
+ * to upload even when sigil finds them unchanged ([force]) and those that replace RomM's newer save
+ * ([overwrite]), by game path.
  */
 data class BackupPlan(
     val collect: List<GameTarget>,
     val states: List<StateTarget>,
     val entries: Map<String, Map<String, FileEntry>> = emptyMap(),
     val stateFiles: Map<String, Map<Int, String>> = emptyMap(),
+    val force: Set<String> = emptySet(),
+    val overwrite: Set<String> = emptySet(),
 )
 
 /** Picks the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */

@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.StatusInput
+import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
@@ -116,7 +117,7 @@ class SyncGraph private constructor(
             signedOut = settings.read().signedOut,
             uploading = uploading.ifEmpty { running },
             waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
-            needsAnswer = pending.read().count,
+            needsAnswer = StatusModel.needsAnswer(pending.read(), records.read()),
             anythingUploaded =
                 records
                     .read()

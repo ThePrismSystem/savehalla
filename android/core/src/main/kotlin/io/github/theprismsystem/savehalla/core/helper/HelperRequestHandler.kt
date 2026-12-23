@@ -12,7 +12,7 @@ class HelperRequestHandler(
     private val onWatch: (Watch) -> Unit,
     private val onStop: () -> Unit,
     ownership: FileOwnership,
-    private val holds: HoldControl,
+    private val emulators: EmulatorControl,
 ) {
     private val writer = HelperFileWriter(policy, ownership)
 
@@ -48,12 +48,13 @@ class HelperRequestHandler(
         when (request) {
             is Watch -> Ok(request.id).also { onWatch(request) }
             is Ack ->
-                if (holds.ack(request.pkg, request.pid)) {
+                if (emulators.ack(request.pkg, request.pid)) {
                     Ok(request.id)
                 } else {
                     Failure(request.id, FailureCode.NOT_FOUND, "${request.pkg} isn't held")
                 }
-            is Resume -> Ok(request.id).also { holds.resume(request.pkg, request.pid) }
+            is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
+            is Running -> RunningPackages(request.id, emulators.running().sorted())
             is Stop -> Ok(request.id).also { onStop() }
         }
 

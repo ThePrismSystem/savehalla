@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.files
 
+import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
@@ -9,7 +10,6 @@ import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
-import io.github.theprismsystem.savehalla.core.helper.HoldControl
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.Volume
@@ -41,7 +41,7 @@ class FakeHelper(
             onWatch = {},
             onStop = onStop,
             ownership = KeepOwnership,
-            holds = NoHolds,
+            emulators = NoEmulators,
         )
     val session = HelperSession(appIn, toHelper, scope)
 
@@ -89,8 +89,10 @@ class FakeHelper(
         ) = Unit
     }
 
-    /** The fake helper holds nothing. */
-    private object NoHolds : HoldControl {
+    /** The fake helper sees no emulators and holds nothing. */
+    private object NoEmulators : EmulatorControl {
+        override fun running() = emptySet<String>()
+
         override fun ack(
             pkg: String,
             pid: Int,

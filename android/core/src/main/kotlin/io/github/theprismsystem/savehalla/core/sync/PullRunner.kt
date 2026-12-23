@@ -72,7 +72,7 @@ class PullRunner(
     ): PullOutcome =
         withDevice { deviceId ->
             val identity = target.game.identity
-            val unit = File(environment.tempDir, "pull-${remote.id}.unit")
+            val unit = File(environment.tempDir.apply { mkdirs() }, "pull-${remote.id}.unit")
             try {
                 when {
                     identity == null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
@@ -94,7 +94,7 @@ class PullRunner(
         remote: RommState,
     ): PullOutcome =
         withDevice {
-            val file = File(environment.tempDir, "pull-state-${remote.id}")
+            val file = File(environment.tempDir.apply { mkdirs() }, "pull-state-${remote.id}")
             try {
                 fetch(target, pass.run.pkg) { client.downloadState(remote.id, file) }
                     ?: place(pass, StatePlace(target, slot, path, remote), file)

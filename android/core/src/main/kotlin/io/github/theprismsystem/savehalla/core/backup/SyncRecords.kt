@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.Serializable
 
 /** What was last backed up, per local game path, and sigil's state per `<platform>/<layout>` in base64. */
@@ -12,6 +14,10 @@ data class SyncRecords(
     val saveRoots: Map<String, String> = emptyMap(),
     /** The profiles an emulator package keeps saves for, when sigil asked which one to read. */
     val profileChoices: Map<String, List<String>> = emptyMap(),
+    /** Saves and states that changed on both sides, by [Conflict.key]. */
+    val conflicts: Map<String, Conflict> = emptyMap(),
+    /** The player's answers to conflicts, by [Conflict.key], for the next sync to act on. */
+    val answers: Map<String, Choice> = emptyMap(),
 )
 
 /** [snapshot] holds the save and state files as they were when last backed up or found unchanged. */

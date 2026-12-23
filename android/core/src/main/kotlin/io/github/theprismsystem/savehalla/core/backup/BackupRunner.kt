@@ -9,7 +9,9 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import java.io.File
 import java.io.IOException
 import java.util.Base64
@@ -109,10 +111,21 @@ class BackupRunner(
                 null.also { recordError(target, pkg, e.message.orEmpty()) }
             }
         } catch (e: RommException.Conflict) {
-            null.also { recordError(target, pkg, e.message.orEmpty()) }
+            null.also { conflicted(target, pkg, e.message.orEmpty()) }
         } finally {
             environment.uploading(null)
         }
+    }
+
+    /** In two-way sync, RomM's newer save in the slot is the player's to weigh; a backup notes it. */
+    private fun conflicted(
+        target: GameTarget,
+        pkg: String,
+        message: String,
+    ) {
+        if (settings().mode != SyncMode.TWO_WAY) return recordError(target, pkg, message)
+        val conflict = Conflict(target.game.path, target.romId, pkg, localChangedAtMs = environment.now())
+        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
     }
 
     private fun recordError(
@@ -182,7 +195,7 @@ class BackupRunner(
                 when (val result = collector.collect(request(target, identity, key), unit)) {
                     CollectResult.NoSaves -> Step.Next
                     is CollectResult.Collected ->
-                        if (result.changed) {
+                        if (result.changed || target.game.path in plan.force) {
                             upload(
                                 target,
                                 result,
@@ -247,6 +260,7 @@ class BackupRunner(
                         settings.keepVersions,
                         result.artifact,
                         unit,
+                        target.game.path in plan.overwrite,
                     ),
                 )
                 val entries = plan.entries[target.game.path].orEmpty()

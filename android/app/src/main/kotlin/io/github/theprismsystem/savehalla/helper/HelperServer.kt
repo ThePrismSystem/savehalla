@@ -4,6 +4,7 @@ import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.EventPush
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
@@ -18,7 +19,6 @@ import io.github.theprismsystem.savehalla.core.helper.HelperReply
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
-import io.github.theprismsystem.savehalla.core.helper.HoldControl
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
@@ -56,8 +56,10 @@ class HelperServer(
     @Volatile
     private var holding: Set<String> = emptySet()
 
-    private val holds =
-        object : HoldControl {
+    private val emulators =
+        object : EmulatorControl {
+            override fun running() = synchronized(detector) { detector.running() }
+
             override fun ack(
                 pkg: String,
                 pid: Int,
@@ -181,7 +183,7 @@ class HelperServer(
                 },
                 onStop = {},
                 ownership = OsFileOwnership(),
-                holds = holds,
+                emulators = emulators,
             )
 
         fun serve() {

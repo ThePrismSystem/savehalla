@@ -25,8 +25,10 @@ class HelperRequestHandlerTest {
             onWatch = { watch = it },
             onStop = { stopped = true },
             ownership = ownership,
-            holds =
-                object : HoldControl {
+            emulators =
+                object : EmulatorControl {
+                    override fun running() = setOf("pkg")
+
                     override fun ack(
                         pkg: String,
                         pid: Int,
@@ -367,5 +369,10 @@ class HelperRequestHandlerTest {
     fun resumeReleasesTheHold() {
         assertIs<Ok>(handler.handle(Resume(7, "pkg", 7)).first)
         assertEquals(listOf("pkg" to 7), resumed)
+    }
+
+    @Test
+    fun runningNamesTheRunningEmulators() {
+        assertEquals(RunningPackages(8, listOf("pkg")), handler.handle(Running(8)).first)
     }
 }

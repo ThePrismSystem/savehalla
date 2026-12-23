@@ -115,6 +115,13 @@ data class Resume(
     val pid: Int,
 ) : ControlRequest
 
+/** Which watched emulators have a process alive, answered with [RunningPackages]. */
+@Serializable
+@SerialName("running")
+data class Running(
+    override val id: Long,
+) : ControlRequest
+
 @Serializable
 @SerialName("stop")
 data class Stop(
@@ -162,6 +169,13 @@ data class Data(
 data class Text(
     override val id: Long,
     val text: String?,
+) : HelperResponse
+
+@Serializable
+@SerialName("running-packages")
+data class RunningPackages(
+    override val id: Long,
+    val packages: List<String>,
 ) : HelperResponse
 
 @Serializable

@@ -1,7 +1,10 @@
 package io.github.theprismsystem.savehalla.core.helper
 
-/** The emulators the helper holds as they start, as the app's [Ack] and [Resume] reach them. */
-interface HoldControl {
+/** The helper's view of the watched emulators, for the app's [Running], [Ack] and [Resume]. */
+interface EmulatorControl {
+    /** The watched packages with a process alive. */
+    fun running(): Set<String>
+
     /** Keeps [pkg]'s process held while the app asks RomM; false when it isn't held any more. */
     fun ack(
         pkg: String,
