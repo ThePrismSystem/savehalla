@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.OptionSource
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
@@ -74,6 +75,14 @@ class EmulatorSyncTest {
                         "^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\\.s(?<slot>\\d{2})$",
                         IdForm.ASCII_TITLE_ID,
                     ),
+                ),
+        )
+
+    private val withFolders =
+        dolphin.copy(
+            gameFolders =
+                listOf(
+                    GameFolderSource("{root}/Config/Dolphin.ini", SourceFormat.INI, "General", "ISOPath\\d+"),
                 ),
         )
 
@@ -370,6 +379,26 @@ class EmulatorSyncTest {
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList(), pulled = 1), sync(twoWay = twoWay()))
         assertEquals("restored", File(root, gci).readText())
         assertEquals(root.path, restored.single().collect.saveRoot)
+    }
+
+    @Test
+    fun gameFoldersTheEmulatorNamesAreScanned() {
+        val more = File(dir, "more").apply { mkdirs() }
+        disc.renameTo(File(more, disc.name))
+        settings.update { it.copy(gameFolders = emptyList()) }
+        write("Config/Dolphin.ini", "[General]\nISOPaths = 1\nISOPath0 = ${more.path}\n")
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(withFolders)))
+        assertEquals(mapOf(pkg to listOf(more.path)), settings.read().emulatorFolders)
+    }
+
+    @Test
+    fun aNewEmulatorFolderIsScannedTheSameDay() {
+        settings.update { it.copy(gameFolders = emptyList()) }
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), sync(listOf(withFolders)))
+        write("Config/Dolphin.ini", "[General]\nISOPath0 = ${games.path}\n")
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(withFolders)))
     }
 
     @Test

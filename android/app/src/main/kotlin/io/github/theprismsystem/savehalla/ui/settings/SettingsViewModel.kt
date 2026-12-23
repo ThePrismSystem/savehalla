@@ -64,7 +64,19 @@ class SettingsViewModel(
                 .catalogMs
                 .takeIf { it > 0 },
             System.currentTimeMillis(),
+            emulatorFolders = emulatorFolders(settings),
         )
+    }
+
+    private fun emulatorFolders(settings: Settings): List<Pair<String, String>> {
+        val names =
+            graph.definitions
+                .flatMap { definition ->
+                    definition.packages.map { it to definition.name }
+                }.toMap()
+        return settings.emulatorFolders
+            .flatMap { (pkg, folders) -> folders.map { it to (names[pkg] ?: pkg) } }
+            .filter { (folder, _) -> folder !in settings.gameFolders }
     }
 
     private fun change(block: (Settings) -> Settings) {

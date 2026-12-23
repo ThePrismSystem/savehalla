@@ -77,11 +77,21 @@ class ScreensDeviceTest {
     private fun settings(
         signOuts: MutableList<Unit> = mutableListOf(),
         folderError: Boolean = false,
+        emulatorFolders: List<Pair<String, String>> = emptyList(),
     ) {
         rule.setContent {
             var current by remember { mutableStateOf(Settings(serverUrl = "https://romm.example", deviceId = "d1")) }
             val state =
-                SettingsUiState(current, "romm.example", HelperCardState(true, "su", now), 2, now, now, folderError)
+                SettingsUiState(
+                    current,
+                    "romm.example",
+                    HelperCardState(true, "su", now),
+                    2,
+                    now,
+                    now,
+                    folderError,
+                    emulatorFolders,
+                )
             val actions =
                 SettingsActions(
                     onNotification = { current = current.copy(notification = it) },
@@ -106,6 +116,14 @@ class ScreensDeviceTest {
         val answers = which()
         rule.onNodeWithText(text(R.string.which_not_in_romm)).performClick()
         rule.runOnIdle { assertEquals(listOf<Int?>(null), answers) }
+    }
+
+    @Test
+    fun settingsListsTheFoldersEmulatorsName() {
+        settings(emulatorFolders = listOf("/storage/emulated/0/Games/GC" to "Dolphin"))
+        scrollTo(R.string.settings_folders_emulators)
+        rule.onNodeWithText(text(R.string.settings_folders_emulators)).assertIsDisplayed()
+        rule.onNodeWithText("/storage/emulated/0/Games/GC · Dolphin").assertIsDisplayed()
     }
 
     @Test

@@ -242,6 +242,7 @@ class EmulatorSync(
         access: SaveRootAccess,
         runner: Runners,
     ): SyncResult {
+        noteFolders(definition, pkg, root, access)
         refresh()
         val (matched, needsAnswer) = targets(definition, catalog.cached())
         val folders = (collector.subdirs(definition.layout) + definition.states.map { it.folder }).distinct()
@@ -321,13 +322,41 @@ class EmulatorSync(
         }
     }
 
+    /** Keeps the game folders the emulator's settings name; a change makes the next refresh rescan at once. */
+    private suspend fun noteFolders(
+        definition: EmulatorDefinition,
+        pkg: String,
+        root: String,
+        access: SaveRootAccess,
+    ) {
+        val folders =
+            definition.gameFolders
+                .flatMap { source ->
+                    access
+                        .readText(
+                            PathTemplate.resolve(source.file, pkg).replace("{root}", root),
+                        )?.let(source::read)
+                        .orEmpty()
+                }.distinct()
+        if (folders !=
+            stores.settings
+                .read()
+                .emulatorFolders[pkg]
+                .orEmpty()
+        ) {
+            stores.settings.update { it.copy(emulatorFolders = it.emulatorFolders + (pkg to folders)) }
+            stores.times.update { it.copy(libraryMs = 0) }
+        }
+    }
+
     /** Rescans the game folders and rereads RomM's games when a day has passed; RomM failing keeps the last copy. */
     private suspend fun refresh() {
         val times = stores.times.read()
         val now = clock.now()
         val settings = stores.settings.read()
         if (now - times.libraryMs >= DAY_MS) {
-            stores.library.write(scanner.scan(settings.gameFolders.map(::File), stores.library.read()))
+            val folders = (settings.gameFolders + settings.emulatorFolders.values.flatten()).distinct()
+            stores.library.write(scanner.scan(folders.map(::File), stores.library.read()))
             stores.times.update { it.copy(libraryMs = now) }
         }
         if (now - times.catalogMs >= DAY_MS) {

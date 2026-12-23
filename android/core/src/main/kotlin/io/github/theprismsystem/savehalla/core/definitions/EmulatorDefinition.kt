@@ -23,6 +23,10 @@ data class EmulatorDefinition(
     val states: List<StateRule> = emptyList(),
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
     val cardsNamedByTitle: Boolean = false,
+    /** The emulator's settings that name its game folders. */
+    val gameFolders: List<GameFolderSource> = emptyList(),
+    /** Paths relative to a folder that make it one game, such as a Vita app's `sce_sys/param.sfo`. */
+    val folderGames: List<String> = emptyList(),
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )

@@ -1,0 +1,86 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class GameFolderSourceTest {
+    private val dolphin = GameFolderSource("{root}/Config/Dolphin.ini", SourceFormat.INI, "General", """ISOPath\d+""")
+
+    @Test
+    fun readsEveryMatchingKeyInTheSection() {
+        val ini =
+            """
+            [General]
+            ISOPaths = 2
+            ISOPath0 = /storage/emulated/0/Games/GC
+            ISOPath1 = content://com.android.externalstorage.documents/tree/primary%3AGames%2FWii
+            [Core]
+            ISOPath2 = /not/this/one
+            """.trimIndent()
+        assertEquals(listOf("/storage/emulated/0/Games/GC", "/storage/emulated/0/Games/Wii"), dolphin.read(ini))
+    }
+
+    @Test
+    fun repeatedKeysAllCount() {
+        val source = GameFolderSource("{root}/settings.ini", SourceFormat.INI, "GameList", "RecursivePaths")
+        val ini = "[GameList]\nRecursivePaths = /a\nRecursivePaths = /b\n"
+        assertEquals(listOf("/a", "/b"), source.read(ini))
+    }
+
+    @Test
+    fun keysWithBackslashesMatch() {
+        val source =
+            GameFolderSource("{root}/config/config.ini", SourceFormat.INI, "UI", """Paths\\gamedirs\\\d+\\path""")
+        val ini = "[UI]\nPaths\\gamedirs\\size=1\nPaths\\gamedirs\\1\\path=/storage/emulated/0/Switch\n"
+        assertEquals(listOf("/storage/emulated/0/Switch"), source.read(ini))
+    }
+
+    @Test
+    fun readsAPreference() {
+        val source =
+            GameFolderSource(
+                "{app_data}/shared_prefs/{package}_preferences.xml",
+                SourceFormat.PREFS_XML,
+                key = "game_path",
+            )
+        val xml =
+            """<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+            <map><string name="game_path">content://com.android.externalstorage.documents/tree/1234-ABCD%3A3DS</string></map>"""
+        assertEquals(listOf("/storage/1234-ABCD/3DS"), source.read(xml))
+    }
+
+    @Test
+    fun readsRecursivePathsSplitOnSemicolons() {
+        val source = GameFolderSource("{root}/settings.ini", SourceFormat.INI, "GameList", "RecursivePaths|Paths")
+        val ini = "[GameList]\nRecursivePaths = /a;/b\nPaths = /c\n"
+        assertEquals(listOf("/a", "/b", "/c"), source.read(ini))
+    }
+
+    @Test
+    fun readsCemuGamePaths() {
+        val source = GameFolderSource("{root}/settings.xml", SourceFormat.XML_LIST, element = "GamePaths/Entry")
+        val xml = "<content><GamePaths><Entry>/storage/emulated/0/WiiU</Entry><Entry>/x</Entry></GamePaths><Other><Entry>/no</Entry></Other></content>"
+        assertEquals(listOf("/storage/emulated/0/WiiU", "/x"), source.read(xml))
+    }
+
+    @Test
+    fun brokenXmlGivesNothing() {
+        val source = GameFolderSource("{root}/settings.xml", SourceFormat.XML_LIST, element = "GamePaths/Entry")
+        assertEquals(emptyList(), source.read("<content><GamePaths>"))
+    }
+
+    @Test
+    fun linkToAnotherProviderIsDropped() {
+        assertEquals(emptyList(), dolphin.read("[General]\nISOPath0 = content://com.example.cloud/tree/x\n"))
+    }
+
+    @Test
+    fun missingSectionGivesNothing() {
+        assertEquals(emptyList(), dolphin.read("[Core]\nSlotA = 8\n"))
+    }
+
+    @Test
+    fun emptyValuesAreSkipped() {
+        assertEquals(emptyList(), dolphin.read("[General]\nISOPath0 =\n"))
+    }
+}

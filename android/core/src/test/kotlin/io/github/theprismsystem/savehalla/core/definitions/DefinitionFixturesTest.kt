@@ -151,4 +151,46 @@ class DefinitionFixturesTest {
     fun emptyTextIsNull() {
         assertNull(requireNotNull(definition("ppsspp").saveRootFrom).read("  \n"))
     }
+
+    private fun folders(
+        id: String,
+        file: String,
+    ): List<String> = definition(id).gameFolders.single().read(File(fixture(id), file).readText())
+
+    @Test
+    fun dolphinReadsItsGameFolders() {
+        assertEquals(listOf("/storage/emulated/0/Games/GameCube"), folders("dolphin", "Config/Dolphin.ini"))
+    }
+
+    @Test
+    fun edenReadsItsGameFolders() {
+        assertEquals(
+            listOf("/storage/emulated/0/Switch", "/storage/1234-ABCD/Switch"),
+            folders("eden", "config/config.ini"),
+        )
+    }
+
+    @Test
+    fun duckstationReadsItsGameFolders() {
+        assertEquals(
+            listOf("/storage/emulated/0/PSX", "/storage/1234-ABCD/PSX", "/storage/1234-ABCD/More"),
+            folders("duckstation", "settings.ini"),
+        )
+    }
+
+    @Test
+    fun pcsx2ReadsItsGameFolders() {
+        assertEquals(listOf("/storage/emulated/0/PS2"), folders("pcsx2", "inis/PCSX2.ini"))
+    }
+
+    @Test
+    fun ppssppReadsItsGameFolder() {
+        assertEquals(listOf("/storage/emulated/0/PSP Games"), folders("ppsspp", "PSP/SYSTEM/ppsspp.ini"))
+    }
+
+    @Test
+    fun azaharReadsItsGameFolder() {
+        val file = "shared_prefs/org.azahar_emu.azahar_preferences.xml"
+        assertEquals(listOf("/storage/emulated/0/3DS"), folders("azahar", file))
+    }
 }

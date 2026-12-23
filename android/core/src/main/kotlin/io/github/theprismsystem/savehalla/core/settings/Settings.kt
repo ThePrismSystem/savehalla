@@ -19,6 +19,8 @@ data class Settings(
     val startAtBoot: Boolean = true,
     val starter: String? = null,
     val gameFolders: List<String> = emptyList(),
+    /** The game folders each watched emulator's own settings name, as its last sync read them. */
+    val emulatorFolders: Map<String, List<String>> = emptyMap(),
     val watched: Set<String> = emptySet(),
     /** Emulator package to the profile its saves are read from, for emulators with profiles. */
     val profiles: Map<String, String> = emptyMap(),

@@ -13,6 +13,8 @@ data class LocalGame(
     val identity: GameIdentity?,
     /** Null for a file over the hash limit until a match needs them. */
     val hashes: FileHashes?,
+    /** A folder that is one game, such as an installed Vita app; it's never hashed. */
+    val isFolder: Boolean = false,
 )
 
 @Serializable

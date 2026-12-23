@@ -4,9 +4,10 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import java.io.File
 
 /**
- * Finds the games in the player's game folders. A file counts when an emulator definition opens
- * its extension; a playlist (.m3u) or cue sheet (.cue) stands for the files it names. Files that
- * haven't changed since [scan]'s `previous` index keep what was read from them.
+ * Finds the games in the game folders. A file counts when an emulator definition opens its
+ * extension; a playlist (.m3u) or cue sheet (.cue) stands for the files it names; a folder holding
+ * one of a definition's `folderGames` markers is one game. Games that haven't changed since
+ * [scan]'s `previous` index keep what was read from them.
  */
 class LibraryScanner(
     definitions: List<EmulatorDefinition>,
@@ -23,42 +24,68 @@ class LibraryScanner(
             }.groupBy({ it.first }, { it.second })
             .mapValues { (_, list) -> list.distinct() }
 
+    /** Marker path to the platforms whose folder games it marks. */
+    private val markers: Map<String, List<String>> =
+        definitions
+            .flatMap { definition ->
+                definition.folderGames.flatMap { marker -> definition.platforms.map { marker to it } }
+            }.groupBy({ it.first }, { it.second })
+            .mapValues { (_, list) -> list.distinct() }
+
     fun scan(
         folders: List<File>,
         previous: LibraryIndex,
     ): LibraryIndex {
         val known = previous.games.associateBy { it.path }
-        val files = folders.flatMap { walk(it) }.distinct()
+        val found = folders.flatMap { walk(it) }.distinct()
+        val (gameFolders, files) = found.partition { it.isDirectory }
         val named = files.flatMap { referencedBy(it) }.toSet()
         val games =
             files
                 .filter { it.canonicalPath !in named }
-                .map { file -> reuse(known[file.path], file) ?: read(file) }
-                .sortedBy { it.path }
-        return LibraryIndex(games)
+                .map { file -> reuse(known[file.path], file) ?: read(file) } +
+                gameFolders.map { folder -> reuse(known[folder.path], folder) ?: readFolder(folder) }
+        return LibraryIndex(games.sortedBy { it.path })
     }
 
     /** The game with its hashes, reading them now if the scan skipped them. */
     fun ensureHashes(game: LocalGame): LocalGame =
-        if (game.hashes !=
-            null
-        ) {
-            game
-        } else {
-            game.copy(hashes = FileHasher.hash(File(game.path)))
-        }
+        if (game.hashes != null || game.isFolder) game else game.copy(hashes = FileHasher.hash(File(game.path)))
 
-    private fun walk(folder: File): List<File> =
+    /** The game files under [folder], and the folders that are games, without what's inside those. */
+    private fun walk(folder: File): List<File> {
+        val games = mutableListOf<File>()
         folder
             .walkTopDown()
-            .onEnter { it == folder || !it.name.startsWith(".") }
-            .filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in platforms }
-            .toList()
+            .onEnter { dir ->
+                val isGame = dir != folder && marker(dir) != null
+                if (isGame) games += dir
+                (dir == folder || !dir.name.startsWith(".")) && !isGame
+            }.filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in platforms }
+            .forEach { games += it }
+        return games
+    }
+
+    private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
+
+    private fun readFolder(folder: File): LocalGame {
+        val marker = checkNotNull(marker(folder))
+        val candidates = markers.getValue(marker)
+        val found =
+            candidates.firstNotNullOfOrNull { platform ->
+                identifier.identify(File(folder, marker).path, platform)?.let {
+                    platform to
+                        it
+                }
+            }
+        val platform = found?.first ?: candidates.singleOrNull()
+        return LocalGame(folder.path, 0, folder.lastModified(), platform, found?.second, null, isFolder = true)
+    }
 
     private fun reuse(
         previous: LocalGame?,
         file: File,
-    ): LocalGame? = previous?.takeIf { it.size == file.length() && it.mtimeMs == file.lastModified() }
+    ): LocalGame? = previous?.takeIf { (it.isFolder || it.size == file.length()) && it.mtimeMs == file.lastModified() }
 
     private fun read(file: File): LocalGame {
         val candidates = platforms.getValue(file.extension.lowercase())

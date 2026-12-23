@@ -61,11 +61,20 @@
       "id": "ASCII_TITLE_ID"
     }
   ],
+  "gameFolders": [
+    {
+      "file": "{root}/Config/Dolphin.ini",
+      "format": "ini",
+      "section": "General",
+      "keyPattern": "ISOPath\\d+"
+    }
+  ],
   "sources": [
     "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",
     "Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini",
     "Source/Core/Core/State.cpp: states are StateSaves/<game ID>.s<slot, two digits>",
     "argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths",
-    "com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)"
+    "com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)",
+    "Source/Core/Core/Config/MainSettings.cpp: game folders are [General] ISOPath<n> in Dolphin.ini, ISOPaths of them"
   ]
 }

@@ -18,6 +18,14 @@ enum class SourceFormat {
     /** A text file whose first line is the value. */
     @SerialName("text")
     TEXT,
+
+    /** An INI file; used for game folders, whose keys can repeat. */
+    @SerialName("ini")
+    INI,
+
+    /** An XML file listing values as elements; used for game folders. */
+    @SerialName("xml-list")
+    XML_LIST,
 }
 
 /**
@@ -36,6 +44,7 @@ data class SaveRootSource(
     fun read(text: String): String? =
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
+            SourceFormat.INI, SourceFormat.XML_LIST -> error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
                 parse(text)?.let { prefs ->
                     prefs

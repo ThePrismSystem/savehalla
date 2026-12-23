@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
     <string name="CITRA_DIRECTORY">content://com.android.externalstorage.documents/tree/primary%3AAzahar</string>
+    <string name="game_path">content://com.android.externalstorage.documents/tree/primary%3A3DS</string>
     <boolean name="FirstApplicationLaunch" value="false" />
 </map>

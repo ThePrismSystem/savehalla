@@ -65,6 +65,8 @@ data class SettingsUiState(
     val nowMs: Long,
     /** The last folder picked was somewhere SaveHalla can't read. */
     val folderError: Boolean = false,
+    /** Folders the emulators' own settings name, with the emulator's name. */
+    val emulatorFolders: List<Pair<String, String>> = emptyList(),
 )
 
 data class SettingsActions(
@@ -108,7 +110,7 @@ private fun LazyListScope.rows(
     item { NotificationRow(state.settings.notification, actions.onNotification) }
     item { VersionsRow(state.settings.keepVersions, actions.onKeepVersions) }
     item { StartAtBootRow(state.settings.startAtBoot, actions.onStartAtBoot) }
-    item { FoldersRow(state.settings.gameFolders, state.folderError, actions) }
+    item { FoldersRow(state.settings.gameFolders, state.emulatorFolders, state.folderError, actions) }
     state.server?.let { server -> item { AccountRow(server, actions.onSignOut) } }
     if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
     item { KofiRow() }
@@ -239,6 +241,7 @@ private fun StartAtBootRow(
 @Composable
 private fun FoldersRow(
     folders: List<String>,
+    emulatorFolders: List<Pair<String, String>>,
     folderError: Boolean,
     actions: SettingsActions,
 ) {
@@ -276,6 +279,22 @@ private fun FoldersRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = Tokens.Error,
             )
+        }
+        if (emulatorFolders.isNotEmpty()) {
+            Text(
+                stringResource(R.string.settings_folders_emulators),
+                Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Tokens.Text,
+            )
+            emulatorFolders.forEach { (folder, emulator) ->
+                Text(
+                    stringResource(R.string.settings_folders_from_emulator, folder, emulator),
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tokens.TextSecondary,
+                )
+            }
         }
     }
 }

@@ -21,8 +21,17 @@
   "saveRoot": [
     "{android_data}/files"
   ],
+  "gameFolders": [
+    {
+      "file": "{root}/config/config.ini",
+      "format": "ini",
+      "section": "UI",
+      "keyPattern": "Paths\\\\gamedirs\\\\\\d+\\\\path"
+    }
+  ],
   "sources": [
     "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",
-    "argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title"
+    "argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title",
+    "src/android/app/src/main/jni/android_config.cpp: game folders are the gamedirs array under [UI] Paths in config/config.ini (AndroidConfig's default name \"config\")"
   ]
 }

@@ -106,6 +106,8 @@
     <string name="settings_start_at_boot">Start at boot</string>
     <string name="settings_start_at_boot_help">Starts the helper after every restart.</string>
     <string name="settings_game_folders">Game folders</string>
+    <string name="settings_folders_emulators">Also read from emulator settings</string>
+    <string name="settings_folders_from_emulator">%1$s · %2$s</string>
     <string name="action_remove_folder">Remove %s</string>
     <string name="settings_account">RomM account</string>
     <string name="settings_signed_in">Signed in to %s</string>
