@@ -72,6 +72,7 @@ dependencies {
     implementation(files("libs/sigil-v2.0.0-android.aar"))
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.libsu.core)
+    implementation(libs.zxing.core)
 
     // The core module's coverage counts in this report.
     kover(project(":core"))
@@ -114,4 +115,10 @@ kover {
             }
         }
     }
+}
+
+// Some unit tests read the manifest and network rules from disk; rerun them when those change.
+tasks.withType<Test>().configureEach {
+    inputs.file("src/main/AndroidManifest.xml")
+    inputs.dir("src/main/res/xml")
 }

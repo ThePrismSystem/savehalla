@@ -7,11 +7,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.ui.AppModels
-import io.github.theprismsystem.savehalla.ui.AppScreens
+import io.github.theprismsystem.savehalla.ui.SaveHallaRoot
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
 import io.github.theprismsystem.savehalla.ui.games.GamesViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
+import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 
@@ -22,12 +23,13 @@ class MainActivity : ComponentActivity() {
     private val emulators: EmulatorsViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val which: WhichGameViewModel by viewModels()
+    private val setup: SetupViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         SyncStatusService.startIfWanted(this)
-        val models = AppModels(status, games, emulators, settings, which)
-        setContent { SaveHallaTheme { AppScreens(models) } }
+        val models = AppModels(status, games, emulators, settings, which, setup)
+        setContent { SaveHallaTheme { SaveHallaRoot(models) } }
     }
 }

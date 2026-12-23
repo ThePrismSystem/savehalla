@@ -1,0 +1,153 @@
+package io.github.theprismsystem.savehalla.ui.setup
+
+import android.app.Application
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings.Global
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.setup.SetupState
+import io.github.theprismsystem.savehalla.core.setup.SetupStep
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+import io.github.theprismsystem.savehalla.service.SyncStatusService
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.work.StartHelperWorker
+import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
+import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** First setup: which step is on screen, and the work behind each one. */
+class SetupViewModel(
+    app: Application,
+) : AndroidViewModel(app) {
+    private val graph = SyncGraph.get(app)
+    private val local = MutableStateFlow(Local())
+    private val changes = MutableStateFlow(0)
+    private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+
+    /**
+     * What's on screen besides the stores: [reached] is the furthest step the player has moved to, so a
+     * step that's already done, such as one with a folder added, waits for Continue instead of moving on.
+     */
+    private data class Local(
+        val reached: SetupStep? = null,
+        val helper: HelperUi = HelperUi(),
+        val folderError: Boolean = false,
+    )
+
+    val signIn =
+        SetupSignIn(graph, viewModelScope, deviceName(app)) {
+            reach(SetupStep.HELPER)
+            refresh()
+        }
+
+    val state: StateFlow<SetupUiState?> =
+        combine(ticks, changes, local, signIn.state) { _, _, current, signIn -> build(current, signIn) }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = graph.settings.read()
+            val next = next(settings)
+            val starters = graph.starters().filter { it.available() }.map { it.id }
+            signIn.prefill(settings.serverUrl)
+            local.update { it.copy(reached = next, helper = HelperUi(starters)) }
+        }
+    }
+
+    private suspend fun next(settings: Settings): SetupStep {
+        val signedIn = settings.deviceId != null && !settings.signedOut
+        val helperRunning = signedIn && !settings.backupStarted && graph.launcher(viewModelScope).running() != null
+        return SetupState.next(settings, signedIn, helperRunning, Environment.isExternalStorageManager())
+    }
+
+    private suspend fun build(
+        current: Local,
+        signIn: SignInUi,
+    ): SetupUiState? {
+        val reached = current.reached ?: return null
+        val settings = graph.settings.read()
+        val next = next(settings)
+        val step = minOf(next, reached)
+        val games = GamesUi(Environment.isExternalStorageManager(), settings.gameFolders, current.folderError)
+        return SetupUiState(step, signIn, current.helper, games, canContinue = next > step)
+    }
+
+    private fun reach(step: SetupStep) {
+        local.update { it.copy(reached = maxOf(it.reached ?: step, step)) }
+    }
+
+    /** Looks again at what changed outside the app, such as files access after returning from Android's settings. */
+    fun refresh() {
+        changes.update { it + 1 }
+    }
+
+    fun startHelper(starter: String) {
+        local.update { it.copy(helper = it.helper.copy(starting = true, problem = null)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val launched = graph.launcher(viewModelScope).ensureRunning(starter)
+            if (launched is LaunchResult.Running) {
+                graph.settings.update { it.copy(starter = launched.hello.starter) }
+                launched.session.close()
+                reach(SetupStep.GAMES)
+            }
+            val problem = launched.takeUnless { it is LaunchResult.Running }
+            local.update { it.copy(helper = it.helper.copy(starting = false, problem = problem)) }
+            refresh()
+        }
+    }
+
+    /** Adds the folder a document tree link points to, or says the location can't be used. */
+    fun addFolder(link: String) {
+        val path = DocumentTree.toPath(link)
+        if (path != null) {
+            graph.settings.update { it.copy(gameFolders = (it.gameFolders + path).distinct()) }
+            graph.times.update { it.copy(libraryMs = 0) }
+        }
+        local.update { it.copy(folderError = path == null) }
+        refresh()
+    }
+
+    fun removeFolder(path: String) {
+        graph.settings.update { it.copy(gameFolders = it.gameFolders - path) }
+        graph.times.update { it.copy(libraryMs = 0) }
+        refresh()
+    }
+
+    /** Moves past the step on screen, which the Continue button only allows once it's done. */
+    fun proceed() {
+        val step = state.value?.step ?: return
+        SetupStep.entries.getOrNull(step.ordinal + 1)?.let(::reach)
+    }
+
+    /** Starts backing up: a first upload per watched emulator, the watch list to the helper, and the notification. */
+    fun start() {
+        val app = getApplication<Application>()
+        val settings = graph.settings.update { it.copy(backupStarted = true) }
+        settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it) }
+        StartHelperWorker.enqueue(app)
+        SyncStatusService.startIfWanted(app)
+        reach(SetupStep.DONE)
+        refresh()
+    }
+
+    private companion object {
+        const val TICK_MS = 2_000L
+        const val STOP_MS = 5_000L
+
+        fun deviceName(app: Application): String =
+            Global.getString(app.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
+    }
+}

@@ -31,6 +31,14 @@ class DocumentTreeTest {
     }
 
     @Test
+    fun decodesSpacesAndUnicode() {
+        assertEquals(
+            "/storage/emulated/0/My Games/ポケモン",
+            DocumentTree.toPath("${base}primary%3AMy%20Games%2F%E3%83%9D%E3%82%B1%E3%83%A2%E3%83%B3"),
+        )
+    }
+
+    @Test
     fun plainPathPassesThrough() {
         assertEquals("/storage/emulated/0/citra-emu", DocumentTree.toPath("/storage/emulated/0/citra-emu"))
     }

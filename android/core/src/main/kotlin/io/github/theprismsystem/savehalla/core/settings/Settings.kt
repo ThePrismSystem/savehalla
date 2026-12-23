@@ -8,6 +8,8 @@ data class Settings(
     val serverUrl: String? = null,
     val deviceName: String? = null,
     val deviceId: String? = null,
+    /** A random ID made at the first sign-in and kept across sign-outs, so RomM sees the same device. */
+    val installId: String? = null,
     /** RomM stopped accepting the token; uploads wait until the player signs in again. */
     val signedOut: Boolean = false,
     val backupStarted: Boolean = false,

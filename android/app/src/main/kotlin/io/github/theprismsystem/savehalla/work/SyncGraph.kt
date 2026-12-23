@@ -24,11 +24,13 @@ import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.start.HelperLauncher
+import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
 import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.KSerializer
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.File
@@ -69,10 +71,16 @@ class SyncGraph private constructor(
             ?.toHttpUrlOrNull()
             ?.let { RommClient(it, account::token, http) }
 
+    /** A client for [url] that sends no token, for checking a server and signing in to it. */
+    fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
+
+    /** The ways of starting the helper this app knows, in the order they're tried. */
+    fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter())
+
     fun launcher(scope: CoroutineScope): HelperLauncher {
         val version = BuildConfig.VERSION_CODE.toLong()
         return HelperLauncher(
-            starters = listOf(ThorServiceStarter(), SuStarter()),
+            starters = starters(),
             connect = { helperClient.connect(scope) },
             appVersionCode = version,
             packages = { definitions.flatMap { it.packages } },

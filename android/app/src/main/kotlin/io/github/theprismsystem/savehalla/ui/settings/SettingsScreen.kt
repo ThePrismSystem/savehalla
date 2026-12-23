@@ -60,6 +60,8 @@ data class SettingsUiState(
     val uploadsToday: Int,
     val lastCheckMs: Long?,
     val nowMs: Long,
+    /** The last folder picked was somewhere SaveHalla can't read. */
+    val folderError: Boolean = false,
 )
 
 data class SettingsActions(
@@ -102,7 +104,7 @@ private fun LazyListScope.rows(
     item { NotificationRow(state.settings.notification, actions.onNotification) }
     item { VersionsRow(state.settings.keepVersions, actions.onKeepVersions) }
     item { StartAtBootRow(state.settings.startAtBoot, actions.onStartAtBoot) }
-    item { FoldersRow(state.settings.gameFolders, actions) }
+    item { FoldersRow(state.settings.gameFolders, state.folderError, actions) }
     state.server?.let { server -> item { AccountRow(server, actions.onSignOut) } }
     if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
     item { KofiRow() }
@@ -223,6 +225,7 @@ private fun StartAtBootRow(
 @Composable
 private fun FoldersRow(
     folders: List<String>,
+    folderError: Boolean,
     actions: SettingsActions,
 ) {
     Column(Modifier.fillMaxWidth().bottomDivider().padding(vertical = 8.dp)) {
@@ -251,6 +254,14 @@ private fun FoldersRow(
         }
         OutlinedButton(actions.onAddFolder, Modifier.padding(top = 6.dp), border = BorderStroke(1.dp, Tokens.Primary)) {
             Text(stringResource(R.string.action_add_folder), color = Tokens.LinkPressed)
+        }
+        if (folderError) {
+            Text(
+                stringResource(R.string.err_folder_location),
+                Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = Tokens.Error,
+            )
         }
     }
 }

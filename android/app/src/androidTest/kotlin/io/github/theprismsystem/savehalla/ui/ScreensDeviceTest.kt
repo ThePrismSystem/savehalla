@@ -74,10 +74,14 @@ class ScreensDeviceTest {
         return answers
     }
 
-    private fun settings(signOuts: MutableList<Unit> = mutableListOf()) {
+    private fun settings(
+        signOuts: MutableList<Unit> = mutableListOf(),
+        folderError: Boolean = false,
+    ) {
         rule.setContent {
             var current by remember { mutableStateOf(Settings(serverUrl = "https://romm.example", deviceId = "d1")) }
-            val state = SettingsUiState(current, "romm.example", HelperCardState(true, "su", now), 2, now, now)
+            val state =
+                SettingsUiState(current, "romm.example", HelperCardState(true, "su", now), 2, now, now, folderError)
             val actions =
                 SettingsActions(
                     onNotification = { current = current.copy(notification = it) },
@@ -122,6 +126,13 @@ class ScreensDeviceTest {
         rule.runOnIdle { assertEquals(0, signOuts.size) }
         rule.onNode(hasText(text(R.string.action_sign_out)) and hasAnyAncestor(isDialog())).performClick()
         rule.runOnIdle { assertEquals(1, signOuts.size) }
+    }
+
+    @Test
+    fun folderErrorNamesTheProblem() {
+        settings(folderError = true)
+        scrollTo(R.string.err_folder_location)
+        rule.onNodeWithText(text(R.string.err_folder_location)).assertIsDisplayed()
     }
 
     @Test

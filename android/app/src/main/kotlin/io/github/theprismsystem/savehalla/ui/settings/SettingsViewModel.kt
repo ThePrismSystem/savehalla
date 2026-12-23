@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -33,10 +34,11 @@ class SettingsViewModel(
 ) : AndroidViewModel(app) {
     private val graph = SyncGraph.get(app)
     private val changes = MutableStateFlow(0)
+    private val folderError = MutableStateFlow(false)
     private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
 
     val state: StateFlow<SettingsUiState?> =
-        combine(ticks, changes) { _, _ -> build() }
+        combine(ticks, changes, folderError) { _, _, error -> build().copy(folderError = error) }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
@@ -77,8 +79,11 @@ class SettingsViewModel(
 
     fun startAtBoot(on: Boolean) = change { it.copy(startAtBoot = on) }
 
-    /** Adds a game folder; the next run scans the library again. */
-    fun addFolder(path: String) {
+    /** Adds the folder a document tree link points to, or says the location can't be used; the next run scans again. */
+    fun addFolder(link: String) {
+        val path = DocumentTree.toPath(link)
+        folderError.value = path == null
+        if (path == null) return
         change { it.copy(gameFolders = (it.gameFolders + path).distinct()) }
         graph.times.update { it.copy(libraryMs = 0) }
     }
