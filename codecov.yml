@@ -1,0 +1,26 @@
+# Codecov holds the lines a pull request changes to 90%. Each test job also
+# fails on its own when what it measures drops under 80% of lines.
+coverage:
+  status:
+    project: off
+    patch:
+      default:
+        target: 90%
+
+# The patch status waits for every upload, so it is never worked out from a
+# partial run. Each part uploads once.
+codecov:
+  notify:
+    after_n_builds: 1
+comment:
+  after_n_builds: 1
+
+# An upload that doesn't arrive keeps the last commit's numbers instead of
+# counting as no coverage. Each part uploads under its own flag.
+flag_management:
+  default_rules:
+    carryforward: true
+  individual_flags:
+    - name: android
+      paths:
+        - "android/**"

@@ -1,0 +1,7 @@
+[files]
+# Lockfiles are full of hashes and package names, not prose.
+extend-exclude = ["pnpm-lock.yaml", "package-lock.json", "*.lock"]
+
+[default.extend-words]
+# DuckStation's save state extension.
+sav = "sav"

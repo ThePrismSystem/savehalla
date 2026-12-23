@@ -1,0 +1,67 @@
+{
+  "addons": [
+    "shell"
+  ],
+  "visibility": "public",
+  "codeScanning": true,
+  "coverage": true,
+  "requiredChecks": [
+    {
+      "context": "gitleaks",
+      "integration_id": 15368
+    },
+    {
+      "context": "zizmor",
+      "integration_id": 15368
+    },
+    {
+      "context": "actionlint",
+      "integration_id": 15368
+    },
+    {
+      "context": "typos",
+      "integration_id": 15368
+    },
+    {
+      "context": "markdownlint",
+      "integration_id": 15368
+    },
+    {
+      "context": "conventional-commits",
+      "integration_id": 15368
+    },
+    {
+      "context": "shell-lint",
+      "integration_id": 15368
+    },
+    {
+      "context": "shell-test",
+      "integration_id": 15368
+    },
+    {
+      "context": "analyze (actions)",
+      "integration_id": 15368
+    },
+    {
+      "context": "analyze (java-kotlin)",
+      "integration_id": 15368
+    },
+    {
+      "context": "android-lint",
+      "integration_id": 15368
+    },
+    {
+      "context": "android-test",
+      "integration_id": 15368
+    },
+    {
+      "context": "android-build",
+      "integration_id": 15368
+    },
+    {
+      "context": "codecov/patch",
+      "integration_id": 254
+    }
+  ],
+  "repoSettings": {}
+}

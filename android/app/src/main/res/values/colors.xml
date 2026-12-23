@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Memory card tokens used before Compose draws: the ground and the launcher icon. -->
+    <color name="ground">#0A0C24</color>
+    <color name="ic_launcher_background">#0A0C24</color>
+</resources>

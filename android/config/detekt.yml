@@ -1,0 +1,18 @@
+# Built on detekt's defaults (buildUponDefaultConfig); only differences are here.
+build:
+  maxIssues: 0
+
+naming:
+  FunctionNaming:
+    # Compose functions are named like types.
+    ignoreAnnotated: ["Composable"]
+
+style:
+  MagicNumber:
+    # Design tokens are named once as properties in ui.theme; screens use the names.
+    ignorePropertyDeclaration: true
+
+complexity:
+  LongParameterList:
+    # Compose functions take their state, modifier and slots as parameters.
+    ignoreAnnotated: ["Composable"]

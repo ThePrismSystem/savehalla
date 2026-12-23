@@ -1,0 +1,131 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# The key never shares a job with Gradle: `build` makes an unsigned APK without any
+# secret, and `release` signs it without running the build or its plugins.
+jobs:
+  build:
+    name: release-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The next step looks for the tagged commit in main's history.
+          fetch-depth: 0
+      - name: Check the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG isn't on main, so it can't be released."
+            exit 1
+          fi
+      - name: Read the version from the tag
+        id: version
+        run: |
+          version="$(scripts/release-version.sh "$TAG")"
+          echo "$version" >> "$GITHUB_OUTPUT"
+      # Before the build, since adding or fixing the file takes a new commit and so a new tag.
+      - name: Check the release certificate is on record
+        run: |
+          file=android/release-certificate.sha256
+          if ! [[ "$(cat "$file" 2>/dev/null)" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::$file must hold the release certificate's SHA-256 as 64 lowercase hex digits."
+            exit 1
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # A release never restores what another workflow cached.
+          cache-disabled: true
+      - name: Build the unsigned APK
+        working-directory: android
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: ./gradlew :app:assembleRelease "-Psavehalla.versionName=$NAME" "-Psavehalla.versionCode=$CODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: release-sign
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: android/release-certificate.sha256
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+      - name: Sign the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SAVEHALLA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SAVEHALLA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SAVEHALLA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SAVEHALLA_KEY_PASSWORD }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret SAVEHALLA_$name is missing."
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && base64 --decode <<< "$KEYSTORE_BASE64" > "$keystore")
+          newest="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)"
+          tools="$ANDROID_HOME/build-tools/$newest"
+          "$tools/zipalign" -P 16 4 app-release-unsigned.apk aligned.apk
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+            --out "savehalla-$VERSION.apk" aligned.apk
+      - name: Check it was signed with SaveHalla's key
+        run: |
+          expected="$(cat android/release-certificate.sha256)"
+          newest="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)"
+          certificates="$("$ANDROID_HOME/build-tools/$newest/apksigner" verify --print-certs "savehalla-$VERSION.apk")"
+          actual="$(grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' <<< "$certificates" | grep -oE '[0-9a-f]{64}$' | sort -u)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::The APK's certificate is $actual, not the one in android/release-certificate.sha256."
+            exit 1
+          fi
+          sha256sum "savehalla-$VERSION.apk" > "savehalla-$VERSION.apk.sha256"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          options=(--verify-tag --generate-notes --title "SaveHalla $VERSION")
+          if [[ "$VERSION" == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$TAG" "${options[@]}" "savehalla-$VERSION.apk" "savehalla-$VERSION.apk.sha256"
