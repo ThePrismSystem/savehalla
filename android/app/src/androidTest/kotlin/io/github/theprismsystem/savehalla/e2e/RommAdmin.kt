@@ -68,6 +68,21 @@ class RommAdmin(
 
     fun states(romId: Int): List<JSONObject> = list("api/states?rom_id=$romId")
 
+    /** The stored file of save [saveId]. */
+    fun content(saveId: Int): ByteArray {
+        val connection =
+            URI(
+                server.trimEnd('/') + "/api/saves/$saveId/content",
+            ).toURL().openConnection() as HttpURLConnection
+        try {
+            connection.setRequestProperty("Authorization", auth)
+            check(connection.responseCode in OK_CODES) { "save $saveId answered ${connection.responseCode}" }
+            return connection.inputStream.use { it.readBytes() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun list(path: String): List<JSONObject> {
         val array = JSONArray(call(path))
         return (0 until array.length()).map { array.getJSONObject(it) }
