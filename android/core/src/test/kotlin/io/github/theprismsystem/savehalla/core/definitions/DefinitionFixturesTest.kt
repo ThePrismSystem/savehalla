@@ -264,6 +264,45 @@ class DefinitionFixturesTest {
         assertEquals(listOf("switch"), peanuts.platforms)
     }
 
+    private fun prefs(vararg strings: Pair<String, String>) =
+        strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" }
+
+    @Test
+    fun peanutsReadsItsGlobalAndPerGameSaveFolders() {
+        val folders = checkNotNull(definition("peanuts").saveFolders)
+        val global = checkNotNull(folders.global)
+        assertEquals("{app_data}/shared_prefs/peanuts.xml", global.file)
+        assertEquals("/storage/SD/saves/switch", global.rootFrom(prefs("save_dir" to "/storage/SD/saves/switch")))
+        val perGame = checkNotNull(folders.perGame)
+        assertEquals("{app_data}/shared_prefs/launcher.xml", perGame.file)
+        assertEquals(
+            mapOf("0100A" to "/storage/SD/zelda"),
+            perGame.read(prefs("folder_save_0100A" to "/storage/SD/zelda", "folder_pack_0100A" to "/storage/SD/p")),
+        )
+    }
+
+    @Test
+    fun asterwakeAndBananaNativeKeepPeanutsSaves() {
+        for ((id, pkg) in listOf("asterwake" to "dev.asterwake.android", "banana-native" to "dev.bananative.android")) {
+            val definition = definition(id)
+            assertEquals(listOf(pkg), definition.packages)
+            assertEquals("peanuts", definition.layout)
+            assertEquals(listOf("{android_data}/files", "{app_data}/files"), definition.saveRoot)
+            assertEquals(listOf("nup", "nsp"), definition.extensions["switch"])
+            assertEquals("folder_save_", definition.saveFolders?.perGame?.keyPrefix)
+        }
+    }
+
+    @Test
+    fun ppssppDuoReadsItsMemoryStickFolder() {
+        val duo = definition("ppsspp-duo")
+        assertEquals(listOf("org.ppsspp.ppssppduo"), duo.packages)
+        assertEquals("ppsspp_standalone", duo.layout)
+        val link =
+            "content://com.android.externalstorage.documents/tree/6B10-F074%3Aroms%2Fpsp/document/6B10-F074%3Aroms%2Fpsp"
+        assertEquals("/storage/6B10-F074/roms/psp", checkNotNull(duo.saveRootFrom).rootFrom("$link\n"))
+    }
+
     @Test
     fun retroarchStatesAreNamedAfterTheRom() {
         val rule = definition("retroarch").states.single()

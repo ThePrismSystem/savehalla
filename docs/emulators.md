@@ -115,6 +115,16 @@ Sources:
 - Core/SaveState.cpp: states are \<game ID>_\<version>_\<slot>.ppst in PSP/PPSSPP_STATE
 - argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA
 
+## PPSSPP Duo
+
+- Packages: `org.ppsspp.ppssppduo`
+- Everything else as in PPSSPP, whose code it shares: the memory stick folder in `memstick_dir.txt` can be a document tree link, which SaveHalla reads as the folder it names
+
+Sources:
+
+- android/build.gradle.kts: the duo flavor is org.ppsspp.ppssppduo
+- UI/NativeApp.cpp: memstick_dir.txt names the memory stick folder, as in PPSSPP
+
 ## Vita3K
 
 - Packages: `org.vita3k.emulator`, `org.vita3kplus.emulator`
@@ -197,6 +207,7 @@ Sources:
 - Packages: `dev.nxnative.android.peanuts`
 - Systems: Switch
 - Save folder: `{android_data}/files`, else `{app_data}/files`
+- Moved saves: a game's own save folder, `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml`, holds that game's save as it is, with the device save in `<folder>_device` beside it. Otherwise the global save folder, `save_dir` in `{app_data}/shared_prefs/peanuts.xml`, holds a `<title id>` folder per game. A game whose own folder is the global folder uses the global folder.
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -204,6 +215,36 @@ Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder
 - Peanuts on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy beside each, which sigil leaves out; the private files folder holds none
+- Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a \<title id> folder per game
+- Asterwake's Folders.java and GameActivity.saveDir (the same code): a game's picked save folder is folder_save_\<title id> in shared_prefs/launcher.xml, used as the save itself
+
+## Asterwake
+
+- Packages: `dev.asterwake.android`
+- Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
+- Save folder: `{android_data}/files`, else `{app_data}/files`
+- Moved saves: a game's own save folder, as in Peanuts. This version has no global save folder.
+- Save layout in sigil: `peanuts`
+- Save states: not backed up
+
+Sources:
+
+- android/app/src/main/java/dev/nxnative/android/AppStorage.java: a game's save is saves/\<title id> in getExternalFilesDir, with saves/\<title id>_device beside it
+- Folders.java and GameActivity.saveDir: a picked save folder is folder_save_\<title id> in shared_prefs/launcher.xml
+- docs/guides/getting-started.md: games are dump folders, .nup files or .nsp files; SaveHalla reads the files
+
+## Banana Native
+
+- Packages: `dev.bananative.android`
+- Systems: Switch 2, from `.nup` and `.nsp` files
+- Save folder and moved saves: as in Asterwake, whose code it shares
+- Save layout in sigil: `peanuts`
+- Save states: not backed up
+
+Sources:
+
+- android/app/build.gradle: the release app is dev.bananative.android
+- AppStorage.java, Folders.java and GameActivity.saveDir: the same save folders as Asterwake
 
 ## RetroArch
 

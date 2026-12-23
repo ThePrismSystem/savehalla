@@ -1,0 +1,34 @@
+{
+  "id": "banana-native",
+  "name": "Banana Native",
+  "packages": [
+    "dev.bananative.android"
+  ],
+  "layout": "peanuts",
+  "platforms": [
+    "switch-2"
+  ],
+  "extensions": {
+    "switch": [
+      "nup",
+      "nsp"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files",
+    "{app_data}/files"
+  ],
+  "saveFolders": {
+    "perGame": {
+      "file": "{app_data}/shared_prefs/launcher.xml",
+      "keyPrefix": "folder_save_"
+    }
+  },
+  "sources": [
+    "Banana Native android/app/src/main/java/dev/nxnative/android/AppStorage.java: a game's save is saves/<title id> in getExternalFilesDir, else the private files folder, with saves/<title id>_device beside it",
+    "Banana Native Folders.java and GameActivity.saveDir: a picked save folder is folder_save_<title id> in shared_prefs/launcher.xml, used as the save itself",
+    "Banana Native android/app/build.gradle: the release app is dev.bananative.android",
+    "Asterwake docs/guides/getting-started.md: games are dump folders, .nup files or .nsp files",
+    "argosy-sigil 2.0.0 docs/platforms/switch.md: .nup and .nsp read as switch, Switch 2 ids included; layout peanuts"
+  ]
+}

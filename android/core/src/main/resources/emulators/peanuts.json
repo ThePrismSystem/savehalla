@@ -20,8 +20,21 @@
     "{android_data}/files",
     "{app_data}/files"
   ],
+  "saveFolders": {
+    "global": {
+      "file": "{app_data}/shared_prefs/peanuts.xml",
+      "format": "prefs-xml",
+      "key": "save_dir"
+    },
+    "perGame": {
+      "file": "{app_data}/shared_prefs/launcher.xml",
+      "keyPrefix": "folder_save_"
+    }
+  },
   "sources": [
     "argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/<title id>/ and saves/<title id>_device/ in the app's files folder",
-    "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none"
+    "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none",
+    "Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a <title id> folder per game",
+    "Asterwake android/app/src/main/java/dev/nxnative/android/Folders.java (the same code): a game's picked save folder is folder_save_<title id> in shared_prefs/launcher.xml, used as the save itself, with <folder>_device beside it (GameActivity.saveDir)"
   ]
 }
