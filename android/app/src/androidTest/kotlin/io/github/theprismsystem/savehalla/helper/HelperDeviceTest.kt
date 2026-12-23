@@ -118,6 +118,22 @@ class HelperDeviceTest {
         }
 
     @Test
+    fun linkAtThePartsNameIsReplacedNotFollowed() =
+        runBlocking {
+            val folder = File(context.filesDir, "linked").also { it.deleteRecursively() }
+            val elsewhere = File(context.filesDir, "elsewhere.bin").also { it.writeBytes(byteArrayOf(1)) }
+            val target = File(folder.also { it.mkdirs() }, "save.bin")
+            Os.symlink(elsewhere.path, target.path + ".savehalla-part")
+            assertIs<Ok>(session.call(byteArrayOf(4, 5, 6)) { WriteFile(it, target.path, 0, true) }.first)
+            assertContentEquals(byteArrayOf(1), elsewhere.readBytes())
+            assertContentEquals(byteArrayOf(4, 5, 6), target.readBytes())
+            assertEquals(Os.stat(folder.path).st_uid, Os.lstat(target.path).st_uid)
+            folder.deleteRecursively()
+            elsewhere.delete()
+            Unit
+        }
+
+    @Test
     fun refusesPathOfUnwatchedPackage() =
         runBlocking {
             val (response, _) = session.call { Read(it, "/data/data/com.android.providers.settings/databases/x", 0, 1) }

@@ -197,6 +197,7 @@ class HelperServer(
                 Log.i(TAG, "A client went away", e)
             } finally {
                 clients -= this
+                runCatching { handler.close() }
                 runCatching { socket.close() }
             }
         }

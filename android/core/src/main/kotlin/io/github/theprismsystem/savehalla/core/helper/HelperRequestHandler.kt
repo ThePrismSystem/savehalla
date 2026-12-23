@@ -16,6 +16,9 @@ class HelperRequestHandler(
 ) {
     private val writer = HelperFileWriter(policy, ownership)
 
+    /** Cleans up after a client that went away. */
+    fun close() = writer.abandon()
+
     fun handle(
         request: HelperRequest,
         payload: ByteArray = NONE,

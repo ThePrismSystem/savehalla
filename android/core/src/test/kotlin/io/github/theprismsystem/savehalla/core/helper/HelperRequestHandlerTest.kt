@@ -6,6 +6,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -279,6 +280,51 @@ class HelperRequestHandlerTest {
         assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, true, "abc"))
         assertEquals("abc", File(files, "digits.txt").readText())
         assertEquals(false, File(files, "digits.txt.savehalla-part").exists())
+    }
+
+    @Test
+    fun clientThatGoesAwayLeavesNoPart() {
+        write("/data/data/pkg/files/digits.txt", 0, false, "ab")
+        handler.close()
+        assertFalse(File(files, "digits.txt.savehalla-part").exists())
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun partIsOwnedLikeItsFileFromTheStart() {
+        write("/data/data/pkg/files/digits.txt", 0, false, "ab")
+        assertEquals(listOf("file digits.txt -> digits.txt.savehalla-part"), ownership.calls)
+    }
+
+    @Test
+    fun linkPlantedAsThePartIsNotFollowed() {
+        val elsewhere = File(root, "elsewhere.txt").also { it.writeText("keep") }
+        Files.createSymbolicLink(File(files, "digits.txt.savehalla-part").toPath(), elsewhere.toPath())
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, true, "abc"))
+        assertEquals("keep", elsewhere.readText())
+        assertEquals("abc", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun linkSwappedInForThePartIsNotFollowed() {
+        // As long as the part written so far, so only the link check can refuse it.
+        val elsewhere = File(root, "elsewhere.txt").also { it.writeText("ke") }
+        write("/data/data/pkg/files/digits.txt", 0, false, "ab")
+        val part = File(files, "digits.txt.savehalla-part").toPath()
+        Files.delete(part)
+        Files.createSymbolicLink(part, elsewhere.toPath())
+        assertIs<Failure>(write("/data/data/pkg/files/digits.txt", 2, true, "cd"))
+        assertEquals("ke", elsewhere.readText())
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun linkedFolderOnTheWayIsRefused() {
+        val writer = HelperFileWriter({ PathPolicy(setOf("pkg"), emptyList(), root.path) }, ownership)
+        val linked = File(files, "linked").toPath()
+        Files.createSymbolicLink(linked, File(files, "a").toPath())
+        assertTrue(writer.linkBetween(files, File(files, "linked/b/deep.txt")))
+        assertFalse(writer.linkBetween(files, File(files, "a/b/deep.txt")))
     }
 
     @Test
