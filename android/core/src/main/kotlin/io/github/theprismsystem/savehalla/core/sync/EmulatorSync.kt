@@ -30,7 +30,7 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
 import java.io.File
 
-/** Reading an emulator's save root, which on the device goes through the root helper. */
+/** Reading and writing an emulator's save root: through the root helper, or directly for shared storage. */
 interface SaveRootAccess {
     suspend fun exists(path: String): Boolean
 
@@ -48,6 +48,14 @@ interface SaveRootAccess {
     )
 
     suspend fun sha256(path: String): String
+
+    /** Puts [from]'s bytes at [path] whole, making its folders as needed. */
+    suspend fun write(
+        path: String,
+        from: File,
+    )
+
+    suspend fun remove(path: String)
 }
 
 /** When the game folders were last scanned and RomM's games last read. */

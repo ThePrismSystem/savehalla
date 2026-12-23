@@ -15,13 +15,40 @@ class HelperRequestHandlerTest {
     private val files = File(root, "data/data/pkg/files")
     private var watched: List<String> = emptyList()
     private var stopped = false
+    private val ownership = RecordingOwnership()
     private val handler =
         HelperRequestHandler(
             policy = { PathPolicy(setOf("pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
             onWatch = { watched = it },
             onStop = { stopped = true },
+            ownership = ownership,
         )
+
+    private class RecordingOwnership : FileOwnership {
+        val calls = mutableListOf<String>()
+
+        override fun likeFile(
+            model: File,
+            target: File,
+        ) {
+            calls += "file ${model.name} -> ${target.name}"
+        }
+
+        override fun likeFolder(
+            folder: File,
+            target: File,
+        ) {
+            calls += "folder ${folder.name} -> ${target.name}"
+        }
+    }
+
+    private fun write(
+        path: String,
+        offset: Long,
+        last: Boolean,
+        text: String,
+    ): HelperResponse = handler.handle(WriteFile(1, path, offset, last), text.encodeToByteArray()).first
 
     init {
         File(files, "GC/USA/Card A").mkdirs()
@@ -208,5 +235,98 @@ class HelperRequestHandlerTest {
     fun stopCallsOnStop() {
         assertEquals(Ok(10), handler.handle(Stop(10)).first)
         assertTrue(stopped)
+    }
+
+    @Test
+    fun writeReplacesAFileWhole() {
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, true, "abc"))
+        assertEquals("abc", File(files, "digits.txt").readText())
+        assertEquals(false, File(files, "digits.txt.savehalla-part").exists())
+    }
+
+    @Test
+    fun writeInPartsFinishesOnTheLast() {
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, false, "ab"))
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 2, true, "cd"))
+        assertEquals("abcd", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun unfinishedWriteLeavesTheFileAlone() {
+        write("/data/data/pkg/files/GC/USA/Card A/01-GZLE-x.gci", 0, false, "new")
+        assertEquals("gci", File(files, "GC/USA/Card A/01-GZLE-x.gci").readText())
+    }
+
+    @Test
+    fun partOutOfOrderIsRefused() {
+        assertEquals(
+            FailureCode.BAD_REQUEST,
+            assertIs<Failure>(write("/data/data/pkg/files/digits.txt", 4, false, "ab")).code,
+        )
+        write("/data/data/pkg/files/digits.txt", 0, false, "ab")
+        assertEquals(
+            FailureCode.BAD_REQUEST,
+            assertIs<Failure>(write("/data/data/pkg/files/digits.txt", 5, true, "cd")).code,
+        )
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun writeOverAFolderIsRefused() {
+        assertEquals(
+            FailureCode.BAD_REQUEST,
+            assertIs<Failure>(write("/data/data/pkg/files/GC", 0, true, "x")).code,
+        )
+    }
+
+    @Test
+    fun writeKeepsTheOldFilesOwner() {
+        write("/data/data/pkg/files/digits.txt", 0, true, "abc")
+        assertEquals(listOf("file digits.txt -> digits.txt.savehalla-part"), ownership.calls)
+    }
+
+    @Test
+    fun newFileAndFoldersTakeTheirFoldersOwner() {
+        assertIs<Ok>(write("/data/data/pkg/files/GC/EUR/Card A/01-GZLP-x.gci", 0, true, "gci"))
+        assertEquals("gci", File(files, "GC/EUR/Card A/01-GZLP-x.gci").readText())
+        assertEquals(
+            listOf("folder GC -> EUR", "folder EUR -> Card A", "folder Card A -> 01-GZLP-x.gci.savehalla-part"),
+            ownership.calls,
+        )
+    }
+
+    @Test
+    fun writeOutsideAllowedFoldersIsRefused() {
+        assertEquals(
+            FailureCode.REJECTED_PATH,
+            assertIs<Failure>(write("/data/data/other/files/x.gci", 0, true, "x")).code,
+        )
+        assertEquals(false, File(root, "data/data/other").exists())
+    }
+
+    @Test
+    fun writeIntoAMissingAppFolderFails() {
+        assertEquals(FailureCode.IO, assertIs<Failure>(write("/data/user/0/pkg/files/x.gci", 0, true, "x")).code)
+        assertEquals(false, File(root, "data/user/0/pkg").exists())
+    }
+
+    @Test
+    fun removeDeletesAFile() {
+        assertIs<Ok>(handler.handle(RemoveFile(2, "/data/data/pkg/files/digits.txt")).first)
+        assertEquals(false, File(files, "digits.txt").exists())
+    }
+
+    @Test
+    fun removeOfAMissingFileIsNotFound() {
+        val (response, _) = handler.handle(RemoveFile(3, "/data/data/pkg/files/none.txt"))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun removeOfAFolderIsRefused() {
+        val (response, _) = handler.handle(RemoveFile(4, "/data/data/pkg/files/GC"))
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)
+        assertTrue(File(files, "GC").isDirectory)
     }
 }

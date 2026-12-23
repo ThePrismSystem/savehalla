@@ -229,6 +229,17 @@ class EmulatorSyncTest {
                         "SHA-256",
                     ).digest(File(path).readBytes())
                     .joinToString("") { "%02x".format(it) }
+
+            override suspend fun write(
+                path: String,
+                from: File,
+            ) {
+                from.copyTo(File(path), overwrite = true)
+            }
+
+            override suspend fun remove(path: String) {
+                File(path).delete()
+            }
         }
 
     private fun sync(

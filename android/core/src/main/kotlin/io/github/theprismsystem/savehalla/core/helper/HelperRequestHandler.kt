@@ -5,24 +5,35 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 
-/** Answers the app's requests. It only reads, and only inside the folders [policy] allows. */
+/** Answers the app's requests, only inside the folders [policy] allows. */
 class HelperRequestHandler(
     private val policy: () -> PathPolicy,
     private val onHello: (Hello) -> HelloOk,
     private val onWatch: (List<String>) -> Unit,
     private val onStop: () -> Unit,
+    ownership: FileOwnership,
 ) {
-    fun handle(request: HelperRequest): Pair<HelperResponse, ByteArray> =
+    private val writer = HelperFileWriter(policy, ownership)
+
+    fun handle(
+        request: HelperRequest,
+        payload: ByteArray = NONE,
+    ): Pair<HelperResponse, ByteArray> =
         try {
-            dispatch(request)
+            dispatch(request, payload)
         } catch (e: PathRejected) {
             Failure(request.id, FailureCode.REJECTED_PATH, e.message.orEmpty()) to NONE
         } catch (e: IOException) {
             Failure(request.id, FailureCode.IO, e.message.orEmpty()) to NONE
         }
 
-    private fun dispatch(request: HelperRequest): Pair<HelperResponse, ByteArray> =
+    private fun dispatch(
+        request: HelperRequest,
+        payload: ByteArray,
+    ): Pair<HelperResponse, ByteArray> =
         when (request) {
+            is WriteFile -> writer.write(request, payload) to NONE
+            is RemoveFile -> writer.remove(request) to NONE
             is Hello -> hello(request) to NONE
             is Walk -> walk(request) to NONE
             is ListDir -> list(request) to NONE

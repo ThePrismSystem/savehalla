@@ -101,13 +101,35 @@ class RootFileAccessTest {
     }
 
     @Test
-    fun writeIsRefused() {
-        assertFalse(access.write(ROOT, "new.txt", byteArrayOf(1)))
+    fun writeReplacesAFile() {
+        assertTrue(access.write(ROOT, "digits.txt", "abc".encodeToByteArray()))
+        assertEquals("abc", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun writeFromCopiesALargeFileInParts() {
+        val bytes = ByteArray(BIG) { it.toByte() }
+        File(files, "big.bin").writeBytes(bytes)
+        val source = requireNotNull(access.open(ROOT, "big.bin"))
+        assertTrue(access.writeFrom(ROOT, "GC/EUR/copy.bin", source))
+        assertContentEquals(bytes, File(files, "GC/EUR/copy.bin").readBytes())
+    }
+
+    @Test
+    fun removeDeletesAFileOnce() {
+        assertTrue(access.remove(ROOT, "digits.txt"))
+        assertFalse(File(files, "digits.txt").exists())
         assertFalse(access.remove(ROOT, "digits.txt"))
-        val source = requireNotNull(access.open(ROOT, "digits.txt"))
-        assertFalse(access.writeFrom(ROOT, "copy.txt", source))
-        assertEquals("0123456789", File(files, "digits.txt").readText())
-        assertFalse(File(files, "new.txt").exists())
+    }
+
+    @Test
+    fun removeOfAFolderFails() {
+        assertFailsWith<IOException> { access.remove(ROOT, "GC") }
+    }
+
+    @Test
+    fun writeOutsideAllowedFoldersFails() {
+        assertFailsWith<IOException> { access.write("/data/data/other/files", "x.bin", byteArrayOf(1)) }
     }
 
     private fun readAll(readable: SigilReadable): ByteArray {

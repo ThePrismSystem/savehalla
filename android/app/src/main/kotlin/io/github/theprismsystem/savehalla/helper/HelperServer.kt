@@ -124,6 +124,7 @@ class HelperServer(
                     watch(watched)
                 },
                 onStop = {},
+                ownership = OsFileOwnership(),
             )
 
         fun serve() {
@@ -145,7 +146,7 @@ class HelperServer(
                     send(Failure(0, FailureCode.BAD_REQUEST, e.message.orEmpty()), NONE)
                     return
                 }
-            val (response, payload) = handler.handle(request)
+            val (response, payload) = handler.handle(request, frame.payload)
             send(response, payload)
             if (request is Stop) {
                 Log.i(TAG, "Stopped by the app")

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.helper
 
 import android.os.ParcelFileDescriptor
+import android.system.Os
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
@@ -14,8 +15,10 @@ import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Walk
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.helper.WriteFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +33,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -96,6 +100,24 @@ class HelperDeviceTest {
         }
 
     @Test
+    fun writtenFileTakesItsFoldersOwnerAndLabel() =
+        runBlocking {
+            val files = requireNotNull(context.getExternalFilesDir(null))
+            val folder = File(files, "written").also { it.deleteRecursively() }
+            val target = File(folder, "new/save.bin")
+            assertIs<Ok>(session.call(byteArrayOf(4, 5, 6)) { WriteFile(it, target.path, 0, true) }.first)
+            assertContentEquals(byteArrayOf(4, 5, 6), target.readBytes())
+            assertEquals(Os.stat(files.path).st_uid, Os.stat(target.path).st_uid)
+            assertContentEquals(Os.getxattr(files.path, LABEL), Os.getxattr(target.path, LABEL))
+            assertIs<Ok>(session.call(byteArrayOf(7)) { WriteFile(it, target.path, 0, true) }.first)
+            assertContentEquals(byteArrayOf(7), target.readBytes())
+            assertIs<Ok>(session.call { RemoveFile(it, target.path) }.first)
+            assertEquals(false, target.exists())
+            folder.deleteRecursively()
+            Unit
+        }
+
+    @Test
     fun refusesPathOfUnwatchedPackage() =
         runBlocking {
             val (response, _) = session.call { Read(it, "/data/data/com.android.providers.settings/databases/x", 0, 1) }
@@ -130,6 +152,7 @@ class HelperDeviceTest {
 
     private companion object {
         const val SETTINGS = "com.android.settings"
+        const val LABEL = "security.selinux"
         const val TIMEOUT_MS = 30_000L
         const val MANY = 2_000
 

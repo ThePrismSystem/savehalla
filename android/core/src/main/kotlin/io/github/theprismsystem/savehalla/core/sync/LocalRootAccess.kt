@@ -2,13 +2,16 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperFileWriter
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-/** Save root reads with plain file I/O, for folders in shared storage that the app can read itself. */
+/** Save root reads and writes with plain file I/O, for folders in shared storage the app can reach itself. */
 class LocalRootAccess : SaveRootAccess {
     override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) { File(path).exists() }
 
@@ -45,6 +48,28 @@ class LocalRootAccess : SaveRootAccess {
             }
             digest.digest().joinToString("") { "%02x".format(it) }
         }
+
+    override suspend fun write(
+        path: String,
+        from: File,
+    ) {
+        withContext(Dispatchers.IO) {
+            val target = File(path)
+            target.parentFile.mkdirs()
+            val part = File(path + HelperFileWriter.PART_SUFFIX)
+            from.copyTo(part, overwrite = true)
+            Files.move(
+                part.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        }
+    }
+
+    override suspend fun remove(path: String) {
+        withContext(Dispatchers.IO) { Files.delete(File(path).toPath()) }
+    }
 
     private companion object {
         const val BUFFER = 1_048_576

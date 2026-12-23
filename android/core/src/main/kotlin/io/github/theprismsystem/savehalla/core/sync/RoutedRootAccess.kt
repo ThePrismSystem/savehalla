@@ -30,4 +30,11 @@ class RoutedRootAccess(
     ) = pick(path).copy(path, into)
 
     override suspend fun sha256(path: String): String = pick(path).sha256(path)
+
+    override suspend fun write(
+        path: String,
+        from: File,
+    ) = pick(path).write(path, from)
+
+    override suspend fun remove(path: String) = pick(path).remove(path)
 }

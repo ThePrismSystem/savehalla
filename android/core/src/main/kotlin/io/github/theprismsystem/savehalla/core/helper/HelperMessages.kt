@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 1
+    const val VERSION = 2
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -62,6 +62,23 @@ data class Read(
 @Serializable
 @SerialName("readText")
 data class ReadText(
+    override val id: Long,
+    val path: String,
+) : HelperRequest
+
+/** A part of a file to write at [offset]; the bytes are the frame's payload. [last] puts the file in place. */
+@Serializable
+@SerialName("write")
+data class WriteFile(
+    override val id: Long,
+    val path: String,
+    val offset: Long,
+    val last: Boolean,
+) : HelperRequest
+
+@Serializable
+@SerialName("remove")
+data class RemoveFile(
     override val id: Long,
     val path: String,
 ) : HelperRequest
@@ -175,3 +192,7 @@ object HelperJson {
             encodeDefaults = true
         }
 }
+
+/** A failure's code and message, or the unexpected answer itself, for an error message. */
+fun HelperResponse.describe(): String =
+    (this as? Failure)?.let { "${it.code}: ${it.message}" } ?: "Unexpected answer from the helper: $this"

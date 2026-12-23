@@ -7,20 +7,23 @@ import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
-import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.HelperWrites
+import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.ReadText
+import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Text
 import io.github.theprismsystem.savehalla.core.helper.Walk
+import io.github.theprismsystem.savehalla.core.helper.describe
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-/** Save root reads through the root helper, which can open emulators' private folders. */
+/** Save root reads and writes through the root helper, which can open emulators' private folders. */
 @DeviceOnly
 class HelperRootAccess(
     private val session: HelperSession,
@@ -36,8 +39,8 @@ class HelperRootAccess(
     ): List<FileEntry>? =
         when (val response = session.call { Walk(it, root, maxDepth) }.first) {
             is Entries -> response.entries
-            is Failure -> if (response.code == FailureCode.NOT_FOUND) null else throw IOException(describe(response))
-            else -> throw IOException(describe(response))
+            is Failure -> if (response.code == FailureCode.NOT_FOUND) null else throw IOException(response.describe())
+            else -> throw IOException(response.describe())
         }
 
     override suspend fun copy(
@@ -53,6 +56,20 @@ class HelperRootAccess(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    override suspend fun write(
+        path: String,
+        from: File,
+    ) {
+        from.inputStream().use { input ->
+            HelperWrites.send(path, { input.read(it) }) { payload, build -> session.call(payload, build).first }
+        }
+    }
+
+    override suspend fun remove(path: String) {
+        val response = session.call { RemoveFile(it, path) }.first
+        if (response !is Ok) throw IOException(response.describe())
+    }
+
     /** Reads the file a megabyte at a time. */
     private suspend fun chunks(
         path: String,
@@ -62,13 +79,10 @@ class HelperRootAccess(
         var done = false
         while (!done) {
             val (response, bytes) = session.call { Read(it, path, position, FrameCodec.MAX_PAYLOAD) }
-            if (response !is Data) throw IOException(describe(response))
+            if (response !is Data) throw IOException(response.describe())
             consume(bytes)
             position += bytes.size
             done = response.eof || bytes.isEmpty()
         }
     }
-
-    private fun describe(response: HelperResponse): String =
-        (response as? Failure)?.let { "${it.code}: ${it.message}" } ?: "Unexpected answer from the helper: $response"
 }

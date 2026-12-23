@@ -85,6 +85,17 @@ class LocalRootAccessTest {
             )
         }
 
+    @Test
+    fun writesAndRemovesAFile() =
+        runTest {
+            val from = File(root, "download").apply { writeText("pulled") }
+            val target = "${root.path}/GC/EUR/Card A/01-GZLP-x.gci"
+            access.write(target, from)
+            assertEquals("pulled", File(target).readText())
+            access.remove(target)
+            assertFalse(File(target).exists())
+        }
+
     private companion object {
         const val MTIME = 1_700_000_000_000L
     }
