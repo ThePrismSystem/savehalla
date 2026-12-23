@@ -124,12 +124,7 @@ class EmulatorSync(
         return if (skip != null) {
             SyncResult.Skipped(skip)
         } else {
-            try {
-                withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
-            } catch (e: HelperGone) {
-                // Whatever was left goes in the next run, once the helper is back.
-                SyncResult.Ran(BackupOutcome.Retry(e.message.orEmpty()), emptyList())
-            }
+            withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
         }
     }
 
@@ -203,16 +198,20 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
         runner: Runners,
-    ): SyncResult {
-        val root = saveRoot(definition, pkg, access)
-        return if (root ==
-            null
-        ) {
-            SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
-        } else {
-            backUp(definition, pkg, root, access, runner)
+    ): SyncResult =
+        try {
+            val root = saveRoot(definition, pkg, access)
+            if (root ==
+                null
+            ) {
+                SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
+            } else {
+                backUp(definition, pkg, root, access, runner)
+            }
+        } catch (_: HelperGone) {
+            // Whatever was left goes in the next run, once the helper is back.
+            SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
         }
-    }
 
     /** The folder the emulator's own settings name, else the first of the definition's that exists. */
     private suspend fun saveRoot(

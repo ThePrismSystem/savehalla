@@ -194,6 +194,13 @@ class HelperRequestHandlerTest {
     }
 
     @Test
+    fun statOfAFolderHasNoSize() {
+        val entry = assertIs<StatResult>(handler.handle(Stat(4, "/data/data/pkg/files")).first).entry
+        assertEquals(true, entry?.isDirectory)
+        assertEquals(0L, entry?.size)
+    }
+
+    @Test
     fun statOfMissingIsNull() {
         assertNull(assertIs<StatResult>(handler.handle(Stat(4, "/data/data/pkg/files/none")).first).entry)
     }

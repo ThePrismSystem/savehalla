@@ -47,6 +47,12 @@ class CloseDetectorTest {
     }
 
     @Test
+    fun anEmulatorOnlySeenInTheBackgroundIsNotReplayed() {
+        event(EventType.PAUSED, at = 0)
+        assertEquals(emptyList(), detector.replay(setOf(PKG), 0))
+    }
+
+    @Test
     fun onlyTheAskedPackagesAreReplayed() {
         event(EventType.STARTED, at = 0)
         assertEquals(emptyList(), detector.replay(setOf("other.emulator"), 0))

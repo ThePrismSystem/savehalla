@@ -30,7 +30,6 @@ internal class HelperFileWriter(
         val problem =
             when {
                 target.isDirectory -> "${request.path} is a folder"
-                linkBetween(root, part) -> "${request.path} is reached through a link"
                 request.offset != 0L && !continues(part, request.offset) -> "A part of ${request.path} is missing"
                 else -> null
             }
@@ -38,7 +37,7 @@ internal class HelperFileWriter(
         if (request.offset == 0L) start(target, root, part, payload) else append(part, payload)
         return when {
             !request.last -> Ok(request.id)
-            // Checked again: the folders could have changed while the parts came in.
+            // The path was resolved when the request came in; a folder swapped for a link since is refused.
             linkBetween(root, part) -> Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} moved")
             else -> {
                 Files.move(
