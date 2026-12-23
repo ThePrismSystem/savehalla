@@ -13,15 +13,73 @@ import kotlin.test.assertTrue
 class HelperRequestHandlerTest {
     private val root: File = Files.createTempDirectory("handler").toFile().canonicalFile
     private val files = File(root, "data/data/pkg/files")
-    private var watched: List<String> = emptyList()
+    private var watch: Watch? = null
+    private val held = mutableSetOf("pkg" to 7)
+    private val resumed = mutableListOf<Pair<String, Int>>()
+    private var overlays = 0
     private var stopped = false
+    private val order = mutableListOf<String>()
+    private val ownership = RecordingOwnership()
     private val handler =
         HelperRequestHandler(
             policy = { PathPolicy(setOf("pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
-            onWatch = { watched = it },
-            onStop = { stopped = true },
+            onWatch = { watch = it },
+            onStop = {
+                stopped = true
+                order += "stop"
+            },
+            ownership = ownership,
+            emulators =
+                object : EmulatorControl {
+                    override fun running() = setOf("pkg")
+
+                    override fun ack(
+                        pkg: String,
+                        pid: Int,
+                    ) = (pkg to pid) in held
+
+                    override fun resume(
+                        pkg: String,
+                        pid: Int,
+                    ) {
+                        resumed += pkg to pid
+                    }
+
+                    override fun releaseAll() {
+                        order += "release all"
+                    }
+
+                    override fun allowOverlay() {
+                        overlays++
+                    }
+                },
         )
+
+    private class RecordingOwnership : FileOwnership {
+        val calls = mutableListOf<String>()
+
+        override fun likeFile(
+            model: File,
+            target: File,
+        ) {
+            calls += "file ${model.name} -> ${target.name}"
+        }
+
+        override fun likeFolder(
+            folder: File,
+            target: File,
+        ) {
+            calls += "folder ${folder.name} -> ${target.name}"
+        }
+    }
+
+    private fun write(
+        path: String,
+        offset: Long,
+        last: Boolean,
+        text: String,
+    ): HelperResponse = handler.handle(WriteFile(1, path, offset, last), text.encodeToByteArray()).first
 
     init {
         File(files, "GC/USA/Card A").mkdirs()
@@ -201,12 +259,146 @@ class HelperRequestHandlerTest {
     @Test
     fun watchPassesPackages() {
         assertEquals(Ok(9), handler.handle(Watch(9, listOf("org.dolphinemu.dolphinemu"))).first)
-        assertEquals(listOf("org.dolphinemu.dolphinemu"), watched)
+        assertEquals(Watch(9, listOf("org.dolphinemu.dolphinemu")), watch)
     }
 
     @Test
     fun stopCallsOnStop() {
         assertEquals(Ok(10), handler.handle(Stop(10)).first)
         assertTrue(stopped)
+    }
+
+    @Test
+    fun stopLetsHeldEmulatorsRunFirst() {
+        handler.handle(Stop(10))
+        assertEquals(listOf("release all", "stop"), order)
+    }
+
+    @Test
+    fun writeReplacesAFileWhole() {
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, true, "abc"))
+        assertEquals("abc", File(files, "digits.txt").readText())
+        assertEquals(false, File(files, "digits.txt.savehalla-part").exists())
+    }
+
+    @Test
+    fun writeInPartsFinishesOnTheLast() {
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 0, false, "ab"))
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+        assertIs<Ok>(write("/data/data/pkg/files/digits.txt", 2, true, "cd"))
+        assertEquals("abcd", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun unfinishedWriteLeavesTheFileAlone() {
+        write("/data/data/pkg/files/GC/USA/Card A/01-GZLE-x.gci", 0, false, "new")
+        assertEquals("gci", File(files, "GC/USA/Card A/01-GZLE-x.gci").readText())
+    }
+
+    @Test
+    fun partOutOfOrderIsRefused() {
+        assertEquals(
+            FailureCode.BAD_REQUEST,
+            assertIs<Failure>(write("/data/data/pkg/files/digits.txt", 4, false, "ab")).code,
+        )
+        write("/data/data/pkg/files/digits.txt", 0, false, "ab")
+        assertEquals(
+            FailureCode.BAD_REQUEST,
+            assertIs<Failure>(write("/data/data/pkg/files/digits.txt", 5, true, "cd")).code,
+        )
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun writeOverAFolderIsRefused() {
+        assertEquals(
+            FailureCode.BAD_REQUEST,
+            assertIs<Failure>(write("/data/data/pkg/files/GC", 0, true, "x")).code,
+        )
+    }
+
+    @Test
+    fun writeKeepsTheOldFilesOwner() {
+        write("/data/data/pkg/files/digits.txt", 0, true, "abc")
+        assertEquals(listOf("file digits.txt -> digits.txt.savehalla-part"), ownership.calls)
+    }
+
+    @Test
+    fun newFileAndFoldersTakeTheirFoldersOwner() {
+        assertIs<Ok>(write("/data/data/pkg/files/GC/EUR/Card A/01-GZLP-x.gci", 0, true, "gci"))
+        assertEquals("gci", File(files, "GC/EUR/Card A/01-GZLP-x.gci").readText())
+        assertEquals(
+            listOf("folder GC -> EUR", "folder EUR -> Card A", "folder Card A -> 01-GZLP-x.gci.savehalla-part"),
+            ownership.calls,
+        )
+    }
+
+    @Test
+    fun writeOutsideAllowedFoldersIsRefused() {
+        assertEquals(
+            FailureCode.REJECTED_PATH,
+            assertIs<Failure>(write("/data/data/other/files/x.gci", 0, true, "x")).code,
+        )
+        assertEquals(false, File(root, "data/data/other").exists())
+    }
+
+    @Test
+    fun writeIntoAMissingAppFolderFails() {
+        assertEquals(FailureCode.IO, assertIs<Failure>(write("/data/user/0/pkg/files/x.gci", 0, true, "x")).code)
+        assertEquals(false, File(root, "data/user/0/pkg").exists())
+    }
+
+    @Test
+    fun removeDeletesAFile() {
+        assertIs<Ok>(handler.handle(RemoveFile(2, "/data/data/pkg/files/digits.txt")).first)
+        assertEquals(false, File(files, "digits.txt").exists())
+    }
+
+    @Test
+    fun removeOfAMissingFileIsNotFound() {
+        val (response, _) = handler.handle(RemoveFile(3, "/data/data/pkg/files/none.txt"))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun removeOfAFolderIsRefused() {
+        val (response, _) = handler.handle(RemoveFile(4, "/data/data/pkg/files/GC"))
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)
+        assertTrue(File(files, "GC").isDirectory)
+    }
+
+    @Test
+    fun watchPassesThePackagesToHold() {
+        assertIs<Ok>(handler.handle(Watch(5, listOf("pkg", "other"), hold = listOf("pkg"))).first)
+        assertEquals(Watch(5, listOf("pkg", "other"), listOf("pkg")), watch)
+    }
+
+    @Test
+    fun ackAnswersWhileHeld() {
+        assertIs<Ok>(handler.handle(Ack(6, "pkg", 7)).first)
+    }
+
+    @Test
+    fun ackAfterTheHoldEndedIsNotFound() {
+        val (response, _) = handler.handle(Ack(6, "pkg", 8))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun resumeReleasesTheHold() {
+        assertIs<Ok>(handler.handle(Resume(7, "pkg", 7)).first)
+        assertEquals(listOf("pkg" to 7), resumed)
+    }
+
+    @Test
+    fun runningNamesTheRunningEmulators() {
+        assertEquals(RunningPackages(8, listOf("pkg")), handler.handle(Running(8)).first)
+    }
+
+    @Test
+    fun allowOverlayOnlyNamesThisApp() {
+        // The request names no package: the helper only ever lets its own app draw over others.
+        assertEquals(Ok(9), handler.handle(AllowOverlay(9)).first)
+        assertEquals(1, overlays)
     }
 }

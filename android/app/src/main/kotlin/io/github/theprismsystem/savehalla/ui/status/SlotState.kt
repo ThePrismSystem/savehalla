@@ -9,9 +9,9 @@ enum class SlotState { FILLED, EMPTY, WAITING, ERROR, NEEDS_ANSWER }
 fun slotsOf(kind: RowKind): Pair<SlotState, SlotState> =
     SlotState.FILLED to
         when (kind) {
-            RowKind.UPLOADED -> SlotState.FILLED
+            RowKind.UPLOADED, RowKind.DOWNLOADED -> SlotState.FILLED
             RowKind.UPLOADING, RowKind.WAITING -> SlotState.WAITING
             RowKind.FAILED -> SlotState.ERROR
             RowKind.NOT_IN_ROMM -> SlotState.EMPTY
-            RowKind.WHICH_GAME -> SlotState.NEEDS_ANSWER
+            RowKind.WHICH_GAME, RowKind.CONFLICT -> SlotState.NEEDS_ANSWER
         }

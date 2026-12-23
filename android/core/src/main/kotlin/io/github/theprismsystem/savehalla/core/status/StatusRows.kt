@@ -8,8 +8,12 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
 
-/** One game on the status screen. [candidates] is how many RomM games match a WHICH_GAME row. */
+/**
+ * One game on the status screen. [candidates] is how many RomM games match a WHICH_GAME row; [slot]
+ * is the state slot of a CONFLICT row over a save state.
+ */
 data class StatusRow(
     val path: String,
     val title: String,
@@ -18,9 +22,26 @@ data class StatusRow(
     val atMs: Long?,
     val retryAtMs: Long?,
     val candidates: Int = 0,
-)
+    val slot: Int? = null,
+) {
+    /** The row's conflict in [SyncRecords.conflicts], for a CONFLICT row. */
+    val key: String get() = Conflicts.key(path, slot)
+}
 
-enum class RowKind { UPLOADED, UPLOADING, WAITING, FAILED, NOT_IN_ROMM, WHICH_GAME }
+enum class RowKind {
+    UPLOADED,
+    DOWNLOADED,
+    UPLOADING,
+    WAITING,
+    FAILED,
+    NOT_IN_ROMM,
+    WHICH_GAME,
+    CONFLICT,
+    ;
+
+    /** The row asks the player something: which game it is, or which save to keep. */
+    val asks: Boolean get() = this == WHICH_GAME || this == CONFLICT
+}
 
 /**
  * What the records don't hold: games uploading now, uploads waiting for RomM with their next try,
@@ -43,21 +64,36 @@ object StatusRows {
         activity: SyncActivity,
         emulators: Map<String, String>,
     ): Pair<List<StatusRow>, List<StatusRow>> {
+        val which =
+            matches.mapNotNull { (path, match) ->
+                (match as? MatchResult.Several)?.let {
+                    StatusRow(
+                        path,
+                        stem(path),
+                        emulators[path].orEmpty(),
+                        RowKind.WHICH_GAME,
+                        null,
+                        null,
+                        it.candidates.size,
+                    )
+                }
+            }
+        val conflicts =
+            records.conflicts.values.map {
+                StatusRow(
+                    it.path,
+                    title(it.path, matches[it.path]),
+                    emulators[it.path].orEmpty(),
+                    RowKind.CONFLICT,
+                    null,
+                    null,
+                    slot = it.slot,
+                )
+            }
         val needs =
-            matches
-                .mapNotNull { (path, match) ->
-                    (match as? MatchResult.Several)?.let {
-                        StatusRow(
-                            path,
-                            stem(path),
-                            emulators[path].orEmpty(),
-                            RowKind.WHICH_GAME,
-                            null,
-                            null,
-                            it.candidates.size,
-                        )
-                    }
-                }.sortedBy { it.title.lowercase() }
+            (which + conflicts).sortedWith(
+                compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.slot ?: -1 },
+            )
         val answered = needs.map { it.path }.toSet()
         val known =
             records.games
@@ -100,18 +136,24 @@ object StatusRows {
         emulator: String,
     ): StatusRow {
         val retry = activity.waiting[path]
+        val pulled = record.pulledAtMs?.takeIf { it > (record.uploadedAtMs ?: Long.MIN_VALUE) }
         val kind =
             when {
                 path in activity.uploading -> RowKind.UPLOADING
                 retry != null -> RowKind.WAITING
                 record.lastError != null -> RowKind.FAILED
                 match == MatchResult.NotInRomm -> RowKind.NOT_IN_ROMM
+                pulled != null -> RowKind.DOWNLOADED
                 else -> RowKind.UPLOADED
             }
-        val title = (match as? MatchResult.Matched)?.rom?.let { it.name ?: it.fsName } ?: stem(path)
         val retryAt = if (kind == RowKind.FAILED) activity.nextCheckMs else retry
-        return StatusRow(path, title, emulator, kind, record.uploadedAtMs, retryAt)
+        return StatusRow(path, title(path, match), emulator, kind, pulled ?: record.uploadedAtMs, retryAt)
     }
+
+    private fun title(
+        path: String,
+        match: MatchResult?,
+    ) = (match as? MatchResult.Matched)?.rom?.let { it.name ?: it.fsName } ?: stem(path)
 
     private fun stem(path: String) = path.substringAfterLast('/').substringBeforeLast('.')
 }

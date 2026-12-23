@@ -22,14 +22,33 @@ data class Settings(
     val watched: Set<String> = emptySet(),
     /** Emulator package to the profile its saves are read from, for emulators with profiles. */
     val profiles: Map<String, String> = emptyMap(),
+    val mode: SyncMode = SyncMode.BACKUP_ONLY,
 ) {
     /** Whether a closed [pkg] gets its saves uploaded: backup started, signed in, and the emulator watched. */
     fun backsUp(pkg: String): Boolean = backupStarted && deviceId != null && !signedOut && pkg in watched
 
+    /** Whether newer saves in RomM come back to [pkg]: [backsUp] in two-way sync. */
+    fun pullsFor(pkg: String): Boolean = backsUp(pkg) && mode == SyncMode.TWO_WAY
+
+    /** The watched emulators the helper holds as they start, so RomM can be asked first: those it [pullsFor]. */
+    val holds: List<String> get() = watched.filter(::pullsFor).sorted()
+
+    /**
+     * The slot uploads go to: the shared one in two-way sync; otherwise one named after this device,
+     * so a backup never replaces a save another device made.
+     */
+    fun uploadSlot(deviceId: String): String = if (mode == SyncMode.TWO_WAY) SHARED_SLOT else deviceName ?: deviceId
+
     companion object {
         /** The choices the versions setting offers; null is "Off". */
         val KEEP_CHOICES: List<Int?> = listOf(null, 3, 5, 10, 20, 50)
+
+        /** The slot Argosy and RomM's own device sync treat as a game's current save. */
+        const val SHARED_SLOT = "autosave"
     }
 }
 
 enum class NotificationMode { ALWAYS, WHEN_NEEDED }
+
+/** Backup only uploads; two-way sync also brings newer saves in RomM back to the device. */
+enum class SyncMode { BACKUP_ONLY, TWO_WAY }

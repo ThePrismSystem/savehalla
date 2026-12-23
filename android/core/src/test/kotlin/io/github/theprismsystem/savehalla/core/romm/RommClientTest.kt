@@ -182,7 +182,10 @@ class RommClientTest {
                 client.uploadSave(
                     SaveUpload(12, "dolphin_standalone", "2512", "Thor", "dev-9", "c0ffee", 10, "Luigi.zip", body),
                 )
-            assertEquals(RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee"), saved)
+            assertEquals(
+                RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee", 12, "dolphin_standalone", null),
+                saved,
+            )
             val request = server.takeRequest()
             assertEquals("POST", request.method)
             val url = request.url
@@ -219,7 +222,7 @@ class RommClientTest {
             answer(200, """{"id":5,"file_name":"GZLE01.s03","updated_at":"2026-12-22T10:00:00","rom_id":12}""")
             val body = file("GZLE01.s03", "state bytes")
             val state = client.uploadState(StateUpload(12, "dolphin_standalone", "2512", "dev-9", "GZLE01.s03", body))
-            assertEquals(RommState(5, "GZLE01.s03", "2026-12-22T10:00:00"), state)
+            assertEquals(RommState(5, "GZLE01.s03", "2026-12-22T10:00:00", 12, null, null, null), state)
             val request = server.takeRequest()
             assertEquals("/api/states", request.url.encodedPath)
             assertEquals("12", request.url.queryParameter("rom_id"))
@@ -234,12 +237,115 @@ class RommClientTest {
         runBlocking {
             answer(200, "[$SAVE]")
             assertEquals(
-                listOf(RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee")),
+                listOf(
+                    RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee", 12, "dolphin_standalone", null),
+                ),
                 client.saves(12, "Thor"),
             )
             val url = server.takeRequest().url
             assertEquals("12", url.queryParameter("rom_id"))
             assertEquals("Thor", url.queryParameter("slot"))
+        }
+
+    @Test
+    fun listsSavesOfManyGamesInPages() =
+        runBlocking {
+            answer(200, "[$SAVE]")
+            answer(200, "[]")
+            answer(200, "[]")
+            val saves = client.sync.saves((1..250).toList(), "autosave")
+            assertEquals(listOf(70), saves.map { it.id })
+            val pages = List(3) { server.takeRequest().url }
+            assertEquals(listOf(100, 100, 50), pages.map { it.queryParameterValues("rom_ids").size })
+            assertEquals("250", pages.last().queryParameterValues("rom_ids").last())
+            pages.forEach {
+                assertEquals("/api/saves", it.encodedPath)
+                assertEquals("autosave", it.queryParameter("slot"))
+            }
+        }
+
+    @Test
+    fun noGamesAsksNothing() =
+        runBlocking {
+            assertEquals(emptyList(), client.sync.saves(emptyList(), "autosave"))
+            assertEquals(emptyList(), client.sync.states(emptyList()))
+            assertEquals(0, server.requestCount)
+        }
+
+    @Test
+    fun listsStates() =
+        runBlocking {
+            answer(200, "[$STATE]")
+            assertEquals(
+                listOf(RommState(5, "GSHE01.s01", "2026-12-22T10:00:00", 12, "9e10", "dolphin_standalone", "dev-1")),
+                client.sync.states(listOf(12, 13)),
+            )
+            val url = server.takeRequest().url
+            assertEquals("/api/states", url.encodedPath)
+            assertEquals(listOf("12", "13"), url.queryParameterValues("rom_ids"))
+        }
+
+    @Test
+    fun downloadSaveSendsTheDevice() =
+        runBlocking {
+            answer(200, "unit bytes")
+            val into = File(dir, "pulled.zip")
+            client.sync.downloadSave(70, "dev-9", into)
+            assertEquals("unit bytes", into.readText())
+            val url = server.takeRequest().url
+            assertEquals("/api/saves/70/content", url.encodedPath)
+            assertEquals("dev-9", url.queryParameter("device_id"))
+            assertNull(url.queryParameter("core"))
+        }
+
+    @Test
+    fun downloadStateWritesTheFile() =
+        runBlocking {
+            answer(200, "state bytes")
+            val into = File(dir, "GSHE01.s01")
+            client.sync.downloadState(5, into)
+            assertEquals("state bytes", into.readText())
+            assertEquals("/api/states/5/content", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun downloadUnauthorizedThrows() =
+        runBlocking {
+            answer(401, """{"detail":"Invalid token"}""")
+            val into = File(dir, "pulled.zip")
+            assertFailsWith<RommException.Unauthorized> { client.sync.downloadSave(70, "dev-9", into) }
+            assertFalse(into.exists())
+        }
+
+    @Test
+    fun downloadOfAMissingSaveIsHttp() =
+        runBlocking {
+            answer(404, """{"detail":"Save with ID 70 not found"}""")
+            val error = assertFailsWith<RommException.Http> { client.sync.downloadState(70, File(dir, "x")) }
+            assertEquals(404, error.code)
+        }
+
+    @Test
+    fun uploadCanOverwrite() =
+        runBlocking {
+            answer(200, SAVE)
+            answer(200, SAVE)
+            val body = file("unit.zip", "x")
+            val upload = SaveUpload(12, "eden", "0.1", "autosave", "dev-9", "c0ffee", null, "x.zip", body)
+            client.uploadSave(upload)
+            client.uploadSave(upload.copy(overwrite = true))
+            assertEquals("false", server.takeRequest().url.queryParameter("overwrite"))
+            assertEquals("true", server.takeRequest().url.queryParameter("overwrite"))
+        }
+
+    @Test
+    fun uploadConflictIs409() =
+        runBlocking {
+            answer(409, """{"detail":"The slot changed since this device last synced"}""")
+            val body = file("unit.zip", "x")
+            val upload = SaveUpload(12, "eden", "0.1", "autosave", "dev-9", "c0ffee", null, "x.zip", body)
+            val error = assertFailsWith<RommException.Conflict> { client.uploadSave(upload) }
+            assertEquals("The slot changed since this device last synced", error.detail)
         }
 
     @Test
@@ -337,5 +443,23 @@ class RommClientTest {
         const val SAVE =
             """{"id":70,"rom_id":12,"file_name":"Luigi.zip","slot":"Thor","updated_at":"2026-12-22T10:00:00",""" +
                 """"content_hash":"c0ffee","emulator":"dolphin_standalone"}"""
+        const val STATE =
+            """{"id":5,"rom_id":12,"file_name":"GSHE01.s01","updated_at":"2026-12-22T10:00:00",""" +
+                """"content_hash":"9e10","emulator":"dolphin_standalone","origin_device_id":"dev-1"}"""
     }
+
+    @Test
+    fun deviceNameReadsTheDevice() =
+        runBlocking {
+            answer(200, """{"id": "dev-2", "name": "Odin", "user_id": 1}""")
+            assertEquals("Odin", client.sync.deviceName("dev-2"))
+            assertEquals("/api/devices/dev-2", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun deviceWithoutANameIsNull() =
+        runBlocking {
+            answer(200, """{"id": "dev-2", "name": null, "user_id": 1}""")
+            assertNull(client.sync.deviceName("dev-2"))
+        }
 }

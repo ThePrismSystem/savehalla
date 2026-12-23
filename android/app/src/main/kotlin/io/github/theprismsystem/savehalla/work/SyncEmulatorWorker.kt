@@ -19,24 +19,21 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
-import io.github.theprismsystem.savehalla.core.library.LibraryScanner
-import io.github.theprismsystem.savehalla.core.match.CatalogSync
+import io.github.theprismsystem.savehalla.core.helper.Running
+import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.romm.RommClient
-import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
-import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
+import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
-import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -97,17 +94,11 @@ class SyncEmulatorWorker(
                 access.copy(path, into)
             }
         val runner = BackupRunner(collector, client, graph.records, graph.settings::read, environment)
-        val sync =
-            EmulatorSync(
-                graph.stores,
-                graph.definitions,
-                LibraryScanner(graph.definitions, SigilGameIdentifier()),
-                CatalogSync(client, graph.catalog),
-                collector,
-                SyncClock(System::currentTimeMillis) { delay(it) },
-            )
+        graph.safety.prune()
+        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg)) { running(session, pkg) }
+        val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()
-        return sync.sync(pkg, access, runner) to before
+        return sync.sync(pkg, access, runner, twoWay) to before
     }
 
     private fun report(
@@ -118,10 +109,7 @@ class SyncEmulatorWorker(
         if (result !is SyncResult.Ran) return Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
-        result.needsAnswer.firstOrNull()?.let { graph.notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
-        newRommRefusal(before)?.let { (path, answer) ->
-            graph.notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, answer)
-        }
+        attend(result, before)
         return when (result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
             BackupOutcome.SignedOut -> {
@@ -131,6 +119,24 @@ class SyncEmulatorWorker(
             }
             else -> Result.success()
         }
+    }
+
+    /** Asks for what only the player can settle, naming the first game each time. */
+    private fun attend(
+        result: SyncResult.Ran,
+        before: SyncRecords,
+    ) {
+        val notifier = graph.notifier
+        result.needsAnswer.firstOrNull()?.let { notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
+        newRommRefusal(before)?.let { (path, answer) ->
+            notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, answer)
+        }
+        graph.records
+            .read()
+            .conflicts.values
+            .firstOrNull { it.key !in before.conflicts }
+            ?.let { notifier.attention(AttentionKind.CONFLICT, File(it.path).name) }
+        result.deferred.firstOrNull()?.let { notifier.attention(AttentionKind.NEWER_IN_ROMM, File(it).name) }
     }
 
     /** A game RomM refused in this run and not before, with what RomM answered. */
@@ -143,6 +149,12 @@ class SyncEmulatorWorker(
                 record.lastError?.startsWith(ROMM_ANSWERED) == true &&
                     record.lastError != before.games[path]?.lastError
             }?.let { (path, record) -> path to record.lastError.orEmpty().removePrefix(ROMM_ANSWERED) }
+
+    /** The emulators the helper sees running; any other answer counts [pkg] as running, so nothing is pulled. */
+    private suspend fun running(
+        session: HelperSession,
+        pkg: String,
+    ): Set<String> = (session.call { Running(it) }.first as? RunningPackages)?.packages?.toSet() ?: setOf(pkg)
 
     private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
 

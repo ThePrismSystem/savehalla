@@ -30,9 +30,11 @@ import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -180,12 +182,21 @@ class EmulatorSyncTest {
         object : SaveUploader {
             override suspend fun uploadSave(upload: SaveUpload): RommSave {
                 saves += upload
-                return RommSave(1, upload.fileName, upload.slot, "now", upload.contentHash)
+                return RommSave(
+                    1,
+                    upload.fileName,
+                    upload.slot,
+                    "now",
+                    upload.contentHash,
+                    upload.romId,
+                    upload.emulator,
+                    null,
+                )
             }
 
             override suspend fun uploadState(upload: StateUpload): RommState {
                 states += upload
-                return RommState(1, upload.fileName, "now")
+                return RommState(1, upload.fileName, "now", upload.romId, null, upload.emulator, null)
             }
         }
 
@@ -229,12 +240,84 @@ class EmulatorSyncTest {
                         "SHA-256",
                     ).digest(File(path).readBytes())
                     .joinToString("") { "%02x".format(it) }
+
+            override suspend fun write(
+                path: String,
+                from: File,
+            ) {
+                from.copyTo(File(path), overwrite = true)
+            }
+
+            override suspend fun remove(path: String) {
+                File(path).delete()
+            }
         }
+
+    private var remoteSaves = listOf<RommSave>()
+    private var listings = 0
+    private val restored = mutableListOf<RestoreRequest>()
+    private val saveSource =
+        object : SaveSource {
+            override suspend fun saves(
+                romIds: List<Int>,
+                slot: String,
+            ): List<RommSave> {
+                listings++
+                return remoteSaves
+            }
+
+            override suspend fun states(romIds: List<Int>) = emptyList<RommState>()
+
+            override suspend fun downloadSave(
+                id: Int,
+                deviceId: String,
+                into: File,
+            ) = into.writeText("unit $id")
+
+            override suspend fun downloadState(
+                id: Int,
+                into: File,
+            ) = into.writeText("state $id")
+        }
+    private val restorer =
+        object : SaveRestorer {
+            override fun restore(
+                request: RestoreRequest,
+                unit: File,
+            ): RestoreResult {
+                restored += request
+                write(gci, "restored")
+                return RestoreResult.Restored("pulled", byteArrayOf(3))
+            }
+        }
+
+    private fun twoWay() =
+        TwoWay(
+            saveSource,
+            PullRunner(
+                saveSource,
+                restorer,
+                records,
+                settings::read,
+                PullEnvironment(SafetyCopies(File(dir, "safety"), { now }), { now }, File(dir, "tmp")),
+            ),
+        ) { emptySet() }
+
+    private fun glanceSync() =
+        EmulatorSync(
+            stores,
+            listOf(dolphin),
+            LibraryScanner(listOf(dolphin), identifier),
+            CatalogSync(source, JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() }),
+            collector,
+            SyncClock({ now }, { sleeps += it }),
+        )
 
     private fun sync(
         definitions: List<EmulatorDefinition> = listOf(dolphin),
         hashLimit: Long = LibraryScanner.DEFAULT_HASH_LIMIT,
         forPackage: String = pkg,
+        twoWay: TwoWay? = null,
     ) = runBlocking {
         val runner =
             BackupRunner(
@@ -256,7 +339,7 @@ class EmulatorSyncTest {
                 sleeps +=
                     it
             }),
-        ).sync(forPackage, access, runner)
+        ).sync(forPackage, access, runner, twoWay)
     }
 
     private fun write(
@@ -268,6 +351,65 @@ class EmulatorSyncTest {
     @AfterTest
     fun cleanUp() {
         dir.deleteRecursively()
+    }
+
+    @Test
+    fun twoWayPullsANewerSaveForAClosedEmulator() {
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(twoWay = twoWay()))
+        assertEquals("autosave", saves.single().slot)
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList(), pulled = 1), sync(twoWay = twoWay()))
+        assertEquals("restored", File(root, gci).readText())
+        assertEquals(root.path, restored.single().collect.saveRoot)
+    }
+
+    @Test
+    fun backupOnlyNeverPulls() {
+        write(gci)
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        sync(twoWay = twoWay())
+        assertEquals(0, listings)
+        assertEquals("Thor", saves.single().slot)
+        assertEquals(emptyList(), restored)
+    }
+
+    @Test
+    fun glanceFindsChangedSavesWithoutHashingOrWaiting() {
+        write(gci)
+        write("StateSaves/GSHE01.s01", "state")
+        sync()
+        val sync = glanceSync()
+        val unchanged = runBlocking { sync.glance(pkg, access) }
+        assertEquals(listOf(7), unchanged?.targets?.map { it.romId })
+        assertEquals(root.path, unchanged?.run?.saveRoot)
+        assertEquals(dolphin, unchanged?.run?.definition)
+        assertEquals(emptyList(), unchanged?.plan?.collect)
+        assertEquals(
+            setOf(gci),
+            unchanged
+                ?.plan
+                ?.entries
+                ?.values
+                ?.flatMap { it.keys }
+                ?.toSet(),
+        )
+        File(root, gci).apply { writeText("newer save") }.setLastModified(System.currentTimeMillis() + 60_000)
+        val identifiedBefore = identified
+        val sleepsBefore = sleeps.size
+        val changed = runBlocking { sync.glance(pkg, access) }
+        assertEquals(listOf(7), changed?.plan?.collect?.map { it.romId })
+        assertEquals(emptyList(), changed?.plan?.states)
+        assertEquals(identifiedBefore, identified)
+        assertEquals(sleepsBefore, sleeps.size)
+        assertEquals(null, runBlocking { sync.glance("org.other.emulator", access) })
     }
 
     @Test

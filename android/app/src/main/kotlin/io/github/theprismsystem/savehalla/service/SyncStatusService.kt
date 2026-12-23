@@ -10,6 +10,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Watch
@@ -18,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
+import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -85,10 +87,12 @@ class SyncStatusService : Service() {
         coroutineScope {
             graph.helperRunning.value = true
             val detector = CloseDetector()
-            var watched = emptySet<String>()
+            val guard = LaunchGuard(this@SyncStatusService, graph)
+            var told: Pair<Set<String>, List<String>>? = null
             val events =
                 launch {
                     session.events.collect { event ->
+                        if (event.type == EventType.HELD) launch { guard.onHeld(session, event.pkg, event.pid) }
                         queue(detector.onEvent(event))
                         RunningEmulators.packages = detector.running()
                     }
@@ -96,24 +100,30 @@ class SyncStatusService : Service() {
             val ticker =
                 launch {
                     while (isActive) {
-                        val wanted = graph.settings.read().watched
-                        if (wanted != watched && tell(session, wanted)) watched = wanted
+                        val settings = graph.settings.read()
+                        val wanted = settings.watched to settings.holds
+                        if (wanted != told && tell(session, wanted)) told = wanted
                         queue(detector.onTick(System.currentTimeMillis()))
                         delay(TICK_MS)
                     }
                 }
-            session.awaitGone()
-            events.cancel()
-            ticker.cancel()
-            session.close()
+            try {
+                session.awaitGone()
+            } finally {
+                // Also when the service stops: an open session would keep the helper from waking the app.
+                events.cancel()
+                ticker.cancel()
+                session.close()
+            }
         }
 
+    /** Tells the helper the watched emulators and those it holds as they start. */
     private suspend fun tell(
         session: HelperSession,
-        packages: Set<String>,
+        wanted: Pair<Set<String>, List<String>>,
     ): Boolean =
         try {
-            session.call { Watch(it, packages.toList()) }
+            session.call { Watch(it, wanted.first.toList(), wanted.second) }
             true
         } catch (_: HelperGone) {
             false
@@ -141,6 +151,10 @@ class SyncStatusService : Service() {
     companion object {
         private const val TICK_MS = 5_000L
         private const val RECONNECT_MS = 10_000L
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, SyncStatusService::class.java))
+        }
 
         /** Starts the service when the ongoing notification is on and backing up has started. */
         fun startIfWanted(context: Context) {

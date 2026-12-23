@@ -5,32 +5,63 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 
-/** Answers the app's requests. It only reads, and only inside the folders [policy] allows. */
+/** Answers the app's requests, only inside the folders [policy] allows. */
 class HelperRequestHandler(
     private val policy: () -> PathPolicy,
     private val onHello: (Hello) -> HelloOk,
-    private val onWatch: (List<String>) -> Unit,
+    private val onWatch: (Watch) -> Unit,
     private val onStop: () -> Unit,
+    ownership: FileOwnership,
+    private val emulators: EmulatorControl,
 ) {
-    fun handle(request: HelperRequest): Pair<HelperResponse, ByteArray> =
+    private val writer = HelperFileWriter(policy, ownership)
+
+    fun handle(
+        request: HelperRequest,
+        payload: ByteArray = NONE,
+    ): Pair<HelperResponse, ByteArray> =
         try {
-            dispatch(request)
+            dispatch(request, payload)
         } catch (e: PathRejected) {
             Failure(request.id, FailureCode.REJECTED_PATH, e.message.orEmpty()) to NONE
         } catch (e: IOException) {
             Failure(request.id, FailureCode.IO, e.message.orEmpty()) to NONE
         }
 
-    private fun dispatch(request: HelperRequest): Pair<HelperResponse, ByteArray> =
+    private fun dispatch(
+        request: HelperRequest,
+        payload: ByteArray,
+    ): Pair<HelperResponse, ByteArray> =
         when (request) {
+            is WriteFile -> writer.write(request, payload) to NONE
+            is RemoveFile -> writer.remove(request) to NONE
             is Hello -> hello(request) to NONE
             is Walk -> walk(request) to NONE
             is ListDir -> list(request) to NONE
             is Stat -> StatResult(request.id, policy().check(request.path).entry(request.path)) to NONE
             is Read -> read(request)
             is ReadText -> readText(request) to NONE
-            is Watch -> Ok(request.id).also { onWatch(request.packages) } to NONE
-            is Stop -> Ok(request.id).also { onStop() } to NONE
+            is ControlRequest -> control(request) to NONE
+        }
+
+    private fun control(request: ControlRequest): HelperResponse =
+        when (request) {
+            is Watch -> Ok(request.id).also { onWatch(request) }
+            is Ack ->
+                if (emulators.ack(request.pkg, request.pid)) {
+                    Ok(request.id)
+                } else {
+                    Failure(request.id, FailureCode.NOT_FOUND, "${request.pkg} isn't held")
+                }
+            is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
+            is Running -> RunningPackages(request.id, emulators.running().sorted())
+            is AllowOverlay -> Ok(request.id).also { emulators.allowOverlay() }
+            is Stop ->
+                Ok(request.id).also {
+                    // A process left held would stay frozen once the helper is gone.
+                    emulators.releaseAll()
+                    onStop()
+                }
         }
 
     private fun hello(request: Hello): HelperResponse =

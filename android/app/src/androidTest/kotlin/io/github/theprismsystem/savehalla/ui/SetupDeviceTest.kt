@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -151,5 +152,29 @@ class SetupDeviceTest {
         rule.onAllNodes(startButton).assertCountEquals(1)
         rule.onNode(startButton).performClick()
         rule.runOnIdle { assertEquals(1, started) }
+    }
+
+    @Test
+    fun setupStartsInTheChosenMode() {
+        val chosen = mutableListOf<SyncMode>()
+        var mode by mutableStateOf(SyncMode.BACKUP_ONLY)
+        rule.setContent {
+            SaveHallaTheme {
+                SetupFlow(
+                    state(SetupStep.START).copy(mode = mode),
+                    SetupActions(onMode = { chosen += it }),
+                    null,
+                    EmulatorsActions(),
+                )
+            }
+        }
+        rule.onNodeWithText(text(R.string.setup_mode_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.mode_backup_detail)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.mode_two_way)).performClick()
+        rule.runOnIdle {
+            assertEquals(listOf(SyncMode.TWO_WAY), chosen)
+            mode = SyncMode.TWO_WAY
+        }
+        rule.onNodeWithText(text(R.string.mode_two_way_detail)).assertIsDisplayed()
     }
 }

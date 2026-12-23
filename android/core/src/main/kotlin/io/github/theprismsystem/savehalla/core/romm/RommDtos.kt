@@ -17,6 +17,11 @@ internal data class SystemDto(
 )
 
 @Serializable
+internal data class DeviceDto(
+    val name: String? = null,
+)
+
+@Serializable
 internal data class DeviceInitDto(
     @SerialName("client_device_identifier") val identifier: String,
     val name: String,
@@ -109,8 +114,11 @@ internal data class SaveDto(
     val slot: String? = null,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("content_hash") val contentHash: String? = null,
+    @SerialName("rom_id") val romId: Int,
+    val emulator: String? = null,
+    @SerialName("origin_device_id") val originDeviceId: String? = null,
 ) {
-    fun toSave() = RommSave(id, fileName, slot, updatedAt, contentHash)
+    fun toSave() = RommSave(id, fileName, slot, updatedAt, contentHash, romId, emulator, originDeviceId)
 }
 
 @Serializable
@@ -118,4 +126,10 @@ internal data class StateDto(
     val id: Int,
     @SerialName("file_name") val fileName: String,
     @SerialName("updated_at") val updatedAt: String,
-)
+    @SerialName("rom_id") val romId: Int,
+    @SerialName("content_hash") val contentHash: String? = null,
+    val emulator: String? = null,
+    @SerialName("origin_device_id") val originDeviceId: String? = null,
+) {
+    fun toState() = RommState(id, fileName, updatedAt, romId, contentHash, emulator, originDeviceId)
+}

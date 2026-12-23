@@ -170,4 +170,16 @@ class BackupPlannerTest {
         assertEquals(emptyList(), plan.states)
         assertEquals(emptyList(), hashed)
     }
+
+    @Test
+    fun stateFilesListEveryMatchedSlot() {
+        val plan =
+            plan(
+                listOf(gshe),
+                emptyMap(),
+                snapshot(entry(state), entry("StateSaves/GSHE01.s02"), entry("StateSaves/GALE01.s01")),
+                mapOf(gshe.game.path to record(1, entry(state), states = mapOf(1 to "hash"))),
+            )
+        assertEquals(mapOf(1 to state, 2 to "StateSaves/GSHE01.s02"), plan.stateFiles[gshe.game.path])
+    }
 }

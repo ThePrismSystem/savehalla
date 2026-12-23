@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -88,7 +89,16 @@ class BackupRunnerTest {
             saves += upload
             bodies += upload.body.readText()
             events += "save ${upload.romId}"
-            return RommSave(saves.size, upload.fileName, upload.slot, "2026-12-22T00:00:00Z", upload.contentHash)
+            return RommSave(
+                saves.size,
+                upload.fileName,
+                upload.slot,
+                "2026-12-22T00:00:00Z",
+                upload.contentHash,
+                upload.romId,
+                upload.emulator,
+                upload.deviceId,
+            )
         }
 
         override suspend fun uploadState(upload: StateUpload): RommState {
@@ -96,7 +106,15 @@ class BackupRunnerTest {
             states += upload
             bodies += upload.body.readText()
             events += "state ${upload.fileName}"
-            return RommState(states.size, upload.fileName, "2026-12-22T00:00:00Z")
+            return RommState(
+                states.size,
+                upload.fileName,
+                "2026-12-22T00:00:00Z",
+                upload.romId,
+                "romm-${upload.fileName}",
+                upload.emulator,
+                upload.deviceId,
+            )
         }
     }
 
@@ -181,8 +199,18 @@ class BackupRunnerTest {
         assertEquals("2512 of org.dolphinemu.dolphinemu", saved.emulatorVersion)
         assertEquals("content1", saved.contentHash)
         assertEquals(NOW, saved.uploadedAtMs)
+        assertEquals("Thor", saved.slot)
         assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), saved.snapshot)
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun twoWayUploadsToAutosave() {
+        settings = settings.copy(mode = SyncMode.TWO_WAY)
+        collector.answer(gshe, collected(1))
+        run(plan(gshe))
+        assertEquals("autosave", romm.saves.single().slot)
+        assertEquals("autosave", record(gshe)?.slot)
     }
 
     @Test
@@ -373,6 +401,7 @@ class BackupRunnerTest {
         assertEquals("state at /root/$path", romm.bodies.last())
         val saved = assertNotNull(record(gshe))
         assertEquals(mapOf(1 to "sha"), saved.stateHashes)
+        assertEquals(mapOf(1 to "romm-GSHE01.s01"), saved.stateRemoteHashes)
         assertEquals(entry(path), saved.snapshot[path])
         assertEquals(entry(gci(gshe)), saved.snapshot[gci(gshe)])
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())

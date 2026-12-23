@@ -143,7 +143,7 @@ class StatusViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val client = graph.romm() ?: return@launch
             val settings = graph.settings.read()
-            val slot = settings.deviceName ?: settings.deviceId ?: return@launch
+            val slot = settings.deviceId?.let(settings::uploadSlot) ?: return@launch
             try {
                 val count = client.saves(romId, slot).size
                 versions.update { it + (romId to count) }

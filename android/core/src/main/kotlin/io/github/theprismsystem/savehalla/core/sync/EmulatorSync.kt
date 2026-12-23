@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.BackupPlanner
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.CardTitles
@@ -15,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -30,7 +32,7 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
 import java.io.File
 
-/** Reading an emulator's save root, which on the device goes through the root helper. */
+/** Reading and writing an emulator's save root: through the root helper, or directly for shared storage. */
 interface SaveRootAccess {
     suspend fun exists(path: String): Boolean
 
@@ -48,6 +50,14 @@ interface SaveRootAccess {
     )
 
     suspend fun sha256(path: String): String
+
+    /** Puts [from]'s bytes at [path] whole, making its folders as needed. */
+    suspend fun write(
+        path: String,
+        from: File,
+    )
+
+    suspend fun remove(path: String)
 }
 
 /** When the game folders were last scanned and RomM's games last read. */
@@ -71,10 +81,15 @@ data class SyncClock(
 )
 
 sealed interface SyncResult {
-    /** [needsAnswer] holds the paths of games that match several RomM games. */
+    /**
+     * [needsAnswer] holds the paths of games that match several RomM games; [pulled] counts what
+     * came down from RomM, and [deferred] the games whose newer copy waits for the emulator to close.
+     */
     data class Ran(
         val outcome: BackupOutcome,
         val needsAnswer: List<String>,
+        val pulled: Int = 0,
+        val deferred: List<String> = emptyList(),
     ) : SyncResult
 
     data class Skipped(
@@ -96,15 +111,73 @@ class EmulatorSync(
     private val collector: SaveCollector,
     private val clock: SyncClock,
 ) {
+    /** Backs up [pkg]; with [twoWay], and two-way sync on, newer saves in RomM come back too. */
     suspend fun sync(
         pkg: String,
         access: SaveRootAccess,
         runner: BackupRunner,
+        twoWay: TwoWay? = null,
     ): SyncResult {
         val definition = definitions.firstOrNull { pkg in it.packages }
         val skip = skipReason(pkg, definition)
-        return if (skip != null) SyncResult.Skipped(skip) else withRoot(checkNotNull(definition), pkg, access, runner)
+        return if (skip != null) {
+            SyncResult.Skipped(skip)
+        } else {
+            withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+        }
     }
+
+    /**
+     * What the launch check needs: the stored library and RomM games, and one walk of the save root.
+     * No refresh, no hashing, no wait for the root to be quiet, and no states.
+     */
+    suspend fun glance(
+        pkg: String,
+        access: SaveRootAccess,
+    ): LaunchGlance? {
+        val definition = definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null }
+        val root = definition?.let { saveRoot(it, pkg, access) }
+        return root?.let {
+            val saves = checkNotNull(definition).copy(states = emptyList())
+            val cards = HashMap<String, List<String>>()
+            val matched = targets(saves, catalog.cached(), hash = false).first
+            val scan =
+                Scan(saves, root, access, matched) { path ->
+                    cards.getOrPut(path) {
+                        collector.cardIds(saves.layout, root, "$root/$path")
+                    }
+                }
+            val snapshot = snapshot(root, collector.subdirs(saves.layout), access)
+            val (targets, _, plan) = scan.plan(snapshot)
+            val files =
+                snapshot.entries
+                    .filterValues { !it.isDirectory }
+                    .keys
+                    .sorted()
+            LaunchGlance(runOf(pkg, definition, root, files, access), targets, plan)
+        }
+    }
+
+    /** The run as sigil needs it: the root's files and the options the definition reads. */
+    private suspend fun runOf(
+        pkg: String,
+        definition: EmulatorDefinition,
+        root: String,
+        files: List<String>,
+        access: SaveRootAccess,
+    ): EmulatorRun {
+        val optionTexts =
+            definition.options
+                .map { it.file }
+                .distinct()
+                .associateWith { access.readText("$root/$it") }
+        return EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] })
+    }
+
+    private class Runners(
+        val backup: BackupRunner,
+        val twoWay: TwoWay?,
+    )
 
     private fun skipReason(
         pkg: String,
@@ -123,7 +196,7 @@ class EmulatorSync(
         definition: EmulatorDefinition,
         pkg: String,
         access: SaveRootAccess,
-        runner: BackupRunner,
+        runner: Runners,
     ): SyncResult {
         val root = saveRoot(definition, pkg, access)
         return if (root ==
@@ -162,7 +235,7 @@ class EmulatorSync(
         pkg: String,
         root: String,
         access: SaveRootAccess,
-        runner: BackupRunner,
+        runner: Runners,
     ): SyncResult {
         refresh()
         val (matched, needsAnswer) = targets(definition, catalog.cached())
@@ -172,46 +245,75 @@ class EmulatorSync(
         val cardIds = { path: String ->
             cards.getOrPut(path) { collector.cardIds(definition.layout, root, "$root/$path") }
         }
+        val scan = Scan(definition, root, access, matched, cardIds)
+        val (targets, located, plan) = scan.plan(snapshot)
         val files =
             snapshot.entries
                 .filterValues { !it.isDirectory }
                 .keys
                 .sorted()
-        val targets =
-            if (definition.cardsNamedByTitle) {
-                matched.map { target ->
-                    CardTitles.contentPathFor(target, cardIds, files)?.let { target.copy(contentPath = it) }
-                        ?: target
-                }
+        val run = runOf(pkg, definition, root, files, access)
+        val settings = stores.settings.read()
+        val deviceId = settings.deviceId
+        val twoWay = runner.twoWay?.takeIf { settings.pullsFor(pkg) && deviceId != null }
+        val result =
+            if (twoWay != null && deviceId != null) {
+                val input =
+                    TwoWayInput(PullPass(run, access), targets, located, plan, snapshot) {
+                        cards.clear()
+                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh).third }
+                    }
+                TwoWaySync(stores.records, twoWay, clock.now).run(input, runner.backup, deviceId)
             } else {
-                matched
+                TwoWayResult(runner.backup.run(run, plan))
             }
-        // State files carry the game's ID in their names too; they upload as states, not through sigil.
-        val saves =
-            SaveSnapshot(
-                snapshot.entries.filterKeys { path ->
-                    definition.states.none { path.startsWith("${it.folder}/") }
-                },
-            )
-        val located = SaveLocator.locate(targets, saves, cardIds)
-        val plan =
-            BackupPlanner {
-                access.sha256("$root/$it")
-            }.plan(definition, targets, located, snapshot, stores.records.read())
-        val optionTexts =
-            definition.options
-                .map { it.file }
-                .distinct()
-                .associateWith { access.readText("$root/$it") }
-        val run = EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] })
-        val outcome = runner.run(run, plan)
+        val outcome = result.outcome
         stores.records.update { all ->
             val choices =
                 (outcome as? BackupOutcome.NeedsProfile)?.let { all.profileChoices + (pkg to it.profiles) }
                     ?: all.profileChoices
             all.copy(saveRoots = all.saveRoots + (pkg to root), profileChoices = choices)
         }
-        return SyncResult.Ran(outcome, needsAnswer)
+        return SyncResult.Ran(outcome, needsAnswer, result.pulled, result.deferred)
+    }
+
+    /** Places the matched games' saves in a snapshot of the save root and plans their backup. */
+    private inner class Scan(
+        private val definition: EmulatorDefinition,
+        private val root: String,
+        private val access: SaveRootAccess,
+        private val matched: List<GameTarget>,
+        private val cardIds: (String) -> List<String>,
+    ) {
+        suspend fun plan(snapshot: SaveSnapshot): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
+            val files =
+                snapshot.entries
+                    .filterValues { !it.isDirectory }
+                    .keys
+                    .sorted()
+            val targets =
+                if (definition.cardsNamedByTitle) {
+                    matched.map { target ->
+                        CardTitles.contentPathFor(target, cardIds, files)?.let { target.copy(contentPath = it) }
+                            ?: target
+                    }
+                } else {
+                    matched
+                }
+            // State files carry the game's ID in their names too; they upload as states, not through sigil.
+            val saves =
+                SaveSnapshot(
+                    snapshot.entries.filterKeys { path ->
+                        definition.states.none { path.startsWith("${it.folder}/") }
+                    },
+                )
+            val located = SaveLocator.locate(targets, saves, cardIds)
+            val plan =
+                BackupPlanner {
+                    access.sha256("$root/$it")
+                }.plan(definition, targets, located, snapshot, stores.records.read())
+            return Triple(targets, located, plan)
+        }
     }
 
     /** Rescans the game folders and rereads RomM's games when a day has passed; RomM failing keeps the last copy. */
@@ -238,13 +340,18 @@ class EmulatorSync(
         }
     }
 
-    /** Matched games, and the paths of games that match several RomM games. Hashes read to match are kept. */
+    /**
+     * Matched games, and the paths of games that match several RomM games. With [hash], hashes
+     * matching needs are read and kept; without, only the stored ones count.
+     */
     private fun targets(
         definition: EmulatorDefinition,
         catalog: RommCatalog,
+        hash: Boolean = true,
     ): Pair<List<GameTarget>, List<String>> {
         val hashed = HashMap<String, LocalGame>()
-        val matcher = Matcher { game -> scanner.ensureHashes(game).also { hashed[it.path] = it } }
+        val matcher =
+            if (hash) Matcher { game -> scanner.ensureHashes(game).also { hashed[it.path] = it } } else Matcher { it }
         val answers = stores.answers.read()
         val results =
             stores.library

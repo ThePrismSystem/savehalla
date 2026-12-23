@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -83,5 +85,14 @@ class StatusModelTest {
             StatusModel.summary(calm.copy(uploading = listOf("Eden"), waiting = 2)),
         )
         assertEquals(Summary.Waiting(2), StatusModel.summary(calm.copy(waiting = 2, anythingUploaded = false)))
+    }
+
+    @Test
+    fun conflictsCountAsNeedingAnAnswer() {
+        val pending = PendingAnswers(mapOf("org.dolphinemu.dolphinemu" to listOf("/g/a.iso")))
+        val conflict = Conflict("/g/b.iso", 2, "org.dolphinemu.dolphinemu")
+        val records = SyncRecords(conflicts = mapOf(conflict.key to conflict))
+        assertEquals(2, StatusModel.needsAnswer(pending, records))
+        assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords()))
     }
 }

@@ -5,12 +5,14 @@
 SaveHalla uploads the saves and save states of your Android emulators to
 [RomM](https://github.com/rommapp/romm) when you close a game, so you have a backup
 and can pick the game up on another device. You launch games the way you do now, from
-the emulator or from any launcher.
+the emulator or from any launcher. With two-way sync on, SaveHalla also brings newer
+saves from RomM back to the device, and asks first when you start a game.
 
 Many emulators keep their saves under `Android/data` or in their private folder,
 where other apps can't read them. SaveHalla reads them with root, through a small
-helper process that takes requests from SaveHalla only. It never changes a save on
-the device.
+helper process that takes requests from SaveHalla only. In Back up only mode it never
+changes a save on the device. In two-way sync it writes the saves it brings from RomM,
+after keeping a copy of the files they replace.
 
 ## What it needs
 
@@ -57,13 +59,14 @@ Status screen shows each game's copy on the device next to the one in RomM.
 ## How it works
 
 [docs/how-it-works.md](docs/how-it-works.md) covers the helper, how it starts, what it
-can read, how SaveHalla tells which game a file is, and what it sends to RomM.
+can read and write, two-way sync, how SaveHalla tells which game a file is, and what it
+sends to RomM.
 
 ## Status
 
-SaveHalla has no release yet. The first version backs up saves and save states to
-RomM. Bringing a newer save from RomM back to the device comes after that. The design
-is in
+SaveHalla has no release yet. It backs up saves and save states to RomM, and with
+two-way sync it brings newer ones back. Restoring older versions, more emulators and
+the rest of the third phase come next. The design is in
 [docs/superpowers/specs/2026-12-22-savehalla-design.md](docs/superpowers/specs/2026-12-22-savehalla-design.md)
 and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 

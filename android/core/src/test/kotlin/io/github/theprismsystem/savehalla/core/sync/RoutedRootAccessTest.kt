@@ -41,6 +41,17 @@ class RoutedRootAccessTest {
             calls += "sha256 $path"
             return name
         }
+
+        override suspend fun write(
+            path: String,
+            from: File,
+        ) {
+            calls += "write $path"
+        }
+
+        override suspend fun remove(path: String) {
+            calls += "remove $path"
+        }
     }
 
     private val helper = Recorder("helper")
@@ -56,7 +67,9 @@ class RoutedRootAccessTest {
             routed.copy("$path/GC/x.gci", File("unused"))
             assertEquals("helper", routed.readText("/data/data/org.dolphinemu.dolphinemu/shared_prefs/p.xml"))
             assertEquals("helper", routed.sha256("$path/StateSaves/GZLE01.s01"))
-            assertEquals(5, helper.calls.size)
+            routed.write("$path/StateSaves/GZLE01.s01", File("unused"))
+            routed.remove("$path/StateSaves/GZLE01.s01")
+            assertEquals(7, helper.calls.size)
             assertEquals(emptyList(), local.calls)
         }
 
@@ -69,7 +82,9 @@ class RoutedRootAccessTest {
             routed.copy("$path/GC/x.gci", File("unused"))
             assertEquals("local", routed.readText("$path/Config/Dolphin.ini"))
             assertEquals("local", routed.sha256("$path/StateSaves/GZLE01.s01"))
-            assertEquals(5, local.calls.size)
+            routed.write("$path/StateSaves/GZLE01.s01", File("unused"))
+            routed.remove("$path/StateSaves/GZLE01.s01")
+            assertEquals(7, local.calls.size)
             assertEquals(emptyList(), helper.calls)
         }
 }

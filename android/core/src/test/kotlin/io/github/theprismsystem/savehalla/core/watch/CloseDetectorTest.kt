@@ -99,6 +99,27 @@ class CloseDetectorTest {
         assertEquals(emptyList(), detector.onTick(60_000))
     }
 
+    @Test
+    fun closedListsPackagesUntilTheyStartAgain() {
+        event(EventType.STARTED, pid = 1)
+        assertEquals(emptySet(), detector.closed())
+        event(EventType.DIED, pid = 1)
+        assertEquals(setOf(PKG), detector.closed())
+        event(EventType.STARTED, pid = 2)
+        assertEquals(emptySet(), detector.closed())
+    }
+
+    @Test
+    fun launchAndHoldEventsChangeNothing() {
+        event(EventType.STARTED, pid = 1)
+        event(EventType.DIED, pid = 1)
+        listOf(EventType.BOUND, EventType.CREATED, EventType.HELD, EventType.RELEASED).forEach {
+            assertEquals(emptyList(), event(it, pid = 1))
+        }
+        assertEquals(setOf(PKG), detector.closed())
+        assertEquals(emptySet(), detector.running())
+    }
+
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
     }

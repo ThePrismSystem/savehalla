@@ -1,0 +1,226 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.StateTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class TwoWayPlannerTest {
+    private val planner = TwoWayPlanner(dolphin, DEVICE)
+
+    private fun save(
+        hash: String?,
+        id: Int = 70,
+        emulator: String? = LAYOUT,
+        updatedAt: String = "2026-12-22T10:00:00",
+    ) = RommSave(id, "save.zip", "autosave", updatedAt, hash, 1, emulator, "other")
+
+    private fun state(
+        name: String,
+        hash: String?,
+        id: Int = 5,
+        emulator: String? = LAYOUT,
+        origin: String = "other",
+    ) = RommState(id, name, "2026-12-22T10:00:00", 1, hash, emulator, origin)
+
+    private fun record(
+        hash: String? = "synced",
+        slot: String? = "autosave",
+        stateHashes: Map<Int, String> = emptyMap(),
+        stateRemote: Map<Int, String> = emptyMap(),
+    ) = GameRecord(1, contentHash = hash, slot = slot, stateHashes = stateHashes, stateRemoteHashes = stateRemote)
+
+    private fun decide(
+        record: GameRecord? = record(),
+        saves: List<RommSave> = emptyList(),
+        states: List<RommState> = emptyList(),
+        here: Here = Here(),
+    ): List<GameDecision> {
+        val plan =
+            BackupPlan(
+                if (here.changed) listOf(gshe) else emptyList(),
+                here.changedStates,
+                here.entries,
+                mapOf(gshe.game.path to here.stateFiles),
+            )
+        val records = SyncRecords(listOfNotNull(record?.let { gshe.game.path to it }).toMap())
+        return planner.decide(listOf(gshe), plan, records, RemoteView.of(saves, states, LAYOUT))
+    }
+
+    /** What the backup plan found on the device. */
+    private data class Here(
+        val changed: Boolean = false,
+        val entries: Map<String, Map<String, FileEntry>> =
+            mapOf(gshe.game.path to mapOf(gci(gshe) to entry(gci(gshe)))),
+        val changedStates: List<StateTarget> = emptyList(),
+        val stateFiles: Map<Int, String> = emptyMap(),
+    )
+
+    private fun single(decisions: List<GameDecision>): GameDecision = decisions.single()
+
+    private fun changedState(slot: Int) = StateTarget(gshe, slot, path(slot), "sha$slot-new", entry(path(slot)))
+
+    private fun path(slot: Int) = "StateSaves/GSHE01.s0$slot"
+
+    @Test
+    fun newerInRommIsADownload() {
+        val newer = save("new")
+        val decision = single(decide(saves = listOf(newer)))
+        assertEquals(SyncAction.DOWNLOAD, decision.save)
+        assertEquals(newer, decision.remoteSave)
+    }
+
+    @Test
+    fun changedHereIsAnUpload() {
+        assertEquals(
+            SyncAction.UPLOAD,
+            single(decide(saves = listOf(save("synced")), here = Here(changed = true))).save,
+        )
+    }
+
+    @Test
+    fun bothChangedIsAConflict() {
+        assertEquals(SyncAction.CONFLICT, single(decide(saves = listOf(save("new")), here = Here(changed = true))).save)
+    }
+
+    @Test
+    fun sameOnBothSidesIsNothing() {
+        assertEquals(SyncAction.NOTHING, single(decide(saves = listOf(save("synced")))).save)
+    }
+
+    @Test
+    fun aSaveSyncedInAnotherSlotIsNoBase() {
+        val backedUp = record(hash = "mine", slot = "Thor")
+        assertEquals(SyncAction.CONFLICT, single(decide(backedUp, saves = listOf(save("theirs")))).save)
+        assertEquals(SyncAction.NOTHING, single(decide(backedUp, saves = listOf(save("mine")))).save)
+    }
+
+    @Test
+    fun missingInRommIsAnUpload() {
+        assertEquals(SyncAction.UPLOAD, single(decide()).save)
+    }
+
+    @Test
+    fun saveFromAnotherEmulatorIsIgnored() {
+        val decision = single(decide(saves = listOf(save("new", emulator = "retroarch_dolphin"))))
+        assertEquals(SyncAction.UPLOAD, decision.save)
+        assertNull(decision.remoteSave)
+    }
+
+    @Test
+    fun newestOfSeveralCounts() {
+        val older = save("old", id = 60, updatedAt = "2026-12-21T10:00:00")
+        val newer = save("synced", id = 70, updatedAt = "2026-12-22T10:00:00")
+        assertEquals(SyncAction.NOTHING, single(decide(saves = listOf(newer, older))).save)
+    }
+
+    @Test
+    fun noSaveHereIsADownload() {
+        val decision = single(decide(null, saves = listOf(save("theirs")), here = Here(entries = emptyMap())))
+        assertEquals(SyncAction.DOWNLOAD, decision.save)
+    }
+
+    @Test
+    fun gameWithNothingOnEitherSideIsLeftOut() {
+        assertEquals(emptyList(), decide(null, here = Here(entries = emptyMap())))
+    }
+
+    @Test
+    fun stateSlotsAreDecidedOneByOne() {
+        val decision =
+            single(
+                decide(
+                    record(stateHashes = mapOf(1 to "sha1", 2 to "sha2"), stateRemote = mapOf(1 to "r1", 2 to "r2")),
+                    saves = listOf(save("synced")),
+                    states =
+                        listOf(
+                            state("GSHE01.s01", "r1-new", id = 1),
+                            state("GSHE01.s02", "r2", id = 2),
+                            state("GSHE01.s03", "r3", id = 3),
+                        ),
+                    here =
+                        Here(
+                            changedStates = listOf(changedState(2)),
+                            stateFiles = mapOf(1 to path(1), 2 to path(2)),
+                        ),
+                ),
+            )
+        assertEquals(
+            listOf(
+                StateDecision(1, path(1), SyncAction.DOWNLOAD, state("GSHE01.s01", "r1-new", id = 1)),
+                StateDecision(2, path(2), SyncAction.UPLOAD, state("GSHE01.s02", "r2", id = 2)),
+                StateDecision(3, path(3), SyncAction.DOWNLOAD, state("GSHE01.s03", "r3", id = 3)),
+            ),
+            decision.states,
+        )
+    }
+
+    @Test
+    fun stateChangedOnBothSidesIsAConflict() {
+        val decision =
+            single(
+                decide(
+                    record(stateHashes = mapOf(1 to "sha1"), stateRemote = mapOf(1 to "r1")),
+                    states = listOf(state("GSHE01.s01", "r1-new")),
+                    here = Here(changedStates = listOf(changedState(1)), stateFiles = mapOf(1 to path(1))),
+                ),
+            )
+        assertEquals(SyncAction.CONFLICT, decision.states.single().action)
+    }
+
+    @Test
+    fun stateFromAnotherEmulatorIsIgnored() {
+        val decision =
+            single(decide(states = listOf(state("GSHE01.s01", "r1", emulator = "retroarch_dolphin"))))
+        assertEquals(emptyList(), decision.states)
+    }
+
+    @Test
+    fun stateOfAnotherGameIsIgnored() {
+        assertEquals(emptyList(), single(decide(states = listOf(state("GALE01.s01", "r1")))).states)
+    }
+
+    @Test
+    fun stateThisDeviceUploadedBeforeIsItsBase() {
+        val backedUp = record(stateHashes = mapOf(1 to "sha1"))
+        val ours = state("GSHE01.s01", "r1", origin = DEVICE)
+        val theirs = state("GSHE01.s01", "r1", origin = "other")
+        val files = mapOf(1 to path(1))
+        assertEquals(
+            SyncAction.NOTHING,
+            single(decide(backedUp, states = listOf(ours), here = Here(stateFiles = files))).states.single().action,
+        )
+        assertEquals(
+            SyncAction.DOWNLOAD,
+            single(decide(backedUp, states = listOf(theirs), here = Here(stateFiles = files))).states.single().action,
+        )
+    }
+
+    @Test
+    fun stateNeverSyncedOnBothSidesIsAConflict() {
+        val decision =
+            single(
+                decide(
+                    record(),
+                    states = listOf(state("GSHE01.s01", "r1")),
+                    here = Here(changedStates = listOf(changedState(1)), stateFiles = mapOf(1 to path(1))),
+                ),
+            )
+        assertEquals(SyncAction.CONFLICT, decision.states.single().action)
+    }
+
+    private companion object {
+        const val DEVICE = "dev-1"
+        const val LAYOUT = "dolphin_standalone"
+    }
+}

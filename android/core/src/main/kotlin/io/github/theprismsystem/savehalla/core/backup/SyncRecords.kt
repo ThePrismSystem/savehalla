@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.Serializable
 
 /** What was last backed up, per local game path, and sigil's state per `<platform>/<layout>` in base64. */
@@ -12,6 +14,10 @@ data class SyncRecords(
     val saveRoots: Map<String, String> = emptyMap(),
     /** The profiles an emulator package keeps saves for, when sigil asked which one to read. */
     val profileChoices: Map<String, List<String>> = emptyMap(),
+    /** Saves and states that changed on both sides, by [Conflict.key]. */
+    val conflicts: Map<String, Conflict> = emptyMap(),
+    /** The player's answers to conflicts, by [Conflict.key], for the next sync to act on. */
+    val answers: Map<String, Choice> = emptyMap(),
 )
 
 /** [snapshot] holds the save and state files as they were when last backed up or found unchanged. */
@@ -27,6 +33,12 @@ data class GameRecord(
     val pkg: String? = null,
     /** The version of the emulator that made the save last uploaded. */
     val emulatorVersion: String? = null,
+    /** The RomM slot [contentHash] was last synced with. */
+    val slot: String? = null,
+    /** RomM's own hash of each state slot as it was when last synced. */
+    val stateRemoteHashes: Map<Int, String> = emptyMap(),
+    /** When a save or state last came down from RomM. */
+    val pulledAtMs: Long? = null,
 )
 
 /** Changes the game's record as [pkg] backs it up; a game now matched to another ROM starts a fresh one. */

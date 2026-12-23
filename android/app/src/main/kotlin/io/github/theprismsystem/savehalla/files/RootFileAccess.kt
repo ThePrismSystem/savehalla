@@ -11,10 +11,14 @@ import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.HelperWrites
 import io.github.theprismsystem.savehalla.core.helper.ListDir
+import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
+import io.github.theprismsystem.savehalla.core.helper.describe
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -22,7 +26,7 @@ import java.io.IOException
 /**
  * Lets sigil read emulator folders through the root helper. Sigil calls it on an I/O thread and
  * expects blocking calls. A missing file or folder is null; anything else that goes wrong throws,
- * so a backup fails rather than leaving a file out. Phase 1 only reads, so every write is refused.
+ * so a backup fails rather than leaving a file out. Writes go to the helper in parts and replace the file whole.
  */
 class RootFileAccess(
     private val session: HelperSession,
@@ -70,18 +74,38 @@ class RootFileAccess(
         root: String,
         path: String,
         data: ByteArray,
-    ): Boolean = false
+    ): Boolean {
+        val input = data.inputStream()
+        send(join(root, path)) { input.read(it) }
+        return true
+    }
 
     override fun writeFrom(
         root: String,
         path: String,
         source: SigilReadable,
-    ): Boolean = false
+    ): Boolean {
+        var position = 0L
+        send(join(root, path)) { buffer ->
+            source.read(position, buffer, 0, buffer.size).also { if (it > 0) position += it }
+        }
+        return true
+    }
 
+    /** True when the file was there and is gone, false when it wasn't there. */
     override fun remove(
         root: String,
         path: String,
-    ): Boolean = false
+    ): Boolean =
+        when (val response = call { RemoveFile(it, join(root, path)) }.first) {
+            is Ok -> true
+            else -> missingOrThrow(response) ?: false
+        }
+
+    private fun send(
+        path: String,
+        read: (ByteArray) -> Int,
+    ) = runBlocking { HelperWrites.send(path, read) { payload, build -> session.call(payload, build).first } }
 
     private inner class HelperReadable(
         private val path: String,
@@ -99,7 +123,7 @@ class RootFileAccess(
             while (filled < length) {
                 val want = minOf(length - filled, FrameCodec.MAX_PAYLOAD)
                 val (response, bytes) = call { Read(it, path, position + filled, want) }
-                if (response !is Data) throw IOException(describe(response))
+                if (response !is Data) throw IOException(response.describe())
                 bytes.copyInto(buffer, offset + filled)
                 filled += bytes.size
                 if (response.eof || bytes.isEmpty()) break
@@ -111,7 +135,7 @@ class RootFileAccess(
     }
 
     private fun call(build: (Long) -> HelperRequest): Pair<HelperResponse, ByteArray> =
-        runBlocking { session.call(build) }
+        runBlocking { session.call(build = build) }
 
     private fun missingOrThrow(response: HelperResponse): Nothing? =
         if (response is Failure &&
@@ -119,11 +143,8 @@ class RootFileAccess(
         ) {
             null
         } else {
-            throw IOException(describe(response))
+            throw IOException(response.describe())
         }
-
-    private fun describe(response: HelperResponse): String =
-        (response as? Failure)?.let { "${it.code}: ${it.message}" } ?: "Unexpected answer from the helper: $response"
 
     private fun join(
         root: String,

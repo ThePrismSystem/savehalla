@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 1
+    const val VERSION = 2
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -14,6 +14,9 @@ object HelperProtocol {
 sealed interface HelperRequest {
     val id: Long
 }
+
+/** Requests about the helper's own work rather than files: what to watch and hold, and when to stop. */
+sealed interface ControlRequest : HelperRequest
 
 /** The first request on a connection; [packages] are the emulators whose folders the app may read. */
 @Serializable
@@ -66,19 +69,71 @@ data class ReadText(
     val path: String,
 ) : HelperRequest
 
-/** The packages whose starts and closes the helper reports as [EventPush]. */
+/** A part of a file to write at [offset]; the bytes are the frame's payload. [last] puts the file in place. */
+@Serializable
+@SerialName("write")
+data class WriteFile(
+    override val id: Long,
+    val path: String,
+    val offset: Long,
+    val last: Boolean,
+) : HelperRequest
+
+@Serializable
+@SerialName("remove")
+data class RemoveFile(
+    override val id: Long,
+    val path: String,
+) : HelperRequest
+
+/**
+ * The packages whose starts and closes the helper reports as [EventPush], and those of them it
+ * holds as they start, until the app answers with [Ack] and [Resume].
+ */
 @Serializable
 @SerialName("watch")
 data class Watch(
     override val id: Long,
     val packages: List<String>,
-) : HelperRequest
+    val hold: List<String> = emptyList(),
+) : ControlRequest
+
+/** The app is checking RomM for the held [pkg] and will [Resume] it; answered NOT_FOUND once it runs again. */
+@Serializable
+@SerialName("ack")
+data class Ack(
+    override val id: Long,
+    val pkg: String,
+    val pid: Int,
+) : ControlRequest
+
+@Serializable
+@SerialName("resume")
+data class Resume(
+    override val id: Long,
+    val pkg: String,
+    val pid: Int,
+) : ControlRequest
+
+/** Lets the app draw over other apps. It names no package: the helper only ever grants its own app. */
+@Serializable
+@SerialName("allow-overlay")
+data class AllowOverlay(
+    override val id: Long,
+) : ControlRequest
+
+/** Which watched emulators have a process alive, answered with [RunningPackages]. */
+@Serializable
+@SerialName("running")
+data class Running(
+    override val id: Long,
+) : ControlRequest
 
 @Serializable
 @SerialName("stop")
 data class Stop(
     override val id: Long,
-) : HelperRequest
+) : ControlRequest
 
 @Serializable
 sealed interface HelperResponse {
@@ -124,6 +179,13 @@ data class Text(
 ) : HelperResponse
 
 @Serializable
+@SerialName("running-packages")
+data class RunningPackages(
+    override val id: Long,
+    val packages: List<String>,
+) : HelperResponse
+
+@Serializable
 @SerialName("ok")
 data class Ok(
     override val id: Long,
@@ -158,7 +220,20 @@ data class FileEntry(
 )
 
 @Serializable
-enum class EventType { STARTED, DIED, RESUMED, PAUSED }
+/**
+ * What happened to a watched package's process. [BOUND] and [CREATED] mark a start the helper can
+ * hold; [HELD] and [RELEASED] are the helper's own, when it pauses the process and lets it go.
+ */
+enum class EventType {
+    STARTED,
+    DIED,
+    RESUMED,
+    PAUSED,
+    BOUND,
+    CREATED,
+    HELD,
+    RELEASED,
+}
 
 @Serializable
 data class HelperEvent(
@@ -175,3 +250,7 @@ object HelperJson {
             encodeDefaults = true
         }
 }
+
+/** A failure's code and message, or the unexpected answer itself, for an error message. */
+fun HelperResponse.describe(): String =
+    (this as? Failure)?.let { "${it.code}: ${it.message}" } ?: "Unexpected answer from the helper: $this"

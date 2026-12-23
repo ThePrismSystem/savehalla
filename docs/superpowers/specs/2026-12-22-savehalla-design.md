@@ -78,7 +78,7 @@ One small process, the helper, does everything that needs root. It runs from the
 Three starters put it there; the rest of the app doesn't care which one did:
 
 1. **`su`** (Magisk, KernelSU, APatch) through libsu.
-2. **AYN's `PServerBinder` service** on a stock Thor. Facts from thor-script-manager's README, to be confirmed on the device: service `PServerBinder`, transaction `0`, request `[command, waitFlag]`, the reply is the first line of stdout as UTF-8 (cut at 64 KiB), and a command much longer than 256 characters returns nothing. The app sends one short command that runs the helper's start script.
+2. **AYN's `PServerBinder` service** on a stock Thor. Checked on a Thor with firmware 1.0.0.492: transaction `0` takes a string array `[command, waitFlag]` with no interface token, and the reply is the command's output as a length-prefixed UTF-8 byte array. An ordinary app can call it, and the command runs as root (`u:r:pservice:s0`). That only works because SELinux on the Thor is permissive: it logs the app's lookup and call as denials without enforcing them. From thor-script-manager's README, not tested: output is cut at 64 KiB, and a command much longer than 256 characters returns nothing. The app sends one short command that runs the helper's start script.
 3. **The firmware's "Run script as Root" menu** on handhelds without `PServerBinder` (Retroid, for example). The app puts a one-line start file in `Download/<app folder>/`, and the player picks it in that menu. The menu runs files one line at a time, and lines of 256 characters or more fail, so the file is one short line.
 
 At boot, the app's boot receiver starts the helper again with starter 1 or 2. Starter 3 has no boot hook unless the firmware runs `/data/boot_start.sh` (AYN does). If the player turns on "Start at boot" there, the app adds one line to that file, and after a reboot without it, the app's notification says how to start the helper again.
@@ -93,7 +93,8 @@ Operations:
 
 - List, stat, read and write files and folders, keeping the owner, group, mode and SELinux label the emulator's files had.
 - Follow the event log and report emulator process start, process death, and foreground and background changes, for the packages the app watches.
-- Pause and resume a process (`SIGSTOP`, `SIGCONT`), force-stop an app, and start an activity again from a saved launch intent.
+- Hold an emulator as it starts: pause its process (`SIGSTOP`) and resume it (`SIGCONT`).
+- Let this app draw over other apps, for the launch popup.
 - Read an installed app's version name.
 - Wake the app (start its service) when something needs it.
 
@@ -102,7 +103,7 @@ Operations:
 The helper watches the event log (`logcat -b events`; tags such as `am_proc_start`, `am_proc_died`, `wm_on_resume_called`, `wm_on_paused_called`; the exact tags differ between Android versions and must be checked on Android 11 to 15). If the event log isn't readable, it falls back to checking `/proc` every 2 seconds.
 
 - **Close.** When a watched emulator's process dies or stays in the background for 30 seconds, the helper waits until its save files have gone 2 seconds without a change, then wakes the app to sync that emulator's changed games.
-- **Start (two-way sync only).** When a watched emulator's process starts, the helper pauses it right away and wakes the app. The app checks RomM for the games that emulator can open. If nothing is newer, the helper resumes the emulator; the whole check should stay under 2 seconds. If RomM has a newer save, the launch popup asks. Android kills an app that hasn't finished starting about 10 seconds after launch, so if the player hasn't answered by 8 seconds, the helper lets the start fail, and once they answer, it writes the save and starts the emulator again with the same launch intent. This all needs the spike (below) before it is final.
+- **Start (two-way sync only).** The helper holds a watched emulator as it starts, before the game reads its save: on a cold start once the new process has attached (`am_proc_bound`), and on a warm start when an emulator that counted as closed creates an activity again (`wm_create_activity`). The helper pauses the process itself, so the hold lands within about 50 ms, then tells the app, waking it if needed. The app asks RomM about the games that emulator can open, one request per platform. If nothing is newer, the helper resumes the emulator; the whole check should stay under 2 seconds, and on a slower network the game starts with the device's save. If RomM has a newer save, the launch popup asks. A hold lasts at most 60 seconds, and the helper resumes the emulator by itself if the app doesn't answer within 3 seconds. A button press while a held emulator has no window makes Android report an app as not responding after 5 seconds, so a hold longer than the quick check always has the popup up.
 - **Periodic check.** Every 6 hours, and when the screen turns on, the app compares every matched game with RomM. In two-way sync it pulls newer saves for emulators that aren't running and asks about conflicts through a notification.
 
 ### Notification
@@ -145,6 +146,7 @@ The sync logic comes from the RomM kit: compare the device's copy, RomM's newest
 
 - **Backup only:** upload when the device's copy changed. Never write to the device.
 - **Two-way sync:** upload or pull as the comparison says. A conflict (both changed) goes to the player: keep this device's save, keep RomM's, or decide later.
+- **Shared slot:** two-way sync uses the slot `autosave`, the one Argosy and RomM's own device sync treat as a game's current save. Backup-only mode keeps its slot named after the device.
 - **Raw files:** a save that is one file goes to RomM as that file, named the way the emulator names it, so RomM's web player and other devices can use it. A folder save goes as a zip.
 - **States:** each slot uploads as its own file, tagged with the emulator and its version. A state only comes down to the same emulator, and the app warns before pulling one made with another version.
 - **Saves made elsewhere:** an in-game save from another emulator for the same game is pulled when the definitions say the files are compatible (RetroArch's `.srm` from RomM's web player, for example).
@@ -174,23 +176,23 @@ The look follows the Memory card direction: deep indigo, light Figtree headings 
 - **First setup:** sign in to RomM, start the helper (the right starter for the device), pick the mode, pick the emulators.
 - On the Thor's bottom screen: the focused game's two slots, large, plus the face-button legend. Other devices have one screen and show the column instead.
 
-## Spike before the launch check is final
+## Spike results
 
-On the new Thor, with the regular Dolphin and one test game:
+Run on 2026-12-23 on a Thor (Android 13, firmware 1.0.0.492) with DolphinCS and one GameCube game. The launch check above follows from them.
 
-1. Does the event log report the process start before the game reads its save?
-2. Pause right at the start, then resume after 2, 8 and 12 seconds. Does Dolphin survive each one?
-3. Does an overlay popup show and take gamepad input while the emulator is paused?
-4. Does the start-again path work: let the start fail, write a save, start the same intent again?
-5. Is `PServerBinder` there on the new Thor's firmware, and can it start the helper with one short command?
-
-The spike is throwaway. Its results go into this document before the launch check is planned.
+1. The event log reports a start well before the game reads its save. `am_proc_start` came 20 to 50 ms after the launch and `am_proc_bound` about 20 ms later. Started cold, Dolphin opened the game about 0.8 seconds and its memory card about 0.9 seconds after its process started. A pause sent on the event landed 20 to 30 ms after it. On a warm start there is no process start; `wm_create_activity` for the game's activity comes first, and Dolphin opened the game about 190 ms later.
+2. Paused at `am_proc_start`, Dolphin survived 8 seconds, and at 10 seconds Android killed it ("start timeout": the process hadn't attached). Paused at `am_proc_bound`, it survived 30 and 60 seconds; paused on a warm start, 30 seconds. Each time the game then ran normally.
+3. A focusable overlay window showed 60 ms after the pause, took input focus, and got `KEYCODE_BUTTON_A` from the Thor's built-in controller while Dolphin was paused. A button press during a pause with no such window led to an "app not responding" report against the launcher after 5 seconds.
+4. Starting again works (stop the held process, write a save, start the same intent, and Dolphin read the new file a second later), but the helper can't rebuild a launcher's intent: the event log and the recent apps list leave out its extras. Holding after the process attaches makes the restart unnecessary, so the design drops it.
+5. `PServerBinder` is there and runs commands as root for an ordinary app (see the starters above).
 
 ## Phases
 
 1. **Backup.** Repository scaffold and checks; the helper with the `su` and `PServerBinder` starters; RomM sign-in; definitions for Dolphin, Eden, Azahar, DuckStation, ARMSX1, NetherSX2 and ARMSX2, and PPSSPP, checked against the packages on the maintainer's Thor; matching by hash, then ID, with "Which game is this?" when several RomM games fit; upload on close, plus a check every 6 hours for anything missed; backup-only mode; the status, games, emulators and settings screens; both notification settings. Saves on a shared memory card upload in this phase, since sigil collects them.
 2. **Two-way.** Pulls, the conflict choice, the periodic check's pulls, safety copies, and the launch check once the spike is done.
 3. **The rest.** Versions and restore, uploading games RomM doesn't have, writing to shared memory cards, matching by title, the remaining emulators (RetroArch, Vita3K, aPS3e, ARMSX3, Cemu, XenDroid, Peanuts), game folders read from emulator settings, the "Run script as Root" starter, and the Thor's bottom screen.
+
+RetroArch can sync its own saves with RomM: RomM 5.4 and later serve RetroArch's cloud sync over WebDAV at `/api/sync/retroarch/`. SaveHalla reads `retroarch.cfg`, and when `cloud_sync_enable` is on, `cloud_sync_driver` is `webdav` and `webdav_url` points at the signed-in RomM server under that path, it tells the player RetroArch already syncs with RomM and leaves it alone. `cloud_sync_sync_save_files` and `cloud_sync_sync_save_states` say which of the two RetroArch covers.
 
 ## Testing
 
@@ -203,7 +205,6 @@ The spike is throwaway. Its results go into this document before the launch chec
 
 - The helper's socket protocol and how the app authenticates to it.
 - The exact event log tags per Android version, and the `/proc` fallback.
-- Which slot name Argosy uses, so two-way sync shares it.
 - Argosy's naming convention in RomM.
 - Reading Switch title IDs without keys.
 - Retry and back-off for uploads when RomM can't be reached (uploads wait and retry, and the status screen says so).
@@ -216,7 +217,7 @@ The maintainer didn't decide these; they are the designer's calls and can be cha
 - The helper's safety rules: files in `/data/local/tmp`, a hash check before it runs, callers checked by UID, a fixed list of operations.
 - The boot receiver starts the helper through `PServerBinder` or `su`; `/data/boot_start.sh` is only used for the "Run script as Root" starter.
 - An emulator counts as closed when its process ends or it stays in the background for 30 seconds; files must be quiet for 2 seconds before upload.
-- The launch check has a 2-second budget. On a slow network the game starts with the device's save, and a notification follows if RomM turns out to be newer. Unanswered popups end the start at 8 seconds and restart the emulator after the answer.
+- The launch check has a 2-second budget. On a slow network the game starts with the device's save, and a notification follows if RomM turns out to be newer. After the spike: a hold waiting for an answer lasts at most 60 seconds, and the emulator is never restarted.
 - The periodic check runs every 6 hours and when the screen turns on.
 - "Keep previous versions" defaults to the last 10, stored in RomM, and pruning touches only this app's uploads. Safety copies stay 30 days.
 - A different revision of the same game matches, with a note on the first sync.

@@ -41,8 +41,11 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
+import io.github.theprismsystem.savehalla.ui.shell.ModeChoice
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.shell.modeDetail
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** What the helper card shows; [starter] and [startedAtMs] come from the running helper's greeting. */
@@ -72,6 +75,7 @@ data class SettingsActions(
     val onRemoveFolder: (String) -> Unit = {},
     val onSignOut: () -> Unit = {},
     val onRestartHelper: () -> Unit = {},
+    val onMode: (SyncMode) -> Unit = {},
 )
 
 const val KOFI_URL = "https://ko-fi.com/theprismsystem"
@@ -100,7 +104,7 @@ private fun LazyListScope.rows(
     actions: SettingsActions,
     helper: Boolean,
 ) {
-    item { SettingRow(stringResource(R.string.settings_mode), stringResource(R.string.settings_mode_help)) }
+    item { ModeRow(state.settings.mode, actions.onMode) }
     item { NotificationRow(state.settings.notification, actions.onNotification) }
     item { VersionsRow(state.settings.keepVersions, actions.onKeepVersions) }
     item { StartAtBootRow(state.settings.startAtBoot, actions.onStartAtBoot) }
@@ -151,6 +155,16 @@ private fun SettingRow(
 }
 
 private const val STACK_DP = 480
+
+@Composable
+private fun ModeRow(
+    mode: SyncMode,
+    onChange: (SyncMode) -> Unit,
+) {
+    SettingRow(stringResource(R.string.settings_mode), stringResource(modeDetail(mode))) {
+        ModeChoice(mode, onChange)
+    }
+}
 
 @Composable
 private fun NotificationRow(

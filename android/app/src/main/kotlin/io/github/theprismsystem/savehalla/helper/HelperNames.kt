@@ -4,6 +4,8 @@ package io.github.theprismsystem.savehalla.helper
 object HelperNames {
     const val WAKE_ACTION = "io.github.theprismsystem.savehalla.EMULATOR_CLOSED"
     const val WAKE_PACKAGE_EXTRA = "package"
+    const val HOLD_ACTION = "io.github.theprismsystem.savehalla.EMULATOR_HELD"
+    const val WAKE_PID_EXTRA = "pid"
     const val WAKE_RECEIVER = "io.github.theprismsystem.savehalla.work.WakeReceiver"
     const val PROCESS_NAME = "savehalla-helper"
 

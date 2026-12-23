@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.files
 
+import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
+import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
@@ -38,6 +40,8 @@ class FakeHelper(
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, version, "external", 0) },
             onWatch = {},
             onStop = onStop,
+            ownership = KeepOwnership,
+            emulators = NoEmulators,
         )
     val session = HelperSession(appIn, toHelper, scope)
 
@@ -52,7 +56,7 @@ class FakeHelper(
                             frame.header.decodeToString(),
                         )
                     if (request is Read) reads.incrementAndGet()
-                    val (response, payload) = handler.handle(request)
+                    val (response, payload) = handler.handle(request, frame.payload)
                     val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
                     FrameCodec.write(fromHelper, header, payload)
                 }
@@ -70,6 +74,38 @@ class FakeHelper(
         session.close()
         runCatching { fromHelper.close() }
         loop.join(JOIN_MS)
+    }
+
+    /** Files the test writes are the test's own already. */
+    private object KeepOwnership : FileOwnership {
+        override fun likeFile(
+            model: File,
+            target: File,
+        ) = Unit
+
+        override fun likeFolder(
+            folder: File,
+            target: File,
+        ) = Unit
+    }
+
+    /** The fake helper sees no emulators and holds nothing. */
+    private object NoEmulators : EmulatorControl {
+        override fun running() = emptySet<String>()
+
+        override fun allowOverlay() = Unit
+
+        override fun releaseAll() = Unit
+
+        override fun ack(
+            pkg: String,
+            pid: Int,
+        ) = false
+
+        override fun resume(
+            pkg: String,
+            pid: Int,
+        ) = Unit
     }
 
     private companion object {

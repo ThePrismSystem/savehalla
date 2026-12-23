@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -84,6 +85,7 @@ data class SetupUiState(
     val games: GamesUi,
     /** Whether the step on screen is done, so Continue can move on. */
     val canContinue: Boolean,
+    val mode: SyncMode = SyncMode.BACKUP_ONLY,
 )
 
 data class SetupActions(
@@ -97,6 +99,7 @@ data class SetupActions(
     val onRemoveFolder: (String) -> Unit = {},
     val onContinue: () -> Unit = {},
     val onStart: () -> Unit = {},
+    val onMode: (SyncMode) -> Unit = {},
 )
 
 private val STEPS =
@@ -215,7 +218,7 @@ private fun Page(
                         SetupStep.SIGN_IN -> SignInStep(state.signIn, actions)
                         SetupStep.HELPER -> HelperStep(state.helper, actions.onStartHelper)
                         SetupStep.GAMES -> GamesStep(state.games, actions)
-                        else -> StartStep()
+                        else -> StartStep(state.mode, actions.onMode)
                     }
                 }
             }

@@ -1,0 +1,284 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.Base64
+
+sealed interface PullOutcome {
+    data object Pulled : PullOutcome
+
+    /** The device's save changed since the last sync; nothing was replaced. */
+    data object Conflict : PullOutcome
+
+    /** This game couldn't be pulled; its record says why. */
+    data class Failed(
+        val reason: String,
+    ) : PullOutcome
+
+    data object SignedOut : PullOutcome
+
+    /** RomM couldn't be reached or failed; try again later. */
+    data class Retry(
+        val reason: String,
+    ) : PullOutcome
+}
+
+/** What pulls need besides RomM and sigil: where safety copies go, the time, and a folder for downloads. */
+class PullEnvironment(
+    val safety: SafetyCopies,
+    val now: () -> Long,
+    val tempDir: File,
+)
+
+/** One emulator's save root as a sync run found it. */
+class PullPass(
+    val run: EmulatorRun,
+    val access: SaveRootAccess,
+)
+
+/**
+ * Brings a save or state down from RomM in place of the device's. The download comes first, so a
+ * failed one changes nothing; then the files about to be replaced go to the safety copies; then
+ * sigil, or for a state a plain write, puts RomM's copy in place. A restore that fails partway gets
+ * the safety copy written back. The record changes only once the new files are in place.
+ */
+class PullRunner(
+    private val client: SaveSource,
+    private val restorer: SaveRestorer,
+    private val records: JsonFileStore<SyncRecords>,
+    private val settings: () -> Settings,
+    private val environment: PullEnvironment,
+) {
+    /** [located] are the game's save files now, relative to the save root. */
+    suspend fun pullSave(
+        pass: PullPass,
+        target: GameTarget,
+        remote: RommSave,
+        located: List<String>,
+        overwriteLocal: Boolean,
+    ): PullOutcome =
+        withDevice { deviceId ->
+            val identity = target.game.identity
+            val unit = File(environment.tempDir.apply { mkdirs() }, "pull-${remote.id}.unit")
+            try {
+                when {
+                    identity == null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
+                    else ->
+                        fetch(target, pass.run.pkg) { client.downloadSave(remote.id, deviceId, unit) }
+                            ?: restore(
+                                pass,
+                                SaveRestore(
+                                    target,
+                                    identity,
+                                    unit,
+                                    located,
+                                    overwriteLocal,
+                                    TwoWayPlanner.remoteToken(remote),
+                                ),
+                            )
+                }
+            } finally {
+                unit.delete()
+            }
+        }
+
+    /** Writes RomM's [remote] state at [path], relative to the save root, as the game's [slot]. */
+    suspend fun pullState(
+        pass: PullPass,
+        target: GameTarget,
+        slot: Int,
+        path: String,
+        remote: RommState,
+    ): PullOutcome =
+        withDevice {
+            val file = File(environment.tempDir.apply { mkdirs() }, "pull-state-${remote.id}")
+            try {
+                fetch(target, pass.run.pkg) { client.downloadState(remote.id, file) }
+                    ?: place(pass, StatePlace(target, slot, path, remote), file)
+            } finally {
+                file.delete()
+            }
+        }
+
+    /** [token] is what the next sync compares with RomM's save, recorded once it's restored. */
+    private class SaveRestore(
+        val target: GameTarget,
+        val identity: GameIdentity,
+        val unit: File,
+        val located: List<String>,
+        val overwriteLocal: Boolean,
+        val token: String,
+    )
+
+    private class StatePlace(
+        val target: GameTarget,
+        val slot: Int,
+        val path: String,
+        val remote: RommState,
+    )
+
+    private suspend fun withDevice(block: suspend (String) -> PullOutcome): PullOutcome {
+        val current = settings()
+        val deviceId = current.deviceId
+        return if (current.signedOut || deviceId == null) PullOutcome.SignedOut else block(deviceId)
+    }
+
+    /** Runs a download: null once it is done, else what became of the pull. */
+    private suspend fun fetch(
+        target: GameTarget,
+        pkg: String,
+        download: suspend () -> Unit,
+    ): PullOutcome? =
+        try {
+            download()
+            null
+        } catch (_: RommException.Unauthorized) {
+            PullOutcome.SignedOut
+        } catch (e: RommException.Unreachable) {
+            PullOutcome.Retry(e.message.orEmpty())
+        } catch (e: RommException.Http) {
+            if (e.code >=
+                SERVER_ERROR
+            ) {
+                PullOutcome.Retry(e.message.orEmpty())
+            } else {
+                failed(target, pkg, e.message.orEmpty())
+            }
+        } catch (e: RommException) {
+            failed(target, pkg, e.message.orEmpty())
+        }
+
+    private suspend fun restore(
+        pass: PullPass,
+        save: SaveRestore,
+    ): PullOutcome {
+        val run = pass.run
+        val kept =
+            try {
+                environment.safety.keep(save.target.game.path, run.saveRoot, save.located) { path, into ->
+                    pass.access.copy(path, into)
+                }
+            } catch (e: IOException) {
+                return failed(save.target, run.pkg, "Couldn't copy the save before replacing it: ${e.message}")
+            }
+        val key = "${save.identity.platform}/${run.definition.layout}"
+        val request =
+            CollectRequest(
+                save.identity,
+                run.definition.layout,
+                save.target.contentPath,
+                run.saveRoot,
+                run.listing,
+                run.options,
+                settings().profiles[run.pkg],
+                records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
+            )
+        return when (val result = restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)) {
+            is RestoreResult.Restored -> {
+                records.update { all ->
+                    all
+                        .withGame(save.target.game.path, save.target.romId, run.pkg) {
+                            it.copy(
+                                contentHash = save.token,
+                                slot = Settings.SHARED_SLOT,
+                                pulledAtMs = environment.now(),
+                                lastError = null,
+                            )
+                        }.copy(sigilState = all.sigilState + (key to BASE64_OUT.encodeToString(result.state)))
+                }
+                PullOutcome.Pulled
+            }
+            RestoreResult.Conflict -> PullOutcome.Conflict
+            is RestoreResult.Refused -> {
+                if (result.code == RestoreResult.IO && kept != null) putBack(kept, pass.access)
+                failed(save.target, run.pkg, listOfNotNull(result.code, result.problem).joinToString(": "))
+            }
+        }
+    }
+
+    private suspend fun putBack(
+        kept: File,
+        access: SaveRootAccess,
+    ) {
+        try {
+            environment.safety.putBack(kept) { path, from -> access.write(path, from) }
+        } catch (_: IOException) {
+            // The copy stays in the safety folder for its 30 days.
+        }
+    }
+
+    private suspend fun place(
+        pass: PullPass,
+        state: StatePlace,
+        file: File,
+    ): PullOutcome {
+        val run = pass.run
+        val full = "${run.saveRoot}/${state.path}"
+        return try {
+            if (pass.access.exists(full)) {
+                environment.safety.keep(state.target.game.path, run.saveRoot, listOf(state.path)) { path, into ->
+                    pass.access.copy(path, into)
+                }
+            }
+            pass.access.write(full, file)
+            val sha = sha256(file)
+            records.update { all ->
+                all.withGame(state.target.game.path, state.target.romId, run.pkg) {
+                    it.copy(
+                        stateHashes = it.stateHashes + (state.slot to sha),
+                        stateRemoteHashes =
+                            state.remote.contentHash?.let { hash -> it.stateRemoteHashes + (state.slot to hash) }
+                                ?: (it.stateRemoteHashes - state.slot),
+                        pulledAtMs = environment.now(),
+                        lastError = null,
+                    )
+                }
+            }
+            PullOutcome.Pulled
+        } catch (e: IOException) {
+            failed(state.target, run.pkg, "Couldn't write ${state.path.substringAfterLast('/')}: ${e.message}")
+        }
+    }
+
+    private fun failed(
+        target: GameTarget,
+        pkg: String,
+        message: String,
+    ): PullOutcome {
+        records.update { all -> all.withGame(target.game.path, target.romId, pkg) { it.copy(lastError = message) } }
+        return PullOutcome.Failed(message)
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        const val SERVER_ERROR = 500
+        const val BUFFER = 64 * 1024
+        val BASE64_IN: Base64.Decoder = Base64.getDecoder()
+        val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
+    }
+}

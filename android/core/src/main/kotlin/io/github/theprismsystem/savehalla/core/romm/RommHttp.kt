@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
+import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -32,7 +33,7 @@ internal class RommHttp(
     suspend fun <T> get(
         url: HttpUrl,
         serializer: KSerializer<T>,
-    ): T = decode(check(call(request(url).get().build())), serializer)
+    ): T = decode(check(call(request(url).get().build(), ::answer)), serializer)
 
     suspend fun <T> post(
         url: HttpUrl,
@@ -44,7 +45,24 @@ internal class RommHttp(
     suspend fun postRaw(
         url: HttpUrl,
         body: RequestBody,
-    ): Answer = call(request(url).post(body).build())
+    ): Answer = call(request(url).post(body).build(), ::answer)
+
+    /** Writes a successful answer's body to [into]; any other answer throws as [check] does and leaves no file. */
+    suspend fun download(
+        url: HttpUrl,
+        into: File,
+    ) {
+        val failed =
+            call(request(url).get().build()) { response ->
+                if (response.code in OK_CODES) {
+                    into.outputStream().use { response.body.byteStream().copyTo(it) }
+                    null
+                } else {
+                    Answer(response.code, response.body.string())
+                }
+            }
+        failed?.let(::check)
+    }
 
     fun check(answer: Answer): String =
         when {
@@ -60,10 +78,9 @@ internal class RommHttp(
     ): T =
         try {
             JSON.decodeFromString(serializer, body)
-        } catch (e: SerializationException) {
-            throw unreadable(e)
         } catch (e: IllegalArgumentException) {
-            throw unreadable(e)
+            // Also a SerializationException, which extends it.
+            throw RommException.Http(OK, "RomM sent an answer SaveHalla can't read (${e::class.simpleName})")
         }
 
     /** RomM's `detail`: a string as it is, anything else (a validation list) as JSON text. */
@@ -83,16 +100,16 @@ internal class RommHttp(
         }
     }
 
-    private fun unreadable(e: Exception) =
-        RommException.Http(OK, "RomM sent an answer SaveHalla can't read (${e::class.simpleName})")
-
     private fun request(url: HttpUrl): Request.Builder {
         val builder = Request.Builder().url(url)
         token()?.let { builder.header("Authorization", "Bearer $it") }
         return builder
     }
 
-    private suspend fun call(request: Request): Answer =
+    private suspend fun <T> call(
+        request: Request,
+        read: (Response) -> T,
+    ): T =
         suspendCancellableCoroutine { continuation ->
             val call = http.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -110,7 +127,7 @@ internal class RommHttp(
                         response: Response,
                     ) {
                         try {
-                            continuation.resume(response.use { Answer(it.code, it.body.string()) })
+                            continuation.resume(response.use(read))
                         } catch (e: IOException) {
                             continuation.resumeWithException(RommException.Unreachable(e))
                         }
@@ -120,6 +137,8 @@ internal class RommHttp(
         }
 
     companion object {
+        private fun answer(response: Response) = Answer(response.code, response.body.string())
+
         val JSON =
             Json {
                 ignoreUnknownKeys = true

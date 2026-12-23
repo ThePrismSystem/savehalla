@@ -21,11 +21,19 @@ data class StateTarget(
     val entry: FileEntry,
 )
 
-/** [entries] holds, per game path, the save files found for it, recorded once its unit is backed up. */
+/**
+ * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up;
+ * [stateFiles], every state file found for it by slot, changed or not. Two-way sync adds the games
+ * to upload even when sigil finds them unchanged ([force]) and those that replace RomM's newer save
+ * ([overwrite]), by game path.
+ */
 data class BackupPlan(
     val collect: List<GameTarget>,
     val states: List<StateTarget>,
     val entries: Map<String, Map<String, FileEntry>> = emptyMap(),
+    val stateFiles: Map<String, Map<Int, String>> = emptyMap(),
+    val force: Set<String> = emptySet(),
+    val overwrite: Set<String> = emptySet(),
 )
 
 /** Picks the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */
@@ -54,8 +62,14 @@ class BackupPlanner(
                     records.games[it.game.path]?.takeIf { record -> record.romId == it.romId }
             }
         val collect = targets.filter { needsCollect(entries.getValue(it.game.path), current[it.game.path]) }
-        val states = targets.flatMap { statesOf(definition, it, now, current[it.game.path]) }
-        return BackupPlan(collect, states, entries)
+        val stateFiles = targets.associate { it.game.path to stateFilesOf(definition, it, now) }
+        val states =
+            targets.flatMap { target ->
+                stateFiles.getValue(target.game.path).mapNotNull { (slot, path) ->
+                    stateTarget(target, slot, path, now.entries.getValue(path), current[target.game.path])
+                }
+            }
+        return BackupPlan(collect, states, entries, stateFiles)
     }
 
     private fun needsCollect(
@@ -65,22 +79,21 @@ class BackupPlanner(
         entries.isNotEmpty() &&
             (record == null || entries.any { (path, entry) -> SaveSnapshot.differs(entry, record.snapshot[path]) })
 
-    private suspend fun statesOf(
+    /** The game's state files in the snapshot, by slot. */
+    private fun stateFilesOf(
         definition: EmulatorDefinition,
         target: GameTarget,
         now: SaveSnapshot,
-        record: GameRecord?,
-    ): List<StateTarget> {
-        val identity = target.game.identity ?: return emptyList()
-        return definition.states.flatMap { rule ->
-            now.entries
-                .filter { (path, entry) -> !entry.isDirectory && path.substringBeforeLast('/', "") == rule.folder }
-                .mapNotNull { (path, entry) ->
-                    rule.matches(path.substringAfterLast('/'), identity)?.let { slot ->
-                        stateTarget(target, slot, path, entry, record)
+    ): Map<Int, String> {
+        val identity = target.game.identity ?: return emptyMap()
+        return definition.states
+            .flatMap { rule ->
+                now.entries
+                    .filter { (path, entry) -> !entry.isDirectory && path.substringBeforeLast('/', "") == rule.folder }
+                    .mapNotNull { (path, _) ->
+                        rule.matches(path.substringAfterLast('/'), identity)?.let { it to path }
                     }
-                }
-        }
+            }.toMap()
     }
 
     /** A state file not touched since its last upload isn't read again. */

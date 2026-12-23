@@ -34,6 +34,9 @@ class PathPolicy(
                 listOf("/data/data/$pkg", "/data/user/0/$pkg") + volumes.map { "${it.backing}/Android/data/$pkg" }
             }.map { File(rootPrefix + it).canonicalFile }
 
+    /** The allowed folder [file] (a path [check] returned) sits in. */
+    fun rootOf(file: File): File = allowed.first { file == it || file.path.startsWith(it.path + File.separator) }
+
     /** The real file behind [path], with symlinks and `..` resolved, or [PathRejected] when it is outside. */
     fun check(path: String): File {
         if (!path.startsWith("/") || '\u0000' in path) throw PathRejected(path)

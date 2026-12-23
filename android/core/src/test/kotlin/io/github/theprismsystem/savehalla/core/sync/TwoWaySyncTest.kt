@@ -1,0 +1,490 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.BackupPlanner
+import io.github.theprismsystem.savehalla.core.backup.BackupRunner
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.SaveUploader
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import io.github.theprismsystem.savehalla.core.romm.SaveUpload
+import io.github.theprismsystem.savehalla.core.romm.StateUpload
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TwoWaySyncTest {
+    private val dir: File = Files.createTempDirectory("twoway").toFile()
+    private val root = File(dir, "root").also { it.mkdirs() }
+    private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
+    private val settings =
+        JsonFileStore(File(dir, "settings.json"), Settings.serializer()) {
+            Settings(
+                deviceName = "Thor",
+                deviceId = DEVICE,
+                backupStarted = true,
+                watched = setOf(PKG),
+                mode = SyncMode.TWO_WAY,
+            )
+        }
+    private val access = LocalRootAccess()
+    private var running = emptySet<String>()
+    private var collected: CollectResult =
+        CollectResult.Collected(
+            "save.gci",
+            "local-hash",
+            "identity",
+            true,
+            byteArrayOf(1),
+            4,
+        )
+    private val uploads = mutableListOf<SaveUpload>()
+    private val stateUploads = mutableListOf<StateUpload>()
+    private var refuseUpload: RommException? = null
+    private val restores = mutableListOf<RestoreRequest>()
+    private var restoreResult: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(2))
+    private val source = FakeSource()
+
+    private val collector =
+        object : SaveCollector {
+            override fun collect(
+                request: CollectRequest,
+                into: File,
+            ): CollectResult {
+                into.writeText("unit")
+                return collected
+            }
+
+            override fun cardIds(
+                layout: String,
+                saveRoot: String,
+                cardPath: String,
+            ) = emptyList<String>()
+
+            override fun profiles(
+                layout: String,
+                saveRoot: String,
+            ) = emptyList<String>()
+
+            override fun subdirs(layout: String) = listOf("GC")
+        }
+
+    private val uploader =
+        object : SaveUploader {
+            override suspend fun uploadSave(upload: SaveUpload): RommSave {
+                refuseUpload?.let { throw it }
+                uploads += upload
+                return RommSave(
+                    80,
+                    upload.fileName,
+                    upload.slot,
+                    "now",
+                    upload.contentHash,
+                    upload.romId,
+                    upload.emulator,
+                    DEVICE,
+                )
+            }
+
+            override suspend fun uploadState(upload: StateUpload): RommState {
+                stateUploads += upload
+                return RommState(
+                    9,
+                    upload.fileName,
+                    "now",
+                    upload.romId,
+                    "romm-${upload.fileName}",
+                    upload.emulator,
+                    DEVICE,
+                )
+            }
+        }
+
+    private val restorer =
+        object : SaveRestorer {
+            override fun restore(
+                request: RestoreRequest,
+                unit: File,
+            ): RestoreResult {
+                restores += request
+                if (restoreResult is RestoreResult.Restored) File(root, gci(gshe)).writeText("restored save")
+                return restoreResult
+            }
+        }
+
+    private inner class FakeSource : SaveSource {
+        var saves = listOf<RommSave>()
+        var states = listOf<RommState>()
+        var fail: RommException? = null
+        var downloadFail: RommException? = null
+        var listings = 0
+
+        override suspend fun saves(
+            romIds: List<Int>,
+            slot: String,
+        ): List<RommSave> {
+            listings++
+            fail?.let { throw it }
+            return saves.filter { it.romId in romIds && it.slot == slot }
+        }
+
+        override suspend fun states(romIds: List<Int>) = states.filter { it.romId in romIds }
+
+        override suspend fun downloadSave(
+            id: Int,
+            deviceId: String,
+            into: File,
+        ) {
+            downloadFail?.let { throw it }
+            into.writeText("unit $id")
+        }
+
+        override suspend fun downloadState(
+            id: Int,
+            into: File,
+        ) = into.writeText("state $id")
+    }
+
+    private val puller =
+        PullRunner(
+            source,
+            restorer,
+            records,
+            settings::read,
+            PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "pull")),
+        )
+    private val twoWay = TwoWaySync(records, TwoWay(source, puller) { running }, { NOW })
+    private val runner =
+        BackupRunner(
+            collector,
+            uploader,
+            records,
+            settings::read,
+            BackupEnvironment(File(dir, "tmp"), { "5.0" }, { NOW }) { path, into -> access.copy(path, into) },
+        )
+
+    init {
+        write(gci(gshe), "my save")
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    private fun write(
+        path: String,
+        text: String,
+    ) = File(root, path).also { it.parentFile.mkdirs() }.writeText(text)
+
+    private suspend fun scan(): Pair<SaveSnapshot, BackupPlan> {
+        val snapshot =
+            SaveSnapshot(
+                root
+                    .walkTopDown()
+                    .filter { it.isFile }
+                    .map {
+                        FileEntry(
+                            it.relativeTo(root).invariantSeparatorsPath,
+                            false,
+                            it.length(),
+                            it.lastModified(),
+                        )
+                    }.associateBy { it.path },
+            )
+        val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
+        val plan =
+            BackupPlanner {
+                access.sha256("${root.path}/$it")
+            }.plan(dolphin, listOf(gshe), located, snapshot, records.read())
+        return snapshot to plan
+    }
+
+    private fun sync(): TwoWayResult =
+        runBlocking {
+            val (snapshot, plan) = scan()
+            val run = EmulatorRun(PKG, dolphin, root.path, snapshot.entries.keys.sorted(), emptyMap())
+            val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
+            twoWay.run(
+                TwoWayInput(PullPass(run, access), listOf(gshe), located, plan, snapshot, ::scan),
+                runner,
+                DEVICE,
+            )
+        }
+
+    /** A record of the save as it is on disk now, synced to [slot] with [hash]. */
+    private fun synced(
+        hash: String = "synced",
+        slot: String = "autosave",
+    ) = runBlocking {
+        val (snapshot, _) = scan()
+        records.write(
+            SyncRecords(
+                mapOf(gshe.game.path to GameRecord(1, snapshot.entries, hash, 1, pkg = PKG, slot = slot)),
+            ),
+        )
+    }
+
+    private fun changeHere() {
+        File(
+            root,
+            gci(gshe),
+        ).also { it.writeText("my newer save") }.setLastModified(System.currentTimeMillis() + 60_000)
+    }
+
+    private fun remote(
+        hash: String,
+        id: Int = 70,
+    ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2")
+
+    private fun record() = assertNotNull(records.read().games[gshe.game.path])
+
+    @Test
+    fun pullsANewerSaveForAClosedEmulator() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        val result = sync()
+        assertEquals(1, result.pulled)
+        assertEquals(BackupOutcome.Done(0, 0), result.outcome)
+        assertEquals("restored save", File(root, gci(gshe)).readText())
+        assertEquals("theirs", record().contentHash)
+        assertEquals(File(root, gci(gshe)).length(), record().snapshot[gci(gshe)]?.size)
+        assertEquals(emptyList(), uploads)
+        assertEquals(false, restores.single().overwriteLocal)
+    }
+
+    @Test
+    fun changeAfterAPullUploads() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        changeHere()
+        assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
+        assertEquals("autosave", uploads.single().slot)
+        assertEquals(emptyMap(), records.read().conflicts)
+    }
+
+    @Test
+    fun uploadsALocalChangeToAutosave() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("synced"))
+        assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
+        assertEquals("autosave", uploads.single().slot)
+        assertEquals(false, uploads.single().overwrite)
+        assertEquals(emptyList(), restores)
+    }
+
+    @Test
+    fun bothChangedNeedsAnAnswer() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        assertEquals(emptyList(), uploads)
+        assertEquals(emptyList(), restores)
+        val conflict = assertNotNull(records.read().conflicts[gshe.game.path])
+        assertEquals(
+            Conflict(gshe.game.path, 1, PKG, null, 70, "2026-12-23T10:00:00", "dev-2", conflict.localChangedAtMs),
+            conflict,
+        )
+        assertNotNull(conflict.localChangedAtMs)
+    }
+
+    @Test
+    fun uploadRefusedWith409NeedsAnAnswer() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("synced"))
+        refuseUpload = RommException.Conflict("moved on")
+        sync()
+        val conflict = assertNotNull(records.read().conflicts[gshe.game.path])
+        assertEquals(
+            Triple(70, "2026-12-23T10:00:00", "dev-2"),
+            Triple(conflict.remoteId, conflict.remoteUpdatedAt, conflict.remoteDevice),
+        )
+        assertNull(record().lastError)
+    }
+
+    @Test
+    fun keepRommsPullsOverTheDevice() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        records.update { Conflicts.answer(it, gshe.game.path, Choice.KEEP_ROMM) }
+        assertEquals(1, sync().pulled)
+        assertEquals(true, restores.single().overwriteLocal)
+        assertEquals(emptyMap(), records.read().answers)
+        assertEquals(emptyMap(), records.read().conflicts)
+        assertEquals(emptyList(), uploads)
+    }
+
+    @Test
+    fun keepDevicesUploadsWithOverwrite() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        records.update { Conflicts.answer(it, gshe.game.path, Choice.KEEP_DEVICE) }
+        sync()
+        assertEquals(true, uploads.single().overwrite)
+        assertEquals(emptyList(), restores)
+        assertEquals(emptyMap(), records.read().answers)
+    }
+
+    @Test
+    fun unchangedSaveMissingFromRommIsUploaded() {
+        synced(hash = "local-hash", slot = "Thor")
+        collected = CollectResult.Collected("save.gci", "local-hash", "identity", false, byteArrayOf(1), 4)
+        assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
+        assertEquals("autosave", uploads.single().slot)
+    }
+
+    @Test
+    fun runningEmulatorWaitsForItsPull() {
+        synced()
+        running = setOf(PKG)
+        source.saves = listOf(remote("theirs"))
+        val result = sync()
+        assertEquals(listOf(gshe.game.path), result.deferred)
+        assertEquals(0, result.pulled)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun statesGoBothWays() {
+        synced()
+        write("StateSaves/GSHE01.s01", "my state")
+        source.saves = listOf(remote("synced"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        val result = sync()
+        assertEquals("GSHE01.s01", stateUploads.single().fileName)
+        assertEquals("state 6", File(root, "StateSaves/GSHE01.s02").readText())
+        assertEquals(1, result.pulled)
+        assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to "r2"), record().stateRemoteHashes)
+    }
+
+    @Test
+    fun stateChangedOnBothSidesNeedsAnAnswer() {
+        synced()
+        write("StateSaves/GSHE01.s01", "my state")
+        source.saves = listOf(remote("synced"))
+        sync()
+        write("StateSaves/GSHE01.s01", "my newer state")
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
+        sync()
+        val conflict = assertNotNull(records.read().conflicts[Conflicts.key(gshe.game.path, 1)])
+        assertEquals(7, conflict.remoteId)
+        assertEquals("dev-2", conflict.remoteDevice)
+        assertEquals("my newer state", File(root, "StateSaves/GSHE01.s01").readText())
+        assertEquals(1, stateUploads.size)
+    }
+
+    @Test
+    fun failedUploadPullsNothing() {
+        synced()
+        changeHere()
+        refuseUpload = RommException.Unreachable(IOException("down"))
+        source.saves = listOf(remote("synced"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        val result = sync()
+        assertIs<BackupOutcome.Retry>(result.outcome)
+        assertEquals(0, result.pulled)
+        assertFalse(File(root, "StateSaves/GSHE01.s02").exists())
+    }
+
+    @Test
+    fun signedOutDuringAPullStopsTheRun() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.downloadFail = RommException.Unauthorized()
+        assertEquals(BackupOutcome.SignedOut, sync().outcome)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun unreachableDuringAPullAsksForRetry() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.downloadFail = RommException.Unreachable(IOException("down"))
+        assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(sync().outcome).game)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun failedPullKeepsTheSaveAndNotesTheError() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.downloadFail = RommException.Http(404, "gone")
+        val result = sync()
+        assertEquals(BackupOutcome.Done(0, 0), result.outcome)
+        assertEquals(0, result.pulled)
+        assertEquals("my save", File(root, gci(gshe)).readText())
+        assertNotNull(record().lastError)
+    }
+
+    @Test
+    fun listingFailureAsksForRetry() {
+        synced()
+        changeHere()
+        source.fail = RommException.Unreachable(IOException("down"))
+        assertIs<BackupOutcome.Retry>(sync().outcome)
+        assertEquals(emptyList(), uploads)
+        source.fail = RommException.Unauthorized()
+        assertEquals(BackupOutcome.SignedOut, sync().outcome)
+    }
+
+    @Test
+    fun staleConflictsGoAndOtherEmulatorsStay() {
+        synced()
+        val other = Conflict("/g/other.iso", 2, "dev.eden.eden_emulator")
+        records.update { it.copy(conflicts = mapOf(other.key to other)) }
+        records.update { it.copy(conflicts = it.conflicts + (gshe.game.path to Conflict(gshe.game.path, 1, PKG))) }
+        source.saves = listOf(remote("synced"))
+        sync()
+        assertEquals(mapOf(other.key to other), records.read().conflicts)
+    }
+
+    @Test
+    fun sigilConflictOnPullNeedsAnAnswer() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        restoreResult = RestoreResult.Conflict
+        assertEquals(0, sync().pulled)
+        assertTrue(gshe.game.path in records.read().conflicts)
+    }
+
+    private companion object {
+        const val PKG = "org.dolphinemu.dolphinemu"
+        const val LAYOUT = "dolphin_standalone"
+        const val DEVICE = "dev-1"
+        const val NOW = 5_000L
+    }
+}

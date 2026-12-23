@@ -23,6 +23,9 @@ class RommClient(
     SaveUploader {
     private val api = RommHttp(baseUrl, token, http)
 
+    /** The calls two-way sync makes. */
+    val sync = RommSaveSync(api)
+
     suspend fun heartbeat(): Heartbeat =
         Heartbeat(api.get(api.url("api/heartbeat").build(), HeartbeatDto.serializer()).system.version)
 
@@ -92,6 +95,7 @@ class RommClient(
                 .addQueryParameter("device_id", upload.deviceId)
                 .addQueryParameter("content_hash", upload.contentHash)
                 .addQueryParameter("autocleanup", (upload.keep != null).toString())
+                .addQueryParameter("overwrite", upload.overwrite.toString())
         upload.keep?.let { url.addQueryParameter("autocleanup_limit", it.toString()) }
         val body = multipart("saveFile", upload.fileName, upload.body)
         return api.post(url.build(), body, SaveDto.serializer()).toSave()
@@ -106,8 +110,7 @@ class RommClient(
                 .addQueryParameter("emulator_version", upload.emulatorVersion)
                 .addQueryParameter("device_id", upload.deviceId)
                 .build()
-        val state = api.post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer())
-        return RommState(state.id, state.fileName, state.updatedAt)
+        return api.post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer()).toState()
     }
 
     suspend fun saves(

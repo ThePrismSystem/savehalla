@@ -39,7 +39,8 @@ class EventFollower(
     fun watch(packages: Set<String>) {
         watched = packages
         val now = ProcSnapshot.read(proc, packages)
-        synchronized(parser) { parser.seed(now) }
+        val mains = ProcSnapshot.mains(proc, packages)
+        synchronized(parser) { parser.seed(now, mains) }
         now.forEach { (pid, pkg) ->
             if (running.putIfAbsent(pid, pkg) == null) onEvent(HelperEvent(EventType.STARTED, pkg, pid, clock()))
         }
@@ -83,9 +84,9 @@ class EventFollower(
 
     private fun deliver(event: HelperEvent) {
         when (event.type) {
-            EventType.STARTED, EventType.RESUMED -> running[event.pid] = event.pkg
+            EventType.STARTED, EventType.RESUMED, EventType.BOUND -> running[event.pid] = event.pkg
             EventType.DIED -> running.remove(event.pid)
-            EventType.PAUSED -> Unit
+            EventType.PAUSED, EventType.CREATED, EventType.HELD, EventType.RELEASED -> Unit
         }
         onEvent(event)
     }

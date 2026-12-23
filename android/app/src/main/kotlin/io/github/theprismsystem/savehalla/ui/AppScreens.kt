@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -15,6 +16,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.status.RowKind
+import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
 import io.github.theprismsystem.savehalla.ui.games.GamesActions
@@ -42,10 +45,13 @@ fun SaveHallaRoot(models: AppModels) {
     }
 }
 
-/** The four destinations, with "Which game is this?" over them while a question is open. */
+/** The four destinations, with "Which game is this?" or "Both saves changed" over them while one is open. */
 @Composable
 fun AppScreens(models: AppModels) {
-    val question by models.which.state.collectAsStateWithLifecycle()
+    val question by models.asks.which.state
+        .collectAsStateWithLifecycle()
+    val conflict by models.asks.conflict.state
+        .collectAsStateWithLifecycle()
     val pickFolder =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let { models.settings.addFolder(it.toString()) }
@@ -53,15 +59,21 @@ fun AppScreens(models: AppModels) {
     val addFolder = { pickFolder.launch(null) }
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
     val open = question
+    val choice = conflict
+    val asks = models.asks
     if (open != null) {
-        Surface(color = Tokens.Ground) { WhichGameScreen(open, models.which::answer, models.which::close) }
+        Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
+    } else if (choice != null) {
+        val now = remember(choice.key) { System.currentTimeMillis() }
+        Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
     } else {
-        AppShell(destination, { destination = it }) {
+        val mode by models.settings.syncMode.collectAsStateWithLifecycle()
+        AppShell(destination, { destination = it }, mode) {
             when (destination) {
                 Destination.STATUS -> Status(models)
                 Destination.GAMES -> {
                     val state by models.games.state.collectAsStateWithLifecycle()
-                    state?.let { GamesScreen(it, GamesActions(models.games::filter, models.which::open, addFolder)) }
+                    state?.let { GamesScreen(it, GamesActions(models.games::filter, asks.which::open, addFolder)) }
                 }
                 Destination.EMULATORS -> {
                     val state by models.emulators.state.collectAsStateWithLifecycle()
@@ -72,27 +84,7 @@ fun AppScreens(models: AppModels) {
                         )
                     }
                 }
-                Destination.SETTINGS -> {
-                    val state by models.settings.state.collectAsStateWithLifecycle()
-                    val settings = models.settings
-                    state?.let {
-                        SettingsScreen(
-                            it,
-                            SettingsActions(
-                                settings::notification,
-                                settings::keepVersions,
-                                settings::startAtBoot,
-                                addFolder,
-                                settings::removeFolder,
-                                {
-                                    settings.signOut()
-                                    models.setup.refresh()
-                                },
-                                settings::restartHelper,
-                            ),
-                        )
-                    }
-                }
+                Destination.SETTINGS -> Settings(models, addFolder)
             }
         }
     }
@@ -106,10 +98,49 @@ private fun Status(models: AppModels) {
             current,
             StatusActions(
                 onFocusGame = models.status::focus,
-                onOpen = { row -> if (row.kind == RowKind.WHICH_GAME) models.which.open(row.path) },
-                onAnswerNext = { current.needs.firstOrNull()?.let { models.which.open(it.path) } },
+                onOpen = { row -> ask(models.asks, row) },
+                onAnswerNext = { current.needs.firstOrNull()?.let { ask(models.asks, it) } },
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,
+            ),
+        )
+    }
+}
+
+/** Opens the question a row asks, if it asks one. */
+private fun ask(
+    asks: Asks,
+    row: StatusRow,
+) {
+    when (row.kind) {
+        RowKind.WHICH_GAME -> asks.which.open(row.path)
+        RowKind.CONFLICT -> asks.conflict.open(row.key)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Settings(
+    models: AppModels,
+    addFolder: () -> Unit,
+) {
+    val state by models.settings.state.collectAsStateWithLifecycle()
+    val settings = models.settings
+    state?.let {
+        SettingsScreen(
+            it,
+            SettingsActions(
+                settings::notification,
+                settings::keepVersions,
+                settings::startAtBoot,
+                addFolder,
+                settings::removeFolder,
+                {
+                    settings.signOut()
+                    models.setup.refresh()
+                },
+                settings::restartHelper,
+                settings::mode,
             ),
         )
     }

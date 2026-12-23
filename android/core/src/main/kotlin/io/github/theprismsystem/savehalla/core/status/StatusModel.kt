@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import kotlinx.serialization.Serializable
 
 /** What the status line and the ongoing notification are built from. */
@@ -54,6 +55,12 @@ sealed interface Summary {
 
 /** The one sentence that sums up the sync state; what stops uploads comes first. */
 object StatusModel {
+    /** Games that match several RomM games, and saves that changed on both sides. */
+    fun needsAnswer(
+        pending: PendingAnswers,
+        records: SyncRecords,
+    ): Int = pending.count + records.conflicts.size
+
     fun summary(input: StatusInput): Summary =
         when {
             input.signedOut -> Summary.SignedOut

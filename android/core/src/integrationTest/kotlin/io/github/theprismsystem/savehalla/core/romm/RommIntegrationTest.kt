@@ -79,7 +79,7 @@ class RommIntegrationTest {
     @Test
     fun platformsAndRomsListTheTestGames() =
         runBlocking {
-            val client = signIn("roms-$unique").client
+            val client = shared(0).client
             val platforms = client.platforms().associateBy { it.slug }
             val disc = client.roms(requireNotNull(platforms["ngc"]).id, 0, PAGE).items.single()
             assertEquals("SaveHalla Disc (USA).iso", disc.fsName)
@@ -92,7 +92,7 @@ class RommIntegrationTest {
     @Test
     fun uploadSaveKeepsOnlyTheLimit() =
         runBlocking {
-            val device = signIn("keep-$unique")
+            val device = shared(0)
             val rom = disc(device.client)
             val slot = "keep-$unique"
             repeat(3) { version -> device.client.uploadSave(save(rom, device, slot, "version $version", keep = 2)) }
@@ -102,8 +102,8 @@ class RommIntegrationTest {
     @Test
     fun secondDeviceSlotIsSeparate() =
         runBlocking {
-            val first = signIn("first-$unique")
-            val second = signIn("second-$unique")
+            val first = shared(0)
+            val second = shared(1)
             val rom = disc(first.client)
             first.client.uploadSave(save(rom, first, "first-$unique", "from the first", keep = 5))
             second.client.uploadSave(save(rom, second, "second-$unique", "from the second", keep = 5))
@@ -114,7 +114,7 @@ class RommIntegrationTest {
     @Test
     fun uploadStateTwiceKeepsOneState() =
         runBlocking {
-            val device = signIn("state-$unique")
+            val device = shared(0)
             val rom = disc(device.client)
             val name = "GSHE01-$unique.s01"
             val first = File(dir, "first").also { it.writeText("short") }
@@ -126,11 +126,98 @@ class RommIntegrationTest {
         }
 
     @Test
+    fun savedOnOneDeviceDownloadsOnAnother() =
+        runBlocking {
+            val first = shared(0)
+            val second = shared(1)
+            val rom = disc(first.client)
+            val slot = "shared-$unique"
+            first.client.uploadSave(save(rom, first, slot, "from the first", keep = 5))
+            val listed =
+                second.client.sync
+                    .saves(listOf(rom), slot)
+                    .single()
+            assertEquals(rom, listed.romId)
+            assertEquals("dolphin_standalone", listed.emulator)
+            assertEquals(first.id, listed.originDeviceId)
+            val into = File(dir, "pulled")
+            second.client.sync.downloadSave(listed.id, second.id, into)
+            assertEquals("from the first", into.readText())
+        }
+
+    @Test
+    fun uploadOverProgressNotSeenIs409() =
+        runBlocking {
+            val first = shared(0)
+            val second = shared(1)
+            val rom = disc(first.client)
+            val slot = "contested-$unique"
+            first.client.uploadSave(save(rom, first, slot, "first progress", keep = 5))
+            val behind = save(rom, second, slot, "other progress", keep = 5)
+            assertFailsWith<RommException.Conflict> { second.client.uploadSave(behind) }
+            second.client.uploadSave(behind.copy(overwrite = true))
+            assertEquals(
+                2,
+                second.client.sync
+                    .saves(listOf(rom), slot)
+                    .size,
+            )
+        }
+
+    @Test
+    fun downloadThenUploadIsAccepted() =
+        runBlocking {
+            val first = shared(0)
+            val second = shared(1)
+            val rom = disc(first.client)
+            val slot = "relay-$unique"
+            first.client.uploadSave(save(rom, first, slot, "first progress", keep = 5))
+            val head =
+                second.client.sync
+                    .saves(listOf(rom), slot)
+                    .single()
+            second.client.sync.downloadSave(head.id, second.id, File(dir, "pulled"))
+            second.client.uploadSave(save(rom, second, slot, "more progress", keep = 5))
+            assertEquals(
+                2,
+                second.client.sync
+                    .saves(listOf(rom), slot)
+                    .size,
+            )
+        }
+
+    @Test
+    fun stateListsWithItsHashAndDownloads() =
+        runBlocking {
+            val device = shared(0)
+            val rom = disc(device.client)
+            val name = "GSHE01-$unique.s02"
+            val body = File(dir, "state").also { it.writeText("state for $unique") }
+            device.client.uploadState(StateUpload(rom, "dolphin_standalone", "2512", device.id, name, body))
+            val listed =
+                device.client.sync
+                    .states(listOf(rom))
+                    .single { it.fileName == name }
+            assertEquals("dolphin_standalone", listed.emulator)
+            assertEquals(device.id, listed.originDeviceId)
+            assertTrue(!listed.contentHash.isNullOrBlank())
+            val into = File(dir, "pulled-state")
+            device.client.sync.downloadState(listed.id, into)
+            assertEquals("state for $unique", into.readText())
+        }
+
+    @Test
     fun badTokenIsUnauthorized() =
         runBlocking {
             assertFailsWith<RommException.Unauthorized> { RommClient(url, { "rmm_not_a_token" }, http).platforms() }
             Unit
         }
+
+    /** Devices the save and state tests share, signed in once per run: RomM allows 10 sign-ins a minute. */
+    private suspend fun shared(index: Int): Device {
+        while (sharedDevices.size <= index) sharedDevices += signIn("shared-${sharedDevices.size}-$unique")
+        return sharedDevices[index]
+    }
 
     private suspend fun signIn(name: String): Device {
         val code = anonymous.startDeviceSignIn(name, name, VERSION, RommClient.SCOPES)
@@ -235,6 +322,7 @@ class RommIntegrationTest {
         const val PAGE = 50
         const val POLLS = 10
         const val MS_PER_SECOND = 1_000L
+        private val sharedDevices = mutableListOf<Device>()
 
         fun env(name: String): String =
             requireNotNull(System.getenv(name)) { "$name isn't set; run scripts/check-android.sh integration" }

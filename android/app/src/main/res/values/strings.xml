@@ -8,7 +8,6 @@
     <string name="this_thor">This Thor</string>
     <string name="this_device">This device</string>
     <string name="romm">RomM</string>
-    <string name="settings_mode_value">Backup only</string>
 
     <!-- Status: summary sentence -->
     <string name="status_all_in_romm">Every save is in RomM.</string>
@@ -29,6 +28,9 @@
     <string name="row_waiting">%1$s · waiting for RomM</string>
     <string name="row_failed">%1$s · upload failed, trying again at %2$s</string>
     <string name="row_not_in_romm">%1$s · not in RomM</string>
+    <string name="row_downloaded">%1$s · downloaded %2$s</string>
+    <string name="row_conflict">%1$s · both changed, pick one</string>
+    <string name="row_state_conflict">%1$s · save state %2$d · both changed, pick one</string>
     <string name="focus_platform">%1$s · %2$s</string>
     <plurals name="slot_versions"><item quantity="one">%d version</item><item quantity="other">%d versions</item></plurals>
     <string name="slot_empty">No copy</string>
@@ -62,6 +64,18 @@
     <string name="which_pick">Pick</string>
     <string name="which_not_in_romm">It\'s not in RomM</string>
     <string name="which_later">Decide later</string>
+    <string name="conflict_title">Both saves changed</string>
+    <string name="conflict_body">%1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
+    <string name="conflict_state_body">Save state %2$d of %1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
+    <string name="conflict_from">Saved on %s</string>
+    <string name="conflict_keep_romm">Keep RomM\'s</string>
+    <string name="conflict_keep_device">Keep this device\'s</string>
+    <string name="conflict_later">Decide later</string>
+    <plurals name="launch_title"><item quantity="one">RomM has a newer save</item><item quantity="other">RomM has newer saves for %1$d games</item></plurals>
+    <string name="launch_use_romm">Use RomM\'s</string>
+    <string name="launch_keep_here">Keep this one</string>
+    <string name="launch_conflict_note">This device\'s save changed too. Using RomM\'s keeps a copy of this one.</string>
+    <string name="conflict_note">The save you don\'t keep isn\'t lost. SaveHalla keeps a copy for 30 days, and RomM keeps older versions.</string>
 
     <!-- Emulators -->
     <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game</item><item quantity="other">Version %1$s · %2$d games</item></plurals>
@@ -74,7 +88,10 @@
 
     <!-- Settings -->
     <string name="settings_mode">Sync mode</string>
-    <string name="settings_mode_help">Uploads saves to RomM and never changes saves on this device.</string>
+    <string name="mode_backup">Back up only</string>
+    <string name="mode_backup_detail">Saves go to RomM. Nothing on this device is replaced.</string>
+    <string name="mode_two_way">Two-way sync</string>
+    <string name="mode_two_way_detail">Saves go to RomM, and newer saves in RomM come back to this device. Games wait a moment at start while SaveHalla checks.</string>
     <string name="settings_notification">Notification</string>
     <string name="settings_notification_always">Always show</string>
     <string name="settings_notification_when_needed">Only when needed</string>
@@ -144,7 +161,8 @@
     <string name="setup_emulators_title">Pick emulators</string>
     <string name="setup_emulators_body">SaveHalla uploads saves from the emulators you turn on here.</string>
     <string name="setup_start_title">Start backing up</string>
-    <string name="setup_start_body">When you close a game, SaveHalla uploads the saves and save states that changed. It never changes saves on this device.</string>
+    <string name="setup_start_body">When you close a game, SaveHalla uploads the saves and save states that changed.</string>
+    <string name="setup_mode_title">How should SaveHalla sync?</string>
     <string name="action_start_backing_up">Start backing up</string>
 
     <!-- Notifications -->
@@ -164,4 +182,7 @@
     <string name="notif_failed_title">Couldn\'t upload %s</string>
     <string name="notif_failed_text">RomM answered: %s. SaveHalla will try again.</string>
     <string name="notif_expedited">Uploading saves to RomM</string>
+    <string name="notif_conflict_text">Pick which save of %s to keep.</string>
+    <string name="notif_newer_title">RomM has a newer save</string>
+    <string name="notif_newer_text">RomM had a newer save for %1$s. It\'ll come down next time the game starts or closes.</string>
 </resources>

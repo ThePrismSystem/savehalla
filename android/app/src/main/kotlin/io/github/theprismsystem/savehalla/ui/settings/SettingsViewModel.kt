@@ -1,15 +1,16 @@
 package io.github.theprismsystem.savehalla.ui.settings
 
 import android.app.Application
-import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -72,7 +74,21 @@ class SettingsViewModel(
 
     fun notification(mode: NotificationMode) {
         change { it.copy(notification = mode) }
-        if (mode == NotificationMode.ALWAYS) SyncStatusService.startIfWanted(getApplication()) else stopService()
+        val app = getApplication<Application>()
+        if (mode == NotificationMode.ALWAYS) SyncStatusService.startIfWanted(app) else SyncStatusService.stop(app)
+    }
+
+    /** The sync mode, for the header; it changes only through [mode]. */
+    val syncMode: StateFlow<SyncMode> =
+        changes
+            .map { graph.settings.read().mode }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, SyncMode.BACKUP_ONLY)
+
+    /** Switches the mode and tells the helper which emulators to hold as they start. */
+    fun mode(mode: SyncMode) {
+        change { it.copy(mode = mode) }
+        StartHelperWorker.enqueue(getApplication())
     }
 
     fun keepVersions(keep: Int?) = change { it.copy(keepVersions = keep) }
@@ -95,7 +111,7 @@ class SettingsViewModel(
 
     fun signOut() {
         graph.account.signOut()
-        stopService()
+        SyncStatusService.stop(getApplication())
         changes.update { it + 1 }
     }
 
@@ -106,7 +122,7 @@ class SettingsViewModel(
             val launched = graph.launcher(viewModelScope).restart(settings.starter)
             if (launched is LaunchResult.Running) {
                 try {
-                    launched.session.call { Watch(it, settings.watched.toList()) }
+                    launched.session.call { Watch(it, settings.watched.toList(), settings.holds) }
                 } catch (_: IOException) {
                     // The card shows the helper stopped on its next refresh.
                 } finally {
@@ -115,11 +131,6 @@ class SettingsViewModel(
             }
             changes.update { it + 1 }
         }
-    }
-
-    private fun stopService() {
-        val app = getApplication<Application>()
-        app.stopService(Intent(app, SyncStatusService::class.java))
     }
 
     private companion object {
