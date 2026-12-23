@@ -45,9 +45,9 @@ install it. The release also has the APK's SHA-256, which you can check with
 
 Then open SaveHalla and go through setup:
 
-1. Type your RomM address. SaveHalla shows a code and a QR code; approve the device
-   in RomM from a phone or computer where you're signed in. The address is the only
-   thing you type on the device.
+1. Type your RomM address. SaveHalla shows a link and a QR code to RomM's approval
+   page; open either on a phone or computer where you're signed in to RomM and
+   approve SaveHalla. The address is the only thing you type on the device.
 2. Start the root helper with whichever root your device has.
 3. Allow access to files and add the folders your games are in. SaveHalla reads the
    game files to tell which RomM game each one is.
