@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import io.github.theprismsystem.savehalla.core.signin.DeviceAuth
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,13 +16,13 @@ class RommClient(
     baseUrl: HttpUrl,
     token: () -> String?,
     http: OkHttpClient,
-) {
+) : DeviceAuth {
     private val api = RommHttp(baseUrl, token, http)
 
     suspend fun heartbeat(): Heartbeat =
         Heartbeat(api.get(api.url("api/heartbeat").build(), HeartbeatDto.serializer()).system.version)
 
-    suspend fun startDeviceSignIn(
+    override suspend fun startDeviceSignIn(
         identifier: String,
         name: String,
         clientVersion: String,
@@ -40,7 +41,7 @@ class RommClient(
         )
     }
 
-    suspend fun pollDeviceToken(deviceCode: String): TokenPoll {
+    override suspend fun pollDeviceToken(deviceCode: String): TokenPoll {
         val body =
             json(
                 RommHttp.JSON.encodeToString(DeviceTokenRequestDto.serializer(), DeviceTokenRequestDto(deviceCode)),

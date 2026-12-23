@@ -1,0 +1,79 @@
+package io.github.theprismsystem.savehalla.account
+
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.signin.SignInResult
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AccountRepositoryTest {
+    private class MemoryTokens : TokenStore {
+        var token: String? = null
+
+        override fun save(token: String) {
+            this.token = token
+        }
+
+        override fun load() = token
+
+        override fun clear() {
+            token = null
+        }
+    }
+
+    private val dir: File = Files.createTempDirectory("account").toFile()
+    private val settings = JsonFileStore(File(dir, "settings.json"), Settings.serializer()) { Settings() }
+    private val tokens = MemoryTokens()
+    private val account = AccountRepository(settings, tokens)
+
+    @AfterTest
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun signInStoresTokenAndDevice() {
+        account.signIn(SignInResult.SignedIn("tok", "dev-1"), "https://romm.example.net", "Thor")
+        assertEquals("tok", account.token())
+        val stored = settings.read()
+        assertEquals("https://romm.example.net", stored.serverUrl)
+        assertEquals("Thor", stored.deviceName)
+        assertEquals("dev-1", stored.deviceId)
+        assertFalse(stored.signedOut)
+    }
+
+    @Test
+    fun markSignedOutKeepsTheDevice() {
+        account.signIn(SignInResult.SignedIn("tok", "dev-1"), "https://romm.example.net", "Thor")
+        account.markSignedOut()
+        assertTrue(settings.read().signedOut)
+        assertEquals("dev-1", settings.read().deviceId)
+    }
+
+    @Test
+    fun signInAgainClearsSignedOut() {
+        account.markSignedOut()
+        account.signIn(SignInResult.SignedIn("new", "dev-2"), "https://romm.example.net", "Thor")
+        assertFalse(settings.read().signedOut)
+        assertEquals("new", account.token())
+    }
+
+    @Test
+    fun signOutClearsTokenDeviceAndBackupStarted() {
+        account.signIn(SignInResult.SignedIn("tok", "dev-1"), "https://romm.example.net", "Thor")
+        settings.update { it.copy(backupStarted = true, keepVersions = 5) }
+        account.signOut()
+        assertNull(account.token())
+        val stored = settings.read()
+        assertNull(stored.deviceId)
+        assertFalse(stored.backupStarted)
+        assertEquals(5, stored.keepVersions)
+        assertEquals("https://romm.example.net", stored.serverUrl)
+    }
+}
