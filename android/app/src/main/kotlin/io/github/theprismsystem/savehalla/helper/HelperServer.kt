@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.helper
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.util.Log
+import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.EventPush
@@ -23,6 +24,9 @@ import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.start.BootScript
+import io.github.theprismsystem.savehalla.core.start.StartCommand
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import kotlinx.serialization.SerializationException
@@ -76,6 +80,10 @@ class HelperServer(
             override fun releaseAll() = synchronized(detector) { gate.releaseAll() }.forEach(::release)
 
             override fun allowOverlay() = AppOps.allowOverlay()
+
+            override fun setBootLine(enabled: Boolean) =
+                BootScript(File(BOOT_SCRIPT))
+                    .set(StartCommand.build(BuildConfig.APPLICATION_ID, StartFile.STARTER, versionCode), enabled)
         }
 
     fun run() {
@@ -249,6 +257,9 @@ class HelperServer(
         const val TAG = "SaveHallaHelper"
         const val TICK_MS = 5_000L
         const val HOLD_TICK_MS = 250L
+
+        /** The script AYN's firmware runs as root at boot. */
+        const val BOOT_SCRIPT = "/data/boot_start.sh"
         val NONE = ByteArray(0)
     }
 }

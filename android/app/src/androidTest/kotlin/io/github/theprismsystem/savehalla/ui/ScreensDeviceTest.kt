@@ -31,6 +31,7 @@ import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsUiState
@@ -109,6 +110,25 @@ class ScreensDeviceTest {
     }
 
     private fun scrollTo(id: Int) = rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(id)))
+
+    @Test
+    fun stoppedHelperFromTheStartFileSaysHowToStartIt() {
+        val settings = Settings(serverUrl = "https://romm.example", deviceId = "d1", starter = StartFile.STARTER)
+        val state = SettingsUiState(settings, "romm.example", HelperCardState(false, null, null), 0, now, now)
+        rule.setContent { SaveHallaTheme { SettingsScreen(state, SettingsActions()) } }
+        val steps =
+            hasText(
+                InstrumentationRegistry.getInstrumentation().targetContext.getString(
+                    R.string.helper_start_script,
+                    StartFile.PATH,
+                ),
+            )
+        // A narrow screen lists the card with the settings, where it's drawn only once scrolled to.
+        if (rule.onAllNodes(steps).fetchSemanticsNodes().isEmpty()) {
+            rule.onNode(hasScrollAction()).performScrollToNode(steps)
+        }
+        rule.onNode(steps).assertIsDisplayed()
+    }
 
     @Test
     fun pickingACandidateStoresTheAnswer() {

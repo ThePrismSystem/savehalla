@@ -16,6 +16,11 @@ sealed interface StartResult {
     /** The root manager said no. */
     data object Denied : StartResult
 
+    /** The player starts the helper by running the file at [path] from the firmware's menu. */
+    data class NeedsPlayer(
+        val path: String,
+    ) : StartResult
+
     data class Failed(
         val reason: String,
     ) : StartResult

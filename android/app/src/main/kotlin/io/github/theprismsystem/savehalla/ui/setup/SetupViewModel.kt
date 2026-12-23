@@ -76,8 +76,12 @@ class SetupViewModel(
 
     private suspend fun next(settings: Settings): SetupStep {
         val signedIn = settings.deviceId != null && !settings.signedOut
-        val helperRunning = signedIn && !settings.backupStarted && graph.launcher(viewModelScope).running() != null
-        return SetupState.next(settings, signedIn, helperRunning, Environment.isExternalStorageManager())
+        val hello = if (signedIn && !settings.backupStarted) graph.launcher(viewModelScope).running() else null
+        // A helper the player started from the firmware's menu says so only when it answers.
+        hello?.starter?.takeIf { it != settings.starter }?.let { starter ->
+            graph.settings.update { it.copy(starter = starter) }
+        }
+        return SetupState.next(settings, signedIn, hello != null, Environment.isExternalStorageManager())
     }
 
     private suspend fun build(

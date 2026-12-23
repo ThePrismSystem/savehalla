@@ -144,6 +144,9 @@
     <string name="settings_root_from">Root from</string>
     <string name="root_thor">Thor root service</string>
     <string name="root_su">Root manager (su)</string>
+    <string name="starter_script">Run script as Root</string>
+    <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. SaveHalla continues once the helper starts.</string>
+    <string name="helper_start_script">The helper isn\'t running, so closed games aren\'t uploaded. To start it, choose Run script as Root in your handheld\'s settings and pick %1$s.</string>
     <string name="action_restart_helper">Restart helper</string>
     <string name="settings_uploads_today">Uploads today</string>
     <string name="settings_last_check">Last check</string>

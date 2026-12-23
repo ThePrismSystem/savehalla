@@ -22,6 +22,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -50,6 +51,13 @@ internal fun HelperCard(
                     stringResource(if (helper.running) R.string.helper_running else R.string.helper_stopped),
                     style = MaterialTheme.typography.titleMedium,
                     color = Tokens.Text,
+                )
+            }
+            if (!helper.running && state.settings.starter == StartFile.STARTER) {
+                Text(
+                    stringResource(R.string.helper_start_script, StartFile.PATH),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tokens.TextSecondary,
                 )
             }
             if (helper.running && helper.startedAtMs != null) {
@@ -95,6 +103,7 @@ private fun starterName(starter: String?): String =
     when (starter) {
         THOR -> stringResource(R.string.starter_thor)
         SU -> stringResource(R.string.starter_su)
+        StartFile.STARTER -> stringResource(R.string.starter_script)
         else -> starter.orEmpty()
     }
 
@@ -103,6 +112,7 @@ private fun rootName(starter: String?): String? =
     when (starter) {
         THOR -> stringResource(R.string.root_thor)
         SU -> stringResource(R.string.root_su)
+        StartFile.STARTER -> stringResource(R.string.starter_script)
         else -> null
     }
 

@@ -25,4 +25,10 @@ object StartCommand {
         require(command.length <= MAX_LENGTH) { "The start command is ${command.length} characters, over $MAX_LENGTH" }
         return command
     }
+
+    /** Whether [line] starts the helper through [starter], for any version. */
+    fun startsHelper(
+        line: String,
+        starter: String,
+    ): Boolean = "$HELPER_MAIN --starter $starter " in line
 }

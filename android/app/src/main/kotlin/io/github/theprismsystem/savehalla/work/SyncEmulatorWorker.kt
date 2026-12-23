@@ -67,7 +67,12 @@ class SyncEmulatorWorker(
         val launched = graph.launcher(this).ensureRunning(graph.settings.read().starter)
         graph.helperRunning.value = launched is LaunchResult.Running
         if (launched !is LaunchResult.Running) {
-            graph.notifier.attention(AttentionKind.HELPER_STOPPED, null)
+            val startFile = (launched as? LaunchResult.NeedsPlayer)?.path
+            if (startFile != null) {
+                graph.notifier.attention(AttentionKind.HELPER_START_SCRIPT, null, startFile)
+            } else {
+                graph.notifier.attention(AttentionKind.HELPER_STOPPED, null)
+            }
             return Result.success()
         }
         return try {

@@ -38,6 +38,7 @@ import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import io.github.theprismsystem.savehalla.sigil.SigilSaveRestorer
 import io.github.theprismsystem.savehalla.start.HelperLauncher
+import io.github.theprismsystem.savehalla.start.ScriptStarter
 import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
 import io.github.theprismsystem.savehalla.start.ThorServiceStarter
@@ -126,7 +127,7 @@ class SyncGraph private constructor(
     fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
 
     /** The ways of starting the helper this app knows, in the order they're tried. */
-    fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter())
+    fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
 
     fun launcher(scope: CoroutineScope): HelperLauncher {
         val version = BuildConfig.VERSION_CODE.toLong()

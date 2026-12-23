@@ -1,6 +1,9 @@
 package io.github.theprismsystem.savehalla.core.helper
 
-/** The helper's view of the watched emulators, for the app's [Running], [Ack], [Resume] and [AllowOverlay]. */
+/**
+ * What the helper does on the device as root for the app's control requests: [Running], [Ack],
+ * [Resume] and [AllowOverlay] about the watched emulators, and [SetBootLine] for the boot script.
+ */
 interface EmulatorControl {
     /** The watched packages with a process alive. */
     fun running(): Set<String>
@@ -22,4 +25,7 @@ interface EmulatorControl {
 
     /** Lets the helper's own app draw over the emulators, for the launch popup. */
     fun allowOverlay()
+
+    /** Adds or removes the helper's line in the firmware's boot script; false when there is none. */
+    fun setBootLine(enabled: Boolean): Boolean
 }

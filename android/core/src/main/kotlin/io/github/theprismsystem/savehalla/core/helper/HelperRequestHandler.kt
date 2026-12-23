@@ -59,6 +59,12 @@ class HelperRequestHandler(
             is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
             is Running -> RunningPackages(request.id, emulators.running().sorted())
             is AllowOverlay -> Ok(request.id).also { emulators.allowOverlay() }
+            is SetBootLine ->
+                if (emulators.setBootLine(request.enabled)) {
+                    Ok(request.id)
+                } else {
+                    Failure(request.id, FailureCode.NOT_FOUND, "This firmware has no boot script")
+                }
             is Stop ->
                 Ok(request.id).also {
                     // A process left held would stay frozen once the helper is gone.
