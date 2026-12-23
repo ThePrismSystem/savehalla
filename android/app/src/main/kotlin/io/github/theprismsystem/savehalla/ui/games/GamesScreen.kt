@@ -169,6 +169,7 @@ private fun matchLine(
                 MatchedBy.HASH -> stringResource(R.string.game_matched_by_file)
                 MatchedBy.ID -> stringResource(R.string.game_matched_by_id, match.rom.titleId ?: titleId.orEmpty())
                 MatchedBy.ANSWER -> stringResource(R.string.game_matched_by_answer)
+                MatchedBy.TITLE -> stringResource(R.string.game_matched_by_title)
             }
         is MatchResult.Several ->
             pluralStringResource(

@@ -32,5 +32,8 @@ class RommCatalog(
 
     fun byId(id: Int): CatalogRom? = idIndex[id]
 
+    /** The ROMs on the RomM platform that is [platform] in sigil's names. */
+    fun onPlatform(platform: String): List<CatalogRom> = roms.filter { PlatformSlugs.same(it.platformSlug, platform) }
+
     fun platformName(slug: String): String? = platformNames[slug]
 }

@@ -24,6 +24,18 @@ class MatcherTest {
         vararg hashes: String,
     ) = CatalogRom(id, "Game $id", "game$id.iso", platform, titleId, emptyList(), null, hashes.toSet())
 
+    private fun titled(
+        id: Int,
+        fsName: String,
+        platform: String = "ngc",
+        regions: List<String> = emptyList(),
+    ) = CatalogRom(id, null, fsName, platform, null, regions, null, emptySet())
+
+    private fun unknown(
+        path: String,
+        platform: String = "gamecube",
+    ) = game(path = path, platform = platform, titleId = "", hashes = FileHashes("1", "2", "3"))
+
     private fun game(
         path: String = "/games/x.iso",
         platform: String = "gamecube",
@@ -183,5 +195,65 @@ class MatcherTest {
         assertEquals(false, PlatformSlugs.same("wii", "gamecube"))
         val wanted = rom(1, platform = "gc", titleId = "47534845")
         assertEquals(MatchResult.Matched(wanted, MatchedBy.ID), match(game(), wanted))
+    }
+
+    @Test
+    fun matchesByTitleWhenHashAndIdDont() {
+        val rom = titled(5, "Luigi's Mansion (USA).rvz")
+        assertEquals(MatchResult.Matched(rom, MatchedBy.TITLE), match(unknown("/games/Luigi's Mansion (USA).iso"), rom))
+    }
+
+    @Test
+    fun titleMatchesRommsDisplayName() {
+        val rom = CatalogRom(5, "Luigi's Mansion", "GLME01.iso", "ngc", null, emptyList(), null, emptySet())
+        assertEquals(MatchResult.Matched(rom, MatchedBy.TITLE), match(unknown("/games/Luigis Mansion.iso"), rom))
+    }
+
+    @Test
+    fun titleMatchKeepsRegionsApart() {
+        val rom = titled(5, "Mario Kart Double Dash.iso", regions = listOf("Europe"))
+        assertEquals(MatchResult.NotInRomm, match(unknown("/games/Mario Kart Double Dash (USA).iso"), rom))
+    }
+
+    @Test
+    fun regionTagInRommsFileNameCountsToo() {
+        val rom = titled(5, "Mario Kart Double Dash (Japan).iso")
+        assertEquals(MatchResult.NotInRomm, match(unknown("/games/Mario Kart Double Dash (USA).iso"), rom))
+    }
+
+    @Test
+    fun worldMatchesAnyRegion() {
+        val rom = titled(5, "Tetris (World).iso")
+        assertEquals(MatchResult.Matched(rom, MatchedBy.TITLE), match(unknown("/games/Tetris (USA).iso"), rom))
+    }
+
+    @Test
+    fun sameTitleTwiceAsks() {
+        val first = titled(5, "Pikmin.iso")
+        val second = titled(6, "Pikmin (Rev 1).iso")
+        assertEquals(MatchResult.Several(listOf(first, second)), match(unknown("/games/Pikmin.iso"), first, second))
+    }
+
+    @Test
+    fun titleOnlyOnTheSamePlatform() {
+        val rom = titled(5, "Pikmin.iso", platform = "wii")
+        assertEquals(MatchResult.NotInRomm, match(unknown("/games/Pikmin.iso"), rom))
+    }
+
+    @Test
+    fun idStillWinsOverTitle() {
+        val byId = rom(1, titleId = "47534845")
+        val byTitle = titled(5, "x.iso")
+        assertEquals(
+            MatchResult.Matched(byId, MatchedBy.ID),
+            match(game(hashes = FileHashes("1", "2", "3")), byId, byTitle),
+        )
+    }
+
+    @Test
+    fun gameWithoutAPlatformIsNotMatchedByTitle() {
+        val rom = titled(5, "Pikmin.iso")
+        val game = LocalGame("/games/Pikmin.iso", 10, 1, null, null, FileHashes("1", "2", "3"))
+        assertEquals(MatchResult.NotInRomm, match(game, rom))
     }
 }

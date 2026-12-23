@@ -55,6 +55,7 @@
     <string name="game_matched_by_file">Matched by file</string>
     <string name="game_matched_by_id">Matched by game ID %s</string>
     <string name="game_matched_by_answer">Matched by your answer</string>
+    <string name="game_matched_by_title">Matched by name</string>
     <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
 
     <!-- Which game is this? -->
