@@ -1,6 +1,9 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.Redirects
+import io.github.theprismsystem.savehalla.core.sync.redirectsFor
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -54,4 +57,19 @@ class SaveFoldersTest {
     fun noFoldersLeaveTheRootAlone() {
         assertEquals(Redirects(emptyMap()), SaveFolders.redirects(null, emptyMap()))
     }
+
+    @Test
+    fun aKeyWithNoUsableFolderIsSkipped() {
+        val text =
+            """<map><string name="folder_save_0100A"> </string>""" +
+                """<string name="folder_save_0100B">content://com.other.provider/tree/x</string></map>"""
+        assertEquals(emptyMap(), PerGameFolders("launcher.xml", "folder_save_").read(text))
+    }
+
+    @Test
+    fun settingsFilesThatArentThereMoveNothing() =
+        runBlocking {
+            val peanuts = DefinitionLoader.loadAll().single { it.id == "peanuts" }
+            assertEquals(Redirects(emptyMap()), LocalRootAccess().redirectsFor(peanuts, "dev.nxnative.android.peanuts"))
+        }
 }

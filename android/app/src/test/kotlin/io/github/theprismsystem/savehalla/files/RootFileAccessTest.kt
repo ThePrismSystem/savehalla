@@ -120,6 +120,17 @@ class RootFileAccessTest {
     }
 
     @Test
+    fun aFolderHasNoTime() {
+        File(files, "folder").mkdirs()
+        assertEquals(null, access.mtime(ROOT, "folder"))
+    }
+
+    @Test
+    fun timeOutsideAllowedFoldersFails() {
+        assertFailsWith<IOException> { access.mtime("/data/data/other/files", "x.bin") }
+    }
+
+    @Test
     fun writeFromCopiesALargeFileInParts() {
         val bytes = ByteArray(BIG) { it.toByte() }
         File(files, "big.bin").writeBytes(bytes)

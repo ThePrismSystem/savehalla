@@ -173,4 +173,41 @@ class XboxFoldersTest {
         assertIs<RestoreResult.Refused>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), other))
         assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
     }
+
+    @Test
+    fun theDriveHasTwoSaveFoldersAndNoCardsOrProfiles() {
+        assertEquals(listOf("UDATA", "TDATA"), collector.subdirs(XboxSaveUnit.LAYOUT))
+        assertEquals(emptyList(), collector.cardIds(XboxSaveUnit.LAYOUT, drive.path, drive.path))
+        assertEquals(emptyList(), collector.profiles(XboxSaveUnit.LAYOUT, drive.path))
+    }
+
+    @Test
+    fun aFileGoneBeforeItIsReadIsLeftOut() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        file("UDATA/4d530064/0001/SaveMeta.xbx", "save")
+        val listed = request()
+        File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").delete()
+        val unit = assertIs<CollectResult.Collected>(collector.collect(listed, File(dir, "unit.zip")))
+        assertEquals("ef8f5b0290903f5c341ae1ae5a5b68b2", unit.contentHash)
+    }
+
+    @Test
+    fun aPullOntoAnUnchangedDriveNeedsNoAsking() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val synced = collect()
+        val newer = File(dir, "newer.zip")
+        XboxSaveUnit.write(
+            listOf(
+                XboxSaveUnit.Entry("UDATA/4d530064/TitleMeta.xbx", "newer".encodeToByteArray(), time),
+                XboxSaveUnit.Entry("TDATA/4d530064/cache.bin", "cache".encodeToByteArray(), time),
+            ),
+            newer,
+        )
+
+        val result = restorer.restore(RestoreRequest(request(synced.state), overwriteLocal = false), newer)
+
+        assertIs<RestoreResult.Restored>(result)
+        assertEquals("newer", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
+        assertEquals("cache", File(drive, "TDATA/4d530064/cache.bin").readText())
+    }
 }

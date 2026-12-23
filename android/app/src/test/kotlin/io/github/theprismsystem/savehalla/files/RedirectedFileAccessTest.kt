@@ -91,4 +91,22 @@ class RedirectedFileAccessTest {
         global.deleteRecursively()
         assertNull(access.list(root.path, "saves"))
     }
+
+    @Test
+    fun listingTheSaveRootShowsTheMovedSavesFolder() {
+        assertEquals(listOf("saves" to true), access.list(root.path, "").orEmpty().map { it.name to it.isDirectory })
+    }
+
+    @Test
+    fun aMovedFolderThatIsGoneIsLeftOut() {
+        picked.deleteRecursively()
+        File(global, "0100B").mkdirs()
+        assertEquals(listOf("0100B"), access.list(root.path, "saves").orEmpty().map { it.name })
+    }
+
+    @Test
+    fun aPickedFolderIsListedWhenTheGlobalOneIsGone() {
+        global.deleteRecursively()
+        assertEquals(listOf("0100A"), access.list(root.path, "saves").orEmpty().map { it.name })
+    }
 }

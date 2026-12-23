@@ -122,4 +122,29 @@ class MelonPlannerTest {
             )
         assertEquals(emptyList(), plan(settings))
     }
+
+    @Test
+    fun damagedSettingsKeepSavesBesideTheGame() {
+        assertEquals(2, plan("<map").size)
+    }
+
+    @Test
+    fun aFlagThatIsNeitherTrueNorFalseKeepsItsDefault() {
+        val settings =
+            prefs(
+                """<boolean name="use_rom_dir" value="maybe" />""",
+                """<set name="sram_dir"><string>/storage/SD/saves</string></set>""",
+            )
+        assertEquals(2, plan(settings).size)
+    }
+
+    @Test
+    fun aBlankChosenFolderMeansBesideTheGame() {
+        val settings =
+            prefs(
+                """<boolean name="use_rom_dir" value="false" />""",
+                """<set name="sram_dir"><string> </string></set>""",
+            )
+        assertEquals(2, plan(settings).size)
+    }
 }

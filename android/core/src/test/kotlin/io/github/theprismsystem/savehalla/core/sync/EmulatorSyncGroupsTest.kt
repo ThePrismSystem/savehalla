@@ -6,9 +6,11 @@ import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Emulators synced one group of games at a time: RetroArch by core, melonDS by save folder. */
@@ -52,6 +54,11 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(games.path, request.saveRoot)
         assertTrue("Kart (USA).sav" in request.listing)
         assertEquals(1, states.size)
+    }
+
+    @Test
+    fun melonSavesHaveNoLaunchCheck() {
+        assertNull(runBlocking { glanceSync(listOf(melon)).glance(melonPkg, access) })
     }
 
     private val raPkg = "com.retroarch.aarch64"

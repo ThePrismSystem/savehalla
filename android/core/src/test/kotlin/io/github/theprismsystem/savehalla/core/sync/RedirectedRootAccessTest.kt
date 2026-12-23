@@ -119,4 +119,32 @@ class RedirectedRootAccessTest {
         assertEquals("${global.path}/0100AB/x", redirects.real(root.path, "saves/0100AB/x"))
         assertEquals("${root.path}/other", redirects.real(root.path, "other"))
     }
+
+    @Test
+    fun copiesAndHashesReadTheRealFolder() =
+        runBlocking {
+            file(picked, "main", "zelda")
+            val into = File(dir, "copy")
+            access.copy("${root.path}/saves/0100A/main", into)
+            assertEquals("zelda", into.readText())
+            assertEquals(
+                LocalRootAccess().sha256(File(picked, "main").path),
+                access.sha256("${root.path}/saves/0100A/main"),
+            )
+        }
+
+    @Test
+    fun foldersOutsideTheSaveRootAreReadAsTheyAre() =
+        runBlocking {
+            val game = file(dir, "games/kart.nds", "rom")
+            assertEquals("rom", access.readText(game.path))
+            assertEquals(listOf("kart.nds"), access.walk(game.parentFile.path, 1)?.map { it.path })
+        }
+
+    @Test
+    fun aShallowWalkListsAMovedFolderWithoutItsFiles() =
+        runBlocking {
+            file(global, "0100B/main")
+            assertEquals(listOf("saves"), checkNotNull(access.walk(root.path, 1)).map { it.path })
+        }
 }

@@ -311,11 +311,11 @@ abstract class EmulatorSyncFixture {
             ),
         ) { emptySet() }
 
-    protected fun glanceSync() =
+    protected fun glanceSync(definitions: List<EmulatorDefinition> = listOf(dolphin)) =
         EmulatorSync(
             stores,
-            listOf(dolphin),
-            LibraryScanner(listOf(dolphin), identifier),
+            definitions,
+            LibraryScanner(definitions, identifier),
             CatalogSync(source, JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() }),
             collector,
             SyncClock({ now }, { sleeps += it }),
