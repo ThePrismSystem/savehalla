@@ -27,13 +27,22 @@ import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
+import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.service.SyncStatusService
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.setup.USER_CODE_TAG
 import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -41,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 /**
@@ -97,6 +107,7 @@ class EndToEndDeviceTest {
     }
 
     private fun reset() {
+        SyncStatusService.stop(app)
         graph.account.signOut()
         graph.settings.write(Settings())
         graph.records.write(SyncRecords())
@@ -107,6 +118,7 @@ class EndToEndDeviceTest {
         graph.pending.write(PendingAnswers())
         graph.waiting.write(WaitingUploads())
         folder.deleteRecursively()
+        File(app.filesDir, "safety").deleteRecursively()
         shell("am force-stop $STAND_IN_PACKAGE")
         shell("rm -rf /storage/emulated/0/Android/data/$STAND_IN_PACKAGE/files")
     }
@@ -116,13 +128,14 @@ class EndToEndDeviceTest {
         if (args.getString(URL_ARG) != null) reset()
     }
 
-    @Test
-    fun closedEmulatorsSavesReachRomm() {
+    /** Signs in through setup, watches the stand-in, and starts in [mode]; returns the RomM admin. */
+    private fun startSyncing(mode: SyncMode): RommAdmin {
         val server = args.getString(URL_ARG)
         val user = args.getString("rommUser")
         val password = args.getString("rommPassword")
         assumeTrue("the device script passes the RomM test server", server != null && user != null && password != null)
         val romm = RommAdmin(server!!, user!!, password!!)
+        romm.clear(romm.romId(DISC))
         reset()
         shell("appops set ${app.packageName} MANAGE_EXTERNAL_STORAGE allow")
         shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
@@ -130,36 +143,46 @@ class EndToEndDeviceTest {
         instrumentation.context.assets.open(DISC).use { input ->
             File(folder, DISC).outputStream().use { input.copyTo(it) }
         }
+        await("the address field") { exists(hasSetTextAction()) }
+        rule.onNode(hasSetTextAction()).performTextInput(server)
+        rule.onNode(hasText(text(R.string.action_continue)) and hasClickAction()).performClick()
+        await("the device code") { exists(hasTestTag(USER_CODE_TAG)) }
+        val code =
+            rule
+                .onNode(hasTestTag(USER_CODE_TAG))
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .first()
+                .text
+        romm.approve(code, RommClient.SCOPES)
 
+        // The helper the device script started is running, so setup goes on to the games.
+        showing(R.string.setup_games_access)
+        graph.settings.update { it.copy(gameFolders = listOf(folder.path)) }
+        continueWhenReady()
+
+        showing(R.string.setup_emulators_body)
+        await(STAND_IN) { exists(hasText(STAND_IN)) }
+        rule.onNode(hasText(STAND_IN)).performClick()
+        continueWhenReady()
+
+        showing(R.string.setup_start_body)
+        if (mode ==
+            SyncMode.TWO_WAY
+        ) {
+            rule.onNode(hasText(text(R.string.mode_two_way)) and hasClickAction()).performClick()
+        }
+        rule.onNode(hasText(text(R.string.action_start_backing_up)) and hasClickAction()).performClick()
+        await("the status screen") { exists(hasTestTag(SUMMARY_TAG)) }
+        await("the helper to get the watch list") { helperWatching() }
+        assertEquals(mode, graph.settings.read().mode)
+        return romm
+    }
+
+    @Test
+    fun closedEmulatorsSavesReachRomm() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            await("the address field") { exists(hasSetTextAction()) }
-            rule.onNode(hasSetTextAction()).performTextInput(server)
-            rule.onNode(hasText(text(R.string.action_continue)) and hasClickAction()).performClick()
-            await("the device code") { exists(hasTestTag(USER_CODE_TAG)) }
-            val code =
-                rule
-                    .onNode(hasTestTag(USER_CODE_TAG))
-                    .fetchSemanticsNode()
-                    .config[SemanticsProperties.Text]
-                    .first()
-                    .text
-            romm.approve(code, RommClient.SCOPES)
-
-            // The helper the device script started is running, so setup goes on to the games.
-            showing(R.string.setup_games_access)
-            graph.settings.update { it.copy(gameFolders = listOf(folder.path)) }
-            continueWhenReady()
-
-            showing(R.string.setup_emulators_body)
-            await(STAND_IN) { exists(hasText(STAND_IN)) }
-            rule.onNode(hasText(STAND_IN)).performClick()
-            continueWhenReady()
-
-            showing(R.string.setup_start_body)
-            rule.onNode(hasText(text(R.string.action_start_backing_up)) and hasClickAction()).performClick()
-            await("the status screen") { exists(hasTestTag(SUMMARY_TAG)) }
-            await("the helper to get the watch list") { helperWatching() }
-
+            val romm = startSyncing(SyncMode.BACKUP_ONLY)
             shell("am start -W -n $STAND_IN_PACKAGE/.WriteSavesActivity")
             await("the stand-in's save state") {
                 shell("ls /storage/emulated/0/Android/data/$STAND_IN_PACKAGE/files/StateSaves").contains(STATE)
@@ -182,6 +205,88 @@ class EndToEndDeviceTest {
         }
     }
 
+    @Test
+    fun twoWayOffersRommsNewerSaveAtLaunch() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val romm = startSyncing(SyncMode.TWO_WAY)
+            val romId = romm.romId(DISC)
+
+            // The first start finds nothing newer in RomM, and closing it uploads to the shared slot.
+            shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity")
+            await("the stand-in's save") { read(SAVE) != null }
+            shell("am force-stop $STAND_IN_PACKAGE")
+            await("the save in RomM's shared slot", UPLOAD_TIMEOUT_MS) { autosaves(romm, romId).isNotEmpty() }
+            val before = checkNotNull(read(SAVE))
+
+            // Another device saves later.
+            val newer = gci("newer, from Odin".toByteArray())
+            val odin = romm.registerDevice("Odin")
+            val newerId = romm.uploadSave(romId, "autosave", odin, SAVE.substringAfterLast('/') to newer, "e2e-newer")
+
+            shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity")
+            await("the launch popup to have focus") {
+                shell("dumpsys window").lines().any {
+                    "mCurrentFocus" in it &&
+                        POPUP in it
+                }
+            }
+            shell("input gamepad keyevent KEYCODE_BUTTON_A")
+            await("the stand-in to load its save") { read(LOADED) != null }
+            // Sigil writes the card's directory entry itself, so the save's data is what must match.
+            assertContentEquals(
+                newer.copyOfRange(GCI_ENTRY, newer.size),
+                read(LOADED)?.let { it.copyOfRange(GCI_ENTRY, it.size) },
+            )
+            val kept =
+                File(
+                    app.filesDir,
+                    "safety",
+                ).walkTopDown().filter { it.name == SAVE.substringAfterLast('/') }.toList()
+            assertEquals(listOf(before.toList()), kept.map { it.readBytes().toList() })
+
+            // The stand-in wrote over RomM's save as it ran; closing it sends that to the shared slot.
+            shell("am force-stop $STAND_IN_PACKAGE")
+            await("the stand-in's change in RomM", UPLOAD_TIMEOUT_MS) {
+                autosaves(romm, romId).any {
+                    it.getInt("id") >
+                        newerId
+                }
+            }
+            assertEquals(emptyMap(), graph.records.read().conflicts)
+        }
+    }
+
+    private fun autosaves(
+        romm: RommAdmin,
+        romId: Int,
+    ) = romm.saves(romId).filter { it.optString("slot") == "autosave" && it.optString("emulator") == EMULATOR }
+
+    /** A file under the stand-in's Android/data folder, read through the helper, or null when it isn't there. */
+    private fun read(path: String): ByteArray? =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            // Through the launcher, whose hello tells the helper the watched emulators' folders.
+            val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
+            val session = checkNotNull((launched as? LaunchResult.Running)?.session) { "the helper isn't running" }
+            try {
+                val into = File(app.cacheDir, "e2e-read")
+                runCatching { HelperRootAccess(session).copy(path, into) }.map { into.readBytes() }.getOrNull()
+            } finally {
+                session.close()
+                scope.cancel()
+            }
+        }
+
+    /** The stand-in's one-block GCI for GSHE01 with [stamp] at the start of the block. */
+    private fun gci(stamp: ByteArray): ByteArray {
+        val bytes = ByteArray(GCI_ENTRY + GCI_BLOCK)
+        "GSHE01".toByteArray().copyInto(bytes)
+        "SaveHalla".toByteArray().copyInto(bytes, GCI_NAME_AT)
+        bytes[GCI_BLOCKS_AT + 1] = 1
+        stamp.copyInto(bytes, GCI_ENTRY)
+        return bytes
+    }
+
     private fun helperWatching(): Boolean {
         val work = WorkManager.getInstance(app).getWorkInfosForUniqueWork(StartHelperWorker.NAME).get()
         Log.d(TAG, "start-helper work: ${work.map { it.state }}")
@@ -195,6 +300,14 @@ class EndToEndDeviceTest {
         const val STAND_IN = "SaveHalla stand-in"
         const val STAND_IN_PACKAGE = "io.github.theprismsystem.savehalla.fakeemulator"
         const val STATE = "GSHE01.s01"
+        const val FILES = "/storage/emulated/0/Android/data/$STAND_IN_PACKAGE/files"
+        const val SAVE = "$FILES/GC/USA/Card A/01-GSHE-SaveHalla.gci"
+        const val LOADED = "$FILES/loaded/01-GSHE-SaveHalla.gci"
+        const val POPUP = "SaveHalla launch popup"
+        const val GCI_ENTRY = 0x40
+        const val GCI_BLOCK = 0x2000
+        const val GCI_NAME_AT = 0x08
+        const val GCI_BLOCKS_AT = 0x38
         const val EMULATOR = "dolphin_standalone"
         const val TIMEOUT_MS = 30_000L
         const val UPLOAD_TIMEOUT_MS = 60_000L
