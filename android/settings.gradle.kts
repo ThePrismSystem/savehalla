@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 rootProject.name = "savehalla"
 include(":app")
 include(":core")
+include(":fake-emulator")

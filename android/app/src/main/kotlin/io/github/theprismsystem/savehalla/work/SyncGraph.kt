@@ -59,7 +59,7 @@ class SyncGraph private constructor(
     val helperRunning = MutableStateFlow(true)
     val stores = SyncStores(settings, records, library, answers, times)
     val account = AccountRepository(settings, TokenVault(context))
-    val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll()
+    val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
     val notifier = Notifier(context)
     private val http = OkHttpClient()
 
@@ -87,6 +87,15 @@ class SyncGraph private constructor(
             command = { StartCommand.build(packageName, it, version) },
         )
     }
+
+    /** Definitions shipped as assets: only debug builds have any, the end-to-end test's stand-in emulator. */
+    private fun extraDefinitions(context: Context): List<String> =
+        context.assets.list(EXTRA_DEFINITIONS).orEmpty().filter { it.endsWith(".json") }.map { name ->
+            context.assets
+                .open("$EXTRA_DEFINITIONS/$name")
+                .bufferedReader()
+                .use { it.readText() }
+        }
 
     /** The emulator's name in its definition, for the status line. */
     fun nameOf(pkg: String): String = definitions.firstOrNull { pkg in it.packages }?.name ?: pkg
@@ -123,6 +132,8 @@ class SyncGraph private constructor(
     ) = JsonFileStore(File(filesDir, name), serializer, default)
 
     companion object {
+        private const val EXTRA_DEFINITIONS = "emulators"
+
         @Volatile
         private var instance: SyncGraph? = null
 

@@ -22,4 +22,17 @@ object SetupState {
             settings.watched.isEmpty() -> SetupStep.EMULATORS
             else -> SetupStep.START
         }
+
+    /**
+     * The step on screen, given the [next] unfinished one and the furthest the player has [reached]:
+     * sign-in and the helper move on by themselves once done, while the games and emulators steps
+     * wait for Continue, so the player can add more than one folder or emulator.
+     */
+    fun shown(
+        next: SetupStep,
+        reached: SetupStep,
+    ): SetupStep {
+        if (next == SetupStep.DONE || next <= SetupStep.HELPER) return next
+        return minOf(next, maxOf(reached, SetupStep.GAMES))
+    }
 }

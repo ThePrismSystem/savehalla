@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The end-to-end test's stand-in emulator, defined in assets/emulators/fake.json. -->
+    <queries>
+        <package android:name="io.github.theprismsystem.savehalla.fakeemulator" />
+    </queries>
+</manifest>

@@ -20,11 +20,15 @@ class HelperGone(
     cause: Throwable? = null,
 ) : IOException("The helper isn't answering", cause)
 
-/** The app's side of a connection to the helper: requests and their answers, and the helper's events. */
+/**
+ * The app's side of a connection to the helper: requests and their answers, and the helper's events.
+ * [onClose] shuts the connection down, which on Android is what wakes a read blocked on a local socket.
+ */
 class HelperSession(
     private val input: InputStream,
     private val output: OutputStream,
     scope: CoroutineScope,
+    private val onClose: () -> Unit = {},
 ) {
     private val ids = AtomicLong(0)
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<Pair<HelperResponse, ByteArray>>>()
@@ -65,6 +69,7 @@ class HelperSession(
     fun close() {
         shutDown()
         reader.cancel()
+        runCatching { onClose() }
         runCatching { input.close() }
         runCatching { output.close() }
     }

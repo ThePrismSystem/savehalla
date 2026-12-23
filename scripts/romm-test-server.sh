@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts RomM 5.5.2 for the RomM client's integration tests, or removes it.
 #   up    starts it on a copy of test/romm/library, creates the admin "itest", scans the
-#         library and prints ROMM_TEST_URL, ROMM_TEST_USER and ROMM_TEST_PASSWORD
+#         library and prints ROMM_TEST_URL, ROMM_TEST_USER and ROMM_TEST_PASSWORD, which it
+#         also keeps in $STATE_DIR/env for scripts/device-test.sh
 #   down  removes the containers, their volumes and the copy of the library
 set -euo pipefail
 
@@ -66,9 +67,11 @@ up() {
   curl -fsS -u "$TEST_USER:$password" -X POST "$URL/api/tasks/scan" >/dev/null
   wait_for 180 "the scan to list the test games" games_listed "$password"
 
-  echo "ROMM_TEST_URL=$URL"
-  echo "ROMM_TEST_USER=$TEST_USER"
-  echo "ROMM_TEST_PASSWORD=$password"
+  (
+    umask 077
+    printf 'ROMM_TEST_URL=%s\nROMM_TEST_USER=%s\nROMM_TEST_PASSWORD=%s\n' "$URL" "$TEST_USER" "$password" >"$STATE_DIR/env"
+  )
+  cat "$STATE_DIR/env"
 }
 
 down() {

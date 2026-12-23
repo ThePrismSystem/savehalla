@@ -10,13 +10,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.InputStream
+import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class HelperSessionTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -106,6 +111,40 @@ class HelperSessionTest {
             }
             Unit
         }
+
+    @Test
+    fun closeEndsTheReaderThroughTheTransport() =
+        runBlocking {
+            val quiet = QuietStream()
+            val quietSession = HelperSession(quiet, OutputStream.nullOutputStream(), scope, onClose = quiet::shutDown)
+            try {
+                assertTrue(quiet.reading.await(TIMEOUT, TimeUnit.MILLISECONDS), "the reader never started")
+                quietSession.close()
+                withTimeout(TIMEOUT) { quietSession.awaitGone() }
+            } finally {
+                quiet.shutDown()
+            }
+            Unit
+        }
+
+    /**
+     * Like a local socket's stream on Android: closing it doesn't wake a read blocked on it; shutting
+     * the socket down does.
+     */
+    private class QuietStream : InputStream() {
+        val reading = CountDownLatch(1)
+        private val down = CountDownLatch(1)
+
+        override fun read(): Int {
+            reading.countDown()
+            down.await()
+            return -1
+        }
+
+        override fun close() = Unit
+
+        fun shutDown() = down.countDown()
+    }
 
     @Test
     fun callAfterCloseFails() =

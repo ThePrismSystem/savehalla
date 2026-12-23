@@ -49,6 +49,13 @@ android {
         buildConfig = true
     }
 
+    // The end-to-end device test copies RomM's test disc to the device.
+    sourceSets {
+        getByName("androidTest") {
+            assets.directories.add("../../test/romm/library/roms/ngc")
+        }
+    }
+
     lint {
         warningsAsErrors = true
         abortOnError = true

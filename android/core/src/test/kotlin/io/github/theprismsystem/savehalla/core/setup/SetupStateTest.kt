@@ -55,4 +55,27 @@ class SetupStateTest {
     fun signedOutReturnsToSignIn() {
         assertEquals(SetupStep.SIGN_IN, next(ready.copy(backupStarted = true), signedIn = false))
     }
+
+    @Test
+    fun signInAndHelperMoveOnByThemselves() {
+        assertEquals(SetupStep.GAMES, SetupState.shown(next = SetupStep.GAMES, reached = SetupStep.HELPER))
+        assertEquals(SetupStep.GAMES, SetupState.shown(next = SetupStep.START, reached = SetupStep.SIGN_IN))
+    }
+
+    @Test
+    fun gamesAndEmulatorsWaitForContinue() {
+        assertEquals(SetupStep.GAMES, SetupState.shown(next = SetupStep.START, reached = SetupStep.GAMES))
+        assertEquals(SetupStep.EMULATORS, SetupState.shown(next = SetupStep.START, reached = SetupStep.EMULATORS))
+    }
+
+    @Test
+    fun anUnfinishedStepComesBack() {
+        assertEquals(SetupStep.HELPER, SetupState.shown(next = SetupStep.HELPER, reached = SetupStep.START))
+        assertEquals(SetupStep.SIGN_IN, SetupState.shown(next = SetupStep.SIGN_IN, reached = SetupStep.DONE))
+    }
+
+    @Test
+    fun startedBackupsSkipTheRest() {
+        assertEquals(SetupStep.DONE, SetupState.shown(next = SetupStep.DONE, reached = SetupStep.SIGN_IN))
+    }
 }

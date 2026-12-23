@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -41,6 +42,9 @@ import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val QR_PX = 480
+
+/** The device code on screen, which the end-to-end test reads to approve the device. */
+const val USER_CODE_TAG = "setup-user-code"
 
 /** The address, then the code to approve in RomM, or what went wrong. */
 @Composable
@@ -165,6 +169,7 @@ private fun CodeText(
                     letterSpacing = 4.sp,
                 ),
             color = Tokens.Text,
+            modifier = Modifier.testTag(USER_CODE_TAG),
             maxLines = 1,
             softWrap = false,
         )

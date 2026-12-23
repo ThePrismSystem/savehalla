@@ -23,7 +23,12 @@ class HelperClient(
                 val name = HelperNames.socket(context.packageName)
                 socket.connect(LocalSocketAddress(name, LocalSocketAddress.Namespace.ABSTRACT))
                 if (socket.peerCredentials.uid == 0) {
-                    HelperSession(socket.inputStream, socket.outputStream, scope)
+                    HelperSession(socket.inputStream, socket.outputStream, scope) {
+                        // Closing the streams alone leaves the reader blocked and the helper waiting.
+                        runCatching { socket.shutdownInput() }
+                        runCatching { socket.shutdownOutput() }
+                        socket.close()
+                    }
                 } else {
                     socket.close()
                     null

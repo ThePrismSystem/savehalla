@@ -38,7 +38,7 @@ class StartHelperWorker(
         }
 
     companion object {
-        private const val NAME = "start-helper"
+        const val NAME = "start-helper"
 
         fun enqueue(context: Context) {
             WorkManager

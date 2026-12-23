@@ -47,10 +47,7 @@ class SetupViewModel(
     )
 
     val signIn =
-        SetupSignIn(graph, viewModelScope, deviceName(app)) {
-            reach(SetupStep.HELPER)
-            refresh()
-        }
+        SetupSignIn(graph, viewModelScope, deviceName(app)) { refresh() }
 
     val state: StateFlow<SetupUiState?> =
         combine(ticks, changes, local, signIn.state) { _, _, current, signIn -> build(current, signIn) }
@@ -80,7 +77,7 @@ class SetupViewModel(
         val reached = current.reached ?: return null
         val settings = graph.settings.read()
         val next = next(settings)
-        val step = minOf(next, reached)
+        val step = SetupState.shown(next, reached)
         val games = GamesUi(Environment.isExternalStorageManager(), settings.gameFolders, current.folderError)
         return SetupUiState(step, signIn, current.helper, games, canContinue = next > step)
     }
@@ -101,7 +98,6 @@ class SetupViewModel(
             if (launched is LaunchResult.Running) {
                 graph.settings.update { it.copy(starter = launched.hello.starter) }
                 launched.session.close()
-                reach(SetupStep.GAMES)
             }
             val problem = launched.takeUnless { it is LaunchResult.Running }
             local.update { it.copy(helper = it.helper.copy(starting = false, problem = problem)) }

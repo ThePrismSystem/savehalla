@@ -1,0 +1,44 @@
+// A stand-in emulator for the end-to-end device test: opening it writes a GameCube save and a
+// save state where Dolphin keeps them. Debug only; it never ships.
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
+}
+
+android {
+    namespace = "io.github.theprismsystem.savehalla.fakeemulator"
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
+
+    defaultConfig {
+        applicationId = "io.github.theprismsystem.savehalla.fakeemulator"
+        minSdk = 30
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        lintConfig = rootProject.file("app/lint.xml")
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enable = false }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt.yml"))
+}
