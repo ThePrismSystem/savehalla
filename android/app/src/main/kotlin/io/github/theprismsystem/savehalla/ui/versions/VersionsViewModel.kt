@@ -4,9 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
-import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Running
-import io.github.theprismsystem.savehalla.core.helper.RunningPackages
+import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
@@ -161,7 +160,7 @@ class VersionsViewModel(
                 val sync = graph.emulatorSync(client, SigilSaveCollector { root -> FileAccessFor.pick(root, session) })
                 val versions =
                     Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->
-                        pkg in running(session, pkg)
+                        session.sees(pkg)
                     }
                 when (val outcome = versions.restore(game.path, version, game.pkg)) {
                     RestoreOutcome.Restored ->
@@ -174,9 +173,4 @@ class VersionsViewModel(
             }
         }
     }
-
-    private suspend fun running(
-        session: HelperSession,
-        pkg: String,
-    ): Set<String> = (session.call { Running(it) }.first as? RunningPackages)?.packages?.toSet() ?: setOf(pkg)
 }

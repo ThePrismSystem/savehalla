@@ -1,5 +1,4 @@
 package io.github.theprismsystem.savehalla.core.sync
-
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
@@ -7,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -31,6 +31,7 @@ class VersionsTest {
     private val source = Source()
     private val restorer = Restorer()
     private var running = false
+    private var helperGone = false
     private var unreachable: RommException? = null
     private val runner =
         PullRunner(source, restorer, records, {
@@ -50,7 +51,16 @@ class VersionsTest {
                 ),
             ),
         )
-    private val versions = Versions(runner, LocalRootAccess(), { if (it == PKG) glance else null }) { running }
+    private val versions =
+        Versions(runner, LocalRootAccess(), {
+            if (it ==
+                PKG
+            ) {
+                glance
+            } else {
+                null
+            }
+        }) { if (helperGone) throw HelperGone() else running }
 
     init {
         File(root, gci(gshe)).also { it.parentFile.mkdirs() }.writeText("old save")
@@ -191,5 +201,13 @@ class VersionsTest {
         const val PKG = "org.dolphinemu.dolphinemu"
         const val LAYOUT = "dolphin_standalone"
         const val NOW = 5_000L
+    }
+
+    @Test
+    fun helperThatStopsAnsweringFailsTheRestore() {
+        helperGone = true
+        val outcome = runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) }
+        assertEquals(RestoreOutcome.Failed(HelperGone.MESSAGE), outcome)
+        assertEquals("old save", File(root, gci(gshe)).readText())
     }
 }

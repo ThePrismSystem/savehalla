@@ -1,8 +1,10 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import java.io.IOException
 
 sealed interface RestoreOutcome {
     data object Restored : RestoreOutcome
@@ -29,8 +31,18 @@ class Versions(
         gamePath: String,
         version: RommSave,
         pkg: String,
+    ): RestoreOutcome =
+        try {
+            if (running(pkg)) RestoreOutcome.EmulatorRunning else restoreStopped(gamePath, version, pkg)
+        } catch (e: IOException) {
+            RestoreOutcome.Failed(e.message ?: HelperGone.MESSAGE)
+        }
+
+    private suspend fun restoreStopped(
+        gamePath: String,
+        version: RommSave,
+        pkg: String,
     ): RestoreOutcome {
-        if (running(pkg)) return RestoreOutcome.EmulatorRunning
         val seen = glance(pkg)
         val target = seen?.targets?.firstOrNull { it.game.path == gamePath }
         val outcome =

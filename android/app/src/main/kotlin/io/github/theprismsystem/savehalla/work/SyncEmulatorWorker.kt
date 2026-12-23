@@ -20,7 +20,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Running
-import io.github.theprismsystem.savehalla.core.helper.RunningPackages
+import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
@@ -161,7 +161,7 @@ class SyncEmulatorWorker(
     private suspend fun running(
         session: HelperSession,
         pkg: String,
-    ): Set<String> = (session.call { Running(it) }.first as? RunningPackages)?.packages?.toSet() ?: setOf(pkg)
+    ): Set<String> = if (session.sees(pkg)) setOf(pkg) else emptySet()
 
     private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
 
