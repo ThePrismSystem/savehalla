@@ -1,0 +1,293 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.Base64
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PullRunnerTest {
+    private val dir: File = Files.createTempDirectory("pull").toFile()
+    private val root = File(dir, "root").also { it.mkdirs() }
+    private val tempDir = File(dir, "temp").also { it.mkdirs() }
+    private val safetyDir = File(dir, "safety")
+    private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
+    private var settings = Settings(deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
+    private val source = FakeSource()
+    private val restorer = FakeRestorer()
+    private val access = LocalRootAccess()
+    private val runner =
+        PullRunner(
+            source,
+            restorer,
+            records,
+            { settings },
+            PullEnvironment(SafetyCopies(safetyDir, { NOW }), { NOW }, tempDir),
+        )
+    private val run = EmulatorRun(PKG, dolphin, root.path, listOf(gci(gshe)), mapOf("SlotA" to "8"))
+    private val pass = PullPass(run, access)
+    private val remoteSave =
+        RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "romm-hash", 1, LAYOUT, "dev-2")
+    private val remoteState = RommState(5, "GSHE01.s01", "2026-12-23T10:00:00", 1, "romm-state", LAYOUT, "dev-2")
+
+    init {
+        File(root, gci(gshe)).also { it.parentFile.mkdirs() }.writeText("old save")
+        File(root, STATE).also { it.parentFile.mkdirs() }.writeText("old state")
+        records.write(
+            SyncRecords(
+                mapOf(gshe.game.path to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG)),
+                sigilState = mapOf("gamecube/$LAYOUT" to Base64.getEncoder().encodeToString(byteArrayOf(4))),
+            ),
+        )
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    private inner class FakeSource : SaveSource {
+        var fail: RommException? = null
+        val downloads = mutableListOf<String>()
+
+        override suspend fun saves(
+            romIds: List<Int>,
+            slot: String,
+        ) = error("not used")
+
+        override suspend fun states(romIds: List<Int>) = error("not used")
+
+        override suspend fun downloadSave(
+            id: Int,
+            deviceId: String,
+            into: File,
+        ) {
+            fail?.let { throw it }
+            downloads += "save $id for $deviceId"
+            into.writeText("unit from RomM")
+        }
+
+        override suspend fun downloadState(
+            id: Int,
+            into: File,
+        ) {
+            fail?.let { throw it }
+            downloads += "state $id"
+            into.writeText("state from RomM")
+        }
+    }
+
+    private inner class FakeRestorer : SaveRestorer {
+        var result: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(9))
+        var writes: String? = "restored save"
+        val requests = mutableListOf<Pair<RestoreRequest, String>>()
+
+        override fun restore(
+            request: RestoreRequest,
+            unit: File,
+        ): RestoreResult {
+            requests += request to unit.readText()
+            writes?.let { File(root, gci(gshe)).writeText(it) }
+            return result
+        }
+    }
+
+    private fun pullSave(overwriteLocal: Boolean = false) =
+        runBlocking { runner.pullSave(pass, gshe, remoteSave, listOf(gci(gshe)), overwriteLocal) }
+
+    private fun pullState() = runBlocking { runner.pullState(pass, gshe, 1, STATE, remoteState) }
+
+    private fun record() = assertNotNull(records.read().games[gshe.game.path])
+
+    private fun kept(): List<File> = safetyDir.listFiles().orEmpty().toList()
+
+    @Test
+    fun pullsANewerSaveAfterASafetyCopy() {
+        assertEquals(PullOutcome.Pulled, pullSave())
+        assertEquals("restored save", File(root, gci(gshe)).readText())
+        assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+        assertEquals(listOf("save 70 for dev-1"), source.downloads)
+        val (request, unit) = restorer.requests.single()
+        assertEquals("unit from RomM", unit)
+        assertEquals(false, request.overwriteLocal)
+        assertEquals(LAYOUT, request.collect.layout)
+        assertEquals(root.path, request.collect.saveRoot)
+        assertEquals(listOf(gci(gshe)), request.collect.listing)
+        assertEquals(mapOf("SlotA" to "8"), request.collect.options)
+        assertEquals(listOf<Byte>(4), request.collect.state?.toList())
+        val saved = record()
+        assertEquals("restored-hash", saved.contentHash)
+        assertEquals("autosave", saved.slot)
+        assertEquals(NOW, saved.pulledAtMs)
+        assertNull(saved.lastError)
+        assertEquals(Base64.getEncoder().encodeToString(byteArrayOf(9)), records.read().sigilState["gamecube/$LAYOUT"])
+        assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun overwriteLocalReachesSigil() {
+        pullSave(overwriteLocal = true)
+        assertEquals(
+            true,
+            restorer.requests
+                .single()
+                .first.overwriteLocal,
+        )
+    }
+
+    @Test
+    fun conflictFromSigilChangesNothing() {
+        restorer.result = RestoreResult.Conflict
+        restorer.writes = null
+        assertEquals(PullOutcome.Conflict, pullSave())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertEquals("mine", record().contentHash)
+        assertNull(record().pulledAtMs)
+    }
+
+    @Test
+    fun failedRestoreKeepsTheRecordAndTheSafetyCopy() {
+        restorer.result = RestoreResult.Refused("IO", "disk full")
+        restorer.writes = "half written"
+        assertIs<PullOutcome.Failed>(pullSave())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertEquals("mine", record().contentHash)
+        assertEquals("IO: disk full", record().lastError)
+        assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+    }
+
+    @Test
+    fun refusedRestoreIsRecorded() {
+        restorer.result = RestoreResult.Refused("NO_SPACE", null)
+        restorer.writes = null
+        assertEquals(PullOutcome.Failed("NO_SPACE"), pullSave())
+        assertEquals("NO_SPACE", record().lastError)
+    }
+
+    @Test
+    fun failedDownloadChangesNothing() {
+        source.fail = RommException.Http(404, "Save with ID 70 not found")
+        assertIs<PullOutcome.Failed>(pullSave())
+        assertEquals(emptyList(), restorer.requests)
+        assertEquals(emptyList(), kept())
+        assertEquals("RomM answered 404: Save with ID 70 not found", record().lastError)
+    }
+
+    @Test
+    fun unauthorizedSignsOut() {
+        source.fail = RommException.Unauthorized()
+        assertEquals(PullOutcome.SignedOut, pullSave())
+        assertEquals(PullOutcome.SignedOut, pullState())
+    }
+
+    @Test
+    fun unreachableAsksForRetry() {
+        source.fail = RommException.Unreachable(IOException("down"))
+        assertIs<PullOutcome.Retry>(pullSave())
+        source.fail = RommException.Http(503, null)
+        assertIs<PullOutcome.Retry>(pullState())
+    }
+
+    @Test
+    fun signedOutPullsNothing() {
+        settings = settings.copy(signedOut = true)
+        assertEquals(PullOutcome.SignedOut, pullSave())
+        assertEquals(emptyList(), source.downloads)
+    }
+
+    @Test
+    fun saveOfAGameWithoutARecordStartsOne() {
+        records.write(SyncRecords())
+        assertEquals(PullOutcome.Pulled, pullSave())
+        assertEquals(1, record().romId)
+        assertEquals(PKG, record().pkg)
+    }
+
+    @Test
+    fun pullsAStateIntoItsSlot() {
+        assertEquals(PullOutcome.Pulled, pullState())
+        assertEquals("state from RomM", File(root, STATE).readText())
+        assertEquals("old state", File(kept().single(), STATE).readText())
+        assertEquals(mapOf(1 to sha256("state from RomM")), record().stateHashes)
+        assertEquals(mapOf(1 to "romm-state"), record().stateRemoteHashes)
+        assertEquals(listOf("state 5"), source.downloads)
+    }
+
+    @Test
+    fun newStateNeedsNoSafetyCopy() {
+        File(root, STATE).delete()
+        assertEquals(PullOutcome.Pulled, pullState())
+        assertEquals("state from RomM", File(root, STATE).readText())
+        assertEquals(emptyList(), kept())
+    }
+
+    @Test
+    fun stateThatCannotBeWrittenIsRecorded() {
+        val broken =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw IOException("read-only")
+            }
+        val outcome = runBlocking { runner.pullState(PullPass(run, broken), gshe, 1, STATE, remoteState) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals("old state", File(root, STATE).readText())
+        assertTrue(record().lastError.orEmpty().contains("read-only"))
+        assertEquals(emptyMap(), record().stateHashes)
+    }
+
+    @Test
+    fun gameWithoutAnIdIsNotPulled() {
+        val nameless = gshe.copy(game = gshe.game.copy(identity = null))
+        val outcome = runBlocking { runner.pullSave(pass, nameless, remoteSave, listOf(gci(gshe)), false) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals(emptyList(), source.downloads)
+    }
+
+    @Test
+    fun saveThatCannotBeCopiedIsNotReplaced() {
+        val unreadable =
+            object : SaveRootAccess by access {
+                override suspend fun copy(
+                    path: String,
+                    into: File,
+                ): Unit = throw IOException("unreadable")
+            }
+        val outcome =
+            runBlocking { runner.pullSave(PullPass(run, unreadable), gshe, remoteSave, listOf(gci(gshe)), false) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals(emptyList(), restorer.requests)
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    private fun sha256(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        const val PKG = "org.dolphinemu.dolphinemu"
+        const val LAYOUT = "dolphin_standalone"
+        const val STATE = "StateSaves/GSHE01.s01"
+        const val NOW = 5_000L
+    }
+}

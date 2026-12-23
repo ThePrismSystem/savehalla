@@ -31,6 +31,8 @@ data class GameRecord(
     val slot: String? = null,
     /** RomM's own hash of each state slot as it was when last synced. */
     val stateRemoteHashes: Map<Int, String> = emptyMap(),
+    /** When a save or state last came down from RomM. */
+    val pulledAtMs: Long? = null,
 )
 
 /** Changes the game's record as [pkg] backs it up; a game now matched to another ROM starts a fresh one. */

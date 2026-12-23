@@ -6,12 +6,15 @@ import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
+import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.RandomAccessFile
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -25,6 +28,7 @@ class SigilAdapterDeviceTest {
     private val disc = File(work, "games/SaveHalla Disc (USA).iso")
     private val gci = File(saveRoot, "GC/USA/Card A/01-GSHE-SaveHalla.gci")
     private val collector = SigilSaveCollector { PosixFileAccess }
+    private val restorer = SigilSaveRestorer { PosixFileAccess }
 
     @Before
     fun copyFixtures() {
@@ -88,6 +92,40 @@ class SigilAdapterDeviceTest {
             assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
         assertEquals(false, second.changed)
         assertEquals(first.identityHash, second.identityHash)
+    }
+
+    @Test
+    fun collectedUnitRestoresTheSameFiles() {
+        val unit = File(work, "unit")
+        val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), unit))
+        val original = gci.readBytes()
+        edit()
+        val restored =
+            assertIs<RestoreResult.Restored>(
+                restorer.restore(RestoreRequest(request(game(), first.state), overwriteLocal = true), unit),
+            )
+        assertContentEquals(original, gci.readBytes())
+        assertEquals(first.contentHash, restored.contentHash)
+    }
+
+    @Test
+    fun restoreOverAChangeSinceTheLastSyncIsAConflict() {
+        val unit = File(work, "unit")
+        val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), unit))
+        edit()
+        val edited = gci.readBytes()
+        assertEquals(
+            RestoreResult.Conflict,
+            restorer.restore(RestoreRequest(request(game(), first.state), overwriteLocal = false), unit),
+        )
+        assertContentEquals(edited, gci.readBytes())
+    }
+
+    private fun edit() {
+        RandomAccessFile(gci, "rw").use {
+            it.seek(GCI_DATA)
+            it.write("a different save".toByteArray())
+        }
     }
 
     @Test

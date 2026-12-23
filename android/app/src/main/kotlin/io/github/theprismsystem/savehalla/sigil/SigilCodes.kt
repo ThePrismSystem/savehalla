@@ -1,0 +1,36 @@
+package io.github.theprismsystem.savehalla.sigil
+
+import com.nendo.sigil.SigilException
+import com.nendo.sigil.SigilResult
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+
+/** What the collect and restore adapters both hand sigil, and the names of its error codes. */
+@DeviceOnly
+internal object SigilCodes {
+    val CODES =
+        mapOf(
+            SigilException.INVALID_ARG to "INVALID_ARG",
+            SigilException.IO to "IO",
+            SigilException.UNKNOWN_PLATFORM to "UNKNOWN_PLATFORM",
+            SigilException.UNSUPPORTED_FORMAT to "UNSUPPORTED_FORMAT",
+            SigilException.NOT_FOUND to "NOT_FOUND",
+            SigilException.NEEDS_KEY to "NEEDS_KEY",
+            SigilException.CRYPTO to "CRYPTO",
+            SigilException.OOM to "OOM",
+            SigilException.CONFLICT to "CONFLICT",
+            SigilException.EXISTS to "EXISTS",
+            SigilException.NO_SPACE to "NO_SPACE",
+            SigilException.UNCOLLECTED to "UNCOLLECTED",
+            SigilException.DAMAGED to "DAMAGED",
+            SigilException.REGION to "REGION",
+            SigilException.NO_TARGET to "NO_TARGET",
+            SigilException.AMBIGUOUS to "AMBIGUOUS",
+            SigilException.KEYS_INCOMPATIBLE to "KEYS_INCOMPATIBLE",
+        )
+
+    fun name(code: Int): String = CODES[code] ?: "ERROR_$code"
+
+    fun game(game: GameIdentity): SigilResult =
+        SigilResult.persisted(game.platform, game.titleId, game.saveId, game.features, game.rawSerial)
+}
