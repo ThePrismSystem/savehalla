@@ -43,8 +43,7 @@ emulator's games. If it doesn't, or doesn't answer in time, the emulator goes on
 When RomM has a newer save, a popup over the emulator says so. Press A for Use RomM's
 or B for Keep this one. The emulator goes on once you answer, or after 45 seconds
 without one. Then it starts with the device's save, and the choice waits on the Status
-screen. A save that came from RomM counts as synced, so closing the game without
-saving doesn't upload it again. The popup needs permission to draw over other apps, which the helper
+screen. The popup needs permission to draw over other apps, which the helper
 turns on the first time it's needed.
 
 Only saves are checked at launch. Newer save states come after you close the game.
