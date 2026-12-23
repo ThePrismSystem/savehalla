@@ -5,6 +5,7 @@ import android.net.LocalSocket
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.EventPush
+import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.Frame
@@ -17,10 +18,12 @@ import io.github.theprismsystem.savehalla.core.helper.HelperReply
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
+import io.github.theprismsystem.savehalla.core.helper.HoldControl
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
+import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import kotlinx.serialization.SerializationException
 import java.io.File
 import java.io.IOException
@@ -31,7 +34,8 @@ import kotlin.system.exitProcess
 /**
  * Serves the app's connections: one thread each, only for the app's UID. Emulator events go to
  * every client watching that package. When no connected client watches an emulator that closes,
- * the helper wakes the app so it can back up.
+ * the helper wakes the app so it can back up. An emulator the app asked to hold is paused as it
+ * starts, before anyone is told, and resumed when the app answers or the [LaunchGate] says so.
  */
 @DeviceOnly
 class HelperServer(
@@ -43,10 +47,29 @@ class HelperServer(
     private val startedAt = System.currentTimeMillis()
     private val clients = CopyOnWriteArrayList<Client>()
     private val detector = CloseDetector()
+    private val gate = LaunchGate()
     private val follower = EventFollower(::onEvent)
 
     @Volatile
     private var watched: Set<String> = emptySet()
+
+    @Volatile
+    private var holding: Set<String> = emptySet()
+
+    private val holds =
+        object : HoldControl {
+            override fun ack(
+                pkg: String,
+                pid: Int,
+            ) = synchronized(detector) { gate.ack(pkg, pid) }
+
+            override fun resume(
+                pkg: String,
+                pid: Int,
+            ) {
+                synchronized(detector) { gate.release(pkg, pid) }?.let(::release)
+            }
+        }
 
     fun run() {
         follower.start()
@@ -55,6 +78,12 @@ class HelperServer(
                 Thread.sleep(TICK_MS)
                 val closed = synchronized(detector) { detector.onTick(System.currentTimeMillis()) }
                 closed.forEach(::wakeUnlessWatched)
+            }
+        }
+        thread(isDaemon = true, name = "hold-ticker") {
+            while (true) {
+                Thread.sleep(HOLD_TICK_MS)
+                synchronized(detector) { gate.due(System.currentTimeMillis()) }.forEach(::release)
             }
         }
         while (true) accept()
@@ -80,9 +109,35 @@ class HelperServer(
     }
 
     private fun onEvent(event: HelperEvent) {
-        val closed = synchronized(detector) { detector.onEvent(event) }
-        clients.filter { event.pkg in it.watched }.forEach { it.send(EventPush(event = event), NONE) }
+        val (closed, hold) =
+            synchronized(detector) {
+                val closed = detector.onEvent(event)
+                closed to gate.onEvent(event, holding, detector.closed())
+            }
+        if (hold != null) Signals.stop(hold.pid)
+        push(event)
+        if (hold != null) held(hold)
         closed.forEach(::wakeUnlessWatched)
+    }
+
+    private fun held(hold: LaunchGate.Hold) {
+        Log.i(TAG, "Holding ${hold.pkg} (${hold.pid})")
+        if (!push(HelperEvent(EventType.HELD, hold.pkg, hold.pid, hold.atMs))) {
+            AppWaker.wakeForHold(hold.pkg, hold.pid)
+        }
+    }
+
+    private fun release(hold: LaunchGate.Hold) {
+        Log.i(TAG, "Resuming ${hold.pkg} (${hold.pid})")
+        Signals.resume(hold.pid)
+        push(HelperEvent(EventType.RELEASED, hold.pkg, hold.pid, System.currentTimeMillis()))
+    }
+
+    /** Sends [event] to the clients watching its package; false when none does. */
+    private fun push(event: HelperEvent): Boolean {
+        val watching = clients.filter { event.pkg in it.watched }
+        watching.forEach { it.send(EventPush(event = event), NONE) }
+        return watching.isNotEmpty()
     }
 
     /** Wakes the app for a closed emulator unless a connected client watches it and got the event. */
@@ -119,12 +174,14 @@ class HelperServer(
                     packages = hello.packages.toSet()
                     HelloOk(hello.id, HelperProtocol.VERSION, versionCode, starter, startedAt)
                 },
-                onWatch = { list ->
-                    watched = list.toSet()
+                onWatch = { request ->
+                    watched = request.packages.toSet()
+                    holding = request.hold.toSet()
                     watch(watched)
                 },
                 onStop = {},
                 ownership = OsFileOwnership(),
+                holds = holds,
             )
 
         fun serve() {
@@ -171,6 +228,7 @@ class HelperServer(
     private companion object {
         const val TAG = "SaveHallaHelper"
         const val TICK_MS = 5_000L
+        const val HOLD_TICK_MS = 250L
         val NONE = ByteArray(0)
     }
 }

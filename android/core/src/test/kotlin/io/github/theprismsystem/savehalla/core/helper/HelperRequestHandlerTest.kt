@@ -13,16 +13,32 @@ import kotlin.test.assertTrue
 class HelperRequestHandlerTest {
     private val root: File = Files.createTempDirectory("handler").toFile().canonicalFile
     private val files = File(root, "data/data/pkg/files")
-    private var watched: List<String> = emptyList()
+    private var watch: Watch? = null
+    private val held = mutableSetOf("pkg" to 7)
+    private val resumed = mutableListOf<Pair<String, Int>>()
     private var stopped = false
     private val ownership = RecordingOwnership()
     private val handler =
         HelperRequestHandler(
             policy = { PathPolicy(setOf("pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
-            onWatch = { watched = it },
+            onWatch = { watch = it },
             onStop = { stopped = true },
             ownership = ownership,
+            holds =
+                object : HoldControl {
+                    override fun ack(
+                        pkg: String,
+                        pid: Int,
+                    ) = (pkg to pid) in held
+
+                    override fun resume(
+                        pkg: String,
+                        pid: Int,
+                    ) {
+                        resumed += pkg to pid
+                    }
+                },
         )
 
     private class RecordingOwnership : FileOwnership {
@@ -228,7 +244,7 @@ class HelperRequestHandlerTest {
     @Test
     fun watchPassesPackages() {
         assertEquals(Ok(9), handler.handle(Watch(9, listOf("org.dolphinemu.dolphinemu"))).first)
-        assertEquals(listOf("org.dolphinemu.dolphinemu"), watched)
+        assertEquals(Watch(9, listOf("org.dolphinemu.dolphinemu")), watch)
     }
 
     @Test
@@ -328,5 +344,28 @@ class HelperRequestHandlerTest {
         val (response, _) = handler.handle(RemoveFile(4, "/data/data/pkg/files/GC"))
         assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)
         assertTrue(File(files, "GC").isDirectory)
+    }
+
+    @Test
+    fun watchPassesThePackagesToHold() {
+        assertIs<Ok>(handler.handle(Watch(5, listOf("pkg", "other"), hold = listOf("pkg"))).first)
+        assertEquals(Watch(5, listOf("pkg", "other"), listOf("pkg")), watch)
+    }
+
+    @Test
+    fun ackAnswersWhileHeld() {
+        assertIs<Ok>(handler.handle(Ack(6, "pkg", 7)).first)
+    }
+
+    @Test
+    fun ackAfterTheHoldEndedIsNotFound() {
+        val (response, _) = handler.handle(Ack(6, "pkg", 8))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun resumeReleasesTheHold() {
+        assertIs<Ok>(handler.handle(Resume(7, "pkg", 7)).first)
+        assertEquals(listOf("pkg" to 7), resumed)
     }
 }

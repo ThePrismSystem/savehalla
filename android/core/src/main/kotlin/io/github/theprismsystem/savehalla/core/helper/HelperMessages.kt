@@ -15,6 +15,9 @@ sealed interface HelperRequest {
     val id: Long
 }
 
+/** Requests about the helper's own work rather than files: what to watch and hold, and when to stop. */
+sealed interface ControlRequest : HelperRequest
+
 /** The first request on a connection; [packages] are the emulators whose folders the app may read. */
 @Serializable
 @SerialName("hello")
@@ -83,19 +86,40 @@ data class RemoveFile(
     val path: String,
 ) : HelperRequest
 
-/** The packages whose starts and closes the helper reports as [EventPush]. */
+/**
+ * The packages whose starts and closes the helper reports as [EventPush], and those of them it
+ * holds as they start, until the app answers with [Ack] and [Resume].
+ */
 @Serializable
 @SerialName("watch")
 data class Watch(
     override val id: Long,
     val packages: List<String>,
-) : HelperRequest
+    val hold: List<String> = emptyList(),
+) : ControlRequest
+
+/** The app is checking RomM for the held [pkg] and will [Resume] it; answered NOT_FOUND once it runs again. */
+@Serializable
+@SerialName("ack")
+data class Ack(
+    override val id: Long,
+    val pkg: String,
+    val pid: Int,
+) : ControlRequest
+
+@Serializable
+@SerialName("resume")
+data class Resume(
+    override val id: Long,
+    val pkg: String,
+    val pid: Int,
+) : ControlRequest
 
 @Serializable
 @SerialName("stop")
 data class Stop(
     override val id: Long,
-) : HelperRequest
+) : ControlRequest
 
 @Serializable
 sealed interface HelperResponse {
@@ -175,7 +199,20 @@ data class FileEntry(
 )
 
 @Serializable
-enum class EventType { STARTED, DIED, RESUMED, PAUSED }
+/**
+ * What happened to a watched package's process. [BOUND] and [CREATED] mark a start the helper can
+ * hold; [HELD] and [RELEASED] are the helper's own, when it pauses the process and lets it go.
+ */
+enum class EventType {
+    STARTED,
+    DIED,
+    RESUMED,
+    PAUSED,
+    BOUND,
+    CREATED,
+    HELD,
+    RELEASED,
+}
 
 @Serializable
 data class HelperEvent(

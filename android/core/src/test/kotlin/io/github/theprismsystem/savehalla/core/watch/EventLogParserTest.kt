@@ -111,7 +111,7 @@ class EventLogParserTest {
     @Test
     fun resumeOfSeededPidUsesItsPackage() {
         val parser = EventLogParser()
-        parser.seed(mapOf(4000 to "dev.eden.eden_emulator"))
+        parser.seed(mapOf(4000 to "dev.eden.eden_emulator"), emptyMap())
         val line = "I/wm_on_resume_called( 4000): [1,org.yuzu.yuzu_emu.activities.EmulationActivity,RESUME_ACTIVITY]"
         val event = parser.parse(line, setOf("dev.eden.eden_emulator"), NOW)
         assertEquals(HelperEvent(EventType.RESUMED, "dev.eden.eden_emulator", 4000, NOW), event)
@@ -128,13 +128,78 @@ class EventLogParserTest {
     fun deathForgetsThePid() {
         val parser = EventLogParser()
         val watched = setOf("dev.eden.eden_emulator")
-        parser.seed(mapOf(4000 to "dev.eden.eden_emulator"))
+        parser.seed(mapOf(4000 to "dev.eden.eden_emulator"), emptyMap())
         parser.parse("I/am_proc_died(  477): [0,4000,dev.eden.eden_emulator,0,10]", watched, NOW)
         val resume = "I/wm_on_resume_called( 4000): [1,org.yuzu.yuzu_emu.activities.EmulationActivity,RESUME_ACTIVITY]"
         assertNull(parser.parse(resume, watched, NOW))
     }
 
+    /** Settings started cold, closed with Back and started again while its process lived, on API 33. */
+    private val launch = "launch-api33"
+
+    @Test
+    fun boundAndCreatedFollowTheProcess() {
+        assertEquals(
+            listOf(
+                "STARTED 5316",
+                "BOUND 5316",
+                "RESUMED 5316",
+                "PAUSED 5316",
+                "CREATED 5316",
+                "RESUMED 5316",
+                "DIED 5316",
+            ),
+            summary(events(launch, setOf("com.android.settings"))),
+        )
+    }
+
+    @Test
+    fun boundOfASubprocessIsIgnored() {
+        val parser = EventLogParser()
+        val line = "I/am_proc_bound(  530): [0,5400,com.android.settings:remote]"
+        assertNull(parser.parse(line, setOf("com.android.settings"), NOW))
+    }
+
+    @Test
+    fun createdNamesTheMainProcess() {
+        val parser = EventLogParser()
+        val watched = setOf("com.android.settings")
+        val lines =
+            listOf(
+                "I/am_proc_start(  530): [0,5316,1000,com.android.settings,next-top-activity,{x}]",
+                "I/am_proc_start(  530): [0,5400,1000,com.android.settings:remote,service,{y}]",
+                CREATE_SETTINGS,
+            )
+        val events = lines.mapNotNull { parser.parse(it, watched, NOW) }
+        assertEquals(HelperEvent(EventType.CREATED, "com.android.settings", 5316, NOW), events.last())
+    }
+
+    @Test
+    fun createdBeforeTheProcessStartsIsIgnored() {
+        assertNull(EventLogParser().parse(CREATE_SETTINGS, setOf("com.android.settings"), NOW))
+    }
+
+    @Test
+    fun createdAfterTheMainProcessDiedIsIgnored() {
+        val parser = EventLogParser()
+        val watched = setOf("com.android.settings")
+        parser.seed(mapOf(5316 to "com.android.settings"), mapOf("com.android.settings" to 5316))
+        assertEquals(EventType.CREATED, parser.parse(CREATE_SETTINGS, watched, NOW)?.type)
+        parser.parse("I/am_proc_died(  530): [0,5316,com.android.settings,900,0]", watched, NOW)
+        assertNull(parser.parse(CREATE_SETTINGS, watched, NOW))
+    }
+
+    @Test
+    fun createdOfAnUnwatchedPackageIsIgnored() {
+        val parser = EventLogParser()
+        parser.seed(mapOf(5316 to "com.android.settings"), mapOf("com.android.settings" to 5316))
+        assertNull(parser.parse(CREATE_SETTINGS, setOf("org.dolphinemu.dolphinemu"), NOW))
+    }
+
     private companion object {
+        const val CREATE_SETTINGS =
+            "I/wm_create_activity(  530): [0,75024936,957,com.android.settings/.homepage.SettingsHomepageActivity," +
+                "android.settings.SETTINGS,NULL,NULL,NULL,268435456]"
         const val NOW = 1_000L
     }
 }

@@ -21,6 +21,20 @@ object ProcSnapshot {
                 if (name != null && name in watched) pid to name else null
             }.toMap()
 
+    /** Package to the process ID of its main process, the one named just like the package. */
+    fun mains(
+        procRoot: File,
+        watched: Set<String>,
+    ): Map<String, Int> =
+        procRoot
+            .listFiles()
+            .orEmpty()
+            .mapNotNull { dir ->
+                val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
+                val name = cmdline(dir)?.substringBefore('\u0000')
+                if (name != null && name in watched) name to pid else null
+            }.toMap()
+
     /** Deaths, then starts, between two snapshots, in process ID order. */
     fun diff(
         before: Map<Int, String>,

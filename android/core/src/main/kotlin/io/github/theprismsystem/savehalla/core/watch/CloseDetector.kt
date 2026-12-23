@@ -36,8 +36,12 @@ class CloseDetector(
                 state.pids -= event.pid
                 if (state.pids.isEmpty()) close(event.pkg, state) else emptyList()
             }
+            EventType.BOUND, EventType.CREATED, EventType.HELD, EventType.RELEASED -> emptyList()
         }
     }
+
+    /** Packages reported closed that haven't started or come back to the front since. */
+    fun closed(): Set<String> = packages.filterValues { it.closed }.keys.toSet()
 
     /** Packages with a process alive, as far as the events tell. */
     fun running(): Set<String> = packages.filterValues { it.pids.isNotEmpty() }.keys.toSet()

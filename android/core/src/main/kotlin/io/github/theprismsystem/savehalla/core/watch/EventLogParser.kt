@@ -5,15 +5,21 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 
 /**
  * Reads `logcat -b events -v brief` lines. Resume and pause lines name only the activity class,
- * which needn't start with the package, so the parser remembers which watched package each
- * process ID belongs to, from start lines and from [seed].
+ * which needn't start with the package, and activity creation is logged by the system, so the
+ * parser remembers which watched package each process ID belongs to and each package's main
+ * process, from start lines and from [seed].
  */
 class EventLogParser {
     private val packages = HashMap<Int, String>()
+    private val mains = HashMap<String, Int>()
 
-    /** Processes already running when the log is first read, as [ProcSnapshot.read] gives them. */
-    fun seed(running: Map<Int, String>) {
+    /** Processes running when the log is first read, from [ProcSnapshot.read] and [ProcSnapshot.mains]. */
+    fun seed(
+        running: Map<Int, String>,
+        mainProcesses: Map<String, Int>,
+    ) {
         packages.putAll(running)
+        mains.putAll(mainProcesses)
     }
 
     fun parse(
@@ -27,6 +33,8 @@ class EventLogParser {
         return when (tag) {
             "am_proc_start" -> process(fields, watched, nowMs, EventType.STARTED)
             "am_proc_died", "am_kill" -> process(fields, watched, nowMs, EventType.DIED)
+            "am_proc_bound" -> bound(fields, watched, nowMs)
+            "wm_create_activity" -> created(fields, watched, nowMs)
             "wm_on_resume_called", "am_on_resume_called" -> activity(fields, linePid, watched, nowMs, EventType.RESUMED)
             "wm_on_paused_called", "am_on_paused_called" -> activity(fields, linePid, watched, nowMs, EventType.PAUSED)
             else -> null
@@ -49,8 +57,44 @@ class EventLogParser {
                 ?.substringBefore(':')
                 ?.takeIf { it in watched }
         if (pid == null || pkg == null) return null
-        if (type == EventType.STARTED) packages[pid] = pkg else packages.remove(pid)
+        if (type == EventType.STARTED) {
+            packages[pid] = pkg
+            if (fields[nameAt].trim() == pkg) mains[pkg] = pid
+        } else {
+            packages.remove(pid)
+            mains.remove(pkg, pid)
+        }
         return HelperEvent(type, pkg, pid, nowMs)
+    }
+
+    /** `[user,pid,process]`, once a main process has attached and before it runs app code. */
+    private fun bound(
+        fields: List<String>,
+        watched: Set<String>,
+        nowMs: Long,
+    ): HelperEvent? {
+        val pid = fields.getOrNull(1)?.trim()?.toIntOrNull()
+        val name = fields.getOrNull(2)?.trim()
+        if (pid == null || name == null || name !in watched) return null
+        packages[pid] = name
+        mains[name] = pid
+        return HelperEvent(EventType.BOUND, name, pid, nowMs)
+    }
+
+    /** `[user,token,task,component,...]`, logged by the system before the activity starts. */
+    private fun created(
+        fields: List<String>,
+        watched: Set<String>,
+        nowMs: Long,
+    ): HelperEvent? {
+        val pkg =
+            fields
+                .getOrNull(CREATED_COMPONENT)
+                ?.trim()
+                ?.substringBefore('/')
+                ?.takeIf { it in watched }
+        val pid = pkg?.let { mains[it] }
+        return if (pkg != null && pid != null) HelperEvent(EventType.CREATED, pkg, pid, nowMs) else null
     }
 
     /** `[token,component,reason]`, logged by the activity's own process. */
@@ -77,5 +121,6 @@ class EventLogParser {
         val LINE = Regex("""^[VDIWEF]/([a-z_]+)\s*\(\s*(\d+)\):\s*\[(.*)]$""")
         const val START_NAME = 3
         const val DEATH_NAME = 2
+        const val CREATED_COMPONENT = 3
     }
 }

@@ -9,9 +9,10 @@ import java.io.RandomAccessFile
 class HelperRequestHandler(
     private val policy: () -> PathPolicy,
     private val onHello: (Hello) -> HelloOk,
-    private val onWatch: (List<String>) -> Unit,
+    private val onWatch: (Watch) -> Unit,
     private val onStop: () -> Unit,
     ownership: FileOwnership,
+    private val holds: HoldControl,
 ) {
     private val writer = HelperFileWriter(policy, ownership)
 
@@ -40,8 +41,20 @@ class HelperRequestHandler(
             is Stat -> StatResult(request.id, policy().check(request.path).entry(request.path)) to NONE
             is Read -> read(request)
             is ReadText -> readText(request) to NONE
-            is Watch -> Ok(request.id).also { onWatch(request.packages) } to NONE
-            is Stop -> Ok(request.id).also { onStop() } to NONE
+            is ControlRequest -> control(request) to NONE
+        }
+
+    private fun control(request: ControlRequest): HelperResponse =
+        when (request) {
+            is Watch -> Ok(request.id).also { onWatch(request) }
+            is Ack ->
+                if (holds.ack(request.pkg, request.pid)) {
+                    Ok(request.id)
+                } else {
+                    Failure(request.id, FailureCode.NOT_FOUND, "${request.pkg} isn't held")
+                }
+            is Resume -> Ok(request.id).also { holds.resume(request.pkg, request.pid) }
+            is Stop -> Ok(request.id).also { onStop() }
         }
 
     private fun hello(request: Hello): HelperResponse =

@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.HoldControl
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.Volume
@@ -40,6 +41,7 @@ class FakeHelper(
             onWatch = {},
             onStop = onStop,
             ownership = KeepOwnership,
+            holds = NoHolds,
         )
     val session = HelperSession(appIn, toHelper, scope)
 
@@ -84,6 +86,19 @@ class FakeHelper(
         override fun likeFolder(
             folder: File,
             target: File,
+        ) = Unit
+    }
+
+    /** The fake helper holds nothing. */
+    private object NoHolds : HoldControl {
+        override fun ack(
+            pkg: String,
+            pid: Int,
+        ) = false
+
+        override fun resume(
+            pkg: String,
+            pid: Int,
         ) = Unit
     }
 

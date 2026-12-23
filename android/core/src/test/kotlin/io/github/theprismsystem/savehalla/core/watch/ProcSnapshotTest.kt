@@ -46,4 +46,16 @@ class ProcSnapshotTest {
         val events = ProcSnapshot.diff(mapOf(1 to "a", 5 to "b"), mapOf(2 to "a", 5 to "b"), 9)
         assertEquals(listOf(HelperEvent(EventType.DIED, "a", 1, 9), HelperEvent(EventType.STARTED, "a", 2, 9)), events)
     }
+
+    @Test
+    fun mainsAreProcessesNamedJustLikeThePackage() {
+        process("100", "org.dolphinemu.dolphinemu:sandbox\u0000")
+        process("101", "org.dolphinemu.dolphinemu\u0000--flag\u0000")
+        process("102", "com.other\u0000")
+        process("self", "org.dolphinemu.dolphinemu\u0000")
+        assertEquals(
+            mapOf("org.dolphinemu.dolphinemu" to 101),
+            ProcSnapshot.mains(proc, setOf("org.dolphinemu.dolphinemu")),
+        )
+    }
 }
