@@ -140,6 +140,19 @@ class LaunchPopupDeviceTest {
             }
         }
 
+    @Test
+    fun unansweredPopupLeavesAConflictAndLetsTheGameRun() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                // Acknowledged, so the helper would hold it for a minute: only the popup's own window ends it.
+                ask(heldStandIn(), ANSWER_MS).await()
+                assertFalse(popup.isShowing)
+                assertEquals(emptyList(), pulled)
+                assertEquals(70, records.read().conflicts[path]?.remoteId)
+                while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
     private suspend fun CoroutineScope.heldStandIn(ack: Boolean = true): Held {
         val held = next(EventType.HELD)
         shell("am start -n $FAKE/.WriteSavesActivity")
@@ -148,8 +161,11 @@ class LaunchPopupDeviceTest {
         return Held(session, FAKE, pid)
     }
 
-    private suspend fun CoroutineScope.ask(held: Held): Deferred<Unit> {
-        val prompt = LaunchPrompt(popup, records)
+    private suspend fun CoroutineScope.ask(
+        held: Held,
+        answerMs: Long = LaunchPrompt.ANSWER_MS,
+    ): Deferred<Unit> {
+        val prompt = LaunchPrompt(popup, records, answerMs)
         val asking =
             async {
                 prompt.ask(held, offer, shown) {
@@ -178,6 +194,7 @@ class LaunchPopupDeviceTest {
         const val FAKE = "io.github.theprismsystem.savehalla.fakeemulator"
         const val SAVE = "/storage/emulated/0/Android/data/$FAKE/files/GC/USA/Card A/01-GSHE-SaveHalla.gci"
         const val TIMEOUT_MS = 30_000L
+        const val ANSWER_MS = 2_000L
         const val POLL_MS = 100L
 
         init {

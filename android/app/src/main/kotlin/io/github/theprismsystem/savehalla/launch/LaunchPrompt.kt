@@ -21,6 +21,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
@@ -34,13 +35,15 @@ class Held(
 
 /**
  * Asks over a held emulator whether to use RomM's newer saves. A pulls them, B keeps this device's
- * for the next sync to upload; either way the emulator runs again. If the helper lets it run first,
- * the popup closes and the offers wait on the status screen as conflicts.
+ * for the next sync to upload; either way the emulator runs again. Without an answer in [answerMs],
+ * or if the helper lets the emulator run first, the popup closes, the emulator runs and the offers
+ * wait on the status screen as conflicts.
  */
 @DeviceOnly
 class LaunchPrompt(
     private val popup: LaunchPopup,
     private val records: JsonFileStore<SyncRecords>,
+    private val answerMs: Long = ANSWER_MS,
 ) {
     suspend fun ask(
         held: Held,
@@ -59,11 +62,14 @@ class LaunchPrompt(
                 records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
                 resume(held)
             }
-            null -> offer.games.zip(shown.games) { game, ui -> conflicted(held.pkg, game, ui.hereMs) }
+            null -> {
+                offer.games.zip(shown.games) { game, ui -> conflicted(held.pkg, game, ui.hereMs) }
+                resume(held)
+            }
         }
     }
 
-    /** True for A, false for B, null once the helper let the emulator run without an answer. */
+    /** True for A, false for B, null when no answer came in time or the helper let the emulator run. */
     private suspend fun answer(
         held: Held,
         shown: LaunchUi,
@@ -79,6 +85,7 @@ class LaunchPrompt(
                 select {
                     answer.onAwait { it }
                     released.onAwait { null }
+                    onTimeout(answerMs) { null }
                 }
             } finally {
                 released.cancel()
@@ -104,5 +111,10 @@ class LaunchPrompt(
         } catch (_: HelperGone) {
             // A helper stops only after letting every held process run.
         }
+    }
+
+    companion object {
+        /** Well inside the helper's one-minute hold and the wake receiver's 55 seconds. */
+        const val ANSWER_MS = 45_000L
     }
 }
