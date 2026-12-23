@@ -1,10 +1,14 @@
 package io.github.theprismsystem.savehalla.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
@@ -53,11 +59,14 @@ class ConflictScreenDeviceTest {
                 now - 120_000,
                 "Odin",
             ),
+        width: Dp = Dp.Unspecified,
     ): Pair<MutableList<Choice>, MutableList<Unit>> {
         val answers = mutableListOf<Choice>()
         val later = mutableListOf<Unit>()
         rule.setContent {
-            SaveHallaTheme { ConflictScreen(state, now, { answers += it }, { later += Unit }) }
+            SaveHallaTheme {
+                Box(Modifier.width(width)) { ConflictScreen(state, now, { answers += it }, { later += Unit }) }
+            }
         }
         return answers to later
     }
@@ -99,6 +108,19 @@ class ConflictScreenDeviceTest {
         screen.performKeyInput { pressKey(Key.ButtonX) }
         rule.runOnIdle {
             assertEquals(listOf(Choice.KEEP_DEVICE, Choice.KEEP_ROMM), answers)
+            assertEquals(1, later.size)
+        }
+    }
+
+    @Test
+    fun everyChoiceFitsAPhoneHeldUpright() {
+        val (answers, later) = show(width = PHONE_WIDTH)
+        for (label in listOf(R.string.conflict_keep_romm, R.string.conflict_keep_device, R.string.conflict_later)) {
+            rule.onNode(hasText(text(label)) and hasClickAction()).assertIsDisplayed().assertWidthIsAtLeast(MIN_TARGET)
+        }
+        rule.onNode(hasText(text(R.string.conflict_later)) and hasClickAction()).performClick()
+        rule.runOnIdle {
+            assertEquals(emptyList(), answers)
             assertEquals(1, later.size)
         }
     }
@@ -150,5 +172,10 @@ class ConflictScreenDeviceTest {
         }
         statusRow(context.getString(R.string.row_conflict, "Dolphin")).assertIsDisplayed()
         statusRow(context.getString(R.string.row_state_conflict, "Dolphin", 3)).assertIsDisplayed()
+    }
+
+    private companion object {
+        val PHONE_WIDTH = 360.dp
+        val MIN_TARGET = 48.dp
     }
 }

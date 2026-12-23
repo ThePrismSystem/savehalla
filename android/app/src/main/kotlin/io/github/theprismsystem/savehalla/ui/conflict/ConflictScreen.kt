@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,13 +89,7 @@ fun ConflictScreen(
                     Modifier.weight(1f),
                 )
             }
-            Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button({ onAnswer(Choice.KEEP_ROMM) }) { Text(keepRomm) }
-                OutlinedButton({ onAnswer(Choice.KEEP_DEVICE) }, border = BorderStroke(1.dp, Tokens.Primary)) {
-                    Text(keepDevice, color = Tokens.LinkPressed)
-                }
-                TextButton(onLater) { Text(later, color = Tokens.TextSecondary) }
-            }
+            Choices(listOf(keepRomm, keepDevice, later), onAnswer, onLater)
             Text(
                 stringResource(R.string.conflict_note),
                 Modifier.padding(top = 16.dp, bottom = 12.dp),
@@ -106,6 +101,27 @@ fun ConflictScreen(
         Spacer(Modifier.padding(bottom = 4.dp))
     }
     LaunchedEffect(state.key) { focus.requestFocus() }
+}
+
+/** The three answers, [labels] in the order keep RomM's, keep this device's, decide later. */
+@Composable
+private fun Choices(
+    labels: List<String>,
+    onAnswer: (Choice) -> Unit,
+    onLater: () -> Unit,
+) {
+    // Wraps on a phone held upright, where the three don't fit on one line.
+    FlowRow(
+        Modifier.padding(top = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button({ onAnswer(Choice.KEEP_ROMM) }) { Text(labels[0]) }
+        OutlinedButton({ onAnswer(Choice.KEEP_DEVICE) }, border = BorderStroke(1.dp, Tokens.Primary)) {
+            Text(labels[1], color = Tokens.LinkPressed)
+        }
+        TextButton(onLater) { Text(labels[2], color = Tokens.TextSecondary) }
+    }
 }
 
 private fun faceButton(
