@@ -16,6 +16,7 @@ class HelperRequestHandlerTest {
     private var watch: Watch? = null
     private val held = mutableSetOf("pkg" to 7)
     private val resumed = mutableListOf<Pair<String, Int>>()
+    private var overlays = 0
     private var stopped = false
     private val ownership = RecordingOwnership()
     private val handler =
@@ -39,6 +40,10 @@ class HelperRequestHandlerTest {
                         pid: Int,
                     ) {
                         resumed += pkg to pid
+                    }
+
+                    override fun allowOverlay() {
+                        overlays++
                     }
                 },
         )
@@ -374,5 +379,12 @@ class HelperRequestHandlerTest {
     @Test
     fun runningNamesTheRunningEmulators() {
         assertEquals(RunningPackages(8, listOf("pkg")), handler.handle(Running(8)).first)
+    }
+
+    @Test
+    fun allowOverlayOnlyNamesThisApp() {
+        // The request names no package: the helper only ever lets its own app draw over others.
+        assertEquals(Ok(9), handler.handle(AllowOverlay(9)).first)
+        assertEquals(1, overlays)
     }
 }

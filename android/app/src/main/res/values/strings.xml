@@ -72,6 +72,10 @@
     <string name="conflict_keep_romm">Keep RomM\'s</string>
     <string name="conflict_keep_device">Keep this device\'s</string>
     <string name="conflict_later">Decide later</string>
+    <plurals name="launch_title"><item quantity="one">RomM has a newer save</item><item quantity="other">RomM has newer saves for %1$d games</item></plurals>
+    <string name="launch_use_romm">Use RomM\'s</string>
+    <string name="launch_keep_here">Keep this one</string>
+    <string name="launch_conflict_note">This device\'s save changed too. Using RomM\'s keeps a copy of this one.</string>
     <string name="conflict_note">The save you don\'t keep isn\'t lost. SaveHalla keeps a copy for 30 days, and RomM keeps older versions.</string>
 
     <!-- Emulators -->

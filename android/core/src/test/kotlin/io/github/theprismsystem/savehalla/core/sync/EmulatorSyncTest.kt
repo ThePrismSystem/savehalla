@@ -389,6 +389,8 @@ class EmulatorSyncTest {
         val sync = glanceSync()
         val unchanged = runBlocking { sync.glance(pkg, access) }
         assertEquals(listOf(7), unchanged?.targets?.map { it.romId })
+        assertEquals(root.path, unchanged?.run?.saveRoot)
+        assertEquals(dolphin, unchanged?.run?.definition)
         assertEquals(emptyList(), unchanged?.plan?.collect)
         assertEquals(
             setOf(gci),

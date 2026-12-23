@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
@@ -24,12 +25,17 @@ import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
+import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
+import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
+import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
+import io.github.theprismsystem.savehalla.sigil.SigilSaveRestorer
 import io.github.theprismsystem.savehalla.start.HelperLauncher
 import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
@@ -49,6 +55,7 @@ class SyncGraph private constructor(
     context: Context,
 ) {
     private val filesDir = context.filesDir
+    private val cacheDir = context.cacheDir
     private val packageName = context.packageName
     private val helperClient = HelperClient(context)
     val settings = store("settings.json", Settings.serializer()) { Settings() }
@@ -78,6 +85,22 @@ class SyncGraph private constructor(
             .serverUrl
             ?.toHttpUrlOrNull()
             ?.let { RommClient(it, account::token, http) }
+
+    /** Copies of saves kept before a pull replaces them. */
+    val safety = SafetyCopies(File(filesDir, "safety"), System::currentTimeMillis)
+
+    /** Pulls for [pkg], restoring saves through [session]. */
+    fun pullRunner(
+        client: RommClient,
+        session: HelperSession,
+        pkg: String,
+    ) = PullRunner(
+        client.sync,
+        SigilSaveRestorer { root -> FileAccessFor.pick(root, session) },
+        records,
+        settings::read,
+        PullEnvironment(safety, System::currentTimeMillis, File(cacheDir, "pull/$pkg")),
+    )
 
     /** One emulator's sync, reading its saves through [collector]. */
     fun emulatorSync(

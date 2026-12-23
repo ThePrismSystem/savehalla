@@ -1,27 +1,38 @@
 package io.github.theprismsystem.savehalla.launch
 
+import android.content.Context
+import android.provider.Settings
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.Ack
+import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.PullPass
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
+import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
+import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.work.SyncGraph
 
 /**
  * Answers the helper's hold of a starting emulator. It acknowledges the hold at once, so connecting
- * from a cold start fits the helper's answer window, then asks RomM and lets the emulator run.
+ * from a cold start fits the helper's answer window, then asks RomM. When RomM has a newer save, the
+ * launch popup asks the player; otherwise the emulator runs on.
  */
 @DeviceOnly
 class LaunchGuard(
+    private val context: Context,
     private val graph: SyncGraph,
 ) {
     suspend fun onHeld(
@@ -32,56 +43,85 @@ class LaunchGuard(
         val settings = graph.settings.read()
         val client = graph.romm()
         val deviceId = settings.deviceId
+        val held = Held(session, pkg, pid)
         when {
-            !settings.pullsFor(pkg) || client == null || deviceId == null -> resume(session, pkg, pid)
-            acked(session, pkg, pid) -> answer(session, pkg, pid, check(session, client, pkg, deviceId))
+            !settings.pullsFor(pkg) || client == null || deviceId == null -> resume(held)
+            acked(held) -> look(held, client, deviceId)
             // The helper already let it run.
             else -> Unit
         }
     }
 
-    private suspend fun check(
-        session: HelperSession,
+    private suspend fun look(
+        held: Held,
         client: RommClient,
-        pkg: String,
         deviceId: String,
-    ): LaunchDecision {
-        val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
-        val sync = graph.emulatorSync(client, SigilSaveCollector { root -> FileAccessFor.pick(root, session) })
-        return LaunchCheck(client.sync, graph.records::read, { sync.glance(it, access) }).check(pkg, deviceId)
-    }
-
-    private suspend fun answer(
-        session: HelperSession,
-        pkg: String,
-        pid: Int,
-        decision: LaunchDecision,
     ) {
-        when (decision) {
-            LaunchDecision.Resume -> resume(session, pkg, pid)
-            // Until the launch popup asks, RomM's newer save comes down when the game closes.
-            is LaunchDecision.Offer -> resume(session, pkg, pid)
+        val access = RoutedRootAccess(HelperRootAccess(held.session), LocalRootAccess())
+        val sync = graph.emulatorSync(client, SigilSaveCollector { root -> FileAccessFor.pick(root, held.session) })
+        var seen: LaunchGlance? = null
+        val check = LaunchCheck(client.sync, graph.records::read, { sync.glance(it, access).also { g -> seen = g } })
+        val decision = check.check(held.pkg, deviceId)
+        val glance = seen
+        if (decision is LaunchDecision.Offer && glance != null && overlayAllowed(held.session)) {
+            val puller = graph.pullRunner(client, held.session, held.pkg)
+            val pass = PullPass(glance.run, access)
+            LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, ui(decision, glance)) { offer ->
+                val located =
+                    glance.plan.entries[offer.target.game.path]
+                        .orEmpty()
+                        .keys
+                        .toList()
+                puller.pullSave(pass, offer.target, offer.remote, located, offer.conflict)
+            }
+        } else {
+            resume(held)
         }
     }
 
-    private suspend fun acked(
-        session: HelperSession,
-        pkg: String,
-        pid: Int,
-    ): Boolean =
+    private fun ui(
+        offer: LaunchDecision.Offer,
+        glance: LaunchGlance,
+    ): LaunchUi {
+        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        return LaunchUi(
+            offer.games.map { game ->
+                val path = game.target.game.path
+                LaunchGameUi(
+                    catalog.byId(game.target.romId)?.let { it.name ?: it.fsName }
+                        ?: path.substringAfterLast('/').substringBeforeLast('.'),
+                    glance.plan.entries[path]
+                        ?.values
+                        ?.maxOfOrNull { it.mtimeMs },
+                    RommTime.epochMs(game.remote.updatedAt),
+                    game.conflict,
+                )
+            },
+        )
+    }
+
+    /** Asks the helper to let this app draw over others the first time the popup needs to. */
+    private suspend fun overlayAllowed(session: HelperSession): Boolean {
+        if (!Settings.canDrawOverlays(context)) {
+            try {
+                session.call { AllowOverlay(it) }
+            } catch (_: HelperGone) {
+                // Without the helper there's no popup; the game starts with this device's save.
+            }
+        }
+        return Settings.canDrawOverlays(context)
+    }
+
+    private suspend fun acked(held: Held): Boolean =
         try {
-            session.call { Ack(it, pkg, pid) }.first is Ok
+            held.session.call { Ack(it, held.pkg, held.pid) }.first is Ok
         } catch (_: HelperGone) {
             false
         }
 
-    private suspend fun resume(
-        session: HelperSession,
-        pkg: String,
-        pid: Int,
-    ) {
+    private suspend fun resume(held: Held) {
         try {
-            session.call { Resume(it, pkg, pid) }
+            held.session.call { Resume(it, held.pkg, held.pid) }
         } catch (_: HelperGone) {
             // A helper that's gone has let every process run.
         }

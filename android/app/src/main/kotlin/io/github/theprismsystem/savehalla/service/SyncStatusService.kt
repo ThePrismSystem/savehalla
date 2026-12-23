@@ -87,7 +87,7 @@ class SyncStatusService : Service() {
         coroutineScope {
             graph.helperRunning.value = true
             val detector = CloseDetector()
-            val guard = LaunchGuard(graph)
+            val guard = LaunchGuard(this@SyncStatusService, graph)
             var watched = emptySet<String>()
             val events =
                 launch {

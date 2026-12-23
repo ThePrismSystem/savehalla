@@ -31,7 +31,7 @@ class WakeReceiver : BroadcastReceiver() {
         }
     }
 
-    /** Connects to the helper and answers the hold, within the time Android gives a receiver. */
+    /** Connects to the helper and answers the hold, popup included, within the time Android gives a receiver. */
     private fun held(
         context: Context,
         pkg: String,
@@ -46,7 +46,7 @@ class WakeReceiver : BroadcastReceiver() {
                     val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
                     if (launched is LaunchResult.Running) {
                         try {
-                            LaunchGuard(graph).onHeld(launched.session, pkg, pid)
+                            LaunchGuard(context.applicationContext, graph).onHeld(launched.session, pkg, pid)
                         } finally {
                             launched.session.close()
                         }
@@ -60,6 +60,7 @@ class WakeReceiver : BroadcastReceiver() {
     }
 
     private companion object {
-        const val LIMIT_MS = 8_000L
+        // Inside the minute Android gives a background broadcast, and past the helper's hold limit.
+        const val LIMIT_MS = 55_000L
     }
 }

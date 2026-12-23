@@ -55,6 +55,7 @@ class HelperRequestHandler(
                 }
             is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
             is Running -> RunningPackages(request.id, emulators.running().sorted())
+            is AllowOverlay -> Ok(request.id).also { emulators.allowOverlay() }
             is Stop -> Ok(request.id).also { onStop() }
         }
 

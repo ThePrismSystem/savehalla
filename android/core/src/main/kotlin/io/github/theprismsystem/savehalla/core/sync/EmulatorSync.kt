@@ -147,9 +147,31 @@ class EmulatorSync(
                         collector.cardIds(saves.layout, root, "$root/$path")
                     }
                 }
-            val (targets, _, plan) = scan.plan(snapshot(root, collector.subdirs(saves.layout), access))
-            LaunchGlance(definition, targets, plan)
+            val snapshot = snapshot(root, collector.subdirs(saves.layout), access)
+            val (targets, _, plan) = scan.plan(snapshot)
+            val files =
+                snapshot.entries
+                    .filterValues { !it.isDirectory }
+                    .keys
+                    .sorted()
+            LaunchGlance(runOf(pkg, definition, root, files, access), targets, plan)
         }
+    }
+
+    /** The run as sigil needs it: the root's files and the options the definition reads. */
+    private suspend fun runOf(
+        pkg: String,
+        definition: EmulatorDefinition,
+        root: String,
+        files: List<String>,
+        access: SaveRootAccess,
+    ): EmulatorRun {
+        val optionTexts =
+            definition.options
+                .map { it.file }
+                .distinct()
+                .associateWith { access.readText("$root/$it") }
+        return EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] })
     }
 
     private class Runners(
@@ -230,12 +252,7 @@ class EmulatorSync(
                 .filterValues { !it.isDirectory }
                 .keys
                 .sorted()
-        val optionTexts =
-            definition.options
-                .map { it.file }
-                .distinct()
-                .associateWith { access.readText("$root/$it") }
-        val run = EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] })
+        val run = runOf(pkg, definition, root, files, access)
         val settings = stores.settings.read()
         val deviceId = settings.deviceId
         val twoWay = runner.twoWay?.takeIf { settings.pullsFor(pkg) && deviceId != null }

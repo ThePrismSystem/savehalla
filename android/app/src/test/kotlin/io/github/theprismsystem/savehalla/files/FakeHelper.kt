@@ -93,6 +93,8 @@ class FakeHelper(
     private object NoEmulators : EmulatorControl {
         override fun running() = emptySet<String>()
 
+        override fun allowOverlay() = Unit
+
         override fun ack(
             pkg: String,
             pid: Int,

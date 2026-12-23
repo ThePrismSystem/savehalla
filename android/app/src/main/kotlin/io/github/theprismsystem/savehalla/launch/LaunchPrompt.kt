@@ -1,0 +1,107 @@
+package io.github.theprismsystem.savehalla.launch
+
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.EventType
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.Resume
+import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
+import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflict
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
+import io.github.theprismsystem.savehalla.core.sync.PullOutcome
+import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
+
+/** A starting emulator's process the helper holds, and the session that can let it run. */
+class Held(
+    val session: HelperSession,
+    val pkg: String,
+    val pid: Int,
+)
+
+/**
+ * Asks over a held emulator whether to use RomM's newer saves. A pulls them, B keeps this device's
+ * for the next sync to upload; either way the emulator runs again. If the helper lets it run first,
+ * the popup closes and the offers wait on the status screen as conflicts.
+ */
+@DeviceOnly
+class LaunchPrompt(
+    private val popup: LaunchPopup,
+    private val records: JsonFileStore<SyncRecords>,
+) {
+    suspend fun ask(
+        held: Held,
+        offer: LaunchDecision.Offer,
+        shown: LaunchUi,
+        pull: suspend (LaunchOffer) -> PullOutcome,
+    ) {
+        val choice = answer(held, shown)
+        when (choice) {
+            true -> {
+                offer.games.forEach { if (pull(it) == PullOutcome.Conflict) conflicted(held.pkg, it, null) }
+                resume(held)
+            }
+            false -> {
+                val keys = offer.games.map { Conflicts.key(it.target.game.path, null) }
+                records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
+                resume(held)
+            }
+            null -> offer.games.zip(shown.games) { game, ui -> conflicted(held.pkg, game, ui.hereMs) }
+        }
+    }
+
+    /** True for A, false for B, null once the helper let the emulator run without an answer. */
+    private suspend fun answer(
+        held: Held,
+        shown: LaunchUi,
+    ): Boolean? =
+        coroutineScope {
+            val answer = CompletableDeferred<Boolean>()
+            val released =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    held.session.events.firstOrNull { it.type == EventType.RELEASED && it.pid == held.pid }
+                }
+            try {
+                withContext(Dispatchers.Main) { popup.show(shown) { answer.complete(it) } }
+                select {
+                    answer.onAwait { it }
+                    released.onAwait { null }
+                }
+            } finally {
+                released.cancel()
+                withContext(NonCancellable + Dispatchers.Main) { popup.dismiss() }
+            }
+        }
+
+    private fun conflicted(
+        pkg: String,
+        game: LaunchOffer,
+        changedAtMs: Long?,
+    ) {
+        val remote = game.remote
+        val conflict =
+            Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = changedAtMs)
+                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId)
+        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
+    }
+
+    private suspend fun resume(held: Held) {
+        try {
+            held.session.call { Resume(it, held.pkg, held.pid) }
+        } catch (_: HelperGone) {
+            // A helper that's gone has let every process run.
+        }
+    }
+}

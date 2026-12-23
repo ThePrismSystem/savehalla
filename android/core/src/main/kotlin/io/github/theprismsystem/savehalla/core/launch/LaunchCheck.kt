@@ -1,9 +1,9 @@
 package io.github.theprismsystem.savehalla.core.launch
 
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -14,9 +14,9 @@ import io.github.theprismsystem.savehalla.core.sync.TwoWayPlanner
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
-/** One emulator's matched games and what one walk of its save root found, for [LaunchCheck]. */
+/** One emulator's run, matched games and what one walk of its save root found, for [LaunchCheck]. */
 class LaunchGlance(
-    val definition: EmulatorDefinition,
+    val run: EmulatorRun,
     val targets: List<GameTarget>,
     val plan: BackupPlan,
 )
@@ -74,8 +74,9 @@ class LaunchCheck(
             if (seen == null || ids.isEmpty()) {
                 emptyList()
             } else {
-                val remote = RemoteView.of(source.saves(ids, Settings.SHARED_SLOT), emptyList(), seen.definition.layout)
-                TwoWayPlanner(seen.definition, deviceId).decide(seen.targets, seen.plan, records(), remote).mapNotNull {
+                val definition = seen.run.definition
+                val remote = RemoteView.of(source.saves(ids, Settings.SHARED_SLOT), emptyList(), definition.layout)
+                TwoWayPlanner(definition, deviceId).decide(seen.targets, seen.plan, records(), remote).mapNotNull {
                     val asks = it.save == SyncAction.DOWNLOAD || it.save == SyncAction.CONFLICT
                     it.remoteSave?.takeIf { asks }?.let { save ->
                         LaunchOffer(

@@ -1,6 +1,6 @@
 package io.github.theprismsystem.savehalla.core.helper
 
-/** The helper's view of the watched emulators, for the app's [Running], [Ack] and [Resume]. */
+/** The helper's view of the watched emulators, for the app's [Running], [Ack], [Resume] and [AllowOverlay]. */
 interface EmulatorControl {
     /** The watched packages with a process alive. */
     fun running(): Set<String>
@@ -16,4 +16,7 @@ interface EmulatorControl {
         pkg: String,
         pid: Int,
     )
+
+    /** Lets the helper's own app draw over the emulators, for the launch popup. */
+    fun allowOverlay()
 }

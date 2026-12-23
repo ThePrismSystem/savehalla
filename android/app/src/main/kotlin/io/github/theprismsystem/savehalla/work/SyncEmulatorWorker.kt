@@ -23,10 +23,7 @@ import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
-import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
-import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
-import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.files.FileAccessFor
@@ -34,7 +31,6 @@ import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
-import io.github.theprismsystem.savehalla.sigil.SigilSaveRestorer
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -98,17 +94,8 @@ class SyncEmulatorWorker(
                 access.copy(path, into)
             }
         val runner = BackupRunner(collector, client, graph.records, graph.settings::read, environment)
-        val now = System::currentTimeMillis
-        val safety = SafetyCopies(File(applicationContext.filesDir, "safety"), now).also { it.prune() }
-        val puller =
-            PullRunner(
-                client.sync,
-                SigilSaveRestorer { root -> FileAccessFor.pick(root, session) },
-                graph.records,
-                graph.settings::read,
-                PullEnvironment(safety, now, File(applicationContext.cacheDir, "pull/$pkg")),
-            )
-        val twoWay = TwoWay(client.sync, puller) { running(session, pkg) }
+        graph.safety.prune()
+        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg)) { running(session, pkg) }
         val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()
         return sync.sync(pkg, access, runner, twoWay) to before

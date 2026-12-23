@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -73,7 +74,8 @@ class LaunchCheckTest {
                 states = emptyList(),
                 entries = mapOf(gshe.game.path to entries, gale.game.path to emptyMap()),
             )
-        return LaunchGlance(dolphin, listOf(gshe, gale), plan).takeIf { asked == pkg }
+        return LaunchGlance(EmulatorRun(pkg, dolphin, "/root", emptyList(), emptyMap()), listOf(gshe, gale), plan)
+            .takeIf { asked == pkg }
     }
 
     private val check = LaunchCheck(source, { records }, ::glance)

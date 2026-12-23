@@ -71,6 +71,8 @@ class HelperServer(
             ) {
                 synchronized(detector) { gate.release(pkg, pid) }?.let(::release)
             }
+
+            override fun allowOverlay() = AppOps.allowOverlay()
         }
 
     fun run() {

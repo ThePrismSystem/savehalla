@@ -115,6 +115,13 @@ data class Resume(
     val pid: Int,
 ) : ControlRequest
 
+/** Lets the app draw over other apps. It names no package: the helper only ever grants its own app. */
+@Serializable
+@SerialName("allow-overlay")
+data class AllowOverlay(
+    override val id: Long,
+) : ControlRequest
+
 /** Which watched emulators have a process alive, answered with [RunningPackages]. */
 @Serializable
 @SerialName("running")
