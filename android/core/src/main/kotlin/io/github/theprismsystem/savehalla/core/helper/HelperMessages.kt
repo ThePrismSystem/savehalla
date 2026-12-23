@@ -1,0 +1,177 @@
+package io.github.theprismsystem.savehalla.core.helper
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+object HelperProtocol {
+    /** Raised whenever a request or response changes shape. */
+    const val VERSION = 1
+}
+
+/** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
+@Serializable
+sealed interface HelperRequest {
+    val id: Long
+}
+
+/** The first request on a connection; [packages] are the emulators whose folders the app may read. */
+@Serializable
+@SerialName("hello")
+data class Hello(
+    override val id: Long,
+    val protocol: Int,
+    val appVersionCode: Long,
+    val packages: List<String>,
+) : HelperRequest
+
+/** Every file and folder under [root], [maxDepth] levels deep. */
+@Serializable
+@SerialName("walk")
+data class Walk(
+    override val id: Long,
+    val root: String,
+    val maxDepth: Int,
+) : HelperRequest
+
+@Serializable
+@SerialName("list")
+data class ListDir(
+    override val id: Long,
+    val path: String,
+) : HelperRequest
+
+@Serializable
+@SerialName("stat")
+data class Stat(
+    override val id: Long,
+    val path: String,
+) : HelperRequest
+
+/** Up to [length] bytes of [path] from [offset]; the bytes come in the frame's payload. */
+@Serializable
+@SerialName("read")
+data class Read(
+    override val id: Long,
+    val path: String,
+    val offset: Long,
+    val length: Int,
+) : HelperRequest
+
+/** A small text file, such as an emulator's settings. */
+@Serializable
+@SerialName("readText")
+data class ReadText(
+    override val id: Long,
+    val path: String,
+) : HelperRequest
+
+/** The packages whose starts and closes the helper reports as [EventPush]. */
+@Serializable
+@SerialName("watch")
+data class Watch(
+    override val id: Long,
+    val packages: List<String>,
+) : HelperRequest
+
+@Serializable
+@SerialName("stop")
+data class Stop(
+    override val id: Long,
+) : HelperRequest
+
+@Serializable
+sealed interface HelperResponse {
+    val id: Long
+}
+
+@Serializable
+@SerialName("helloOk")
+data class HelloOk(
+    override val id: Long,
+    val protocol: Int,
+    val helperVersionCode: Long,
+    val starter: String,
+    val startedAtMs: Long,
+) : HelperResponse
+
+@Serializable
+@SerialName("entries")
+data class Entries(
+    override val id: Long,
+    val entries: List<FileEntry>,
+) : HelperResponse
+
+@Serializable
+@SerialName("statResult")
+data class StatResult(
+    override val id: Long,
+    val entry: FileEntry?,
+) : HelperResponse
+
+@Serializable
+@SerialName("data")
+data class Data(
+    override val id: Long,
+    val eof: Boolean,
+) : HelperResponse
+
+@Serializable
+@SerialName("text")
+data class Text(
+    override val id: Long,
+    val text: String?,
+) : HelperResponse
+
+@Serializable
+@SerialName("ok")
+data class Ok(
+    override val id: Long,
+) : HelperResponse
+
+@Serializable
+@SerialName("failure")
+data class Failure(
+    override val id: Long,
+    val code: FailureCode,
+    val message: String,
+) : HelperResponse
+
+/** An event the helper sends on its own, not as an answer, so its id is 0. */
+@Serializable
+@SerialName("event")
+data class EventPush(
+    override val id: Long = 0,
+    val event: HelperEvent,
+) : HelperResponse
+
+@Serializable
+enum class FailureCode { REJECTED_PATH, NOT_FOUND, IO, BAD_REQUEST, WRONG_PROTOCOL }
+
+/** A file or folder; [path] is relative to the root in a [Walk] or [ListDir] answer. */
+@Serializable
+data class FileEntry(
+    val path: String,
+    val isDirectory: Boolean,
+    val size: Long,
+    val mtimeMs: Long,
+)
+
+@Serializable
+enum class EventType { STARTED, DIED, RESUMED, PAUSED }
+
+@Serializable
+data class HelperEvent(
+    val type: EventType,
+    val pkg: String,
+    val pid: Int,
+    val atMs: Long,
+)
+
+object HelperJson {
+    val json: Json =
+        Json {
+            classDiscriminator = "op"
+            encodeDefaults = true
+        }
+}

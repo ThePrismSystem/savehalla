@@ -1,0 +1,34 @@
+package io.github.theprismsystem.savehalla.account
+
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.signin.SignInResult
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+
+/** The signed-in RomM account: the token in [vault], the server and device in [settings]. */
+class AccountRepository(
+    private val settings: JsonFileStore<Settings>,
+    private val vault: TokenStore,
+) {
+    fun token(): String? = vault.load()
+
+    fun signIn(
+        result: SignInResult.SignedIn,
+        server: String,
+        deviceName: String,
+    ) {
+        vault.save(result.token)
+        settings.update {
+            it.copy(serverUrl = server, deviceName = deviceName, deviceId = result.deviceId, signedOut = false)
+        }
+    }
+
+    /** RomM refused the token; uploads stop until the player signs in again. */
+    fun markSignedOut() {
+        settings.update { it.copy(signedOut = true) }
+    }
+
+    fun signOut() {
+        vault.clear()
+        settings.update { it.copy(deviceId = null, backupStarted = false, signedOut = false) }
+    }
+}

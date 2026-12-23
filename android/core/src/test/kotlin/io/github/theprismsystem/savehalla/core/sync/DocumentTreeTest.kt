@@ -1,0 +1,56 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class DocumentTreeTest {
+    private val base = "content://com.android.externalstorage.documents/tree/"
+
+    @Test
+    fun primaryStorageTree() {
+        assertEquals("/storage/emulated/0/Azahar", DocumentTree.toPath("${base}primary%3AAzahar"))
+    }
+
+    @Test
+    fun sdCardTreeWithNestedFolder() {
+        assertEquals("/storage/1A2B-3C4D/Emu/Azahar", DocumentTree.toPath("${base}1A2B-3C4D%3AEmu%2FAzahar"))
+    }
+
+    @Test
+    fun documentPartIsIgnored() {
+        assertEquals(
+            "/storage/emulated/0/Azahar",
+            DocumentTree.toPath("${base}primary%3AAzahar/document/primary%3AAzahar%2Fsdmc"),
+        )
+    }
+
+    @Test
+    fun rootOfAVolume() {
+        assertEquals("/storage/emulated/0", DocumentTree.toPath("${base}primary%3A"))
+    }
+
+    @Test
+    fun decodesSpacesAndUnicode() {
+        assertEquals(
+            "/storage/emulated/0/My Games/ポケモン",
+            DocumentTree.toPath("${base}primary%3AMy%20Games%2F%E3%83%9D%E3%82%B1%E3%83%A2%E3%83%B3"),
+        )
+    }
+
+    @Test
+    fun plainPathPassesThrough() {
+        assertEquals("/storage/emulated/0/citra-emu", DocumentTree.toPath("/storage/emulated/0/citra-emu"))
+    }
+
+    @Test
+    fun otherProvidersAreUnknown() {
+        assertNull(DocumentTree.toPath("content://com.android.providers.downloads.documents/tree/downloads"))
+        assertNull(DocumentTree.toPath("relative/path"))
+    }
+
+    @Test
+    fun sharedRootCanBeMoved() {
+        assertEquals("/tmp/shared/Azahar", DocumentTree.toPath("${base}primary%3AAzahar", shared = "/tmp/shared"))
+    }
+}

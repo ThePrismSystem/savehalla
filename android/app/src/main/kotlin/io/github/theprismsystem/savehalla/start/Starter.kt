@@ -1,0 +1,22 @@
+package io.github.theprismsystem.savehalla.start
+
+/** One way of running the helper's start command as root. */
+interface Starter {
+    val id: String
+
+    /** Whether this way exists on this device, without asking the player anything. */
+    suspend fun available(): Boolean
+
+    suspend fun start(command: String): StartResult
+}
+
+sealed interface StartResult {
+    data object Sent : StartResult
+
+    /** The root manager said no. */
+    data object Denied : StartResult
+
+    data class Failed(
+        val reason: String,
+    ) : StartResult
+}

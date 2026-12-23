@@ -1,0 +1,135 @@
+package io.github.theprismsystem.savehalla.core.romm
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Requests to RomM with the device's token, and its answers turned into values or [RommException]s. */
+internal class RommHttp(
+    private val baseUrl: HttpUrl,
+    private val token: () -> String?,
+    private val http: OkHttpClient,
+) {
+    class Answer(
+        val code: Int,
+        val body: String,
+    )
+
+    fun url(path: String): HttpUrl.Builder = baseUrl.newBuilder().addPathSegments(path)
+
+    suspend fun <T> get(
+        url: HttpUrl,
+        serializer: KSerializer<T>,
+    ): T = decode(check(call(request(url).get().build())), serializer)
+
+    suspend fun <T> post(
+        url: HttpUrl,
+        body: RequestBody,
+        serializer: KSerializer<T>,
+    ): T = decode(check(postRaw(url, body)), serializer)
+
+    /** The answer whatever its status, for calls that read errors themselves. */
+    suspend fun postRaw(
+        url: HttpUrl,
+        body: RequestBody,
+    ): Answer = call(request(url).post(body).build())
+
+    fun check(answer: Answer): String =
+        when {
+            answer.code in OK_CODES -> answer.body
+            answer.code == UNAUTHORIZED || answer.code == FORBIDDEN -> throw RommException.Unauthorized()
+            answer.code == CONFLICT -> throw RommException.Conflict(detailOf(answer.body))
+            else -> throw RommException.Http(answer.code, detailOf(answer.body))
+        }
+
+    fun <T> decode(
+        body: String,
+        serializer: KSerializer<T>,
+    ): T =
+        try {
+            JSON.decodeFromString(serializer, body)
+        } catch (e: SerializationException) {
+            throw unreadable(e)
+        } catch (e: IllegalArgumentException) {
+            throw unreadable(e)
+        }
+
+    /** RomM's `detail`: a string as it is, anything else (a validation list) as JSON text. */
+    fun detailOf(body: String): String? {
+        val detail =
+            try {
+                JSON.decodeFromString(ErrorDto.serializer(), body).detail
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        return when (detail) {
+            null -> null
+            is JsonPrimitive -> detail.content
+            else -> detail.toString()
+        }
+    }
+
+    private fun unreadable(e: Exception) =
+        RommException.Http(OK, "RomM sent an answer SaveHalla can't read (${e::class.simpleName})")
+
+    private fun request(url: HttpUrl): Request.Builder {
+        val builder = Request.Builder().url(url)
+        token()?.let { builder.header("Authorization", "Bearer $it") }
+        return builder
+    }
+
+    private suspend fun call(request: Request): Answer =
+        suspendCancellableCoroutine { continuation ->
+            val call = http.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(
+                        call: Call,
+                        e: IOException,
+                    ) {
+                        continuation.resumeWithException(RommException.Unreachable(e))
+                    }
+
+                    override fun onResponse(
+                        call: Call,
+                        response: Response,
+                    ) {
+                        try {
+                            continuation.resume(response.use { Answer(it.code, it.body.string()) })
+                        } catch (e: IOException) {
+                            continuation.resumeWithException(RommException.Unreachable(e))
+                        }
+                    }
+                },
+            )
+        }
+
+    companion object {
+        val JSON =
+            Json {
+                ignoreUnknownKeys = true
+                explicitNulls = false
+            }
+        const val BAD_REQUEST = 400
+        private const val OK = 200
+        private val OK_CODES = 200..299
+        private const val UNAUTHORIZED = 401
+        private const val FORBIDDEN = 403
+        private const val CONFLICT = 409
+    }
+}

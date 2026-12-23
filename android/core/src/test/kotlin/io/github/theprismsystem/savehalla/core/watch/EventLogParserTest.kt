@@ -1,0 +1,140 @@
+package io.github.theprismsystem.savehalla.core.watch
+
+import io.github.theprismsystem.savehalla.core.helper.EventType
+import io.github.theprismsystem.savehalla.core.helper.HelperEvent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class EventLogParserTest {
+    /** Each fixture was captured opening, leaving and closing Settings on an emulator of that API level. */
+    private val settings = mapOf("api30" to "com.android.tv.settings", "api33" to "com.android.settings")
+
+    private fun lines(fixture: String): List<String> =
+        requireNotNull(javaClass.getResource("/eventlog/$fixture.txt")).readText().lines()
+
+    private fun events(
+        fixture: String,
+        watched: Set<String>,
+    ): List<HelperEvent> {
+        val parser = EventLogParser()
+        return lines(fixture).mapNotNull { parser.parse(it, watched, NOW) }
+    }
+
+    private fun summary(events: List<HelperEvent>): List<String> = events.map { "${it.type} ${it.pid}" }
+
+    @Test
+    fun parsesStartOfWatchedPackage() {
+        settings.forEach { (fixture, pkg) ->
+            val first = events(fixture, setOf(pkg)).first()
+            assertEquals(EventType.STARTED, first.type, fixture)
+            assertEquals(pkg, first.pkg, fixture)
+            assertEquals(NOW, first.atMs)
+        }
+    }
+
+    @Test
+    fun parsesDeath() {
+        assertEquals("DIED 4284", summary(events("api30", setOf("com.android.tv.settings"))).last())
+        val api33 = summary(events("api33", setOf("com.android.settings")))
+        assertTrue("DIED 4515" in api33, api33.toString())
+        assertEquals("DIED 4601", api33.last())
+    }
+
+    @Test
+    fun parsesResumeAndPause() {
+        assertEquals(
+            listOf(
+                "STARTED 4284",
+                "RESUMED 4284",
+                "PAUSED 4284",
+                "RESUMED 4284",
+                "PAUSED 4284",
+                "RESUMED 4284",
+                "DIED 4284",
+            ),
+            summary(events("api30", setOf("com.android.tv.settings"))),
+        )
+        assertEquals(
+            listOf(
+                "STARTED 4515",
+                "RESUMED 4515",
+                "PAUSED 4515",
+                "RESUMED 4515",
+                "PAUSED 4515",
+                "DIED 4515",
+                "STARTED 4601",
+                "RESUMED 4601",
+                "DIED 4601",
+            ),
+            summary(events("api33", setOf("com.android.settings"))),
+        )
+    }
+
+    @Test
+    fun ignoresUnwatched() {
+        settings.keys.forEach { assertEquals(emptyList(), events(it, emptySet()), it) }
+    }
+
+    @Test
+    fun ignoresSubprocessNameSuffix() {
+        val chrome = events("api33", setOf("com.android.chrome"))
+        assertEquals(listOf("STARTED 3961", "DIED 3961", "DIED 3961"), summary(chrome))
+        assertTrue(chrome.all { it.pkg == "com.android.chrome" })
+        val line = "I/am_proc_start(  477): [0,5000,10200,org.dolphinemu.dolphinemu:sandbox,service,{x/y}]"
+        assertEquals(
+            "org.dolphinemu.dolphinemu",
+            EventLogParser().parse(line, setOf("org.dolphinemu.dolphinemu"), NOW)?.pkg,
+        )
+    }
+
+    @Test
+    fun similarPackageNameIsNotWatched() {
+        val line = "I/am_kill (  486): [0,4312,com.android.settings.intelligence,0,depends on provider]"
+        assertNull(EventLogParser().parse(line, setOf("com.android.settings"), NOW))
+    }
+
+    @Test
+    fun ignoresGarbage() {
+        val parser = EventLogParser()
+        listOf(
+            "",
+            "--------- beginning of events",
+            "I/am_proc_start(  477): [0,notapid,1000,com.android.settings,x,{y}]",
+            "I/am_proc_start(  477): [0]",
+            "I/wm_on_resume_called( 1): []",
+            "not a log line at all",
+        ).forEach { assertNull(parser.parse(it, setOf("com.android.settings"), NOW), it) }
+    }
+
+    @Test
+    fun resumeOfSeededPidUsesItsPackage() {
+        val parser = EventLogParser()
+        parser.seed(mapOf(4000 to "dev.eden.eden_emulator"))
+        val line = "I/wm_on_resume_called( 4000): [1,org.yuzu.yuzu_emu.activities.EmulationActivity,RESUME_ACTIVITY]"
+        val event = parser.parse(line, setOf("dev.eden.eden_emulator"), NOW)
+        assertEquals(HelperEvent(EventType.RESUMED, "dev.eden.eden_emulator", 4000, NOW), event)
+    }
+
+    @Test
+    fun resumeOfUnknownPidMatchesByClassName() {
+        val line = "I/am_on_paused_called( 77): [1,org.dolphinemu.dolphinemu.ui.main.MainActivity,performPause]"
+        val event = EventLogParser().parse(line, setOf("org.dolphinemu.dolphinemu"), NOW)
+        assertEquals(HelperEvent(EventType.PAUSED, "org.dolphinemu.dolphinemu", 77, NOW), event)
+    }
+
+    @Test
+    fun deathForgetsThePid() {
+        val parser = EventLogParser()
+        val watched = setOf("dev.eden.eden_emulator")
+        parser.seed(mapOf(4000 to "dev.eden.eden_emulator"))
+        parser.parse("I/am_proc_died(  477): [0,4000,dev.eden.eden_emulator,0,10]", watched, NOW)
+        val resume = "I/wm_on_resume_called( 4000): [1,org.yuzu.yuzu_emu.activities.EmulationActivity,RESUME_ACTIVITY]"
+        assertNull(parser.parse(resume, watched, NOW))
+    }
+
+    private companion object {
+        const val NOW = 1_000L
+    }
+}

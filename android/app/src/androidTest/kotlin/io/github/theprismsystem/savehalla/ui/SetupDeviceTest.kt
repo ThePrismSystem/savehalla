@@ -1,0 +1,155 @@
+package io.github.theprismsystem.savehalla.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.romm.DeviceCode
+import io.github.theprismsystem.savehalla.core.setup.SetupStep
+import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
+import io.github.theprismsystem.savehalla.ui.setup.GamesUi
+import io.github.theprismsystem.savehalla.ui.setup.HelperUi
+import io.github.theprismsystem.savehalla.ui.setup.SetupActions
+import io.github.theprismsystem.savehalla.ui.setup.SetupFlow
+import io.github.theprismsystem.savehalla.ui.setup.SetupUiState
+import io.github.theprismsystem.savehalla.ui.setup.SignInUi
+import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertEquals
+
+@RunWith(AndroidJUnit4::class)
+class SetupDeviceTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun text(
+        id: Int,
+        vararg args: Any,
+    ) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
+
+    private fun state(
+        step: SetupStep,
+        signIn: SignInUi = SignInUi.Address(""),
+        helper: HelperUi = HelperUi(listOf("su")),
+    ) = SetupUiState(
+        step,
+        signIn,
+        helper,
+        GamesUi(filesAccess = false, folders = emptyList(), folderError = false),
+        canContinue = true,
+    )
+
+    private fun show(
+        state: SetupUiState,
+        actions: SetupActions = SetupActions(),
+    ) {
+        rule.setContent { SaveHallaTheme { SetupFlow(state, actions, null, EmulatorsActions()) } }
+    }
+
+    @Test
+    fun addressErrorsUseCopy() {
+        // A stand-in for the server check, answering each Continue with the next result.
+        val answers =
+            ArrayDeque(
+                listOf(ServerCheckResult.Unreachable, ServerCheckResult.NotRomm, ServerCheckResult.TooOld("5.4.1")),
+            )
+        rule.setContent {
+            var signIn by remember { mutableStateOf<SignInUi>(SignInUi.Address("romm.lan")) }
+            val actions =
+                SetupActions(
+                    onAddress = { signIn = SignInUi.Address(it) },
+                    onCheck = { signIn = SignInUi.Address((signIn as SignInUi.Address).text, answers.removeFirst()) },
+                )
+            SaveHallaTheme { SetupFlow(state(SetupStep.SIGN_IN, signIn), actions, null, EmulatorsActions()) }
+        }
+        val go = rule.onNode(hasText(text(R.string.action_continue)) and hasClickAction())
+        go.performClick()
+        rule.onNodeWithText(text(R.string.err_unreachable, "romm.lan")).assertIsDisplayed()
+        go.performClick()
+        rule.onNodeWithText(text(R.string.err_not_romm, "romm.lan")).assertIsDisplayed()
+        go.performClick()
+        rule.onNodeWithText(text(R.string.err_old_romm, "5.4.1")).assertIsDisplayed()
+    }
+
+    @Test
+    fun codeAndQrShown() {
+        val code = DeviceCode("device-1", "WXYZ-1234", "/pair", "/pair?code=WXYZ-1234", expiresIn = 600, interval = 5)
+        show(
+            state(
+                SetupStep.SIGN_IN,
+                SignInUi.Code(code, "https://romm.example/pair", "https://romm.example/pair?code=WXYZ-1234"),
+            ),
+        )
+        rule.onNodeWithText("WXYZ-1234").assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.device_code_body, "https://romm.example/pair")).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.device_code_qr_label)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.device_code_waiting)).assertIsDisplayed()
+    }
+
+    @Test
+    fun expiredOffersNewCode() {
+        var asked = 0
+        show(state(SetupStep.SIGN_IN, SignInUi.Expired("https://romm.example/")), SetupActions(onNewCode = { asked++ }))
+        rule.onNodeWithText(text(R.string.device_code_expired)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_new_code)).performClick()
+        rule.runOnIdle { assertEquals(1, asked) }
+    }
+
+    @Test
+    fun noRootMessage() {
+        show(state(SetupStep.HELPER, helper = HelperUi(starters = emptyList())))
+        rule.onNodeWithText(text(R.string.helper_no_root)).assertIsDisplayed()
+        rule.onAllNodes(hasText(text(R.string.action_start_su)) and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun deniedMessage() {
+        // A stand-in for the launcher: every start is denied.
+        val started = mutableListOf<String>()
+        rule.setContent {
+            var helper by remember { mutableStateOf(HelperUi(listOf("thor", "su"))) }
+            val actions =
+                SetupActions(onStartHelper = {
+                    started += it
+                    helper = helper.copy(problem = LaunchResult.Denied)
+                })
+            SaveHallaTheme { SetupFlow(state(SetupStep.HELPER, helper = helper), actions, null, EmulatorsActions()) }
+        }
+        rule.onNodeWithText(text(R.string.action_start_su)).performClick()
+        rule.onNodeWithText(text(R.string.helper_denied)).assertIsDisplayed()
+        rule.runOnIdle { assertEquals(listOf("su"), started) }
+    }
+
+    @Test
+    fun startButtonOnlyOnLastStep() {
+        var started = 0
+        var step by mutableStateOf(SetupStep.SIGN_IN)
+        rule.setContent {
+            SaveHallaTheme { SetupFlow(state(step), SetupActions(onStart = { started++ }), null, EmulatorsActions()) }
+        }
+        val startButton = hasText(text(R.string.action_start_backing_up)) and hasClickAction()
+        listOf(SetupStep.SIGN_IN, SetupStep.HELPER, SetupStep.GAMES, SetupStep.EMULATORS).forEach { earlier ->
+            rule.runOnIdle { step = earlier }
+            rule.onAllNodes(startButton).assertCountEquals(0)
+        }
+        rule.runOnIdle { step = SetupStep.START }
+        rule.onAllNodes(startButton).assertCountEquals(1)
+        rule.onNode(startButton).performClick()
+        rule.runOnIdle { assertEquals(1, started) }
+    }
+}

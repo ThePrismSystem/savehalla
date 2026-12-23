@@ -1,0 +1,90 @@
+# How SaveHalla works
+
+SaveHalla is two programs: the app you see, and a helper that runs as root. The app
+does everything except read the emulators' folders, which other apps can't open. The
+helper only reads, and only for the app.
+
+## From closing a game to RomM
+
+1. You close a game. The helper sees the emulator go: its last process died, or it
+   has been in the background for 30 seconds.
+2. The helper tells the app, waking it if it isn't running.
+3. The app finds the emulator's save folder, then reads the saves and save states
+   through the helper. For memory card saves it uses
+   [argosy-sigil](#argosy-sigil), which knows each emulator's layout.
+4. It works out which game each save belongs to (see below) and uploads what changed
+   since the last upload.
+5. If RomM can't be reached, the upload waits and SaveHalla tries again later. A check
+   every 6 hours catches anything missed.
+
+## The helper
+
+The helper is a Java process that runs from SaveHalla's own APK with `app_process`,
+as root, under the name `savehalla-helper`. It listens on an abstract local socket
+named after the app's package.
+
+- It accepts a connection only when the other end runs as SaveHalla's user ID, which
+  it reads from the socket's peer credentials. Any other app is refused.
+- The app, in turn, only talks to a helper that runs as root, and only to one of its
+  own version. After an update, the app stops the old helper and starts a new one.
+- The helper can list folders, read file details, read files and small text files,
+  report when emulators start and close, and stop. It can't write, move or delete
+  anything.
+- It reads only inside the folders of the emulator packages the app names when it
+  connects: each one's private folder and its `Android/data` folder on every storage
+  volume. It resolves symlinks and `..` before checking, so
+  a path can't lead out of those folders.
+- To see emulators start and close, it follows the system event log
+  (`logcat -b events`) and checks `/proc` every 2 seconds.
+
+### Starting it
+
+SaveHalla starts the helper with what the device has:
+
+- su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and
+  APatch. Your root manager asks whether to allow SaveHalla.
+- The Thor's root service, which the AYN Thor's firmware provides to run commands as
+  root.
+
+With Start at boot on, SaveHalla starts the helper again after each restart. If it
+stops, the Status screen and the notification say so, with a button to start it.
+
+## Which game a file is
+
+SaveHalla scans the game folders you add and matches each game with RomM:
+
+1. By file: the same hash as a file in RomM. A file over 256 MB is hashed only when its
+   game ID doesn't settle the match.
+2. By game ID: the ID read from the game's header, such as `GSHE01` for a GameCube
+   disc, against RomM's games for that system.
+3. When more than one RomM game fits, SaveHalla asks "Which game is this?" and keeps
+   your answer. You can also say the game isn't in RomM; its saves then stay on the
+   device.
+
+Saves are matched to games by the IDs in their file names or headers, and save states
+by the name the emulator gives them.
+
+## What SaveHalla sends to RomM
+
+- At sign-in: a random ID made for this install, the device's name, the app's name
+  and version, and the permissions it asks for (`me.read`, `roms.read`,
+  `platforms.read`, `assets.read`, `assets.write`, `devices.read`, `devices.write`).
+- To match games: requests for the list of systems and of games with their files.
+- For each upload: the save or save state file, the RomM game it belongs to, the
+  emulator and its version, this device's ID, and for saves a slot named after the
+  device and the file's hash. With "Keep previous versions" on, RomM deletes versions
+  past the number you picked.
+
+It never uploads your game files.
+
+## What stays on the device
+
+- The RomM token, encrypted with a key in the Android Keystore.
+- The list of games, matches and uploads, in the app's private folder.
+- Logs leave out the RomM address and the token.
+
+## argosy-sigil
+
+[argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies
+game files and finds and copies emulator saves. SaveHalla ships version 2.0.0
+unmodified, and `scripts/verify-sigil.sh` checks its SHA-256.

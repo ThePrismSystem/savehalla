@@ -1,0 +1,26 @@
+{
+  "id": "armsx1",
+  "name": "ARMSX1",
+  "packages": [
+    "com.nanodata.armsx"
+  ],
+  "layout": "armsx1",
+  "platforms": [
+    "psx"
+  ],
+  "extensions": {
+    "psx": [
+      "cue",
+      "chd",
+      "m3u",
+      "iso",
+      "pbp"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "sources": [
+    "argosy-sigil docs/platforms/psx.md: psxlab/cards/card1.mcd and card2.mcd under the data root, the folder picked in ARMSX1's setup, else Android/data/com.nanodata.armsx/files; where the picked folder is stored is not known yet"
+  ]
+}

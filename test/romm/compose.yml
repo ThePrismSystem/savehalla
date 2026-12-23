@@ -1,0 +1,33 @@
+# RomM 5.5.2 for the RomM client's integration tests. scripts/romm-test-server.sh
+# sets the variables, starts it on 127.0.0.1:18090 and removes it afterwards.
+name: savehalla-romm-itest
+
+services:
+  db:
+    image: mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
+    environment:
+      MARIADB_DATABASE: romm
+      MARIADB_USER: romm
+      MARIADB_PASSWORD: ${ROMM_TEST_DB_PASSWORD:?}
+      MARIADB_ROOT_PASSWORD: ${ROMM_TEST_DB_ROOT_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  romm:
+    image: rommapp/romm:5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: romm
+      DB_USER: romm
+      DB_PASSWD: ${ROMM_TEST_DB_PASSWORD:?}
+      ROMM_AUTH_SECRET_KEY: ${ROMM_TEST_SECRET:?}
+    volumes:
+      - ${ROMM_TEST_LIBRARY:?}:/romm/library
+    ports:
+      - "127.0.0.1:18090:8080"

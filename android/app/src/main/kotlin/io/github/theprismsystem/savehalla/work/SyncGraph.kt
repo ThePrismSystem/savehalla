@@ -1,0 +1,143 @@
+package io.github.theprismsystem.savehalla.work
+
+import android.content.Context
+import androidx.work.WorkInfo
+import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.account.AccountRepository
+import io.github.theprismsystem.savehalla.account.TokenVault
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.match.CatalogCache
+import io.github.theprismsystem.savehalla.core.match.MatchAnswers
+import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.start.StartCommand
+import io.github.theprismsystem.savehalla.core.status.PendingAnswers
+import io.github.theprismsystem.savehalla.core.status.StatusInput
+import io.github.theprismsystem.savehalla.core.status.WaitingUploads
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
+import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.helper.HelperClient
+import io.github.theprismsystem.savehalla.service.Notifier
+import io.github.theprismsystem.savehalla.start.HelperLauncher
+import io.github.theprismsystem.savehalla.start.Starter
+import io.github.theprismsystem.savehalla.start.SuStarter
+import io.github.theprismsystem.savehalla.start.ThorServiceStarter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.KSerializer
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import java.io.File
+
+/** The app's stores and services, built once per process. */
+@DeviceOnly
+class SyncGraph private constructor(
+    context: Context,
+) {
+    private val filesDir = context.filesDir
+    private val packageName = context.packageName
+    private val helperClient = HelperClient(context)
+    val settings = store("settings.json", Settings.serializer()) { Settings() }
+    val records = store("records.json", SyncRecords.serializer()) { SyncRecords() }
+    val library = store("library.json", LibraryIndex.serializer()) { LibraryIndex(emptyList()) }
+    val answers = store("answers.json", MatchAnswers.serializer()) { MatchAnswers() }
+    val times = store("refresh-times.json", RefreshTimes.serializer()) { RefreshTimes() }
+    val catalog = store("catalog.json", CatalogCache.serializer()) { CatalogCache() }
+    val pending = store("pending-answers.json", PendingAnswers.serializer()) { PendingAnswers() }
+    val waiting = store("waiting-uploads.json", WaitingUploads.serializer()) { WaitingUploads() }
+
+    /** The game each emulator's run is uploading now, by package. */
+    val uploading = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** False once starting or reaching the helper failed, until it runs again. */
+    val helperRunning = MutableStateFlow(true)
+    val stores = SyncStores(settings, records, library, answers, times)
+    val account = AccountRepository(settings, TokenVault(context))
+    val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
+    val notifier = Notifier(context)
+    private val http = OkHttpClient()
+
+    /** A client for the signed-in server, or null before sign-in. */
+    fun romm(): RommClient? =
+        settings
+            .read()
+            .serverUrl
+            ?.toHttpUrlOrNull()
+            ?.let { RommClient(it, account::token, http) }
+
+    /** A client for [url] that sends no token, for checking a server and signing in to it. */
+    fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
+
+    /** The ways of starting the helper this app knows, in the order they're tried. */
+    fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter())
+
+    fun launcher(scope: CoroutineScope): HelperLauncher {
+        val version = BuildConfig.VERSION_CODE.toLong()
+        return HelperLauncher(
+            starters = starters(),
+            connect = { helperClient.connect(scope) },
+            appVersionCode = version,
+            packages = { definitions.flatMap { it.packages } },
+            command = { StartCommand.build(packageName, it, version) },
+        )
+    }
+
+    /** Definitions shipped as assets: only debug builds have any, the end-to-end test's stand-in emulator. */
+    private fun extraDefinitions(context: Context): List<String> =
+        context.assets.list(EXTRA_DEFINITIONS).orEmpty().filter { it.endsWith(".json") }.map { name ->
+            context.assets
+                .open("$EXTRA_DEFINITIONS/$name")
+                .bufferedReader()
+                .use { it.readText() }
+        }
+
+    /** The emulator's name in its definition, for the status line. */
+    fun nameOf(pkg: String): String = definitions.firstOrNull { pkg in it.packages }?.name ?: pkg
+
+    /** What the summary sentence needs; [uploading] names the games in flight, else the running emulators. */
+    fun statusInput(
+        sync: List<WorkInfo>,
+        uploading: List<String> = emptyList(),
+    ): StatusInput {
+        val running =
+            sync
+                .filter { it.state == WorkInfo.State.RUNNING }
+                .flatMap { SyncEmulatorWorker.packagesOf(it) }
+                .map(::nameOf)
+                .distinct()
+        return StatusInput(
+            helperRunning = helperRunning.value,
+            signedOut = settings.read().signedOut,
+            uploading = uploading.ifEmpty { running },
+            waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
+            needsAnswer = pending.read().count,
+            anythingUploaded =
+                records
+                    .read()
+                    .games.values
+                    .any { it.uploadedAtMs != null },
+        )
+    }
+
+    private fun <T> store(
+        name: String,
+        serializer: KSerializer<T>,
+        default: () -> T,
+    ) = JsonFileStore(File(filesDir, name), serializer, default)
+
+    companion object {
+        private const val EXTRA_DEFINITIONS = "emulators"
+
+        @Volatile
+        private var instance: SyncGraph? = null
+
+        fun get(context: Context): SyncGraph =
+            instance ?: synchronized(this) { instance ?: SyncGraph(context.applicationContext).also { instance = it } }
+    }
+}

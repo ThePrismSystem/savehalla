@@ -1,0 +1,79 @@
+package io.github.theprismsystem.savehalla.files
+
+import io.github.theprismsystem.savehalla.core.helper.FrameCodec
+import io.github.theprismsystem.savehalla.core.helper.HelloOk
+import io.github.theprismsystem.savehalla.core.helper.HelperJson
+import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
+import io.github.theprismsystem.savehalla.core.helper.HelperRequest
+import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
+import io.github.theprismsystem.savehalla.core.helper.HelperResponse
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.PathPolicy
+import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.Volume
+import kotlinx.coroutines.CoroutineScope
+import java.io.File
+import java.io.IOException
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** A helper serving [root] as "/" over pipes, the way the root helper serves the device. */
+class FakeHelper(
+    root: File,
+    packages: Set<String>,
+    scope: CoroutineScope,
+    version: Long = 1,
+    onStop: () -> Unit = {},
+) {
+    val reads = AtomicInteger()
+    private val toHelper = PipedOutputStream()
+    private val helperIn = PipedInputStream(toHelper, PIPE)
+    private val fromHelper = PipedOutputStream()
+    private val appIn = PipedInputStream(fromHelper, PIPE)
+    private val handler =
+        HelperRequestHandler(
+            policy = { PathPolicy(packages, listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
+            onHello = { HelloOk(it.id, HelperProtocol.VERSION, version, "external", 0) },
+            onWatch = {},
+            onStop = onStop,
+        )
+    val session = HelperSession(appIn, toHelper, scope)
+
+    private val loop =
+        thread(isDaemon = true) {
+            try {
+                while (true) {
+                    val frame = FrameCodec.read(helperIn) ?: break
+                    val request =
+                        HelperJson.json.decodeFromString(
+                            HelperRequest.serializer(),
+                            frame.header.decodeToString(),
+                        )
+                    if (request is Read) reads.incrementAndGet()
+                    val (response, payload) = handler.handle(request)
+                    val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
+                    FrameCodec.write(fromHelper, header, payload)
+                }
+            } catch (_: IOException) {
+                // The app side closed.
+            }
+        }
+
+    /** Stops answering, as a helper that was killed would. */
+    fun kill() {
+        fromHelper.close()
+    }
+
+    fun close() {
+        session.close()
+        runCatching { fromHelper.close() }
+        loop.join(JOIN_MS)
+    }
+
+    private companion object {
+        const val PIPE = 4 shl 20
+        const val JOIN_MS = 2_000L
+    }
+}

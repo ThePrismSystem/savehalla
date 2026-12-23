@@ -1,0 +1,121 @@
+package io.github.theprismsystem.savehalla.core.romm
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+// RomM 5.5's JSON, read with unknown keys ignored.
+
+@Serializable
+internal data class HeartbeatDto(
+    @SerialName("SYSTEM") val system: SystemDto,
+)
+
+@Serializable
+internal data class SystemDto(
+    @SerialName("VERSION") val version: String,
+)
+
+@Serializable
+internal data class DeviceInitDto(
+    @SerialName("client_device_identifier") val identifier: String,
+    val name: String,
+    val client: String,
+    val platform: String,
+    @SerialName("client_version") val clientVersion: String,
+    @SerialName("requested_scopes") val scopes: List<String>,
+)
+
+@Serializable
+internal data class DeviceCodeDto(
+    @SerialName("device_code") val deviceCode: String,
+    @SerialName("user_code") val userCode: String,
+    @SerialName("verification_path") val verificationPath: String,
+    @SerialName("verification_path_complete") val verificationPathComplete: String,
+    @SerialName("expires_in") val expiresIn: Int,
+    val interval: Int,
+)
+
+@Serializable
+internal data class DeviceTokenRequestDto(
+    @SerialName("device_code") val deviceCode: String,
+)
+
+@Serializable
+internal data class DeviceTokenDto(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("expires_at") val expiresAt: String? = null,
+)
+
+@Serializable
+internal data class ErrorDto(
+    val detail: JsonElement? = null,
+)
+
+@Serializable
+internal data class PlatformDto(
+    val id: Int,
+    val slug: String,
+    val name: String,
+)
+
+@Serializable
+internal data class RomPageDto(
+    val items: List<RomDto>,
+    val total: Int? = null,
+)
+
+@Serializable
+internal data class HashesDto(
+    @SerialName("crc_hash") val crc: String? = null,
+    @SerialName("md5_hash") val md5: String? = null,
+    @SerialName("sha1_hash") val sha1: String? = null,
+)
+
+@Serializable
+internal data class RomDto(
+    val id: Int,
+    val name: String? = null,
+    @SerialName("fs_name") val fsName: String,
+    @SerialName("platform_slug") val platformSlug: String,
+    @SerialName("title_id") val titleId: String? = null,
+    val regions: List<String> = emptyList(),
+    val revision: String? = null,
+    @SerialName("crc_hash") val crc: String? = null,
+    @SerialName("md5_hash") val md5: String? = null,
+    @SerialName("sha1_hash") val sha1: String? = null,
+    val files: List<HashesDto> = emptyList(),
+) {
+    fun toCatalogRom(): CatalogRom {
+        val hashes = (listOf(crc, md5, sha1) + files.flatMap { listOf(it.crc, it.md5, it.sha1) }).filterNotNull()
+        return CatalogRom(
+            id,
+            name,
+            fsName,
+            platformSlug,
+            titleId,
+            regions,
+            revision,
+            hashes.filter { it.isNotBlank() }.map { it.lowercase() }.toSet(),
+        )
+    }
+}
+
+@Serializable
+internal data class SaveDto(
+    val id: Int,
+    @SerialName("file_name") val fileName: String,
+    val slot: String? = null,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("content_hash") val contentHash: String? = null,
+) {
+    fun toSave() = RommSave(id, fileName, slot, updatedAt, contentHash)
+}
+
+@Serializable
+internal data class StateDto(
+    val id: Int,
+    @SerialName("file_name") val fileName: String,
+    @SerialName("updated_at") val updatedAt: String,
+)

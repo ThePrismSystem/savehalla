@@ -1,0 +1,130 @@
+package io.github.theprismsystem.savehalla.files
+
+import com.nendo.sigil.SigilFileEntry
+import com.nendo.sigil.SigilReadable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import kotlin.random.Random
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RootFileAccessTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val root: File = Files.createTempDirectory("rootfiles").toFile().canonicalFile
+    private val files = File(root, "data/data/pkg/files").also { it.mkdirs() }
+    private val helper = FakeHelper(root, setOf("pkg"), scope)
+    private val access = RootFileAccess(helper.session)
+
+    init {
+        File(files, "GC/USA").mkdirs()
+        File(files, "digits.txt").writeText("0123456789")
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        helper.close()
+        scope.cancel()
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun listsFolder() {
+        assertEquals(listOf(SigilFileEntry("USA", true)), access.list(ROOT, "GC"))
+        val top = requireNotNull(access.list(ROOT, ""))
+        assertTrue(SigilFileEntry("digits.txt", false) in top, top.toString())
+        assertTrue(SigilFileEntry("GC", true) in top)
+    }
+
+    @Test
+    fun listOfMissingFolderIsNull() {
+        assertNull(access.list(ROOT, "none"))
+    }
+
+    @Test
+    fun readsWholeFile() {
+        assertEquals("0123456789", access.read(ROOT, "digits.txt")?.decodeToString())
+    }
+
+    @Test
+    fun readsFileLargerThanOneFrame() {
+        val bytes = Random(1).nextBytes(BIG)
+        File(files, "big.bin").writeBytes(bytes)
+        assertContentEquals(bytes, access.read(ROOT, "big.bin"))
+    }
+
+    @Test
+    fun readOfMissingFileIsNull() {
+        assertNull(access.read(ROOT, "none.bin"))
+        assertNull(access.open(ROOT, "none.bin"))
+    }
+
+    @Test
+    fun opensAndReadsAcrossChunks() {
+        val bytes = Random(2).nextBytes(BIG)
+        File(files, "big.bin").writeBytes(bytes)
+        val readable = requireNotNull(access.open(ROOT, "big.bin"))
+        assertEquals(BIG.toLong(), readable.size)
+        assertContentEquals(bytes, readable.use { readAll(it) })
+        assertTrue(helper.reads.get() >= 3, "only ${helper.reads.get()} reads")
+    }
+
+    @Test
+    fun readAtTheEndIsMinusOne() {
+        requireNotNull(access.open(ROOT, "digits.txt")).use {
+            assertEquals(-1, it.read(10, ByteArray(4), 0, 4))
+            assertEquals(2, it.read(8, ByteArray(4), 1, 3))
+        }
+    }
+
+    @Test
+    fun pathOutsideTheAllowedFoldersFails() {
+        assertFailsWith<IOException> { access.read("/data/data/other", "x") }
+        assertFailsWith<IOException> { access.list("/data/data/other", "") }
+    }
+
+    @Test
+    fun goneHelperFails() {
+        helper.kill()
+        assertFailsWith<IOException> { access.read(ROOT, "digits.txt") }
+    }
+
+    @Test
+    fun writeIsRefused() {
+        assertFalse(access.write(ROOT, "new.txt", byteArrayOf(1)))
+        assertFalse(access.remove(ROOT, "digits.txt"))
+        val source = requireNotNull(access.open(ROOT, "digits.txt"))
+        assertFalse(access.writeFrom(ROOT, "copy.txt", source))
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+        assertFalse(File(files, "new.txt").exists())
+    }
+
+    private fun readAll(readable: SigilReadable): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(BIG)
+        var position = 0L
+        while (true) {
+            val count = readable.read(position, buffer, 0, buffer.size)
+            if (count < 0) break
+            out.write(buffer, 0, count)
+            position += count
+        }
+        return out.toByteArray()
+    }
+
+    private companion object {
+        const val ROOT = "/data/data/pkg/files"
+        const val BIG = 3 shl 20
+    }
+}

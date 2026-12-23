@@ -1,0 +1,140 @@
+package io.github.theprismsystem.savehalla.helper
+
+import android.os.ParcelFileDescriptor
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.core.helper.Entries
+import io.github.theprismsystem.savehalla.core.helper.EventType
+import io.github.theprismsystem.savehalla.core.helper.Failure
+import io.github.theprismsystem.savehalla.core.helper.FailureCode
+import io.github.theprismsystem.savehalla.core.helper.Hello
+import io.github.theprismsystem.savehalla.core.helper.HelloOk
+import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.Ok
+import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.Walk
+import io.github.theprismsystem.savehalla.core.helper.Watch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** Needs the helper running as root; scripts/device-test.sh starts it before these tests. */
+@RunWith(AndroidJUnit4::class)
+class HelperDeviceTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var session: HelperSession
+
+    @Before
+    fun connect() =
+        runBlocking {
+            session = requireNotNull(HelperClient(context).connect(scope)) { "No helper; run scripts/device-test.sh" }
+            val (hello, _) =
+                session.call {
+                    Hello(
+                        it,
+                        HelperProtocol.VERSION,
+                        1,
+                        listOf(context.packageName, SETTINGS),
+                    )
+                }
+            assertIs<HelloOk>(hello)
+            Unit
+        }
+
+    @After
+    fun close() {
+        session.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun helloAnswers() =
+        runBlocking {
+            val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
+            assertEquals("external", assertIs<HelloOk>(hello).starter)
+        }
+
+    @Test
+    fun walksAppOwnAndroidData() =
+        runBlocking {
+            val files = requireNotNull(context.getExternalFilesDir(null))
+            File(files, "walk/inner").mkdirs()
+            File(files, "walk/inner/save.bin").writeBytes(byteArrayOf(1, 2, 3))
+            val (response, _) = session.call { Walk(it, File(files, "walk").path, 12) }
+            val entries = assertIs<Entries>(response).entries
+            assertTrue(entries.any { it.path == "inner/save.bin" && it.size == 3L }, entries.toString())
+        }
+
+    @Test
+    fun walksAFolderOfManySaves() =
+        runBlocking {
+            val saves = File(requireNotNull(context.getExternalFilesDir(null)), "many/SAVEDATA")
+            saves.deleteRecursively()
+            saves.mkdirs()
+            repeat(MANY) { File(saves, "ULUS%05d_GAME_DATA_SLOT.BIN".format(it)).createNewFile() }
+            val (response, _) = withTimeout(TIMEOUT_MS) { session.call { Walk(it, saves.path, 12) } }
+            assertEquals(MANY, assertIs<Entries>(response).entries.size)
+            saves.deleteRecursively()
+            Unit
+        }
+
+    @Test
+    fun refusesPathOfUnwatchedPackage() =
+        runBlocking {
+            val (response, _) = session.call { Read(it, "/data/data/com.android.providers.settings/databases/x", 0, 1) }
+            assertEquals(FailureCode.REJECTED_PATH, assertIs<Failure>(response).code)
+        }
+
+    @Test
+    fun reportsStartAndDeathOfWatchedPackage() =
+        runBlocking {
+            shell("am force-stop $SETTINGS")
+            withTimeout(TIMEOUT_MS) {
+                val started =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                    }
+                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
+                shell("am start -a android.settings.SETTINGS")
+                val pid = started.await().pid
+                val died =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        session.events.first { it.pkg == SETTINGS && it.type == EventType.DIED }
+                    }
+                shell("am force-stop $SETTINGS")
+                assertEquals(pid, died.await().pid)
+            }
+        }
+
+    private fun shell(command: String) {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+    }
+
+    private companion object {
+        const val SETTINGS = "com.android.settings"
+        const val TIMEOUT_MS = 30_000L
+        const val MANY = 2_000
+
+        init {
+            check(BuildConfig.DEBUG) { "Device tests run against the debug build" }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+package io.github.theprismsystem.savehalla.helper
+
+/** Names the app and its root helper share. Both derive them from the app's package. */
+object HelperNames {
+    const val WAKE_ACTION = "io.github.theprismsystem.savehalla.EMULATOR_CLOSED"
+    const val WAKE_PACKAGE_EXTRA = "package"
+    const val WAKE_RECEIVER = "io.github.theprismsystem.savehalla.work.WakeReceiver"
+    const val PROCESS_NAME = "savehalla-helper"
+
+    /** The abstract socket the helper listens on; debug and release builds each get their own. */
+    fun socket(appPackage: String): String = "$appPackage.helper"
+}

@@ -1,0 +1,227 @@
+[
+  {
+    "id": "eden-duo",
+    "name": "Eden Duo",
+    "packages": [
+      "dev.igawa6.edenduo"
+    ]
+  },
+  {
+    "id": "eden",
+    "name": "Eden",
+    "packages": [
+      "dev.eden.eden_emulator",
+      "dev.legacy.eden_emulator"
+    ]
+  },
+  {
+    "id": "azahar",
+    "name": "Azahar",
+    "packages": [
+      "org.azahar_emu.azahar",
+      "io.github.lime3ds.android"
+    ]
+  },
+  {
+    "id": "peanuts-native",
+    "name": "Peanuts Native",
+    "packages": [
+      "dev.nxnative.android.peanuts"
+    ]
+  },
+  {
+    "id": "asterwake",
+    "name": "Asterwake",
+    "packages": [
+      "dev.asterwake.android"
+    ]
+  },
+  {
+    "id": "banana-native",
+    "name": "Banana Native",
+    "packages": [
+      "dev.bananative.android"
+    ]
+  },
+  {
+    "id": "cherry-native",
+    "name": "Cherry Native",
+    "packages": [
+      "dev.nxnative.android.evolved"
+    ]
+  },
+  {
+    "id": "3decker-nx",
+    "name": "3decker-NX",
+    "packages": [
+      "dev.threedecker.nx"
+    ]
+  },
+  {
+    "id": "azahar-rf",
+    "name": "Azahar RF",
+    "packages": [
+      "io.github.rfandango.azahar"
+    ]
+  },
+  {
+    "id": "pocket-native",
+    "name": "Pocket Native",
+    "packages": [
+      "io.github.pocketnative"
+    ]
+  },
+  {
+    "id": "watermelonds",
+    "name": "WatermelonDS",
+    "packages": [
+      "me.magnum.melondualds"
+    ]
+  },
+  {
+    "id": "cemu",
+    "name": "Cemu",
+    "packages": [
+      "info.cemu.cemu"
+    ]
+  },
+  {
+    "id": "dolphin",
+    "name": "Dolphin",
+    "packages": [
+      "org.dolphinemu.dolphinemu"
+    ]
+  },
+  {
+    "id": "dolphincs",
+    "name": "DolphinCS",
+    "packages": [
+      "com.joeyos.dolphinemu"
+    ]
+  },
+  {
+    "id": "aps3e",
+    "name": "aPS3e",
+    "packages": [
+      "aenu.aps3e"
+    ]
+  },
+  {
+    "id": "armsx3",
+    "name": "ARMSX3",
+    "packages": [
+      "com.armsx3",
+      "com.armsx3.play"
+    ]
+  },
+  {
+    "id": "rpcsx",
+    "name": "RPCSX",
+    "packages": [
+      "net.rpcsx"
+    ]
+  },
+  {
+    "id": "nethersx2",
+    "name": "NetherSX2",
+    "packages": [
+      "xyz.aethersx2.android"
+    ]
+  },
+  {
+    "id": "armsx2",
+    "name": "ARMSX2",
+    "packages": [
+      "com.armsx2",
+      "com.armsx2.nightly"
+    ]
+  },
+  {
+    "id": "duckstation",
+    "name": "DuckStation",
+    "packages": [
+      "com.github.stenzek.duckstation"
+    ]
+  },
+  {
+    "id": "armsx1",
+    "name": "ARMSX1",
+    "packages": [
+      "com.nanodata.armsx"
+    ]
+  },
+  {
+    "id": "retroarch",
+    "name": "RetroArch",
+    "packages": [
+      "com.retroarch.aarch64",
+      "com.retroarch",
+      "com.retroarch.ra32"
+    ]
+  },
+  {
+    "id": "vita3k",
+    "name": "Vita3K",
+    "packages": [
+      "org.vita3k.emulator"
+    ]
+  },
+  {
+    "id": "vita3k-plus",
+    "name": "Vita3K+",
+    "packages": [
+      "org.vita3kplus.emulator"
+    ]
+  },
+  {
+    "id": "ppsspp",
+    "name": "PPSSPP",
+    "packages": [
+      "org.ppsspp.ppsspp",
+      "org.ppsspp.ppssppgold"
+    ]
+  },
+  {
+    "id": "ppsspp-duo",
+    "name": "PPSSPP Duo",
+    "packages": [
+      "org.ppsspp.ppssppduo"
+    ]
+  },
+  {
+    "id": "xendroid",
+    "name": "XenDroid",
+    "packages": [
+      "xendroid.compose"
+    ]
+  },
+  {
+    "id": "ax360e",
+    "name": "aX360e",
+    "packages": [
+      "aenu.ax360e",
+      "aenu.ax360e.free"
+    ]
+  },
+  {
+    "id": "x360-mobile",
+    "name": "X360 Mobile",
+    "packages": [
+      "emu.x360mobile.com"
+    ]
+  },
+  {
+    "id": "xendroid-plus",
+    "name": "Xendroid+",
+    "packages": [
+      "xendroid.compose.fork"
+    ]
+  },
+  {
+    "id": "hakux",
+    "name": "hakuX",
+    "packages": [
+      "com.rfandango.haku_x"
+    ]
+  }
+]

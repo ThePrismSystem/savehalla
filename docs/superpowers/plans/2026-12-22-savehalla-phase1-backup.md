@@ -754,6 +754,7 @@ git commit -m "feat(ui): add the theme, navigation and status screen"
 
 - Create: `app/ui/games/GamesScreen.kt`, `app/ui/games/WhichGameScreen.kt`, `app/ui/emulators/EmulatorsScreen.kt`, `app/ui/settings/SettingsScreen.kt`, and a view model per screen
 - Create: `core/emulators/InstalledEmulators.kt`, `core/games/GameList.kt`
+- Create: `android/app/src/main/res/drawable/ic_kofi.xml` (Simple Icons' Ko-fi cup, CC0-1.0, filled with Ko-fi's brand colour `#FF6433`)
 - Modify: `strings.xml`
 - Test: `coreTest/emulators/InstalledEmulatorsTest.kt`, `coreTest/games/GameListTest.kt`, `appDevice/ui/ScreensDeviceTest.kt`
 
@@ -764,7 +765,7 @@ git commit -m "feat(ui): add the theme, navigation and status screen"
   - `data class EmulatorRow(val definition: EmulatorDefinition?, val pkg: String, val name: String, val version: String, val gameCount: Int, val saveRoot: String?, val watched: Boolean, val profiles: List<String>)`; `object InstalledEmulators { fun rows(installed: Map<String, String>, catalogNames: Map<String, String>, definitions: List<EmulatorDefinition>, settings: Settings, games: Map<String, Int>): Pair<List<EmulatorRow>, List<EmulatorRow>> }` (supported, then installed emulators from muninn's catalog without a definition).
   - `enum class GameFilter { ALL, NEEDS_ANSWER, NOT_IN_ROMM }`; `object GameList { fun rows(index: LibraryIndex, matches: Map<String, MatchResult>, filter: GameFilter): List<GameRow> }` grouped by emulator.
   - `WhichGameScreen(path, candidates)`: candidate cards side by side (name, platform, regions, revision, RomM file name), "It's not in RomM", "Decide later"; picking stores the answer in `MatchAnswers` and returns to the list.
-  - `SettingsScreen` rows in this order: Sync mode (static, "Backup only"), Notification, Keep previous versions, Start at boot, Game folders, RomM account, Helper card with Restart helper.
+  - `SettingsScreen` rows in this order: Sync mode (static, "Backup only"), Notification, Keep previous versions, Start at boot, Game folders, RomM account, Helper card with Restart helper, and last the Ko-fi row: `ic_kofi` (decorative, no content description), `settings_support` with `settings_support_help`, opening `https://ko-fi.com/theprismsystem` with `ACTION_VIEW`; when no app can open it, the row shows `err_no_browser`.
 
 The emulator catalog names come from a copy of muninn's `catalog/players.json` (`id`, `name`, `packages`) at `android/core/src/main/resources/emulators/catalog.json` (MIT, same owner).
 
@@ -772,7 +773,7 @@ The emulator catalog names come from a copy of muninn's `catalog/players.json` (
 
 `InstalledEmulatorsTest`: `supportedFirst`, `unsupportedInstalledListed`, `notInstalledHidden`, `watchedFromSettings`, `profilesShownOnlyWhenSeveral`.
 `GameListTest`: `filtersNeedsAnswer`, `filtersNotInRomm`, `groupsByEmulator`, `sortsByName`.
-`ScreensDeviceTest`: `pickingACandidateStoresTheAnswer`, `notInRommStoresNull`, `notificationOptionShowsItsHelpText`, `signOutAsksFirstAndNamesTheConsequence`, `emptyGamesShowsAddFolder`.
+`ScreensDeviceTest`: `pickingACandidateStoresTheAnswer`, `notInRommStoresNull`, `notificationOptionShowsItsHelpText`, `signOutAsksFirstAndNamesTheConsequence`, `emptyGamesShowsAddFolder`, `kofiRowOpensTheKofiPage` (an intent for `https://ko-fi.com/theprismsystem` is sent, checked with Espresso Intents).
 
 - [ ] **Step 2: Run them to see them fail**
 
@@ -865,7 +866,7 @@ Expected: first run FAIL at the first missing piece; after the fixes, PASS.
 
 - [ ] **Step 3: Write the docs**
 
-README (what it does, root needed, supported emulators, how to install from releases, the licence lines for sigil, Figtree and libsu), `docs/how-it-works.md` (helper, starters, safety rules, what is sent to RomM), `docs/emulators.md` (each definition: packages, save root, states, sources). Run each through the humanizer skill in file mode.
+README (what it does, root needed, supported emulators, how to install from releases, the licence lines for sigil, Figtree, libsu and the Ko-fi icon from Simple Icons), `docs/how-it-works.md` (helper, starters, safety rules, what is sent to RomM), `docs/emulators.md` (each definition: packages, save root, states, sources). Run each through the humanizer skill in file mode.
 
 - [ ] **Step 4: Run every check**
 
@@ -994,6 +995,9 @@ All Phase 1 strings, after Impeccable's clarify pass and the full humanizer pass
 <string name="action_restart_helper">Restart helper</string>
 <string name="settings_uploads_today">Uploads today</string>
 <string name="settings_last_check">Last check</string>
+<string name="settings_support">Support SaveHalla on Ko-fi</string>
+<string name="settings_support_help">Opens ko-fi.com/theprismsystem in your browser.</string>
+<string name="err_no_browser">No browser is installed to open ko-fi.com/theprismsystem.</string>
 
 <!-- First setup -->
 <string name="setup_intro">SaveHalla uploads your emulators\' saves to RomM when you close a game.</string>

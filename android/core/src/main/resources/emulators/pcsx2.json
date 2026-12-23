@@ -1,0 +1,53 @@
+{
+  "id": "pcsx2",
+  "name": "NetherSX2 and ARMSX2",
+  "packages": [
+    "xyz.aethersx2.android",
+    "com.armsx2",
+    "com.armsx2.nightly"
+  ],
+  "layout": "pcsx2_standalone",
+  "platforms": [
+    "ps2"
+  ],
+  "extensions": {
+    "ps2": [
+      "iso",
+      "chd",
+      "cso",
+      "zso",
+      "gz",
+      "bin",
+      "cue"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "options": [
+    {
+      "file": "inis/PCSX2.ini",
+      "section": "MemoryCards",
+      "key": "Slot1_Filename",
+      "option": "Slot1_Filename"
+    },
+    {
+      "file": "inis/PCSX2.ini",
+      "section": "MemoryCards",
+      "key": "Slot2_Filename",
+      "option": "Slot2_Filename"
+    }
+  ],
+  "states": [
+    {
+      "folder": "sstates",
+      "pattern": "^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$",
+      "id": "TITLE_ID"
+    }
+  ],
+  "sources": [
+    "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
+    "NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/<CRC>.ini can override it, which Phase 1 doesn't read",
+    "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards"
+  ]
+}

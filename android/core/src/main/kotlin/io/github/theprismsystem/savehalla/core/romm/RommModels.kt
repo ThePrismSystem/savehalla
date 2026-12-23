@@ -1,0 +1,96 @@
+package io.github.theprismsystem.savehalla.core.romm
+
+import kotlinx.serialization.Serializable
+import java.io.File
+
+data class Heartbeat(
+    val version: String,
+)
+
+/** A device sign-in in progress: the player approves [userCode] in RomM while the app polls. */
+data class DeviceCode(
+    val deviceCode: String,
+    val userCode: String,
+    val verificationPath: String,
+    val verificationPathComplete: String,
+    val expiresIn: Int,
+    val interval: Int,
+)
+
+sealed interface TokenPoll {
+    data object Pending : TokenPoll
+
+    /** Polled too soon; wait longer before the next poll. */
+    data object SlowDown : TokenPoll
+
+    data object Denied : TokenPoll
+
+    data object Expired : TokenPoll
+
+    data class Granted(
+        val token: String,
+        val deviceId: String,
+        val expiresAt: String?,
+    ) : TokenPoll
+}
+
+data class RommPlatform(
+    val id: Int,
+    val slug: String,
+    val name: String,
+)
+
+data class RomPage(
+    val items: List<CatalogRom>,
+    /** RomM sometimes leaves it out. */
+    val total: Int?,
+)
+
+/** A game in RomM, with every hash RomM holds for it and its files, in lower case. */
+@Serializable
+data class CatalogRom(
+    val id: Int,
+    val name: String?,
+    val fsName: String,
+    val platformSlug: String,
+    val titleId: String?,
+    val regions: List<String>,
+    val revision: String?,
+    val hashes: Set<String>,
+)
+
+/** A save to upload; [keep] is how many versions RomM keeps in the slot, or null to keep all. */
+data class SaveUpload(
+    val romId: Int,
+    val emulator: String,
+    val emulatorVersion: String,
+    val slot: String,
+    val deviceId: String,
+    val contentHash: String,
+    val keep: Int?,
+    val fileName: String,
+    val body: File,
+)
+
+data class StateUpload(
+    val romId: Int,
+    val emulator: String,
+    val emulatorVersion: String,
+    val deviceId: String,
+    val fileName: String,
+    val body: File,
+)
+
+data class RommSave(
+    val id: Int,
+    val fileName: String,
+    val slot: String?,
+    val updatedAt: String,
+    val contentHash: String?,
+)
+
+data class RommState(
+    val id: Int,
+    val fileName: String,
+    val updatedAt: String,
+)

@@ -1,4 +1,167 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SaveHalla</string>
+    <string name="nav_status">Status</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_emulators">Emulators</string>
+    <string name="nav_settings">Settings</string>
+    <string name="this_thor">This Thor</string>
+    <string name="this_device">This device</string>
+    <string name="romm">RomM</string>
+    <string name="settings_mode_value">Backup only</string>
+
+    <!-- Status: summary sentence -->
+    <string name="status_all_in_romm">Every save is in RomM.</string>
+    <string name="status_uploading_one">Uploading %1$s.</string>
+    <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
+    <plurals name="status_needs_answer"><item quantity="one">One game needs an answer.</item><item quantity="other">%d games need an answer.</item></plurals>
+    <plurals name="status_waiting"><item quantity="one">RomM can\'t be reached. One upload is waiting.</item><item quantity="other">RomM can\'t be reached. %d uploads are waiting.</item></plurals>
+    <string name="status_helper_stopped">The helper isn\'t running, so closed games aren\'t uploaded.</string>
+    <string name="status_signed_out">RomM didn\'t accept this device\'s sign-in. Sign in again to keep uploading.</string>
+    <string name="status_empty">Nothing uploaded yet. Close a game in a watched emulator and its saves go to RomM.</string>
+    <string name="action_start_helper">Start helper</string>
+    <string name="status_needs_header">Needs an answer</string>
+    <string name="status_recent_header">Recent</string>
+    <string name="status_col_slots">%1$s · RomM</string>
+    <plurals name="row_which_game"><item quantity="other">%d RomM games match · pick one</item></plurals>
+    <string name="row_uploaded">%1$s · uploaded %2$s</string>
+    <string name="row_uploading">%1$s · uploading</string>
+    <string name="row_waiting">%1$s · waiting for RomM</string>
+    <string name="row_failed">%1$s · upload failed, trying again at %2$s</string>
+    <string name="row_not_in_romm">%1$s · not in RomM</string>
+    <string name="focus_platform">%1$s · %2$s</string>
+    <plurals name="slot_versions"><item quantity="one">%d version</item><item quantity="other">%d versions</item></plurals>
+    <string name="slot_empty">No copy</string>
+    <string name="focus_contents_save">In-game save from %1$s %2$s.</string>
+    <plurals name="focus_contents_states"><item quantity="one">Save state in slot %s.</item><item quantity="other">Save states in slots %s.</item></plurals>
+    <string name="focus_copies_match">The copies match.</string>
+    <string name="focus_copy_waiting">This copy hasn\'t reached RomM yet.</string>
+    <string name="action_upload_now">Upload now</string>
+    <string name="legend_open">Open</string>
+    <string name="legend_answer_next">Answer next</string>
+    <string name="legend_upload_now">Upload now</string>
+    <string name="last_check">Last check with RomM %s</string>
+
+    <!-- Games -->
+    <string name="games_filter_all">All</string>
+    <string name="games_filter_needs_answer">Needs an answer</string>
+    <string name="games_filter_not_in_romm">Not in RomM</string>
+    <string name="games_empty">No games found yet. Add the folders that hold your games.</string>
+    <string name="games_empty_needs_answer">No games need an answer.</string>
+    <string name="games_empty_not_in_romm">Every game is in RomM.</string>
+    <string name="action_add_folder">Add folder</string>
+    <string name="game_matched_by_file">Matched by file</string>
+    <string name="game_matched_by_id">Matched by game ID %s</string>
+    <string name="game_matched_by_answer">Matched by your answer</string>
+    <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
+
+    <!-- Which game is this? -->
+    <string name="which_title">Which game is this?</string>
+    <string name="which_body">More than one RomM game matches %s. Pick the one this file is.</string>
+    <string name="which_candidate_detail">%1$s · %2$s</string>
+    <string name="which_pick">Pick</string>
+    <string name="which_not_in_romm">It\'s not in RomM</string>
+    <string name="which_later">Decide later</string>
+
+    <!-- Emulators -->
+    <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game</item><item quantity="other">Version %1$s · %2$d games</item></plurals>
+    <string name="emu_saves_in">Saves in %s</string>
+    <string name="emu_watch">Watch %s</string>
+    <string name="emu_profile">Which profile\'s saves to upload</string>
+    <string name="emu_unsupported_header">Not supported yet</string>
+    <string name="emu_unsupported_detail">SaveHalla doesn\'t know where %s keeps its saves yet.</string>
+    <string name="emu_none_installed">No supported emulators are installed.</string>
+
+    <!-- Settings -->
+    <string name="settings_mode">Sync mode</string>
+    <string name="settings_mode_help">Uploads saves to RomM and never changes saves on this device.</string>
+    <string name="settings_notification">Notification</string>
+    <string name="settings_notification_always">Always show</string>
+    <string name="settings_notification_when_needed">Only when needed</string>
+    <string name="settings_notification_always_help">Shows whether every save is in RomM.</string>
+    <string name="settings_notification_when_needed_help">Stays silent unless something needs you.</string>
+    <string name="settings_versions">Keep previous versions</string>
+    <string name="settings_versions_off">Off</string>
+    <string name="settings_versions_last">Last %d</string>
+    <plurals name="settings_versions_help"><item quantity="other">RomM keeps the last %d saves of each game.</item></plurals>
+    <string name="settings_versions_off_help">RomM keeps only the newest save of each game.</string>
+    <string name="settings_start_at_boot">Start at boot</string>
+    <string name="settings_start_at_boot_help">Starts the helper after every restart.</string>
+    <string name="settings_game_folders">Game folders</string>
+    <string name="action_remove_folder">Remove %s</string>
+    <string name="settings_account">RomM account</string>
+    <string name="settings_signed_in">Signed in to %s</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out of RomM?</string>
+    <string name="sign_out_body">Uploads stop until you sign in again. Saves already in RomM stay there.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="helper_running">Helper running</string>
+    <string name="helper_stopped">Helper stopped</string>
+    <plurals name="helper_detail"><item quantity="one">Started by %1$s at %2$s. It watches %3$d emulator and accepts requests from this app only.</item><item quantity="other">Started by %1$s at %2$s. It watches %3$d emulators and accepts requests from this app only.</item></plurals>
+    <string name="starter_thor">the Thor\'s root service</string>
+    <string name="starter_su">su</string>
+    <string name="settings_root_from">Root from</string>
+    <string name="root_thor">Thor root service</string>
+    <string name="root_su">Root manager (su)</string>
+    <string name="action_restart_helper">Restart helper</string>
+    <string name="settings_uploads_today">Uploads today</string>
+    <string name="settings_last_check">Last check</string>
+    <string name="settings_support">Support SaveHalla on Ko-fi</string>
+    <string name="settings_support_help">Opens ko-fi.com/theprismsystem in your browser.</string>
+    <string name="err_no_browser">No browser is installed to open ko-fi.com/theprismsystem.</string>
+
+    <!-- First setup -->
+    <string name="setup_intro">SaveHalla uploads your emulators\' saves to RomM when you close a game.</string>
+    <string name="setup_signin_title">Sign in to RomM</string>
+    <string name="field_server_label">RomM address</string>
+    <string name="field_server_help">The address you open RomM at in a browser.</string>
+    <string name="action_continue">Continue</string>
+    <string name="err_unreachable">Couldn\'t reach %s. Check the address and that this device is online.</string>
+    <string name="err_not_romm">%s doesn\'t look like a RomM server.</string>
+    <string name="err_old_romm">This RomM is version %s. SaveHalla needs 5.5 or later.</string>
+    <string name="device_code_title">Approve this device</string>
+    <string name="device_code_body">On a phone or computer signed in to RomM, open %s and enter this code.</string>
+    <string name="device_code_scan">Or scan this code with your phone.</string>
+    <string name="device_code_qr_label">QR code that opens the approval page</string>
+    <string name="device_code_waiting">Waiting for approval</string>
+    <string name="device_code_expired">The code expired.</string>
+    <string name="action_new_code">Get a new code</string>
+    <string name="device_code_denied">RomM turned down this device.</string>
+    <string name="action_try_again">Try again</string>
+    <string name="setup_helper_title">Start the root helper</string>
+    <string name="setup_helper_body">Emulators keep their saves where other apps can\'t read them. The helper reads them with root and takes requests from SaveHalla only.</string>
+    <string name="action_start_thor">Start with the Thor\'s root service</string>
+    <string name="action_start_su">Start with root (su)</string>
+    <string name="helper_no_root">SaveHalla can\'t find root on this device. It needs Magisk, KernelSU, APatch or a Thor\'s root service.</string>
+    <string name="helper_denied">Root access was denied. Allow SaveHalla in your root manager, then try again.</string>
+    <string name="helper_no_reply">The helper didn\'t answer within 10 seconds.</string>
+    <string name="helper_failed">The helper couldn\'t start: %s</string>
+    <string name="setup_games_title">Your games</string>
+    <string name="setup_games_access">SaveHalla reads your game files to tell which RomM game each one is. It never changes them.</string>
+    <string name="action_allow_files">Allow access to files</string>
+    <string name="setup_games_folders">Add the folders that hold your games. Subfolders are included.</string>
+    <string name="err_folder_location">SaveHalla can\'t use that location. Pick a folder on this device\'s storage or SD card.</string>
+    <string name="setup_emulators_title">Pick emulators</string>
+    <string name="setup_emulators_body">SaveHalla uploads saves from the emulators you turn on here.</string>
+    <string name="setup_start_title">Start backing up</string>
+    <string name="setup_start_body">When you close a game, SaveHalla uploads the saves and save states that changed. It never changes saves on this device.</string>
+    <string name="action_start_backing_up">Start backing up</string>
+
+    <!-- Notifications -->
+    <string name="channel_status">Sync status</string>
+    <string name="channel_status_desc">Shows whether every save is in RomM.</string>
+    <string name="channel_attention">Needs you</string>
+    <string name="channel_attention_desc">Answers SaveHalla needs and problems that stop uploads.</string>
+    <string name="notif_all_in_romm">Every save is in RomM</string>
+    <string name="notif_uploading">Uploading %s</string>
+    <string name="notif_waiting">Waiting for RomM</string>
+    <string name="notif_helper_stopped_title">Helper stopped</string>
+    <string name="notif_helper_stopped_text">Closed games aren\'t uploaded. Tap to start it.</string>
+    <string name="notif_signed_out_title">Sign in to RomM again</string>
+    <string name="notif_signed_out_text">RomM didn\'t accept this device\'s sign-in, so uploads stopped.</string>
+    <string name="notif_which_title">Which game is this?</string>
+    <string name="notif_which_text">Pick the RomM game for %s.</string>
+    <string name="notif_failed_title">Couldn\'t upload %s</string>
+    <string name="notif_failed_text">RomM answered: %s. SaveHalla will try again.</string>
+    <string name="notif_expedited">Uploading saves to RomM</string>
 </resources>

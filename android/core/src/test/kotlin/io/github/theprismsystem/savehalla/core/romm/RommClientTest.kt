@@ -1,0 +1,341 @@
+package io.github.theprismsystem.savehalla.core.romm
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
+import okhttp3.OkHttpClient
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RommClientTest {
+    private val server = MockWebServer().also { it.start() }
+    private val http = OkHttpClient()
+    private var token: String? = TOKEN
+    private val client = RommClient(server.url("/"), { token }, http)
+    private val dir: File = Files.createTempDirectory("romm").toFile()
+
+    @AfterTest
+    fun cleanUp() {
+        server.close()
+        dir.deleteRecursively()
+    }
+
+    private fun answer(
+        code: Int,
+        body: String,
+    ) = server.enqueue(MockResponse(code = code, body = body))
+
+    private fun file(
+        name: String,
+        text: String,
+    ) = File(dir, name).also { it.writeText(text) }
+
+    @Test
+    fun heartbeatReadsVersion() =
+        runBlocking {
+            answer(200, """{"SYSTEM":{"VERSION":"5.5.2","GIT_BRANCH":null,"SHOW_SETUP_WIZARD":false},"OIDC":{}}""")
+            assertEquals(Heartbeat("5.5.2"), client.heartbeat())
+            assertEquals("/api/heartbeat", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun answerCutOffMidwayIsUnreachable() =
+        runBlocking {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body("""{"SYSTEM":{"VERSION":"5.5.2"}}""")
+                    .onResponseBody(SocketEffect.CloseSocket())
+                    .build(),
+            )
+            assertFailsWith<RommException.Unreachable> { client.heartbeat() }
+            Unit
+        }
+
+    @Test
+    fun deviceSignInSendsScopes() =
+        runBlocking {
+            answer(
+                201,
+                """{"device_code":"dc","user_code":"ABCD-EFGH","verification_path":"/pair",""" +
+                    """"verification_path_complete":"/pair?code=ABCD-EFGH","expires_in":600,"interval":5}""",
+            )
+            val code = client.startDeviceSignIn("id-1", "Thor", "0.1.0", RommClient.SCOPES)
+            assertEquals(DeviceCode("dc", "ABCD-EFGH", "/pair", "/pair?code=ABCD-EFGH", 600, 5), code)
+            val request = server.takeRequest()
+            assertEquals("/api/auth/device/init", request.url.encodedPath)
+            val body = Json.parseToJsonElement(requireNotNull(request.body).utf8()).jsonObject
+            assertEquals(
+                listOf(
+                    "me.read",
+                    "roms.read",
+                    "platforms.read",
+                    "assets.read",
+                    "assets.write",
+                    "devices.read",
+                    "devices.write",
+                ),
+                body.getValue("requested_scopes").jsonArray.map { it.jsonPrimitive.content },
+            )
+            assertEquals("id-1", body.getValue("client_device_identifier").jsonPrimitive.content)
+            assertEquals("Thor", body.getValue("name").jsonPrimitive.content)
+            assertEquals("SaveHalla", body.getValue("client").jsonPrimitive.content)
+            assertEquals("0.1.0", body.getValue("client_version").jsonPrimitive.content)
+        }
+
+    @Test
+    fun pollMapsEveryOutcome() =
+        runBlocking {
+            answer(400, """{"detail":"authorization_pending"}""")
+            answer(400, """{"detail":"slow_down"}""")
+            answer(400, """{"detail":"access_denied"}""")
+            answer(400, """{"detail":"expired_token"}""")
+            answer(200, """{"id":3,"access_token":"tok","device_id":"dev-9","scopes":[],"expires_at":null}""")
+            val results = List(5) { client.pollDeviceToken("dc") }
+            assertEquals(
+                listOf(
+                    TokenPoll.Pending,
+                    TokenPoll.SlowDown,
+                    TokenPoll.Denied,
+                    TokenPoll.Expired,
+                    TokenPoll.Granted("tok", "dev-9", null),
+                ),
+                results,
+            )
+            assertEquals("""{"device_code":"dc"}""", requireNotNull(server.takeRequest().body).utf8())
+        }
+
+    @Test
+    fun pollWithUnknownDetailIsAnError() =
+        runBlocking {
+            answer(400, """{"detail":"something_else"}""")
+            assertFailsWith<RommException.Http> { client.pollDeviceToken("dc") }
+            Unit
+        }
+
+    @Test
+    fun platformsAreListed() =
+        runBlocking {
+            answer(200, """[{"id":4,"slug":"ngc","name":"GameCube","fs_slug":"ngc","rom_count":1}]""")
+            assertEquals(listOf(RommPlatform(4, "ngc", "GameCube")), client.platforms())
+        }
+
+    @Test
+    fun romsCollectsAllHashesLowerCase() =
+        runBlocking {
+            answer(
+                200,
+                """{"items":[{"id":12,"name":"Luigi's Mansion","fs_name":"Luigi (USA).iso","platform_slug":"ngc",""" +
+                    """"title_id":"475A4C45","regions":["USA"],"revision":null,"crc_hash":"ABCD1234",""" +
+                    """"md5_hash":"AA","sha1_hash":null,"files":[{"crc_hash":"FFEE0011","md5_hash":"BB",""" +
+                    """"sha1_hash":"CC"}]}],"total":31,"limit":1,"offset":0,"char_index":{},"rom_id_index":[]}""",
+            )
+            val page = client.roms(platformId = 4, offset = 0, limit = 1)
+            assertEquals(31, page.total)
+            val rom = page.items.single()
+            assertEquals(
+                CatalogRom(
+                    12,
+                    "Luigi's Mansion",
+                    "Luigi (USA).iso",
+                    "ngc",
+                    "475A4C45",
+                    listOf("USA"),
+                    null,
+                    setOf("abcd1234", "aa", "ffee0011", "bb", "cc"),
+                ),
+                rom,
+            )
+            val url = server.takeRequest().url
+            assertEquals("/api/roms", url.encodedPath)
+            assertEquals("4", url.queryParameter("platform_ids"))
+            assertEquals("true", url.queryParameter("with_files"))
+            assertEquals("0", url.queryParameter("offset"))
+            assertEquals("1", url.queryParameter("limit"))
+        }
+
+    @Test
+    fun romPageWithoutTotalSaysSo() =
+        runBlocking {
+            answer(200, """{"items":[],"total":null,"limit":50,"offset":0,"char_index":{},"rom_id_index":[]}""")
+            assertEquals(RomPage(emptyList(), null), client.roms(4, 0, 50))
+        }
+
+    @Test
+    fun uploadSaveSendsQueryAndMultipart() =
+        runBlocking {
+            answer(200, SAVE)
+            val body = file("unit.zip", "zipped save")
+            val saved =
+                client.uploadSave(
+                    SaveUpload(12, "dolphin_standalone", "2512", "Thor", "dev-9", "c0ffee", 10, "Luigi.zip", body),
+                )
+            assertEquals(RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee"), saved)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            val url = request.url
+            assertEquals("/api/saves", url.encodedPath)
+            mapOf(
+                "rom_id" to "12",
+                "emulator" to "dolphin_standalone",
+                "emulator_version" to "2512",
+                "slot" to "Thor",
+                "device_id" to "dev-9",
+                "content_hash" to "c0ffee",
+                "autocleanup" to "true",
+                "autocleanup_limit" to "10",
+            ).forEach { (name, value) -> assertEquals(value, url.queryParameter(name), name) }
+            val multipart = requireNotNull(request.body).utf8()
+            assertTrue("name=\"saveFile\"; filename=\"Luigi.zip\"" in multipart, multipart)
+            assertTrue("zipped save" in multipart)
+        }
+
+    @Test
+    fun uploadSaveWithoutKeepTurnsCleanupOff() =
+        runBlocking {
+            answer(200, SAVE)
+            val body = file("unit.zip", "x")
+            client.uploadSave(SaveUpload(12, "eden", "0.1", "Thor", "dev-9", "c0ffee", null, "x.zip", body))
+            val url = server.takeRequest().url
+            assertEquals("false", url.queryParameter("autocleanup"))
+            assertNull(url.queryParameter("autocleanup_limit"))
+        }
+
+    @Test
+    fun uploadStateSendsMultipart() =
+        runBlocking {
+            answer(200, """{"id":5,"file_name":"GZLE01.s03","updated_at":"2026-12-22T10:00:00","rom_id":12}""")
+            val body = file("GZLE01.s03", "state bytes")
+            val state = client.uploadState(StateUpload(12, "dolphin_standalone", "2512", "dev-9", "GZLE01.s03", body))
+            assertEquals(RommState(5, "GZLE01.s03", "2026-12-22T10:00:00"), state)
+            val request = server.takeRequest()
+            assertEquals("/api/states", request.url.encodedPath)
+            assertEquals("12", request.url.queryParameter("rom_id"))
+            assertEquals("dolphin_standalone", request.url.queryParameter("emulator"))
+            assertEquals("2512", request.url.queryParameter("emulator_version"))
+            assertEquals("dev-9", request.url.queryParameter("device_id"))
+            assertTrue("name=\"stateFile\"; filename=\"GZLE01.s03\"" in requireNotNull(request.body).utf8())
+        }
+
+    @Test
+    fun savesOfASlot() =
+        runBlocking {
+            answer(200, "[$SAVE]")
+            assertEquals(
+                listOf(RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee")),
+                client.saves(12, "Thor"),
+            )
+            val url = server.takeRequest().url
+            assertEquals("12", url.queryParameter("rom_id"))
+            assertEquals("Thor", url.queryParameter("slot"))
+        }
+
+    @Test
+    fun bearerTokenSent() =
+        runBlocking {
+            answer(200, "[]")
+            answer(200, "[]")
+            client.platforms()
+            assertEquals("Bearer $TOKEN", server.takeRequest().headers["Authorization"])
+            token = null
+            client.platforms()
+            assertNull(server.takeRequest().headers["Authorization"])
+        }
+
+    @Test
+    fun unauthorizedOn401() =
+        runBlocking {
+            answer(401, """{"detail":"Invalid token"}""")
+            answer(403, """{"detail":"Forbidden"}""")
+            assertFailsWith<RommException.Unauthorized> { client.platforms() }
+            assertFailsWith<RommException.Unauthorized> { client.platforms() }
+            Unit
+        }
+
+    @Test
+    fun conflictOn409() =
+        runBlocking {
+            answer(409, """{"detail":"Slot changed since your last sync"}""")
+            val body = file("unit.zip", "x")
+            val e =
+                assertFailsWith<RommException.Conflict> {
+                    client.uploadSave(SaveUpload(12, "eden", "0.1", "Thor", "dev-9", "h", 2, "x.zip", body))
+                }
+            assertEquals("Slot changed since your last sync", e.detail)
+        }
+
+    @Test
+    fun httpOnOtherErrors() =
+        runBlocking {
+            answer(500, "Internal Server Error")
+            answer(422, """{"detail":[{"loc":["query","rom_id"],"msg":"field required"}]}""")
+            val plain = assertFailsWith<RommException.Http> { client.platforms() }
+            assertEquals(500, plain.code)
+            assertNull(plain.detail)
+            val validation = assertFailsWith<RommException.Http> { client.platforms() }
+            assertEquals(422, validation.code)
+            assertTrue(validation.detail.orEmpty().contains("field required"))
+        }
+
+    @Test
+    fun unreachableWhenServerDown() =
+        runBlocking {
+            val url = server.url("/")
+            server.close()
+            assertFailsWith<RommException.Unreachable> { RommClient(url, { TOKEN }, http).platforms() }
+            Unit
+        }
+
+    @Test
+    fun badJsonIsAnError() =
+        runBlocking {
+            answer(200, "not json")
+            assertFailsWith<RommException.Http> { client.platforms() }
+            Unit
+        }
+
+    @Test
+    fun exceptionTextHasNoTokenOrUrl() =
+        runBlocking {
+            val url = server.url("/")
+            answer(401, """{"detail":"Invalid token"}""")
+            answer(409, """{"detail":"conflict"}""")
+            answer(500, "")
+            val body = file("unit.zip", "x")
+            val errors =
+                listOf(
+                    runCatching { client.platforms() },
+                    runCatching { client.uploadSave(SaveUpload(1, "eden", "0", "s", "d", "h", 1, "x.zip", body)) },
+                    runCatching { client.platforms() },
+                    runCatching {
+                        server.close()
+                        RommClient(url, { TOKEN }, http).platforms()
+                    },
+                ).map { requireNotNull(it.exceptionOrNull()) }
+            errors.forEach { error ->
+                val text = "${error.message} $error"
+                assertFalse(TOKEN in text, text)
+                assertFalse(url.host in text && url.port.toString() in text, text)
+                assertFalse(url.toString().trimEnd('/') in text, text)
+            }
+        }
+
+    private companion object {
+        const val TOKEN = "rmm_secret_token_value"
+        const val SAVE =
+            """{"id":70,"rom_id":12,"file_name":"Luigi.zip","slot":"Thor","updated_at":"2026-12-22T10:00:00",""" +
+                """"content_hash":"c0ffee","emulator":"dolphin_standalone"}"""
+    }
+}

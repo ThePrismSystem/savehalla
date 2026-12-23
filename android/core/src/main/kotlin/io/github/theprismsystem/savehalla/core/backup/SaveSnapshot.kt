@@ -1,0 +1,21 @@
+package io.github.theprismsystem.savehalla.core.backup
+
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+
+/** An emulator's save root at one moment, keyed by path relative to the root. */
+data class SaveSnapshot(
+    val entries: Map<String, FileEntry>,
+) {
+    /** Paths added, removed, or with another size, time or kind since [other]. */
+    fun changedSince(other: SaveSnapshot): Set<String> =
+        (entries.keys + other.entries.keys).filterTo(LinkedHashSet()) { differs(entries[it], other.entries[it]) }
+
+    companion object {
+        fun differs(
+            a: FileEntry?,
+            b: FileEntry?,
+        ): Boolean =
+            a?.let { Triple(it.isDirectory, it.size, it.mtimeMs) } !=
+                b?.let { Triple(it.isDirectory, it.size, it.mtimeMs) }
+    }
+}

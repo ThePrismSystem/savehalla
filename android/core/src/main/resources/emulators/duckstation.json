@@ -1,0 +1,52 @@
+{
+  "id": "duckstation",
+  "name": "DuckStation",
+  "packages": [
+    "com.github.stenzek.duckstation"
+  ],
+  "layout": "duckstation",
+  "platforms": [
+    "psx"
+  ],
+  "extensions": {
+    "psx": [
+      "cue",
+      "chd",
+      "m3u",
+      "iso",
+      "pbp",
+      "ecm"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "options": [
+    {
+      "file": "settings.ini",
+      "section": "MemoryCards",
+      "key": "Card1Type",
+      "option": "Card1Type",
+      "default": "PerGameTitle"
+    },
+    {
+      "file": "settings.ini",
+      "section": "MemoryCards",
+      "key": "Card2Type",
+      "option": "Card2Type"
+    }
+  ],
+  "states": [
+    {
+      "folder": "savestates",
+      "pattern": "^(?<id>[A-Z]{4}-\\d{5})_(?<slot>\\d+)\\.sav$",
+      "id": "TITLE_ID"
+    }
+  ],
+  "cardsNamedByTitle": true,
+  "sources": [
+    "src/core/system.cpp: states are <serial>_<slot>.sav, and <serial>_resume.sav for the resume state",
+    "src/core/settings.cpp: the [MemoryCards] section and its card types",
+    "argosy-sigil docs/platforms/psx.md: duckstation cards memcards/<title>_1.mcd by default"
+  ]
+}

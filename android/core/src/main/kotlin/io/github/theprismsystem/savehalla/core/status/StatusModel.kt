@@ -1,0 +1,67 @@
+package io.github.theprismsystem.savehalla.core.status
+
+import kotlinx.serialization.Serializable
+
+/** What the status line and the ongoing notification are built from. */
+data class StatusInput(
+    val helperRunning: Boolean,
+    val signedOut: Boolean,
+    /** Names of what is uploading now. */
+    val uploading: List<String>,
+    /** Uploads waiting for RomM to be reachable again. */
+    val waiting: Int,
+    val needsAnswer: Int,
+    val anythingUploaded: Boolean,
+)
+
+/** Games that match several RomM games, by the emulator whose last run found them. */
+@Serializable
+data class PendingAnswers(
+    val byEmulator: Map<String, List<String>> = emptyMap(),
+) {
+    val count: Int get() =
+        byEmulator.values
+            .flatten()
+            .toSet()
+            .size
+
+    fun without(path: String) = copy(byEmulator = byEmulator.mapValues { (_, paths) -> paths - path })
+
+    fun emulatorOf(path: String): String? = byEmulator.entries.firstOrNull { path in it.value }?.key
+}
+
+sealed interface Summary {
+    data object AllInRomm : Summary
+
+    data class Uploading(
+        val games: List<String>,
+    ) : Summary
+
+    data class NeedsAnswer(
+        val count: Int,
+    ) : Summary
+
+    data class Waiting(
+        val count: Int,
+    ) : Summary
+
+    data object HelperStopped : Summary
+
+    data object SignedOut : Summary
+
+    data object Empty : Summary
+}
+
+/** The one sentence that sums up the sync state; what stops uploads comes first. */
+object StatusModel {
+    fun summary(input: StatusInput): Summary =
+        when {
+            input.signedOut -> Summary.SignedOut
+            !input.helperRunning -> Summary.HelperStopped
+            input.needsAnswer > 0 -> Summary.NeedsAnswer(input.needsAnswer)
+            input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
+            input.waiting > 0 -> Summary.Waiting(input.waiting)
+            !input.anythingUploaded -> Summary.Empty
+            else -> Summary.AllInRomm
+        }
+}

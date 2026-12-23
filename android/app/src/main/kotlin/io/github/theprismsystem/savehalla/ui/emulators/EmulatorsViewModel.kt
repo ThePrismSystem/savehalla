@@ -1,0 +1,85 @@
+package io.github.theprismsystem.savehalla.ui.emulators
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.core.emulators.EmulatorCatalog
+import io.github.theprismsystem.savehalla.core.emulators.EmulatorFacts
+import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
+import io.github.theprismsystem.savehalla.work.PackageVersions
+import io.github.theprismsystem.savehalla.work.StartHelperWorker
+import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+
+/** Installed emulators, which ones are watched, and their profiles. */
+class EmulatorsViewModel(
+    app: Application,
+) : AndroidViewModel(app) {
+    private val graph = SyncGraph.get(app)
+    private val catalogNames by lazy { EmulatorCatalog.names() }
+    private val changes = MutableStateFlow(0)
+    private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+
+    val state: StateFlow<EmulatorsUiState?> =
+        combine(ticks, changes) { _, _ -> build() }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+
+    private fun build(): EmulatorsUiState {
+        val settings = graph.settings.read()
+        val records = graph.records.read()
+        val packages = catalogNames.keys + graph.definitions.flatMap { it.packages }
+        val installed =
+            packages
+                .mapNotNull { pkg ->
+                    PackageVersions.of(getApplication(), pkg)?.let { pkg to it }
+                }.toMap()
+        val facts =
+            EmulatorFacts(
+                InstalledEmulators.gameCounts(graph.library.read(), graph.definitions),
+                records.saveRoots,
+                records.profileChoices,
+            )
+        val (supported, unsupported) =
+            InstalledEmulators.rows(
+                installed,
+                catalogNames,
+                graph.definitions,
+                settings,
+                facts,
+            )
+        return EmulatorsUiState(supported, unsupported, settings.profiles)
+    }
+
+    /** Watches or stops watching [pkg]; once backups have started the helper learns of it straight away. */
+    fun watch(
+        pkg: String,
+        on: Boolean,
+    ) {
+        val settings = graph.settings.update { it.copy(watched = if (on) it.watched + pkg else it.watched - pkg) }
+        if (settings.backupStarted) StartHelperWorker.enqueue(getApplication())
+        changes.update { it + 1 }
+    }
+
+    fun profile(
+        pkg: String,
+        profile: String,
+    ) {
+        graph.settings.update { it.copy(profiles = it.profiles + (pkg to profile)) }
+        changes.update { it + 1 }
+    }
+
+    private companion object {
+        const val TICK_MS = 10_000L
+        const val STOP_MS = 5_000L
+    }
+}

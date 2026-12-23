@@ -1,0 +1,403 @@
+package io.github.theprismsystem.savehalla.core.backup
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveUpload
+import io.github.theprismsystem.savehalla.core.romm.StateUpload
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.Base64
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class BackupRunnerTest {
+    private val dir: File = Files.createTempDirectory("runner").toFile()
+    private val tempDir = File(dir, "tmp")
+    private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
+    private var settings =
+        Settings(
+            deviceName = "Thor",
+            deviceId = "dev-1",
+            backupStarted = true,
+            keepVersions = 5,
+            profiles = mapOf("org.dolphinemu.dolphinemu" to "profile-1"),
+        )
+    private val events = mutableListOf<String>()
+
+    private inner class FakeCollector : SaveCollector {
+        val results = mutableMapOf<String, ArrayDeque<CollectResult>>()
+        val requests = mutableListOf<CollectRequest>()
+
+        fun answer(
+            target: GameTarget,
+            vararg answers: CollectResult,
+        ) {
+            results[target.contentPath] = ArrayDeque(answers.toList())
+        }
+
+        override fun collect(
+            request: CollectRequest,
+            into: File,
+        ): CollectResult {
+            requests += request
+            events += "collect ${request.contentPath}"
+            val result = results.getValue(request.contentPath).removeFirst()
+            if (result is CollectResult.Collected) into.writeText("unit of ${request.contentPath}")
+            return result
+        }
+
+        override fun cardIds(
+            layout: String,
+            saveRoot: String,
+            cardPath: String,
+        ) = emptyList<String>()
+
+        override fun profiles(
+            layout: String,
+            saveRoot: String,
+        ) = emptyList<String>()
+
+        override fun subdirs(layout: String) = listOf("GC")
+    }
+
+    private inner class FakeRomm : SaveUploader {
+        val saves = mutableListOf<SaveUpload>()
+        val bodies = mutableListOf<String>()
+        val states = mutableListOf<StateUpload>()
+        var failSave: (SaveUpload) -> RommException? = { null }
+        var failState: (StateUpload) -> RommException? = { null }
+
+        override suspend fun uploadSave(upload: SaveUpload): RommSave {
+            failSave(upload)?.let { throw it }
+            saves += upload
+            bodies += upload.body.readText()
+            events += "save ${upload.romId}"
+            return RommSave(saves.size, upload.fileName, upload.slot, "2026-12-22T00:00:00Z", upload.contentHash)
+        }
+
+        override suspend fun uploadState(upload: StateUpload): RommState {
+            failState(upload)?.let { throw it }
+            states += upload
+            bodies += upload.body.readText()
+            events += "state ${upload.fileName}"
+            return RommState(states.size, upload.fileName, "2026-12-22T00:00:00Z")
+        }
+    }
+
+    private val collector = FakeCollector()
+    private val romm = FakeRomm()
+    private var copyFails = false
+    private val runner =
+        BackupRunner(
+            collector,
+            romm,
+            records,
+            { settings },
+            BackupEnvironment(
+                tempDir,
+                { pkg -> "2512 of $pkg" },
+                { NOW },
+                { events += "uploading $it" },
+            ) { path, into ->
+                if (copyFails) throw IOException("gone")
+                into.writeText("state at $path")
+            },
+        )
+
+    @AfterTest
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    private fun collected(
+        n: Int,
+        changed: Boolean = true,
+    ) = CollectResult.Collected("unit$n.gci", "content$n", "identity$n", changed, byteArrayOf(n.toByte()), 10)
+
+    private fun plan(
+        vararg targets: GameTarget,
+        states: List<StateTarget> = emptyList(),
+    ) = BackupPlan(targets.toList(), states, targets.associate { it.game.path to mapOf(gci(it) to entry(gci(it))) })
+
+    private fun run(plan: BackupPlan) =
+        runBlocking {
+            runner.run(
+                EmulatorRun(
+                    "org.dolphinemu.dolphinemu",
+                    dolphin,
+                    "/root",
+                    listOf("GC/x"),
+                    mapOf(
+                        "SlotA" to "8",
+                    ),
+                ),
+                plan,
+            )
+        }
+
+    private fun record(target: GameTarget) = records.read().games[target.game.path]
+
+    @Test
+    fun uploadsChangedUnitWithDeviceSlotAndKeep() {
+        collector.answer(gshe, collected(1))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe)))
+        val upload = romm.saves.single()
+        assertEquals(1, upload.romId)
+        assertEquals("dolphin_standalone", upload.emulator)
+        assertEquals("2512 of org.dolphinemu.dolphinemu", upload.emulatorVersion)
+        assertEquals("Thor", upload.slot)
+        assertEquals("dev-1", upload.deviceId)
+        assertEquals("content1", upload.contentHash)
+        assertEquals(5, upload.keep)
+        assertEquals("unit1.gci", upload.fileName)
+        assertEquals(listOf("unit of /g/gshe.iso"), romm.bodies)
+        val request = collector.requests.single()
+        assertEquals(gshe.game.identity, request.game)
+        assertEquals("dolphin_standalone", request.layout)
+        assertEquals("/root", request.saveRoot)
+        assertEquals(listOf("GC/x"), request.listing)
+        assertEquals(mapOf("SlotA" to "8"), request.options)
+        assertEquals("profile-1", request.profile)
+        assertNull(request.state)
+        val saved = assertNotNull(record(gshe))
+        assertEquals(1, saved.romId)
+        assertEquals("org.dolphinemu.dolphinemu", saved.pkg)
+        assertEquals("2512 of org.dolphinemu.dolphinemu", saved.emulatorVersion)
+        assertEquals("content1", saved.contentHash)
+        assertEquals(NOW, saved.uploadedAtMs)
+        assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), saved.snapshot)
+        assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun slotFallsBackToTheDeviceId() {
+        settings = settings.copy(deviceName = null, keepVersions = null)
+        collector.answer(gshe, collected(1))
+        run(plan(gshe))
+        assertEquals("dev-1", romm.saves.single().slot)
+        assertNull(romm.saves.single().keep)
+    }
+
+    @Test
+    fun unchangedUnitIsNotUploaded() {
+        collector.answer(gshe, collected(1, changed = false))
+        assertEquals(BackupOutcome.Done(0, 1), run(plan(gshe)))
+        assertEquals(emptyList(), romm.saves)
+        val kept = assertNotNull(record(gshe))
+        assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), kept.snapshot)
+        assertNull(kept.uploadedAtMs)
+        assertEquals(emptyMap(), records.read().sigilState)
+    }
+
+    @Test
+    fun noSavesSkipsTheGame() {
+        collector.answer(gshe, CollectResult.NoSaves)
+        assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        assertNull(record(gshe))
+    }
+
+    @Test
+    fun sigilStateStoredOnlyAfterUpload() {
+        collector.answer(gshe, collected(1), collected(2))
+        romm.failSave = { RommException.Unreachable(IOException("down")) }
+        run(plan(gshe))
+        assertEquals(emptyMap(), records.read().sigilState)
+        romm.failSave = { null }
+        run(plan(gshe))
+        assertEquals(
+            mapOf("gamecube/dolphin_standalone" to Base64.getEncoder().encodeToString(byteArrayOf(2))),
+            records.read().sigilState,
+        )
+        collector.answer(gshe, collected(3))
+        run(plan(gshe))
+        assertContentEquals(byteArrayOf(2), collector.requests.last().state)
+    }
+
+    @Test
+    fun failedUploadKeepsTheRecordAndAsksForRetry() {
+        val before = GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe), mtime = 0)), "old", 7, emptyMap(), null)
+        records.write(SyncRecords(mapOf(gshe.game.path to before)))
+        collector.answer(gshe, collected(1))
+        collector.answer(gale, collected(2))
+        romm.failSave = { RommException.Unreachable(IOException("down")) }
+        val outcome = run(plan(gshe, gale))
+        assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(outcome).game)
+        assertEquals(before, record(gshe))
+        assertEquals(listOf("collect /g/gshe.iso", "uploading /g/gshe.iso", "uploading null"), events)
+        assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun serverErrorAsksForRetry() {
+        collector.answer(gshe, collected(1))
+        romm.failSave = { RommException.Http(503, null) }
+        assertTrue(run(plan(gshe)) is BackupOutcome.Retry)
+        assertNull(record(gshe))
+    }
+
+    @Test
+    fun unauthorizedStopsTheRunAndMarksSignedOut() {
+        collector.answer(gshe, collected(1))
+        collector.answer(gale, collected(2))
+        romm.failSave = { RommException.Unauthorized() }
+        assertEquals(BackupOutcome.SignedOut, run(plan(gshe, gale)))
+        assertEquals(listOf("collect /g/gshe.iso"), events.filterNot { it.startsWith("uploading") })
+    }
+
+    @Test
+    fun signedOutAccountUploadsNothing() {
+        settings = settings.copy(signedOut = true)
+        assertEquals(BackupOutcome.SignedOut, run(plan(gshe)))
+        assertEquals(emptyList(), collector.requests)
+    }
+
+    @Test
+    fun uncollectedRetriesAfterOthers() {
+        collector.answer(gshe, CollectResult.Refused("UNCOLLECTED", "MemoryCardA.USA.raw", emptyList()), collected(1))
+        collector.answer(gale, collected(2))
+        assertEquals(BackupOutcome.Done(2, 0), run(plan(gshe, gale)))
+        assertEquals(
+            listOf("collect /g/gshe.iso", "collect /g/gale.iso", "save 2", "collect /g/gshe.iso", "save 1"),
+            events.filterNot { it.startsWith("uploading") },
+        )
+    }
+
+    @Test
+    fun stillUncollectedKeepsLastError() {
+        val refused = CollectResult.Refused("UNCOLLECTED", "MemoryCardA.USA.raw", emptyList())
+        collector.answer(gshe, refused, refused)
+        assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        assertEquals("UNCOLLECTED: MemoryCardA.USA.raw", record(gshe)?.lastError)
+        assertEquals(emptyMap(), record(gshe)?.snapshot)
+    }
+
+    @Test
+    fun ambiguousAsksForProfile() {
+        collector.answer(gshe, CollectResult.Refused("AMBIGUOUS", null, listOf("1", "2")))
+        assertEquals(BackupOutcome.NeedsProfile(listOf("1", "2")), run(plan(gshe)))
+    }
+
+    @Test
+    fun otherRefusalRecordsAndContinues() {
+        collector.answer(gshe, CollectResult.Refused("DAMAGED", null, emptyList()))
+        collector.answer(gale, collected(2))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
+        assertEquals("DAMAGED", record(gshe)?.lastError)
+        assertEquals("org.dolphinemu.dolphinemu", record(gshe)?.pkg)
+    }
+
+    @Test
+    fun clientErrorRecordsAndContinues() {
+        collector.answer(gshe, collected(1))
+        collector.answer(gale, collected(2))
+        romm.failSave = { if (it.romId == 1) RommException.Http(400, "bad file") else null }
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
+        assertEquals("RomM answered 400: bad file", record(gshe)?.lastError)
+        assertEquals("content2", record(gale)?.contentHash)
+        assertNull(record(gale)?.lastError)
+    }
+
+    @Test
+    fun conflictRecordsAndContinues() {
+        collector.answer(gshe, collected(1))
+        romm.failSave = { RommException.Conflict("newer") }
+        assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        assertEquals("RomM has a newer save in this slot", record(gshe)?.lastError)
+    }
+
+    @Test
+    fun successClearsAnEarlierError() {
+        records.write(
+            SyncRecords(mapOf(gshe.game.path to GameRecord(1, emptyMap(), null, null, emptyMap(), "DAMAGED"))),
+        )
+        collector.answer(gshe, collected(1))
+        run(plan(gshe))
+        assertNull(record(gshe)?.lastError)
+    }
+
+    @Test
+    fun notStartedWithoutBackupStarted() {
+        settings = settings.copy(backupStarted = false)
+        assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        settings = settings.copy(backupStarted = true, deviceId = null)
+        assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        assertEquals(emptyList(), collector.requests)
+    }
+
+    @Test
+    fun gameWithoutAnIdentityIsSkipped() {
+        val unknown = gshe.copy(game = gshe.game.copy(identity = null))
+        assertEquals(BackupOutcome.Done(0, 0), run(BackupPlan(listOf(unknown), emptyList())))
+        assertEquals(emptyList(), collector.requests)
+    }
+
+    @Test
+    fun statesUploadAfterSaves() {
+        val path = "StateSaves/GSHE01.s01"
+        collector.answer(gshe, collected(1))
+        val outcome = run(plan(gshe, states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
+        assertEquals(BackupOutcome.Done(2, 0), outcome)
+        assertEquals(
+            listOf(
+                "collect /g/gshe.iso",
+                "uploading /g/gshe.iso",
+                "save 1",
+                "uploading null",
+                "uploading /g/gshe.iso",
+                "state GSHE01.s01",
+                "uploading null",
+            ),
+            events,
+        )
+        val upload = romm.states.single()
+        assertEquals(1, upload.romId)
+        assertEquals("dolphin_standalone", upload.emulator)
+        assertEquals("2512 of org.dolphinemu.dolphinemu", upload.emulatorVersion)
+        assertEquals("dev-1", upload.deviceId)
+        assertEquals("state at /root/$path", romm.bodies.last())
+        val saved = assertNotNull(record(gshe))
+        assertEquals(mapOf(1 to "sha"), saved.stateHashes)
+        assertEquals(entry(path), saved.snapshot[path])
+        assertEquals(entry(gci(gshe)), saved.snapshot[gci(gshe)])
+        assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun stateFailureAsksForRetry() {
+        val path = "StateSaves/GSHE01.s01"
+        romm.failState = { RommException.Unreachable(IOException("down")) }
+        val outcome = run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
+        assertTrue(outcome is BackupOutcome.Retry)
+        assertNull(record(gshe))
+    }
+
+    @Test
+    fun unreadableStateIsRecordedAndSkipped() {
+        val path = "StateSaves/GSHE01.s01"
+        copyFails = true
+        val outcome = run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
+        assertEquals(BackupOutcome.Done(0, 0), outcome)
+        assertEquals("Couldn't read GSHE01.s01", record(gshe)?.lastError)
+        assertEquals(emptyList(), romm.states)
+    }
+
+    private companion object {
+        const val NOW = 1_000L
+    }
+}

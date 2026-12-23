@@ -1,0 +1,212 @@
+package io.github.theprismsystem.savehalla.core.helper
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class HelperRequestHandlerTest {
+    private val root: File = Files.createTempDirectory("handler").toFile().canonicalFile
+    private val files = File(root, "data/data/pkg/files")
+    private var watched: List<String> = emptyList()
+    private var stopped = false
+    private val handler =
+        HelperRequestHandler(
+            policy = { PathPolicy(setOf("pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
+            onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
+            onWatch = { watched = it },
+            onStop = { stopped = true },
+        )
+
+    init {
+        File(files, "GC/USA/Card A").mkdirs()
+        File(files, "GC/USA/Card A/01-GZLE-x.gci").writeText("gci")
+        File(files, "digits.txt").writeText("0123456789")
+        File(files, "a/b/c/d").mkdirs()
+        File(files, "a/b/c/d/deep.txt").writeText("deep")
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    private fun entries(request: HelperRequest): List<FileEntry> {
+        val (response, _) = handler.handle(request)
+        return assertIs<Entries>(response).entries
+    }
+
+    @Test
+    fun helloAnswers() {
+        val (response, _) = handler.handle(Hello(1, HelperProtocol.VERSION, 7, listOf("pkg")))
+        assertEquals(HelloOk(1, HelperProtocol.VERSION, 7, "external", 1_000), response)
+    }
+
+    @Test
+    fun helloWithOtherProtocolFails() {
+        val (response, _) = handler.handle(Hello(1, HelperProtocol.VERSION + 1, 7, listOf("pkg")))
+        assertEquals(FailureCode.WRONG_PROTOCOL, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun walkAtTheEntryCapFitsInAFrame() {
+        val saves = File(files, "PSP/SAVEDATA").also { it.mkdirs() }
+        repeat(
+            HelperRequestHandler.MAX_WALK_ENTRIES,
+        ) { File(saves, "ULUS%05d_GAME_DATA_SLOT.BIN".format(it)).createNewFile() }
+        val (response, _) = handler.handle(Walk(9, "/data/data/pkg/files/PSP", 12))
+        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, assertIs<Entries>(response).entries.size)
+        val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).encodeToByteArray()
+        FrameCodec.write(ByteArrayOutputStream(), header)
+    }
+
+    @Test
+    fun walkOfAMissingFolderIsNotFound() {
+        val (response, _) = handler.handle(Walk(10, "/data/data/pkg/files/none", 12))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun walkSkipsAFolderItCannotOpen() {
+        val shut = File(files, "shut").also { it.mkdirs() }
+        File(shut, "hidden.bin").writeText("x")
+        check(shut.setReadable(false) && shut.setExecutable(false)) { "These tests don't run as root" }
+        try {
+            val paths = entries(Walk(12, "/data/data/pkg/files", 12)).map { it.path }
+            assertTrue("digits.txt" in paths, paths.toString())
+            assertTrue("shut/hidden.bin" !in paths, paths.toString())
+        } finally {
+            shut.setReadable(true)
+            shut.setExecutable(true)
+        }
+    }
+
+    @Test
+    fun fileThatCannotBeReadIsAnIoFailure() {
+        val locked = File(files, "locked.bin").also { it.writeText("x") }
+        check(locked.setReadable(false) && !locked.canRead()) { "These tests don't run as root" }
+        val (response, _) = handler.handle(Read(11, "/data/data/pkg/files/locked.bin", 0, 10))
+        assertEquals(FailureCode.IO, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun walkListsRelativePaths() {
+        val paths = entries(Walk(2, "/data/data/pkg/files", 12)).map { it.path }.toSet()
+        assertTrue("GC/USA/Card A/01-GZLE-x.gci" in paths, paths.toString())
+        assertTrue("digits.txt" in paths)
+        assertTrue("GC" in paths)
+    }
+
+    @Test
+    fun walkGivesSizeAndTime() {
+        val digits = entries(Walk(2, "/data/data/pkg/files", 12)).single { it.path == "digits.txt" }
+        assertEquals(10, digits.size)
+        assertEquals(File(files, "digits.txt").lastModified(), digits.mtimeMs)
+        assertEquals(false, digits.isDirectory)
+    }
+
+    @Test
+    fun walkStopsAtDepth() {
+        val paths = entries(Walk(2, "/data/data/pkg/files", 2)).map { it.path }
+        assertTrue("a/b" in paths)
+        assertTrue(paths.none { it.startsWith("a/b/c") }, paths.toString())
+    }
+
+    @Test
+    fun walkOfMissingFolderIsNotFound() {
+        val (response, _) = handler.handle(Walk(2, "/data/data/pkg/nothing", 12))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun listDirGivesChildren() {
+        assertEquals(listOf("01-GZLE-x.gci"), entries(ListDir(3, "/data/data/pkg/files/GC/USA/Card A")).map { it.path })
+    }
+
+    @Test
+    fun statOfFile() {
+        val entry = assertIs<StatResult>(handler.handle(Stat(4, "/data/data/pkg/files/digits.txt")).first).entry
+        assertEquals(10, entry?.size)
+    }
+
+    @Test
+    fun statOfMissingIsNull() {
+        assertNull(assertIs<StatResult>(handler.handle(Stat(4, "/data/data/pkg/files/none")).first).entry)
+    }
+
+    @Test
+    fun readReturnsSlice() {
+        val (response, bytes) = handler.handle(Read(5, "/data/data/pkg/files/digits.txt", 3, 4))
+        assertEquals(false, assertIs<Data>(response).eof)
+        assertEquals("3456", bytes.decodeToString())
+    }
+
+    @Test
+    fun readAtEndIsEof() {
+        val (response, bytes) = handler.handle(Read(5, "/data/data/pkg/files/digits.txt", 6, 4))
+        assertEquals(true, assertIs<Data>(response).eof)
+        assertEquals("6789", bytes.decodeToString())
+    }
+
+    @Test
+    fun readClampsLength() {
+        File(files, "big.bin").writeBytes(ByteArray(FrameCodec.MAX_PAYLOAD + 10))
+        val (response, bytes) = handler.handle(Read(5, "/data/data/pkg/files/big.bin", 0, Int.MAX_VALUE))
+        assertEquals(FrameCodec.MAX_PAYLOAD, bytes.size)
+        assertEquals(false, assertIs<Data>(response).eof)
+    }
+
+    @Test
+    fun readOfFolderIsBadRequest() {
+        val (response, _) = handler.handle(Read(5, "/data/data/pkg/files/GC", 0, 4))
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun readTextGivesTheFile() {
+        val (response, _) = handler.handle(ReadText(6, "/data/data/pkg/files/digits.txt"))
+        assertEquals("0123456789", assertIs<Text>(response).text)
+    }
+
+    @Test
+    fun readTextOfMissingIsNull() {
+        assertNull(assertIs<Text>(handler.handle(ReadText(6, "/data/data/pkg/files/none.ini")).first).text)
+    }
+
+    @Test
+    fun readTextOfHugeFileIsBadRequest() {
+        File(files, "huge.ini").writeBytes(ByteArray(HelperRequestHandler.MAX_TEXT + 1))
+        val (response, _) = handler.handle(ReadText(6, "/data/data/pkg/files/huge.ini"))
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun rejectedPathIsFailure() {
+        val (response, _) = handler.handle(Read(7, "/data/data/other/x", 0, 1))
+        val expected = Failure(7, FailureCode.REJECTED_PATH, "/data/data/other/x is outside the allowed folders")
+        assertEquals(expected, response)
+    }
+
+    @Test
+    fun missingFileIsNotFound() {
+        val (response, _) = handler.handle(Read(8, "/data/data/pkg/files/none", 0, 1))
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun watchPassesPackages() {
+        assertEquals(Ok(9), handler.handle(Watch(9, listOf("org.dolphinemu.dolphinemu"))).first)
+        assertEquals(listOf("org.dolphinemu.dolphinemu"), watched)
+    }
+
+    @Test
+    fun stopCallsOnStop() {
+        assertEquals(Ok(10), handler.handle(Stop(10)).first)
+        assertTrue(stopped)
+    }
+}

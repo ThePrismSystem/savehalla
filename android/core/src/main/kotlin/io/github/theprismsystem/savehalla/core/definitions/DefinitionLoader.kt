@@ -1,0 +1,27 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import kotlinx.serialization.json.Json
+
+/** The emulator definitions that ship in the app, plus any [extra] definition JSON texts. */
+object DefinitionLoader {
+    private val BUILT_IN = listOf("armsx1", "azahar", "dolphin", "duckstation", "eden", "pcsx2", "ppsspp")
+    private val json = Json { ignoreUnknownKeys = false }
+
+    private val builtIn: List<EmulatorDefinition> by lazy {
+        BUILT_IN.map { id ->
+            val text =
+                requireNotNull(DefinitionLoader::class.java.getResource("/emulators/$id.json")) {
+                    "emulators/$id.json is missing"
+                }.readText()
+            json.decodeFromString<EmulatorDefinition>(text)
+        }
+    }
+
+    fun loadAll(extra: List<String> = emptyList()): List<EmulatorDefinition> =
+        builtIn + extra.map { json.decodeFromString<EmulatorDefinition>(it) }
+
+    fun forPackage(
+        pkg: String,
+        extra: List<String> = emptyList(),
+    ): EmulatorDefinition? = loadAll(extra).firstOrNull { pkg in it.packages }
+}

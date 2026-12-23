@@ -1,0 +1,103 @@
+package io.github.theprismsystem.savehalla.core.backup
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.snapshot
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.target
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SaveLocatorTest {
+    private val probed = mutableListOf<String>()
+
+    private fun noCards(path: String): List<String> {
+        probed += path
+        return emptyList()
+    }
+
+    @Test
+    fun gciNamedByTheGameIsItsOwn() {
+        val located =
+            SaveLocator.locate(
+                listOf(gshe, gale),
+                snapshot(
+                    entry("GC/USA/Card A/01-GSHE-SaveHalla.gci"),
+                    entry("GC/USA/Card A/8P-GALE-Melee.gci"),
+                    entry("Config/Dolphin.ini"),
+                ),
+                ::noCards,
+            )
+        assertEquals(listOf("GC/USA/Card A/01-GSHE-SaveHalla.gci"), located[gshe.game.path])
+        assertEquals(listOf("GC/USA/Card A/8P-GALE-Melee.gci"), located[gale.game.path])
+        assertEquals(emptyList(), probed)
+    }
+
+    @Test
+    fun folderSavesMatchTheirSaveId() {
+        val switch = target("/g/totk.nsp", 3, "0100F2C0115B6000", "0100F2C0115B6000", "switch")
+        val n3ds = target("/g/zelda.3ds", 4, "0004000000033500", "00040000/00033500", "3ds")
+        val psp = target("/g/mgs.iso", 5, "ULUS10064", "ULUS10064", "psp")
+        val switchSave = "nand/user/save/0000000000000000/A1B2/0100F2C0115B6000/progress.sav"
+        val n3dsSave = "sdmc/Nintendo 3DS/${"0".repeat(
+            32,
+        )}/${"0".repeat(32)}/title/00040000/00033500/data/00000001/save.bin"
+        val pspSave = "PSP/SAVEDATA/ULUS10064DATA00/DATA.BIN"
+        val located =
+            SaveLocator.locate(
+                listOf(switch, n3ds, psp),
+                snapshot(entry(switchSave), entry(n3dsSave), entry(pspSave)),
+                ::noCards,
+            )
+        assertEquals(listOf(switchSave), located[switch.game.path])
+        assertEquals(listOf(n3dsSave), located[n3ds.game.path])
+        assertEquals(listOf(pspSave), located[psp.game.path])
+    }
+
+    @Test
+    fun cardsBelongToTheGamesOnThem() {
+        val ico = target("/g/ico.iso", 6, "SCUS-97113", "BASCUS-97113", "ps2")
+        val other = target("/g/other.iso", 7, "SLUS-20001", "BASLUS-20001", "ps2")
+        val cards =
+            mapOf(
+                "memcards/Mcd001.ps2" to listOf("SCUS-97113"),
+                "memcards/Mcd002.ps2" to listOf("SCUS-97113", "SLUS-99999"),
+            )
+        val located =
+            SaveLocator.locate(
+                listOf(ico, other),
+                snapshot(entry("memcards/Mcd001.ps2"), entry("memcards/Mcd002.ps2")),
+            ) {
+                cards.getValue(it)
+            }
+        assertEquals(listOf("memcards/Mcd001.ps2", "memcards/Mcd002.ps2"), located[ico.game.path])
+        assertEquals(emptyList(), located[other.game.path])
+    }
+
+    @Test
+    fun rawGameCubeCardIsReadForIds() {
+        val located = SaveLocator.locate(listOf(gshe), snapshot(entry("GC/MemoryCardA.USA.raw"))) { listOf("47534845") }
+        assertEquals(listOf("GC/MemoryCardA.USA.raw"), located[gshe.game.path])
+    }
+
+    @Test
+    fun cardThatCannotBeReadHoldsNoGame() {
+        val located = SaveLocator.locate(listOf(gshe), snapshot(entry("GC/MemoryCardA.USA.raw")), ::noCards)
+        assertEquals(emptyList(), located[gshe.game.path])
+        assertEquals(listOf("GC/MemoryCardA.USA.raw"), probed)
+    }
+
+    @Test
+    fun shortOrMissingIdsMatchNothing() {
+        val gba = target("/g/a.gba", 8, "", "", "gba")
+        val located = SaveLocator.locate(listOf(gba), snapshot(entry("saves/a.sav")), ::noCards)
+        assertEquals(emptyList(), located[gba.game.path])
+    }
+
+    @Test
+    fun directoriesAreNotSaves() {
+        val folder = SaveSnapshot(mapOf("GC/GSHE" to FileEntry("GC/GSHE", true, 0, 1)))
+        assertEquals(emptyList(), SaveLocator.locate(listOf(gshe), folder, ::noCards)[gshe.game.path])
+    }
+}

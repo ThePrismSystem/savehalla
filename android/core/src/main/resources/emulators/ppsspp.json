@@ -1,0 +1,40 @@
+{
+  "id": "ppsspp",
+  "name": "PPSSPP",
+  "packages": [
+    "org.ppsspp.ppsspp",
+    "org.ppsspp.ppssppgold"
+  ],
+  "layout": "ppsspp_standalone",
+  "platforms": [
+    "psp"
+  ],
+  "extensions": {
+    "psp": [
+      "iso",
+      "cso",
+      "chd",
+      "pbp"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files",
+    "{shared}"
+  ],
+  "saveRootFrom": {
+    "file": "{app_data}/files/memstick_dir.txt",
+    "format": "text"
+  },
+  "states": [
+    {
+      "folder": "PSP/PPSSPP_STATE",
+      "pattern": "^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$",
+      "id": "TITLE_ID"
+    }
+  ],
+  "sources": [
+    "UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder",
+    "Core/SaveState.cpp: states are <game ID>_<version>_<slot>.ppst in PSP/PPSSPP_STATE",
+    "argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA"
+  ]
+}

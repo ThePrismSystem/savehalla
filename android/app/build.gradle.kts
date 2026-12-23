@@ -23,6 +23,14 @@ android {
         // The release workflow passes the version its tag names (scripts/release-version.sh).
         versionCode = providers.gradleProperty("savehalla.versionCode").map(String::toInt).getOrElse(1)
         versionName = providers.gradleProperty("savehalla.versionName").getOrElse("0.0.0")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Native libraries stay extracted on the device, where sigil loads them.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {
@@ -39,6 +47,13 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // The end-to-end device test copies RomM's test disc to the device.
+    sourceSets {
+        getByName("androidTest") {
+            assets.directories.add("../../test/romm/library/roms/ngc")
+        }
     }
 
     lint {
@@ -60,6 +75,11 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // argosy-sigil, unmodified (MPL-2.0); scripts/verify-sigil.sh checks its SHA-256.
+    implementation(files("libs/sigil-v2.0.0-android.aar"))
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.libsu.core)
+    implementation(libs.zxing.core)
 
     // The core module's coverage counts in this report.
     kover(project(":core"))
@@ -67,6 +87,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.espresso.intents)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlin.test.junit)
 }
 
 detekt {
@@ -94,4 +122,10 @@ kover {
             }
         }
     }
+}
+
+// Some unit tests read the manifest and network rules from disk; rerun them when those change.
+tasks.withType<Test>().configureEach {
+    inputs.file("src/main/AndroidManifest.xml")
+    inputs.dir("src/main/res/xml")
 }

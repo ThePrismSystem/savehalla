@@ -1,0 +1,105 @@
+# Supported emulators
+
+Each emulator SaveHalla supports has a definition in
+[android/core/src/main/resources/emulators](../android/core/src/main/resources/emulators):
+its packages, where it keeps saves and save states, and where each fact came from.
+`{android_data}` is the package's folder under `Android/data`, `{app_data}` its
+private folder, and `{shared}` the device's shared storage.
+
+## Dolphin
+
+- Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`
+- Systems: GameCube, Wii
+- Save folder: `{android_data}/files`
+- Save layout in sigil: `dolphin_standalone`
+- Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
+
+Sources:
+
+- Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
+- Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini
+- Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
+- argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths
+
+## Eden
+
+- Packages: `dev.eden.eden_emulator`, `dev.legacy.eden_emulator`, `dev.igawa6.edenduo`
+- Systems: Switch
+- Save folder: `{android_data}/files`
+- Save layout in sigil: `eden`
+- Save states: not backed up
+
+Sources:
+
+- src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
+- argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title
+
+## Azahar
+
+- Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar`, `io.github.lime3ds.android`
+- Systems: 3DS
+- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `CITRA_DIRECTORY`
+- Save layout in sigil: `azahar`
+- Save states: `states`, files matching `^(?<id>[0-9A-F]{16})\.(?<slot>\d{2})\.cst$`
+
+Sources:
+
+- src/android/app/src/main/java/org/citra/citra_emu/utils/PermissionsHandler.kt: the user folder is CITRA_DIRECTORY in the default shared preferences, a document tree link
+- src/core/savestate.cpp: states are \<title ID, 16 hex digits>.\<slot, two digits>.cst
+- src/common/common_paths.h: STATES_DIR is states
+- argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc
+
+## DuckStation
+
+- Packages: `com.github.stenzek.duckstation`
+- Systems: PlayStation
+- Save folder: `{android_data}/files`
+- Save layout in sigil: `duckstation`
+- Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
+- Memory cards are named after the game, so a game's card is found by the IDs on it
+
+Sources:
+
+- src/core/system.cpp: states are \<serial>_\<slot>.sav, and \<serial>_resume.sav for the resume state
+- src/core/settings.cpp: the [MemoryCards] section and its card types
+- argosy-sigil docs/platforms/psx.md: duckstation cards memcards/\<title>_1.mcd by default
+
+## ARMSX1
+
+- Packages: `com.nanodata.armsx`
+- Systems: PlayStation
+- Save folder: `{android_data}/files`
+- Save layout in sigil: `armsx1`
+- Save states: not backed up
+
+Sources:
+
+- argosy-sigil docs/platforms/psx.md: psxlab/cards/card1.mcd and card2.mcd under the data root, the folder picked in ARMSX1's setup, else Android/data/com.nanodata.armsx/files; where the picked folder is stored is not known yet
+
+## NetherSX2 and ARMSX2
+
+- Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
+- Systems: PlayStation 2
+- Save folder: `{android_data}/files`
+- Save layout in sigil: `pcsx2_standalone`
+- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
+
+Sources:
+
+- pcsx2/VMManager.cpp: states are \<serial> (\<CRC>).\<slot, two digits>.p2s in sstates
+- NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/\<CRC>.ini can override it, which Phase 1 doesn't read
+- argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards
+
+## PPSSPP
+
+- Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`
+- Systems: PSP
+- Save folder: the folder named in `{app_data}/files/memstick_dir.txt`, else `{android_data}/files`, else `{shared}`
+- Save layout in sigil: `ppsspp_standalone`
+- Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
+
+Sources:
+
+- UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder
+- Core/SaveState.cpp: states are \<game ID>_\<version>_\<slot>.ppst in PSP/PPSSPP_STATE
+- argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA

@@ -1,0 +1,170 @@
+package io.github.theprismsystem.savehalla.ui.status
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.status.RowKind
+import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
+import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.theme.Tokens
+
+/** What the focus column shows for a game beyond its row. */
+data class FocusDetails(
+    val pkg: String?,
+    val platform: String?,
+    val romId: Int?,
+    val deviceAtMs: Long?,
+    val rommAtMs: Long?,
+    val emulatorVersion: String?,
+    val stateSlots: List<Int>,
+    val versions: Int?,
+)
+
+data class StatusUiState(
+    val summary: Summary,
+    val needs: List<StatusRow>,
+    val recent: List<StatusRow>,
+    val details: Map<String, FocusDetails>,
+    val onThor: Boolean,
+    val lastCheckMs: Long?,
+    val nowMs: Long,
+)
+
+/** What the screen can ask for; the activity wires each to the view model or a destination. */
+data class StatusActions(
+    val onFocusGame: (StatusRow) -> Unit = {},
+    val onOpen: (StatusRow) -> Unit = {},
+    val onAnswerNext: () -> Unit = {},
+    val onUploadNow: (StatusRow) -> Unit = {},
+    val onStartHelper: () -> Unit = {},
+)
+
+/** Set on a game row that waits for the player's answer, which the row shows in amber. */
+val NeedsAnswer = SemanticsPropertyKey<Boolean>("NeedsAnswer")
+internal var SemanticsPropertyReceiver.needsAnswer by NeedsAnswer
+
+const val SUMMARY_TAG = "summary"
+private const val WIDE_DP = 600
+
+@Composable
+fun StatusScreen(
+    state: StatusUiState,
+    actions: StatusActions,
+    modifier: Modifier = Modifier,
+) {
+    val rows = state.needs + state.recent
+    var selectedPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = rows.firstOrNull { it.path == selectedPath } ?: rows.firstOrNull()
+    val select = { row: StatusRow ->
+        selectedPath = row.path
+        actions.onFocusGame(row)
+    }
+    Column(
+        modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            event.type == KeyEventType.KeyDown && faceButton(event.key, selected, actions)
+        },
+    ) {
+        Headline(state.summary, actions.onStartHelper)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val panel = @Composable { panelModifier: Modifier ->
+                selected?.let { FocusPanel(it, state, actions, panelModifier) }
+            }
+            if (maxWidth >= WIDE_DP.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    GameList(state, selected, select, actions, Modifier.weight(1f))
+                    panel(Modifier.width(286.dp))
+                }
+            } else {
+                GameList(state, selected, select, actions, Modifier.fillMaxSize()) {
+                    panel(Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                }
+            }
+        }
+        ButtonLegend(
+            listOf(
+                LegendItem("A", stringResource(R.string.legend_open)),
+                LegendItem("X", stringResource(R.string.legend_answer_next)),
+                LegendItem("Y", stringResource(R.string.legend_upload_now)),
+            ),
+            state.lastCheckMs?.let { stringResource(R.string.last_check, time(it, state.nowMs)) },
+            Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+private fun faceButton(
+    key: Key,
+    selected: StatusRow?,
+    actions: StatusActions,
+): Boolean =
+    when (key) {
+        Key.ButtonA -> selected?.let(actions.onOpen) != null
+        Key.ButtonX -> true.also { actions.onAnswerNext() }
+        Key.ButtonY -> selected?.takeIf(::canUpload)?.let(actions.onUploadNow) != null
+        else -> false
+    }
+
+internal fun canUpload(row: StatusRow) = row.kind != RowKind.WHICH_GAME && row.kind != RowKind.UPLOADING
+
+@Composable
+private fun Headline(
+    summary: Summary,
+    onStartHelper: () -> Unit,
+) {
+    val asks = summary is Summary.NeedsAnswer
+    Column(Modifier.padding(top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            summaryText(summary),
+            Modifier.testTag(SUMMARY_TAG),
+            style = MaterialTheme.typography.displaySmall,
+            color = if (asks) Tokens.NeedsAnswer else Tokens.Text,
+            fontWeight = if (asks) FontWeight.Medium else FontWeight.Light,
+        )
+        if (summary == Summary.HelperStopped) {
+            Button(onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
+        }
+    }
+}
+
+@Composable
+private fun summaryText(summary: Summary): String =
+    when (summary) {
+        Summary.AllInRomm -> stringResource(R.string.status_all_in_romm)
+        is Summary.Uploading ->
+            summary.games.singleOrNull()?.let { stringResource(R.string.status_uploading_one, it) }
+                ?: pluralStringResource(R.plurals.status_uploading_many, summary.games.size, summary.games.size)
+        is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
+        is Summary.Waiting -> pluralStringResource(R.plurals.status_waiting, summary.count, summary.count)
+        Summary.HelperStopped -> stringResource(R.string.status_helper_stopped)
+        Summary.SignedOut -> stringResource(R.string.status_signed_out)
+        Summary.Empty -> stringResource(R.string.status_empty)
+    }

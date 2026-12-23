@@ -1,0 +1,139 @@
+package io.github.theprismsystem.savehalla.service
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.MainActivity
+import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.status.Summary
+
+enum class AttentionKind { HELPER_STOPPED, SIGNED_OUT, WHICH_GAME, UPLOAD_FAILED }
+
+/** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
+@DeviceOnly
+class Notifier(
+    private val context: Context,
+) {
+    fun createChannels() {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(
+                NotificationChannel(
+                    STATUS,
+                    context.getString(R.string.channel_status),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = context.getString(R.string.channel_status_desc)
+                },
+                NotificationChannel(
+                    ATTENTION,
+                    context.getString(R.string.channel_attention),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = context.getString(R.string.channel_attention_desc)
+                },
+            ),
+        )
+    }
+
+    /** The ongoing notification the status service shows. */
+    fun status(summary: Summary): Notification =
+        builder(STATUS)
+            .setContentTitle(summaryText(summary))
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+
+    fun showStatus(summary: Summary) = post(STATUS_ID, status(summary))
+
+    /** Shown while an upload runs as expedited work on Android 11. */
+    fun expedited(): Notification =
+        builder(STATUS).setContentTitle(context.getString(R.string.notif_expedited)).setSilent(true).build()
+
+    /** [game] names the game for WHICH_GAME and UPLOAD_FAILED; [detail] is what RomM answered for UPLOAD_FAILED. */
+    fun attention(
+        kind: AttentionKind,
+        game: String?,
+        detail: String? = null,
+    ) {
+        val (title, text) =
+            when (kind) {
+                AttentionKind.HELPER_STOPPED ->
+                    string(R.string.notif_helper_stopped_title) to
+                        string(R.string.notif_helper_stopped_text)
+                AttentionKind.SIGNED_OUT ->
+                    string(R.string.notif_signed_out_title) to
+                        string(R.string.notif_signed_out_text)
+                AttentionKind.WHICH_GAME ->
+                    string(R.string.notif_which_title) to
+                        context.getString(R.string.notif_which_text, game.orEmpty())
+                AttentionKind.UPLOAD_FAILED ->
+                    context.getString(R.string.notif_failed_title, game.orEmpty()) to
+                        context.getString(R.string.notif_failed_text, detail.orEmpty())
+            }
+        post(
+            ATTENTION_ID + kind.ordinal,
+            builder(ATTENTION)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
+    private fun summaryText(summary: Summary): String =
+        when (summary) {
+            Summary.AllInRomm -> string(R.string.notif_all_in_romm)
+            is Summary.Uploading -> context.getString(R.string.notif_uploading, summary.games.joinToString(", "))
+            is Summary.Waiting -> string(R.string.notif_waiting)
+            is Summary.NeedsAnswer -> string(R.string.notif_which_title)
+            Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)
+            Summary.SignedOut -> string(R.string.notif_signed_out_title)
+            Summary.Empty -> string(R.string.status_empty)
+        }
+
+    private fun builder(channel: String) =
+        NotificationCompat
+            .Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+
+    private fun post(
+        id: Int,
+        notification: Notification,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    private fun string(id: Int) = context.getString(id)
+
+    companion object {
+        const val STATUS = "status"
+        const val ATTENTION = "attention"
+        const val STATUS_ID = 1
+        const val EXPEDITED_ID = 2
+        private const val ATTENTION_ID = 10
+    }
+}

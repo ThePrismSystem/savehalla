@@ -1,0 +1,52 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import kotlinx.serialization.Serializable
+
+/** How a state file names its game, compared with the game's [GameIdentity]. */
+@Serializable
+enum class IdForm {
+    TITLE_ID,
+    SAVE_ID,
+
+    /** The title ID's hex read as ASCII: GameCube and Wii title ID 475A4C45 is GZLE. */
+    ASCII_TITLE_ID,
+}
+
+/** State files in [folder] (relative to the save root) whose names match [pattern], with groups `id` and `slot`. */
+@Serializable
+data class StateRule(
+    val folder: String,
+    val pattern: String,
+    val id: IdForm,
+)
+
+/** The slot [fileName] holds for [game], or null when it isn't one of the game's states. */
+fun StateRule.matches(
+    fileName: String,
+    game: GameIdentity,
+): Int? {
+    val expected =
+        when (id) {
+            IdForm.TITLE_ID -> game.titleId
+            IdForm.SAVE_ID -> game.saveId
+            IdForm.ASCII_TITLE_ID -> asciiOfHex(game.titleId)
+        }
+    val match = Regex(pattern).matchEntire(fileName)
+    val named = match?.groups?.get("id")?.value
+    val sameGame = expected != null && named != null && named.equals(expected, ignoreCase = true)
+    return if (sameGame) match.groups["slot"]?.value?.toIntOrNull() else null
+}
+
+private const val HEX = 16
+
+private fun asciiOfHex(hex: String): String? {
+    val bytes =
+        hex
+            .takeIf { it.isNotEmpty() && it.length % 2 == 0 }
+            ?.chunked(2)
+            ?.map { it.toIntOrNull(HEX) }
+            .orEmpty()
+    if (bytes.isEmpty() || null in bytes) return null
+    return bytes.filterNotNull().joinToString("") { it.toChar().toString() }
+}
