@@ -60,12 +60,17 @@ class SigilSaveCollector(
         saveRoot: String,
         cardPath: String,
     ): List<String> =
-        Sigil
-            .listCard(cardPath, access(saveRoot))
-            .entries
-            .map { it.ownerId }
-            .filter { it.isNotEmpty() }
-            .distinct()
+        try {
+            Sigil
+                .listCard(cardPath, access(saveRoot))
+                .entries
+                .map { it.ownerId }
+                .filter { it.isNotEmpty() }
+                .distinct()
+        } catch (_: SigilException) {
+            // Not a card sigil reads, or one too damaged to list: no game can be told from it.
+            emptyList()
+        }
 
     override fun profiles(
         layout: String,

@@ -103,6 +103,11 @@ class SigilAdapterDeviceTest {
     }
 
     @Test
+    fun fileThatIsNotACardHasNoIds() {
+        assertEquals(emptyList(), collector.cardIds(LAYOUT, saveRoot.path, disc.path))
+    }
+
+    @Test
     fun noSavesForOtherGame() {
         val other = GameIdentity("gamecube", "47414C45", "GALE", "GALE", 0)
         assertEquals(CollectResult.NoSaves, collector.collect(request(other), File(work, "unit")))
