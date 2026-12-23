@@ -12,7 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** Needs the helper scripts/device-test.sh starts as root, and the stand-in emulator it installs. */
 @RunWith(AndroidJUnit4::class)
@@ -30,6 +30,15 @@ class HelperWakeDeviceTest {
             }
 
     private fun uploads() = WorkManager.getInstance(context).getWorkInfosByTag(SyncEmulatorWorker.tag(STAND_IN)).get()
+
+    /** What the helper and the event log saw, for a run where no upload was queued. */
+    private fun whyNoUpload(): String {
+        val uploads = uploads().map { "${it.id} ${it.state}" }
+        val helperLog = shell("logcat -d -v time -s SaveHallaHelper").takeLast(LOG_CHARS)
+        val events = shell("logcat -d -v time -b events").lines().filter { STAND_IN in it }.takeLast(LOG_LINES)
+        return "the helper didn't wake the app for the closed stand-in\nuploads: $uploads\n" +
+            "helper log:\n$helperLog\nstand-in events:\n${events.joinToString("\n")}"
+    }
 
     @Test
     fun closeWakesTheAppWhileASessionWatchingSomethingElseIsOpen() =
@@ -52,7 +61,7 @@ class HelperWakeDeviceTest {
                 ) {
                     Thread.sleep(POLL_MS)
                 }
-                assertTrue(uploads().any { it.id !in before }, "the helper didn't wake the app for the closed stand-in")
+                if (uploads().none { it.id !in before }) fail(whyNoUpload())
             } finally {
                 busy.session.close()
             }
@@ -62,5 +71,7 @@ class HelperWakeDeviceTest {
         const val STAND_IN = "io.github.theprismsystem.savehalla.fakeemulator"
         const val TIMEOUT_MS = 20_000L
         const val POLL_MS = 500L
+        const val LOG_CHARS = 4_000
+        const val LOG_LINES = 20
     }
 }

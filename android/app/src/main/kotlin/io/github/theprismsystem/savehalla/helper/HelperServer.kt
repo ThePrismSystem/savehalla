@@ -87,7 +87,12 @@ class HelperServer(
 
     /** Wakes the app for a closed emulator unless a connected client watches it and got the event. */
     private fun wakeUnlessWatched(pkg: String) {
-        if (clients.none { pkg in it.watched }) AppWaker.wake(pkg)
+        if (clients.none { pkg in it.watched }) {
+            Log.i(TAG, "$pkg closed; waking the app")
+            AppWaker.wake(pkg)
+        } else {
+            Log.i(TAG, "$pkg closed; a connected client watches it")
+        }
     }
 
     /** Packages stay watched after their client leaves, so a close can still wake the app. */
