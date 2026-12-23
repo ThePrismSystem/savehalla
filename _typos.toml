@@ -5,3 +5,5 @@ extend-exclude = ["pnpm-lock.yaml", "package-lock.json", "*.lock"]
 [default.extend-words]
 # DuckStation's save state extension.
 sav = "sav"
+# Unicode's decimal digit category, as in the regex \p{Nd}.
+Nd = "Nd"
