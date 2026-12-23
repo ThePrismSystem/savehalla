@@ -1,0 +1,91 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LocalRootAccessTest {
+    private val root = Files.createTempDirectory("local-root").toFile()
+    private val access = LocalRootAccess()
+
+    private fun file(
+        path: String,
+        text: String,
+    ): File =
+        File(root, path).apply {
+            parentFile.mkdirs()
+            writeText(text)
+            setLastModified(MTIME)
+        }
+
+    @Test
+    fun existsForFilesAndFolders() =
+        runTest {
+            file("GC/USA/Card A/01-GZLE-Luigi.gci", "save")
+            assertTrue(access.exists("${root.path}/GC/USA/Card A"))
+            assertTrue(access.exists("${root.path}/GC/USA/Card A/01-GZLE-Luigi.gci"))
+            assertFalse(access.exists("${root.path}/GC/EUR"))
+        }
+
+    @Test
+    fun readsTextAndGivesNullForAFolderOrMissingFile() =
+        runTest {
+            file("Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
+            assertEquals("[Core]\nSlotA = 8\n", access.readText("${root.path}/Config/Dolphin.ini"))
+            assertNull(access.readText("${root.path}/Config"))
+            assertNull(access.readText("${root.path}/Config/GFX.ini"))
+        }
+
+    @Test
+    fun textTooLargeToReadIsNull() =
+        runTest {
+            val big = file("Config/huge.ini", "")
+            big.writeBytes(ByteArray(HelperRequestHandler.MAX_TEXT + 1))
+            assertNull(access.readText(big.path))
+        }
+
+    @Test
+    fun walkListsEntriesRelativeToTheRoot() =
+        runTest {
+            file("GC/USA/Card A/01-GZLE-Luigi.gci", "save")
+            val entries = requireNotNull(access.walk("${root.path}/GC", 4)).sortedBy { it.path }
+            assertEquals(
+                listOf(
+                    FileEntry("USA", true, entries[0].size, entries[0].mtimeMs),
+                    FileEntry("USA/Card A", true, entries[1].size, entries[1].mtimeMs),
+                    FileEntry("USA/Card A/01-GZLE-Luigi.gci", false, 4, MTIME),
+                ),
+                entries,
+            )
+        }
+
+    @Test
+    fun walkOfAMissingFolderIsNull() =
+        runTest {
+            assertNull(access.walk("${root.path}/StateSaves", 2))
+        }
+
+    @Test
+    fun copiesAndHashesAFile() =
+        runTest {
+            file("StateSaves/GZLE01.s01", "abc")
+            val into = File(root, "copy")
+            access.copy("${root.path}/StateSaves/GZLE01.s01", into)
+            assertEquals("abc", into.readText())
+            assertEquals(
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                access.sha256("${root.path}/StateSaves/GZLE01.s01"),
+            )
+        }
+
+    private companion object {
+        const val MTIME = 1_700_000_000_000L
+    }
+}

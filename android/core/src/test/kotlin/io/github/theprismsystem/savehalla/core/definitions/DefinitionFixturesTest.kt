@@ -108,6 +108,28 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun dolphinCsRootFromPreferences() {
+        val source = requireNotNull(definition("dolphin").saveRootFrom)
+        val prefs = File(fixture("dolphincs"), "shared_prefs/com.joeyos.dolphinemu_preferences.xml").readText()
+        assertEquals("/storage/1234-ABCD/Emulation/dolphin-emu", source.read(prefs))
+    }
+
+    @Test
+    fun dolphinCsDefaultFolderIgnoresAnOldCustomPath() {
+        val source = requireNotNull(definition("dolphin").saveRootFrom)
+        val prefs =
+            "<map><string name=\"customUserDirPath\">/storage/1234-ABCD/old</string>" +
+                "<int name=\"userDirectoryMode\" value=\"0\" /></map>"
+        assertNull(source.read(prefs))
+    }
+
+    @Test
+    fun dolphinCustomPathWithoutAFolderModeIsNull() {
+        val source = requireNotNull(definition("dolphin").saveRootFrom)
+        assertNull(source.read("<map><string name=\"customUserDirPath\">/storage/1234-ABCD/x</string></map>"))
+    }
+
+    @Test
     fun ppssppRootFromText() {
         val source = requireNotNull(definition("ppsspp").saveRootFrom)
         val text = File(fixture("ppsspp"), "memstick_dir.txt").readText()
