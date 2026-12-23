@@ -57,6 +57,7 @@ fun SetupRoute(
             onRemoveFolder = setup::removeFolder,
             onContinue = setup::proceed,
             onStart = start,
+            onMode = setup::mode,
         ),
         emulatorState,
         EmulatorsActions(

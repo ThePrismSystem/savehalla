@@ -88,7 +88,7 @@ class SyncStatusService : Service() {
             graph.helperRunning.value = true
             val detector = CloseDetector()
             val guard = LaunchGuard(this@SyncStatusService, graph)
-            var watched = emptySet<String>()
+            var told: Pair<Set<String>, List<String>>? = null
             val events =
                 launch {
                     session.events.collect { event ->
@@ -100,8 +100,9 @@ class SyncStatusService : Service() {
             val ticker =
                 launch {
                     while (isActive) {
-                        val wanted = graph.settings.read().watched
-                        if (wanted != watched && tell(session, wanted)) watched = wanted
+                        val settings = graph.settings.read()
+                        val wanted = settings.watched to settings.holds
+                        if (wanted != told && tell(session, wanted)) told = wanted
                         queue(detector.onTick(System.currentTimeMillis()))
                         delay(TICK_MS)
                     }
@@ -112,12 +113,13 @@ class SyncStatusService : Service() {
             session.close()
         }
 
+    /** Tells the helper the watched emulators and those it holds as they start. */
     private suspend fun tell(
         session: HelperSession,
-        packages: Set<String>,
+        wanted: Pair<Set<String>, List<String>>,
     ): Boolean =
         try {
-            session.call { Watch(it, packages.toList()) }
+            session.call { Watch(it, wanted.first.toList(), wanted.second) }
             true
         } catch (_: HelperGone) {
             false
@@ -145,6 +147,10 @@ class SyncStatusService : Service() {
     companion object {
         private const val TICK_MS = 5_000L
         private const val RECONNECT_MS = 10_000L
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, SyncStatusService::class.java))
+        }
 
         /** Starts the service when the ongoing notification is on and backing up has started. */
         fun startIfWanted(context: Context) {

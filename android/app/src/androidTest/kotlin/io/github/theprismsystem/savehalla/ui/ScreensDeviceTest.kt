@@ -85,6 +85,7 @@ class ScreensDeviceTest {
             val actions =
                 SettingsActions(
                     onNotification = { current = current.copy(notification = it) },
+                    onMode = { current = current.copy(mode = it) },
                     onSignOut = { signOuts += Unit },
                 )
             SaveHallaTheme { SettingsScreen(state, actions) }
@@ -105,6 +106,14 @@ class ScreensDeviceTest {
         val answers = which()
         rule.onNodeWithText(text(R.string.which_not_in_romm)).performClick()
         rule.runOnIdle { assertEquals(listOf<Int?>(null), answers) }
+    }
+
+    @Test
+    fun settingsSwitchesToTwoWay() {
+        settings()
+        rule.onNodeWithText(text(R.string.mode_backup_detail)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.mode_two_way)).performClick()
+        rule.onNodeWithText(text(R.string.mode_two_way_detail)).assertIsDisplayed()
     }
 
     @Test

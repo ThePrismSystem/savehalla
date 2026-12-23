@@ -7,6 +7,7 @@ import android.provider.Settings.Global
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.SetupState
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
@@ -79,7 +80,7 @@ class SetupViewModel(
         val next = next(settings)
         val step = SetupState.shown(next, reached)
         val games = GamesUi(Environment.isExternalStorageManager(), settings.gameFolders, current.folderError)
-        return SetupUiState(step, signIn, current.helper, games, canContinue = next > step)
+        return SetupUiState(step, signIn, current.helper, games, canContinue = next > step, mode = settings.mode)
     }
 
     private fun reach(step: SetupStep) {
@@ -126,6 +127,11 @@ class SetupViewModel(
     fun proceed() {
         val step = state.value?.step ?: return
         SetupStep.entries.getOrNull(step.ordinal + 1)?.let(::reach)
+    }
+
+    fun mode(mode: SyncMode) {
+        graph.settings.update { it.copy(mode = mode) }
+        refresh()
     }
 
     /** Starts backing up: a first upload per watched emulator, the watch list to the helper, and the notification. */

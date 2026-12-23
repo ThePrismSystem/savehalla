@@ -30,6 +30,9 @@ data class Settings(
     /** Whether newer saves in RomM come back to [pkg]: [backsUp] in two-way sync. */
     fun pullsFor(pkg: String): Boolean = backsUp(pkg) && mode == SyncMode.TWO_WAY
 
+    /** The watched emulators the helper holds as they start, so RomM can be asked first: those it [pullsFor]. */
+    val holds: List<String> get() = watched.filter(::pullsFor).sorted()
+
     /**
      * The slot uploads go to: the shared one in two-way sync; otherwise one named after this device,
      * so a backup never replaces a save another device made.

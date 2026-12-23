@@ -38,4 +38,12 @@ class SettingsTest {
         assertEquals(false, twoWay.pullsFor("dev.eden.eden_emulator"))
         assertEquals(false, twoWay.copy(signedOut = true).pullsFor("org.dolphinemu.dolphinemu"))
     }
+
+    @Test
+    fun holdsTheWatchedEmulatorsOnlyInTwoWaySync() {
+        val settings = Settings(watched = setOf("b.emu", "a.emu"), backupStarted = true, deviceId = "dev-1")
+        assertEquals(emptyList(), settings.holds)
+        assertEquals(listOf("a.emu", "b.emu"), settings.copy(mode = SyncMode.TWO_WAY).holds)
+        assertEquals(emptyList(), settings.copy(mode = SyncMode.TWO_WAY, backupStarted = false).holds)
+    }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The navigation rail, the title row with the sync mode, and the current screen. */
@@ -39,6 +40,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 fun AppShell(
     current: Destination,
     onNavigate: (Destination) -> Unit,
+    mode: SyncMode,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -72,14 +74,14 @@ fun AppShell(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
                 .padding(start = 24.dp, end = 24.dp, top = 14.dp),
         ) {
-            TitleRow()
+            TitleRow(mode)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }
 }
 
 @Composable
-private fun TitleRow() {
+private fun TitleRow(mode: SyncMode) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 34.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -92,7 +94,7 @@ private fun TitleRow() {
             border = BorderStroke(1.dp, Tokens.Outline),
         ) {
             Text(
-                stringResource(R.string.settings_mode_value),
+                stringResource(modeName(mode)),
                 Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = Tokens.TextSecondary,

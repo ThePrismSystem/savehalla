@@ -67,7 +67,8 @@ fun AppScreens(models: AppModels) {
         val now = remember(choice.key) { System.currentTimeMillis() }
         Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
     } else {
-        AppShell(destination, { destination = it }) {
+        val mode by models.settings.syncMode.collectAsStateWithLifecycle()
+        AppShell(destination, { destination = it }, mode) {
             when (destination) {
                 Destination.STATUS -> Status(models)
                 Destination.GAMES -> {
@@ -139,6 +140,7 @@ private fun Settings(
                     models.setup.refresh()
                 },
                 settings::restartHelper,
+                settings::mode,
             ),
         )
     }

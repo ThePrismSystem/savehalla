@@ -27,7 +27,7 @@ class StartHelperWorker(
             when (val launched = graph.launcher(this).ensureRunning(preferred = settings.starter)) {
                 is LaunchResult.Running -> {
                     try {
-                        launched.session.call { Watch(it, settings.watched.toList()) }
+                        launched.session.call { Watch(it, settings.watched.toList(), settings.holds) }
                     } finally {
                         launched.session.close()
                     }
