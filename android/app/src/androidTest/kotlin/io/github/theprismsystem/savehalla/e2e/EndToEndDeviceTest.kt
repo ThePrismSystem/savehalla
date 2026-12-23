@@ -36,7 +36,7 @@ import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
-import io.github.theprismsystem.savehalla.ui.setup.USER_CODE_TAG
+import io.github.theprismsystem.savehalla.ui.setup.APPROVAL_LINK_TAG
 import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -148,14 +148,15 @@ class EndToEndDeviceTest {
         await("the address field") { exists(hasSetTextAction()) }
         rule.onNode(hasSetTextAction()).performTextInput(server)
         rule.onNode(hasText(text(R.string.action_continue)) and hasClickAction()).performClick()
-        await("the device code") { exists(hasTestTag(USER_CODE_TAG)) }
-        val code =
+        await("the approval link") { exists(hasTestTag(APPROVAL_LINK_TAG)) }
+        val link =
             rule
-                .onNode(hasTestTag(USER_CODE_TAG))
+                .onNode(hasTestTag(APPROVAL_LINK_TAG))
                 .fetchSemanticsNode()
                 .config[SemanticsProperties.Text]
                 .first()
                 .text
+        val code = checkNotNull(Regex("user_code=([A-Za-z0-9-]+)").find(link)).groupValues[1]
         romm.approve(code, SignInScopes.of(uploadGames = false))
 
         // The helper the device script started is running, so setup goes on to the games.

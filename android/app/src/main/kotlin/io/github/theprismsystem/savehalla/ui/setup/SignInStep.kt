@@ -30,13 +30,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
@@ -44,7 +40,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 private const val QR_PX = 480
 
 /** The device code on screen, which the end-to-end test reads to approve the device. */
-const val USER_CODE_TAG = "setup-user-code"
+const val APPROVAL_LINK_TAG = "setup-approval-link"
 
 /** The address, then the code to approve in RomM, or what went wrong. */
 @Composable
@@ -158,20 +154,7 @@ private fun CodeText(
             stringResource(R.string.device_code_body, code.link),
             style = MaterialTheme.typography.bodyMedium,
             color = Tokens.TextSecondary,
-        )
-        Text(
-            code.code.userCode,
-            style =
-                TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 34.sp,
-                    letterSpacing = 4.sp,
-                ),
-            color = Tokens.Text,
-            modifier = Modifier.testTag(USER_CODE_TAG),
-            maxLines = 1,
-            softWrap = false,
+            modifier = Modifier.testTag(APPROVAL_LINK_TAG),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(Modifier.size(18.dp), color = Tokens.Primary, strokeWidth = 2.dp)
@@ -187,7 +170,7 @@ private fun CodeText(
 @Composable
 private fun CodeQr(code: SignInUi.Code) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val qr = remember(code.qrLink) { Qr.bitmap(code.qrLink, QR_PX).asImageBitmap() }
+        val qr = remember(code.link) { Qr.bitmap(code.link, QR_PX).asImageBitmap() }
         Image(
             qr,
             stringResource(R.string.device_code_qr_label),
