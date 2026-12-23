@@ -2,12 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.Serializable
-import org.w3c.dom.Document
 import org.w3c.dom.Element
-import org.xml.sax.SAXException
-import java.io.ByteArrayInputStream
-import javax.xml.parsers.DocumentBuilderFactory
-import javax.xml.parsers.ParserConfigurationException
 
 /**
  * A setting of the emulator's that names the folders its games are in. [file] is a [PathTemplate],
@@ -53,7 +48,7 @@ data class GameFolderSource(
 
     private fun xmlValues(text: String): List<String> {
         val path = requireNotNull(element) { "An xml-list source needs an element" }.split('/')
-        val nodes = parse(text)?.getElementsByTagName(path.last()) ?: return emptyList()
+        val nodes = XmlText.parse(text)?.getElementsByTagName(path.last()) ?: return emptyList()
         return (0 until nodes.length)
             .map { nodes.item(it) as Element }
             .filter { node ->
@@ -63,17 +58,6 @@ data class GameFolderSource(
                 }
             }.map { it.textContent }
     }
-
-    private fun parse(text: String): Document? =
-        try {
-            val factory = DocumentBuilderFactory.newInstance()
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            factory.newDocumentBuilder().parse(ByteArrayInputStream(text.toByteArray()))
-        } catch (_: SAXException) {
-            null
-        } catch (_: ParserConfigurationException) {
-            null
-        }
 
     private fun Element.ancestor(levels: Int): Element? {
         var node: Element? = this

@@ -4,10 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.w3c.dom.Document
 import org.w3c.dom.Element
-import org.xml.sax.SAXException
-import java.io.ByteArrayInputStream
-import javax.xml.parsers.DocumentBuilderFactory
-import javax.xml.parsers.ParserConfigurationException
 
 @Serializable
 enum class SourceFormat {
@@ -51,7 +47,7 @@ data class SaveRootSource(
             SourceFormat.YAML_KEY -> yamlValue(text)
             SourceFormat.INI, SourceFormat.XML_LIST -> error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
-                parse(text)?.let { prefs ->
+                XmlText.parse(text)?.let { prefs ->
                     prefs
                         .preference(requireNotNull(key) { "prefs-xml needs a key" })
                         ?.textContent
@@ -82,17 +78,6 @@ data class SaveRootSource(
     /** A preference of any type: a string's text, or the `value` of a number or boolean. */
     private fun Document.value(name: String): String? =
         preference(name)?.let { if (it.tagName == "string") it.textContent else it.getAttribute("value") }
-
-    private fun parse(xml: String): Document? =
-        try {
-            val factory = DocumentBuilderFactory.newInstance()
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
-        } catch (_: SAXException) {
-            null
-        } catch (_: ParserConfigurationException) {
-            null
-        }
 }
 
 /** The preference [key] must hold [value]. */
