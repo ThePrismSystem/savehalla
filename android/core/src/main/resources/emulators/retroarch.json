@@ -99,6 +99,8 @@
     "tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together",
     "configuration.c: cloud_sync_enable, cloud_sync_driver and webdav_url",
     "argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm",
-    "argosy-sigil 2.0.0: SNES, NES, PC Engine, Neo Geo Pocket, WonderSwan and Lynx are located but not synced, so they are left out"
+    "argosy-sigil 2.0.0: SNES, NES, PC Engine, Neo Geo Pocket, WonderSwan and Lynx are located but not synced, so they are left out",
+    "libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree",
+    "configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/"
   ]
 }

@@ -53,4 +53,26 @@ class DocumentTreeTest {
     fun sharedRootCanBeMoved() {
         assertEquals("/tmp/shared/Azahar", DocumentTree.toPath("${base}primary%3AAzahar", shared = "/tmp/shared"))
     }
+
+    @Test
+    fun retroArchsSafFolder() {
+        assertEquals(
+            "/storage/1A2B-3C4D/roms/retroarch/saves",
+            DocumentTree.toPath(
+                "saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2F" +
+                    "1A2B-3C4D%253Aroms%252Fretroarch%252Fsaves",
+            ),
+        )
+    }
+
+    @Test
+    fun retroArchsSafFolderWithAFolderUnderIt() {
+        assertEquals(
+            "/storage/emulated/0/RetroArch/saves/mGBA",
+            DocumentTree.toPath(
+                "saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2F" +
+                    "primary%253ARetroArch/saves/mGBA",
+            ),
+        )
+    }
 }

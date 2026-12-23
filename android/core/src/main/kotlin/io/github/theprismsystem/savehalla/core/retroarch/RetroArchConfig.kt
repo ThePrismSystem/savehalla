@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.retroarch
 
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+
 /**
  * Where RetroArch writes one kind of file: [folder], or the content's own folder when null or
  * [inContentDir], then a folder named after the content's folder ([byContent]) and the core ([byCore]).
@@ -40,12 +42,14 @@ data class CloudSync(
 data class RetroArchConfig(
     val saves: Sorting,
     val states: Sorting,
-    val historyDir: String,
+    val historyFile: String,
     val playlistDir: String,
     val infoDir: String,
     val cloudSync: CloudSync?,
 ) {
     companion object {
+        /** RetroArch's history playlist, named in the config or in its default folder. */
+        const val HISTORY = "content_history.lpl"
         private val LINE = Regex("""^(\w+)\s*=\s*"?([^"]*)"?$""")
 
         /** [root] holds retroarch.cfg; [appData] is RetroArch's private folder, home of its history and core info. */
@@ -73,7 +77,8 @@ data class RetroArchConfig(
                     settings.flag("sort_savestates_by_content_enable", false),
                     settings.flag("savestates_in_content_dir", false),
                 ),
-                settings.folder("content_history_dir", appData) ?: appData,
+                settings.file("content_history_path")
+                    ?: "${settings.folder("content_history_dir", appData) ?: appData}/$HISTORY",
                 settings.folder("playlist_directory", "$root/playlists") ?: "$root/playlists",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
                 cloudSync(values, settings),
@@ -107,7 +112,14 @@ data class RetroArchConfig(
             when (val value = values[key]) {
                 null, "default" -> default
                 "" -> null
-                else -> if (value.startsWith(":")) root + value.removePrefix(":") else value
+                else -> path(value)
             }?.trimEnd('/')
+
+        /** A file setting; an empty one is null. */
+        fun file(key: String): String? = values[key]?.takeIf { it.isNotEmpty() }?.let(::path)
+
+        /** `:` starts a path in the config's own folder; a `saf://` folder is one on shared storage. */
+        private fun path(value: String): String =
+            if (value.startsWith(":")) root + value.removePrefix(":") else DocumentTree.toPath(value) ?: value
     }
 }

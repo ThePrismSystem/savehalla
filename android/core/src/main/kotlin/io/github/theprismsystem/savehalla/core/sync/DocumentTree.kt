@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets
 object DocumentTree {
     private const val PREFIX = "content://com.android.externalstorage.documents/tree/"
     private const val PRIMARY = "primary"
+    private const val SAF = "saf://"
 
     /** The path for [link]; a path is returned as it is, and a link to another provider gives null. */
     fun toPath(
@@ -16,6 +17,7 @@ object DocumentTree {
     ): String? =
         when {
             link.startsWith("/") -> link
+            link.startsWith(SAF) -> fromSaf(link.removePrefix(SAF), shared)
             link.startsWith(PREFIX) -> {
                 val tree = URLDecoder.decode(link.removePrefix(PREFIX).substringBefore('/'), StandardCharsets.UTF_8)
                 val volume = tree.substringBefore(':')
@@ -25,4 +27,17 @@ object DocumentTree {
             }
             else -> null
         }
+
+    /**
+     * RetroArch's form of a folder it reached through a document tree: the tree link with `%` and `/`
+     * escaped, then a `/` and the folder under the tree (vfs_implementation_saf.c).
+     */
+    private fun fromSaf(
+        rest: String,
+        shared: String,
+    ): String? {
+        val tree = URLDecoder.decode(rest.substringBefore('/').replace("+", "%2B"), StandardCharsets.UTF_8)
+        val under = rest.substringAfter('/', "").trimEnd('/')
+        return toPath(tree, shared)?.let { if (under.isEmpty()) it else "$it/$under" }
+    }
 }
