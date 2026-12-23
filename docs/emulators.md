@@ -158,3 +158,46 @@ Sources:
 Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/ps3.md: layout armsx3, rooted at files/config/ or the folder the player picked, user 00000001
+
+## Cemu
+
+- Packages: `info.cemu.cemu`
+- Systems: Wii U
+- Save folder: `{android_data}/files`, else `{app_data}/files`
+- Game folders: `GamePaths/Entry` in `settings.xml`
+- Save layout in sigil: `cemu`
+- Save states: not backed up
+
+Only `.wua` files tell sigil which game they are; other Wii U files are matched by their hash or name.
+
+Sources:
+
+- src/android/app/src/main/java/info/cemu/cemu/common/android/context/ContextExtensions.kt: the user folder is getExternalFilesDir(null), else filesDir
+- src/android/app/src/main/java/info/cemu/cemu/CemuApplication.kt: settings and mlc01 sit in that user folder
+- src/config/CemuConfig.cpp: game folders are GamePaths/Entry in settings.xml
+- argosy-sigil 2.0.0 docs/platforms/wiiu.md: layout cemu, saves at mlc01/usr/save/\<high>/\<low>/user/\<profile>/
+
+## XenDroid
+
+- Packages: `xendroid.compose`, `xendroid.compose.fork`
+- Systems: Xbox 360
+- Save folder: `{android_data}/files/compose`
+- Save layout in sigil: `xendroid`
+- Save states: not backed up
+
+Sources:
+
+- emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir("compose")
+- argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/\<XUID>/\<title id>/00000001/
+
+## Peanuts
+
+- Packages: `dev.nxnative.android.peanuts`
+- Systems: Switch
+- Save folder: `{app_data}/files`, else `{android_data}/files`
+- Save layout in sigil: `peanuts`
+- Save states: not backed up
+
+Sources:
+
+- argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder

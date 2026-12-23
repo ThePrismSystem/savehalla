@@ -1,0 +1,36 @@
+{
+  "id": "cemu",
+  "name": "Cemu",
+  "packages": [
+    "info.cemu.cemu"
+  ],
+  "layout": "cemu",
+  "platforms": [
+    "wiiu"
+  ],
+  "extensions": {
+    "wiiu": [
+      "wua",
+      "wux",
+      "wud",
+      "rpx"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files",
+    "{app_data}/files"
+  ],
+  "gameFolders": [
+    {
+      "file": "{root}/settings.xml",
+      "format": "xml-list",
+      "element": "GamePaths/Entry"
+    }
+  ],
+  "sources": [
+    "src/android/app/src/main/java/info/cemu/cemu/common/android/context/ContextExtensions.kt: the user folder is getExternalFilesDir(null), else filesDir",
+    "src/android/app/src/main/java/info/cemu/cemu/CemuApplication.kt: settings and mlc01 sit in that user folder",
+    "src/config/CemuConfig.cpp: game folders are GamePaths/Entry in settings.xml",
+    "argosy-sigil 2.0.0 docs/platforms/wiiu.md: layout cemu, saves at mlc01/usr/save/<high>/<low>/user/<profile>/; only .wua identifies a game"
+  ]
+}

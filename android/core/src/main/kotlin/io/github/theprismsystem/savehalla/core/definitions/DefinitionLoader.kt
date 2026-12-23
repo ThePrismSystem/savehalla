@@ -5,7 +5,21 @@ import kotlinx.serialization.json.Json
 /** The emulator definitions that ship in the app, plus any [extra] definition JSON texts. */
 object DefinitionLoader {
     private val BUILT_IN =
-        listOf("aps3e", "armsx1", "armsx3", "azahar", "dolphin", "duckstation", "eden", "pcsx2", "ppsspp", "vita3k")
+        listOf(
+            "aps3e",
+            "armsx1",
+            "armsx3",
+            "azahar",
+            "cemu",
+            "dolphin",
+            "duckstation",
+            "eden",
+            "pcsx2",
+            "peanuts",
+            "ppsspp",
+            "vita3k",
+            "xendroid",
+        )
     private val json = Json { ignoreUnknownKeys = false }
 
     private val builtIn: List<EmulatorDefinition> by lazy {

@@ -225,4 +225,32 @@ class DefinitionFixturesTest {
         assertEquals(listOf("{android_data}/files/config"), armsx3.saveRoot)
         assertEquals("armsx3", armsx3.layout)
     }
+
+    @Test
+    fun cemuFindsMlcSaves() {
+        val cemu = definition("cemu")
+        assertEquals(listOf("info.cemu.cemu"), cemu.packages)
+        assertEquals(listOf("{android_data}/files", "{app_data}/files"), cemu.saveRoot)
+        assertEquals(listOf("wua", "wux", "wud", "rpx"), cemu.extensions["wiiu"])
+    }
+
+    @Test
+    fun cemuReadsGamePathsFromSettings() {
+        assertEquals(listOf("/storage/emulated/0/WiiU", "/storage/1234-ABCD/WiiU"), folders("cemu", "settings.xml"))
+    }
+
+    @Test
+    fun xendroidFindsContentSaves() {
+        val xendroid = definition("xendroid")
+        assertEquals(listOf("xendroid.compose", "xendroid.compose.fork"), xendroid.packages)
+        assertEquals(listOf("{android_data}/files/compose"), xendroid.saveRoot)
+        assertEquals("xendroid", xendroid.layout)
+    }
+
+    @Test
+    fun peanutsFindsSavesInItsFilesFolder() {
+        val peanuts = definition("peanuts")
+        assertEquals(listOf("{app_data}/files", "{android_data}/files"), peanuts.saveRoot)
+        assertEquals(listOf("switch"), peanuts.platforms)
+    }
 }
