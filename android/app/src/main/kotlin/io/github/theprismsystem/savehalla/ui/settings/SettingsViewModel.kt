@@ -81,12 +81,11 @@ class SettingsViewModel(
         if (mode == NotificationMode.ALWAYS) SyncStatusService.startIfWanted(app) else SyncStatusService.stop(app)
     }
 
-    /** The sync mode, for the header; it changes only through [mode]. */
+    /** The sync mode, for the header; setup chooses it too, so it is read again while shown. */
     val syncMode: StateFlow<SyncMode> =
-        changes
-            .map { graph.settings.read().mode }
+        combine(ticks, changes) { _, _ -> graph.settings.read().mode }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, SyncMode.BACKUP_ONLY)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SyncMode.BACKUP_ONLY)
 
     /** Switches the mode and tells the helper which emulators to hold as they start. */
     fun mode(mode: SyncMode) {
