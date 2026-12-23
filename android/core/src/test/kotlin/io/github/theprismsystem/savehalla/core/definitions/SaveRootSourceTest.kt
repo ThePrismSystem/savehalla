@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class SaveRootSourceTest {
@@ -45,5 +46,20 @@ class SaveRootSourceTest {
     @Test
     fun emptyYamlValueIsNull() {
         assertNull(prefPath.read("pref-path: ''\n"))
+    }
+
+    @Test
+    fun quotedYamlValuesLoseTheirQuotes() {
+        assertEquals("/storage/Vita3K", prefPath.read("pref-path: \"/storage/Vita3K/\"\n"))
+        assertEquals("/storage/Vita3K", prefPath.read("pref-path: '/storage/Vita3K'\n"))
+    }
+
+    @Test
+    fun yamlWithoutTheKeyNamesNoRoot() = assertEquals(null, prefPath.read("backend-renderer: Vulkan\n"))
+
+    @Test
+    fun gameFolderFormatsAreNotSaveRoots() {
+        assertFailsWith<IllegalStateException> { SaveRootSource("x.ini", SourceFormat.INI).read("[General]\n") }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.yml", SourceFormat.YAML_KEY).read("a: b\n") }
     }
 }

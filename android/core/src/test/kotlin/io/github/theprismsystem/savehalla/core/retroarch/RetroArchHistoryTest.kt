@@ -75,4 +75,34 @@ class RetroArchHistoryTest {
         )
         assertNull(RetroArchHistory.libraryName("display_name = \"x\"\n"))
     }
+
+    @Test
+    fun oddPlaylistEntriesAreSkipped() {
+        val core = "\"core_path\":\"/cores/mgba_libretro_android.so\""
+        val items =
+            listOf(
+                "42",
+                "{$core}",
+                "{\"path\":null,$core}",
+                "{\"path\":\"\",$core}",
+                "{\"path\":\"/g/a.gba\"}",
+                "{\"path\":\"/g/b.gba\",\"core_path\":null}",
+                "{\"path\":\"/g/c.gba\",\"core_path\":\"/cores/mgba.dll\"}",
+                "{\"path\":\"/g/d.gba\",\"core_path\":\"/cores/mgba_libretro.so\"}",
+            )
+        val lpl = items.joinToString(",", "{\"items\":[", "]}")
+        assertEquals(mapOf("/g/d.gba" to "mgba"), RetroArchHistory.cores(lpl))
+    }
+
+    @Test
+    fun playlistThatIsNotAnObjectSaysNothing() = assertEquals(emptyMap(), RetroArchHistory.cores("[1,2]"))
+
+    @Test
+    fun playlistWithoutItemsSaysNothing() = assertEquals(emptyMap(), RetroArchHistory.cores("{}"))
+
+    @Test
+    fun infoFileWithoutACoreNameSaysNothing() {
+        assertEquals(null, RetroArchHistory.libraryName("display_name = \"mGBA\"\n"))
+        assertEquals(null, RetroArchHistory.libraryName("corename = \"\"\n"))
+    }
 }

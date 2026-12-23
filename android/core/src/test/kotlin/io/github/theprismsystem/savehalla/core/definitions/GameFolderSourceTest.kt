@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class GameFolderSourceTest {
     private val dolphin = GameFolderSource("{root}/Config/Dolphin.ini", SourceFormat.INI, "General", """ISOPath\d+""")
@@ -84,4 +85,24 @@ class GameFolderSourceTest {
     fun emptyValuesAreSkipped() {
         assertEquals(emptyList(), dolphin.read("[General]\nISOPath0 =\n"))
     }
+
+    @Test
+    fun sourcesMissingWhatTheirFormatNeedsAreRefused() {
+        assertFailsWith<IllegalArgumentException> { GameFolderSource("a.ini", SourceFormat.INI).read("[General]\n") }
+        assertFailsWith<IllegalArgumentException> { GameFolderSource("a.xml", SourceFormat.XML_LIST).read("<a/>") }
+    }
+
+    @Test
+    fun xmlThatDoesntParseNamesNoFolders() =
+        assertEquals(
+            emptyList(),
+            GameFolderSource("a.xml", SourceFormat.XML_LIST, element = "Paths/Entry").read("<Paths><Entry>"),
+        )
+
+    @Test
+    fun aHalfOpenSectionHeaderIsAKeyLineElsewhere() =
+        assertEquals(
+            emptyList(),
+            dolphin.read("[General\nISOPath0 = /storage/emulated/0/Games\n"),
+        )
 }

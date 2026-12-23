@@ -221,4 +221,25 @@ class GameUploaderTest {
     private companion object {
         const val KNOWN_MD5 = "known-md5"
     }
+
+    @Test
+    fun gdiSendsItsTracksOnceRommHasTheGame() {
+        val sheet =
+            File(
+                dir,
+                "Disc.gdi",
+            ).apply { writeText("2\n1 0 4 2352 \"track01.bin\" 0\n2 756 0 2352 track02.raw 0\n") }
+        File(dir, "track01.bin").writeText("one")
+        File(dir, "track02.raw").writeText("two")
+        assertEquals(listOf(sheet, File(dir, "track01.bin"), File(dir, "track02.raw")), DiscFiles.of(sheet))
+    }
+
+    @Test
+    fun gdiWithAMissingTrackIsNotUploaded() {
+        val sheet = File(dir, "Lost.gdi").apply { writeText("1\n1 0 4 2352 track01.bin 0\n") }
+        assertEquals(null, DiscFiles.of(sheet))
+    }
+
+    @Test
+    fun sheetThatCantBeReadIsNotUploaded() = assertEquals(null, DiscFiles.of(File(dir, "Missing.cue")))
 }

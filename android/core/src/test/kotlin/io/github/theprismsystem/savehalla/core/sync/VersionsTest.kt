@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -26,10 +27,11 @@ class VersionsTest {
     private val root = File(dir, "root").also { it.mkdirs() }
     private val safetyDir = File(dir, "safety")
     private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
-    private val settings = Settings(deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
+    private var settings = Settings(deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
     private val source = Source()
     private val restorer = Restorer()
     private var running = false
+    private var unreachable: RommException? = null
     private val runner =
         PullRunner(source, restorer, records, {
             settings
@@ -86,6 +88,7 @@ class VersionsTest {
             into: File,
         ) {
             downloads += id
+            unreachable?.let { throw it }
             into.writeText("version $id")
         }
 
@@ -159,6 +162,29 @@ class VersionsTest {
             },
         )
         assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun rommOutOfReachIsAFailedRestore() {
+        unreachable = RommException.Unreachable(java.io.IOException("no route to host"))
+        assertIs<RestoreOutcome.Failed>(runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) })
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun signedOutDeviceDoesntRestore() {
+        settings = settings.copy(deviceId = null)
+        assertEquals(
+            RestoreOutcome.Failed("Sign in to RomM again."),
+            runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) },
+        )
+        assertEquals(emptyList(), source.downloads)
+    }
+
+    @Test
+    fun saveThatChangedOnTheDeviceMeanwhileIsNotRestoredOver() {
+        restorer.result = RestoreResult.Conflict
+        assertIs<RestoreOutcome.Failed>(runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) })
     }
 
     private companion object {
