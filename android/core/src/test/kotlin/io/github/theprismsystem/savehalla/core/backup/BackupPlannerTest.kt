@@ -6,10 +6,13 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.snapshot
+import io.github.theprismsystem.savehalla.core.definitions.pathOf
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class BackupPlannerTest {
     private val hashed = mutableListOf<String>()
@@ -33,6 +36,22 @@ class BackupPlannerTest {
         now: SaveSnapshot,
         records: Map<String, GameRecord> = emptyMap(),
     ) = runBlocking { planner.plan(dolphin, targets, located, now, SyncRecords(records)) }
+
+    @Test
+    fun stateIsFoundByItsRuleAndSlot() {
+        val (rule, slot) = assertNotNull(dolphin.stateSlot("GSHE01.s02", gshe))
+        assertEquals(2, slot)
+        assertEquals("StateSaves/GSHE01.s02", rule.pathOf("GSHE01.s02"))
+        // A rule without a folder keeps its states in the save root itself.
+        assertEquals("GSHE01.s02", rule.copy(folder = "").pathOf("GSHE01.s02"))
+    }
+
+    @Test
+    fun gameWithoutAnIdHasNoStates() {
+        // Dolphin names states after the game's ID, so without one nothing can be matched.
+        val unknown = gshe.copy(game = gshe.game.copy(identity = null))
+        assertNull(dolphin.stateSlot("GSHE01.s02", unknown))
+    }
 
     @Test
     fun firstRunCollectsGamesWithSaves() {

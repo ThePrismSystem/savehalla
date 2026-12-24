@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -33,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +59,9 @@ class TwoWaySyncTest {
             )
         }
     private val access = LocalRootAccess()
+
+    /** What pulls write through; a test swaps it to lose the helper mid-pull. */
+    private var pullAccess: SaveRootAccess = access
     private var running = emptySet<String>()
     private var collected: CollectResult =
         CollectResult.Collected(
@@ -74,6 +79,10 @@ class TwoWaySyncTest {
     private var restoreResult: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(2))
     private val source = FakeSource()
 
+    /** Run while a backup collects, or after a restore, as another sync or the player would. */
+    private var duringCollect: () -> Unit = {}
+    private var afterRestore: () -> Unit = {}
+
     private val collector =
         object : SaveCollector {
             override fun collect(
@@ -81,6 +90,7 @@ class TwoWaySyncTest {
                 into: File,
             ): CollectResult {
                 into.writeText("unit")
+                duringCollect()
                 return collected
             }
 
@@ -137,6 +147,7 @@ class TwoWaySyncTest {
             ): RestoreResult {
                 restores += request
                 if (restoreResult is RestoreResult.Restored) File(root, gci(gshe)).writeText("restored save")
+                afterRestore()
                 return restoreResult
             }
         }
@@ -146,6 +157,7 @@ class TwoWaySyncTest {
         var states = listOf<RommState>()
         var fail: RommException? = null
         var downloadFail: RommException? = null
+        var stateDownloadFail: RommException? = null
         var listings = 0
 
         override suspend fun saves(
@@ -171,7 +183,10 @@ class TwoWaySyncTest {
         override suspend fun downloadState(
             id: Int,
             into: File,
-        ) = into.writeText("state $id")
+        ) {
+            stateDownloadFail?.let { throw it }
+            into.writeText("state $id")
+        }
     }
 
     private val puller =
@@ -241,7 +256,7 @@ class TwoWaySyncTest {
             val run = EmulatorRun(pkg, dolphin, from.path, snapshot.entries.keys.sorted(), emptyMap())
             val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
             twoWay.run(
-                TwoWayInput(PullPass(run, access), listOf(gshe), located, plan, snapshot) { scan(from, pkg) },
+                TwoWayInput(PullPass(run, pullAccess), listOf(gshe), located, plan, snapshot) { scan(from, pkg) },
                 runner,
                 DEVICE,
             )
@@ -375,6 +390,101 @@ class TwoWaySyncTest {
         assertEquals(emptyList(), uploads)
     }
 
+    /** Both sides changed the save, and the player answered [choice]. */
+    private fun answered(choice: Choice) {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        records.update { Conflicts.answer(it, saveKey, choice) }
+    }
+
+    @Test
+    fun failedPullKeepsTheAnswer() {
+        answered(Choice.KEEP_ROMM)
+        source.downloadFail = RommException.Http(404, "gone")
+        assertEquals(0, sync().pulled)
+        // Used up, the player would be asked again with no word of why their choice didn't stick.
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+        assertTrue("404" in record().lastError.orEmpty())
+    }
+
+    @Test
+    fun retryMidPullKeepsTheAnswers() {
+        answered(Choice.KEEP_ROMM)
+        source.downloadFail = RommException.Unreachable(IOException("down"))
+        assertIs<BackupOutcome.Retry>(sync().outcome)
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun answerWhosePullCameDownIsUsedUpWhenTheRestWaits() {
+        answered(Choice.KEEP_ROMM)
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
+        // The player starts the game once its save is down, before the state comes.
+        afterRestore = { running = setOf(PKG) }
+        val result = sync()
+        assertEquals(1, result.pulled)
+        assertEquals(listOf(gshe.game.path), result.deferred)
+        // Kept, the answer would pull RomM's save again over what the player saves in this session.
+        assertNull(records.read().answers[saveKey])
+    }
+
+    @Test
+    fun answerWhosePullCameDownIsUsedUpWhenALaterPullRetries() {
+        answered(Choice.KEEP_ROMM)
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
+        source.stateDownloadFail = RommException.Unreachable(IOException("down"))
+        assertIs<BackupOutcome.Retry>(sync().outcome)
+        assertNull(records.read().answers[saveKey])
+    }
+
+    @Test
+    fun runningEmulatorKeepsItsAnswer() {
+        answered(Choice.KEEP_ROMM)
+        running = setOf(PKG)
+        assertEquals(listOf(gshe.game.path), sync().deferred)
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun helperGoneMidPullRetriesTheRun() {
+        answered(Choice.KEEP_ROMM)
+        pullAccess =
+            object : SaveRootAccess by access {
+                override suspend fun copy(
+                    path: String,
+                    into: File,
+                ): Unit = throw HelperGone()
+
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw HelperGone()
+            }
+        assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(sync().outcome).game)
+        // Not the game's fault: nothing is noted against it, and the answer waits for the retry.
+        assertNull(record().lastError)
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun stateAnswerKeepRommPullsTheState() {
+        synced()
+        write("StateSaves/GSHE01.s01", "my state")
+        source.saves = listOf(remote("synced"))
+        sync()
+        write("StateSaves/GSHE01.s01", "my newer state")
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
+        sync()
+        val key = Conflicts.key(PKG, gshe.game.path, 1)
+        records.update { Conflicts.answer(it, key, Choice.KEEP_ROMM) }
+        assertEquals(1, sync().pulled)
+        assertEquals("state 7", File(root, "StateSaves/GSHE01.s01").readText())
+        assertNull(records.read().answers[key])
+        assertNull(records.read().conflicts[key])
+    }
+
     @Test
     fun keepDevicesUploadsWithOverwrite() {
         synced()
@@ -412,12 +522,62 @@ class TwoWaySyncTest {
         synced()
         write("StateSaves/GSHE01.s01", "my state")
         source.saves = listOf(remote("synced"))
-        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         val result = sync()
         assertEquals("GSHE01.s01", stateUploads.single().fileName)
         assertEquals("state 6", File(root, "StateSaves/GSHE01.s02").readText())
         assertEquals(1, result.pulled)
-        assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to "r2"), record().stateRemoteHashes)
+        assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to fakeStateHash(6)), record().stateRemoteHashes)
+    }
+
+    @Test
+    fun statePullLeavesAChangedSaveToUpload() {
+        synced()
+        changeHere()
+        // A proxy refuses the save, while a state from another device comes down in the same run.
+        refuseUpload = RommException.Http(413, "too large")
+        source.saves = listOf(remote("synced"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
+        assertEquals(1, sync().pulled)
+        assertEquals(emptyList(), uploads)
+        refuseUpload = null
+        sync()
+        assertEquals("autosave", uploads.single().slot)
+    }
+
+    @Test
+    fun emulatorStartedDuringPullsDefersTheRest() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
+        // The player starts the emulator while its save comes down.
+        afterRestore = { running = setOf(PKG) }
+        val result = sync()
+        assertEquals(1, result.pulled)
+        assertEquals(listOf(gshe.game.path), result.deferred)
+        assertFalse(File(root, "StateSaves/GSHE01.s02").exists())
+    }
+
+    @Test
+    fun backupAfterARestoreKeepsTheRestoresState() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("synced"))
+        // A launch pull restores the same save while this backup collects it.
+        duringCollect = {
+            duringCollect = {}
+            val pass = PullPass(EmulatorRun(PKG, dolphin, root.path, emptyList(), emptyMap()), access)
+            runBlocking { puller.pullSave(pass, gshe, remote("theirs"), listOf(gci(gshe)), true) }
+        }
+        sync()
+        // sigil's base for the save is the restore's: the backup collected from the save before it.
+        assertEquals(
+            listOf(Base64.getEncoder().encodeToString(byteArrayOf(2))),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
     }
 
     @Test
@@ -427,7 +587,7 @@ class TwoWaySyncTest {
         source.saves = listOf(remote("synced"))
         sync()
         write("StateSaves/GSHE01.s01", "my newer state")
-        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
         sync()
         val conflict = assertNotNull(records.read().conflicts[Conflicts.key(PKG, gshe.game.path, 1)])
         assertEquals(7, conflict.remoteId)
@@ -442,7 +602,7 @@ class TwoWaySyncTest {
         changeHere()
         refuseUpload = RommException.Unreachable(IOException("down"))
         source.saves = listOf(remote("synced"))
-        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         val result = sync()
         assertIs<BackupOutcome.Retry>(result.outcome)
         assertEquals(0, result.pulled)
@@ -477,6 +637,20 @@ class TwoWaySyncTest {
         assertEquals(0, result.pulled)
         assertEquals("my save", File(root, gci(gshe)).readText())
         assertNotNull(record().lastError)
+    }
+
+    @Test
+    fun rommRefusalFallsBackToBackupOnly() {
+        synced()
+        changeHere()
+        // RomM answers, but won't list: a retry would get the same answer, and nothing would go up meanwhile.
+        source.fail = RommException.Http(422, "rom_ids")
+        val result = sync()
+        assertEquals(BackupOutcome.Done(1, 0), result.outcome)
+        assertEquals("autosave", uploads.single().slot)
+        assertEquals(false, uploads.single().overwrite)
+        assertTrue("422" in assertNotNull(result.fallback))
+        assertEquals(emptyList(), restores)
     }
 
     @Test

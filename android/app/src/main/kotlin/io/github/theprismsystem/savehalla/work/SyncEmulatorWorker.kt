@@ -90,7 +90,15 @@ class SyncEmulatorWorker(
     ): Result =
         runCatching { sync(pkg, client, session) }.fold(
             onSuccess = { ran ->
-                graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
+                // A run that fell back to a backup still says why, until a full run clears it.
+                val fallback = (ran.first as? SyncResult.Ran)?.fallback
+                if (fallback ==
+                    null
+                ) {
+                    graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
+                } else {
+                    graph.noteProblem(pkg, fallback)
+                }
                 val reported = report(pkg, ran)
                 // A helper that went away mid-run can leave games unread; run again once it's back.
                 if (session.isGone) Result.retry() else reported
@@ -105,13 +113,7 @@ class SyncEmulatorWorker(
     ): Result {
         val failure = runFailureOf(e)
         Log.w(TAG, "Sync of $pkg stopped: ${e.forLog()}")
-        var isNew = false
-        graph.records.update { all ->
-            val (noted, new) = all.withEmulatorError(pkg, EmulatorError(failure.message, System.currentTimeMillis()))
-            isNew = new
-            noted
-        }
-        if (isNew) graph.notifier.attention(AttentionKind.SYNC_FAILED, graph.nameOf(pkg), failure.message)
+        graph.noteProblem(pkg, failure.message)
         return if (failure is RunFailure.Retry) Result.retry() else Result.failure()
     }
 
@@ -228,4 +230,18 @@ class SyncEmulatorWorker(
                 ).enqueueUniqueWork("sync-$pkg", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
     }
+}
+
+/** Notes [message] as what's wrong with the emulator's sync, and tells the player when it's new. */
+private fun SyncGraph.noteProblem(
+    pkg: String,
+    message: String,
+) {
+    var isNew = false
+    records.update { all ->
+        val (noted, new) = all.withEmulatorError(pkg, EmulatorError(message, System.currentTimeMillis()))
+        isNew = new
+        noted
+    }
+    if (isNew) notifier.attention(AttentionKind.SYNC_FAILED, nameOf(pkg), message)
 }

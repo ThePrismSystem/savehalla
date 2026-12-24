@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.launch.holding
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import java.io.IOException
@@ -23,7 +24,7 @@ sealed interface RestoreOutcome {
 class Versions(
     private val pulls: PullRunner,
     private val access: SaveRootAccess,
-    private val glance: suspend (String) -> LaunchGlance?,
+    private val glance: suspend (String) -> List<LaunchGlance>,
     private val running: suspend (String) -> Boolean,
 ) {
     /** Puts [version] in place of the save of the game at [gamePath], which [pkg] plays, while [pkg] is closed. */
@@ -43,7 +44,7 @@ class Versions(
         version: RommSave,
         pkg: String,
     ): RestoreOutcome {
-        val seen = glance(pkg)
+        val seen = glance(pkg).holding(gamePath)
         val target = seen?.targets?.firstOrNull { it.game.path == gamePath }
         val outcome =
             if (seen == null || target == null) {
@@ -61,13 +62,15 @@ class Versions(
             is PullOutcome.Failed -> RestoreOutcome.Failed(outcome.reason)
             is PullOutcome.Retry -> RestoreOutcome.Failed(outcome.reason)
             PullOutcome.SignedOut -> RestoreOutcome.Failed(SIGNED_OUT)
-            PullOutcome.Conflict -> RestoreOutcome.Failed(NOT_FOUND)
+            PullOutcome.Conflict -> RestoreOutcome.Failed(CHANGED_HERE)
         }
     }
 
     companion object {
         private const val NOT_FOUND = "The emulator doesn't list this game."
         private const val SIGNED_OUT = "Sign in to RomM again."
+        private const val CHANGED_HERE =
+            "The save on this device changed since the last sync, so it wasn't replaced. Try again after the next sync."
 
         /** Every save of [romId] in [slot], newest first. */
         suspend fun list(

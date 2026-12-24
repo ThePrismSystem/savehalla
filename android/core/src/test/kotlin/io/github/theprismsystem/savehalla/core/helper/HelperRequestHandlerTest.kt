@@ -24,6 +24,7 @@ class HelperRequestHandlerTest {
     private val held = mutableSetOf("org.pkg" to 7)
     private val resumed = mutableListOf<Pair<String, Int>>()
     private var overlays = 0
+    private var overlayAllowed = true
     private val bootLines = mutableListOf<Boolean>()
     private var bootScript = true
     private var stopped = false
@@ -68,8 +69,9 @@ class HelperRequestHandlerTest {
                         order += "release all"
                     }
 
-                    override fun allowOverlay() {
+                    override fun allowOverlay(): Boolean {
                         overlays++
+                        return overlayAllowed
                     }
 
                     override fun setBootLine(enabled: Boolean): Boolean {
@@ -280,7 +282,7 @@ class HelperRequestHandlerTest {
 
         override fun releaseAll() = Unit
 
-        override fun allowOverlay() = Unit
+        override fun allowOverlay() = true
 
         override fun setBootLine(enabled: Boolean) = false
     }
@@ -741,6 +743,13 @@ class HelperRequestHandlerTest {
         // The request names no package: the helper only ever lets its own app draw over others.
         assertEquals(Ok(9), handler.handle(AllowOverlay(9)).first)
         assertEquals(1, overlays)
+    }
+
+    @Test
+    fun overlayRefusedIsAFailure() {
+        // appops failing, or the device not allowing it, must reach the app, which then leaves a conflict.
+        overlayAllowed = false
+        assertIs<Failure>(handler.handle(AllowOverlay(9)).first)
     }
 
     @Test

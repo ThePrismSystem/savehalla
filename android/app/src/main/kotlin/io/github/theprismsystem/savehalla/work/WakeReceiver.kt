@@ -30,7 +30,10 @@ class WakeReceiver : BroadcastReceiver() {
         val pkg = intent.getStringExtra(HelperNames.WAKE_PACKAGE_EXTRA) ?: return
         when (intent.action) {
             HelperNames.WAKE_ACTION -> SyncEmulatorWorker.enqueue(context, pkg)
-            HelperNames.HOLD_ACTION -> held(context, pkg, intent.getIntExtra(HelperNames.WAKE_PID_EXTRA, -1))
+            HelperNames.HOLD_ACTION -> {
+                val pid = intent.getIntExtra(HelperNames.WAKE_PID_EXTRA, -1)
+                held(context, pkg, pid, intent.getLongExtra(HelperNames.WAKE_AT_EXTRA, System.currentTimeMillis()))
+            }
         }
     }
 
@@ -39,6 +42,7 @@ class WakeReceiver : BroadcastReceiver() {
         context: Context,
         pkg: String,
         pid: Int,
+        atMs: Long,
     ) {
         val pending = goAsync()
         val scope =
@@ -53,7 +57,7 @@ class WakeReceiver : BroadcastReceiver() {
                     val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
                     if (launched is LaunchResult.Running) {
                         try {
-                            LaunchGuard(context.applicationContext, graph).onHeld(launched.session, pkg, pid)
+                            LaunchGuard(context.applicationContext, graph).onHeld(launched.session, pkg, pid, atMs)
                         } finally {
                             launched.session.close()
                         }

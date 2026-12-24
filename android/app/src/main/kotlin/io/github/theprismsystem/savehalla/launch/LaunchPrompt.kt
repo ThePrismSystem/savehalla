@@ -3,19 +3,19 @@ package io.github.theprismsystem.savehalla.launch
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.EventType
+import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Resume
+import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
-import io.github.theprismsystem.savehalla.core.sync.Choice
-import io.github.theprismsystem.savehalla.core.sync.Conflict
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -25,92 +25,90 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** A starting emulator's process the helper holds, and the session that can let it run. */
+/**
+ * A starting emulator's process the helper holds since [atMs], and the session that can let it run.
+ * [released] turns true once the helper has let it run, after which nothing may write its saves.
+ */
 @DeviceOnly
 class Held(
     val session: HelperSession,
     val pkg: String,
     val pid: Int,
-)
+    val atMs: Long,
+) {
+    @Volatile
+    var released = false
+        private set
+
+    fun markReleased() {
+        released = true
+    }
+
+    /** Whether a pull may start writing its save at [nowMs]: before the helper lets the emulator run. */
+    fun mayWrite(nowMs: Long): Boolean = !released && LaunchAnswer.mayWrite(atMs, nowMs)
+}
 
 /**
  * Asks over a held emulator whether to use RomM's newer saves. A pulls them, B keeps this device's
- * for the next sync to upload; either way the emulator runs again. Without an answer in [answerMs],
- * or if the helper lets the emulator run first, the popup closes, the emulator runs and the offers
- * wait on the status screen as conflicts.
+ * for the next sync to upload; either way the emulator runs again. The popup waits [answerMs] at
+ * most, and never past the point that would leave the pull too little of the helper's hold. Without
+ * an answer, or if the helper lets the emulator run first, the popup closes, the emulator runs and
+ * the offers wait on the status screen as conflicts, as does any pull that didn't come down.
  */
 @DeviceOnly
 class LaunchPrompt(
     private val popup: LaunchPopup,
     private val records: JsonFileStore<SyncRecords>,
     private val answerMs: Long = ANSWER_MS,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** What became of each pull A asked for; empty for B or no answer. */
     suspend fun ask(
         held: Held,
         offer: LaunchDecision.Offer,
         shown: LaunchUi,
         pull: suspend (LaunchOffer) -> PullOutcome,
-    ) {
-        try {
-            act(answer(held, shown), held.pkg, offer, shown, pull)
-        } finally {
-            // Whatever happened, the emulator runs: a pull that failed leaves this device's save.
-            withContext(NonCancellable) { resume(held) }
-        }
-    }
-
-    private suspend fun act(
-        choice: Boolean?,
-        pkg: String,
-        offer: LaunchDecision.Offer,
-        shown: LaunchUi,
-        pull: suspend (LaunchOffer) -> PullOutcome,
-    ) {
-        when (choice) {
-            true -> offer.games.forEach { if (pull(it) == PullOutcome.Conflict) conflicted(pkg, it, null) }
-            false -> {
-                val keys = offer.games.map { Conflicts.key(pkg, it.target.game.path, null) }
-                records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
-            }
-            null -> offer.games.zip(shown.games) { game, ui -> conflicted(pkg, game, ui.hereMs) }
-        }
-    }
-
-    /** True for A, false for B, null when no answer came in time or the helper let the emulator run. */
-    private suspend fun answer(
-        held: Held,
-        shown: LaunchUi,
-    ): Boolean? =
+    ): List<Pair<LaunchOffer, PullOutcome>> =
         coroutineScope {
-            val answer = CompletableDeferred<Boolean>()
+            // Watched through the answer and the pulls alike: once the emulator runs, nothing is written.
             val released =
                 async(start = CoroutineStart.UNDISPATCHED) {
-                    held.session.events.firstOrNull { it.type == EventType.RELEASED && it.pid == held.pid }
+                    held.session.events
+                        .firstOrNull { it.type == EventType.RELEASED && it.pid == held.pid }
+                        ?.also { held.markReleased() }
                 }
             try {
-                withContext(Dispatchers.Main) { popup.show(shown) { answer.complete(it) } }
-                withTimeoutOrNull(answerMs) {
-                    select {
-                        answer.onAwait { it }
-                        released.onAwait { null }
-                    }
-                }
+                val window = minOf(answerMs, LaunchAnswer.answerWindowMs(held.atMs, now()))
+                val choice = if (window > 0) answer(shown, window, released) else null
+                LaunchAnswer(
+                    records,
+                    held.pkg,
+                ).act(choice, offer, shown.games.map { it.hereMs }, { !held.mayWrite(now()) }, pull)
             } finally {
                 released.cancel()
-                withContext(NonCancellable + Dispatchers.Main) { popup.dismiss() }
+                // Whatever happened, the emulator runs: a pull that failed leaves this device's save.
+                withContext(NonCancellable) { resume(held) }
             }
         }
 
-    private fun conflicted(
-        pkg: String,
-        game: LaunchOffer,
-        changedAtMs: Long?,
-    ) {
-        val remote = game.remote
-        val conflict =
-            Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = changedAtMs)
-                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId)
-        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
+    /** True for A, false for B, null when no answer came in [windowMs] or the helper let the emulator run. */
+    private suspend fun answer(
+        shown: LaunchUi,
+        windowMs: Long,
+        released: Deferred<HelperEvent?>,
+    ): Boolean? {
+        val answer = CompletableDeferred<Boolean>()
+        return try {
+            withContext(Dispatchers.Main) { popup.show(shown) { answer.complete(it) } }
+            withTimeoutOrNull(windowMs) {
+                select {
+                    answer.onAwait { it }
+                    released.onAwait { null }
+                }
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) { popup.dismiss() }
+        }
     }
 
     private suspend fun resume(held: Held) {

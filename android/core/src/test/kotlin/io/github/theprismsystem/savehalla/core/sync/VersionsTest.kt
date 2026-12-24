@@ -56,9 +56,9 @@ class VersionsTest {
             if (it ==
                 PKG
             ) {
-                glance
+                listOf(glance)
             } else {
-                null
+                emptyList()
             }
         }) { if (helperGone) throw HelperGone() else running }
 
@@ -175,6 +175,18 @@ class VersionsTest {
     }
 
     @Test
+    fun conflictIsReportedAsAConflict() {
+        restorer.result = RestoreResult.Conflict
+        assertEquals(
+            RestoreOutcome.Failed(
+                "The save on this device changed since the last sync, so it wasn't replaced. " +
+                    "Try again after the next sync.",
+            ),
+            runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) },
+        )
+    }
+
+    @Test
     fun rommOutOfReachIsAFailedRestore() {
         unreachable = RommException.Unreachable(java.io.IOException("no route to host"))
         assertIs<RestoreOutcome.Failed>(runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) })
@@ -213,7 +225,7 @@ class VersionsTest {
 
     @Test
     fun anIoErrorWithoutAMessageSaysTheHelperStoppedAnswering() {
-        val quiet = Versions(runner, LocalRootAccess(), { glance }) { throw java.io.IOException() }
+        val quiet = Versions(runner, LocalRootAccess(), { listOf(glance) }) { throw java.io.IOException() }
         assertEquals(
             RestoreOutcome.Failed(HelperGone.MESSAGE),
             runBlocking { quiet.restore(gshe.game.path, save(2, "x"), PKG) },

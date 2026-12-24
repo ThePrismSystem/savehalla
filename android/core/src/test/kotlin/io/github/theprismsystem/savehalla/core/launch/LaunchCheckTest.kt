@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class LaunchCheckTest {
     private val pkg = "org.dolphinemu.dolphinemu"
@@ -64,7 +65,7 @@ class LaunchCheckTest {
     private var changed = false
     private val glances = mutableListOf<String>()
 
-    private fun glance(asked: String): LaunchGlance? {
+    private fun glance(asked: String): List<LaunchGlance> {
         glances += asked
         val entries = mapOf(gci(gshe) to entry(gci(gshe), mtime = if (changed) 2 else 1))
         val plan =
@@ -73,8 +74,8 @@ class LaunchCheckTest {
                 states = emptyList(),
                 entries = mapOf(gshe.game.path to entries, gale.game.path to emptyMap()),
             )
-        return LaunchGlance(EmulatorRun(pkg, dolphin, "/root", emptyList(), emptyMap()), listOf(gshe, gale), plan)
-            .takeIf { asked == pkg }
+        val seen = LaunchGlance(EmulatorRun(pkg, dolphin, "/root", emptyList(), emptyMap()), listOf(gshe, gale), plan)
+        return if (asked == pkg) listOf(seen) else emptyList()
     }
 
     private val check = LaunchCheck(source, { records }, ::glance)
@@ -130,6 +131,34 @@ class LaunchCheckTest {
             slowMs = 5_000
             assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
             assertEquals(LaunchCheck.BUDGET_MS, currentTime)
+        }
+
+    @Test
+    fun slowCheckSaysHowLongTheWalkTook() =
+        runTest {
+            val logs = mutableListOf<String>()
+            val timed = LaunchCheck(source, { records }, ::glance, log = { logs += it }, now = { currentTime })
+            saves = listOf(save(1, "theirs"))
+            slowMs = 5_000
+            assertEquals(LaunchDecision.Resume, timed.check(pkg, "dev-1"))
+            assertEquals(listOf("The launch check of $pkg gave up after 2000 ms; the walk took 0 ms"), logs)
+            failure = RommException.Unreachable(IOException("down"))
+            slowMs = 0
+            timed.check(pkg, "dev-1")
+            assertTrue("RomM can't be reached" in logs.last(), logs.last())
+        }
+
+    @Test
+    fun slowWalkSaysItHadntFinished() =
+        runTest {
+            val logs = mutableListOf<String>()
+            val slow: suspend (String) -> List<LaunchGlance> = {
+                delay(5_000)
+                glance(it)
+            }
+            val timed = LaunchCheck(source, { records }, slow, log = { logs += it }, now = { currentTime })
+            assertEquals(LaunchDecision.Resume, timed.check(pkg, "dev-1"))
+            assertEquals(listOf("The launch check of $pkg gave up after 2000 ms; the walk hadn't finished"), logs)
         }
 
     @Test

@@ -23,4 +23,11 @@ sealed class RommException(
     class Unreachable(
         cause: IOException,
     ) : RommException("RomM can't be reached (${cause::class.simpleName})", cause)
+
+    /** Worth trying again later: RomM couldn't be reached or failed itself. Any other answer will be the same. */
+    val retryable: Boolean get() = this is Unreachable || (this is Http && code >= SERVER_ERROR)
+
+    private companion object {
+        const val SERVER_ERROR = 500
+    }
 }

@@ -22,6 +22,10 @@ class LaunchGlance(
     val plan: BackupPlan,
 )
 
+/** The glance whose games include the one at [gamePath]. */
+fun List<LaunchGlance>.holding(gamePath: String): LaunchGlance? =
+    firstOrNull { glance -> glance.targets.any { it.game.path == gamePath } }
+
 sealed interface LaunchDecision {
     data object Resume : LaunchDecision
 
@@ -45,51 +49,81 @@ data class LaunchOffer(
 class LaunchCheck(
     private val source: SaveSource,
     private val records: () -> SyncRecords,
-    private val glance: suspend (pkg: String) -> LaunchGlance?,
+    private val glance: suspend (pkg: String) -> List<LaunchGlance>,
     private val budgetMs: Long = BUDGET_MS,
+    private val log: (String) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     suspend fun check(
         pkg: String,
         deviceId: String,
-    ): LaunchDecision =
-        try {
-            withTimeoutOrNull(budgetMs) { decide(pkg, deviceId) } ?: LaunchDecision.Resume
-        } catch (_: RommException) {
-            LaunchDecision.Resume
-        } catch (_: IOException) {
-            LaunchDecision.Resume
+    ): LaunchDecision {
+        val started = now()
+        var walkedMs: Long? = null
+        return try {
+            withTimeoutOrNull(budgetMs) { decide(pkg, deviceId) { walkedMs = now() - started } }
+                ?: LaunchDecision.Resume.also {
+                    // Says how often the question can't be asked in time, and whether the walk is why.
+                    val walk = walkedMs?.let { "the walk took $it ms" } ?: "the walk hadn't finished"
+                    log("The launch check of $pkg gave up after $budgetMs ms; $walk")
+                }
+        } catch (e: RommException) {
+            failed(pkg, e)
+        } catch (e: IOException) {
+            failed(pkg, e)
         }
+    }
+
+    private fun failed(
+        pkg: String,
+        e: Exception,
+    ): LaunchDecision {
+        log("The launch check of $pkg failed: ${e.message}")
+        return LaunchDecision.Resume
+    }
 
     private suspend fun decide(
         pkg: String,
         deviceId: String,
+        walked: () -> Unit,
     ): LaunchDecision {
         val seen = glance(pkg)
+        walked()
         val ids =
             seen
-                ?.targets
-                ?.map { it.romId }
-                ?.distinct()
-                .orEmpty()
+                .flatMap { it.targets }
+                .map { it.romId }
+                .distinct()
         val offers =
-            if (seen == null || ids.isEmpty()) {
+            if (ids.isEmpty()) {
                 emptyList()
             } else {
-                val definition = seen.run.definition
-                val remote = RemoteView.of(source.saves(ids, Settings.SHARED_SLOT), emptyList(), definition.layout)
+                // One listing for every folder; each folder's games are decided by their own layout.
+                val saves = source.saves(ids, Settings.SHARED_SLOT)
                 val known = records().forPackage(pkg)
-                TwoWayPlanner(definition, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
-                    val asks = it.save == SyncAction.DOWNLOAD || it.save == SyncAction.CONFLICT
-                    it.remoteSave?.takeIf { asks }?.let { save ->
-                        LaunchOffer(
-                            it.target,
-                            save,
-                            it.save == SyncAction.CONFLICT,
-                        )
-                    }
-                }
+                seen.flatMap { offersIn(it, saves, known, deviceId) }
             }
         return if (offers.isEmpty()) LaunchDecision.Resume else LaunchDecision.Offer(offers)
+    }
+
+    private fun offersIn(
+        seen: LaunchGlance,
+        saves: List<RommSave>,
+        known: SyncRecords,
+        deviceId: String,
+    ): List<LaunchOffer> {
+        val definition = seen.run.definition
+        val remote = RemoteView.of(saves, emptyList(), definition.layout)
+        return TwoWayPlanner(definition, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
+            val asks = it.save == SyncAction.DOWNLOAD || it.save == SyncAction.CONFLICT
+            it.remoteSave?.takeIf { asks }?.let { save ->
+                LaunchOffer(
+                    it.target,
+                    save,
+                    it.save == SyncAction.CONFLICT,
+                )
+            }
+        }
     }
 
     companion object {

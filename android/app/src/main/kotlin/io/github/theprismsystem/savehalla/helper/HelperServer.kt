@@ -158,7 +158,7 @@ class HelperServer(
     private fun held(hold: LaunchGate.Hold) {
         Log.i(TAG, "Holding ${hold.pkg} (${hold.pid})")
         if (!push(HelperEvent(EventType.HELD, hold.pkg, hold.pid, hold.atMs))) {
-            AppWaker.wakeForHold(hold.pkg, hold.pid)
+            AppWaker.wakeForHold(hold.pkg, hold.pid, hold.atMs)
         }
     }
 

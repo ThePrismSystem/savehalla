@@ -112,16 +112,14 @@ class BackupRunner(
             null
         } catch (_: RommException.Unauthorized) {
             BackupOutcome.SignedOut
-        } catch (e: RommException.Unreachable) {
-            BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
-        } catch (e: RommException.Http) {
-            if (e.code >= SERVER_ERROR) {
+        } catch (e: RommException.Conflict) {
+            null.also { conflicted(target, pkg, e.message.orEmpty()) }
+        } catch (e: RommException) {
+            if (e.retryable) {
                 BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
             } else {
                 null.also { recordError(target, pkg, e.message.orEmpty()) }
             }
-        } catch (e: RommException.Conflict) {
-            null.also { conflicted(target, pkg, e.message.orEmpty()) }
         } finally {
             environment.uploading(null)
         }
@@ -204,18 +202,14 @@ class BackupRunner(
         private suspend fun collectOrUpload(target: GameTarget): Step {
             val identity = checkNotNull(target.game.identity)
             val key = "${identity.platform}/$layout"
+            val base = records.read().sigilState[key]
             val unit = File(environment.tempDir, "unit-$layout-${target.romId}")
             return try {
-                when (val result = collector.collect(request(target, identity, key), unit)) {
+                when (val result = collector.collect(request(target, identity, base), unit)) {
                     CollectResult.NoSaves -> Step.Next
                     is CollectResult.Collected ->
                         if (result.changed || target.game.path in plan.force) {
-                            upload(
-                                target,
-                                result,
-                                unit,
-                                key,
-                            ).toStep()
+                            upload(target, result, unit, key to base).toStep()
                         } else {
                             keep(target)
                         }
@@ -229,7 +223,7 @@ class BackupRunner(
         private fun request(
             target: GameTarget,
             identity: GameIdentity,
-            key: String,
+            base: String?,
         ) = CollectRequest(
             identity,
             layout,
@@ -238,7 +232,7 @@ class BackupRunner(
             emulator.listing,
             emulator.options,
             settings.profiles[pkg] ?: emulator.profile,
-            records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
+            base?.let { BASE64_IN.decode(it) },
             emulator.redirects,
         )
 
@@ -260,7 +254,7 @@ class BackupRunner(
             target: GameTarget,
             result: CollectResult.Collected,
             unit: File,
-            key: String,
+            keyAndBase: Pair<String, String?>,
         ): BackupOutcome? =
             attempt(target, pkg) {
                 val slot = settings.uploadSlot(deviceId)
@@ -281,7 +275,17 @@ class BackupRunner(
                 )
                 val entries = plan.entries[target.game.path].orEmpty()
                 val state = BASE64_OUT.encodeToString(result.state)
+                val (key, base) = keyAndBase
                 records.update { all ->
+                    // A restore since the collect wrote a newer base for sigil; this one is older than it.
+                    val sigilState =
+                        if (all.sigilState[key] ==
+                            base
+                        ) {
+                            all.sigilState + (key to state)
+                        } else {
+                            all.sigilState
+                        }
                     all
                         .withGame(target.game.path, target.romId, pkg) {
                             it.copy(
@@ -292,7 +296,7 @@ class BackupRunner(
                                 lastError = null,
                                 emulatorVersion = version,
                             )
-                        }.copy(sigilState = all.sigilState + (key to state))
+                        }.copy(sigilState = sigilState)
                 }
                 uploaded++
             }
@@ -372,7 +376,6 @@ class BackupRunner(
     private companion object {
         const val AMBIGUOUS = "AMBIGUOUS"
         const val UNCOLLECTED = "UNCOLLECTED"
-        const val SERVER_ERROR = 500
         val BASE64_IN: Base64.Decoder = Base64.getDecoder()
         val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
     }

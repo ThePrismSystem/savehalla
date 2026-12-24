@@ -30,9 +30,9 @@ device.
 
 SaveHalla uploads what changed, then looks in RomM for saves and save states of that
 emulator's games. One that is newer in RomM, and that hasn't changed on the device
-since the last sync, is copied to the device. Nothing is written while the emulator
-runs: if you start it again first, the rest waits until it closes. The check every 6
-hours does the same.
+since the last sync, is copied to the device. Before each copy SaveHalla checks that the
+emulator isn't running. If you start it again, the rest waits until it closes; a copy
+already under way finishes first. The check every 6 hours does the same.
 
 ### When you start a game
 
@@ -43,9 +43,14 @@ emulator's games. If it doesn't, or doesn't answer in time, the emulator goes on
 
 When RomM has a newer save, a popup over the emulator says so. Press A for Use RomM's
 or B for Keep this one. The emulator goes on once you answer, or after 45 seconds
-without one. Then it starts with the device's save, and the choice waits on the Status
-screen. The popup needs permission to draw over other apps, which the helper
-turns on the first time it's needed.
+without one. The popup closes sooner if waiting longer would leave the download less
+than 15 seconds of the helper's one-minute hold. Without an answer the emulator starts
+with the device's save, and the choice waits on the Status screen. So does a save that
+fails to come down, with a notification. The popup needs permission to draw over other
+apps, which the helper turns on the first time it's needed. If Android refuses, the
+choice waits on the Status screen and a notification says RomM has a newer save.
+
+RetroArch and WatermelonDS games get the same check, in the folder each game saves to.
 
 Only saves are checked at launch. Newer save states come after you close the game.
 
@@ -83,8 +88,8 @@ was made.
 Restore puts one back on the device. The emulator has to be closed. SaveHalla first
 copies the current save to its safety folder, as two-way sync does, then writes the
 version and uploads it, so it becomes the newest save in RomM and, in two-way sync,
-reaches your other devices. Versions of RetroArch games can be listed but not restored
-yet.
+reaches your other devices. A RetroArch game's version goes into its core's save folder,
+and a WatermelonDS game's goes beside the game or into the folder picked in WatermelonDS.
 
 ## The helper
 

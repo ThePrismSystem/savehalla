@@ -18,7 +18,12 @@ object AppWaker {
     fun wakeForHold(
         pkg: String,
         pid: Int,
-    ) = broadcast(pkg, HelperNames.HOLD_ACTION, listOf("--ei", HelperNames.WAKE_PID_EXTRA, pid.toString()))
+        atMs: Long,
+    ) = broadcast(
+        pkg,
+        HelperNames.HOLD_ACTION,
+        listOf("--ei", HelperNames.WAKE_PID_EXTRA, pid.toString(), "--el", HelperNames.WAKE_AT_EXTRA, atMs.toString()),
+    )
 
     private fun broadcast(
         pkg: String,

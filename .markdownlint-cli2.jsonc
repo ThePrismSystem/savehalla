@@ -5,6 +5,8 @@
     "MD013": false,
     // Table cells aren't padded to line up, which would only add churn.
     "MD060": false,
+    // The changelog repeats Added, Fixed and the rest under each release.
+    "MD024": { "siblings_only": true },
   },
   // Files git ignores (node_modules, coverage, build output) are skipped.
   "gitignore": true,

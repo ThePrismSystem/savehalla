@@ -11,6 +11,8 @@ import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -36,11 +38,15 @@ class TwoWayInput(
     val rescan: suspend () -> Pair<SaveSnapshot, BackupPlan>,
 )
 
-/** [deferred] are the games whose newer copy in RomM waits for the emulator to close. */
+/**
+ * [deferred] are the games whose newer copy in RomM waits for the emulator to close; [fallback] says
+ * why only a backup ran, when RomM wouldn't list its saves.
+ */
 data class TwoWayResult(
     val outcome: BackupOutcome,
     val pulled: Int = 0,
     val deferred: List<String> = emptyList(),
+    val fallback: String? = null,
 )
 
 /**
@@ -58,21 +64,24 @@ class TwoWaySync(
         runner: BackupRunner,
         deviceId: String,
     ): TwoWayResult {
-        val (remote, stop) = listed(input)
-        return if (remote == null) TwoWayResult(checkNotNull(stop)) else synced(input, runner, deviceId, remote)
+        val remote =
+            runCatching { listed(input) }.getOrElse { e ->
+                if (e !is RommException) throw e
+                return when {
+                    e is RommException.Unauthorized -> TwoWayResult(BackupOutcome.SignedOut)
+                    e.retryable -> TwoWayResult(BackupOutcome.Retry(e.message.orEmpty()))
+                    // Asking again would get the same answer, so back up as one-way sync would meanwhile.
+                    else -> TwoWayResult(runner.run(input.pass.run, input.plan), fallback = fallbackOf(e))
+                }
+            }
+        return synced(input, runner, deviceId, remote)
     }
 
-    /** RomM's shared slot and states for the run's games, or what stops the run when RomM can't say. */
-    private suspend fun listed(input: TwoWayInput): Pair<RemoteView?, BackupOutcome?> {
+    /** RomM's shared slot and states for the run's games. */
+    private suspend fun listed(input: TwoWayInput): RemoteView {
         val ids = input.targets.map { it.romId }.distinct()
-        return try {
-            val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT)
-            RemoteView.of(saves, twoWay.source.states(ids), input.pass.run.definition.layout) to null
-        } catch (_: RommException.Unauthorized) {
-            null to BackupOutcome.SignedOut
-        } catch (e: RommException) {
-            null to BackupOutcome.Retry(e.message.orEmpty())
-        }
+        val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT)
+        return RemoteView.of(saves, twoWay.source.states(ids), input.pass.run.definition.layout)
     }
 
     private suspend fun synced(
@@ -95,8 +104,8 @@ class TwoWaySync(
             } else {
                 Pulls(stop = outcome)
             }
-        if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled.toSet())
-        if (pulls.stop == null) useAnswers(steps, pulls.deferred)
+        if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled)
+        useAnswers(input.pass.run.pkg, steps, pulls)
         return TwoWayResult(pulls.stop ?: outcome, pulls.pulled.size, pulls.deferred.distinct())
     }
 
@@ -170,7 +179,8 @@ class TwoWaySync(
         return input.plan.copy(
             collect = up,
             states = states,
-            force = up.map { it.game.path }.filter { it !in changed }.toSet(),
+            // Also the plan's own: a save matched to another ROM, which sigil sees as unchanged.
+            force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force }.toSet(),
             overwrite = steps.filter { it.saveAnswer == Choice.KEEP_DEVICE }.map { it.path }.toSet(),
         )
     }
@@ -194,36 +204,80 @@ class TwoWaySync(
         return planned ?: unchanged
     }
 
-    /** Records the files of the games that were pulled as they are now, so the next run sees them unchanged. */
+    /**
+     * Records the files that were pulled as they are now, so the next run sees them unchanged. The
+     * rest of each game's record stays, so a change here that didn't go up still goes up next time.
+     */
     private suspend fun refresh(
         input: TwoWayInput,
-        pulled: Set<String>,
+        pulled: List<PulledItem>,
     ) {
         val (snapshot, plan) = input.rescan()
+        val byPath = pulled.groupBy({ it.path }, { it.slot })
+        val targets = input.targets.associateBy { it.game.path }
         records.update { all ->
             all.copy(
                 games =
                     all.games.mapValues { (key, record) ->
                         val path = pathOfKey(key)
-                        if (packageOfKey(key) != input.pass.run.pkg || path !in pulled) {
+                        val slots = byPath[path]
+                        val target = targets[path]
+                        if (packageOfKey(key) != input.pass.run.pkg || slots == null || target == null) {
                             record
                         } else {
-                            val states =
-                                plan.stateFiles[path].orEmpty().values.mapNotNull { file ->
-                                    snapshot.entries[file]?.let { file to it }
-                                }
-                            record.copy(snapshot = plan.entries[path].orEmpty() + states)
+                            record.copy(snapshot = refreshed(input, record.snapshot, target, slots, snapshot to plan))
                         }
                     },
             )
         }
     }
 
+    /** [old] with the pulled save's files ([slots] holds null) and the pulled state slots' files as they are now. */
+    private fun refreshed(
+        input: TwoWayInput,
+        old: Map<String, FileEntry>,
+        target: GameTarget,
+        slots: List<Int?>,
+        now: Pair<SaveSnapshot, BackupPlan>,
+    ): Map<String, FileEntry> {
+        val (snapshot, plan) = now
+        val path = target.game.path
+        val savePulled = null in slots
+        val definition = input.pass.run.definition
+        val kept =
+            old.filterKeys { file ->
+                val slot = definition.stateSlot(file.substringAfterLast('/'), target, file.substringBeforeLast('/', ""))
+                if (slot == null) !savePulled else slot.second !in slots
+            }
+        val save = if (savePulled) plan.entries[path].orEmpty() else emptyMap()
+        val states =
+            plan.stateFiles[path]
+                .orEmpty()
+                .filterKeys { it in slots }
+                .values
+                .mapNotNull { file -> snapshot.entries[file]?.let { file to it } }
+        return kept + save + states
+    }
+
     private fun useAnswers(
+        pkg: String,
         steps: List<TwoWayStep>,
-        deferred: List<String>,
+        pulls: Pulls,
     ) {
-        val used = steps.filter { it.path !in deferred }.flatMap { it.answered }
-        if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used.toSet()) }
+        // A pull that came down used its answer, even when the run then stopped or the rest waits:
+        // kept, it would bring RomM's copy down again over whatever the player saves next.
+        val pulled = pulls.pulled.map { Conflicts.key(pkg, it.path, it.slot) }
+        val rest =
+            if (pulls.stop == null) {
+                steps.filter { it.path !in pulls.deferred }.flatMap { it.answered } - pulls.failed.toSet()
+            } else {
+                emptyList()
+            }
+        val used = (pulled + rest).toSet()
+        if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used) }
     }
 }
+
+/** Why a run backed up only: RomM answered, but wouldn't list its saves. */
+private fun fallbackOf(e: RommException) =
+    "Two-way sync is paused because RomM wouldn't list its saves (${e.message}). Backups still go up."

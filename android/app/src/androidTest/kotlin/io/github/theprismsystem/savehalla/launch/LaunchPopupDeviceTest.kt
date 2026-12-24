@@ -157,6 +157,19 @@ class LaunchPopupDeviceTest {
         }
 
     @Test
+    fun failedPullIsRecordedAsAConflict() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                val asking = ask(heldStandIn(), outcome = PullOutcome.SignedOut)
+                press("KEYCODE_BUTTON_A")
+                // Told back to the guard, which marks the account signed out and tells the player.
+                assertEquals(offer.games.map { it to PullOutcome.SignedOut }, asking.await())
+                assertEquals(70, records.read().conflicts[key]?.remoteId)
+                while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    @Test
     fun errorWhileHeldStillResumes() =
         runBlocking {
             withTimeout(TIMEOUT_MS) {
@@ -182,21 +195,22 @@ class LaunchPopupDeviceTest {
     private suspend fun CoroutineScope.heldStandIn(ack: Boolean = true): Held {
         val held = next(EventType.HELD)
         shell("am start -n $FAKE/.WriteSavesActivity")
-        val pid = held.await().pid
-        if (ack) assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
-        return Held(session, FAKE, pid)
+        val event = held.await()
+        if (ack) assertIs<Ok>(session.call { Ack(it, FAKE, event.pid) }.first)
+        return Held(session, FAKE, event.pid, event.atMs)
     }
 
     private suspend fun CoroutineScope.ask(
         held: Held,
         answerMs: Long = LaunchPrompt.ANSWER_MS,
-    ): Deferred<Unit> {
+        outcome: PullOutcome = PullOutcome.Pulled,
+    ): Deferred<List<Pair<LaunchOffer, PullOutcome>>> {
         val prompt = LaunchPrompt(popup, records, answerMs)
         val asking =
             async {
                 prompt.ask(held, offer, shown) {
                     pulled += it
-                    PullOutcome.Pulled
+                    outcome
                 }
             }
         while (!popup.focused && !asking.isCompleted) delay(POLL_MS)

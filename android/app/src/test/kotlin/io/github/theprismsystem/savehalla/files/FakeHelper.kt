@@ -115,7 +115,7 @@ class FakeHelper(
 
         override fun running(look: Collection<String>) = emptySet<String>()
 
-        override fun allowOverlay() = Unit
+        override fun allowOverlay() = true
 
         override fun setBootLine(enabled: Boolean) = false
 

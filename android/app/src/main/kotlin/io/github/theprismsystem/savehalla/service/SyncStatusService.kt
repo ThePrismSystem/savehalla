@@ -107,7 +107,11 @@ class SyncStatusService : Service() {
                 // Collecting before the watch goes out, which the helper answers with what's already running.
                 launch(start = CoroutineStart.UNDISPATCHED) {
                     session.events.collect { event ->
-                        if (event.type == EventType.HELD) launch { guard.onHeld(session, event.pkg, event.pid) }
+                        if (event.type ==
+                            EventType.HELD
+                        ) {
+                            launch { guard.onHeld(session, event.pkg, event.pid, event.atMs) }
+                        }
                         queue(detector.onEvent(event))
                         RunningEmulators.packages = detector.running()
                     }

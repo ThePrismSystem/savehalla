@@ -183,10 +183,12 @@ abstract class EmulatorSyncFixture {
         }
 
     protected val saves = mutableListOf<SaveUpload>()
+    protected var uploadFailure: RommException? = null
     protected val states = mutableListOf<StateUpload>()
     protected val uploader =
         object : SaveUploader {
             override suspend fun uploadSave(upload: SaveUpload): RommSave {
+                uploadFailure?.let { throw it }
                 saves += upload
                 return RommSave(
                     1,
@@ -272,6 +274,7 @@ abstract class EmulatorSyncFixture {
         }
 
     protected var remoteSaves = listOf<RommSave>()
+    protected var remoteStates = listOf<RommState>()
     protected var listings = 0
     protected val restored = mutableListOf<RestoreRequest>()
     protected val saveSource =
@@ -284,7 +287,7 @@ abstract class EmulatorSyncFixture {
                 return remoteSaves
             }
 
-            override suspend fun states(romIds: List<Int>) = emptyList<RommState>()
+            override suspend fun states(romIds: List<Int>) = remoteStates.filter { it.romId in romIds }
 
             override suspend fun downloadSave(
                 id: Int,
@@ -375,3 +378,10 @@ abstract class EmulatorSyncFixture {
         const val DAY = 24L * 60 * 60 * 1000
     }
 }
+
+/** RomM's hash of the state the fake sources send for [id]: the MD5 of its bytes. */
+internal fun fakeStateHash(id: Int): String =
+    java.security.MessageDigest
+        .getInstance("MD5")
+        .digest("state $id".toByteArray())
+        .joinToString("") { "%02x".format(it) }

@@ -137,29 +137,29 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         write("StateSaves/GSHE01.s01", "state")
         sync()
         val sync = glanceSync()
-        val unchanged = runBlocking { sync.glance(pkg, access) }
-        assertEquals(listOf(7), unchanged?.targets?.map { it.romId })
-        assertEquals(root.path, unchanged?.run?.saveRoot)
-        assertEquals(dolphin, unchanged?.run?.definition)
-        assertEquals(emptyList(), unchanged?.plan?.collect)
+        val unchanged = runBlocking { sync.glance(pkg, access) }.single()
+        assertEquals(listOf(7), unchanged.targets.map { it.romId })
+        assertEquals(root.path, unchanged.run.saveRoot)
+        assertEquals(dolphin, unchanged.run.definition)
+        assertEquals(emptyList(), unchanged.plan.collect)
         assertEquals(
             setOf(gci),
             unchanged
-                ?.plan
-                ?.entries
-                ?.values
-                ?.flatMap { it.keys }
-                ?.toSet(),
+                .plan
+                .entries
+                .values
+                .flatMap { it.keys }
+                .toSet(),
         )
         File(root, gci).apply { writeText("newer save") }.setLastModified(System.currentTimeMillis() + 60_000)
         val identifiedBefore = identified
         val sleepsBefore = sleeps.size
-        val changed = runBlocking { sync.glance(pkg, access) }
-        assertEquals(listOf(7), changed?.plan?.collect?.map { it.romId })
-        assertEquals(emptyList(), changed?.plan?.states)
+        val changed = runBlocking { sync.glance(pkg, access) }.single()
+        assertEquals(listOf(7), changed.plan.collect.map { it.romId })
+        assertEquals(emptyList(), changed.plan.states)
         assertEquals(identifiedBefore, identified)
         assertEquals(sleepsBefore, sleeps.size)
-        assertEquals(null, runBlocking { sync.glance("org.other.emulator", access) })
+        assertEquals(emptyList(), runBlocking { sync.glance("org.other.emulator", access) })
     }
 
     @Test
@@ -289,6 +289,27 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
         sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))))
         assertEquals(moved.path, requests.single().saveRoot)
+    }
+
+    @Test
+    fun rematchedGameUploadsInBackupOnly() = rematchedGameUploads(twoWay = null)
+
+    @Test
+    fun rematchedGameUploadsInTwoWay() = rematchedGameUploads(twoWay())
+
+    private fun rematchedGameUploads(twoWay: TwoWay?) {
+        if (twoWay != null) settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci)
+        roms = mutableListOf(rom(7, "47534845"), rom(8, "47534845"))
+        stores.answers.update { it.with(disc.path, 7) }
+        sync(twoWay = twoWay)
+        assertEquals(listOf(7), saves.map { it.romId })
+        saves.clear()
+        // The player answers "Which game" again; sigil, keeping its state per platform, sees no change.
+        stores.answers.update { it.with(disc.path, 8) }
+        answer = CollectResult.Collected("save.gci", "content", "identity", false, byteArrayOf(1), 4)
+        sync(twoWay = twoWay)
+        assertEquals(listOf(8), saves.map { it.romId })
     }
 
     @Test
@@ -454,26 +475,55 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
-    fun cardNamedByTitleGivesTheTitleAsContentPath() {
+    fun glanceSkipsWhatASyncSkips() {
+        write(gci)
+        sync()
+        val sync = glanceSync()
+        settings.update { it.copy(watched = emptySet()) }
+        assertEquals(emptyList(), runBlocking { sync.glance(pkg, access) })
+        settings.update { it.copy(watched = setOf(pkg)) }
+        root.deleteRecursively()
+        assertEquals(emptyList(), runBlocking { sync.glance(pkg, access) })
+    }
+
+    @Test
+    fun glanceFindsAGameOnItsMemoryCard() {
+        val duckstation = duckstationWithACard()
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        val seen = runBlocking { glanceSync(listOf(duckstation)).glance("com.github.stenzek.duckstation", access) }
+        assertEquals(
+            setOf("memcards/Final Fantasy VII_1.mcd"),
+            seen
+                .single()
+                .plan.entries.values
+                .flatMap { it.keys }
+                .toSet(),
+        )
+    }
+
+    private fun duckstationWithACard(): EmulatorDefinition {
         val station = File(dir, "duckstation").apply { mkdirs() }
         val chd = File(games, "Final Fantasy VII (Disc 1).chd").apply { writeText("ff7") }
         identities[chd.name] = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
         roms = mutableListOf(rom(11, "SCUS-94163", platform = "psx"))
         write("memcards/Final Fantasy VII_1.mcd", under = station)
         cards["memcards/Final Fantasy VII_1.mcd"] = listOf("SCUS-94163")
-        val duckstation =
-            EmulatorDefinition(
-                "duckstation",
-                "DuckStation",
-                listOf("com.github.stenzek.duckstation"),
-                "duckstation",
-                listOf("psx"),
-                mapOf("psx" to listOf("chd")),
-                listOf(station.path),
-                cardsNamedByTitle = true,
-            )
         settings.update { it.copy(watched = setOf("com.github.stenzek.duckstation")) }
-        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        return EmulatorDefinition(
+            "duckstation",
+            "DuckStation",
+            listOf("com.github.stenzek.duckstation"),
+            "duckstation",
+            listOf("psx"),
+            mapOf("psx" to listOf("chd")),
+            listOf(station.path),
+            cardsNamedByTitle = true,
+        )
+    }
+
+    @Test
+    fun cardNamedByTitleGivesTheTitleAsContentPath() {
+        sync(listOf(duckstationWithACard()), forPackage = "com.github.stenzek.duckstation")
         assertEquals("Final Fantasy VII.cue", requests.single().contentPath)
     }
 }

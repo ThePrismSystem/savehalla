@@ -6,6 +6,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- RetroArch and WatermelonDS games get the launch check, and their older versions can be put back
+  from the Games screen, into the folder each game saves to.
+
 ### Security
 
 - The root helper ignores process lines in the system event log unless the system wrote them, and
@@ -26,6 +31,39 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When an older version can't go back because the save on the device changed since the last sync,
+  SaveHalla says so. It used to say the emulator doesn't list the game.
+- A save state pulled from RomM is checked against RomM's hash before it's written, so a web page
+  sent in its place (by a proxy's sign-in screen, say) no longer replaces the state on the device.
+- A game matched to another RomM ROM, by a new "Which game" answer or a re-import, uploads its save
+  to the new ROM on the next sync. In back-up-only mode it used to wait until the save changed again.
+- Two-way sync checks before each download that the emulator still isn't running. If you start a
+  game while saves come down, the rest wait for it to close, so the game never reads a half-restored
+  set.
+- A backup that runs while a launch pull restores the same save no longer overwrites the restore's
+  record of the save, which used to make the next sync see changes that weren't there.
+- When RomM signs SaveHalla out or asks it to retry during a RetroArch sync, the other cores stop
+  too, instead of making the same failing calls.
+- The launch question about RomM's newer save now closes in time to leave the download and restore
+  15 seconds of the hold on the emulator. A pull doesn't start writing once the emulator runs, or
+  when less than 5 seconds of the hold are left, so a save isn't replaced under a game that has
+  started. A pull at launch that fails waits as a conflict with a notification, and when RomM has
+  signed this device out, SaveHalla says so.
+- When Android won't let SaveHalla show the launch question, RomM's newer saves wait as conflicts
+  with a notification. Before, they were dropped and the game started on the older save each time.
+- A choice you made on the "Both saves changed" screen that couldn't be carried out is kept for the
+  next sync, and the game shows as failed on the Status screen until it goes through. Before, the
+  choice was dropped and you were asked again with no explanation. A choice whose save or state
+  came down is used up, even when the rest of the sync waits for the game to close, so it can't
+  bring RomM's copy down again over what you save next. A helper that stops mid-pull now makes the sync try again
+  later instead of marking each game as failed.
+- In two-way sync, when RomM answers but won't list its saves, backups still go up and the Status
+  screen says why. Before, SaveHalla kept retrying and nothing went up. Errors that will come back
+  the same, such as a save that's too large for RomM, are no longer retried either.
+- In two-way sync, a save you changed that couldn't go up, or that needs an answer, is no longer
+  forgotten when a state comes down from RomM in the same sync.
+- In two-way sync, RetroArch and WatermelonDS states no longer upload again on every close when
+  nothing changed, and states saved on another device now come down to this one.
 - SaveHalla scans every game folder Azahar RF has for games, not only the first one.
   The README now names Azahar RF among the supported emulators.
 - Two emulators that play the same game file, such as Azahar and Azahar RF, each keep their own
