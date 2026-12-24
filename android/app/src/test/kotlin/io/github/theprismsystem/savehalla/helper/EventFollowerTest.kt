@@ -64,6 +64,7 @@ class EventFollowerTest {
         assertFalse(restarts.ended(ranMs = 60 * MINUTE))
         assertFalse(restarts.ended(ranMs = 1_000))
         assertFalse(restarts.ended(ranMs = 1_000))
+        assertEquals(2, restarts.shortRuns)
         assertTrue(restarts.ended(ranMs = 1_000))
     }
 

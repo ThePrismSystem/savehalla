@@ -74,6 +74,19 @@ class ProcessOwnerTest {
         assertTrue(owner.isSystemServer(518))
         assertFalse(owner.isSystemServer(600))
         assertFalse(owner.isSystemServer(601))
+        // Found once, then known: the pid answers even after its /proc entry is gone.
+        File(proc, "518").deleteRecursively()
+        assertTrue(owner.isSystemServer(518))
+    }
+
+    @Test
+    fun processWithoutAReadableUidIsNotOwned() {
+        val dir = File(proc, "100").apply { mkdirs() }
+        File(dir, "cmdline").writeText("$EMU\u0000")
+        File(dir, "status").writeText("Name:\t$EMU\n")
+        assertFalse(owner.owns(100, EMU))
+        File(dir, "status").writeText("Name:\t$EMU\nUid:\tnone\n")
+        assertFalse(owner.owns(100, EMU))
     }
 
     private companion object {

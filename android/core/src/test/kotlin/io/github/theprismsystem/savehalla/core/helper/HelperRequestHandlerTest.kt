@@ -334,6 +334,34 @@ class HelperRequestHandlerTest {
     }
 
     @Test
+    fun readsOfWhatIsntThereOrIsntAFileAreRefused() {
+        val read = { path: String, offset: Long -> handler.handle(Read(5, path, offset, 4)).first }
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(read("/data/data/org.pkg/files/digits.txt", -1)).code)
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(read("/data/data/org.pkg/files/none/x.gci", 0)).code)
+        // A file where a folder should be.
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(read("/data/data/org.pkg/files/digits.txt/x", 0)).code)
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(read("/data/data/org.pkg", 0)).code)
+        assertNull(assertIs<Text>(handler.handle(ReadText(6, "/data/data/org.pkg/files/GC")).first).text)
+    }
+
+    @Test
+    fun theAllowedFolderItselfCanBeListed() {
+        val entries = assertIs<Entries>(handler.handle(ListDir(7, "/data/data/org.pkg")).first).entries
+        assertEquals(listOf("files"), entries.map { it.path })
+        assertIs<StatResult>(handler.handle(Stat(8, "/data/data/org.pkg")).first)
+        assertEquals(
+            FailureCode.NOT_FOUND,
+            assertIs<Failure>(handler.handle(ListDir(9, "/data/data/org.pkg/none")).first).code,
+        )
+    }
+
+    @Test
+    fun removeInAMissingFolderIsNotFound() {
+        val response = handler.handle(RemoveFile(10, "/data/data/org.pkg/files/none/x.gci")).first
+        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
     fun readOfFolderIsBadRequest() {
         val (response, _) = handler.handle(Read(5, "/data/data/org.pkg/files/GC", 0, 4))
         assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)
