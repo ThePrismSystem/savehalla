@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SecondaryRoot
+import java.io.IOException
 
 /**
  * Folders below a save root that the emulator keeps somewhere else: the relative path a layout
@@ -42,7 +43,10 @@ data class Redirects(
     ): SaveRootAccess = if (folders.isEmpty()) access else RedirectedRootAccess(access, root, this)
 }
 
-/** The folders [definition]'s settings move out of its save root; none for most emulators. */
+/**
+ * The folders [definition]'s settings move out of its save root; none for most emulators. One on an SD card
+ * that isn't in fails the run, as a missing save root does, so its saves aren't taken for none.
+ */
 suspend fun SaveRootAccess.redirectsFor(
     definition: EmulatorDefinition,
     pkg: String,
@@ -53,9 +57,16 @@ suspend fun SaveRootAccess.redirectsFor(
     val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
     val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }
     val moved = folders?.moved(root) { readText(file(it)) }.orEmpty()
+    val seconds =
+        folders?.secondaryRoots.orEmpty().mapNotNull { second ->
+            second.from
+                .firstNotNullOfOrNull { source -> readText(file(source.file))?.let(source::rootFrom) }
+                ?.trimEnd('/')
+                ?.let { second to it }
+        }
     val secondary =
-        folders?.secondaryRoots.orEmpty().flatMap { second ->
-            secondaryFolders(second, moved[second.folder] ?: "$root/${second.folder}", file)
+        seconds.flatMap { (second, path) ->
+            secondaryFolders(second, path, moved[second.folder] ?: "$root/${second.folder}")
         }
     val cards =
         definition.dolphinCards
@@ -63,14 +74,35 @@ suspend fun SaveRootAccess.redirectsFor(
             ?.let(DolphinCards::redirects)
             .orEmpty()
     val others = cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders
-    val gameFiles =
-        definition.gameSettings
-            ?.let { own ->
-                gameMovedFiles(own, moved[own.folder] ?: "$root/${own.folder}") { moved[it] ?: "$root/$it" }
-                    .filter { (key, _) -> key !in others && own.moves.none { it.file == key } }
+    val own = definition.gameSettings
+    val games =
+        own
+            ?.let {
+                gameMovedFiles(it, moved[it.folder] ?: "$root/${it.folder}") { folder ->
+                    moved[folder]
+                        ?: "$root/$folder"
+                }
             }.orEmpty()
+    val gameFiles = games.filter { (key, _) -> key !in others && own?.moves.orEmpty().none { it.file == key } }
+    offMissingCard(others.values + games.map { it.second } + seconds.map { it.second })?.let { path ->
+        throw IOException(
+            "Can't find ${definition.name}'s saves in $path. Put back the SD card they're on, then sync again.",
+        )
+    }
     return Redirects(others + gameFiles)
 }
+
+/** The first of [paths] on a removable volume, such as `/storage/1234-ABCD`, that isn't there. */
+private suspend fun SaveRootAccess.offMissingCard(paths: List<String>): String? =
+    paths.firstOrNull { path -> volumeOf(path)?.let { !exists(it) } == true }
+
+private fun volumeOf(path: String): String? {
+    val name = path.removePrefix("/storage/").takeIf { it != path }?.substringBefore('/') ?: return null
+    return if (name.isEmpty() || name in INTERNAL_VOLUMES) null else "/storage/$name"
+}
+
+/** Internal storage, always there: `/storage/emulated` and its alias `/storage/self`. */
+private val INTERNAL_VOLUMES = setOf("emulated", "self")
 
 /**
  * Files games' own settings name by an absolute path, each listed by its name below its move's folder, so the
@@ -98,21 +130,15 @@ private suspend fun SaveRootAccess.gameMovedFiles(
         }.filterNot { (key, _) -> exists("${base(key.substringBeforeLast('/'))}/${key.substringAfterLast('/')}") }
 }
 
-/** The folders [second] holds [SecondaryRoot.depth] levels down that its folder, really at [primary], doesn't have. */
+/** The folders [second], at [path], holds [SecondaryRoot.depth] levels down that its folder, really at [primary], doesn't have. */
 private suspend fun SaveRootAccess.secondaryFolders(
     second: SecondaryRoot,
+    path: String,
     primary: String,
-    file: (String) -> String,
-): List<Pair<String, String>> {
-    val path =
-        second.from
-            .firstNotNullOfOrNull { source -> readText(file(source.file))?.let(source::rootFrom) }
-            ?.trimEnd('/')
-            ?: return emptyList()
-    return walk(path, second.depth)
+): List<Pair<String, String>> =
+    walk(path, second.depth)
         ?.entries
         .orEmpty()
         .filter { it.isDirectory && it.path.count { c -> c == '/' } == second.depth - 1 }
         .filterNot { exists("$primary/${it.path}") }
         .map { "${second.folder}/${it.path}" to "$path/${it.path}" }
-}

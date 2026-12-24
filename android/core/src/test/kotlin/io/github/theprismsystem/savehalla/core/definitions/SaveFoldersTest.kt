@@ -5,9 +5,12 @@ import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.core.sync.redirectsFor
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SaveFoldersTest {
     private val launcher =
@@ -187,6 +190,48 @@ class SaveFoldersTest {
                         "memcards/shared_card_1.mcd" to "/sd/main/shared_card_1.mcd",
                         "memcards/fine.mcd" to "/sd/fine.mcd",
                     ),
+                    LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
+                )
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun savesOnAMissingSdCardStopTheRun(): Unit =
+        runBlocking {
+            val root = Files.createTempDirectory("redirects").toFile()
+            try {
+                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
+                val station = "com.github.stenzek.duckstation"
+                val gone = "/storage/0000-0000"
+                // Read as empty, a folder there would have every RomM save pulled into it.
+                File(root, "settings.ini").writeText("[MemoryCards]\nDirectory = $gone/PSX/memcards\n")
+                val moved =
+                    assertFailsWith<IOException> { LocalRootAccess().redirectsFor(duckstation, station, root.path) }
+                assertContains(moved.message.orEmpty(), "$gone/PSX/memcards")
+                File(root, "settings.ini").writeText("")
+                File(root, "gamesettings").mkdirs()
+                File(root, "gamesettings/SCUS-94163.ini").writeText("[MemoryCards]\nCard1Path = $gone/ff7.mcd\n")
+                assertFailsWith<IOException> { LocalRootAccess().redirectsFor(duckstation, station, root.path) }
+                val xendroid = DefinitionLoader.loadAll().single { it.id == "xendroid" }
+                File(root, "xenia-canary.config.toml").writeText("[Storage]\ncontent_root_secondary = '$gone/xenia'\n")
+                assertFailsWith<IOException> { LocalRootAccess().redirectsFor(xendroid, "xendroid.compose", root.path) }
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun savesOnInternalStorageNeedNoCard() =
+        runBlocking {
+            val root = Files.createTempDirectory("redirects").toFile()
+            try {
+                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
+                File(root, "settings.ini").writeText("[MemoryCards]\nDirectory = /storage/emulated/0/PSX/memcards\n")
+                // A folder the emulator hasn't made yet on internal storage only has no saves.
+                assertEquals(
+                    mapOf("memcards" to "/storage/emulated/0/PSX/memcards"),
                     LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
                 )
             } finally {

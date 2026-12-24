@@ -162,6 +162,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   failed backup with a notification instead of being skipped as if the emulator had no saves. When
   an emulator's settings point to a folder that's gone, or can't be read, SaveHalla no longer falls
   back to the default folder.
+- The same goes for saves an emulator's settings keep on an SD card that's out, such as a Peanuts
+  save folder or a moved memory card folder. Before, they counted as no saves.
 - The Status headline says when All files access is off, with a button to turn it back on.
 - Pulled saves are flushed to storage before they replace the old ones, so a power cut right
   after a pull can't leave an empty save.
