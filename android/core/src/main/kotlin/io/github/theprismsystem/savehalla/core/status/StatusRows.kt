@@ -24,10 +24,14 @@ data class StatusRow(
     val retryAtMs: Long?,
     val candidates: Int = 0,
     val slot: Int? = null,
-    val conflictKey: String? = null,
+    val id: String? = null,
 ) {
-    /** The row's conflict in [SyncRecords.conflicts] for a CONFLICT row, otherwise the game's path. */
-    val key: String get() = conflictKey ?: path
+    /**
+     * What the row stands for: its conflict in [SyncRecords.conflicts] for a CONFLICT row, its record
+     * in [SyncRecords.games] for a game SaveHalla has synced, otherwise the game's path. Unique in a
+     * list, since one game file can have a record for each emulator that plays it.
+     */
+    val key: String get() = id ?: path
 }
 
 enum class RowKind {
@@ -90,7 +94,7 @@ object StatusRows {
                     null,
                     null,
                     slot = it.slot,
-                    conflictKey = it.key,
+                    id = it.key,
                 )
             }
         val needs =
@@ -104,6 +108,7 @@ object StatusRows {
                 .map { (key, record) ->
                     val path = pathOfKey(key)
                     recent(path, record, matches[path], activity, (emulators[key] ?: emulators[path]).orEmpty())
+                        .copy(id = key)
                 }
         val starting =
             (

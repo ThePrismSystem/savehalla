@@ -90,7 +90,7 @@ class HelperHoldDeviceTest {
         }
 
     @Test
-    fun holdsSurviveARunningCheck() =
+    fun holdsSurviveARunningCheck(): Unit =
         runBlocking {
             withTimeout(TIMEOUT_MS) {
                 val other = requireNotNull(HelperClient(context).connect(scope))

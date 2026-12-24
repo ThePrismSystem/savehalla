@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -40,7 +41,8 @@ class StatusRowsTest {
                 ),
             )
         assertEquals(listOf(StatusRow("/g/needs.iso", "needs", "Dolphin", RowKind.WHICH_GAME, null, null, 2)), needs)
-        assertEquals(listOf(StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.UPLOADED, 5, null)), recent)
+        val row = StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.UPLOADED, 5, null, id = "/g/a.iso")
+        assertEquals(listOf(row), recent)
     }
 
     @Test
@@ -50,6 +52,20 @@ class StatusRowsTest {
         assertEquals(20, recent.size)
         assertEquals((25 downTo 6).map { "/g/$it.iso" }, recent.map { it.path })
         assertEquals("25", recent.first().title)
+    }
+
+    @Test
+    fun oneGameInTwoEmulatorsGetsTwoRows() {
+        val azahar = GameRecord(1, pkg = "io.github.lime3ds.android", uploadedAtMs = 5)
+        val (_, recent) =
+            rows(
+                mapOf(
+                    recordKey("io.github.lime3ds.android", "/g/a.3ds") to azahar,
+                    recordKey("io.github.azahar_rf", "/g/a.3ds") to azahar.copy(pkg = "io.github.azahar_rf"),
+                ),
+            )
+        assertEquals(listOf("/g/a.3ds", "/g/a.3ds"), recent.map { it.path })
+        assertEquals(2, recent.map { it.key }.toSet().size)
     }
 
     @Test
@@ -90,7 +106,7 @@ class StatusRowsTest {
             )
         assertEquals(RowKind.WAITING, waiting.single().kind)
         val (_, plain) = rows(failed)
-        assertEquals(StatusRow("/g/a.iso", "a", "Dolphin", RowKind.FAILED, 5, null), plain.single())
+        assertEquals(StatusRow("/g/a.iso", "a", "Dolphin", RowKind.FAILED, 5, null, id = "/g/a.iso"), plain.single())
     }
 
     @Test
@@ -161,7 +177,7 @@ class StatusRowsTest {
             )
         assertEquals(
             listOf(
-                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null, conflictKey = save.key),
+                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null, id = save.key),
                 StatusRow(
                     "/g/a.iso",
                     "Game 3",
@@ -170,7 +186,7 @@ class StatusRowsTest {
                     null,
                     null,
                     slot = 2,
-                    conflictKey = state.key,
+                    id = state.key,
                 ),
             ),
             needs,
