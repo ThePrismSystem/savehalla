@@ -1,6 +1,6 @@
 ## What
 
-<!-- What changes when this merges, in present tense: "Adds", "Fixes", "Removes". -->
+<!-- What changes when this merges, in present tense: "Adds", "Fixes", "Removes". A change a player would notice also gets a line in CHANGELOG.md under [Unreleased]. -->
 
 ## Why
 

@@ -150,8 +150,15 @@ and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 
 Every check CI runs comes from a script under `scripts/`, and each CI job runs one
 step of one script. Before pushing, run each script with `all`, starting with
-`scripts/check-base.sh all`, then `scripts/check-shell.sh all` and
-`scripts/check-android.sh all`. The Android checks need JDK 17 and the Android SDK.
+`scripts/check-base.sh all`, then `scripts/changelog.sh all`,
+`scripts/check-shell.sh all` and `scripts/check-android.sh all`. The Android checks need JDK 17 and the Android SDK.
+
+Every change a player would notice gets a line in [CHANGELOG.md](CHANGELOG.md) under
+[Unreleased], in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+CI fails a pull request that changes the app without one, unless it has the
+`skip-changelog` label. Before tagging a release, move those lines under a heading for
+the new version and its date: the release workflow publishes that section as the
+release notes, and stops if it's missing.
 
 `scripts/check-android.sh device` runs the instrumented tests on a google_apis
 emulator, with the helper started as root. When the RomM test server is up
