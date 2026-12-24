@@ -5,9 +5,11 @@ import java.io.File
 
 /** What two-way sync reads from RomM: the saves and states of many games at once, and their files. */
 interface SaveSource {
+    /** Asked for by [deviceId], so each save names the device it came from. */
     suspend fun saves(
         romIds: List<Int>,
         slot: String,
+        deviceId: String,
     ): List<RommSave>
 
     suspend fun states(romIds: List<Int>): List<RommState>
@@ -31,9 +33,11 @@ class RommSaveSync internal constructor(
     override suspend fun saves(
         romIds: List<Int>,
         slot: String,
+        deviceId: String,
     ): List<RommSave> =
         romIds.chunked(IDS_PER_REQUEST).flatMap { page ->
-            val url = api.url("api/saves").addQueryParameter("slot", slot)
+            // RomM hides other devices from a device's token; a save it lists for a device names them all.
+            val url = api.url("api/saves").addQueryParameter("slot", slot).addQueryParameter("device_id", deviceId)
             page.forEach { url.addQueryParameter("rom_ids", it.toString()) }
             api.get(url.build(), ListSerializer(SaveDto.serializer())).map { it.toSave() }
         }
@@ -64,10 +68,6 @@ class RommSaveSync internal constructor(
     ) {
         api.download(api.url("api/states/$id/content").build(), into)
     }
-
-    /** The name the device [id] was signed in with, if it gave one. */
-    suspend fun deviceName(id: String): String? =
-        api.get(api.url("api/devices").addPathSegment(id).build(), DeviceDto.serializer()).name
 
     private companion object {
         const val IDS_PER_REQUEST = 100

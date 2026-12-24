@@ -99,7 +99,7 @@ class LaunchCheck(
                 emptyList()
             } else {
                 // One listing for every folder; each folder's games are decided by their own layout.
-                val saves = source.saves(ids, Settings.SHARED_SLOT)
+                val saves = source.saves(ids, Settings.SHARED_SLOT, deviceId)
                 val known = records().forPackage(pkg)
                 seen.flatMap { offersIn(it, saves, known, deviceId) }
             }

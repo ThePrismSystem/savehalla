@@ -165,6 +165,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   back to the default folder.
 - The same goes for saves an emulator's settings keep on an SD card that's out, such as a Peanuts
   save folder or a moved memory card folder. Before, they counted as no saves.
+- The Versions list and the conflict screen name the device a save in RomM came from. RomM doesn't
+  let one device look up another, so the list showed the other device's ID and the conflict screen
+  left the name out.
 - The Status headline says when All files access is off, with a button to turn it back on.
 - Pulled saves are flushed to storage before they replace the old ones, so a power cut right
   after a pull can't leave an empty save.

@@ -13,11 +13,9 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
-import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
-import io.github.theprismsystem.savehalla.core.runCancellable
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
@@ -92,10 +90,10 @@ class VersionsViewModel(
                 VersionsUiState(title, emptyList())
             } else {
                 try {
-                    val saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId))
+                    val saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId)
                     val emulator = graph.definitions.firstOrNull { found.pkg in it.packages }?.name ?: found.pkg
                     opened = Opened(path, found.pkg, emulator, saves)
-                    VersionsUiState(title, rows(client, saves, deviceId))
+                    VersionsUiState(title, rows(saves, deviceId))
                 } catch (_: RommException.Unauthorized) {
                     graph.account.markSignedOut()
                     VersionsUiState(title, emptyList(), VersionsMessage.SignIn)
@@ -131,26 +129,19 @@ class VersionsViewModel(
         return if (match == null || pkg == null) null else Found(match.rom, pkg)
     }
 
-    private suspend fun rows(
-        client: RommClient,
+    private fun rows(
         saves: List<RommSave>,
         deviceId: String,
-    ): List<VersionRow> {
-        val names = HashMap<String, String?>()
-        return saves.map { save ->
+    ): List<VersionRow> =
+        saves.map { save ->
             val device = save.originDeviceId
             val name =
                 when (device) {
                     null, deviceId -> null
-                    else ->
-                        names.getOrPut(device) {
-                            runCancellable { client.sync.deviceName(device) }.getOrNull()
-                                ?: device
-                        }
+                    else -> save.originDeviceName ?: device
                 }
             VersionRow(save.id, RommTime.epochMs(save.updatedAt) ?: 0, name)
         }
-    }
 
     private suspend fun CoroutineScope.restoreWithHelper(
         game: Opened,

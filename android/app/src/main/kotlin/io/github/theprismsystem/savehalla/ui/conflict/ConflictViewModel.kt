@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
-import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -41,16 +40,12 @@ class ConflictViewModel(
     private val graph = SyncGraph.get(app)
     private val key = MutableStateFlow<String?>(null)
 
-    /** The choice as the records have it, then with the name of the device RomM's save came from. */
+    /** The choice as the records have it. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<ConflictUiState?> =
         key
             .transformLatest { open ->
-                val conflict = open?.let { graph.records.read().conflicts[it] }
-                val shown = conflict?.let { build(it) }
-                emit(shown)
-                val name = conflict?.remoteDevice?.let { deviceName(it) }
-                if (shown != null && name != null) emit(shown.copy(rommDevice = name))
+                emit(open?.let { graph.records.read().conflicts[it] }?.let { build(it) })
             }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -89,14 +84,7 @@ class ConflictViewModel(
             conflict.slot,
             conflict.localChangedAtMs,
             conflict.remoteUpdatedAt?.let(RommTime::epochMs),
-            null,
+            conflict.remoteDeviceName,
         )
     }
-
-    private suspend fun deviceName(id: String): String? =
-        try {
-            graph.romm()?.sync?.deviceName(id)
-        } catch (_: RommException) {
-            null
-        }
 }

@@ -42,6 +42,7 @@ class RommIntegrationTest {
         val client: RommClient,
         val token: String,
         val id: String,
+        val name: String,
     )
 
     @AfterTest
@@ -122,7 +123,7 @@ class RommIntegrationTest {
             assertEquals(
                 3,
                 device.client.sync
-                    .saves(listOf(rom), slot)
+                    .saves(listOf(rom), slot, device.id)
                     .size,
             )
         }
@@ -174,7 +175,7 @@ class RommIntegrationTest {
             first.client.uploadSave(upload)
             val listed =
                 second.client.sync
-                    .saves(listOf(rom), slot)
+                    .saves(listOf(rom), slot, second.id)
                     .single()
             assertEquals(rom, listed.romId)
             assertEquals("dolphin_standalone", listed.emulator)
@@ -182,6 +183,8 @@ class RommIntegrationTest {
             // RomM lists its own hash of the file, which sigil's content hash is made to equal; two-way sync compares
             // the two to tell whether RomM's save is newer.
             assertEquals(upload.contentHash, listed.contentHash)
+            // The name another device's save shows, which RomM gives only in the save's syncs.
+            assertEquals(first.name, listed.originDeviceName)
             val into = File(dir, "pulled")
             second.client.sync.downloadSave(listed.id, second.id, into)
             assertEquals("from the first", into.readText())
@@ -205,14 +208,14 @@ class RommIntegrationTest {
             assertEquals(
                 setOf(disc, cartridge),
                 device.client.sync
-                    .saves(listOf(disc, cartridge), slot)
+                    .saves(listOf(disc, cartridge), slot, device.id)
                     .map { it.romId }
                     .toSet(),
             )
             assertEquals(
                 listOf(disc),
                 device.client.sync
-                    .saves(listOf(disc), slot)
+                    .saves(listOf(disc), slot, device.id)
                     .map { it.romId },
             )
         }
@@ -231,7 +234,7 @@ class RommIntegrationTest {
             assertEquals(
                 2,
                 second.client.sync
-                    .saves(listOf(rom), slot)
+                    .saves(listOf(rom), slot, second.id)
                     .size,
             )
         }
@@ -246,14 +249,14 @@ class RommIntegrationTest {
             first.client.uploadSave(save(rom, first, slot, "first progress", keep = 5))
             val head =
                 second.client.sync
-                    .saves(listOf(rom), slot)
+                    .saves(listOf(rom), slot, second.id)
                     .single()
             second.client.sync.downloadSave(head.id, second.id, File(dir, "pulled"))
             second.client.uploadSave(save(rom, second, slot, "more progress", keep = 5))
             assertEquals(
                 2,
                 second.client.sync
-                    .saves(listOf(rom), slot)
+                    .saves(listOf(rom), slot, second.id)
                     .size,
             )
         }
@@ -333,7 +336,7 @@ class RommIntegrationTest {
                 is TokenPoll.Granted -> {
                     // A grant read wrong, such as scopes under another key, would turn game uploads off.
                     assertEquals(scopes.toSet(), poll.scopes)
-                    return Device(RommClient(url, { poll.token }, http), poll.token, poll.deviceId)
+                    return Device(RommClient(url, { poll.token }, http), poll.token, poll.deviceId, name)
                 }
                 TokenPoll.Pending, TokenPoll.SlowDown -> delay(code.interval * MS_PER_SECOND)
                 else -> error("Sign-in ended with $poll")

@@ -321,7 +321,7 @@ class RommClientTest {
             answer(200, "[$SAVE]")
             answer(200, "[]")
             answer(200, "[]")
-            val saves = client.sync.saves((1..250).toList(), "autosave")
+            val saves = client.sync.saves((1..250).toList(), "autosave", "dev-1")
             assertEquals(listOf(70), saves.map { it.id })
             val pages = List(3) { server.takeRequest().url }
             assertEquals(listOf(100, 100, 50), pages.map { it.queryParameterValues("rom_ids").size })
@@ -335,7 +335,7 @@ class RommClientTest {
     @Test
     fun noGamesAsksNothing() =
         runBlocking {
-            assertEquals(emptyList(), client.sync.saves(emptyList(), "autosave"))
+            assertEquals(emptyList(), client.sync.saves(emptyList(), "autosave", "dev-1"))
             assertEquals(emptyList(), client.sync.states(emptyList()))
             assertEquals(0, server.requestCount)
         }
@@ -535,17 +535,22 @@ class RommClientTest {
     }
 
     @Test
-    fun deviceNameReadsTheDevice() =
+    fun savesNameTheDeviceEachCameFrom() =
         runBlocking {
-            answer(200, """{"id": "dev-2", "name": "Odin", "user_id": 1}""")
-            assertEquals("Odin", client.sync.deviceName("dev-2"))
-            assertEquals("/api/devices/dev-2", server.takeRequest().url.encodedPath)
-        }
-
-    @Test
-    fun deviceWithoutANameIsNull() =
-        runBlocking {
-            answer(200, """{"id": "dev-2", "name": null, "user_id": 1}""")
-            assertNull(client.sync.deviceName("dev-2"))
+            val syncs =
+                """"device_syncs":[{"device_id":"dev-1","device_name":"Thor",""" +
+                    """"last_synced_at":"2026-12-22T10:00:00","is_untracked":false,"is_current":false},""" +
+                    """{"device_id":"dev-2","device_name":"Odin",""" +
+                    """"last_synced_at":"2026-12-22T10:00:00","is_untracked":false,"is_current":true}]"""
+            answer(200, "[${SAVE.dropLast(1)},\"origin_device_id\":\"dev-2\",$syncs}]")
+            // RomM hides other devices from a device's token, but names each in the save's syncs.
+            assertEquals(
+                "Odin",
+                client.sync
+                    .saves(listOf(12), "autosave", "dev-1")
+                    .single()
+                    .originDeviceName,
+            )
+            assertEquals("dev-1", server.takeRequest().url.queryParameter("device_id"))
         }
 }

@@ -302,6 +302,7 @@ abstract class EmulatorSyncFixture {
             override suspend fun saves(
                 romIds: List<Int>,
                 slot: String,
+                deviceId: String,
             ): List<RommSave> {
                 listings++
                 return remoteSaves

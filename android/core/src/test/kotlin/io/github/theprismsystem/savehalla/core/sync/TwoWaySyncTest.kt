@@ -164,6 +164,7 @@ class TwoWaySyncTest {
         override suspend fun saves(
             romIds: List<Int>,
             slot: String,
+            deviceId: String,
         ): List<RommSave> {
             listings++
             fail?.let { throw it }
@@ -288,7 +289,7 @@ class TwoWaySyncTest {
     private fun remote(
         hash: String,
         id: Int = 70,
-    ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2")
+    ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2", "Odin")
 
     private fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 
@@ -356,7 +357,17 @@ class TwoWaySyncTest {
         assertEquals(emptyList(), restores)
         val conflict = assertNotNull(records.read().conflicts[saveKey])
         assertEquals(
-            Conflict(gshe.game.path, 1, PKG, null, 70, "2026-12-23T10:00:00", "dev-2", conflict.localChangedAtMs),
+            Conflict(
+                gshe.game.path,
+                1,
+                PKG,
+                null,
+                70,
+                "2026-12-23T10:00:00",
+                "dev-2",
+                conflict.localChangedAtMs,
+                remoteDeviceName = "Odin",
+            ),
             conflict,
         )
         assertNotNull(conflict.localChangedAtMs)
@@ -374,6 +385,7 @@ class TwoWaySyncTest {
             Triple(70, "2026-12-23T10:00:00", "dev-2"),
             Triple(conflict.remoteId, conflict.remoteUpdatedAt, conflict.remoteDevice),
         )
+        assertEquals("Odin", conflict.remoteDeviceName)
         assertNull(record().lastError)
     }
 

@@ -84,6 +84,7 @@ class PullRunnerTest {
         override suspend fun saves(
             romIds: List<Int>,
             slot: String,
+            deviceId: String,
         ) = error("not used")
 
         override suspend fun states(romIds: List<Int>) = error("not used")
