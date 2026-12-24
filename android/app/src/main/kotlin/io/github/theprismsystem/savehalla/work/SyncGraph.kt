@@ -92,7 +92,15 @@ class SyncGraph private constructor(
     val helperRunning = MutableStateFlow(false)
     val stores = SyncStores(settings, records, library, answers, times)
     val account =
-        AccountRepository(settings, TokenVault(context), onSignOut = { UploadGamesWorker.cancel(context) }) {
+        AccountRepository(
+            settings,
+            TokenVault(context),
+            onSignOut = { UploadGamesWorker.cancel(context) },
+            // Closes seen while RomM refused the token were skipped; back those emulators up now.
+            onSignedIn = { now ->
+                now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it) }
+            },
+        ) {
             stores.forgetServer(catalog)
             pending.write(PendingAnswers())
             waiting.write(WaitingUploads())

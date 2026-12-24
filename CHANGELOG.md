@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Signing in again backs up the emulators you closed while RomM wasn't accepting the sign-in.
+  Before, those waited for the six-hourly check.
 - A setting changed while the helper was starting, such as during the root prompt, reaches the
   helper. Before, the helper kept the emulators it watched before the change.
 - The six-hourly check skips an emulator that is open. Before, when SaveHalla's status service
