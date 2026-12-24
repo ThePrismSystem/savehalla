@@ -228,11 +228,11 @@ class PullRunner(
                 run.definition.layout,
                 save.target.contentPath,
                 run.sigilRoot,
-                run.listing,
-                run.options,
+                run.listingFor(save.identity),
+                run.optionsFor(save.identity),
                 settings().profiles[run.pkg] ?: run.profile,
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
-                run.redirects,
+                run.redirectsFor(save.identity),
             )
         // Whatever stops a restore partway, the safety copy goes back.
         val result =

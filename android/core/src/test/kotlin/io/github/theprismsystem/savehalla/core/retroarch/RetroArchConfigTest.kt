@@ -24,6 +24,14 @@ class RetroArchConfigTest {
     }
 
     @Test
+    fun overridesAreInTheConfigFolder() {
+        assertEquals("$root/config", parse("").overridesDir)
+        assertEquals("/sd/ra-config", parse("rgui_config_directory = \"/sd/ra-config/\"\n").overridesDir)
+        // Empty means the folder retroarch.cfg is in.
+        assertEquals(root, parse("rgui_config_directory = \"\"\n").overridesDir)
+    }
+
+    @Test
     fun defaultMeansTheRoot() {
         val config = parse("savefile_directory = \"default\"\nsavestate_directory = \":/states\"\n")
         assertEquals("$root/saves", config.saves.folder)

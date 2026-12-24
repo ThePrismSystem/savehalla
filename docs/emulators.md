@@ -14,8 +14,10 @@ while that emulator syncs.
 
 - Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`
 - Systems: GameCube, Wii
-- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`, else `{android_data}/files`
+- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`, else `{android_data}/files`, or the old `{shared}/dolphin-emu` while that folder is empty
 - Game folders: `[General] ISOPath0`, `ISOPath1` and so on in `Config/Dolphin.ini`
+- Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names memory card A's file and `GCIFolderAPath` its GCI folder, and Dolphin adds the game's region to each; `GCIFolderAPathOverride` names the GCI folder as it is.
+- Per-game settings: `[Core] SlotA` in a game's `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini` changes its slot A device
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
 
@@ -26,6 +28,13 @@ Sources:
 - Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
 - argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths
 - com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)
+- Source/Core/Core/Config/MainSettings.cpp: [General] NANDRootPath and [Core] MemcardAPath, GCIFolderAPath and GCIFolderAPathOverride in Dolphin.ini
+- Source/Core/UICommon/UICommon.cpp InitCustomPaths: NANDRootPath replaces the Wii folder
+- Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/features/settings/ui/SettingsFragmentPresenter.kt: the Wii NAND Root is a folder picker, stored as a path
+- Source/Core/Core/Config/MainSettings.cpp GetMemcardPath and GetGCIFolderPath: a custom card file gets .\<region> before its extension and a custom GCI folder /\<region> (JPN for Japan), replacing any region already there
+- Source/Core/Core/HW/EXI/EXI_DeviceMemoryCard.cpp GetGCIFolderPath: GCIFolderAPathOverride is used as it is
+- Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp GetGameIniFilenames: per-game settings are \<first letter>.ini, \<first three>.ini, \<ID>.ini and \<ID>r\<revision>.ini in GameSettings, loaded in that order
+- Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the old \<shared>/dolphin-emu folder is used while getExternalFilesDir(null) is empty
 
 ## Eden
 
@@ -33,6 +42,7 @@ Sources:
 - Systems: Switch
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
+- Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. When it's empty, saves stay in the NAND folder, which `[UI] Paths\nand_directory` or else `[Data%20Storage] nand_directory` can move.
 - Save layout in sigil: `eden`
 - Save states: not backed up
 
@@ -40,6 +50,10 @@ Sources:
 
 - src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
 - argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title
+- src/android/app/src/main/jni/android_config.cpp: ReadUIValues reads Paths\nand_directory and Paths\save_directory under [UI] after Config::ReadDataStorageValues, a NAND folder only when set, and an empty save folder means the NAND folder
+- src/frontend_common/config.cpp: ReadDataStorageValues reads nand_directory under [Data%20Storage]; a path holding characters such as ! or = is written in quotes, which are dropped on reading
+- src/core/hle/service/filesystem/filesystem.cpp: save data is rooted at the save folder, so saves are under \<save folder>/user/save
+- src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/\<volume>/\<folder>
 
 ## Azahar
 
@@ -84,6 +98,8 @@ Sources:
 - Systems: PlayStation
 - Save folder: `{android_data}/files`
 - Game folders: `[GameList] RecursivePaths` and `Paths` in `settings.ini`
+- Moved saves: `[MemoryCards] Directory` in `settings.ini` moves the cards and `[Folders] SaveStates` the states, a relative path being below the save folder. `[MemoryCards] Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
+- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `[Folders] GameSettings` can move. A game's own `Card1Path` or `Card2Path` names the shared card it uses.
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
 - Memory cards are named after the game, so a game's card is found by the IDs on it
@@ -93,33 +109,49 @@ Sources:
 - src/core/system.cpp: states are \<serial>_\<slot>.sav, and \<serial>_resume.sav for the resume state
 - src/core/settings.cpp: the [MemoryCards] section and its card types
 - argosy-sigil docs/platforms/psx.md: duckstation cards memcards/\<title>_1.mcd by default
+- src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings, a relative path being below the data folder
+- src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card\<n>Path, below the card folder when relative, else shared_card_\<n>.mcd
+- src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are \<serial>.ini in the game settings folder, and its [MemoryCards] Card\<n>Type and Card\<n>Path win over the global ones
 
 ## ARMSX1
 
 - Packages: `com.nanodata.armsx`
 - Systems: PlayStation
-- Save folder: `{android_data}/files`
+- Save folder: the data folder picked in ARMSX1's setup (`systemDir` in `shared_prefs/ARMSX2.xml`), else `{android_data}/files`
 - Save layout in sigil: `armsx1`
 - Save states: not backed up
 
 Sources:
 
-- argosy-sigil docs/platforms/psx.md: psxlab/cards/card1.mcd and card2.mcd under the data root, the folder picked in ARMSX1's setup, else Android/data/com.nanodata.armsx/files; where the picked folder is stored is not known yet
+- argosy-sigil docs/platforms/psx.md: psxlab/cards/card1.mcd and card2.mcd under the data root, the folder picked in ARMSX1's setup, else Android/data/com.nanodata.armsx/files
+- ARMSX1 android/app/build.gradle: the app is com.nanodata.armsx
+- ARMSX1 android/app/src/main/java/com/armsx2/runtime/MainActivityRuntime.kt and ui/onboarding/OnboardingViewModel.kt: setup stores the picked data folder as the systemDir preference in shared_prefs/ARMSX2.xml, an absolute path; internal storage removes it, and an unset or unwritable one means getExternalFilesDir(null)
 
 ## NetherSX2 and ARMSX2
 
 - Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
 - Systems: PlayStation 2
-- Save folder: `{android_data}/files`
-- Game folders: `[GameList] RecursivePaths` and `Paths` in `inis/PCSX2.ini`
+- Save folder: the `systemDir` folder in ARMSX2's settings (`shared_prefs/ARMSX2.xml`), else `{android_data}/files`
+- Settings: ARMSX2's memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`, and its folders in `PCSX2-Android.ini` in the save folder; NetherSX2's are `inis/PCSX2.ini`
+- Game folders: NetherSX2's `[GameList] RecursivePaths` and `Paths`; ARMSX2's `romsDirs` list in `shared_prefs/ARMSX2.xml`
+- Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings, a relative path being below the save folder
+- Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move
+- Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
 
 Sources:
 
 - pcsx2/VMManager.cpp: states are \<serial> (\<CRC>).\<slot, two digits>.p2s in sstates
-- NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/\<CRC>.ini can override it, which Phase 1 doesn't read
+- NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename from inis/PCSX2.ini
 - argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards
+- ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)
+- ARMSX2 platforms/android/app/src/main/cpp/native-lib.cpp: PCSX2's settings are \<data folder>/PCSX2-Android.ini, the base settings layer, and a game's own are gamesettings/\<serial>_\<CRC>.ini, read as the game layer
+- ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards, Savestates and GameSettings (defaults memcards, sstates and gamesettings), a relative path being below the data folder
+- ARMSX2 platforms/android MainActivityRuntime.kt: game folders are the romsDirs preference in shared_prefs/ARMSX2.xml, a JSON list; older versions kept one folder under roms
+- ARMSX2 platforms/android ConfigStore.kt and Settings.kt toJson: the settings are a JSON object in the config.global preference of shared_prefs/ARMSX2.xml, with memoryCardSlot1Filename and memoryCardSlot2Filename
+- ARMSX2 platforms/android Settings.kt applyTo and native-lib.cpp setSetting and commitSettings: each game's resolved settings go into the base layer, which is saved, so PCSX2-Android.ini names the card of the game run last
+- ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays \<serial>.ps2
 
 ## PPSSPP
 
@@ -216,7 +248,7 @@ Sources:
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Save folder: `{app_data}/files/native/hdd/Partition1`, the E: drive, kept as plain folders
 - Save layout: `hakux`, SaveHalla's own
-- Save states: not backed up
+- Save states: not backed up. A hakuX state keeps the game's cache drives as copies shared by all its states in `files/native/states/<title id>.<version>/blobs`, and fails to load without them, so a state file on its own can't be restored on another device.
 
 Sigil reads Xbox saves only from a drive image, so SaveHalla builds sigil's Xbox save itself: a zip
 of the game's `UDATA/<title id>/` and `TDATA/<title id>/` folders, each file with its time. A
@@ -229,12 +261,14 @@ Sources:
 - data/GameScanner.kt: games are .iso, .xiso, .cso and .cci files; SaveHalla reads the .iso and .xiso ones
 - argosy-sigil 2.0.0 docs/platforms/xbox.md: the save is a zip of UDATA/\<save id>/ and TDATA/\<save id>/ with each file's time; sigil reads them only from a disk image
 - RomM 5.5.2 backend/handler/filesystem/assets_handler.py hash_zip_contents and zip_identity_hash: how RomM hashes the zip
+- hakuX android/app/src/main/java/com/rfandango/haku_x/data/SaveStateStore.kt and native/state/cache.c: states are files/native/states/\<title id>.\<version>/slot\<n>.hxs, and a state lists its cache drive files as copies in blobs/ beside them; loading fails when a copy is missing
 
 ## XenDroid
 
 - Packages: `xendroid.compose`, `xendroid.compose.fork`
 - Systems: Xbox 360
 - Save folder: `{android_data}/files/compose`
+- Moved saves: `[Storage] content_root` in `xenia-canary.config.toml` moves the content folder, below the save folder when relative. `content_root_secondary` names a second content folder, such as one on an SD card, and a game's save folder there is used when the main content folder has none.
 - Save layout in sigil: `xendroid`
 - Save states: not backed up
 
@@ -242,6 +276,9 @@ Sources:
 
 - emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir("compose")
 - argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/\<XUID>/\<title id>/00000001/
+- emulator-core/src/main/java/xendroid/compose/Application.java get_global_config_file: settings are xenia-canary.config.toml in the storage root, written by toml++
+- xenia/kernel/xam/content_manager.cc and content_manager.h SelectContentRoot: [Storage] content_root_secondary is a second content root; a \<XUID>/\<title id>/\<content type> folder is read from it while the content root has none
+- xenia/app/xenia_main.cc: [Storage] content_root moves the content folder, below the storage root when relative; XenDroid's storage root is getExternalFilesDir("compose") (Utils.get_storage_root_path)
 
 ## Peanuts
 
@@ -299,7 +336,10 @@ RetroArch names a game's saves and states after its file, and sorts them into a 
 the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
 the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
 waits. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
-read as the folders they point to, and the history file is the one `content_history_path` names. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
+read as the folders they point to, and the history file is the one `content_history_path` names.
+Override files can move a game's save and state folders: `<core>.cfg`, `<content folder>.cfg` and
+`<game>.cfg` in `<config folder>/<core>/`, read in that order with the game's file winning. The
+config folder is `rgui_config_directory`, `config` beside `retroarch.cfg` by default. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
 SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
 Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
 
@@ -312,3 +352,5 @@ Sources:
 - libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree
 - configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/
 - argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm
+- configuration.c config_load_override: override files are \<config folder>/\<core name>/\<core name>.cfg, \<content folder name>.cfg and \<game name>.cfg, appended in that order
+- file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config

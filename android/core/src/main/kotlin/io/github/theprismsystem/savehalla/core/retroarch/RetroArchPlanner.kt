@@ -43,10 +43,12 @@ class RetroArchPlanner(
         games: List<LocalGame>,
     ): CorePlan {
         val text = access.readText("$root/$CONFIG").orEmpty()
-        val config = RetroArchConfig.parse(text, root, PathTemplate.resolve(APP_DATA, pkg))
+        val appData = PathTemplate.resolve(APP_DATA, pkg)
+        val config = RetroArchConfig.parse(text, root, appData)
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
         val cores = cores(config)
         val libraries = HashMap<String, String?>()
+        val overrides = Overrides(config.overridesDir)
         val placed =
             games.mapNotNull { game ->
                 val core = cores[game.path] ?: return@mapNotNull null
@@ -54,11 +56,13 @@ class RetroArchPlanner(
                     libraries.getOrPut(core) {
                         access.readText("${config.infoDir}/${core}_libretro.info")?.let(RetroArchHistory::libraryName)
                     } ?: return@mapNotNull null
+                val own = overrides.texts(library, game.path)
+                val used = if (own.isEmpty()) config else RetroArchConfig.parse(listOf(text) + own, root, appData)
                 game.path to
                     Placement(
                         core,
-                        config.saves.folderFor(game.path, library),
-                        config.states.folderFor(game.path, library),
+                        used.saves.folderFor(game.path, library),
+                        used.states.folderFor(game.path, library),
                     )
             }
         val groups =
@@ -77,6 +81,42 @@ class RetroArchPlanner(
                 .sortedBy { it.path }
                 .mapNotNull { access.readText("${config.playlistDir}/${it.path}")?.let(RetroArchHistory::cores) }
         return RetroArchHistory.merge(history, playlists)
+    }
+
+    /**
+     * RetroArch's override files in [dir]: `<core>/<core>.cfg`, `<core>/<content folder>.cfg` and
+     * `<core>/<game>.cfg`, loaded in that order (configuration.c, config_load_override). Each core's
+     * folder is listed once, and only the files in it are read.
+     */
+    private inner class Overrides(
+        private val dir: String,
+    ) {
+        private val listed = HashMap<String, Set<String>>()
+        private val read = HashMap<String, String?>()
+
+        suspend fun texts(
+            library: String,
+            content: String,
+        ): List<String> {
+            val names =
+                listed.getOrPut(library) {
+                    access
+                        .walk(
+                            "$dir/$library",
+                            1,
+                        )?.entries
+                        .orEmpty()
+                        .filter { !it.isDirectory }
+                        .map { it.path }
+                        .toSet()
+                }
+            val folder = content.substringBeforeLast('/').substringAfterLast('/')
+            val game = content.substringAfterLast('/').substringBeforeLast('.')
+            return listOf(library, folder, game)
+                .map { "$it.cfg" }
+                .filter { it in names }
+                .mapNotNull { name -> read.getOrPut("$library/$name") { access.readText("$dir/$library/$name") } }
+        }
     }
 
     private data class Placement(

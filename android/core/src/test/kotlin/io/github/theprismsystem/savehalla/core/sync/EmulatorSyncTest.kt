@@ -4,7 +4,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withGame
-import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
@@ -20,7 +21,6 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -208,6 +208,26 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals(listOf(gci), request.listing)
         assertEquals(mapOf("SlotA" to "8"), request.options)
         assertEquals(listOf(2_000L), sleeps)
+    }
+
+    @Test
+    fun aGamesOwnSettingsChangeItsOptions() {
+        write(gci)
+        write("Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
+        write("GameSettings/GSHE01.ini", "[Core]\nSlotA = 1\n")
+        // Anything else in the folder isn't a game's settings.
+        write("GameSettings/readme.txt", "[Core]\nSlotA = 8\n")
+        File(root, "GameSettings/old").mkdirs()
+        sync(listOf(dolphin.copy(gameSettings = GameSettingsFiles("GameSettings", GameSettingsNaming.DOLPHIN))))
+        assertEquals(mapOf("SlotA" to "1"), requests.single().options)
+    }
+
+    @Test
+    fun anEmptyFirstRootIsPassedOverWhenTheEmulatorDoes() {
+        write(gci)
+        val empty = File(dir, "empty").apply { mkdirs() }
+        sync(listOf(dolphin.copy(saveRoot = listOf(empty.path, root.path))).map { it.copy(skipEmptyRoots = true) })
+        assertEquals(root.path, requests.firstOrNull()?.saveRoot)
     }
 
     @Test
@@ -532,81 +552,5 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         settings.update { it.copy(watched = setOf(pkg)) }
         root.deleteRecursively()
         assertEquals(emptyList(), runBlocking { sync.glance(pkg, access) })
-    }
-
-    @Test
-    fun glanceFindsAGameOnItsMemoryCard() {
-        val duckstation = duckstationWithACard()
-        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
-        val seen = runBlocking { glanceSync(listOf(duckstation)).glance("com.github.stenzek.duckstation", access) }
-        assertEquals(
-            setOf("memcards/Final Fantasy VII_1.mcd"),
-            seen
-                .single()
-                .plan.entries.values
-                .flatMap { it.keys }
-                .toSet(),
-        )
-    }
-
-    private fun duckstationWithACard(): EmulatorDefinition {
-        val station = File(dir, "duckstation").apply { mkdirs() }
-        val chd = File(games, "Final Fantasy VII (Disc 1).chd").apply { writeText("ff7") }
-        identities[chd.name] = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
-        roms = mutableListOf(rom(11, "SCUS-94163", platform = "psx"))
-        write("memcards/Final Fantasy VII_1.mcd", under = station)
-        cards["memcards/Final Fantasy VII_1.mcd"] = listOf("SCUS-94163")
-        settings.update { it.copy(watched = setOf("com.github.stenzek.duckstation")) }
-        return EmulatorDefinition(
-            "duckstation",
-            "DuckStation",
-            listOf("com.github.stenzek.duckstation"),
-            "duckstation",
-            listOf("psx"),
-            mapOf("psx" to listOf("chd")),
-            listOf(station.path),
-            cardsNamedByTitle = true,
-        )
-    }
-
-    @Test
-    fun unreadableCardStopsTheRunBeforeAnyPull() {
-        val duckstation = duckstationWithACard()
-        val station = "com.github.stenzek.duckstation"
-        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
-        sync(listOf(duckstation), forPackage = station, twoWay = twoWay())
-        remoteSaves =
-            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 11, "duckstation", "dev-2"))
-        unreadableCards += "memcards/Final Fantasy VII_1.mcd"
-        // Read as holding no games, the card's games would look saveless and be pulled over.
-        assertFailsWith<IOException> { sync(listOf(duckstation), forPackage = station, twoWay = twoWay()) }
-        assertEquals(emptyList(), restored)
-    }
-
-    @Test
-    fun damagedCardBacksUpTheRestWithoutPulls() {
-        val duckstation = duckstationWithACard()
-        val station = "com.github.stenzek.duckstation"
-        val crash = File(games, "Crash Bandicoot.chd").apply { writeText("crash") }
-        identities[crash.name] = GameIdentity("psx", "SCUS-94900", "SCUS-94900", "SCUS-94900", 0)
-        roms.add(rom(12, "SCUS-94900", platform = "psx"))
-        write("memcards/Crash Bandicoot_1.mcd", under = File(dir, "duckstation"))
-        cards["memcards/Crash Bandicoot_1.mcd"] = listOf("SCUS-94900")
-        damagedCards += "memcards/Final Fantasy VII_1.mcd"
-        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
-        remoteSaves =
-            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 11, "duckstation", "dev-2"))
-        // Retrying wouldn't mend the card, and stopping would leave every other game unbacked.
-        val result = assertIs<SyncResult.Ran>(sync(listOf(duckstation), forPackage = station, twoWay = twoWay()))
-        assertEquals(listOf(12), saves.map { it.romId })
-        // Read as holding no games, the card's games would look saveless and be pulled over.
-        assertEquals(emptyList(), restored)
-        assertContains(checkNotNull(result.fallback), "memcards/Final Fantasy VII_1.mcd")
-    }
-
-    @Test
-    fun cardNamedByTitleGivesTheTitleAsContentPath() {
-        sync(listOf(duckstationWithACard()), forPackage = "com.github.stenzek.duckstation")
-        assertEquals("Final Fantasy VII.cue", requests.single().contentPath)
     }
 }

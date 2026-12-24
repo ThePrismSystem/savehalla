@@ -21,6 +21,70 @@
   "saveRoot": [
     "{android_data}/files"
   ],
+  "saveFolders": {
+    "moves": [
+      {
+        "folder": "memcards",
+        "from": [
+          {
+            "file": "{root}/settings.ini",
+            "format": "ini",
+            "section": "MemoryCards",
+            "key": "Directory"
+          }
+        ],
+        "relativeTo": ""
+      },
+      {
+        "folder": "savestates",
+        "from": [
+          {
+            "file": "{root}/settings.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "SaveStates"
+          }
+        ],
+        "relativeTo": ""
+      },
+      {
+        "folder": "gamesettings",
+        "from": [
+          {
+            "file": "{root}/settings.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "GameSettings"
+          }
+        ],
+        "relativeTo": ""
+      },
+      {
+        "folder": "memcards/shared_card_1.mcd",
+        "from": [
+          {
+            "file": "{root}/settings.ini",
+            "format": "ini",
+            "section": "MemoryCards",
+            "key": "Card1Path"
+          }
+        ],
+        "relativeTo": "memcards"
+      },
+      {
+        "folder": "memcards/shared_card_2.mcd",
+        "from": [
+          {
+            "file": "{root}/settings.ini",
+            "format": "ini",
+            "section": "MemoryCards",
+            "key": "Card2Path"
+          }
+        ],
+        "relativeTo": "memcards"
+      }
+    ]
+  },
   "options": [
     {
       "file": "settings.ini",
@@ -36,6 +100,24 @@
       "option": "Card2Type"
     }
   ],
+  "gameSettings": {
+    "folder": "gamesettings",
+    "naming": "serial",
+    "moves": [
+      {
+        "file": "memcards/shared_card_1.mcd",
+        "section": "MemoryCards",
+        "key": "Card1Path",
+        "relativeTo": "memcards"
+      },
+      {
+        "file": "memcards/shared_card_2.mcd",
+        "section": "MemoryCards",
+        "key": "Card2Path",
+        "relativeTo": "memcards"
+      }
+    ]
+  },
   "states": [
     {
       "folder": "savestates",
@@ -56,6 +138,9 @@
     "src/core/system.cpp: states are <serial>_<slot>.sav, and <serial>_resume.sav for the resume state",
     "src/core/settings.cpp: the [MemoryCards] section and its card types",
     "argosy-sigil docs/platforms/psx.md: duckstation cards memcards/<title>_1.mcd by default",
-    "DuckStation settings.ini: game folders are [GameList] RecursivePaths and Paths"
+    "DuckStation settings.ini: game folders are [GameList] RecursivePaths and Paths",
+    "src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings (defaults memcards, savestates, gamesettings), a relative path being below the data folder",
+    "src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card<n>Path, below the card folder when relative, else shared_card_<n>.mcd",
+    "src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are <game settings folder>/<serial>.ini, whose [MemoryCards] Card<n>Type and Card<n>Path win over the global ones"
   ]
 }

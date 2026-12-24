@@ -22,6 +22,24 @@ class SaveRootSourceTest {
         assertNull(source.read(prefs))
     }
 
+    private val contentRoot =
+        SaveRootSource("xenia-canary.config.toml", SourceFormat.TOML, "content_root", section = "Storage")
+
+    @Test
+    fun tomlValueLeavesOutItsComment() {
+        // XenDroid's default config, padded and commented as it ships (assets/config/default_config.toml).
+        val line =
+            "content_root = \"\"                                 " +
+                "\t# Root path for guest content storage (saves, etc.)"
+        assertNull(contentRoot.read("[Storage]\n$line\n"))
+        assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = \"/storage/sd/x\"   # a note\n"))
+        assertEquals("/storage/sd/#x", contentRoot.read("[Storage]\ncontent_root = '/storage/sd/#x' # a note\n"))
+        assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = '/storage/sd/x'\n"))
+        // Hand-edited lines: one without quotes, and one whose quote is never closed.
+        assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = /storage/sd/x # a note\n"))
+        assertNull(contentRoot.read("[Storage]\ncontent_root = \"/storage/sd/x\n"))
+    }
+
     private val prefPath = SaveRootSource("{android_data}/files/config.yml", SourceFormat.YAML_KEY, "pref-path")
 
     @Test
@@ -59,8 +77,21 @@ class SaveRootSourceTest {
 
     @Test
     fun gameFolderFormatsAreNotSaveRoots() {
-        assertFailsWith<IllegalStateException> { SaveRootSource("x.ini", SourceFormat.INI).read("[General]\n") }
+        assertFailsWith<IllegalStateException> { SaveRootSource("x.xml", SourceFormat.XML_LIST).read("<a/>") }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.ini", SourceFormat.INI).read("[General]\n") }
         assertFailsWith<IllegalArgumentException> { SaveRootSource("x.yml", SourceFormat.YAML_KEY).read("a: b\n") }
+    }
+
+    @Test
+    fun iniKeyIsReadFromItsOwnSection() {
+        val source = SaveRootSource("config.ini", SourceFormat.INI, "Paths\\save_directory", section = "UI")
+        val text =
+            "[Other]\nPaths\\save_directory=/wrong\n[UI]\nPaths\\save_directory\\default=false\n" +
+                "Paths\\save_directory = \"/storage/1234-ABCD/A=B\"\n"
+        assertEquals("/storage/1234-ABCD/A=B", source.read(text))
+        assertNull(source.read("[UI]\nPaths\\save_directory=\n"))
+        // A line that opens a section without closing it isn't a section.
+        assertNull(source.read("[Other]\n[UI\nPaths\\save_directory=/wrong\n"))
     }
 
     @Test

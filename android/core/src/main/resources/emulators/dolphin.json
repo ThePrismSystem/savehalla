@@ -29,8 +29,10 @@
     ]
   },
   "saveRoot": [
-    "{android_data}/files"
+    "{android_data}/files",
+    "{shared}/dolphin-emu"
   ],
+  "skipEmptyRoots": true,
   "saveRootFrom": {
     "file": "{app_data}/shared_prefs/{package}_preferences.xml",
     "format": "prefs-xml",
@@ -40,6 +42,22 @@
       "value": "3"
     }
   },
+  "saveFolders": {
+    "moves": [
+      {
+        "folder": "Wii",
+        "from": [
+          {
+            "file": "{root}/Config/Dolphin.ini",
+            "format": "ini",
+            "section": "General",
+            "key": "NANDRootPath"
+          }
+        ]
+      }
+    ]
+  },
+  "dolphinCards": "{root}/Config/Dolphin.ini",
   "options": [
     {
       "file": "Config/Dolphin.ini",
@@ -54,6 +72,10 @@
       "option": "MemoryCardSize"
     }
   ],
+  "gameSettings": {
+    "folder": "GameSettings",
+    "naming": "dolphin"
+  },
   "states": [
     {
       "folder": "StateSaves",
@@ -75,6 +97,13 @@
     "Source/Core/Core/State.cpp: states are StateSaves/<game ID>.s<slot, two digits>",
     "argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths",
     "com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)",
-    "Source/Core/Core/Config/MainSettings.cpp: game folders are [General] ISOPath<n> in Dolphin.ini, ISOPaths of them"
+    "Source/Core/Core/Config/MainSettings.cpp: game folders are [General] ISOPath<n> in Dolphin.ini, ISOPaths of them",
+    "Source/Core/Core/Config/MainSettings.cpp: [General] NANDRootPath (MAIN_FS_PATH) and [Core] MemcardAPath, GCIFolderAPath and GCIFolderAPathOverride in Dolphin.ini",
+    "Source/Core/UICommon/UICommon.cpp InitCustomPaths: NANDRootPath replaces the Wii folder (D_WIIROOT_IDX)",
+    "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/features/settings/ui/SettingsFragmentPresenter.kt: the Wii NAND Root is a folder picker; FileBrowserHelper.getSelectedPath stores it as a path",
+    "Source/Core/Core/Config/MainSettings.cpp GetMemcardPath and GetGCIFolderPath: a custom card file gets .<region> before its extension and a custom GCI folder /<region> (JPN for Japan), replacing any region already there; the default card is GC/MemoryCardA.<USA, EUR or JAP>.raw and the default folder GC/<region>/Card A",
+    "Source/Core/Core/HW/EXI/EXI_DeviceMemoryCard.cpp GetGCIFolderPath: GCIFolderAPathOverride is used as it is, before any region",
+    "Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp GetGameIniFilenames: per-game settings in the user folder's GameSettings are <first letter>.ini, <first three>.ini, <ID>.ini and <ID>r<revision>.ini, loaded in that order",
+    "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the old user folder <shared>/dolphin-emu is used while getExternalFilesDir(null) is empty"
   ]
 }

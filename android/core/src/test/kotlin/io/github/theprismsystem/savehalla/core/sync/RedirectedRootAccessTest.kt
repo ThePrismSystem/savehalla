@@ -40,6 +40,27 @@ class RedirectedRootAccessTest {
     }
 
     @Test
+    fun aMovedFileStandsInForTheFile() =
+        runBlocking {
+            val card = file(dir, "sd/cards/Mine.USA.raw", "card bytes")
+            val moved =
+                RedirectedRootAccess(
+                    LocalRootAccess(),
+                    root.path,
+                    Redirects(
+                        mapOf(
+                            "GC/MemoryCardA.USA.raw" to card.path,
+                        ),
+                    ),
+                )
+            val listed = checkNotNull(moved.walk(root.path, 4)).entries.single { it.path == "GC/MemoryCardA.USA.raw" }
+            // A file, as big as the real one, so sigil reads it as the card it is.
+            assertEquals(false, listed.isDirectory)
+            assertEquals(card.length(), listed.size)
+            assertEquals("card bytes", moved.readText("${root.path}/GC/MemoryCardA.USA.raw"))
+        }
+
+    @Test
     fun aPickedFolderStandsInForTheGamesFolder() =
         runBlocking {
             file(picked, "main")

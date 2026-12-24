@@ -38,6 +38,24 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- ARMSX1 memory cards are found in the data folder you picked in its setup, such as one on an SD
+  card.
+- A folder picked under Documents in Android's file picker is read as the Documents folder it is.
+- XenDroid saves are found after the content folder is moved in its settings, or kept in a second
+  content folder such as one on an SD card.
+- ARMSX2 saves are found in the system folder you picked in its setup, using the memory card names
+  and game folders from ARMSX2's own settings. NetherSX2 and ARMSX2 memory cards and save states
+  are found after you move their folders, and a game's own memory card, picked in its settings or
+  given by ARMSX2's per-game cards, is used for that game.
+- DuckStation memory cards and save states are found after you move their folders or name a
+  shared card in its settings, and a game's own card type and shared card are used for that game.
+- RetroArch saves and states are found after a core, content folder or game override moves their
+  folder.
+- Dolphin's Wii saves are found after you pick a Wii NAND Root in its settings, and its memory
+  card or GCI folder after you move them in Dolphin.ini. A game's own slot A setting is used for
+  that game, and an old install that still keeps its data in dolphin-emu is found.
+- Eden and Eden Duo saves are found after you move the save folder or the NAND folder in Eden's
+  settings.
 - When RomM turns down a sign-in, setup shows what RomM said. Before, every refusal read as
   RomM being out of reach.
 - A dropped connection while setup waits for you to approve the sign-in no longer ends it.
@@ -145,6 +163,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   failed backup with a notification instead of being skipped as if the emulator had no saves. When
   an emulator's settings point to a folder that's gone, or can't be read, SaveHalla no longer falls
   back to the default folder.
+- The same goes for saves an emulator's settings keep on an SD card that's out, such as a Peanuts
+  save folder or a moved memory card folder. Before, they counted as no saves.
 - The Status headline says when All files access is off, with a button to turn it back on.
 - Pulled saves are flushed to storage before they replace the old ones, so a power cut right
   after a pull can't leave an empty save.

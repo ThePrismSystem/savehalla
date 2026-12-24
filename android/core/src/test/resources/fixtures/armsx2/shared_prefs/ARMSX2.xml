@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="systemDir">/storage/1234-ABCD/Android/data/com.armsx2/files</string>
+    <string name="romsDirs">[&quot;content://com.android.externalstorage.documents/tree/primary%3APS2&quot;,&quot;/storage/1234-ABCD/PS2 Games&quot;]</string>
+    <string name="config.global">{&quot;memoryCardSlot1Enabled&quot;:true,&quot;memoryCardSlot1Filename&quot;:&quot;Armsx2.ps2&quot;,&quot;memoryCardSlot2Enabled&quot;:false,&quot;memoryCardSlot2Filename&quot;:&quot;Mcd002.ps2&quot;}</string>
+    <boolean name="memcard.perGame" value="true" />
+    <boolean name="setupComplete" value="true" />
+</map>

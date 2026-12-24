@@ -38,7 +38,10 @@ data class CloudSync(
     }
 }
 
-/** What SaveHalla reads from retroarch.cfg. Folders are absolute: `default` and a `:` prefix mean the config's own. */
+/**
+ * What SaveHalla reads from retroarch.cfg. Folders are absolute: `default` and a `:` prefix mean the config's own.
+ * [overridesDir] holds the override files, `<core>/<core, content folder or game>.cfg`.
+ */
 data class RetroArchConfig(
     val saves: Sorting,
     val states: Sorting,
@@ -46,6 +49,7 @@ data class RetroArchConfig(
     val playlistDir: String,
     val infoDir: String,
     val cloudSync: CloudSync?,
+    val overridesDir: String,
 ) {
     companion object {
         /** RetroArch's history playlist, named in the config or in its default folder. */
@@ -57,12 +61,25 @@ data class RetroArchConfig(
             text: String,
             root: String,
             appData: String,
+        ): RetroArchConfig = parse(listOf(text), root, appData)
+
+        /** [texts] are retroarch.cfg and then the override files RetroArch loads, a later one's settings winning. */
+        fun parse(
+            texts: List<String>,
+            root: String,
+            appData: String,
         ): RetroArchConfig {
             val values =
-                text.lineSequence().mapNotNull { LINE.matchEntire(it.trim()) }.associate {
-                    it.groupValues[1] to
-                        it.groupValues[2]
-                }
+                texts
+                    .flatMap { text ->
+                        text
+                            .lineSequence()
+                            .mapNotNull { LINE.matchEntire(it.trim()) }
+                            .map {
+                                it.groupValues[1] to
+                                    it.groupValues[2]
+                            }.toList()
+                    }.toMap()
             val settings = Settings(values, root)
             return RetroArchConfig(
                 Sorting(
@@ -82,6 +99,8 @@ data class RetroArchConfig(
                 settings.folder("playlist_directory", "$root/playlists") ?: "$root/playlists",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
                 cloudSync(values, settings),
+                // Empty means the folder retroarch.cfg is in.
+                settings.folder("rgui_config_directory", "$root/config") ?: root,
             )
         }
 

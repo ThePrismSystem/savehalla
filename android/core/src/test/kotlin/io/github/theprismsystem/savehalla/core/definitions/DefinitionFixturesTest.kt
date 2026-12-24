@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -131,6 +133,31 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun armsx1ReadsItsDataFolder() {
+        val source = requireNotNull(definition("armsx1").saveRootFrom)
+        val prefs = File(fixture("armsx1"), "shared_prefs/ARMSX2.xml").readText()
+        assertEquals("/storage/1234-ABCD/Android/data/com.nanodata.armsx/files", source.rootFrom(prefs))
+        // Internal storage removes the setting, which leaves the default folder.
+        assertNull(source.rootFrom("<map><string name=\"bios\">/x</string></map>"))
+    }
+
+    @Test
+    fun armsx2ReadsItsSystemFolder() {
+        val source = requireNotNull(definition("pcsx2").saveRootFrom)
+        val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
+        assertEquals("/storage/1234-ABCD/Android/data/com.armsx2/files", source.rootFrom(prefs))
+        // Older versions stored the picked folder as a document tree link.
+        val legacy =
+            "<map><string name=\"systemDir\">" +
+                "content://com.android.externalstorage.documents/tree/primary%3APCSX2</string></map>"
+        assertEquals("${PathTemplate.SHARED}/PCSX2", source.rootFrom(legacy))
+        assertEquals(
+            mapOf("memcards" to "/storage/1234-ABCD/PS2/cards", "sstates" to "/data/root/mystates"),
+            moved("pcsx2", "armsx2"),
+        )
+    }
+
+    @Test
     fun ppssppRootFromText() {
         val source = requireNotNull(definition("ppsspp").saveRootFrom)
         val text = File(fixture("ppsspp"), "memstick_dir.txt").readText()
@@ -185,6 +212,76 @@ class DefinitionFixturesTest {
     @Test
     fun pcsx2ReadsItsGameFolders() {
         assertEquals(listOf("/storage/emulated/0/PS2"), folders("pcsx2", "inis/PCSX2.ini"))
+    }
+
+    @Test
+    fun armsx2ReadsItsGameFoldersFromItsPreferences() {
+        val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
+        assertEquals(
+            listOf("/storage/emulated/0/PS2", "/storage/1234-ABCD/PS2 Games"),
+            definition("pcsx2").gameFolders.flatMap { it.read(prefs) }.distinct(),
+        )
+        // Versions before the folder list kept one folder under "roms".
+        val legacy = "<map><string name=\"roms\">/storage/emulated/0/Old PS2</string></map>"
+        assertEquals(
+            listOf("/storage/emulated/0/Old PS2"),
+            definition("pcsx2").gameFolders.flatMap { it.read(legacy) },
+        )
+    }
+
+    @Test
+    fun armsx2ReadsItsCardNamesFromItsOwnSettingsFile() {
+        // Without its preferences, ARMSX2's PCSX2-Android.ini beats an old inis/PCSX2.ini beside it.
+        assertEquals("SLES-50001.ps2", definition("pcsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
+    }
+
+    @Test
+    fun armsx2ReadsItsCardNamesFromItsPreferences() {
+        // ARMSX2 writes the running game's settings into PCSX2-Android.ini: its preferences hold everyone's.
+        val read = { path: String ->
+            File(fixture("armsx2"), path.removePrefix("{app_data}/")).takeIf { it.isFile }?.readText()
+        }
+        val options = definition("pcsx2").readOptions(read)
+        assertEquals("Armsx2.ps2", options["Slot1_Filename"])
+        assertEquals("Mcd002.ps2", options["Slot2_Filename"])
+    }
+
+    @Test
+    fun armsx2PerGameCardsReplaceOnlyTheDefaultCard() {
+        val pcsx2 = definition("pcsx2")
+        val game = GameIdentity("ps2", "SCUS-97199", "SCUS-97199", "SCUS-97199", 0)
+        val slot = { own: Boolean, card: String?, id: GameIdentity ->
+            val options = listOfNotNull(card?.let { "Slot1_Filename" to it }).toMap()
+            EmulatorRun(
+                "com.armsx2",
+                pcsx2,
+                "/r",
+                emptyList(),
+                options,
+                ownCards = own,
+            ).optionsFor(id)["Slot1_Filename"]
+        }
+        assertEquals("SCUS-97199.ps2", slot(true, "Mcd001.ps2", game))
+        assertEquals("SCUS-97199.ps2", slot(true, null, game))
+        // A card picked for every game, or one game, stays, as ARMSX2's withOwnCard keeps it.
+        assertEquals("Mine.ps2", slot(true, "Mine.ps2", game))
+        assertEquals("mcd001.ps2", slot(false, "mcd001.ps2", game))
+        assertEquals("mcd001.ps2", slot(true, "mcd001.ps2", game.copy(titleId = "")))
+    }
+
+    @Test
+    fun pcsx2GameSettingsMoveItsCard() {
+        val pcsx2 = definition("pcsx2")
+        assertEquals(GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL_CRC), pcsx2.gameSettings)
+        val files =
+            mapOf(
+                "SLUS-20152_1A2B3C4D.ini" to "[MemoryCards]\nSlot1_Filename = Mine.ps2\n",
+                "SLUS-20153_00000000.ini" to "[MemoryCards]\nSlot1_Filename = Other.ps2\n",
+            )
+        val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
+        assertEquals(mapOf("Slot1_Filename" to "Mine.ps2"), pcsx2.gameOptions(files, game))
+        val other = GameIdentity("ps2", "SLUS-20153", "SLUS-20153", "SLUS-20153", 0)
+        assertEquals(emptyMap(), pcsx2.gameOptions(mapOf("SLUS-20153_00000000.ini" to "[EmuCore]\nX = 1\n"), other))
     }
 
     @Test
@@ -275,6 +372,135 @@ class DefinitionFixturesTest {
 
     private fun prefs(vararg strings: Pair<String, String>) =
         strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" }
+
+    /**
+     * The folders [id]'s settings in the fixture [fixture] move, with `{android_data}/files` and `{root}` as the
+     * fixture and `/data/root` as the save root for relative paths.
+     */
+    private fun moved(
+        id: String,
+        fixture: String,
+    ): Map<String, String> =
+        runBlocking {
+            checkNotNull(definition(id).saveFolders).moved("/data/root") { file ->
+                readerFor(fixture)(file.removePrefix("{android_data}/files/").removePrefix("{root}/"))
+            }
+        }
+
+    @Test
+    fun edenReadsMovedSaveAndNandFolders() {
+        // Android's [UI] Paths keys win over [Data Storage]; an empty save folder means the NAND's.
+        assertEquals(
+            mapOf(
+                "nand" to "/storage/1234-ABCD/Eden/nand",
+                "nand/user/save" to "/storage/1234-ABCD/Eden Saves!/user/save",
+            ),
+            moved("eden", "eden-moved"),
+        )
+        assertEquals(mapOf("nand" to "/storage/1234-ABCD/old/nand"), moved("eden", "eden-nand-only"))
+        assertEquals(emptyMap(), moved("eden", "eden"))
+    }
+
+    @Test
+    fun dolphinReadsTheWiiNandRoot() {
+        assertEquals(mapOf("Wii" to "/storage/1234-ABCD/Dolphin/Wii"), moved("dolphin", "dolphin-moved"))
+        assertEquals(emptyMap(), moved("dolphin", "dolphin"))
+    }
+
+    @Test
+    fun dolphinIniMovesCardsAndGciFolders() {
+        assertEquals("{root}/Config/Dolphin.ini", definition("dolphin").dolphinCards)
+        val ini = checkNotNull(readerFor("dolphin-moved")("Config/Dolphin.ini"))
+        // A custom card or GCI folder keeps its name and takes the game's region; GCI folders say JPN for Japan.
+        assertEquals(
+            mapOf(
+                "GC/MemoryCardA.USA.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.USA.raw",
+                "GC/MemoryCardA.EUR.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.EUR.raw",
+                "GC/MemoryCardA.JAP.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.JAP.raw",
+                "GC/USA/Card A" to "/storage/1234-ABCD/Dolphin/GCI/USA",
+                "GC/EUR/Card A" to "/storage/1234-ABCD/Dolphin/GCI/EUR",
+                "GC/JAP/Card A" to "/storage/1234-ABCD/Dolphin/GCI/JPN",
+            ),
+            DolphinCards.redirects(ini),
+        )
+        // The override is used as it is, for every region.
+        val override = "[Core]\nGCIFolderAPath = /sd/GCI\nGCIFolderAPathOverride = /sd/Shared/\n"
+        assertEquals(
+            listOf("GC/USA/Card A", "GC/EUR/Card A", "GC/JAP/Card A").associateWith { "/sd/Shared" },
+            DolphinCards.redirects(override),
+        )
+        assertEquals(emptyMap(), DolphinCards.redirects("[Core]\nSlotA = 8\n"))
+    }
+
+    @Test
+    fun dolphinGameSettingsMoveItsCard() {
+        val dolphin = definition("dolphin")
+        assertEquals(GameSettingsFiles("GameSettings", GameSettingsNaming.DOLPHIN), dolphin.gameSettings)
+        val files =
+            File(fixture("dolphin-moved"), "GameSettings").listFiles().orEmpty().associate { it.name to it.readText() }
+        // GZL.ini, then GZLE01.ini: Dolphin's own order, the later winning. Revision 1's file isn't this disc's.
+        assertEquals(mapOf("SlotA" to "1"), dolphin.gameOptions(files, luigi))
+        val other = GameIdentity("gamecube", "47534845", "GSHE", "GSHE", 0)
+        assertEquals(emptyMap(), dolphin.gameOptions(files, other))
+    }
+
+    @Test
+    fun duckStationGameSettingsMoveItsCards() {
+        val duckstation = definition("duckstation")
+        // Relative folders are below the data folder; a relative card path is below the card folder.
+        assertEquals(
+            mapOf(
+                "memcards" to "/storage/1234-ABCD/PSX/cards",
+                "savestates" to "/data/root/mystates",
+                "gamesettings" to "/storage/1234-ABCD/PSX/gamesettings",
+                "memcards/shared_card_2.mcd" to "/storage/1234-ABCD/PSX/cards/mine.mcd",
+            ),
+            moved("duckstation", "duckstation-moved"),
+        )
+        assertEquals(
+            "gamesettings" to GameSettingsNaming.SERIAL,
+            duckstation.gameSettings?.let { it.folder to it.naming },
+        )
+        val files =
+            File(fixture("duckstation-moved"), "gamesettings").listFiles().orEmpty().associate {
+                it.name to
+                    it.readText()
+            }
+        val ff7 = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
+        assertEquals(mapOf("Card1Type" to "Shared"), duckstation.gameOptions(files, ff7))
+    }
+
+    @Test
+    fun duckStationGameSettingsNameItsOwnSharedCard() {
+        val duckstation = definition("duckstation")
+        val ff7 = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
+        val folder = { relative: String -> "/data/root/$relative" }
+        // A relative card is below the card folder; an absolute one is used as it is.
+        val files =
+            mapOf(
+                "SCUS-94163.ini" to "[MemoryCards]\nCard1Type = Shared\nCard1Path = ff7.mcd\nCard2Path = /sd/two.mcd\n",
+                "SLUS-00594.ini" to "[MemoryCards]\nCard1Path = other.mcd\n",
+            )
+        assertEquals(
+            mapOf(
+                "memcards/shared_card_1.mcd" to "/data/root/memcards/ff7.mcd",
+                "memcards/shared_card_2.mcd" to "/sd/two.mcd",
+            ),
+            duckstation.gameRedirects(files, ff7, folder),
+        )
+        // A game whose settings say nothing about its cards keeps them where they are.
+        assertEquals(
+            emptyMap(),
+            duckstation.gameRedirects(mapOf("SCUS-94163.ini" to "[Display]\nScale = 2\n"), ff7, folder),
+        )
+    }
+
+    @Test
+    fun dolphinFallsBackToItsOldFolderOnlyWhenItsOwnIsEmpty() {
+        val dolphin = definition("dolphin")
+        assertEquals(listOf("{android_data}/files", "{shared}/dolphin-emu"), dolphin.saveRoot)
+        assertTrue(dolphin.skipEmptyRoots)
+    }
 
     @Test
     fun peanutsReadsItsGlobalAndPerGameSaveFolders() {
