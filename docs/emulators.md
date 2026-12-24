@@ -238,7 +238,7 @@ Sources:
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Save folder: `{app_data}/files/native/hdd/Partition1`, the E: drive, kept as plain folders
 - Save layout: `hakux`, SaveHalla's own
-- Save states: not backed up
+- Save states: not backed up. A hakuX state keeps the game's cache drives as copies shared by all its states in `files/native/states/<title id>.<version>/blobs`, and fails to load without them, so a state file on its own can't be restored on another device.
 
 Sigil reads Xbox saves only from a drive image, so SaveHalla builds sigil's Xbox save itself: a zip
 of the game's `UDATA/<title id>/` and `TDATA/<title id>/` folders, each file with its time. A
@@ -251,6 +251,7 @@ Sources:
 - data/GameScanner.kt: games are .iso, .xiso, .cso and .cci files; SaveHalla reads the .iso and .xiso ones
 - argosy-sigil 2.0.0 docs/platforms/xbox.md: the save is a zip of UDATA/\<save id>/ and TDATA/\<save id>/ with each file's time; sigil reads them only from a disk image
 - RomM 5.5.2 backend/handler/filesystem/assets_handler.py hash_zip_contents and zip_identity_hash: how RomM hashes the zip
+- hakuX android/app/src/main/java/com/rfandango/haku_x/data/SaveStateStore.kt and native/state/cache.c: states are files/native/states/\<title id>.\<version>/slot\<n>.hxs, and a state lists its cache drive files as copies in blobs/ beside them; loading fails when a copy is missing
 
 ## XenDroid
 
