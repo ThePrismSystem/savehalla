@@ -22,7 +22,8 @@ class SaveRootSourceTest {
         assertNull(source.read(prefs))
     }
 
-    private val contentRoot = SaveRootSource("xenia-canary.config.toml", SourceFormat.TOML, "content_root", section = "Storage")
+    private val contentRoot =
+        SaveRootSource("xenia-canary.config.toml", SourceFormat.TOML, "content_root", section = "Storage")
 
     @Test
     fun tomlValueLeavesOutItsComment() {
