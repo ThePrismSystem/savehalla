@@ -49,6 +49,22 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun signOutCancelsGameUploads() {
+        var cancelled = 0
+        val account = AccountRepository(settings, tokens, onSignOut = { cancelled++ })
+        settings.update { it.copy(uploadGames = true) }
+        account.signIn(
+            SignInResult.SignedIn("tok", "dev-1", setOf("roms.read", "roms.write")),
+            "https://a.example",
+            "Thor",
+        )
+        account.signOut()
+        assertEquals(1, cancelled)
+        // The game upload job checks this before each run; uploadGames alone would let it go on.
+        assertNull(settings.read().signedIn)
+    }
+
+    @Test
     fun signingInToAnotherServerClearsItsData() {
         var forgotten = 0
         val account = AccountRepository(settings, tokens) { forgotten++ }

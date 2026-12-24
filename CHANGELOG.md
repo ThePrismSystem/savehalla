@@ -31,6 +31,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Signing out stops the job that sends RomM the games it lacks. Before, it went on calling RomM.
+- When RomM stops accepting this device's sign-in, a game's Versions screen says to sign in again.
+  Before, it said RomM couldn't be reached.
 - When SaveHalla's settings or its record of what's synced are damaged, it goes back to the copy
   from its last good save instead of starting over. When there is no such copy, a notification
   says what started over. Before, a damaged settings file sent you back to setup with no word why.

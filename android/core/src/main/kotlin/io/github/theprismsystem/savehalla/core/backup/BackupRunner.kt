@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import io.github.theprismsystem.savehalla.core.romm.StateUpload
+import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -92,11 +93,11 @@ class BackupRunner(
         plan: BackupPlan,
     ): BackupOutcome {
         val current = settings()
-        val deviceId = current.deviceId
+        val account = current.account
         return when {
-            current.signedOut -> BackupOutcome.SignedOut
-            !current.backupStarted || deviceId == null -> BackupOutcome.Done(0, 0)
-            else -> Pass(emulator, plan, current, deviceId).run()
+            account is Account.TokenRefused -> BackupOutcome.SignedOut
+            !current.backupStarted || account !is Account.SignedIn -> BackupOutcome.Done(0, 0)
+            else -> Pass(emulator, plan, current, account.deviceId).run()
         }
     }
 

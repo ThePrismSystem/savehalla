@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
@@ -81,10 +82,12 @@ class VersionsViewModel(
         val settings = graph.settings.read()
         val found = find(path, settings.watched)
         val client = graph.romm()
-        val deviceId = settings.deviceId
+        val deviceId = settings.signedIn?.deviceId
         val title = found?.rom?.let { it.name ?: it.fsName } ?: current.value?.title.orEmpty()
         current.value =
-            if (found == null || client == null || deviceId == null) {
+            if (settings.account is Account.TokenRefused) {
+                VersionsUiState(title, emptyList(), VersionsMessage.SignIn)
+            } else if (found == null || client == null || deviceId == null) {
                 VersionsUiState(title, emptyList())
             } else {
                 try {
@@ -92,6 +95,9 @@ class VersionsViewModel(
                     val emulator = graph.definitions.firstOrNull { found.pkg in it.packages }?.name ?: found.pkg
                     opened = Opened(path, found.pkg, emulator, saves)
                     VersionsUiState(title, rows(client, saves, deviceId))
+                } catch (_: RommException.Unauthorized) {
+                    graph.account.markSignedOut()
+                    VersionsUiState(title, emptyList(), VersionsMessage.SignIn)
                 } catch (_: RommException) {
                     VersionsUiState(title, emptyList(), VersionsMessage.Unreachable)
                 }

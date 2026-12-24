@@ -76,6 +76,7 @@
     <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
     <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
     <string name="versions_failed">Couldn\'t restore this version, so the save on this device is unchanged. %1$s</string>
+    <string name="versions_sign_in">RomM didn\'t accept this device\'s sign-in. Sign in again to see this game\'s saves.</string>
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="emulators_syncs_itself">RetroArch syncs with RomM itself</string>

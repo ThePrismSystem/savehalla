@@ -33,7 +33,7 @@ class UploadGamesWorker(
         val graph = SyncGraph.get(applicationContext)
         val settings = graph.settings.read()
         val client = graph.romm()
-        if (!settings.uploadGames || settings.signedOut || client == null) return Result.success()
+        if (!settings.uploadGames || settings.signedIn == null || client == null) return Result.success()
         val platforms =
             graph.definitions
                 .filter { definition -> definition.packages.any { it in settings.watched } }

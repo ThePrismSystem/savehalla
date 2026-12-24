@@ -82,6 +82,7 @@ abstract class EmulatorSyncFixture {
         JsonFileStore(File(dir, "settings.json"), Settings.serializer()) {
             Settings(
                 deviceName = "Thor",
+                serverUrl = "https://romm.example",
                 deviceId = "dev-1",
                 backupStarted = true,
                 gameFolders = listOf(games.path),

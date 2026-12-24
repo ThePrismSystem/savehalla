@@ -27,7 +27,8 @@ class VersionsTest {
     private val root = File(dir, "root").also { it.mkdirs() }
     private val safetyDir = File(dir, "safety")
     private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
-    private var settings = Settings(deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
+    private var settings =
+        Settings(serverUrl = "https://romm.example", deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
     private val source = Source()
     private val restorer = Restorer()
     private var running = false

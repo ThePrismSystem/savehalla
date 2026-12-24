@@ -52,6 +52,7 @@ class TwoWaySyncTest {
         JsonFileStore(File(dir, "settings.json"), Settings.serializer()) {
             Settings(
                 deviceName = "Thor",
+                serverUrl = "https://romm.example",
                 deviceId = DEVICE,
                 backupStarted = true,
                 watched = setOf(PKG),

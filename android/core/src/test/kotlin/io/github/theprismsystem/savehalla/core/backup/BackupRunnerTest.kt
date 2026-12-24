@@ -36,6 +36,7 @@ class BackupRunnerTest {
     private var settings =
         Settings(
             deviceName = "Thor",
+            serverUrl = "https://romm.example",
             deviceId = "dev-1",
             backupStarted = true,
             keepVersions = 5,

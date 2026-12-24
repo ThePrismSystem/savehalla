@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -55,7 +56,11 @@ class SettingsViewModel(
             graph.records.read().games.values.count { record ->
                 record.uploadedAtMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == today } == true
             }
-        val server = settings.serverUrl?.takeIf { settings.deviceId != null }?.let { URI(it).host ?: it }
+        val server =
+            settings.account
+                .takeUnless { it is Account.SignedOut }
+                ?.server
+                ?.let { URI(it).host ?: it }
         return SettingsUiState(
             settings,
             server,

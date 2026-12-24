@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
@@ -91,7 +92,7 @@ class SyncGraph private constructor(
     val helperRunning = MutableStateFlow(false)
     val stores = SyncStores(settings, records, library, answers, times)
     val account =
-        AccountRepository(settings, TokenVault(context)) {
+        AccountRepository(settings, TokenVault(context), onSignOut = { UploadGamesWorker.cancel(context) }) {
             stores.forgetServer(catalog)
             pending.write(PendingAnswers())
             waiting.write(WaitingUploads())
@@ -179,7 +180,7 @@ class SyncGraph private constructor(
                 .distinct()
         return StatusInput(
             helperRunning = helperRunning.value,
-            signedOut = settings.read().signedOut,
+            signedOut = settings.read().account is Account.TokenRefused,
             uploading = uploading.ifEmpty { running },
             waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),

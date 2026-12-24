@@ -31,8 +31,24 @@ data class Settings(
     /** What RomM allowed at the last sign-in. */
     val scopes: Set<String> = emptySet(),
 ) {
+    /** Where the sign-in stands. */
+    val account: Account
+        get() {
+            val device = deviceId
+            val server = serverUrl
+            return when {
+                device == null -> Account.SignedOut(server)
+                signedOut -> Account.TokenRefused(server, device)
+                server == null -> Account.SignedOut(null)
+                else -> Account.SignedIn(server, device, scopes)
+            }
+        }
+
+    /** The account, when it is signed in and RomM still takes its token. */
+    val signedIn: Account.SignedIn? get() = account as? Account.SignedIn
+
     /** Whether a closed [pkg] gets its saves uploaded: backup started, signed in, and the emulator watched. */
-    fun backsUp(pkg: String): Boolean = backupStarted && deviceId != null && !signedOut && pkg in watched
+    fun backsUp(pkg: String): Boolean = backupStarted && signedIn != null && pkg in watched
 
     /** Whether newer saves in RomM come back to [pkg]: [backsUp] in two-way sync. */
     fun pullsFor(pkg: String): Boolean = backsUp(pkg) && mode == SyncMode.TWO_WAY

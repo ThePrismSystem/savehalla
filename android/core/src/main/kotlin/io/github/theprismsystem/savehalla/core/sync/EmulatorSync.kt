@@ -356,7 +356,7 @@ class EmulatorSync(
                 .sorted()
         val run = place.runOf(runOf(pkg, definition, root, files, access))
         val settings = stores.settings.read()
-        val deviceId = settings.deviceId
+        val deviceId = settings.signedIn?.deviceId
         val twoWay = runner.twoWay?.takeIf { settings.pullsFor(pkg) && deviceId != null }
         val result =
             if (twoWay != null && deviceId != null) {

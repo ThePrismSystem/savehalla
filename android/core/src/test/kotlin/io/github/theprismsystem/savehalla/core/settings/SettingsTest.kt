@@ -4,9 +4,28 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SettingsTest {
-    private val ready = Settings(deviceId = "dev", backupStarted = true, watched = setOf("org.dolphinemu.dolphinemu"))
+    private val ready =
+        Settings(
+            serverUrl = "https://romm.example",
+            deviceId = "dev",
+            backupStarted = true,
+            watched = setOf("org.dolphinemu.dolphinemu"),
+        )
+
+    @Test
+    fun alphaOneSignInBecomesAnAccount() {
+        val alphaOne = Settings(serverUrl = "https://romm.example", deviceId = "dev-1", scopes = setOf("me.read"))
+        assertEquals(Account.SignedIn("https://romm.example", "dev-1", setOf("me.read")), alphaOne.account)
+        assertEquals<Account?>(alphaOne.account, alphaOne.signedIn)
+        assertEquals(Account.TokenRefused("https://romm.example", "dev-1"), alphaOne.copy(signedOut = true).account)
+        assertNull(alphaOne.copy(signedOut = true).signedIn)
+        // Signing out keeps the server, so signing in again can tell whether it's another one.
+        assertEquals(Account.SignedOut("https://romm.example"), alphaOne.copy(deviceId = null).account)
+        assertEquals(Account.SignedOut(null), Settings(deviceId = "dev-1").account)
+    }
 
     @Test
     fun alphaOneSettingsLoad() {
@@ -84,7 +103,13 @@ class SettingsTest {
 
     @Test
     fun holdsTheWatchedEmulatorsOnlyInTwoWaySync() {
-        val settings = Settings(watched = setOf("b.emu", "a.emu"), backupStarted = true, deviceId = "dev-1")
+        val settings =
+            Settings(
+                watched = setOf("b.emu", "a.emu"),
+                backupStarted = true,
+                serverUrl = "https://romm.example",
+                deviceId = "dev-1",
+            )
         assertEquals(emptyList(), settings.holds)
         assertEquals(listOf("a.emu", "b.emu"), settings.copy(mode = SyncMode.TWO_WAY).holds)
         assertEquals(emptyList(), settings.copy(mode = SyncMode.TWO_WAY, backupStarted = false).holds)

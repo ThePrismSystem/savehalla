@@ -173,9 +173,8 @@ class PullRunner(
     )
 
     private suspend fun withDevice(block: suspend (String) -> PullOutcome): PullOutcome {
-        val current = settings()
-        val deviceId = current.deviceId
-        return if (current.signedOut || deviceId == null) PullOutcome.SignedOut else block(deviceId)
+        val deviceId = settings().signedIn?.deviceId
+        return if (deviceId == null) PullOutcome.SignedOut else block(deviceId)
     }
 
     /** Runs a download: null once it is done, else what became of the pull. */

@@ -75,7 +75,7 @@ class SetupViewModel(
     }
 
     private suspend fun next(settings: Settings): SetupStep {
-        val signedIn = settings.deviceId != null && !settings.signedOut
+        val signedIn = settings.signedIn != null
         val hello = if (signedIn && !settings.backupStarted) graph.launcher(viewModelScope).running() else null
         // A helper the player started from the firmware's menu says so only when it answers.
         hello?.starter?.takeIf { it != settings.starter }?.let { starter ->
