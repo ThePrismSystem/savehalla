@@ -16,7 +16,7 @@ class HelperWritesTest {
         answer: (Long) -> HelperResponse = { Ok(it) },
     ) {
         val input = ByteArrayInputStream(ByteArray(size))
-        HelperWrites.send("/data/data/pkg/files/save.bin", { input.read(it) }, mtimeMs) { payload, build ->
+        HelperWrites.send("/data/data/org.pkg/files/save.bin", { input.read(it) }, mtimeMs) { payload, build ->
             val request = build(sent.size.toLong()) as WriteFile
             sent += request to payload.size
             answer(request.id)
@@ -27,7 +27,7 @@ class HelperWritesTest {
     fun smallFileGoesInOnePart() =
         runTest {
             send(5)
-            assertEquals(listOf(WriteFile(0, "/data/data/pkg/files/save.bin", 0, true) to 5), sent)
+            assertEquals(listOf(WriteFile(0, "/data/data/org.pkg/files/save.bin", 0, true) to 5), sent)
         }
 
     @Test
@@ -41,7 +41,7 @@ class HelperWritesTest {
     fun emptyFileIsOneEmptyPart() =
         runTest {
             send(0)
-            assertEquals(listOf(WriteFile(0, "/data/data/pkg/files/save.bin", 0, true) to 0), sent)
+            assertEquals(listOf(WriteFile(0, "/data/data/org.pkg/files/save.bin", 0, true) to 0), sent)
         }
 
     @Test

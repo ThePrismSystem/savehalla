@@ -11,16 +11,16 @@ class PathPolicyTest {
     private val root: File = Files.createTempDirectory("policy").toFile().canonicalFile
     private val policy =
         PathPolicy(
-            packages = setOf("pkg"),
+            packages = setOf("org.pkg"),
             volumes = listOf(Volume("/storage/emulated/0", "/data/media/0")),
             rootPrefix = root.path,
         )
 
     init {
-        File(root, "data/data/pkg/files").mkdirs()
+        File(root, "data/data/org.pkg/files").mkdirs()
         File(root, "data/data/other/files").mkdirs()
-        File(root, "data/data/pkg2").mkdirs()
-        File(root, "data/media/0/Android/data/pkg/files").mkdirs()
+        File(root, "data/data/org.pkg2").mkdirs()
+        File(root, "data/media/0/Android/data/org.pkg/files").mkdirs()
         File(root, "etc").mkdirs()
         File(root, "etc/passwd").writeText("secret")
     }
@@ -31,25 +31,42 @@ class PathPolicyTest {
     }
 
     @Test
+    fun emptyAndDotDotPackagesAreRefused() {
+        val wide =
+            PathPolicy(
+                packages = setOf("", "..", "../system", "../../etc", "org.pkg/../other"),
+                volumes = listOf(Volume("/storage/emulated/0", "/data/media/0")),
+                rootPrefix = root.path,
+            )
+        listOf(
+            "/data/data/other/files/x",
+            "/data/system/packages.list",
+            "/etc/passwd",
+            "/data/media/0/Android/data/other/files/x",
+            "/storage/emulated/0/Android/x",
+        ).forEach { assertFailsWith<PathRejected>(it) { wide.check(it) } }
+    }
+
+    @Test
     fun allowsAndroidDataOfWatchedPackage() {
-        val file = policy.check("/data/media/0/Android/data/pkg/files/x")
-        assertEquals(File(root, "data/media/0/Android/data/pkg/files/x"), file)
+        val file = policy.check("/data/media/0/Android/data/org.pkg/files/x")
+        assertEquals(File(root, "data/media/0/Android/data/org.pkg/files/x"), file)
     }
 
     @Test
     fun allowsPrivateFolder() {
-        assertEquals(File(root, "data/data/pkg/files"), policy.check("/data/data/pkg/files"))
+        assertEquals(File(root, "data/data/org.pkg/files"), policy.check("/data/data/org.pkg/files"))
     }
 
     @Test
     fun allowsTheRootItself() {
-        assertEquals(File(root, "data/data/pkg"), policy.check("/data/data/pkg"))
+        assertEquals(File(root, "data/data/org.pkg"), policy.check("/data/data/org.pkg"))
     }
 
     @Test
     fun mapsFuseToBacking() {
-        val file = policy.check("/storage/emulated/0/Android/data/pkg/files/x")
-        assertEquals(File(root, "data/media/0/Android/data/pkg/files/x"), file)
+        val file = policy.check("/storage/emulated/0/Android/data/org.pkg/files/x")
+        assertEquals(File(root, "data/media/0/Android/data/org.pkg/files/x"), file)
     }
 
     @Test
@@ -59,32 +76,32 @@ class PathPolicyTest {
 
     @Test
     fun rejectsDotDot() {
-        assertFailsWith<PathRejected> { policy.check("/data/data/pkg/../other/x") }
+        assertFailsWith<PathRejected> { policy.check("/data/data/org.pkg/../other/x") }
     }
 
     @Test
     fun rejectsSymlinkOutOfRoot() {
-        Files.createSymbolicLink(File(root, "data/data/pkg/files/link").toPath(), File(root, "etc").toPath())
-        assertFailsWith<PathRejected> { policy.check("/data/data/pkg/files/link/passwd") }
+        Files.createSymbolicLink(File(root, "data/data/org.pkg/files/link").toPath(), File(root, "etc").toPath())
+        assertFailsWith<PathRejected> { policy.check("/data/data/org.pkg/files/link/passwd") }
     }
 
     @Test
     fun acceptsSpacesAndUnicode() {
-        val path = "/storage/emulated/0/Android/data/pkg/files/GC/USA/Card A/01-GZLE-Pokémon.gci"
+        val path = "/storage/emulated/0/Android/data/org.pkg/files/GC/USA/Card A/01-GZLE-Pokémon.gci"
         assertEquals(
-            File(root, "data/media/0/Android/data/pkg/files/GC/USA/Card A/01-GZLE-Pokémon.gci"),
+            File(root, "data/media/0/Android/data/org.pkg/files/GC/USA/Card A/01-GZLE-Pokémon.gci"),
             policy.check(path),
         )
     }
 
     @Test
     fun rejectsPrefixTrick() {
-        assertFailsWith<PathRejected> { policy.check("/data/data/pkg2") }
+        assertFailsWith<PathRejected> { policy.check("/data/data/org.pkg2") }
     }
 
     @Test
     fun rejectsRelativePath() {
-        assertFailsWith<PathRejected> { policy.check("data/data/pkg/files") }
+        assertFailsWith<PathRejected> { policy.check("data/data/org.pkg/files") }
     }
 
     @Test
@@ -94,7 +111,7 @@ class PathPolicyTest {
 
     @Test
     fun rejectsNulCharacter() {
-        assertFailsWith<PathRejected> { policy.check("/data/data/pkg/files/a\u0000b") }
+        assertFailsWith<PathRejected> { policy.check("/data/data/org.pkg/files/a\u0000b") }
     }
 
     @Test

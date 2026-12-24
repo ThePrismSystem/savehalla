@@ -20,8 +20,8 @@ import kotlin.test.assertTrue
 class HelperRootAccessTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val root: File = Files.createTempDirectory("helperroot").toFile().canonicalFile
-    private val files = File(root, "data/data/pkg/files").also { it.mkdirs() }
-    private val helper = FakeHelper(root, setOf("pkg"), scope)
+    private val files = File(root, "data/data/org.pkg/files").also { it.mkdirs() }
+    private val helper = FakeHelper(root, setOf("org.pkg"), scope)
     private val access = HelperRootAccess(helper.session)
 
     @AfterTest
@@ -34,7 +34,8 @@ class HelperRootAccessTest {
     @Test
     fun accessDeniedThrowsAndNotFoundIsMissing() =
         runBlocking {
-            File(files, "Config/emu.ini").apply { parentFile.mkdirs() }.writeText("[Saves]")
+            File(files, "Config").mkdirs()
+            File(files, "Config/emu.ini").writeText("[Saves]")
             assertTrue(access.exists("$OWN/Config"))
             assertFalse(access.exists("$OWN/none"))
             assertEquals("[Saves]", access.readText("$OWN/Config/emu.ini"))
@@ -48,7 +49,7 @@ class HelperRootAccessTest {
         }
 
     private companion object {
-        const val OWN = "/data/data/pkg/files"
+        const val OWN = "/data/data/org.pkg/files"
         const val OTHER = "/data/data/other/files"
     }
 }

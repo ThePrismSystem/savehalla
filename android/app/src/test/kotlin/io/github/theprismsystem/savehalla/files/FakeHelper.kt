@@ -100,6 +100,8 @@ class FakeHelper(
 
     /** The fake helper sees no emulators and holds nothing. */
     private object NoEmulators : EmulatorControl {
+        override fun knows(pkg: String) = true
+
         override fun running(look: Collection<String>) = emptySet<String>()
 
         override fun allowOverlay() = Unit

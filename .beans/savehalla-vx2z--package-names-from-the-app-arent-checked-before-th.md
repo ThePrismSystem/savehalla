@@ -1,13 +1,13 @@
 ---
 # savehalla-vx2z
 title: Package names from the app aren't checked before they widen the helper's allowed folders
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
     - pr-2
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T16:27:50Z
 parent: savehalla-i33f
 ---
 
@@ -17,9 +17,9 @@ PR 2: Security and the root helper. Found by: App code review, Core code review 
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -34,3 +34,7 @@ PR 2: Security and the root helper. Found by: App code review, Core code review 
 `core/helper/PathPolicy.kt:34`: package names from `Hello` are used unvalidated to build allowed roots. `""` allows `/data/data` and `".."` allows `/data`. The peer-UID check makes the app trusted, but a root helper should validate names itself (`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`, as `StartCommand` already does).
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+PackageNames.valid (StartCommand's package-name pattern, now shared) filters PathPolicy's packages, so "", ".." and paths allow nothing. EmulatorControl gains knows(pkg); HelperServer answers it from the bundled definitions, the definitions in its own APK's assets/emulators (read from the class path) and its own app ID, which HelperMain builds once. The handler refuses Hello, Watch (packages and hold) and Running naming any other package with BAD_REQUEST. Tests: PathPolicyTest.emptyAndDotDotPackagesAreRefused, HelperRequestHandlerTest.helloWithAPackageNoDefinitionNamesIsRefused and watchAndRunningCheckOfUnknownPackagesAreRefused. Helper tests now use org.pkg, since pkg isn't a package name.

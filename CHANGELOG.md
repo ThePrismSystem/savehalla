@@ -12,6 +12,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   pauses a process at launch only if it really is the emulator. Any app can write to that log, so
   before this an app could get the helper to pause any process for up to a minute, or make
   SaveHalla think a running emulator had closed.
+- The root helper serves only the emulators SaveHalla has a definition for. Before, a package name
+  such as `..` sent to it could open folders far outside the emulators', such as `/data/system`.
 
 ### Fixed
 

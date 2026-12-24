@@ -21,7 +21,8 @@ data class Volume(
 
 /**
  * The folders the helper serves: each allowed package's private folder and its folder under
- * Android/data on every volume. [rootPrefix] stands in for "/" in tests.
+ * Android/data on every volume. A name that isn't a package name, such as "" or "..", allows
+ * nothing. [rootPrefix] stands in for "/" in tests.
  */
 class PathPolicy(
     packages: Set<String>,
@@ -30,6 +31,7 @@ class PathPolicy(
 ) {
     private val allowed: List<File> =
         packages
+            .filter(PackageNames::valid)
             .flatMap { pkg ->
                 listOf("/data/data/$pkg", "/data/user/0/$pkg") + volumes.map { "${it.backing}/Android/data/$pkg" }
             }.map { File(rootPrefix + it).canonicalFile }

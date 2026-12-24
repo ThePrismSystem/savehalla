@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
 class RootFileAccessTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val root: File = Files.createTempDirectory("rootfiles").toFile().canonicalFile
-    private val files = File(root, "data/data/pkg/files").also { it.mkdirs() }
-    private val helper = FakeHelper(root, setOf("pkg"), scope)
+    private val files = File(root, "data/data/org.pkg/files").also { it.mkdirs() }
+    private val helper = FakeHelper(root, setOf("org.pkg"), scope)
     private val access = RootFileAccess(helper.session)
 
     init {
@@ -170,7 +170,7 @@ class RootFileAccessTest {
     }
 
     private companion object {
-        const val ROOT = "/data/data/pkg/files"
+        const val ROOT = "/data/data/org.pkg/files"
         const val BIG = 3 shl 20
     }
 }

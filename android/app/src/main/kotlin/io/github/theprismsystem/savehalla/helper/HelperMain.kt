@@ -4,9 +4,11 @@ import android.net.LocalServerSocket
 import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.helper.PackagesList
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipFile
 import kotlin.system.exitProcess
 
 /**
@@ -19,6 +21,7 @@ object HelperMain {
     private const val TAG = "SaveHallaHelper"
     private const val EXIT_NO_APP = 2
     private const val EXIT_TAKEN = 3
+    private const val ASSET_DEFINITIONS = "assets/emulators/"
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -38,7 +41,9 @@ object HelperMain {
                 exitProcess(EXIT_TAKEN)
             }
         Log.i(TAG, "Helper $version started by $starter, serving UID $appUid")
-        val server = HelperServer(socket, appUid, starter, version)
+        val known =
+            DefinitionLoader.loadAll(ownDefinitions()).flatMap { it.packages }.toSet() + BuildConfig.APPLICATION_ID
+        val server = HelperServer(socket, appUid, starter, version, known)
         val crash = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             // A held emulator would stay frozen once the helper is gone.
@@ -48,6 +53,25 @@ object HelperMain {
         server.run()
         exitProcess(0)
     }
+
+    /**
+     * The extra definitions in this APK's assets/emulators, which the app reads too; the helper runs
+     * from the same APK, named by its class path.
+     */
+    private fun ownDefinitions(): List<String> =
+        runCatching {
+            ZipFile(System.getProperty("java.class.path").orEmpty()).use { apk ->
+                apk
+                    .entries()
+                    .asSequence()
+                    .filter { it.name.startsWith(ASSET_DEFINITIONS) && it.name.endsWith(".json") }
+                    .map { entry -> apk.getInputStream(entry).bufferedReader().use { it.readText() } }
+                    .toList()
+            }
+        }.getOrElse {
+            Log.w(TAG, "Couldn't read this APK's extra definitions: ${it.javaClass.simpleName}")
+            emptyList()
+        }
 
     private fun option(
         args: Array<String>,

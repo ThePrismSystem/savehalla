@@ -49,6 +49,8 @@ class HelperServer(
     private val appUid: Int,
     private val starter: String,
     private val versionCode: Long,
+    /** The packages the app may name: its emulator definitions' and its own. */
+    private val known: Set<String>,
 ) {
     private val startedAt = System.currentTimeMillis()
     private val clients = CopyOnWriteArrayList<Client>()
@@ -68,6 +70,8 @@ class HelperServer(
 
     private val emulators =
         object : EmulatorControl {
+            override fun knows(pkg: String) = pkg in known
+
             override fun running(look: Collection<String>): Set<String> {
                 if (!watched.containsAll(look)) watch(look.toSet())
                 return synchronized(detector) { detector.running() }

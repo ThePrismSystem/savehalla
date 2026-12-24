@@ -4,7 +4,10 @@ import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import java.io.File
 import java.io.RandomAccessFile
 
-/** Answers the app's requests, only inside the folders [policy] allows. */
+/**
+ * Answers the app's requests, only inside the folders [policy] allows, and only about packages
+ * [emulators] knows: a request naming another package is refused.
+ */
 class HelperRequestHandler(
     private val policy: () -> PathPolicy,
     private val onHello: (Hello) -> HelloOk,
@@ -44,7 +47,7 @@ class HelperRequestHandler(
             is Stat -> StatResult(request.id, policy().check(request.path).entry(request.path)) to NONE
             is Read -> read(request)
             is ReadText -> readText(request) to NONE
-            is ControlRequest -> control(request) to NONE
+            is ControlRequest -> (emulators.refusal(request) ?: control(request)) to NONE
         }
 
     private fun control(request: ControlRequest): HelperResponse =
@@ -75,7 +78,7 @@ class HelperRequestHandler(
 
     private fun hello(request: Hello): HelperResponse =
         if (request.protocol == HelperProtocol.VERSION) {
-            onHello(request)
+            emulators.unknown(request.id, request.packages) ?: onHello(request)
         } else {
             Failure(
                 request.id,
@@ -142,3 +145,21 @@ class HelperRequestHandler(
 
 private fun File.entry(name: String): FileEntry? =
     if (exists()) FileEntry(name, isDirectory, if (isDirectory) 0 else length(), lastModified()) else null
+
+/** A refusal of a [Watch] or [Running] request naming a package this control doesn't know. */
+private fun EmulatorControl.refusal(request: ControlRequest): Failure? =
+    when (request) {
+        is Watch -> unknown(request.id, request.packages + request.hold)
+        is Running -> unknown(request.id, request.look)
+        else -> null
+    }
+
+/** A refusal naming the first of [packages] this control doesn't know, or null when it knows them all. */
+private fun EmulatorControl.unknown(
+    id: Long,
+    packages: List<String>,
+): Failure? =
+    packages
+        .firstOrNull {
+            !knows(it)
+        }?.let { Failure(id, FailureCode.BAD_REQUEST, "The helper doesn't serve $it") }
