@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- The six-hourly check skips an emulator that is open. Before, when SaveHalla's status service
+  wasn't running, it could back up a save the emulator was halfway through writing.
 - When the helper doesn't answer or fails to start, the backup of an emulator you just closed is
   tried again soon. Before, it waited for the six-hourly check.
 - When a save folder holds more than 20,000 files, or some SaveHalla can't open, two-way sync and

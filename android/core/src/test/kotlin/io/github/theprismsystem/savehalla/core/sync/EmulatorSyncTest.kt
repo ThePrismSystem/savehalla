@@ -67,6 +67,15 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun checkSkipsAnEmulatorThatIsRunning() {
+        write(gci)
+        // The six-hourly check: an open emulator may be halfway through writing its save.
+        assertEquals(SyncResult.Skipped(SkipReason.RUNNING), sync(unlessRunning = { it == pkg }))
+        assertEquals(emptyList(), saves)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(unlessRunning = { false }))
+    }
+
+    @Test
     fun gameFoldersTheEmulatorNamesAreScanned() {
         val more = File(dir, "more").apply { mkdirs() }
         disc.renameTo(File(more, disc.name))

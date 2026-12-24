@@ -126,7 +126,7 @@ sealed interface SyncResult {
     }
 }
 
-enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF }
+enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF, RUNNING }
 
 /**
  * Backs up one emulator after it closes: finds its save root, refreshes the game list and RomM's
@@ -146,9 +146,10 @@ class EmulatorSync(
         access: SaveRootAccess,
         runner: BackupRunner,
         twoWay: TwoWay? = null,
+        unlessRunning: (suspend (String) -> Boolean)? = null,
     ): SyncResult {
         val definition = definitions.firstOrNull { pkg in it.packages }
-        val skip = skipReason(pkg, definition)
+        val skip = skipReason(pkg, definition) ?: SkipReason.RUNNING.takeIf { unlessRunning?.invoke(pkg) == true }
         return if (skip != null) {
             SyncResult.Skipped(skip)
         } else {

@@ -353,6 +353,7 @@ abstract class EmulatorSyncFixture {
         hashLimit: Long = LibraryScanner.DEFAULT_HASH_LIMIT,
         forPackage: String = pkg,
         twoWay: TwoWay? = null,
+        unlessRunning: (suspend (String) -> Boolean)? = null,
     ) = runBlocking {
         val runner =
             BackupRunner(
@@ -374,7 +375,7 @@ abstract class EmulatorSyncFixture {
                 sleeps +=
                     it
             }),
-        ).sync(forPackage, access, runner, twoWay)
+        ).sync(forPackage, access, runner, twoWay, unlessRunning)
     }
 
     protected fun write(

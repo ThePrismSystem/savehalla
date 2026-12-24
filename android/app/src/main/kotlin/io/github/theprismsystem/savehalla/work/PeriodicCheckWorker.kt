@@ -20,7 +20,8 @@ class PeriodicCheckWorker(
         val settings = SyncGraph.get(applicationContext).settings.read()
         settings.watched
             .filter { settings.backsUp(it) && it !in RunningEmulators.packages }
-            .forEach { SyncEmulatorWorker.enqueue(applicationContext, it) }
+            // The status service may not be running to know, so each sync asks the helper too.
+            .forEach { SyncEmulatorWorker.enqueue(applicationContext, it, check = true) }
         return Result.success()
     }
 
