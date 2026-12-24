@@ -23,16 +23,6 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A pulled save that can't be given the emulator's owner, label or file time now fails and leaves
   the old save in place. Before, the failure was only logged, and the emulator could be left with
   a save it couldn't open. SD cards, which keep no owners, still take the save.
-- Pulled saves are flushed to storage before they replace the old ones, so a power cut right
-  after a pull can't leave an empty save.
-- A save that an emulator cut short while SaveHalla was reading it no longer makes the read loop
-  forever. Calls to the root helper also give up after 30 seconds, or two minutes for a whole
-  folder, instead of waiting until Android stops the sync.
-- An emulator closing while SaveHalla was busy is no longer missed: the helper keeps the newest
-  events when they pile up, keeps reading the event log after a few restarts spread over days,
-  and tries a wake-up that failed once more.
-- The Status screen no longer says every save is in RomM before it knows the helper is running,
-  and a helper that fails to start at boot now says so with a notification.
 
 ### Fixed
 
@@ -64,6 +54,19 @@ All notable changes to SaveHalla are documented in this file. The format follows
   an emulator's settings point to a folder that's gone, or can't be read, SaveHalla no longer falls
   back to the default folder.
 - The Status headline says when All files access is off, with a button to turn it back on.
+- Pulled saves are flushed to storage before they replace the old ones, so a power cut right
+  after a pull can't leave an empty save.
+- A save that an emulator cut short while SaveHalla was reading it no longer makes the read loop
+  forever or reaches RomM cut short: the read fails instead. Calls to the root helper give up
+  after 30 seconds, or two minutes for a whole folder, instead of waiting until Android stops the
+  sync, and a helper that stops taking requests is disconnected, so the calls behind it don't
+  wait for good.
+- An emulator closing while SaveHalla was busy is no longer missed: the helper keeps the newest
+  events when they pile up, keeps reading the event log after a few restarts spread over days,
+  and tries a wake-up that failed once more.
+- The Status screen no longer says every save is in RomM before it knows the helper is running.
+  It asks the helper when it opens, and a helper that fails to start at boot says so with a
+  notification.
 - An emulator with more than one profile now counts as a question in the Status headline and sends a
   notification, and picking the profile under Emulators starts its backup right away. Before, its
   backups stopped with no sign. The headline now says "questions" since not every one is about a game.

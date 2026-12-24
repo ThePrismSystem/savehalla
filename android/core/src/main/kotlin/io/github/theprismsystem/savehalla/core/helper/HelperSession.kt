@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ class HelperGone(
 class HelperSession(
     private val input: InputStream,
     private val output: OutputStream,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val onClose: () -> Unit = {},
 ) {
     private val ids = AtomicLong(0)
@@ -72,8 +73,7 @@ class HelperSession(
         val id = ids.incrementAndGet()
         // Made before the call is noted, so a request that can't be built leaves nothing waiting.
         val header = HelperJson.json.encodeToString(HelperRequest.serializer(), build(id)).encodeToByteArray()
-        val answer = send(id, header, payload)
-        return withTimeoutOrNull(timeoutMs) { answer.await() } ?: run {
+        return withTimeoutOrNull(timeoutMs) { send(id, header, payload, timeoutMs).await() } ?: run {
             pending.remove(id)
             throw HelperTimeout(timeoutMs)
         }
@@ -84,6 +84,7 @@ class HelperSession(
         id: Long,
         header: ByteArray,
         payload: ByteArray,
+        timeoutMs: Long,
     ): CompletableDeferred<Pair<HelperResponse, ByteArray>> {
         val answer = CompletableDeferred<Pair<HelperResponse, ByteArray>>()
         pending[id] = answer
@@ -92,12 +93,34 @@ class HelperSession(
             throw HelperGone()
         }
         try {
-            writing.withLock { withContext(Dispatchers.IO) { FrameCodec.write(output, header, payload) } }
+            writing.withLock { write(header, payload, timeoutMs) }
         } catch (e: IOException) {
             pending.remove(id)
             throw HelperGone(e)
         }
         return answer
+    }
+
+    /**
+     * Writes one frame. A helper that has stopped reading would block the write, and every call
+     * waiting behind it, for good, and a blocked write can't be cancelled: after [timeoutMs] the
+     * session hangs up instead, which ends it.
+     */
+    private suspend fun write(
+        header: ByteArray,
+        payload: ByteArray,
+        timeoutMs: Long,
+    ) {
+        val hangUp =
+            scope.launch {
+                delay(timeoutMs)
+                close()
+            }
+        try {
+            withContext(Dispatchers.IO) { FrameCodec.write(output, header, payload) }
+        } finally {
+            hangUp.cancel()
+        }
     }
 
     /** True once the helper has hung up or [close] was called. */

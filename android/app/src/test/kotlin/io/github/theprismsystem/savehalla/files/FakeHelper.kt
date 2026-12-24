@@ -36,6 +36,10 @@ class FakeHelper(
     private val protocol: Int = HelperProtocol.VERSION,
 ) {
     val reads = AtomicInteger()
+
+    /** Runs before each read is answered, as if the file changed between the app's calls. */
+    @Volatile
+    var beforeRead: () -> Unit = {}
     private val toHelper = PipedOutputStream()
     private val helperIn = PipedInputStream(toHelper, PIPE)
     private val fromHelper = PipedOutputStream()
@@ -61,7 +65,10 @@ class FakeHelper(
                             HelperRequest.serializer(),
                             frame.header.decodeToString(),
                         )
-                    if (request is Read) reads.incrementAndGet()
+                    if (request is Read) {
+                        reads.incrementAndGet()
+                        beforeRead()
+                    }
                     val (response, payload) =
                         if (request is Hello && request.protocol != protocol) {
                             Failure(request.id, FailureCode.WRONG_PROTOCOL, "helper speaks $protocol") to ByteArray(0)

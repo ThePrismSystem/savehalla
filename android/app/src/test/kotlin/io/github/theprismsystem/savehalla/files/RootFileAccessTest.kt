@@ -96,6 +96,15 @@ class RootFileAccessTest {
     }
 
     @Test
+    fun wholeReadOfAFileThatShrinksFails() {
+        File(files, "big.bin").writeBytes(Random(4).nextBytes(BIG))
+        // Cut between the size check and the read, as an emulator rewriting it would.
+        helper.beforeRead = { File(files, "big.bin").writeBytes(ByteArray(SHRUNK)) }
+        val error = assertFailsWith<IOException> { access.read(ROOT, "big.bin") }
+        assertTrue("changed" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
     fun readAtTheEndIsMinusOne() {
         requireNotNull(access.open(ROOT, "digits.txt")).use {
             assertEquals(-1, it.read(10, ByteArray(4), 0, 4))

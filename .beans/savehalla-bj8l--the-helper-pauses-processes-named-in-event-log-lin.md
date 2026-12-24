@@ -17,7 +17,7 @@ PR 2: Security and the root helper. Found by: App code review (code-app I2).
 
 ## Checklist
 
-- [ ] Check on the emulator whether an ordinary app can write these event log lines
+- [x] Check on the emulator whether an ordinary app can write these event log lines
 - [x] Write a test that fails because of this
 - [x] Fix it and see the test pass
 - [x] Add a line to CHANGELOG.md under Unreleased if a player would notice

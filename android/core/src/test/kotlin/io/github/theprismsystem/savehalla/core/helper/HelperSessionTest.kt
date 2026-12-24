@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PipedInputStream
@@ -64,6 +65,24 @@ class HelperSessionTest {
             }
             // A call the helper never answered doesn't end the session.
             assertFalse(session.isGone)
+        }
+
+    @Test
+    fun helperThatStopsReadingEndsTheCall() =
+        runBlocking {
+            val quiet = PipedOutputStream()
+            val stalled = HelperSession(PipedInputStream(quiet, PIPE), StuckOutput(), scope)
+            try {
+                val started = System.nanoTime()
+                assertFailsWith<IOException> { stalled.call(timeoutMs = 200) { Stat(it, "/x") } }
+                val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+                assertTrue(tookMs < STUCK_MS / 2, "the write held the call for $tookMs ms")
+                // The session hung up to end the write, so later calls fail at once instead of queueing behind it.
+                assertTrue(stalled.isGone)
+            } finally {
+                stalled.close()
+                quiet.close()
+            }
         }
 
     @Test
@@ -257,4 +276,26 @@ class HelperSessionTest {
                 assertFalse(seen.await())
             }
         }
+}
+
+private const val STUCK_MS = 2_000L
+
+/** A socket the helper has stopped reading: a write blocks until it's closed, or for [STUCK_MS]. */
+private class StuckOutput : OutputStream() {
+    private val closed = CountDownLatch(1)
+
+    override fun write(b: Int) = block()
+
+    override fun write(
+        b: ByteArray,
+        off: Int,
+        len: Int,
+    ) = block()
+
+    override fun close() = closed.countDown()
+
+    private fun block() {
+        closed.await(STUCK_MS, TimeUnit.MILLISECONDS)
+        throw IOException("nobody reads")
+    }
 }
