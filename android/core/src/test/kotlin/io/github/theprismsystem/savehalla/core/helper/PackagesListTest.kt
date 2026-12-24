@@ -1,7 +1,9 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class PackagesListTest {
@@ -20,6 +22,15 @@ class PackagesListTest {
     @Test
     fun missingIsNull() {
         assertNull(PackagesList.uidOf(text, "com.example.missing"))
+    }
+
+    @Test
+    fun lookUpTellsMissingFromUnreadable() {
+        val list = File.createTempFile("packages", ".list").apply { writeText(text) }
+        assertEquals(PackagesList.Lookup.Found(10234), PackagesList.lookUp(list, "io.github.theprismsystem.savehalla"))
+        assertEquals(PackagesList.Lookup.NotInstalled, PackagesList.lookUp(list, "com.example.missing"))
+        list.delete()
+        assertIs<PackagesList.Lookup.Unreadable>(PackagesList.lookUp(list, "io.github.theprismsystem.savehalla"))
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.helper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
@@ -43,7 +44,14 @@ class HelperSession(
     private val ids = AtomicLong(0)
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<Pair<HelperResponse, ByteArray>>>()
     private val writing = Mutex()
-    private val eventFlow = MutableSharedFlow<HelperEvent>(extraBufferCapacity = EVENT_BUFFER)
+
+    // A listener too slow to keep up loses the oldest events, never the newest: a death that
+    // arrives last is the one that says an emulator has closed.
+    private val eventFlow =
+        MutableSharedFlow<HelperEvent>(
+            extraBufferCapacity = EVENT_BUFFER,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
 
     @Volatile
     private var closed = false
@@ -135,7 +143,7 @@ class HelperSession(
     }
 
     companion object {
-        private const val EVENT_BUFFER = 64
+        private const val EVENT_BUFFER = 256
 
         /** How long a call waits for its answer. */
         const val CALL_TIMEOUT_MS = 30_000L

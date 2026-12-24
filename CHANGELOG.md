@@ -28,6 +28,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A save that an emulator cut short while SaveHalla was reading it no longer makes the read loop
   forever. Calls to the root helper also give up after 30 seconds, or two minutes for a whole
   folder, instead of waiting until Android stops the sync.
+- An emulator closing while SaveHalla was busy is no longer missed: the helper keeps the newest
+  events when they pile up, keeps reading the event log after a few restarts spread over days,
+  and tries a wake-up that failed once more.
+- The Status screen no longer says every save is in RomM before it knows the helper is running,
+  and a helper that fails to start at boot now says so with a notification.
 
 ### Fixed
 

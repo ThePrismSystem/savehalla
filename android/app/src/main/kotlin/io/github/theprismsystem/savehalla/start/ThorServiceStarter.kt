@@ -26,10 +26,13 @@ class ThorServiceStarter : Starter {
             val reply = Parcel.obtain()
             try {
                 data.writeStringArray(arrayOf(command, NO_WAIT))
-                binder.transact(TRANSACTION, data, reply, 0)
-                StartResult.Sent
-            } catch (e: RemoteException) {
-                StartResult.Failed(e.message ?: "The Thor root service didn't answer")
+                runCatching { binder.transact(TRANSACTION, data, reply, 0) }
+                    .map { StartResult.Sent }
+                    .getOrElse { e ->
+                        // transact passes on what the service throws, such as a SecurityException from a caller check.
+                        if (e !is RemoteException && e !is RuntimeException) throw e
+                        StartResult.Failed(e.message ?: "The Thor root service didn't answer")
+                    }
             } finally {
                 data.recycle()
                 reply.recycle()

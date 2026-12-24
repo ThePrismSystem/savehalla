@@ -1,11 +1,13 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -14,6 +16,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -124,6 +127,36 @@ class HelperSessionTest {
         }
 
     @Test
+    fun eventsPastTheBufferDropTheOldest() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = CopyOnWriteArrayList<Int>()
+                val gate = CompletableDeferred<Unit>()
+                // Undispatched, so it is listening before the first event goes out.
+                val collector =
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        session.events.collect { event ->
+                            seen += event.pid
+                            // A slow listener: it takes the first event, then stops until the rest are in.
+                            if (seen.size == 1) gate.await()
+                        }
+                    }
+                reply(EventPush(event = HelperEvent(EventType.STARTED, PKG, 0, 0)))
+                while (seen.isEmpty()) delay(POLL_MS)
+                (1..MANY_EVENTS).forEach { reply(EventPush(event = HelperEvent(EventType.STARTED, PKG, it, 0))) }
+                // An answer after the events comes once the session has read them all.
+                // On another thread: this one blocks reading the request.
+                val answered = scope.async { session.call { Stat(it, "/x") } }
+                readRequest()
+                reply(StatResult(1, null))
+                answered.await()
+                gate.complete(Unit)
+                while (seen.last() != MANY_EVENTS) delay(POLL_MS)
+                collector.cancel()
+            }
+        }
+
+    @Test
     fun pendingCallFailsWhenStreamCloses() =
         runBlocking {
             withTimeout(TIMEOUT) {
@@ -186,6 +219,9 @@ class HelperSessionTest {
         }
 
     private companion object {
+        const val MANY_EVENTS = 300
+        const val POLL_MS = 10L
+        const val PKG = "org.dolphinemu.dolphinemu"
         const val PIPE = 1 shl 20
         const val TIMEOUT = 5_000L
     }

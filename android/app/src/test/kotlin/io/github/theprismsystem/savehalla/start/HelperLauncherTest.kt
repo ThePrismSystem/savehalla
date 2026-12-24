@@ -34,6 +34,7 @@ class HelperLauncherTest {
         private val isAvailable: Boolean = true,
         private val result: StartResult = StartResult.Sent,
         private val startsVersion: Long? = APP_VERSION,
+        private val throws: RuntimeException? = null,
     ) : Starter {
         val commands = mutableListOf<String>()
 
@@ -41,6 +42,7 @@ class HelperLauncherTest {
 
         override suspend fun start(command: String): StartResult {
             commands += command
+            throws?.let { throw it }
             if (result == StartResult.Sent) {
                 running = startsVersion
                 protocol = HelperProtocol.VERSION
@@ -205,6 +207,19 @@ class HelperLauncherTest {
         runBlocking {
             val thor = FakeStarter("thor", result = StartResult.Failed("binder died"))
             assertEquals(LaunchResult.Failed("thor", "binder died"), launcher(thor).ensureRunning(null))
+        }
+
+    @Test
+    fun thorStarterRuntimeErrorIsFailed(): Unit =
+        runBlocking {
+            // A firmware update could add a caller check that the Thor's root service throws as a SecurityException.
+            val thor = FakeStarter("thor", throws = SecurityException("not allowed"))
+            assertEquals(LaunchResult.Failed("thor", "not allowed"), launcher(thor).ensureRunning(null))
+            // The next starter still gets its turn.
+            val su = FakeStarter("su")
+            assertIs<LaunchResult.Running>(
+                launcher(FakeStarter("thor", throws = IllegalStateException()), su).ensureRunning("thor"),
+            )
         }
 
     @Test

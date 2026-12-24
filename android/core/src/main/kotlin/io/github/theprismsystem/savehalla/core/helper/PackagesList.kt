@@ -1,8 +1,39 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import java.io.File
+import java.io.IOException
+
 /** Reads /data/system/packages.list, whose lines start with a package name and its UID. */
 object PackagesList {
     const val PATH = "/data/system/packages.list"
+
+    /** What the list at a path says about a package. */
+    sealed interface Lookup {
+        data class Found(
+            val uid: Int,
+        ) : Lookup
+
+        data object NotInstalled : Lookup
+
+        /** The list itself couldn't be read, so whether the package is there isn't known. */
+        data class Unreadable(
+            val reason: String,
+        ) : Lookup
+    }
+
+    /** [pkg]'s UID in the list at [file], telling a package that isn't there from a list that can't be read. */
+    fun lookUp(
+        file: File,
+        pkg: String,
+    ): Lookup {
+        val text =
+            try {
+                file.readText()
+            } catch (e: IOException) {
+                return Lookup.Unreadable(e.message ?: e.javaClass.simpleName)
+            }
+        return uidOf(text, pkg)?.let { Lookup.Found(it) } ?: Lookup.NotInstalled
+    }
 
     fun uidOf(
         text: String,

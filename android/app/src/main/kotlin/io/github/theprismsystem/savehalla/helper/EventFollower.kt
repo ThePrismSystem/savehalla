@@ -49,7 +49,9 @@ class EventFollower(
     }
 
     private fun followLog() {
-        repeat(LOG_ATTEMPTS) { attempt ->
+        val restarts = LogRestarts()
+        do {
+            val started = System.nanoTime()
             try {
                 val process = ProcessBuilder(LOGCAT, "-b", "events", "-T", "1", "-v", "brief").start()
                 process.inputStream.bufferedReader().forEachLine { line ->
@@ -60,9 +62,10 @@ class EventFollower(
             } catch (e: IOException) {
                 Log.w(TAG, "logcat failed", e)
             }
-            Log.w(TAG, "logcat stopped (attempt ${attempt + 1} of $LOG_ATTEMPTS)")
-            Thread.sleep(RETRY_MS * (attempt + 1))
-        }
+            val givingUp = restarts.ended(ranMs = (System.nanoTime() - started) / NANOS_PER_MS)
+            Log.w(TAG, "logcat stopped (${restarts.shortRuns} short runs in a row)")
+            if (!givingUp) Thread.sleep(RETRY_MS * restarts.shortRuns)
+        } while (!givingUp)
         logWorks = false
         Log.w(TAG, "Reading /proc only from now on")
     }
@@ -74,7 +77,8 @@ class EventFollower(
         }
     }
 
-    private fun checkKnownProcesses() {
+    /** Reports a death for each process it knew of that has left /proc. */
+    internal fun checkKnownProcesses() {
         running.forEach { (pid, pkg) ->
             if (!File(proc, pid.toString()).exists()) deliver(HelperEvent(EventType.DIED, pkg, pid, clock()))
         }
@@ -99,7 +103,7 @@ class EventFollower(
         /** By full path: the helper runs as root and shouldn't depend on its PATH. */
         const val LOGCAT = "/system/bin/logcat"
         const val TAG = "SaveHallaHelper"
-        const val LOG_ATTEMPTS = 3
+        const val NANOS_PER_MS = 1_000_000L
         const val RETRY_MS = 2_000L
         const val POLL_MS = 2_000L
     }

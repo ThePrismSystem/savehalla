@@ -21,18 +21,25 @@ object HelperMain {
     private const val TAG = "SaveHallaHelper"
     private const val EXIT_NO_APP = 2
     private const val EXIT_TAKEN = 3
+    private const val EXIT_NO_LIST = 4
     private const val ASSET_DEFINITIONS = "assets/emulators/"
 
     @JvmStatic
     fun main(args: Array<String>) {
         val starter = option(args, "--starter") ?: "external"
         val version = option(args, "--version")?.toLongOrNull() ?: BuildConfig.VERSION_CODE.toLong()
-        val packages = runCatching { File(PackagesList.PATH).readText() }.getOrDefault("")
-        val appUid = PackagesList.uidOf(packages, BuildConfig.APPLICATION_ID)
-        if (appUid == null) {
-            Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")
-            exitProcess(EXIT_NO_APP)
-        }
+        val appUid =
+            when (val lookup = PackagesList.lookUp(File(PackagesList.PATH), BuildConfig.APPLICATION_ID)) {
+                is PackagesList.Lookup.Found -> lookup.uid
+                PackagesList.Lookup.NotInstalled -> {
+                    Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")
+                    exitProcess(EXIT_NO_APP)
+                }
+                is PackagesList.Lookup.Unreadable -> {
+                    Log.e(TAG, "Can't read ${PackagesList.PATH}, so the app's UID isn't known: ${lookup.reason}")
+                    exitProcess(EXIT_NO_LIST)
+                }
+            }
         val socket =
             try {
                 LocalServerSocket(HelperNames.socket(BuildConfig.APPLICATION_ID))

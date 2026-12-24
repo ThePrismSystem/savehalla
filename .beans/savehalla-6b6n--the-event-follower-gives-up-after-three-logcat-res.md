@@ -1,13 +1,13 @@
 ---
 # savehalla-6b6n
 title: The event follower gives up after three logcat restarts over the helper's whole life
-status: todo
+status: completed
 type: bug
 priority: normal
 tags:
     - pr-2
 created_at: 2026-12-24T14:29:03Z
-updated_at: 2026-12-24T14:29:03Z
+updated_at: 2026-12-24T17:50:19Z
 parent: savehalla-i33f
 ---
 
@@ -17,9 +17,9 @@ PR 2: Security and the root helper. Found by: App code review, Test coverage rev
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -32,3 +32,7 @@ PR 2: Security and the root helper. Found by: App code review, Test coverage rev
 `EventFollower`'s missed-death check and its /proc-only fallback (`android/app/src/main/kotlin/io/github/theprismsystem/savehalla/helper/EventFollower.kt:75,81`) are untested, though `proc` can already be injected. A regression here means closes go unseen until the 6-hour check.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+LogRestarts counts logcat runs that ended within a minute in a row and gives up after three; a longer run starts the count again. EventFollower uses it, and checkKnownProcesses is now reachable from tests. Tests: EventFollowerTest.restartsResetAfterALongRun, missedDeathIsFound.
