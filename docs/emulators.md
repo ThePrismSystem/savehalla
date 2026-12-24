@@ -43,10 +43,11 @@ Sources:
 
 ## Azahar
 
-- Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar`, `io.github.lime3ds.android`
+- Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar` (Azahar RF), `io.github.lime3ds.android`
 - Systems: 3DS
 - Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `CITRA_DIRECTORY`
-- Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`
+- Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`, and for Azahar RF, which can
+  have several, the JSON list under `game_paths` in the same file
 - Save layout in sigil: `azahar`
 - Save states: `states`, files matching `^(?<id>[0-9A-F]{16})\.(?<slot>\d{2})\.cst$`
 

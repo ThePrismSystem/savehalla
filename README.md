@@ -57,7 +57,7 @@ The screenshots show sample games on a screen the size of the AYN Thor's top scr
 |---|---|
 | Dolphin | GameCube, Wii |
 | Eden, including Eden Duo | Switch |
-| Azahar | 3DS |
+| Azahar, including Azahar RF | 3DS |
 | DuckStation | PlayStation |
 | ARMSX1 | PlayStation |
 | NetherSX2 and ARMSX2 | PlayStation 2 |

@@ -156,7 +156,10 @@ class DefinitionFixturesTest {
     private fun folders(
         id: String,
         file: String,
-    ): List<String> = definition(id).gameFolders.single().read(File(fixture(id), file).readText())
+    ): List<String> {
+        val text = File(fixture(id), file).readText()
+        return definition(id).gameFolders.flatMap { it.read(text) }.distinct()
+    }
 
     @Test
     fun dolphinReadsItsGameFolders() {
@@ -193,6 +196,12 @@ class DefinitionFixturesTest {
     fun azaharReadsItsGameFolder() {
         val file = "shared_prefs/org.azahar_emu.azahar_preferences.xml"
         assertEquals(listOf("/storage/emulated/0/3DS"), folders("azahar", file))
+    }
+
+    @Test
+    fun azaharRfReadsEveryGameFolderOnce() {
+        val file = "shared_prefs/io.github.rfandango.azahar_preferences.xml"
+        assertEquals(listOf("/storage/emulated/0/3DS", "/storage/1234-ABCD/3DS/More"), folders("azahar", file))
     }
 
     @Test

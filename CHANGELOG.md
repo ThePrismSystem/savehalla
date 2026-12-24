@@ -6,6 +6,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- SaveHalla scans every game folder Azahar RF has for games, not only the first one.
+  The README now names Azahar RF among the supported emulators.
+
 ## [0.1.0-alpha.1] - 2026-12-24
 
 ### Added

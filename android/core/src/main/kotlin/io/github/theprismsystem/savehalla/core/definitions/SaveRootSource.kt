@@ -27,6 +27,10 @@ enum class SourceFormat {
     /** A YAML file whose top-level `key: value` line holds the value. */
     @SerialName("yaml-key")
     YAML_KEY,
+
+    /** An Android shared preferences file whose `<string>` under the key is a JSON list; used for game folders. */
+    @SerialName("prefs-json-list")
+    PREFS_JSON_LIST,
 }
 
 /**
@@ -54,7 +58,8 @@ data class SaveRootSource(
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
             SourceFormat.YAML_KEY -> yamlValue(text)
-            SourceFormat.INI, SourceFormat.XML_LIST -> error("$format names game folders, not a save root")
+            SourceFormat.INI, SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
+                error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
                 XmlText.parse(text)?.let { prefs ->
                     prefs
