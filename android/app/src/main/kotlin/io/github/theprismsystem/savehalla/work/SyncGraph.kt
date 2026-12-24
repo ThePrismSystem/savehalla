@@ -36,6 +36,7 @@ import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperClient
+import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
@@ -62,6 +63,9 @@ class SyncGraph private constructor(
     private val cacheDir = context.cacheDir
     private val packageName = context.packageName
     private val helperClient = HelperClient(context)
+
+    // Before the stores, which tell it when one of them had to start over.
+    val notifier = Notifier(context)
     val settings = store("settings.json", Settings.serializer()) { Settings() }
     val records = store("records.json", SyncRecords.serializer(), SyncRecords::keyedByPackage) { SyncRecords() }
     val library = store("library.json", LibraryIndex.serializer()) { LibraryIndex(emptyList()) }
@@ -94,7 +98,6 @@ class SyncGraph private constructor(
             uploads.write(UploadRecords())
         }
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
-    val notifier = Notifier(context)
     private val http = OkHttpClient()
 
     /** A client for the signed-in server, or null before sign-in. */
@@ -195,7 +198,13 @@ class SyncGraph private constructor(
         serializer: KSerializer<T>,
         upgrade: (T) -> T = { it },
         default: () -> T,
-    ) = JsonFileStore(File(filesDir, name), serializer, upgrade, default)
+    ) = JsonFileStore(
+        File(filesDir, name),
+        serializer,
+        upgrade,
+        { notifier.attention(AttentionKind.STORE_RESET, null, it.name) },
+        default,
+    )
 
     companion object {
         private const val EXTRA_DEFINITIONS = "emulators"

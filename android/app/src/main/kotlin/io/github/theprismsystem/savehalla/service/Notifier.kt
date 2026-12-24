@@ -27,6 +27,7 @@ enum class AttentionKind {
     HELPER_START_SCRIPT,
     SYNC_FAILED,
     NEEDS_PROFILE,
+    STORE_RESET,
 }
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
@@ -105,6 +106,9 @@ class Notifier(
                 AttentionKind.NEEDS_PROFILE ->
                     string(R.string.notif_profile_title) to
                         context.getString(R.string.notif_profile_text, game.orEmpty())
+                AttentionKind.STORE_RESET ->
+                    string(R.string.notif_store_reset_title) to
+                        context.getString(R.string.notif_store_reset_text, detail.orEmpty())
             }
         post(
             ATTENTION_ID + kind.ordinal,

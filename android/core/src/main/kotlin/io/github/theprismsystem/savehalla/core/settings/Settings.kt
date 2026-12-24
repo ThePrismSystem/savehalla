@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.settings
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Everything SaveHalla remembers apart from the token, which the token vault keeps. */
@@ -54,7 +55,22 @@ data class Settings(
     }
 }
 
-enum class NotificationMode { ALWAYS, WHEN_NEEDED }
+// Stored in settings.json by these names: renaming a constant keeps its @SerialName.
+@Serializable
+enum class NotificationMode {
+    @SerialName("ALWAYS")
+    ALWAYS,
+
+    @SerialName("WHEN_NEEDED")
+    WHEN_NEEDED,
+}
 
 /** Backup only uploads; two-way sync also brings newer saves in RomM back to the device. */
-enum class SyncMode { BACKUP_ONLY, TWO_WAY }
+@Serializable
+enum class SyncMode {
+    @SerialName("BACKUP_ONLY")
+    BACKUP_ONLY,
+
+    @SerialName("TWO_WAY")
+    TWO_WAY,
+}

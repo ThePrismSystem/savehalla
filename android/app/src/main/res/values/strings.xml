@@ -216,6 +216,8 @@
     <string name="notif_profile_title">Pick whose saves to back up</string>
     <string name="notif_profile_text">%s has more than one profile. Choose one under Emulators.</string>
     <string name="notif_sync_failed_title">Couldn\'t back up %s</string>
+    <string name="notif_store_reset_title">Some SaveHalla data started over</string>
+    <string name="notif_store_reset_text">%1$s was damaged, so SaveHalla started it over. The damaged copy is kept as %1$s.corrupt.</string>
     <string name="notif_expedited">Uploading saves to RomM</string>
     <string name="notif_conflict_text">Pick which save of %s to keep.</string>
     <string name="notif_newer_title">RomM has a newer save</string>

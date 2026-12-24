@@ -31,6 +31,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When SaveHalla's settings or its record of what's synced are damaged, it goes back to the copy
+  from its last good save instead of starting over. When there is no such copy, a notification
+  says what started over. Before, a damaged settings file sent you back to setup with no word why.
+- Settings and records written by a newer version of SaveHalla load in an older one. Before, a
+  value the older version didn't know reset the whole file.
 - When an older version can't go back because the save on the device changed since the last sync,
   SaveHalla says so. It used to say the emulator doesn't list the game.
 - A save state pulled from RomM is checked against RomM's hash before it's written, so a web page

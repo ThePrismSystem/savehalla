@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.Serializable
@@ -20,6 +21,7 @@ data class SyncRecords(
     /** Saves and states that changed on both sides, by [Conflict.key]. */
     val conflicts: Map<String, Conflict> = emptyMap(),
     /** The player's answers to conflicts, by [Conflict.key], for the next sync to act on. */
+    @Serializable(with = AnswersSerializer::class)
     val answers: Map<String, Choice> = emptyMap(),
     /** Packages whose own sync sends saves and states to this RomM server, so SaveHalla leaves them alone. */
     val ownSync: Set<String> = emptySet(),

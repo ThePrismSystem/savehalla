@@ -1,7 +1,10 @@
 package io.github.theprismsystem.savehalla.core.store
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.nio.file.Files
@@ -45,7 +48,56 @@ class JsonFileStoreTest {
     fun roundTrips() {
         store.write(Counter(7))
         assertEquals(Counter(7), JsonFileStore(file, Counter.serializer()) { Counter() }.read())
-        assertEquals(listOf("counter.json"), dir.list()?.toList())
+        assertEquals(setOf("counter.json", "counter.json.bak"), dir.list()?.toSet())
+    }
+
+    @Test
+    fun damagedFileFallsBackToTheBackup() {
+        store.write(Counter(1))
+        store.write(Counter(2))
+        // Damaged after it was written: by the card it's on, or an app that wrote it wrongly.
+        file.writeText("{not json")
+        assertEquals(Counter(2), store.read())
+        assertEquals("{not json", File(dir, "counter.json.corrupt").readText())
+        assertEquals(Counter(2), JsonFileStore(file, Counter.serializer()) { Counter() }.read())
+    }
+
+    @Test
+    fun resetIsReported() {
+        val reported = mutableListOf<File>()
+        val reporting = JsonFileStore(file, Counter.serializer(), onReset = { reported += it }) { Counter() }
+        file.writeText("{not json")
+        assertEquals(Counter(), reporting.read())
+        assertEquals(listOf(file), reported)
+        // A missing file is a first start, not a reset.
+        file.delete()
+        reporting.read()
+        assertEquals(listOf(file), reported)
+    }
+
+    @Test
+    fun unknownAnswerIsDroppedAndTheRestLoads() {
+        // A choice a newer version added: inside a map, the field-default fallback doesn't reach it.
+        val records = File(dir, "records.json")
+        records.writeText(
+            """{"answers":{"a:/g/one.iso":"KEEP_ROMM","a:/g/two.iso":"KEEP_BOTH"},"ownSync":["a"]}""",
+        )
+        val read = JsonFileStore(records, SyncRecords.serializer()) { SyncRecords() }.read()
+        assertEquals(mapOf("a:/g/one.iso" to Choice.KEEP_ROMM), read.answers)
+        assertEquals(setOf("a"), read.ownSync)
+    }
+
+    @Test
+    fun unknownEnumValueLoads() {
+        // Written by a newer version, then read by this one: only the value it doesn't know goes back to its default.
+        val settings = File(dir, "settings.json")
+        settings.writeText(
+            """{"serverUrl":"https://romm.example","mode":"EVERY_WAY","watched":["org.dolphinemu.dolphinemu"]}""",
+        )
+        val read = JsonFileStore(settings, Settings.serializer()) { Settings() }.read()
+        assertEquals("https://romm.example", read.serverUrl)
+        assertEquals(SyncMode.BACKUP_ONLY, read.mode)
+        assertEquals(setOf("org.dolphinemu.dolphinemu"), read.watched)
     }
 
     @Test
@@ -60,7 +112,7 @@ class JsonFileStoreTest {
     }
 
     @Test
-    fun corruptFileFallsBackToDefaultAndKeepsCopy() {
+    fun corruptFileWithoutABackupFallsBackToDefaultAndKeepsCopy() {
         file.writeText("{not json")
         assertEquals(Counter(), store.read())
         assertEquals("{not json", File(dir, "counter.json.corrupt").readText())

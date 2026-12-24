@@ -9,45 +9,36 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * One value kept as JSON in [file]. Writes go to a temporary file that is synced and renamed over
- * the old one, so a crash leaves the old value or the new one. A file that no longer parses is kept
- * beside it as `<name>.corrupt` and the default is used. [upgrade] brings a value written by an older
- * version up to date as it is read.
+ * One value kept as JSON in [file], with a copy of the last good write as `<name>.bak`. Writes go to
+ * a temporary file that is synced and renamed over the old one, so a crash leaves the old value or
+ * the new one. A file that no longer parses is kept beside it as `<name>.corrupt` and the backup takes
+ * its place; with no usable backup the default is used and [onReset] hears of it. A value a newer
+ * version wrote, such as an enum constant this one doesn't know, falls back to that field's default.
+ * [upgrade] brings a value written by an older version up to date as it is read.
  */
 class JsonFileStore<T>(
     private val file: File,
     private val serializer: KSerializer<T>,
     private val upgrade: (T) -> T = { it },
+    private val onReset: (File) -> Unit = {},
     private val default: () -> T,
 ) {
     private val lock = Any()
 
+    private val backup = File(file.parentFile, "${file.name}.bak")
+
     fun read(): T =
         synchronized(lock) {
             if (!file.exists()) return default()
-            try {
-                upgrade(JSON.decodeFromString(serializer, file.readText()))
-            } catch (_: SerializationException) {
-                setAside()
-            } catch (_: IllegalArgumentException) {
-                setAside()
-            }
+            decoded(file) ?: recovered()
         }
 
     fun write(value: T) {
         synchronized(lock) {
             file.parentFile?.mkdirs()
-            val temp = File(file.parentFile, "${file.name}.tmp")
-            FileOutputStream(temp).use { out ->
-                out.write(JSON.encodeToString(serializer, value).toByteArray())
-                out.fd.sync()
-            }
-            Files.move(
-                temp.toPath(),
-                file.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
+            val bytes = JSON.encodeToString(serializer, value).toByteArray()
+            replace(file, bytes)
+            replace(backup, bytes)
         }
     }
 
@@ -59,13 +50,46 @@ class JsonFileStore<T>(
             next
         }
 
-    private fun setAside(): T {
+    private fun decoded(from: File): T? =
+        try {
+            upgrade(JSON.decodeFromString(serializer, from.readText()))
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+    /** Sets the damaged file aside and puts the backup in its place, or reports the reset to the default. */
+    private fun recovered(): T {
         Files.move(
             file.toPath(),
             File(file.parentFile, "${file.name}.corrupt").toPath(),
             StandardCopyOption.REPLACE_EXISTING,
         )
-        return default()
+        val saved = backup.takeIf { it.exists() }?.let(::decoded)
+        return if (saved != null) {
+            saved.also(::write)
+        } else {
+            onReset(file)
+            default()
+        }
+    }
+
+    private fun replace(
+        target: File,
+        bytes: ByteArray,
+    ) {
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        FileOutputStream(temp).use { out ->
+            out.write(bytes)
+            out.fd.sync()
+        }
+        Files.move(
+            temp.toPath(),
+            target.toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE,
+        )
     }
 
     private companion object {
@@ -73,6 +97,7 @@ class JsonFileStore<T>(
             Json {
                 ignoreUnknownKeys = true
                 encodeDefaults = true
+                coerceInputValues = true
             }
     }
 }
