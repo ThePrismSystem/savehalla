@@ -102,7 +102,11 @@ class HelperRequestHandler(
 
     private fun walk(request: Walk): HelperResponse =
         files.reachFolder(policy(), request.root) { dir ->
-            Entries(request.id, FolderWalk.walk(files.pathOf(dir, "."), request.maxDepth))
+            FolderWalk
+                .walk(
+                    files.pathOf(dir, "."),
+                    request.maxDepth,
+                ).let { Entries(request.id, it.entries, it.truncated) }
         }
             ?: notFound(request.id, request.root)
 

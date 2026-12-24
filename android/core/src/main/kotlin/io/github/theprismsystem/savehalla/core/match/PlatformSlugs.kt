@@ -23,4 +23,10 @@ object PlatformSlugs {
         a: String,
         b: String,
     ): Boolean = canonical(a) == canonical(b)
+
+    /** Whether [slug] is one of [platforms], aliases counted; a null slug is none of them. */
+    fun anyOf(
+        platforms: Collection<String>,
+        slug: String?,
+    ): Boolean = slug != null && platforms.any { same(it, slug) }
 }

@@ -83,6 +83,38 @@ class LibraryScannerTest {
     }
 
     @Test
+    fun unreadableFileIsSkipped() {
+        file("gamecube-luigi.rvz")
+        val locked = file("gamecube-mario.iso")
+        val playlist = file("psx-ff7.m3u", "disc1.cue")
+        check(locked.setReadable(false) && playlist.setReadable(false)) { "These tests don't run as root" }
+        // The other games still come through; the files it can't read wait for a later scan.
+        assertEquals(listOf("gamecube-luigi.rvz"), names(scan()))
+    }
+
+    @Test
+    fun hashThatCantBeReadLeavesTheGameUnhashed() {
+        val large = LibraryScanner(definitions, identifier, hashLimit = 0)
+        val big = file("gamecube-big.iso")
+        val game = large.scan(listOf(dir), LibraryIndex(emptyList())).games.single()
+        check(big.setReadable(false)) { "These tests don't run as root" }
+        assertEquals(null, large.ensureHashes(game).hashes)
+    }
+
+    @Test
+    fun unavailableFolderKeepsItsGames() {
+        val card = File(dir, "card").apply { mkdirs() }
+        File(card, "gamecube-luigi.rvz").writeText("data")
+        val before = scanner.scan(listOf(card), LibraryIndex(emptyList()))
+        // The card is out: its games stay until it's back, and the index says which folder was missing.
+        card.deleteRecursively()
+        val after = scanner.scan(listOf(card), before)
+        assertEquals(before.games, after.games)
+        assertEquals(setOf(card.path), after.unavailable)
+        assertEquals(emptySet(), before.unavailable)
+    }
+
+    @Test
     fun skipsHiddenAndUnknown() {
         file(".hidden/gamecube-a.iso")
         file(".gamecube-b.iso")

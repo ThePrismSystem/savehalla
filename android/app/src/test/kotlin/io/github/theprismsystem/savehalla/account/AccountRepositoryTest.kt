@@ -49,6 +49,36 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun signingInAgainBacksUpWhatWaited() {
+        val seen = mutableListOf<Settings>()
+        val account = AccountRepository(settings, tokens, onSignedIn = { seen += it })
+        settings.update { it.copy(backupStarted = true, watched = setOf("org.dolphinemu.dolphinemu")) }
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://a.example", "Thor")
+        account.markSignedOut()
+        // Closes seen while RomM refused the token were skipped; the new sign-in hears of the settings
+        // that back them up.
+        account.signIn(SignInResult.SignedIn("tok2", "dev-1", setOf("roms.read")), "https://a.example", "Thor")
+        assertEquals(2, seen.size)
+        assertTrue(seen.last().backsUp("org.dolphinemu.dolphinemu"))
+    }
+
+    @Test
+    fun signOutCancelsGameUploads() {
+        var cancelled = 0
+        val account = AccountRepository(settings, tokens, onSignOut = { cancelled++ })
+        settings.update { it.copy(uploadGames = true) }
+        account.signIn(
+            SignInResult.SignedIn("tok", "dev-1", setOf("roms.read", "roms.write")),
+            "https://a.example",
+            "Thor",
+        )
+        account.signOut()
+        assertEquals(1, cancelled)
+        // The game upload job checks this before each run; uploadGames alone would let it go on.
+        assertNull(settings.read().signedIn)
+    }
+
+    @Test
     fun signingInToAnotherServerClearsItsData() {
         var forgotten = 0
         val account = AccountRepository(settings, tokens) { forgotten++ }

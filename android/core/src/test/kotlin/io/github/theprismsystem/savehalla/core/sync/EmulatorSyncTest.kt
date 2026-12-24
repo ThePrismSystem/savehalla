@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -41,6 +42,38 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList(), pulled = 1), sync(twoWay = twoWay()))
         assertEquals("restored", File(root, gci).readText())
         assertEquals(root.path, restored.single().collect.saveRoot)
+    }
+
+    @Test
+    fun truncatedWalkPlansNoPulls() {
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci, "mine")
+        sync(twoWay = twoWay())
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        truncateWalks = true
+        val result = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertEquals(0, result.pulled)
+        assertEquals(emptyList(), restored)
+        assertEquals("mine", File(root, gci).readText())
+        assertEquals(
+            "SaveHalla couldn't read every file in ${root.path}. It reads up to 20,000 and skips any it can't " +
+                "open. Saves there may not be backed up, and two-way sync waits until it can read them all.",
+            result.fallback,
+        )
+        // Nor does the launch check offer RomM's save.
+        assertEquals(emptyList(), runBlocking { glanceSync().glance(pkg, access) })
+    }
+
+    @Test
+    fun checkSkipsAnEmulatorThatIsRunning() {
+        write(gci)
+        // The six-hourly check: an open emulator may be halfway through writing its save.
+        assertEquals(SyncResult.Skipped(SkipReason.RUNNING), sync(unlessRunning = { it == pkg }))
+        assertEquals(emptyList(), saves)
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(unlessRunning = { false }))
     }
 
     @Test
@@ -127,7 +160,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
             )
         sync(twoWay = twoWay())
         assertEquals(0, listings)
-        assertEquals("Thor", saves.single().slot)
+        assertEquals("Thor (dev-1)", saves.single().slot)
         assertEquals(emptyList(), restored)
     }
 
@@ -456,6 +489,21 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun unavailableGameFolderIsScannedAgainNextSync() {
+        val card = File(dir, "card").apply { mkdirs() }
+        settings.update { it.copy(gameFolders = it.gameFolders + card.path) }
+        card.delete()
+        sync()
+        assertEquals(1, identified)
+        // Not a day later: the scan didn't count, so the next sync scans again and finds the card's game.
+        card.mkdirs()
+        File(card, "Another Disc (USA).iso").writeText("another")
+        sync()
+        assertEquals(2, identified)
+        assertEquals(emptySet(), stores.library.read().unavailable)
+    }
+
+    @Test
     fun catalogFailureFallsBackToTheCache() {
         sync()
         now += DAY
@@ -519,6 +567,41 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
             listOf(station.path),
             cardsNamedByTitle = true,
         )
+    }
+
+    @Test
+    fun unreadableCardStopsTheRunBeforeAnyPull() {
+        val duckstation = duckstationWithACard()
+        val station = "com.github.stenzek.duckstation"
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        sync(listOf(duckstation), forPackage = station, twoWay = twoWay())
+        remoteSaves =
+            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 11, "duckstation", "dev-2"))
+        unreadableCards += "memcards/Final Fantasy VII_1.mcd"
+        // Read as holding no games, the card's games would look saveless and be pulled over.
+        assertFailsWith<IOException> { sync(listOf(duckstation), forPackage = station, twoWay = twoWay()) }
+        assertEquals(emptyList(), restored)
+    }
+
+    @Test
+    fun damagedCardBacksUpTheRestWithoutPulls() {
+        val duckstation = duckstationWithACard()
+        val station = "com.github.stenzek.duckstation"
+        val crash = File(games, "Crash Bandicoot.chd").apply { writeText("crash") }
+        identities[crash.name] = GameIdentity("psx", "SCUS-94900", "SCUS-94900", "SCUS-94900", 0)
+        roms.add(rom(12, "SCUS-94900", platform = "psx"))
+        write("memcards/Crash Bandicoot_1.mcd", under = File(dir, "duckstation"))
+        cards["memcards/Crash Bandicoot_1.mcd"] = listOf("SCUS-94900")
+        damagedCards += "memcards/Final Fantasy VII_1.mcd"
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        remoteSaves =
+            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 11, "duckstation", "dev-2"))
+        // Retrying wouldn't mend the card, and stopping would leave every other game unbacked.
+        val result = assertIs<SyncResult.Ran>(sync(listOf(duckstation), forPackage = station, twoWay = twoWay()))
+        assertEquals(listOf(12), saves.map { it.romId })
+        // Read as holding no games, the card's games would look saveless and be pulled over.
+        assertEquals(emptyList(), restored)
+        assertContains(checkNotNull(result.fallback), "memcards/Final Fantasy VII_1.mcd")
     }
 
     @Test

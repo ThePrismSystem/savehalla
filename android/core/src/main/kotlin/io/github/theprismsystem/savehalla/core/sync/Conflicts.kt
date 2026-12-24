@@ -2,7 +2,14 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.recordKey
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * A save, or a state when [slot] is set, that changed on the device and in RomM since they last
@@ -28,7 +35,15 @@ data class Conflict(
     ) = copy(remoteId = id, remoteUpdatedAt = updatedAt, remoteDevice = device)
 }
 
-enum class Choice { KEEP_ROMM, KEEP_DEVICE }
+// Stored in records.json by these names: renaming a constant keeps its @SerialName.
+@Serializable
+enum class Choice {
+    @SerialName("KEEP_ROMM")
+    KEEP_ROMM,
+
+    @SerialName("KEEP_DEVICE")
+    KEEP_DEVICE,
+}
 
 object Conflicts {
     /** [pkg]'s conflict over the game at [path]: its save, or the state in [slot]. */
@@ -49,4 +64,28 @@ object Conflicts {
         } else {
             records.copy(conflicts = records.conflicts - key, answers = records.answers + (key to choice))
         }
+}
+
+/**
+ * The answers by key, stored by the choices' serial names. A choice this version doesn't know, such
+ * as one a newer version added, is left out so the rest of the records still load.
+ */
+object AnswersSerializer : KSerializer<Map<String, Choice>> {
+    private val raw = MapSerializer(String.serializer(), String.serializer())
+    private val names = Choice.entries.associateBy { Choice.serializer().descriptor.getElementName(it.ordinal) }
+
+    override val descriptor: SerialDescriptor = raw.descriptor
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Map<String, Choice>,
+    ) = raw.serialize(
+        encoder,
+        value.mapValues { (_, choice) ->
+            Choice.serializer().descriptor.getElementName(choice.ordinal)
+        },
+    )
+
+    override fun deserialize(decoder: Decoder): Map<String, Choice> =
+        raw.deserialize(decoder).mapNotNull { (key, name) -> names[name]?.let { key to it } }.toMap()
 }

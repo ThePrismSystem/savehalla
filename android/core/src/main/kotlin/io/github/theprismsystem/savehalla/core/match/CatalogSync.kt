@@ -23,6 +23,8 @@ data class CatalogCache(
     val roms: List<CatalogRom> = emptyList(),
     /** RomM's name for each platform slug read. */
     val platforms: Map<String, String> = emptyMap(),
+    /** The sigil platform slugs this copy was read for. */
+    val wanted: Set<String> = emptySet(),
 )
 
 /** Reads RomM's games for the given platforms and keeps the last copy for when RomM can't be reached. */
@@ -35,8 +37,14 @@ class CatalogSync(
         val wanted = client.platforms().filter { platform -> platforms.any { PlatformSlugs.same(it, platform.slug) } }
         val roms = wanted.flatMap { allRoms(it.id) }
         val names = wanted.associate { it.slug to it.name }
-        store.write(CatalogCache(roms, names))
+        store.write(CatalogCache(roms, names, platforms))
         return RommCatalog(roms, names)
+    }
+
+    /** Whether the last read was for every one of [platforms], aliases counted. */
+    fun covers(platforms: Set<String>): Boolean {
+        val wanted = store.read().wanted
+        return platforms.all { PlatformSlugs.anyOf(wanted, it) }
     }
 
     fun cached(): RommCatalog = store.read().let { RommCatalog(it.roms, it.platforms) }

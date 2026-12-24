@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
@@ -36,6 +37,7 @@ import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperClient
+import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
@@ -62,6 +64,9 @@ class SyncGraph private constructor(
     private val cacheDir = context.cacheDir
     private val packageName = context.packageName
     private val helperClient = HelperClient(context)
+
+    // Before the stores, which tell it when one of them had to start over.
+    val notifier = Notifier(context)
     val settings = store("settings.json", Settings.serializer()) { Settings() }
     val records = store("records.json", SyncRecords.serializer(), SyncRecords::keyedByPackage) { SyncRecords() }
     val library = store("library.json", LibraryIndex.serializer()) { LibraryIndex(emptyList()) }
@@ -87,14 +92,23 @@ class SyncGraph private constructor(
     val helperRunning = MutableStateFlow(false)
     val stores = SyncStores(settings, records, library, answers, times)
     val account =
-        AccountRepository(settings, TokenVault(context)) {
+        AccountRepository(
+            settings,
+            TokenVault(context),
+            onSignOut = { UploadGamesWorker.cancel(context) },
+            // Closes seen while RomM refused the token were skipped; back those emulators up now.
+            onSignedIn = { now ->
+                now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it) }
+                // Signing out cancelled the twice-daily upload the switch still asks for.
+                if (now.uploadGames) UploadGamesWorker.schedule(context)
+            },
+        ) {
             stores.forgetServer(catalog)
             pending.write(PendingAnswers())
             waiting.write(WaitingUploads())
             uploads.write(UploadRecords())
         }
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
-    val notifier = Notifier(context)
     private val http = OkHttpClient()
 
     /** A client for the signed-in server, or null before sign-in. */
@@ -176,7 +190,7 @@ class SyncGraph private constructor(
                 .distinct()
         return StatusInput(
             helperRunning = helperRunning.value,
-            signedOut = settings.read().signedOut,
+            signedOut = settings.read().account is Account.TokenRefused,
             uploading = uploading.ifEmpty { running },
             waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
@@ -195,7 +209,13 @@ class SyncGraph private constructor(
         serializer: KSerializer<T>,
         upgrade: (T) -> T = { it },
         default: () -> T,
-    ) = JsonFileStore(File(filesDir, name), serializer, upgrade, default)
+    ) = JsonFileStore(
+        File(filesDir, name),
+        serializer,
+        upgrade,
+        { notifier.attention(AttentionKind.STORE_RESET, null, it.name) },
+        default,
+    )
 
     companion object {
         private const val EXTRA_DEFINITIONS = "emulators"

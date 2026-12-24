@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.games
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.match.MatchResult
+import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.core.upload.noteFor
@@ -28,7 +29,10 @@ data class RowNotes(
 )
 
 object GameList {
-    /** The emulator name for each platform, preferring emulators that are [watched] when several play it. */
+    /**
+     * The emulator name for each platform by its [PlatformSlugs.canonical] slug, preferring emulators
+     * that are [watched] when several play it.
+     */
     fun emulatorNames(
         definitions: List<EmulatorDefinition>,
         watched: Set<String>,
@@ -36,7 +40,9 @@ object GameList {
         val names = LinkedHashMap<String, String>()
         definitions
             .sortedBy { definition -> definition.packages.none { it in watched } }
-            .forEach { definition -> definition.platforms.forEach { names.putIfAbsent(it, definition.name) } }
+            .forEach { definition ->
+                definition.platforms.forEach { names.putIfAbsent(PlatformSlugs.canonical(it), definition.name) }
+            }
         return names
     }
 
@@ -56,7 +62,8 @@ object GameList {
                     rom?.let { it.name ?: it.fsName } ?: game.path.substringAfterLast('/').substringBeforeLast('.')
                 val platform = game.platform.orEmpty()
                 val upload = notes.uploads.noteFor(game.path).takeIf { match == MatchResult.NotInRomm }
-                GameRow(game.path, title, emulators[platform] ?: platform, match, game.path in notes.noCore, upload)
+                val emulator = emulators[PlatformSlugs.canonical(platform)] ?: platform
+                GameRow(game.path, title, emulator, match, game.path in notes.noCore, upload)
             }.filter { row ->
                 when (filter) {
                     GameFilter.ALL -> true

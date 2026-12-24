@@ -3,7 +3,9 @@ package io.github.theprismsystem.savehalla.sigil
 import com.nendo.sigil.SigilException
 import com.nendo.sigil.SigilResult
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import java.io.IOException
 
 /** What the collect and restore adapters both hand sigil, and the names of its error codes. */
 @DeviceOnly
@@ -30,6 +32,20 @@ internal object SigilCodes {
         )
 
     fun name(code: Int): String = CODES[code] ?: "ERROR_$code"
+
+    /**
+     * Why [card] couldn't be listed: an [IOException] when trying again may work, [UnreadableCard] when
+     * the card won't read until it changes, such as a damaged one.
+     */
+    fun cardFailure(
+        card: String,
+        code: Int,
+    ): Exception =
+        if (code == SigilException.IO || code == SigilException.OOM) {
+            IOException("Couldn't read the memory card $card (${name(code)})")
+        } else {
+            UnreadableCard(name(code))
+        }
 
     fun game(game: GameIdentity): SigilResult =
         SigilResult.persisted(game.platform, game.titleId, game.saveId, game.features, game.rawSerial)

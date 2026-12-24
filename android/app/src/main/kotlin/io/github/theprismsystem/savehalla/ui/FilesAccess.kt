@@ -19,3 +19,14 @@ internal fun openFilesAccess(context: Context) {
         }
     }
 }
+
+/** Android's notification settings for this app, where the player can turn them back on. */
+internal fun openNotificationSettings(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        )
+    } catch (_: ActivityNotFoundException) {
+        // No such page on this device; the line on Status stays.
+    }
+}

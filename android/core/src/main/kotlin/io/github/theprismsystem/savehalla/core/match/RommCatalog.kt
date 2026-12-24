@@ -14,12 +14,17 @@ class RommCatalog(
 
     val size: Int get() = roms.size
 
-    /** ROMs holding a file with this MD5 or SHA-1. A CRC32 alone is too short to trust. */
-    fun byHash(hashes: FileHashes): List<CatalogRom> =
-        (
-            hashIndex[hashes.md5].orEmpty() +
-                hashIndex[hashes.sha1].orEmpty()
-        ).distinct()
+    /**
+     * ROMs on [platform] holding a file with this MD5 or SHA-1; on any platform when [platform] is
+     * unknown. A CRC32 alone is too short to trust.
+     */
+    fun byHash(
+        hashes: FileHashes,
+        platform: String?,
+    ): List<CatalogRom> =
+        (hashIndex[hashes.md5].orEmpty() + hashIndex[hashes.sha1].orEmpty())
+            .distinct()
+            .filter { platform == null || PlatformSlugs.same(it.platformSlug, platform) }
 
     fun byTitleId(
         platform: String,

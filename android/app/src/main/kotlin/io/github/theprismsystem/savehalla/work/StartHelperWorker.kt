@@ -53,12 +53,16 @@ class StartHelperWorker(
     companion object {
         const val NAME = "start-helper"
 
+        /**
+         * Starts the helper and hands it the watch and hold lists. A start asked for while one runs, as
+         * after a setting change during a root prompt, runs again after it with the settings then.
+         */
         fun enqueue(context: Context) {
             WorkManager
                 .getInstance(context)
                 .enqueueUniqueWork(
                     NAME,
-                    ExistingWorkPolicy.KEEP,
+                    ExistingWorkPolicy.APPEND_OR_REPLACE,
                     OneTimeWorkRequestBuilder<StartHelperWorker>().build(),
                 )
         }

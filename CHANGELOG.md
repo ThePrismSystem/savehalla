@@ -29,8 +29,62 @@ All notable changes to SaveHalla are documented in this file. The format follows
   the old save in place. Before, the failure was only logged, and the emulator could be left with
   a save it couldn't open. SD cards, which keep no owners, still take the save.
 
+### Changed
+
+- In backup only, each device's saves go to a slot named after the device plus the start of its
+  RomM device ID, such as "AYN Thor (1a2b3c4d)". Two devices with the same name used to share a slot,
+  and RomM's cleanup of old versions removed one device's backups as the other uploaded. Versions
+  still lists backups in the old slot.
+
 ### Fixed
 
+- When RomM turns down a sign-in, setup shows what RomM said. Before, every refusal read as
+  RomM being out of reach.
+- A dropped connection while setup waits for you to approve the sign-in no longer ends it.
+  SaveHalla keeps asking until the code runs out.
+- A damaged token file no longer makes every RomM call fail; SaveHalla asks you to sign in again.
+  A keystore that isn't ready yet is tried again later and no longer signs you out.
+- A game only matches a RomM ROM by hash on its own platform, so its saves don't go to a game on
+  another platform that shares the file.
+- Changing a setting, watching an emulator or picking a game folder no longer writes to storage on
+  the screen's own thread, which could make the screen stutter on a slow card.
+- Leaving the sign-in or Versions screen stops the RomM calls it started.
+- With notifications turned off, Status says so and offers a button to turn them on. Before,
+  SaveHalla's notices about games that need you were dropped without a word.
+- A save RomM accepted, but whose answer arrived garbled, counts as uploaded. Before, it was sent
+  again on the next sync, and in two-way sync it could show up as a conflict with itself.
+- When a save from RomM can't be written to this device, as on a full card, the game says so.
+  Before, it said RomM couldn't be reached and tried again over and over.
+- Signing in again backs up the emulators you closed while RomM wasn't accepting the sign-in.
+  Before, those waited for the six-hourly check.
+- A setting changed while the helper was starting, such as during the root prompt, reaches the
+  helper. Before, the helper kept the emulators it watched before the change.
+- The six-hourly check skips an emulator that is open. Before, when SaveHalla's status service
+  wasn't running, it could back up a save the emulator was halfway through writing.
+- When the helper doesn't answer or fails to start, the backup of an emulator you just closed is
+  tried again soon. Before, it waited for the six-hourly check.
+- When a save folder holds more than 20,000 files, or some SaveHalla can't open, two-way sync and
+  the launch check pause for that emulator and the status says why. Before, the files past the cut
+  looked like missing saves, and RomM's copies could be pulled over them.
+- One game file SaveHalla can't read no longer stops every backup; it is skipped until it can be
+  read. A game folder that can't be read, such as an SD card that's out, keeps its games, and
+  Settings says the folder can't be read.
+- A full or read-only card no longer leaves a pull stuck making a folder for its safety copy.
+- A memory card SaveHalla can't read no longer counts as a card with no saves. A read that fails
+  for a moment stops the sync until next time. A damaged card gets a note on Status, the other
+  games still back up, and two-way sync pulls nothing for that emulator until the card reads again.
+- A newly watched emulator's games match RomM's on its first sync. Before, they could wait up to a
+  day for SaveHalla to read RomM's games for that platform.
+- The Emulators screen counts Banana Native's games, and the Games screen lists them under Banana
+  Native. Before, it showed 0 games and grouped them under another Switch emulator.
+- Signing out stops the job that sends RomM the games it lacks. Before, it went on calling RomM.
+- When RomM stops accepting this device's sign-in, a game's Versions screen says to sign in again.
+  Before, it said RomM couldn't be reached.
+- When SaveHalla's settings or its record of what's synced are damaged, it goes back to the copy
+  from its last good save instead of starting over. When there is no such copy, a notification
+  says what started over. Before, a damaged settings file sent you back to setup with no word why.
+- Settings and records written by a newer version of SaveHalla load in an older one. Before, a
+  value the older version didn't know reset the whole file.
 - When an older version can't go back because the save on the device changed since the last sync,
   SaveHalla says so. It used to say the emulator doesn't list the game.
 - A save state pulled from RomM is checked against RomM's hash before it's written, so a web page

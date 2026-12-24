@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -36,7 +37,8 @@ class PullRunnerTest {
     private val tempDir = File(dir, "temp").also { it.mkdirs() }
     private val safetyDir = File(dir, "safety")
     private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
-    private var settings = Settings(deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
+    private var settings =
+        Settings(serverUrl = "https://romm.example", deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
     private val source = FakeSource()
     private val restorer = FakeRestorer()
     private val access = LocalRootAccess()
@@ -76,7 +78,7 @@ class PullRunnerTest {
     }
 
     private inner class FakeSource : SaveSource {
-        var fail: RommException? = null
+        var fail: Exception? = null
         val downloads = mutableListOf<String>()
 
         override suspend fun saves(
@@ -330,6 +332,14 @@ class PullRunnerTest {
         assertEquals(emptyList(), restorer.requests)
         assertEquals(emptyList(), kept())
         assertEquals("RomM answered 404: Save with ID 70 not found", record().lastError)
+    }
+
+    @Test
+    fun downloadThatCantBeWrittenFailsThePull() {
+        source.fail = DownloadNotWritten(File("unit.zip"), IOException("No space left on device"))
+        assertIs<PullOutcome.Failed>(pullSave())
+        assertEquals(emptyList(), restorer.requests)
+        assertEquals("Couldn't write unit.zip on this device: No space left on device", record().lastError)
     }
 
     @Test

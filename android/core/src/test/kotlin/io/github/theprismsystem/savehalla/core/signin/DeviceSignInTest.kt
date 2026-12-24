@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.core.signin
 
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.TokenPoll
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class DeviceSignInTest {
     private var now = 0L
@@ -13,6 +16,8 @@ class DeviceSignInTest {
     private inner class FakeAuth(
         private val polls: List<TokenPoll>,
         private val code: DeviceCode = CODE,
+        /** Errors by poll, counted from 1. */
+        private val failures: Map<Int, RommException> = emptyMap(),
     ) : DeviceAuth {
         var started: List<String>? = null
 
@@ -28,6 +33,7 @@ class DeviceSignInTest {
 
         override suspend fun pollDeviceToken(deviceCode: String): TokenPoll {
             polledAt += now
+            failures[polledAt.size]?.let { throw it }
             return polls.getOrElse(polledAt.size - 1) { TokenPoll.Pending }
         }
     }
@@ -49,6 +55,26 @@ class DeviceSignInTest {
             assertEquals(SignInResult.SignedIn("tok", "dev", setOf("roms.write")), result)
             assertEquals(listOf(5_000L, 10_000L, 15_000L), polledAt)
             assertEquals(listOf("id-1", "Thor", "0.1.0") + SCOPES, auth.started)
+        }
+
+    @Test
+    fun oneFailedPollKeepsWaiting() =
+        runBlocking {
+            // The player approved in the browser; a blip on the next poll mustn't throw that away.
+            val down = RommException.Unreachable(IOException("wifi dropped"))
+            val granted = TokenPoll.Granted("tok", "dev", null, setOf("roms.write"))
+            val auth = FakeAuth(listOf(TokenPoll.Pending, TokenPoll.Pending, granted), failures = mapOf(2 to down))
+            assertEquals(
+                SignInResult.SignedIn("tok", "dev", setOf("roms.write")),
+                signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {},
+            )
+        }
+
+    @Test
+    fun pollRommRefusesEndsTheSignIn() =
+        runBlocking<Unit> {
+            val auth = FakeAuth(listOf(TokenPoll.Pending), failures = mapOf(1 to RommException.Http(400, "bad code")))
+            assertFailsWith<RommException.Http> { signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {} }
         }
 
     @Test

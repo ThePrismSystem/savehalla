@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.RootPaths
-import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.files.Walked
 import java.io.File
 
 /**
@@ -22,7 +22,7 @@ class RoutedRootAccess(
     override suspend fun walk(
         root: String,
         maxDepth: Int,
-    ): List<FileEntry>? = pick(root).walk(root, maxDepth)
+    ): Walked? = pick(root).walk(root, maxDepth)
 
     override suspend fun copy(
         path: String,

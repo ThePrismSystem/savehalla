@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.ui.status
 
 import android.app.Application
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
@@ -18,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
+import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
@@ -123,6 +125,7 @@ class StatusViewModel(
                     .catalogMs
                     .takeIf { it > 0 },
             nowMs = now,
+            notificationsOff = !NotificationManagerCompat.from(getApplication<Application>()).areNotificationsEnabled(),
             failures =
                 StatusModel.emulatorFailures(records, graph.settings.read().watched).map { (pkg, reason) ->
                     getApplication<Application>().getString(R.string.status_emulator_failed, graph.nameOf(pkg), reason)
@@ -186,9 +189,9 @@ class StatusViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val client = graph.romm() ?: return@launch
             val settings = graph.settings.read()
-            val slot = settings.deviceId?.let(settings::uploadSlot) ?: return@launch
+            val slots = settings.signedIn?.deviceId?.let(settings::versionSlots) ?: return@launch
             try {
-                val count = client.saves(romId, slot).size
+                val count = Versions.list(client.sync, romId, slots).size
                 versions.update { it + (romId to count) }
             } catch (_: RommException) {
                 // The count waits for the next focus.

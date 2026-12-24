@@ -91,8 +91,24 @@ class MatcherTest {
     @Test
     fun sameHashTwiceIsSeveral() {
         val a = rom(1, hashes = arrayOf(hashes.md5))
-        val b = rom(2, platform = "wii", hashes = arrayOf(hashes.md5))
+        val b = rom(2, platform = "gamecube", hashes = arrayOf(hashes.md5))
         assertEquals(MatchResult.Several(listOf(a, b)), match(game(), a, b))
+    }
+
+    @Test
+    fun hashMatchOnAnotherPlatformIsIgnored() {
+        // A save uploaded to another platform's game would land where this emulator never looks.
+        val wii = rom(2, platform = "wii", hashes = arrayOf(hashes.md5))
+        assertEquals(MatchResult.NotInRomm, match(game(titleId = "00000000"), wii))
+        val gamecube = rom(1, hashes = arrayOf(hashes.md5))
+        assertEquals(MatchResult.Matched(gamecube, MatchedBy.HASH), match(game(), gamecube, wii))
+    }
+
+    @Test
+    fun gameOfUnknownPlatformMatchesAHashAnywhere() {
+        val wii = rom(2, platform = "wii", hashes = arrayOf(hashes.md5))
+        val unknown = LocalGame("/games/x.iso", 10, 1, null, null, hashes)
+        assertEquals(MatchResult.Matched(wii, MatchedBy.HASH), match(unknown, wii))
     }
 
     @Test

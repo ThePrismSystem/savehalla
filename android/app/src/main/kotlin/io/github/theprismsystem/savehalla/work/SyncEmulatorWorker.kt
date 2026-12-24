@@ -74,7 +74,8 @@ class SyncEmulatorWorker(
         graph.helperRunning.value = launched is LaunchResult.Running
         if (launched !is LaunchResult.Running) {
             launched.notice()?.let { (kind, detail) -> graph.notifier.attention(kind, null, detail) }
-            return Result.success()
+            // No root, a refusal or a start file to run won't change by itself; the rest may next time.
+            return if (launched.worthRetrying()) Result.retry() else Result.success()
         }
         return try {
             run(pkg, client, launched.session)
@@ -138,7 +139,9 @@ class SyncEmulatorWorker(
         val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg), session::sees)
         val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()
-        return sync.sync(pkg, access, runner, twoWay) to before
+        // A check, unlike a close, can find the emulator open and halfway through writing a save.
+        val unlessRunning = if (inputData.getBoolean(KEY_CHECK, false)) session::sees else null
+        return sync.sync(pkg, access, runner, twoWay, unlessRunning) to before
     }
 
     private fun report(
@@ -202,6 +205,7 @@ class SyncEmulatorWorker(
 
     companion object {
         const val KEY_PACKAGE = "package"
+        private const val KEY_CHECK = "check"
         const val TAG = "sync"
         private const val BACKOFF_SECONDS = 30L
 
@@ -211,13 +215,15 @@ class SyncEmulatorWorker(
         fun packagesOf(info: WorkInfo): List<String> =
             info.tags.filter { it.startsWith(tag("")) }.map { it.removePrefix(tag("")) }
 
+        /** [check] marks the periodic check's syncs, which skip an emulator the helper sees running. */
         fun enqueue(
             context: Context,
             pkg: String,
+            check: Boolean = false,
         ) {
             val request =
                 OneTimeWorkRequestBuilder<SyncEmulatorWorker>()
-                    .setInputData(workDataOf(KEY_PACKAGE to pkg))
+                    .setInputData(workDataOf(KEY_PACKAGE to pkg, KEY_CHECK to check))
                     .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)

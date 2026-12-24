@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -27,7 +28,8 @@ class VersionsTest {
     private val root = File(dir, "root").also { it.mkdirs() }
     private val safetyDir = File(dir, "safety")
     private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
-    private var settings = Settings(deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
+    private var settings =
+        Settings(serverUrl = "https://romm.example", deviceId = "dev-1", backupStarted = true, watched = setOf(PKG))
     private val source = Source()
     private val restorer = Restorer()
     private var running = false
@@ -75,7 +77,8 @@ class VersionsTest {
         id: Int,
         at: String,
         romId: Int = 1,
-    ) = RommSave(id, "save-$id.zip", Settings.SHARED_SLOT, at, "hash-$id", romId, LAYOUT, "dev-2")
+        slot: String = Settings.SHARED_SLOT,
+    ) = RommSave(id, "save-$id.zip", slot, at, "hash-$id", romId, LAYOUT, "dev-2")
 
     private inner class Source : SaveSource {
         var listed = emptyList<RommSave>()
@@ -87,7 +90,7 @@ class VersionsTest {
             slot: String,
         ): List<RommSave> {
             asked += romIds to slot
-            return listed
+            return listed.filter { it.slot == slot }
         }
 
         override suspend fun states(romIds: List<Int>): List<RommState> = error("not used")
@@ -129,8 +132,29 @@ class VersionsTest {
                 save(2, "2026-12-21T10:00:00"),
                 save(4, "2026-12-23T10:00:00", romId = 2),
             )
-        assertEquals(listOf(3, 2, 1), runBlocking { Versions.list(source, 1, Settings.SHARED_SLOT) }.map { it.id })
+        assertEquals(
+            listOf(3, 2, 1),
+            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT)) }.map { it.id },
+        )
         assertEquals(listOf(listOf(1) to Settings.SHARED_SLOT), source.asked)
+    }
+
+    @Test
+    fun listsTheOldSlotToo() {
+        // 0.1.0-alpha.1 backed up to the device name alone; later versions add part of the device ID.
+        val settings = Settings(deviceName = "Thor")
+        val slots = settings.versionSlots("0123456789abcdef")
+        assertEquals(listOf("Thor (01234567)", "Thor"), slots)
+        source.listed =
+            listOf(
+                save(1, "2026-12-20T10:00:00", slot = "Thor"),
+                save(2, "2026-12-22T10:00:00", slot = "Thor (01234567)"),
+                save(3, "2026-12-21T10:00:00", slot = "Other Thor"),
+            )
+        assertEquals(listOf(2, 1), runBlocking { Versions.list(source, 1, slots) }.map { it.id })
+        // Two-way and nameless devices had no other slot.
+        assertEquals(listOf("autosave"), settings.copy(mode = SyncMode.TWO_WAY).versionSlots("0123456789abcdef"))
+        assertEquals(listOf("0123456789abcdef"), Settings().versionSlots("0123456789abcdef"))
     }
 
     @Test

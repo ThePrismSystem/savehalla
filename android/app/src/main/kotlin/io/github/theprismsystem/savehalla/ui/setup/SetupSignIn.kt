@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.ui.setup
 
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.runCancellable
 import io.github.theprismsystem.savehalla.core.signin.ApprovalLink
 import io.github.theprismsystem.savehalla.core.signin.DeviceSignIn
 import io.github.theprismsystem.savehalla.core.signin.InstallId
@@ -66,7 +67,7 @@ class SetupSignIn(
         current.value = SignInUi.Address(typed, checking = true)
         scope.launch(Dispatchers.IO) {
             val result =
-                server?.let { ServerCheck.check(runCatching { graph.signInClient(it).heartbeat() }) }
+                server?.let { ServerCheck.check(runCancellable { graph.signInClient(it).heartbeat() }) }
                     ?: ServerCheckResult.Unreachable
             if (result == ServerCheckResult.Ok && server != null) {
                 signIn(server)
@@ -97,8 +98,8 @@ class SetupSignIn(
                 signIn.run(installId, deviceName, BuildConfig.VERSION_NAME, scopes()) { code ->
                     current.value = SignInUi.Code(code, ApprovalLink.of(server, code))
                 }
-            } catch (_: RommException) {
-                current.value = SignInUi.Address(server.toString(), ServerCheckResult.Unreachable)
+            } catch (e: RommException) {
+                current.value = SignInUi.Address(server.toString(), ServerCheck.signInFailure(e))
                 return
             }
         current.value =

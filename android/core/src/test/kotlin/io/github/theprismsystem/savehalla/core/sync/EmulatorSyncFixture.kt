@@ -7,12 +7,14 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.OptionSource
 import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentifier
@@ -82,6 +84,7 @@ abstract class EmulatorSyncFixture {
         JsonFileStore(File(dir, "settings.json"), Settings.serializer()) {
             Settings(
                 deviceName = "Thor",
+                serverUrl = "https://romm.example",
                 deviceId = "dev-1",
                 backupStarted = true,
                 gameFolders = listOf(games.path),
@@ -150,6 +153,12 @@ abstract class EmulatorSyncFixture {
 
     protected val requests = mutableListOf<CollectRequest>()
     protected val cards = mutableMapOf<String, List<String>>()
+
+    /** Memory cards, by path below the save root, that can't be read. */
+    protected val unreadableCards = mutableSetOf<String>()
+
+    /** Memory cards, by path below the save root, that are damaged. */
+    protected val damagedCards = mutableSetOf<String>()
     protected var answer: CollectResult? = null
 
     protected val collector =
@@ -167,7 +176,12 @@ abstract class EmulatorSyncFixture {
                 layout: String,
                 saveRoot: String,
                 cardPath: String,
-            ) = cards[cardPath.removePrefix("$saveRoot/")].orEmpty()
+            ): List<String> {
+                val path = cardPath.removePrefix("$saveRoot/")
+                if (path in unreadableCards) throw IOException("Couldn't read the memory card $path (IO)")
+                if (path in damagedCards) throw UnreadableCard("DAMAGED")
+                return cards[path].orEmpty()
+            }
 
             override fun profiles(
                 layout: String,
@@ -210,6 +224,9 @@ abstract class EmulatorSyncFixture {
 
     protected var helperGone = false
 
+    /** Walks list everything but say they stopped short, as past the helper's entry limit. */
+    protected var truncateWalks = false
+
     /** File names the helper can't read, as when one goes away between the walk and its hash. */
     protected val unreadable = mutableSetOf<String>()
     protected val access =
@@ -224,22 +241,24 @@ abstract class EmulatorSyncFixture {
             override suspend fun walk(
                 root: String,
                 maxDepth: Int,
-            ): List<FileEntry>? {
+            ): Walked? {
                 if (helperGone) throw HelperGone()
                 val start = File(root)
                 if (!start.isDirectory) return null
-                return start
-                    .walkTopDown()
-                    .maxDepth(maxDepth)
-                    .filter { it != start }
-                    .map {
-                        FileEntry(
-                            it.relativeTo(start).invariantSeparatorsPath,
-                            it.isDirectory,
-                            if (it.isFile) it.length() else 0,
-                            it.lastModified(),
-                        )
-                    }.toList()
+                val entries =
+                    start
+                        .walkTopDown()
+                        .maxDepth(maxDepth)
+                        .filter { it != start }
+                        .map {
+                            FileEntry(
+                                it.relativeTo(start).invariantSeparatorsPath,
+                                it.isDirectory,
+                                if (it.isFile) it.length() else 0,
+                                it.lastModified(),
+                            )
+                        }.toList()
+                return Walked(entries, truncateWalks)
             }
 
             override suspend fun copy(
@@ -339,6 +358,7 @@ abstract class EmulatorSyncFixture {
         hashLimit: Long = LibraryScanner.DEFAULT_HASH_LIMIT,
         forPackage: String = pkg,
         twoWay: TwoWay? = null,
+        unlessRunning: (suspend (String) -> Boolean)? = null,
     ) = runBlocking {
         val runner =
             BackupRunner(
@@ -360,7 +380,7 @@ abstract class EmulatorSyncFixture {
                 sleeps +=
                     it
             }),
-        ).sync(forPackage, access, runner, twoWay)
+        ).sync(forPackage, access, runner, twoWay, unlessRunning)
     }
 
     protected fun write(

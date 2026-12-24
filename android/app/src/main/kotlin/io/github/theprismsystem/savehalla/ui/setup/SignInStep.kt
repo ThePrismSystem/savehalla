@@ -138,6 +138,7 @@ private fun addressError(
             ServerCheckResult.Unreachable -> stringResource(R.string.err_unreachable, shown)
             ServerCheckResult.NotRomm -> stringResource(R.string.err_not_romm, shown)
             is ServerCheckResult.TooOld -> stringResource(R.string.err_old_romm, result.version)
+            is ServerCheckResult.Refused -> stringResource(R.string.err_refused, result.reason)
             else -> null
         }
     }

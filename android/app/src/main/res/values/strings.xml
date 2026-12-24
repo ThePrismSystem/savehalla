@@ -17,6 +17,8 @@
     <plurals name="status_failing"><item quantity="one">One backup failed. SaveHalla will try again.</item><item quantity="other">%d backups failed. SaveHalla will try again.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">RomM can\'t be reached. One upload is waiting.</item><item quantity="other">RomM can\'t be reached. %d uploads are waiting.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
+    <string name="status_notifications_off">Notifications are off, so SaveHalla can\'t tell you when a game needs you. Check back here instead, or turn them on.</string>
+    <string name="action_allow_notifications">Turn on notifications</string>
     <string name="status_no_files_access">All files access is off, so SaveHalla can\'t read saves in shared storage.</string>
     <string name="status_helper_stopped">The helper isn\'t running, so closed games aren\'t uploaded.</string>
     <string name="status_signed_out">RomM didn\'t accept this device\'s sign-in. Sign in again to keep uploading.</string>
@@ -76,6 +78,7 @@
     <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
     <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
     <string name="versions_failed">Couldn\'t restore this version, so the save on this device is unchanged. %1$s</string>
+    <string name="versions_sign_in">RomM didn\'t accept this device\'s sign-in. Sign in again to see this game\'s saves.</string>
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="emulators_syncs_itself">RetroArch syncs with RomM itself</string>
@@ -131,6 +134,7 @@
     <string name="settings_start_at_boot_help">Starts the helper after every restart.</string>
     <string name="settings_game_folders">Game folders</string>
     <string name="settings_folders_emulators">Also read from emulator settings</string>
+    <string name="settings_folder_unreadable">SaveHalla can\'t read this folder right now. Its games stay listed until it can.</string>
     <string name="settings_folders_from_emulator">%1$s · %2$s</string>
     <string name="action_remove_folder">Remove %s</string>
     <string name="settings_account">RomM account</string>
@@ -167,6 +171,7 @@
     <string name="signin_http_question">%s didn\'t answer over https. Try http? Your sign-in won\'t be encrypted, so others on this network could read it.</string>
     <string name="action_use_http">Try http</string>
     <string name="err_not_romm">%s doesn\'t look like a RomM server.</string>
+    <string name="err_refused">RomM didn\'t allow the sign-in. It said: %s</string>
     <string name="err_old_romm">This RomM is version %s. SaveHalla needs 5.5 or later.</string>
     <string name="device_code_title">Approve this device</string>
     <string name="device_code_body">On a phone or computer signed in to RomM, open %s and approve SaveHalla.</string>
@@ -216,6 +221,8 @@
     <string name="notif_profile_title">Pick whose saves to back up</string>
     <string name="notif_profile_text">%s has more than one profile. Choose one under Emulators.</string>
     <string name="notif_sync_failed_title">Couldn\'t back up %s</string>
+    <string name="notif_store_reset_title">Some SaveHalla data started over</string>
+    <string name="notif_store_reset_text">%1$s was damaged, so SaveHalla started it over. The damaged copy is kept as %1$s.corrupt.</string>
     <string name="notif_expedited">Uploading saves to RomM</string>
     <string name="notif_conflict_text">Pick which save of %s to keep.</string>
     <string name="notif_newer_title">RomM has a newer save</string>

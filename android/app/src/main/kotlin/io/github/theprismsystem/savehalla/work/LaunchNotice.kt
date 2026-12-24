@@ -13,3 +13,6 @@ internal fun LaunchResult.notice(): Pair<AttentionKind, String?>? =
         is LaunchResult.NeedsPlayer -> AttentionKind.HELPER_START_SCRIPT to path
         else -> AttentionKind.HELPER_STOPPED to null
     }
+
+/** Whether a start that didn't run the helper may work if the sync tries again later. */
+internal fun LaunchResult.worthRetrying(): Boolean = this is LaunchResult.NoReply || this is LaunchResult.Failed

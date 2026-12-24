@@ -74,7 +74,7 @@ class LocalRootAccessTest {
     fun walkListsEntriesRelativeToTheRoot() =
         runTest {
             file("GC/USA/Card A/01-GZLE-Luigi.gci", "save")
-            val entries = requireNotNull(access.walk("${root.path}/GC", 4)).sortedBy { it.path }
+            val entries = requireNotNull(access.walk("${root.path}/GC", 4)).entries.sortedBy { it.path }
             assertEquals(
                 listOf(
                     FileEntry("USA", true, entries[0].size, entries[0].mtimeMs),

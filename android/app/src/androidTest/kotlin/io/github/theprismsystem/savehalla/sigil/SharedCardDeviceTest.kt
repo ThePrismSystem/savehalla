@@ -3,8 +3,10 @@ package io.github.theprismsystem.savehalla.sigil
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nendo.sigil.PosixFileAccess
+import com.nendo.sigil.SigilException
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import org.junit.After
@@ -12,8 +14,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 /**
@@ -58,6 +62,24 @@ class SharedCardDeviceTest {
 
     /** The other game's blocks on the card: the first block after the five system blocks. */
     private fun otherBlocks(): ByteArray = card.readBytes().copyOfRange(5 * BLOCK, 6 * BLOCK)
+
+    @Test
+    fun cardThatCantBeReadIsAnError() {
+        // Read as "no games on it", a pull would write over the card without a safety copy.
+        check(card.setReadable(false)) { "Couldn't lock the card" }
+        try {
+            assertFailsWith<IOException> { collector.cardIds(LAYOUT, saveRoot.path, card.path) }
+        } finally {
+            card.setReadable(true)
+        }
+    }
+
+    @Test
+    fun damagedCardIsNotRetried() {
+        // A damaged card stays damaged: retrying the run would hold up every other game's backup.
+        assertIs<UnreadableCard>(SigilCodes.cardFailure("Card A.raw", SigilException.DAMAGED))
+        assertIs<IOException>(SigilCodes.cardFailure("Card A.raw", SigilException.IO))
+    }
 
     @Test
     fun cardListsBothGames() {

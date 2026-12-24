@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.settings
 
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Everything SaveHalla remembers apart from the token, which the token vault keeps. */
@@ -30,8 +32,28 @@ data class Settings(
     /** What RomM allowed at the last sign-in. */
     val scopes: Set<String> = emptySet(),
 ) {
+    /** The platforms of the emulators the player watches. */
+    fun watchedPlatforms(definitions: List<EmulatorDefinition>): Set<String> =
+        definitions.filter { definition -> definition.packages.any { it in watched } }.flatMap { it.platforms }.toSet()
+
+    /** Where the sign-in stands. */
+    val account: Account
+        get() {
+            val device = deviceId
+            val server = serverUrl
+            return when {
+                device == null -> Account.SignedOut(server)
+                signedOut -> Account.TokenRefused(server, device)
+                server == null -> Account.SignedOut(null)
+                else -> Account.SignedIn(server, device, scopes)
+            }
+        }
+
+    /** The account, when it is signed in and RomM still takes its token. */
+    val signedIn: Account.SignedIn? get() = account as? Account.SignedIn
+
     /** Whether a closed [pkg] gets its saves uploaded: backup started, signed in, and the emulator watched. */
-    fun backsUp(pkg: String): Boolean = backupStarted && deviceId != null && !signedOut && pkg in watched
+    fun backsUp(pkg: String): Boolean = backupStarted && signedIn != null && pkg in watched
 
     /** Whether newer saves in RomM come back to [pkg]: [backsUp] in two-way sync. */
     fun pullsFor(pkg: String): Boolean = backsUp(pkg) && mode == SyncMode.TWO_WAY
@@ -41,9 +63,19 @@ data class Settings(
 
     /**
      * The slot uploads go to: the shared one in two-way sync; otherwise one named after this device,
-     * so a backup never replaces a save another device made.
+     * with the start of its ID so two devices with the same name don't share it and a backup never
+     * replaces a save another device made.
      */
-    fun uploadSlot(deviceId: String): String = if (mode == SyncMode.TWO_WAY) SHARED_SLOT else deviceName ?: deviceId
+    fun uploadSlot(deviceId: String): String =
+        when {
+            mode == SyncMode.TWO_WAY -> SHARED_SLOT
+            deviceName != null -> "$deviceName (${deviceId.take(SLOT_ID_CHARS)})"
+            else -> deviceId
+        }
+
+    /** The slots a game's versions are listed from: [uploadSlot] and, for alpha.1 backups, the device name alone. */
+    fun versionSlots(deviceId: String): List<String> =
+        listOfNotNull(uploadSlot(deviceId), deviceName.takeIf { mode == SyncMode.BACKUP_ONLY })
 
     companion object {
         /** The choices the versions setting offers; null is "Off". */
@@ -51,10 +83,28 @@ data class Settings(
 
         /** The slot Argosy and RomM's own device sync treat as a game's current save. */
         const val SHARED_SLOT = "autosave"
+
+        /** How much of the device ID a backup slot's name carries. */
+        private const val SLOT_ID_CHARS = 8
     }
 }
 
-enum class NotificationMode { ALWAYS, WHEN_NEEDED }
+// Stored in settings.json by these names: renaming a constant keeps its @SerialName.
+@Serializable
+enum class NotificationMode {
+    @SerialName("ALWAYS")
+    ALWAYS,
+
+    @SerialName("WHEN_NEEDED")
+    WHEN_NEEDED,
+}
 
 /** Backup only uploads; two-way sync also brings newer saves in RomM back to the device. */
-enum class SyncMode { BACKUP_ONLY, TWO_WAY }
+@Serializable
+enum class SyncMode {
+    @SerialName("BACKUP_ONLY")
+    BACKUP_ONLY,
+
+    @SerialName("TWO_WAY")
+    TWO_WAY,
+}

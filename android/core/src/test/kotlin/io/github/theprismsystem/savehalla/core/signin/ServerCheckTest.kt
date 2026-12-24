@@ -33,6 +33,23 @@ class ServerCheckTest {
     }
 
     @Test
+    fun rommRefusalIsNotUnreachable() {
+        // RomM answered: the device sign-in is off, or the token RomM wants isn't there.
+        assertEquals(
+            ServerCheckResult.Refused("RomM answered 403: Device sign-in is turned off"),
+            ServerCheck.signInFailure(RommException.Http(403, "Device sign-in is turned off")),
+        )
+        assertEquals(
+            ServerCheckResult.Unreachable,
+            ServerCheck.signInFailure(RommException.Unreachable(IOException("timeout"))),
+        )
+        assertEquals(
+            ServerCheckResult.Refused("RomM didn't accept this device's sign-in"),
+            ServerCheck.signInFailure(RommException.Unauthorized()),
+        )
+    }
+
+    @Test
     fun unreachableOnException() {
         assertEquals(
             ServerCheckResult.Unreachable,

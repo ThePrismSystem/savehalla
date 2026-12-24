@@ -47,6 +47,9 @@ sealed interface VersionsMessage {
 
     data object Unreachable : VersionsMessage
 
+    /** RomM stopped accepting this device's sign-in. */
+    data object SignIn : VersionsMessage
+
     data class Running(
         val emulator: String,
     ) : VersionsMessage
@@ -157,6 +160,7 @@ private fun Message(message: VersionsMessage) {
             VersionsMessage.Working -> null
             VersionsMessage.Restored -> stringResource(R.string.versions_restored)
             VersionsMessage.Unreachable -> stringResource(R.string.versions_unreachable)
+            VersionsMessage.SignIn -> stringResource(R.string.versions_sign_in)
             is VersionsMessage.Running -> stringResource(R.string.versions_running, message.emulator)
             is VersionsMessage.Failed -> stringResource(R.string.versions_failed, message.reason)
         }

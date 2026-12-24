@@ -8,12 +8,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -85,9 +87,13 @@ class ScreensDeviceTest {
         signOuts: MutableList<Unit> = mutableListOf(),
         folderError: Boolean = false,
         emulatorFolders: List<Pair<String, String>> = emptyList(),
+        gameFolders: List<String> = emptyList(),
+        unreadable: Set<String> = emptySet(),
     ) {
         rule.setContent {
-            var current by remember { mutableStateOf(Settings(serverUrl = "https://romm.example", deviceId = "d1")) }
+            var current by remember {
+                mutableStateOf(Settings(serverUrl = "https://romm.example", deviceId = "d1", gameFolders = gameFolders))
+            }
             val state =
                 SettingsUiState(
                     current,
@@ -98,6 +104,7 @@ class ScreensDeviceTest {
                     now,
                     folderError,
                     emulatorFolders,
+                    unreadableFolders = unreadable,
                 )
             val actions =
                 SettingsActions(
@@ -150,6 +157,17 @@ class ScreensDeviceTest {
         scrollTo(R.string.settings_folders_emulators)
         rule.onNodeWithText(text(R.string.settings_folders_emulators)).assertIsDisplayed()
         rule.onNodeWithText("/storage/emulated/0/Games/GC · Dolphin").assertIsDisplayed()
+    }
+
+    @Test
+    fun folderThatCantBeReadSaysSo() {
+        settings(
+            gameFolders = listOf("/storage/1234-5678/Games", "/storage/emulated/0/Games"),
+            unreadable = setOf("/storage/1234-5678/Games"),
+        )
+        scrollTo(R.string.settings_folder_unreadable)
+        // Only under the folder that couldn't be read.
+        rule.onAllNodesWithText(text(R.string.settings_folder_unreadable)).assertCountEquals(1)
     }
 
     @Test

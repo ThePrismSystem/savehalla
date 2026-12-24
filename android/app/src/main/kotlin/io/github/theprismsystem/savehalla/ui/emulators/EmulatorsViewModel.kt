@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** Installed emulators, which ones are watched, and their profiles. */
 class EmulatorsViewModel(
@@ -67,19 +68,23 @@ class EmulatorsViewModel(
         pkg: String,
         on: Boolean,
     ) {
-        val settings = graph.settings.update { it.copy(watched = if (on) it.watched + pkg else it.watched - pkg) }
-        if (settings.backupStarted) StartHelperWorker.enqueue(getApplication())
-        changes.update { it + 1 }
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = graph.settings.update { it.copy(watched = if (on) it.watched + pkg else it.watched - pkg) }
+            if (settings.backupStarted) StartHelperWorker.enqueue(getApplication())
+            changes.update { it + 1 }
+        }
     }
 
     fun profile(
         pkg: String,
         profile: String,
     ) {
-        graph.settings.update { it.copy(profiles = it.profiles + (pkg to profile)) }
-        // The emulator's backups waited for this answer.
-        SyncEmulatorWorker.enqueue(getApplication(), pkg)
-        changes.update { it + 1 }
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.settings.update { it.copy(profiles = it.profiles + (pkg to profile)) }
+            // The emulator's backups waited for this answer.
+            SyncEmulatorWorker.enqueue(getApplication(), pkg)
+            changes.update { it + 1 }
+        }
     }
 
     private companion object {

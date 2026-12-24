@@ -53,6 +53,7 @@ class SyncStatusServiceDeviceTest {
         before = graph.settings.read()
         graph.settings.write(
             Settings(
+                serverUrl = "https://romm.example",
                 deviceId = "service-test",
                 backupStarted = true,
                 notification = NotificationMode.ALWAYS,

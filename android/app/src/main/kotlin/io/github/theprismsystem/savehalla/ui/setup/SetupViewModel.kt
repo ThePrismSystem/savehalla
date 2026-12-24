@@ -75,7 +75,7 @@ class SetupViewModel(
     }
 
     private suspend fun next(settings: Settings): SetupStep {
-        val signedIn = settings.deviceId != null && !settings.signedOut
+        val signedIn = settings.signedIn != null
         val hello = if (signedIn && !settings.backupStarted) graph.launcher(viewModelScope).running() else null
         // A helper the player started from the firmware's menu says so only when it answers.
         hello?.starter?.takeIf { it != settings.starter }?.let { starter ->
@@ -122,18 +122,21 @@ class SetupViewModel(
     /** Adds the folder a document tree link points to, or says the location can't be used. */
     fun addFolder(link: String) {
         val path = DocumentTree.toPath(link)
-        if (path != null) {
+        local.update { it.copy(folderError = path == null) }
+        if (path == null) return
+        viewModelScope.launch(Dispatchers.IO) {
             graph.settings.update { it.copy(gameFolders = (it.gameFolders + path).distinct()) }
             graph.times.update { it.copy(libraryMs = 0) }
+            refresh()
         }
-        local.update { it.copy(folderError = path == null) }
-        refresh()
     }
 
     fun removeFolder(path: String) {
-        graph.settings.update { it.copy(gameFolders = it.gameFolders - path) }
-        graph.times.update { it.copy(libraryMs = 0) }
-        refresh()
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.settings.update { it.copy(gameFolders = it.gameFolders - path) }
+            graph.times.update { it.copy(libraryMs = 0) }
+            refresh()
+        }
     }
 
     /** Moves past the step on screen, which the Continue button only allows once it's done. */
@@ -143,19 +146,23 @@ class SetupViewModel(
     }
 
     fun mode(mode: SyncMode) {
-        graph.settings.update { it.copy(mode = mode) }
-        refresh()
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.settings.update { it.copy(mode = mode) }
+            refresh()
+        }
     }
 
     /** Starts backing up: a first upload per watched emulator, the watch list to the helper, and the notification. */
     fun start() {
         val app = getApplication<Application>()
-        val settings = graph.settings.update { it.copy(backupStarted = true) }
-        settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it) }
-        StartHelperWorker.enqueue(app)
-        SyncStatusService.startIfWanted(app)
-        reach(SetupStep.DONE)
-        refresh()
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = graph.settings.update { it.copy(backupStarted = true) }
+            settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it) }
+            StartHelperWorker.enqueue(app)
+            SyncStatusService.startIfWanted(app)
+            reach(SetupStep.DONE)
+            refresh()
+        }
     }
 
     private companion object {

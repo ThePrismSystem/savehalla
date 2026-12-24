@@ -71,6 +71,7 @@ class RetroArchPlanner(
         val playlists =
             access
                 .walk(config.playlistDir, 1)
+                ?.entries
                 .orEmpty()
                 .filter { !it.isDirectory && it.path.endsWith(PLAYLIST) }
                 .sortedBy { it.path }

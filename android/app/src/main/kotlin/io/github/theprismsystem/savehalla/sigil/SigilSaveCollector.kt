@@ -81,9 +81,14 @@ class SigilSaveCollector(
                 .map { it.ownerId }
                 .filter { it.isNotEmpty() }
                 .distinct()
-        } catch (_: SigilException) {
-            // Not a card sigil reads, or one too damaged to list: no game can be told from it.
-            emptyList()
+        } catch (e: SigilException) {
+            // A card that can't be read or is damaged may hold any game's saves. Read as "none", a pull
+            // would write over it without a safety copy.
+            if (e.code == SigilException.UNSUPPORTED_FORMAT || e.code == SigilException.NOT_FOUND) {
+                emptyList()
+            } else {
+                throw SigilCodes.cardFailure(File(cardPath).name, e.code).apply { initCause(e) }
+            }
         }
 
     override fun profiles(

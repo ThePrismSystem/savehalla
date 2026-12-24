@@ -70,7 +70,12 @@ class SetupDeviceTest {
         // A stand-in for the server check, answering each Continue with the next result.
         val answers =
             ArrayDeque(
-                listOf(ServerCheckResult.Unreachable, ServerCheckResult.NotRomm, ServerCheckResult.TooOld("5.4.1")),
+                listOf(
+                    ServerCheckResult.Unreachable,
+                    ServerCheckResult.NotRomm,
+                    ServerCheckResult.TooOld("5.4.1"),
+                    ServerCheckResult.Refused("RomM answered 403: Device sign-in is turned off"),
+                ),
             )
         rule.setContent {
             var signIn by remember { mutableStateOf<SignInUi>(SignInUi.Address("romm.lan")) }
@@ -90,6 +95,11 @@ class SetupDeviceTest {
         rule.onNodeWithText(text(R.string.err_not_romm, "romm.lan")).assertIsDisplayed()
         go.performClick()
         rule.onNodeWithText(text(R.string.err_old_romm, "5.4.1")).assertIsDisplayed()
+        // RomM answered and said no: that isn't shown as RomM being out of reach.
+        go.performClick()
+        rule
+            .onNodeWithText(text(R.string.err_refused, "RomM answered 403: Device sign-in is turned off"))
+            .assertIsDisplayed()
     }
 
     @Test

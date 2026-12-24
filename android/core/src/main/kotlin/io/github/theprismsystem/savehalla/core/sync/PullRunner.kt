@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -173,9 +174,8 @@ class PullRunner(
     )
 
     private suspend fun withDevice(block: suspend (String) -> PullOutcome): PullOutcome {
-        val current = settings()
-        val deviceId = current.deviceId
-        return if (current.signedOut || deviceId == null) PullOutcome.SignedOut else block(deviceId)
+        val deviceId = settings().signedIn?.deviceId
+        return if (deviceId == null) PullOutcome.SignedOut else block(deviceId)
     }
 
     /** Runs a download: null once it is done, else what became of the pull. */
@@ -191,6 +191,8 @@ class PullRunner(
             PullOutcome.SignedOut
         } catch (e: RommException) {
             if (e.retryable) PullOutcome.Retry(e.message.orEmpty()) else failed(target, pkg, e.message.orEmpty())
+        } catch (e: DownloadNotWritten) {
+            failed(target, pkg, e.message.orEmpty())
         }
 
     /** A copy of the save as it is, to put back if the restore fails; a lost helper ends the run instead. */

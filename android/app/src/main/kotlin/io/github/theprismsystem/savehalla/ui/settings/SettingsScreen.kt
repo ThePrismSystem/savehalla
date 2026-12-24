@@ -17,8 +17,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -32,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +65,8 @@ data class SettingsUiState(
     /** Folders the emulators' own settings name, with the emulator's name. */
     val emulatorFolders: List<Pair<String, String>> = emptyList(),
     val uploads: UploadGamesUi = UploadGamesUi(),
+    /** Game folders the last library scan couldn't read. */
+    val unreadableFolders: Set<String> = emptySet(),
 )
 
 data class SettingsActions(
@@ -112,7 +111,15 @@ private fun LazyListScope.rows(
     item { NotificationRow(state.settings.notification, actions.onNotification) }
     item { VersionsRow(state.settings.keepVersions, actions.onKeepVersions) }
     item { StartAtBootRow(state.settings.startAtBoot, actions.onStartAtBoot) }
-    item { FoldersRow(state.settings.gameFolders, state.emulatorFolders, state.folderError, actions) }
+    item {
+        FoldersRow(
+            state.settings.gameFolders,
+            state.emulatorFolders,
+            state.folderError,
+            state.unreadableFolders,
+            actions,
+        )
+    }
     item { UploadGamesRow(state.uploads, actions.onUploadGames) }
     state.server?.let { server -> item { AccountRow(server, actions.onSignOut) } }
     if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
@@ -238,67 +245,6 @@ private fun StartAtBootRow(
             null,
             colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
         )
-    }
-}
-
-@Composable
-private fun FoldersRow(
-    folders: List<String>,
-    emulatorFolders: List<Pair<String, String>>,
-    folderError: Boolean,
-    actions: SettingsActions,
-) {
-    Column(Modifier.fillMaxWidth().bottomDivider().padding(vertical = 8.dp)) {
-        Text(
-            stringResource(R.string.settings_game_folders),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Normal,
-            color = Tokens.Text,
-        )
-        folders.forEach { folder ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    folder,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
-                )
-                IconButton({ actions.onRemoveFolder(folder) }) {
-                    Icon(
-                        painterResource(R.drawable.ic_close),
-                        stringResource(R.string.action_remove_folder, folder),
-                        tint = Tokens.TextSecondary,
-                    )
-                }
-            }
-        }
-        OutlinedButton(actions.onAddFolder, Modifier.padding(top = 6.dp), border = BorderStroke(1.dp, Tokens.Primary)) {
-            Text(stringResource(R.string.action_add_folder), color = Tokens.LinkPressed)
-        }
-        if (folderError) {
-            Text(
-                stringResource(R.string.err_folder_location),
-                Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.Error,
-            )
-        }
-        if (emulatorFolders.isNotEmpty()) {
-            Text(
-                stringResource(R.string.settings_folders_emulators),
-                Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Tokens.Text,
-            )
-            emulatorFolders.forEach { (folder, emulator) ->
-                Text(
-                    stringResource(R.string.settings_folders_from_emulator, folder, emulator),
-                    Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
-                )
-            }
-        }
     }
 }
 

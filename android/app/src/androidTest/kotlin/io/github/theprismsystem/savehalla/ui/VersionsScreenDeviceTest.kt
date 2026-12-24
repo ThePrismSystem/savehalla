@@ -89,6 +89,16 @@ class VersionsScreenDeviceTest {
     }
 
     @Test
+    fun refusedSignInSaysToSignInAgain() {
+        rule.setContent {
+            SaveHallaTheme {
+                VersionsScreen(VersionsUiState("Quest", emptyList(), VersionsMessage.SignIn), VersionsActions())
+            }
+        }
+        rule.onNodeWithText(context.getString(R.string.versions_sign_in)).assertIsDisplayed()
+    }
+
+    @Test
     fun matchedGameOpensItsVersions() {
         val opened = mutableListOf<String>()
         val rom = CatalogRom(4, "Kirby Air Ride", "kirby.rvz", "ngc", null, emptyList(), null, emptySet())
