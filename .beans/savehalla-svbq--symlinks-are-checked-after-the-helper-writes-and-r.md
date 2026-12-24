@@ -1,13 +1,13 @@
 ---
 # savehalla-svbq
 title: Symlinks are checked after the helper writes, and reads aren't checked at all
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
     - pr-2
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T16:52:11Z
 parent: savehalla-i33f
 ---
 
@@ -17,9 +17,9 @@ PR 2: Security and the root helper. Found by: Core code review, Test coverage re
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -35,3 +35,7 @@ Fix: check `linkBetween(root, part)` before creating anything, not only at the e
 Reads are not link-safe the way writes are. `PathPolicy.check` (`android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/helper/PathPolicy.kt:51`) canonicalizes first, and `Read` and `Walk` open the path later. No test swaps a folder for a link between the check and the read.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+The helper reaches every path through PinnedFolders: it opens the allowed folder, then each folder below it one name at a time with O_NOFOLLOW, and works by /proc/self/fd/<n>/<name> paths (ProcFolders on Android, PathFolders on the JVM). A folder swapped for a link is refused (PathRejected); Read and ReadText open the file without following a link and with O_NONBLOCK, and take only regular files (Read answers BAD_REQUEST, ReadText null for anything else). Writes make missing folders, the part, the rename and removal inside the opened folder, and abandon() deletes parts the same way. Tests: HelperRequestHandlerTest.folderSwappedForALinkAfterTheCheckIsRefused, readThroughAFolderSwappedForALinkIsRefused, fifoIsRefused; ProcFoldersDeviceTest (5 tests on the device).

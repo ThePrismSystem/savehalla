@@ -10,87 +10,119 @@ import java.nio.file.StandardOpenOption
 /**
  * The helper's writes. A file is written whole: its parts go to a file beside it, which replaces
  * it once the last part is in, so an interrupted write leaves the old file as it was. The emulator
- * owns the folders written to, so nothing here follows a link it could put in the way: the part is
- * made new, without following one, and a link between the allowed folder and the file is refused.
+ * owns the folders written to, so each write goes through folders opened from the allowed folder
+ * without following links ([PinnedFolders]), and the part is made new, without following one.
  */
 internal class HelperFileWriter(
     private val policy: () -> PathPolicy,
-    private val ownership: FileOwnership,
+    private val files: HelperFiles,
 ) {
-    /** Parts this client started and hasn't finished, removed when it goes away. */
-    private val open = mutableSetOf<File>()
+    /** Parts this client started and hasn't finished, with their allowed folders, removed when it goes away. */
+    private val open = mutableMapOf<File, File>()
+
+    /** Makes a folder owned like the folder it is made in. */
+    private val makeFolder: (Int, String) -> Unit = { dir, name ->
+        val folder = files.pathOf(dir, name)
+        Files.createDirectory(folder.toPath())
+        files.likeFolder(files.pathOf(dir, "."), folder)
+    }
 
     fun write(
         request: WriteFile,
         payload: ByteArray,
     ): HelperResponse {
-        val target = policy().check(request.path)
-        val root = policy().rootOf(target)
+        val policy = policy()
+        val target = policy.check(request.path)
         val part = File(target.parentFile, target.name + PART_SUFFIX)
-        val problem =
-            when {
-                target.isDirectory -> "${request.path} is a folder"
-                request.offset != 0L && !continues(part, request.offset) -> "A part of ${request.path} is missing"
-                else -> null
-            }
-        if (problem != null) return Failure(request.id, FailureCode.BAD_REQUEST, problem)
-        if (request.offset == 0L) start(target, root, part, payload) else append(part, payload)
-        return when {
-            !request.last -> Ok(request.id)
-            // The path was resolved when the request came in; a folder swapped for a link since is refused.
-            linkBetween(root, part) -> Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} moved")
-            else -> {
-                Files.move(
-                    part.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
-                request.mtimeMs?.let { target.setLastModified(it) }
-                open -= part
+        val root = policy.rootOf(target)
+        return files.inFolderOf(root, target, makeFolder.takeIf { request.offset == 0L }) { dir, name ->
+            refusal(request, dir, name, part) ?: run {
+                if (request.offset == 0L) open[part] = root
+                put(request, payload, dir, name)
+                if (request.last) open -= part
                 Ok(request.id)
             }
         }
     }
 
     fun remove(request: RemoveFile): HelperResponse {
-        val file = policy().check(request.path)
-        return when {
-            !file.exists() -> Failure(request.id, FailureCode.NOT_FOUND, "${request.path} doesn't exist")
-            file.isDirectory -> Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is a folder")
-            else -> Ok(request.id).also { Files.delete(file.toPath()) }
-        }
+        val policy = policy()
+        val file = policy.check(request.path)
+        val missing = Failure(request.id, FailureCode.NOT_FOUND, "${request.path} doesn't exist")
+        return ifThere {
+            files.inFolderOf(policy.rootOf(file), file) { dir, name ->
+                val path = files.pathOf(dir, name).toPath()
+                when {
+                    Files.notExists(path, LinkOption.NOFOLLOW_LINKS) -> missing
+                    Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) ->
+                        Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is a folder")
+                    else -> Ok(request.id).also { Files.delete(path) }
+                }
+            }
+        } ?: missing
     }
 
     /** Removes the parts of writes that never got their last part. */
     fun abandon() {
-        open.forEach { Files.deleteIfExists(it.toPath()) }
+        open.forEach { (part, root) ->
+            try {
+                files.inFolderOf(root, part) { dir, name -> Files.deleteIfExists(files.pathOf(dir, name).toPath()) }
+            } catch (ignored: IOException) {
+                // A part whose folder has gone, or turned into a link, is left where it is.
+            }
+        }
         open.clear()
     }
 
-    /** True when a folder between [root] and [file], or [file] itself, is a link. */
-    internal fun linkBetween(
-        root: File,
-        file: File,
-    ): Boolean =
-        generateSequence(file) { it.parentFile }
-            .takeWhile { it != root && it.path.startsWith(root.path + File.separator) }
-            .any { Files.isSymbolicLink(it.toPath()) && it != file }
+    private fun refusal(
+        request: WriteFile,
+        dir: Int,
+        name: String,
+        part: File,
+    ): Failure? {
+        val problem =
+            when {
+                files.pathOf(dir, name).isDirectory -> "${request.path} is a folder"
+                request.offset != 0L && !continues(files.pathOf(dir, name + PART_SUFFIX), part, request.offset) ->
+                    "A part of ${request.path} is missing"
+                else -> null
+            }
+        return problem?.let { Failure(request.id, FailureCode.BAD_REQUEST, it) }
+    }
+
+    /** Writes [payload] to the part of [name] in [dir], and on the last part puts the part in [name]'s place. */
+    private fun put(
+        request: WriteFile,
+        payload: ByteArray,
+        dir: Int,
+        name: String,
+    ) {
+        val target = files.pathOf(dir, name)
+        val part = files.pathOf(dir, name + PART_SUFFIX)
+        if (request.offset == 0L) start(dir, target, part, payload) else append(part, payload)
+        if (request.last) {
+            Files.move(
+                part.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+            request.mtimeMs?.let { target.setLastModified(it) }
+        }
+    }
 
     private fun start(
+        dir: Int,
         target: File,
-        root: File,
         part: File,
         payload: ByteArray,
     ) {
-        makeFolders(target.parentFile, root)
         // Deleting first removes a link left at the part's name; CREATE_NEW never follows one.
         Files.deleteIfExists(part.toPath())
         Files.newOutputStream(part.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
             it.write(payload)
         }
-        open += part
-        if (target.exists()) ownership.likeFile(target, part) else ownership.likeFolder(target.parentFile, part)
+        if (target.exists()) files.likeFile(target, part) else files.likeFolder(files.pathOf(dir, "."), part)
     }
 
     private fun append(
@@ -102,25 +134,15 @@ internal class HelperFileWriter(
         }
     }
 
+    /** Whether [opened], the part in its opened folder, is [part] as far as the last request left it. */
     private fun continues(
+        opened: File,
         part: File,
         offset: Long,
     ): Boolean =
         part in open &&
-            !Files.isSymbolicLink(part.toPath()) &&
-            Files.size(part.toPath()) == offset
-
-    /** Makes the folders [dir] needs below the allowed folder [root], each owned like the folder it is made in. */
-    private fun makeFolders(
-        dir: File,
-        root: File,
-    ) {
-        if (dir.isDirectory) return
-        if (dir == root) throw IOException("${root.path} doesn't exist")
-        makeFolders(dir.parentFile, root)
-        Files.createDirectory(dir.toPath())
-        ownership.likeFolder(dir.parentFile, dir)
-    }
+            !Files.isSymbolicLink(opened.toPath()) &&
+            Files.size(opened.toPath()) == offset
 
     companion object {
         /** Added to a file's name while its parts are written. */

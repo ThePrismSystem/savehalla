@@ -215,7 +215,7 @@ class HelperServer(
                     watch(watched)
                 },
                 onStop = {},
-                ownership = OsFileOwnership(),
+                files = OsHelperFiles(),
                 emulators = emulators,
             )
 

@@ -14,6 +14,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   SaveHalla think a running emulator had closed.
 - The root helper serves only the emulators SaveHalla has a definition for. Before, a package name
   such as `..` sent to it could open folders far outside the emulators', such as `/data/system`.
+- The root helper reads and writes through folders it has opened, so an emulator that swaps one of
+  its folders for a link mid-request can't make it write or read somewhere else. A pipe left in
+  a save folder no longer stalls a sync.
 
 ### Fixed
 

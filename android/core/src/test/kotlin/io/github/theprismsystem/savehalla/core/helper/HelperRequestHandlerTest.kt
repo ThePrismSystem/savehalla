@@ -2,7 +2,10 @@ package io.github.theprismsystem.savehalla.core.helper
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +42,7 @@ class HelperRequestHandlerTest {
                 stopped = true
                 order += "stop"
             },
-            ownership = ownership,
+            files = ownership,
             emulators =
                 object : EmulatorControl {
                     override fun knows(pkg: String) =
@@ -74,7 +77,9 @@ class HelperRequestHandlerTest {
                 },
         )
 
-    private class RecordingOwnership : FileOwnership {
+    private class RecordingOwnership :
+        HelperFiles,
+        PinnedFolders by PathFolders() {
         val calls = mutableListOf<String>()
 
         override fun likeFile(
@@ -242,7 +247,7 @@ class HelperRequestHandlerTest {
                 onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
                 onWatch = {},
                 onStop = {},
-                ownership = ownership,
+                files = ownership,
                 emulators = NoControl,
             )
         assertEquals(
@@ -426,13 +431,95 @@ class HelperRequestHandlerTest {
         assertEquals("0123456789", File(files, "digits.txt").readText())
     }
 
+    private val allowed =
+        PathPolicy(setOf("org.pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path)
+
+    private fun handlerWith(
+        policy: () -> PathPolicy,
+        files: HelperFiles = ownership,
+    ) = HelperRequestHandler(
+        policy = policy,
+        onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
+        onWatch = {},
+        onStop = {},
+        files = files,
+        emulators = NoControl,
+    )
+
+    /** Moves [folder] aside and puts a link to [to] at its name, as an emulator racing the helper could. */
+    private fun swapForLink(
+        folder: File,
+        to: File,
+    ) {
+        Files.move(folder.toPath(), File(folder.parentFile, folder.name + ".moved").toPath())
+        Files.createSymbolicLink(folder.toPath(), to.toPath())
+    }
+
     @Test
-    fun linkedFolderOnTheWayIsRefused() {
-        val writer = HelperFileWriter({ PathPolicy(setOf("org.pkg"), emptyList(), root.path) }, ownership)
-        val linked = File(files, "linked").toPath()
-        Files.createSymbolicLink(linked, File(files, "a").toPath())
-        assertTrue(writer.linkBetween(files, File(files, "linked/b/deep.txt")))
-        assertFalse(writer.linkBetween(files, File(files, "a/b/deep.txt")))
+    fun folderSwappedForALinkAfterTheCheckIsRefused() {
+        val outside = File(root, "outside").apply { mkdirs() }
+        File(files, "GC").mkdirs()
+        var swapped = false
+        // Right after the check: at the helper's next look at the policy, or as it opens the allowed folder.
+        val swap = {
+            if (!swapped) swapForLink(File(files, "GC"), outside)
+            swapped = true
+        }
+        var looks = 0
+        val racing =
+            handlerWith(
+                {
+                    if (++looks == 2) swap()
+                    allowed
+                },
+                object : HelperFiles by ownership {
+                    override fun open(root: File): Int {
+                        swap()
+                        return ownership.open(root)
+                    }
+                },
+            )
+        val write = WriteFile(1, "/data/data/org.pkg/files/GC/save.gci", 0, true)
+        assertIs<Failure>(racing.handle(write, "gci".encodeToByteArray()).first)
+        assertEquals(emptyList(), outside.list().orEmpty().toList())
+    }
+
+    @Test
+    fun readThroughAFolderSwappedForALinkIsRefused() {
+        val outside = File(root, "outside").apply { mkdirs() }
+        File(outside, "save.gci").writeText("secret")
+        File(files, "GC").mkdirs()
+        File(files, "GC/save.gci").writeText("mine")
+        val racing =
+            handlerWith(
+                { allowed },
+                object : HelperFiles by ownership {
+                    override fun open(root: File): Int {
+                        swapForLink(File(files, "GC"), outside)
+                        return ownership.open(root)
+                    }
+                },
+            )
+        val (response, bytes) = racing.handle(Read(1, "/data/data/org.pkg/files/GC/save.gci", 0, 100))
+        assertIs<Failure>(response)
+        assertFalse("secret" in bytes.decodeToString())
+    }
+
+    @Test
+    fun fifoIsRefused() {
+        val fifo = File(files, "pipe.gci")
+        check(ProcessBuilder("mkfifo", fifo.path).start().waitFor() == 0) { "mkfifo failed" }
+        val answer = AtomicReference<HelperResponse>()
+        val reader = thread { answer.set(handler.handle(Read(1, "/data/data/org.pkg/files/pipe.gci", 0, 10)).first) }
+        reader.join(FIFO_WAIT_MS)
+        val stuck = reader.isAlive
+        if (stuck) {
+            // Lets the stuck open through, so the thread ends.
+            FileOutputStream(fifo).close()
+            reader.join()
+        }
+        assertFalse(stuck, "the read waited on the pipe")
+        assertIs<Failure>(answer.get())
     }
 
     @Test
@@ -577,3 +664,6 @@ class HelperRequestHandlerTest {
         assertEquals(FailureCode.NOT_FOUND, (answer as Failure).code)
     }
 }
+
+/** How long a read may take before the test counts it as stuck on the pipe. */
+private const val FIFO_WAIT_MS = 2_000L

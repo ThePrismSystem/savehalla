@@ -3,17 +3,19 @@ package io.github.theprismsystem.savehalla.files
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
-import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
+import io.github.theprismsystem.savehalla.core.helper.HelperFiles
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.PathFolders
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
+import io.github.theprismsystem.savehalla.core.helper.PinnedFolders
 import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.Volume
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +46,7 @@ class FakeHelper(
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, version, "external", 0) },
             onWatch = {},
             onStop = onStop,
-            ownership = KeepOwnership,
+            files = KeepOwnership,
             emulators = NoEmulators,
         )
     val session = HelperSession(appIn, toHelper, scope)
@@ -86,7 +88,9 @@ class FakeHelper(
     }
 
     /** Files the test writes are the test's own already. */
-    private object KeepOwnership : FileOwnership {
+    private object KeepOwnership :
+        HelperFiles,
+        PinnedFolders by PathFolders() {
         override fun likeFile(
             model: File,
             target: File,
