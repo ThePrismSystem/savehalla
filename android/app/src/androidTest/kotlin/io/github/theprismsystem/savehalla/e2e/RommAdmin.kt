@@ -6,9 +6,9 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.util.Base64
 
-/** The test RomM's API as its admin: approving a device code and reading what was uploaded. */
+/** The test RomM's API as its admin: answering a device code, and reading and writing saves and games. */
 class RommAdmin(
-    private val server: String,
+    val server: String,
     user: String,
     password: String,
 ) {
@@ -22,14 +22,24 @@ class RommAdmin(
         call("api/auth/device/approve", body.toString())
     }
 
-    /** The ID of the game whose file is [fileName]. */
-    fun romId(fileName: String): Int {
-        val items = JSONObject(call("api/roms?limit=50")).getJSONArray("items")
-        return (0 until items.length())
-            .map {
-                items.getJSONObject(it)
-            }.single { it.getString("fs_name") == fileName }
-            .getInt("id")
+    fun deny(userCode: String) {
+        call("api/auth/device/deny", JSONObject().put("user_code", userCode).toString())
+    }
+
+    /** The game whose file is [fileName], or null when RomM has none. */
+    fun rom(fileName: String): JSONObject? {
+        val items = JSONObject(call("api/roms?limit=$ROMS_LISTED")).getJSONArray("items")
+        return (0 until items.length()).map { items.getJSONObject(it) }.singleOrNull {
+            it.getString("fs_name") == fileName
+        }
+    }
+
+    fun romId(fileName: String): Int = checkNotNull(rom(fileName)) { "RomM has no $fileName" }.getInt("id")
+
+    /** Takes game [romId] out of RomM and its library folder. */
+    fun deleteRom(romId: Int) {
+        val ids = JSONArray(listOf(romId))
+        call("api/roms/delete", JSONObject().put("roms", ids).put("delete_from_fs", ids).toString())
     }
 
     fun saves(romId: Int): List<JSONObject> = list("api/saves?rom_id=$romId")
@@ -56,27 +66,44 @@ class RommAdmin(
         contentHash: String,
     ): Int {
         val query =
-            "rom_id=$romId&emulator=dolphin_standalone&slot=$slot&device_id=$deviceId" +
+            "rom_id=$romId&emulator=$EMULATOR&slot=$slot&device_id=$deviceId" +
                 "&content_hash=$contentHash&overwrite=true"
-        val boundary = "savehalla-${System.nanoTime()}"
-        val body =
-            "--$boundary\r\nContent-Disposition: form-data; name=\"saveFile\"; filename=\"${file.first}\"\r\n" +
-                "Content-Type: application/octet-stream\r\n\r\n"
-        val bytes = body.toByteArray() + file.second + "\r\n--$boundary--\r\n".toByteArray()
-        return JSONObject(call("api/saves?$query", bytes, "multipart/form-data; boundary=$boundary")).getInt("id")
+        return upload("api/saves?$query", "saveFile", file)
     }
 
     fun states(romId: Int): List<JSONObject> = list("api/states?rom_id=$romId")
 
+    /** Uploads [file] as [deviceId]'s save state of [romId]; returns the state's ID. */
+    fun uploadState(
+        romId: Int,
+        deviceId: String,
+        file: Pair<String, ByteArray>,
+    ): Int = upload("api/states?rom_id=$romId&emulator=$EMULATOR&device_id=$deviceId", "stateFile", file)
+
     /** The stored file of save [saveId]. */
-    fun content(saveId: Int): ByteArray {
-        val connection =
-            URI(
-                server.trimEnd('/') + "/api/saves/$saveId/content",
-            ).toURL().openConnection() as HttpURLConnection
+    fun content(saveId: Int): ByteArray = download("api/saves/$saveId/content")
+
+    /** The stored file of save state [stateId]. */
+    fun stateContent(stateId: Int): ByteArray = download("api/states/$stateId/content")
+
+    private fun upload(
+        path: String,
+        field: String,
+        file: Pair<String, ByteArray>,
+    ): Int {
+        val boundary = "savehalla-${System.nanoTime()}"
+        val head =
+            "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"${file.first}\"\r\n" +
+                "Content-Type: application/octet-stream\r\n\r\n"
+        val bytes = head.toByteArray() + file.second + "\r\n--$boundary--\r\n".toByteArray()
+        return JSONObject(call(path, bytes, "multipart/form-data; boundary=$boundary")).getInt("id")
+    }
+
+    private fun download(path: String): ByteArray {
+        val connection = URI(server.trimEnd('/') + "/" + path).toURL().openConnection() as HttpURLConnection
         try {
             connection.setRequestProperty("Authorization", auth)
-            check(connection.responseCode in OK_CODES) { "save $saveId answered ${connection.responseCode}" }
+            check(connection.responseCode in OK_CODES) { "$path answered ${connection.responseCode}" }
             return connection.inputStream.use { it.readBytes() }
         } finally {
             connection.disconnect()
@@ -117,5 +144,7 @@ class RommAdmin(
 
     private companion object {
         val OK_CODES = 200..299
+        const val ROMS_LISTED = 100
+        const val EMULATOR = "dolphin_standalone"
     }
 }
