@@ -87,22 +87,6 @@ class ConflictScreenDeviceTest {
     }
 
     @Test
-    fun answerThatDidntGoThroughSaysWhy() {
-        show(
-            ConflictUiState(
-                "/g/kirby.iso",
-                "Kirby Air Ride",
-                null,
-                now - 60_000,
-                now - 120_000,
-                null,
-                "RomM answered 404",
-            ),
-        )
-        rule.onNodeWithText(context.getString(R.string.conflict_last_try, "RomM answered 404")).assertIsDisplayed()
-    }
-
-    @Test
     fun stateConflictNamesItsSlot() {
         show(ConflictUiState("/g/kirby.iso#2", "Kirby Air Ride", 2, now - 60_000, now - 120_000, null))
         rule.onNodeWithText(context.getString(R.string.conflict_state_body, "Kirby Air Ride", 2)).assertIsDisplayed()

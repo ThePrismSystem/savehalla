@@ -93,7 +93,6 @@
     <string name="conflict_body">%1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
     <string name="conflict_state_body">Save state %2$d of %1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
     <string name="conflict_from">Saved on %s</string>
-    <string name="conflict_last_try">Your last choice didn\'t go through: %s</string>
     <string name="conflict_keep_romm">Keep RomM\'s</string>
     <string name="conflict_keep_device">Keep this device\'s</string>
     <string name="conflict_later">Decide later</string>

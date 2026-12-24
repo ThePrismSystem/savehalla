@@ -140,12 +140,4 @@ private fun Question(state: ConflictUiState) {
         style = MaterialTheme.typography.bodyMedium,
         color = Tokens.TextSecondary,
     )
-    state.lastError?.let { error ->
-        Text(
-            stringResource(R.string.conflict_last_try, error),
-            Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Tokens.Error,
-        )
-    }
 }

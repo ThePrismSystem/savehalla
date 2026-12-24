@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.ui.conflict
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -24,8 +23,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A save, or the state in [slot], that changed on both sides. [hereMs] is when it changed on this
- * device; [rommMs] and [rommDevice], when and where RomM's copy was saved, where known. [lastError]
- * is why the game's last sync failed, such as a choice that couldn't be carried out.
+ * device; [rommMs] and [rommDevice], when and where RomM's copy was saved, where known.
  */
 data class ConflictUiState(
     val key: String,
@@ -34,7 +32,6 @@ data class ConflictUiState(
     val hereMs: Long?,
     val rommMs: Long?,
     val rommDevice: String?,
-    val lastError: String? = null,
 )
 
 /** The open "Both saves changed" choice, if any, and the answer to it. */
@@ -81,7 +78,6 @@ class ConflictViewModel(
     }
 
     private fun build(conflict: Conflict): ConflictUiState {
-        val records = graph.records.read()
         val rom =
             graph.catalog
                 .read()
@@ -94,7 +90,6 @@ class ConflictViewModel(
             conflict.localChangedAtMs,
             conflict.remoteUpdatedAt?.let(RommTime::epochMs),
             null,
-            records.game(conflict.pkg, conflict.path)?.lastError,
         )
     }
 
