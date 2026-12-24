@@ -120,19 +120,25 @@ data class SaveRootSource(
             ?.removeSurrounding("'")
             ?.trimEnd('/')
     }
-
-    private fun Document.preference(name: String): Element? {
-        val nodes = documentElement.childNodes
-        return (0 until nodes.length)
-            .map(nodes::item)
-            .filterIsInstance<Element>()
-            .firstOrNull { it.getAttribute("name") == name }
-    }
-
-    /** A preference of any type: a string's text, or the `value` of a number or boolean. */
-    private fun Document.value(name: String): String? =
-        preference(name)?.let { if (it.tagName == "string") it.textContent else it.getAttribute("value") }
 }
+
+/** The preference [name] in a shared preferences file's [text], of any type, as [value] reads it. */
+internal fun preferenceValue(
+    text: String,
+    name: String,
+): String? = XmlText.parse(text)?.value(name)
+
+private fun Document.preference(name: String): Element? {
+    val nodes = documentElement.childNodes
+    return (0 until nodes.length)
+        .map(nodes::item)
+        .filterIsInstance<Element>()
+        .firstOrNull { it.getAttribute("name") == name }
+}
+
+/** A preference of any type: a string's text, or the `value` of a number or boolean. */
+private fun Document.value(name: String): String? =
+    preference(name)?.let { if (it.tagName == "string") it.textContent else it.getAttribute("value") }
 
 /** The preference [key] must hold [value]. */
 @Serializable

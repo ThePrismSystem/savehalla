@@ -138,6 +138,7 @@ abstract class EmulatorSyncFixture {
                     RommPlatform(2, "psx", "PlayStation"),
                     RommPlatform(3, "gba", "Game Boy Advance"),
                     RommPlatform(4, "nds", "Nintendo DS"),
+                    RommPlatform(5, "ps2", "PlayStation 2"),
                 )
             }
 
@@ -146,7 +147,7 @@ abstract class EmulatorSyncFixture {
                 offset: Int,
                 limit: Int,
             ): RomPage {
-                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba", 4 to "nds").getValue(platformId)
+                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba", 4 to "nds", 5 to "ps2").getValue(platformId)
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
         }
@@ -190,7 +191,7 @@ abstract class EmulatorSyncFixture {
 
             override fun subdirs(layout: String) =
                 when (layout) {
-                    "duckstation" -> listOf("memcards")
+                    "duckstation", "pcsx2_standalone" -> listOf("memcards")
                     "peanuts" -> listOf("saves")
                     else -> listOf("GC", "Wii")
                 }

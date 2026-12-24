@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.OptionFormat
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -134,6 +135,47 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
         // The game plays its own card, which isn't there yet: the everyday shared card isn't its own.
         assertFalse("memcards/shared_card_1.mcd" in requests.single().listing)
+    }
+
+    @Test
+    fun armsx2GameOnItsOwnCardUsesIt() {
+        assertEquals("SCUS-97199.ps2", armsx2Slot1(perGame = true))
+    }
+
+    @Test
+    fun armsx2GamesShareTheCardItsSettingsName() {
+        // PCSX2-Android.ini names the card of the game ARMSX2 ran last.
+        assertEquals("mcd001.ps2", armsx2Slot1(perGame = false))
+    }
+
+    /** The card in slot 1 sigil gets for an ARMSX2 game, with per-game cards on if [perGame]. */
+    private fun armsx2Slot1(perGame: Boolean): String? {
+        val data = File(dir, "armsx2").apply { mkdirs() }
+        val pcsx2 = DefinitionLoader.loadAll().single { it.id == "pcsx2" }
+        // The preferences are in ARMSX2's private folder; here they are beside its data.
+        val prefs = "{root}/ARMSX2.xml"
+        val armsx2 =
+            pcsx2.copy(
+                saveRoot = listOf(data.path),
+                options = pcsx2.options.map { if (it.format == OptionFormat.PREFS_JSON) it.copy(file = prefs) else it },
+                ownCards = pcsx2.ownCards?.copy(file = prefs),
+            )
+        val global = "{&quot;memoryCardSlot1Filename&quot;:&quot;mcd001.ps2&quot;}"
+        write(
+            "ARMSX2.xml",
+            "<map><string name=\"config.global\">$global</string>" +
+                "<boolean name=\"memcard.perGame\" value=\"$perGame\" /></map>",
+            data,
+        )
+        write("PCSX2-Android.ini", "[MemoryCards]\nSlot1_Filename = SLES-50001.ps2\n", data)
+        val iso = File(games, "Ratchet & Clank.iso").apply { writeText("rc") }
+        identities[iso.name] = GameIdentity("ps2", "SCUS-97199", "SCUS-97199", "SCUS-97199", 0)
+        roms = mutableListOf(rom(12, "SCUS-97199", platform = "ps2"))
+        write("memcards/SCUS-97199.ps2", under = data)
+        cards["memcards/SCUS-97199.ps2"] = listOf("SCUS-97199")
+        settings.update { it.copy(watched = setOf("com.armsx2")) }
+        sync(listOf(armsx2), forPackage = "com.armsx2")
+        return requests.single().options["Slot1_Filename"]
     }
 
     @Test

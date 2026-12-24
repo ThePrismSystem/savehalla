@@ -5,6 +5,11 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * What SaveHalla knows about one emulator: its packages, its sigil layout (also its emulator tag in
@@ -45,13 +50,18 @@ data class EmulatorDefinition(
     val dolphinCards: String? = null,
     /** Per-game INI files below the save root whose settings override [options]. */
     val gameSettings: GameSettingsFiles? = null,
+    /** Memory cards of each game's own that a preference turns on, as ARMSX2 has. */
+    val ownCards: OwnCards? = null,
     /** A candidate save root with nothing in it is passed over, as the emulator itself does. */
     val skipEmptyRoots: Boolean = false,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )
 
-/** One of the emulator's INI settings that sigil takes as an option. [file] is relative to the save root. */
+/**
+ * One of the emulator's settings that sigil takes as an option. [file] is relative to the save root, or a
+ * [PathTemplate].
+ */
 @Serializable
 data class OptionSource(
     val file: String,
@@ -59,6 +69,51 @@ data class OptionSource(
     val key: String,
     val option: String,
     val default: String? = null,
+    val format: OptionFormat = OptionFormat.INI,
+) {
+    /** The setting in the file's [text], or null. */
+    fun valueIn(text: String): String? =
+        when (format) {
+            OptionFormat.INI -> IniFile.parse(text)[section]?.get(key)
+            OptionFormat.PREFS_JSON -> preferenceValue(text, section)?.let { jsonField(it, key) }
+        }
+}
+
+@Serializable
+enum class OptionFormat {
+    /** [OptionSource.key] in the [OptionSource.section] of an INI file. */
+    @SerialName("ini")
+    INI,
+
+    /**
+     * A shared preferences file whose string [OptionSource.section] is a JSON object, the setting being its
+     * field [OptionSource.key]: ARMSX2 keeps its settings so.
+     */
+    @SerialName("prefs-json")
+    PREFS_JSON,
+}
+
+private fun jsonField(
+    json: String,
+    name: String,
+): String? =
+    try {
+        ((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
+    } catch (_: SerializationException) {
+        null
+    }
+
+/**
+ * Per-game memory cards that the boolean preference [key] in [file] (a [PathTemplate]) turns on: a game whose
+ * [option] is still [defaultCard] then plays [card], `{serial}` standing for its serial. ARMSX2's are so.
+ */
+@Serializable
+data class OwnCards(
+    val file: String,
+    val key: String,
+    val option: String,
+    val defaultCard: String,
+    val card: String,
 )
 
 /**
@@ -66,10 +121,10 @@ data class OptionSource(
  * An option whose setting is missing takes its default, or is left out when it has none.
  */
 fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, String> {
-    val files = options.map { it.file }.distinct().associateWith { file -> read(file)?.let(IniFile::parse) }
+    val texts = options.map { it.file }.distinct().associateWith(read)
     return options
         .mapNotNull { source ->
-            val value = files[source.file]?.get(source.section)?.get(source.key) ?: source.default
+            val value = texts[source.file]?.let(source::valueIn) ?: source.default
             value?.let { source.option to it }
         }.toMap()
 }
@@ -105,6 +160,7 @@ fun EmulatorDefinition.gameOptions(
 ): Map<String, String> {
     val parsed = ownSettings(files, game)
     return options
+        .filter { it.format == OptionFormat.INI }
         .mapNotNull { source ->
             parsed.mapNotNull { it[source.section]?.get(source.key) }.lastOrNull()?.let { source.option to it }
         }.toMap()

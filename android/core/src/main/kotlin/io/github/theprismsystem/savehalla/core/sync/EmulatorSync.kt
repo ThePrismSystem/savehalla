@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
+import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -222,7 +223,11 @@ class EmulatorSync(
             definition.options
                 .map { it.file }
                 .distinct()
-                .associateWith { access.readText("$root/$it") }
+                .associateWith {
+                    access.readText(
+                        EmulatorFolders.file(if (it.startsWith("{")) it else "{root}/$it", pkg, root),
+                    )
+                }
         val profile =
             definition.profileFrom?.let { source ->
                 access.readText(EmulatorFolders.file(source.file, pkg, root))?.let(source::read)
@@ -250,6 +255,10 @@ class EmulatorSync(
                 }.distinct()
                 .filter { access.exists(it) }
                 .toSet()
+        val ownCards =
+            definition.ownCards?.let { own ->
+                access.readText(EmulatorFolders.file(own.file, pkg, root))?.let { preferenceValue(it, own.key) }
+            } == "true"
         return EmulatorRun(
             pkg,
             definition,
@@ -259,6 +268,7 @@ class EmulatorSync(
             profile,
             gameSettings = gameSettings,
             gameFiles = gameFiles,
+            ownCards = ownCards,
         )
     }
 

@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -230,8 +231,42 @@ class DefinitionFixturesTest {
 
     @Test
     fun armsx2ReadsItsCardNamesFromItsOwnSettingsFile() {
-        // ARMSX2 keeps PCSX2's settings in PCSX2-Android.ini; an old inis/PCSX2.ini beside it is stale.
-        assertEquals("Armsx2.ps2", definition("pcsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
+        // Without its preferences, ARMSX2's PCSX2-Android.ini beats an old inis/PCSX2.ini beside it.
+        assertEquals("SLES-50001.ps2", definition("pcsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
+    }
+
+    @Test
+    fun armsx2ReadsItsCardNamesFromItsPreferences() {
+        // ARMSX2 writes the running game's settings into PCSX2-Android.ini: its preferences hold everyone's.
+        val read = { path: String ->
+            File(fixture("armsx2"), path.removePrefix("{app_data}/")).takeIf { it.isFile }?.readText()
+        }
+        val options = definition("pcsx2").readOptions(read)
+        assertEquals("Armsx2.ps2", options["Slot1_Filename"])
+        assertEquals("Mcd002.ps2", options["Slot2_Filename"])
+    }
+
+    @Test
+    fun armsx2PerGameCardsReplaceOnlyTheDefaultCard() {
+        val pcsx2 = definition("pcsx2")
+        val game = GameIdentity("ps2", "SCUS-97199", "SCUS-97199", "SCUS-97199", 0)
+        val slot = { own: Boolean, card: String?, id: GameIdentity ->
+            val options = listOfNotNull(card?.let { "Slot1_Filename" to it }).toMap()
+            EmulatorRun(
+                "com.armsx2",
+                pcsx2,
+                "/r",
+                emptyList(),
+                options,
+                ownCards = own,
+            ).optionsFor(id)["Slot1_Filename"]
+        }
+        assertEquals("SCUS-97199.ps2", slot(true, "Mcd001.ps2", game))
+        assertEquals("SCUS-97199.ps2", slot(true, null, game))
+        // A card picked for every game, or one game, stays, as ARMSX2's withOwnCard keeps it.
+        assertEquals("Mine.ps2", slot(true, "Mine.ps2", game))
+        assertEquals("mcd001.ps2", slot(false, "mcd001.ps2", game))
+        assertEquals("mcd001.ps2", slot(true, "mcd001.ps2", game.copy(titleId = "")))
     }
 
     @Test

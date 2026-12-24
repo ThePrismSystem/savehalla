@@ -91,6 +91,13 @@
     "folder": "gamesettings",
     "naming": "serial-crc"
   },
+  "ownCards": {
+    "file": "{app_data}/shared_prefs/ARMSX2.xml",
+    "key": "memcard.perGame",
+    "option": "Slot1_Filename",
+    "defaultCard": "mcd001.ps2",
+    "card": "{serial}.ps2"
+  },
   "options": [
     {
       "file": "inis/PCSX2.ini",
@@ -114,6 +121,20 @@
       "file": "PCSX2-Android.ini",
       "section": "MemoryCards",
       "key": "Slot2_Filename",
+      "option": "Slot2_Filename"
+    },
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-json",
+      "section": "config.global",
+      "key": "memoryCardSlot1Filename",
+      "option": "Slot1_Filename"
+    },
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-json",
+      "section": "config.global",
+      "key": "memoryCardSlot2Filename",
       "option": "Slot2_Filename"
     }
   ],
@@ -150,6 +171,9 @@
     "ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)",
     "ARMSX2 platforms/android/app/src/main/cpp/native-lib.cpp: PCSX2's settings are <data folder>/PCSX2-Android.ini, the base settings layer, and a game's own are gamesettings/<serial>_<CRC>.ini, read as the game layer",
     "ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards, Savestates and GameSettings (defaults memcards, sstates and gamesettings), a relative path being below the data folder",
-    "ARMSX2 platforms/android MainActivityRuntime.kt: game folders are the romsDirs preference in shared_prefs/ARMSX2.xml, a JSON list; older versions kept one folder under roms"
+    "ARMSX2 platforms/android MainActivityRuntime.kt: game folders are the romsDirs preference in shared_prefs/ARMSX2.xml, a JSON list; older versions kept one folder under roms",
+    "ARMSX2 platforms/android ConfigStore.kt and Settings.kt toJson: the settings are a JSON object in the config.global preference of shared_prefs/ARMSX2.xml, with memoryCardSlot1Filename and memoryCardSlot2Filename",
+    "ARMSX2 platforms/android Settings.kt applyTo and native-lib.cpp setSetting and commitSettings: each game's resolved settings go into the base layer, which is saved, so PCSX2-Android.ini names the card of the game run last",
+    "ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays <serial>.ps2"
   ]
 }

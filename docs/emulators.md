@@ -132,10 +132,11 @@ Sources:
 - Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
 - Systems: PlayStation 2
 - Save folder: the `systemDir` folder in ARMSX2's settings (`shared_prefs/ARMSX2.xml`), else `{android_data}/files`
-- Settings: ARMSX2's are `PCSX2-Android.ini` in the save folder, NetherSX2's `inis/PCSX2.ini`
+- Settings: ARMSX2's memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`, and its folders in `PCSX2-Android.ini` in the save folder; NetherSX2's are `inis/PCSX2.ini`
 - Game folders: NetherSX2's `[GameList] RecursivePaths` and `Paths`; ARMSX2's `romsDirs` list in `shared_prefs/ARMSX2.xml`
 - Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings, a relative path being below the save folder
 - Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move
+- Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
 
@@ -148,6 +149,9 @@ Sources:
 - ARMSX2 platforms/android/app/src/main/cpp/native-lib.cpp: PCSX2's settings are \<data folder>/PCSX2-Android.ini, the base settings layer, and a game's own are gamesettings/\<serial>_\<CRC>.ini, read as the game layer
 - ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards, Savestates and GameSettings (defaults memcards, sstates and gamesettings), a relative path being below the data folder
 - ARMSX2 platforms/android MainActivityRuntime.kt: game folders are the romsDirs preference in shared_prefs/ARMSX2.xml, a JSON list; older versions kept one folder under roms
+- ARMSX2 platforms/android ConfigStore.kt and Settings.kt toJson: the settings are a JSON object in the config.global preference of shared_prefs/ARMSX2.xml, with memoryCardSlot1Filename and memoryCardSlot2Filename
+- ARMSX2 platforms/android Settings.kt applyTo and native-lib.cpp setSetting and commitSettings: each game's resolved settings go into the base layer, which is saved, so PCSX2-Android.ini names the card of the game run last
+- ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays \<serial>.ps2
 
 ## PPSSPP
 

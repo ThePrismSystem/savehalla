@@ -59,9 +59,20 @@ data class EmulatorRun(
     val gameSettings: Map<String, String> = emptyMap(),
     /** The files games' own settings point to that are there, each as [GameMove.below] names it. */
     val gameFiles: Set<String> = emptySet(),
+    /** Whether the preference that turns on the definition's [EmulatorDefinition.ownCards] is on. */
+    val ownCards: Boolean = false,
 ) {
-    /** [options], changed by [game]'s own settings. */
-    fun optionsFor(game: GameIdentity): Map<String, String> = options + definition.gameOptions(gameSettings, game)
+    /** [options], changed by [game]'s own settings, and its own card when it plays one. */
+    fun optionsFor(game: GameIdentity): Map<String, String> {
+        val options = options + definition.gameOptions(gameSettings, game)
+        val own = definition.ownCards?.takeIf { ownCards && game.titleId.isNotBlank() } ?: return options
+        val slot = options[own.option]
+        return if (slot == null || slot.equals(own.defaultCard, ignoreCase = true)) {
+            options + (own.option to own.card.replace("{serial}", game.titleId))
+        } else {
+            options
+        }
+    }
 
     /** [redirects], with the files [game]'s own settings point elsewhere. */
     fun redirectsFor(game: GameIdentity): Map<String, String> =
