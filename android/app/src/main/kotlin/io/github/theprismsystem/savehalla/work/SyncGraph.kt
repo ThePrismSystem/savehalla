@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.keyedByPackage
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
@@ -60,7 +61,7 @@ class SyncGraph private constructor(
     private val packageName = context.packageName
     private val helperClient = HelperClient(context)
     val settings = store("settings.json", Settings.serializer()) { Settings() }
-    val records = store("records.json", SyncRecords.serializer()) { SyncRecords() }
+    val records = store("records.json", SyncRecords.serializer(), SyncRecords::keyedByPackage) { SyncRecords() }
     val library = store("library.json", LibraryIndex.serializer()) { LibraryIndex(emptyList()) }
     val answers = store("answers.json", MatchAnswers.serializer()) { MatchAnswers() }
     val times = store("refresh-times.json", RefreshTimes.serializer()) { RefreshTimes() }
@@ -179,8 +180,9 @@ class SyncGraph private constructor(
     private fun <T> store(
         name: String,
         serializer: KSerializer<T>,
+        upgrade: (T) -> T = { it },
         default: () -> T,
-    ) = JsonFileStore(File(filesDir, name), serializer, default)
+    ) = JsonFileStore(File(filesDir, name), serializer, upgrade, default)
 
     companion object {
         private const val EXTRA_DEFINITIONS = "emulators"

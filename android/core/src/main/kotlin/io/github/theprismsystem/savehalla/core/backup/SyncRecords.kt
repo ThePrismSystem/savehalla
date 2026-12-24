@@ -5,7 +5,10 @@ import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.Serializable
 
-/** What was last backed up, per local game path, and sigil's state per `<platform>/<layout>` in base64. */
+/**
+ * What was last backed up, per emulator package and local game path ([recordKey]), and sigil's state
+ * per `<platform>/<layout>` in base64.
+ */
 @Serializable
 data class SyncRecords(
     val games: Map<String, GameRecord> = emptyMap(),
@@ -45,13 +48,62 @@ data class GameRecord(
     val pulledAtMs: Long? = null,
 )
 
-/** Changes the game's record as [pkg] backs it up; a game now matched to another ROM starts a fresh one. */
+/** The key of [pkg]'s record of the game at [path]. A package name has no colon, so the first one ends it. */
+fun recordKey(
+    pkg: String,
+    path: String,
+): String = "$pkg:$path"
+
+/** The game path in a record key. */
+fun pathOfKey(key: String): String = key.substringAfter(':')
+
+/** The package in a record key. */
+fun packageOfKey(key: String): String = key.substringBefore(':')
+
+/** [pkg]'s record of the game at [path]. */
+fun SyncRecords.game(
+    pkg: String,
+    path: String,
+): GameRecord? = games[recordKey(pkg, path)]
+
+/** [pkg]'s records keyed by game path, as the planners read them. Only for reading: never write it back. */
+fun SyncRecords.forPackage(pkg: String): SyncRecords =
+    copy(games = games.filterKeys { packageOfKey(it) == pkg }.mapKeys { pathOfKey(it.key) })
+
+/**
+ * Moves records kept by game path, as alpha.1 kept them, to their package's key. A record or answer
+ * whose package can't be told is dropped, so that game is synced or asked about once more.
+ */
+fun SyncRecords.keyedByPackage(): SyncRecords {
+    if ((games.keys + conflicts.keys + answers.keys).none(::isPathKey)) return this
+
+    fun pkgOf(key: String) = conflicts[key]?.pkg ?: games[key.substringBefore('#')]?.pkg
+    return copy(
+        games =
+            games.entries
+                .mapNotNull { (key, record) ->
+                    if (!isPathKey(key)) key to record else record.pkg?.let { recordKey(it, key) to record }
+                }.toMap(),
+        conflicts = conflicts.mapKeys { (key, conflict) -> if (isPathKey(key)) conflict.key else key },
+        answers =
+            answers.entries
+                .mapNotNull { (key, choice) ->
+                    if (!isPathKey(key)) key to choice else pkgOf(key)?.let { "$it:$key" to choice }
+                }.toMap(),
+    )
+}
+
+/** Game paths are absolute; package-keyed entries start with the package. */
+private fun isPathKey(key: String) = key.startsWith("/")
+
+/** Changes [pkg]'s record of the game; a game now matched to another ROM starts a fresh one. */
 internal fun SyncRecords.withGame(
     path: String,
     romId: Int,
     pkg: String,
     change: (GameRecord) -> GameRecord,
 ): SyncRecords {
-    val current = games[path]?.takeIf { it.romId == romId } ?: GameRecord(romId)
-    return copy(games = games + (path to change(current).copy(pkg = pkg)))
+    val key = recordKey(pkg, path)
+    val current = games[key]?.takeIf { it.romId == romId } ?: GameRecord(romId)
+    return copy(games = games + (key to change(current).copy(pkg = pkg)))
 }

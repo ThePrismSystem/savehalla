@@ -151,12 +151,21 @@ class StatusRowsTest {
             )
         assertEquals(
             listOf(
-                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null),
-                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null, slot = 2),
+                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null, conflictKey = save.key),
+                StatusRow(
+                    "/g/a.iso",
+                    "Game 3",
+                    "Dolphin",
+                    RowKind.CONFLICT,
+                    null,
+                    null,
+                    slot = 2,
+                    conflictKey = state.key,
+                ),
             ),
             needs,
         )
-        assertEquals("/g/a.iso#2", needs[1].key)
+        assertEquals("org.dolphinemu.dolphinemu:/g/a.iso#2", needs[1].key)
         assertEquals(emptyList(), recent)
     }
 

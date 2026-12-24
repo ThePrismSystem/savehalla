@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.packageOfKey
+import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -111,8 +113,9 @@ class VersionsViewModel(
         val pkg =
             graph.records
                 .read()
-                .games[path]
-                ?.pkg
+                .games.keys
+                .firstOrNull { pathOfKey(it) == path }
+                ?.let(::packageOfKey)
                 ?: game.installedBy
                 ?: graph.definitions
                     .filter { definition ->

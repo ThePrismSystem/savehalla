@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -57,11 +58,9 @@ class LaunchCheckTest {
 
     /** GSHE's save as recorded at the last sync with [hash], and GALE without a save on the device. */
     private var records =
-        SyncRecords(
-            mapOf(
-                gshe.game.path to GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe))), "synced", 1, slot = "autosave"),
-            ),
-        )
+        SyncRecords().withGame(gshe.game.path, 1, pkg) {
+            GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe))), "synced", 1, slot = "autosave")
+        }
     private var changed = false
     private val glances = mutableListOf<String>()
 
@@ -89,6 +88,14 @@ class LaunchCheckTest {
     @Test
     fun nothingNewerResumes() =
         runTest {
+            saves = listOf(save(1, "synced"))
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+        }
+
+    @Test
+    fun secondPackageOfTheSameGameResumes() =
+        runTest {
+            records = records.withGame(gshe.game.path, 1, "com.joeyos.dolphinemu") { it.copy(contentHash = "other") }
             saves = listOf(save(1, "synced"))
             assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
         }

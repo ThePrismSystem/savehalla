@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -55,7 +57,9 @@ class PullRunnerTest {
         File(root, STATE).also { it.parentFile.mkdirs() }.writeText("old state")
         records.write(
             SyncRecords(
-                mapOf(gshe.game.path to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG)),
+                mapOf(
+                    recordKey(PKG, gshe.game.path) to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG),
+                ),
                 sigilState = mapOf("gamecube/$LAYOUT" to Base64.getEncoder().encodeToString(byteArrayOf(4))),
             ),
         )
@@ -118,7 +122,7 @@ class PullRunnerTest {
 
     private fun pullState() = runBlocking { runner.pullState(pass, gshe, 1, STATE, remoteState) }
 
-    private fun record() = assertNotNull(records.read().games[gshe.game.path])
+    private fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 
     private fun kept(): List<File> = safetyDir.listFiles().orEmpty().toList()
 

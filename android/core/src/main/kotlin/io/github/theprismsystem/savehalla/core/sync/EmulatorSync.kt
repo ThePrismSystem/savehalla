@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
@@ -174,7 +175,7 @@ class EmulatorSync(
                     }
                 }
             val snapshot = snapshot(root, collector.subdirs(saves.layout), routed)
-            val (targets, _, plan) = scan.plan(snapshot)
+            val (targets, _, plan) = scan.plan(snapshot, pkg)
             val files =
                 snapshot.entries
                     .filterValues { !it.isDirectory }
@@ -313,7 +314,7 @@ class EmulatorSync(
             cards.getOrPut(path) { collector.cardIds(definition.layout, root, "$root/$path") }
         }
         val scan = Scan(definition, root, access, matched, group?.saveFolder, cardIds)
-        val (targets, located, plan) = scan.plan(snapshot)
+        val (targets, located, plan) = scan.plan(snapshot, pkg)
         val files =
             snapshot.entries
                 .filterValues { !it.isDirectory }
@@ -332,7 +333,7 @@ class EmulatorSync(
                 val input =
                     TwoWayInput(PullPass(run, access), targets, located, plan, snapshot) {
                         cards.clear()
-                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh).third }
+                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).third }
                     }
                 TwoWaySync(stores.records, twoWay, clock.now).run(input, runner.backup, deviceId)
             } else {
@@ -400,7 +401,10 @@ class EmulatorSync(
         private val stemFolder: String? = null,
         private val cardIds: (String) -> List<String>,
     ) {
-        suspend fun plan(snapshot: SaveSnapshot): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
+        suspend fun plan(
+            snapshot: SaveSnapshot,
+            pkg: String,
+        ): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
             val files =
                 snapshot.entries
                     .filterValues { !it.isDirectory }
@@ -426,7 +430,7 @@ class EmulatorSync(
             val plan =
                 BackupPlanner {
                     access.sha256("$root/$it")
-                }.plan(definition, targets, located, snapshot, stores.records.read())
+                }.plan(definition, targets, located, snapshot, stores.records.read().forPackage(pkg))
             return Triple(targets, located, plan)
         }
     }

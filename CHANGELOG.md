@@ -10,6 +10,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 - SaveHalla scans every game folder Azahar RF has for games, not only the first one.
   The README now names Azahar RF among the supported emulators.
+- Two emulators that play the same game file, such as Azahar and Azahar RF, each keep their own
+  record of its save. Two-way sync no longer pulls one emulator's save into the other or reports
+  conflicts that aren't there.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

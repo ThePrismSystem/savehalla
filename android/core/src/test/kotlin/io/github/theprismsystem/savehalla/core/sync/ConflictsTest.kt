@@ -11,8 +11,8 @@ class ConflictsTest {
 
     @Test
     fun keyOfAStateNamesItsSlot() {
-        assertEquals("/g/gshe.iso", save.key)
-        assertEquals("/g/gshe.iso#2", state.key)
+        assertEquals("org.dolphinemu.dolphinemu:/g/gshe.iso", save.key)
+        assertEquals("org.dolphinemu.dolphinemu:/g/gshe.iso#2", state.key)
     }
 
     @Test

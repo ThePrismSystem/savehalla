@@ -33,14 +33,16 @@ internal class TwoWayStep(
         fun of(
             decision: GameDecision,
             answers: Map<String, Choice>,
+            pkg: String,
         ): TwoWayStep {
             val path = decision.target.game.path
-            val saveAnswer = answers[Conflicts.key(path, null)]
+            val saveAnswer = answers[Conflicts.key(pkg, path, null)]
             val states =
                 decision.states.map { state ->
-                    state to resolve(state.action, answers[Conflicts.key(path, state.slot)], state.remote != null)
+                    state to resolve(state.action, answers[Conflicts.key(pkg, path, state.slot)], state.remote != null)
                 }
-            val keys = listOf(Conflicts.key(path, null)) + decision.states.map { Conflicts.key(path, it.slot) }
+            val keys =
+                listOf(Conflicts.key(pkg, path, null)) + decision.states.map { Conflicts.key(pkg, path, it.slot) }
             val save = resolve(decision.save, saveAnswer, decision.remoteSave != null)
             return TwoWayStep(decision, save, saveAnswer, states, keys.filter { it in answers })
         }

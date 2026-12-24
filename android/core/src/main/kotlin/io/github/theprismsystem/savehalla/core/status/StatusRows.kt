@@ -2,13 +2,14 @@ package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
 
 /**
  * One game on the status screen. [candidates] is how many RomM games match a WHICH_GAME row; [slot]
@@ -23,9 +24,10 @@ data class StatusRow(
     val retryAtMs: Long?,
     val candidates: Int = 0,
     val slot: Int? = null,
+    val conflictKey: String? = null,
 ) {
-    /** The row's conflict in [SyncRecords.conflicts], for a CONFLICT row. */
-    val key: String get() = Conflicts.key(path, slot)
+    /** The row's conflict in [SyncRecords.conflicts] for a CONFLICT row, otherwise the game's path. */
+    val key: String get() = conflictKey ?: path
 }
 
 enum class RowKind {
@@ -57,7 +59,7 @@ data class SyncActivity(
 object StatusRows {
     const val RECENT = 20
 
-    /** [emulators] gives the emulator name for a game path, where known. */
+    /** [emulators] gives the emulator name for a record key ([recordKey]) or a game path, where known. */
     fun from(
         records: SyncRecords,
         matches: Map<String, MatchResult>,
@@ -88,6 +90,7 @@ object StatusRows {
                     null,
                     null,
                     slot = it.slot,
+                    conflictKey = it.key,
                 )
             }
         val needs =
@@ -97,10 +100,18 @@ object StatusRows {
         val answered = needs.map { it.path }.toSet()
         val known =
             records.games
-                .filterKeys { it !in answered }
-                .map { (path, record) -> recent(path, record, matches[path], activity, emulators[path].orEmpty()) }
+                .filterKeys { pathOfKey(it) !in answered }
+                .map { (key, record) ->
+                    val path = pathOfKey(key)
+                    recent(path, record, matches[path], activity, (emulators[key] ?: emulators[path]).orEmpty())
+                }
         val starting =
-            (activity.uploading - records.games.keys - answered).map { path ->
+            (
+                activity.uploading -
+                    records.games.keys
+                        .map(::pathOfKey)
+                        .toSet() - answered
+            ).map { path ->
                 StatusRow(path, stem(path), emulators[path].orEmpty(), RowKind.UPLOADING, null, null)
             }
         val recent =
@@ -121,8 +132,9 @@ object StatusRows {
         answers: MatchAnswers,
     ): Map<String, MatchResult> {
         val recorded =
-            records.games.mapValues { (_, record) ->
-                catalog.byId(record.romId)?.let { MatchResult.Matched(it, MatchedBy.ID) } ?: MatchResult.NotInRomm
+            records.games.entries.associate { (key, record) ->
+                pathOfKey(key) to
+                    (catalog.byId(record.romId)?.let { MatchResult.Matched(it, MatchedBy.ID) } ?: MatchResult.NotInRomm)
             }
         val matcher = Matcher { it }
         return recorded + waitingAnswer.associate { it.path to matcher.match(it, catalog, answers) }

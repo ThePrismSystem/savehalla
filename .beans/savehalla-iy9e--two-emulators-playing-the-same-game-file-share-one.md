@@ -1,13 +1,13 @@
 ---
 # savehalla-iy9e
 title: Two emulators playing the same game file share one sync record
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T14:54:53Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Test coverage review (tests C1).
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -31,3 +31,7 @@ PR 1: Stop silent data problems. Found by: Test coverage review (tests C1).
 - Test to add: an `EmulatorSyncTest` or `TwoWaySyncTest` case with two packages of one definition, or Dolphin plus a second GameCube package, syncing the same game in turn. A second run of each with nothing changed must decide NOTHING, pull nothing and note no conflict. Also a `LaunchCheckTest` case asserting Resume for that setup.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+Records, conflicts and answers are keyed by package and game path (recordKey, `<package>:<path>`). withGame and Conflicts.key take the package; the planners read one package's records through forPackage. The records store runs keyedByPackage on every read, moving alpha.1's path keys to their package and dropping entries whose package can't be told. Status rows carry their conflict's key. Tests: TwoWaySyncTest.twoPackagesOfOneGameKeepTheirOwnRecords, LaunchCheckTest.secondPackageOfTheSameGameResumes, SyncRecordsTest (three), JsonFileStoreTest.readAppliesTheUpgrade.

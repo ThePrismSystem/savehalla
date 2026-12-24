@@ -58,7 +58,7 @@ class LaunchPrompt(
                 resume(held)
             }
             false -> {
-                val keys = offer.games.map { Conflicts.key(it.target.game.path, null) }
+                val keys = offer.games.map { Conflicts.key(held.pkg, it.target.game.path, null) }
                 records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
                 resume(held)
             }

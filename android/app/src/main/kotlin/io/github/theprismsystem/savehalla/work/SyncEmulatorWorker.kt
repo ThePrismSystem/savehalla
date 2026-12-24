@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
@@ -151,10 +152,10 @@ class SyncEmulatorWorker(
             .read()
             .games
             .entries
-            .firstOrNull { (path, record) ->
+            .firstOrNull { (key, record) ->
                 record.lastError?.startsWith(ROMM_ANSWERED) == true &&
-                    record.lastError != before.games[path]?.lastError
-            }?.let { (path, record) -> path to record.lastError.orEmpty().removePrefix(ROMM_ANSWERED) }
+                    record.lastError != before.games[key]?.lastError
+            }?.let { (key, record) -> pathOfKey(key) to record.lastError.orEmpty().removePrefix(ROMM_ANSWERED) }
 
     /** The emulators the helper sees running; any other answer counts [pkg] as running, so nothing is pulled. */
     private suspend fun running(
