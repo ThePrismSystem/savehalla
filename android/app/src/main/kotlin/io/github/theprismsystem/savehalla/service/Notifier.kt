@@ -122,6 +122,7 @@ class Notifier(
             is Summary.Failing ->
                 context.resources.getQuantityString(R.plurals.status_failing, summary.count, summary.count)
             Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)
+            Summary.NoFilesAccess -> string(R.string.status_no_files_access)
             Summary.SignedOut -> string(R.string.notif_signed_out_title)
             Summary.Empty -> string(R.string.status_empty)
         }

@@ -30,6 +30,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
   was holding at launch run again.
 - An error during the launch check, such as a pull from RomM failing, no longer crashes the app or
   leaves the emulator paused; the game starts with the save on this device.
+- A save folder SaveHalla isn't allowed to read, or an SD card that was taken out, now shows as a
+  failed backup with a notification instead of being skipped as if the emulator had no saves. A
+  settings file that can't be read no longer sends saves to the default folder.
+- The Status headline says when All files access is off, with a button to turn it back on.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

@@ -1,13 +1,13 @@
 ---
 # savehalla-14f1
 title: A failed read of an emulator's settings falls back to the default save folder
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:25:20Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -30,3 +30,7 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 - Fix: throw on a helper Failure other than NOT_FOUND. Read the config files after the quiet wait. If a source that named a root or redirect last run (`records.saveRoots`) now gives none, record an error and retry instead of switching roots. Don't overwrite `emulatorFolders` with an empty list from a failed or empty read.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+A settings read that fails now throws (see savehalla-9e3w), so the run stops before choosing a root, reading redirects or noting game folders: last run's root and emulatorFolders stay as they were and the worker records the error. Test: EmulatorSyncTest.failedSettingsReadKeepsTheLastRoot (guard on the core side; the red is the access tests). An empty or missing settings file still means the defaults; reading config after the quiet wait is left for later.

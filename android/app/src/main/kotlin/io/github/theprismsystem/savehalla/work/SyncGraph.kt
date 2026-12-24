@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import android.os.Environment
 import androidx.work.WorkInfo
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
@@ -170,6 +171,7 @@ class SyncGraph private constructor(
             waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read()),
             failing = StatusModel.failing(records.read()),
+            filesAccess = Environment.isExternalStorageManager(),
             anythingUploaded =
                 records
                     .read()

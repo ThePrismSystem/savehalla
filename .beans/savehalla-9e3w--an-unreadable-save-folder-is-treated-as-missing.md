@@ -1,13 +1,13 @@
 ---
 # savehalla-9e3w
 title: An unreadable save folder is treated as missing
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:25:20Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Silent failure review, Test coverage 
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -46,3 +46,7 @@ PR 1: Stop silent data problems. Found by: Silent failure review, Test coverage 
 `core/sync/PullRunner.kt:268`: the state safety copy is gated on `exists()`, which (via `HelperRootAccess`) is false on any Stat Failure. A state can then be overwritten without a copy if Stat fails but Write succeeds.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+HelperRootAccess.exists, readText and walk throw on any helper Failure except NOT_FOUND (readText also returns null for an oversized file). LocalRootAccess asks java.nio whether a path exists and throws when it can tell neither way, as without All files access. A watched emulator whose save root is gone after a run that found one throws "Can't find <Emulator>'s saves...", which the worker records, notifies and retries (M14: saveRoots keeps the old path on purpose, as the place to look). The status input carries filesAccess and the headline shows Summary.NoFilesAccess with a button to the settings page. A state pull already fails without writing when exists throws (M16). Tests: HelperRootAccessTest.accessDeniedThrowsAndNotFoundIsMissing, LocalRootAccessTest.aFolderItCantLookIntoThrows, EmulatorSyncTest.removedCardBlocksPullsAndSaysSo, StatusModelTest.missingAllFilesAccessBlocks, PullRunnerTest.stateCopyIsKeptWhenStatFails (guard).

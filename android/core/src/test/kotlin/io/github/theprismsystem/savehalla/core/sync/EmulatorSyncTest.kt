@@ -19,9 +19,11 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EmulatorSyncTest : EmulatorSyncFixture() {
     @Test
@@ -285,6 +287,39 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
         sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))))
         assertEquals(moved.path, requests.single().saveRoot)
+    }
+
+    @Test
+    fun removedCardBlocksPullsAndSaysSo() {
+        write(gci)
+        sync()
+        val removed = File(dir, "card removed")
+        root.renameTo(removed)
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        val error = assertFailsWith<IOException> { sync(twoWay = twoWay()) }
+        assertEquals("Can't find Dolphin's saves. Last time they were in ${root.path}", error.message)
+        assertEquals(emptyList(), restored)
+        assertTrue(File(removed, gci).exists())
+        assertEquals(mapOf(pkg to root.path), records.read().saveRoots)
+    }
+
+    @Test
+    fun failedSettingsReadKeepsTheLastRoot() {
+        val moved = File(dir, "moved").apply { mkdirs() }
+        write(gci, under = moved)
+        write("Config/Dolphin.ini", "[General]\nISOPaths = 1\nISOPath0 = ${games.path}\n", under = moved)
+        val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
+        val definition = withFolders.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))
+        sync(listOf(definition))
+        val before = records.read().saveRoots to settings.read().emulatorFolders
+        unreadable += pointer.name
+        assertFailsWith<IOException> { sync(listOf(definition)) }
+        assertEquals(before, records.read().saveRoots to settings.read().emulatorFolders)
+        assertEquals(mapOf(pkg to moved.path), records.read().saveRoots)
     }
 
     @Test

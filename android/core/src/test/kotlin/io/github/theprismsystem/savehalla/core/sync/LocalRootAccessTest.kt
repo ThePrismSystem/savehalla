@@ -4,9 +4,11 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import kotlinx.coroutines.test.runTest
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,6 +34,21 @@ class LocalRootAccessTest {
             assertTrue(access.exists("${root.path}/GC/USA/Card A"))
             assertTrue(access.exists("${root.path}/GC/USA/Card A/01-GZLE-Luigi.gci"))
             assertFalse(access.exists("${root.path}/GC/EUR"))
+        }
+
+    @Test
+    fun aFolderItCantLookIntoThrows() =
+        runTest {
+            val locked = File(root, "locked").apply { mkdirs() }
+            file("locked/Config/emu.ini", "[Saves]")
+            locked.setExecutable(false)
+            try {
+                assertFailsWith<IOException> { access.exists("${locked.path}/Config") }
+                assertFailsWith<IOException> { access.readText("${locked.path}/Config/emu.ini") }
+                assertFailsWith<IOException> { access.walk("${locked.path}/Config", 2) }
+            } finally {
+                locked.setExecutable(true)
+            }
         }
 
     @Test

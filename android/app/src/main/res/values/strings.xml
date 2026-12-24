@@ -16,6 +16,7 @@
     <plurals name="status_needs_answer"><item quantity="one">One game needs an answer.</item><item quantity="other">%d games need an answer.</item></plurals>
     <plurals name="status_failing"><item quantity="one">One backup failed. SaveHalla will try again.</item><item quantity="other">%d backups failed. SaveHalla will try again.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">RomM can\'t be reached. One upload is waiting.</item><item quantity="other">RomM can\'t be reached. %d uploads are waiting.</item></plurals>
+    <string name="status_no_files_access">All files access is off, so SaveHalla can\'t read saves in shared storage.</string>
     <string name="status_helper_stopped">The helper isn\'t running, so closed games aren\'t uploaded.</string>
     <string name="status_signed_out">RomM didn\'t accept this device\'s sign-in. Sign in again to keep uploading.</string>
     <string name="status_empty">Nothing uploaded yet. Close a game in a watched emulator and its saves go to RomM.</string>

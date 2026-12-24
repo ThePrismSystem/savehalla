@@ -254,6 +254,17 @@ class PullRunnerTest {
     }
 
     @Test
+    fun stateCopyIsKeptWhenStatFails() {
+        val unsure =
+            object : SaveRootAccess by access {
+                override suspend fun exists(path: String): Boolean = throw IOException("can't tell")
+            }
+        val outcome = runBlocking { runner.pullState(PullPass(run, unsure), gshe, 1, STATE, remoteState) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals("old state", File(root, STATE).readText())
+    }
+
+    @Test
     fun failedRestoreOnASharedCardPutsTheWholeCardBack() {
         val card = "GC/MemoryCardA.USA.59.raw"
         File(root, card).also { it.parentFile.mkdirs() }.writeText("both games")

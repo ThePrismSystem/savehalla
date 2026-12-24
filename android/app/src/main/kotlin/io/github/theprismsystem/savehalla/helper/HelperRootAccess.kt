@@ -28,10 +28,26 @@ import java.security.MessageDigest
 class HelperRootAccess(
     private val session: HelperSession,
 ) : SaveRootAccess {
+    /** Throws when the helper can't tell, so a folder it may not read never passes for a missing one. */
     override suspend fun exists(path: String): Boolean =
-        (session.call { Stat(it, path) }.first as? StatResult)?.entry != null
+        when (val response = session.call { Stat(it, path) }.first) {
+            is StatResult -> response.entry != null
+            is Failure -> if (response.code == FailureCode.NOT_FOUND) false else throw IOException(response.describe())
+            else -> throw IOException(response.describe())
+        }
 
-    override suspend fun readText(path: String): String? = (session.call { ReadText(it, path) }.first as? Text)?.text
+    /** Null for a missing or oversized file; throws when the helper couldn't read it. */
+    override suspend fun readText(path: String): String? =
+        when (val response = session.call { ReadText(it, path) }.first) {
+            is Text -> response.text
+            is Failure ->
+                if (response.code == FailureCode.NOT_FOUND || response.code == FailureCode.BAD_REQUEST) {
+                    null
+                } else {
+                    throw IOException(response.describe())
+                }
+            else -> throw IOException(response.describe())
+        }
 
     override suspend fun walk(
         root: String,

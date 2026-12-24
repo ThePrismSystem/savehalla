@@ -15,6 +15,8 @@ data class StatusInput(
     val anythingUploaded: Boolean,
     /** Games and emulators whose last backup failed. */
     val failing: Int,
+    /** Whether the app may read shared storage, where many emulators keep their saves. */
+    val filesAccess: Boolean,
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -54,6 +56,8 @@ sealed interface Summary {
 
     data object HelperStopped : Summary
 
+    data object NoFilesAccess : Summary
+
     data object SignedOut : Summary
 
     data object Empty : Summary
@@ -75,6 +79,7 @@ object StatusModel {
         when {
             input.signedOut -> Summary.SignedOut
             !input.helperRunning -> Summary.HelperStopped
+            !input.filesAccess -> Summary.NoFilesAccess
             input.needsAnswer > 0 -> Summary.NeedsAnswer(input.needsAnswer)
             input.failing > 0 -> Summary.Failing(input.failing)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)

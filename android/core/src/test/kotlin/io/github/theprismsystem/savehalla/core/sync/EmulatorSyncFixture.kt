@@ -214,7 +214,10 @@ abstract class EmulatorSyncFixture {
         object : SaveRootAccess {
             override suspend fun exists(path: String) = File(path).exists()
 
-            override suspend fun readText(path: String) = File(path).takeIf { it.isFile }?.readText()
+            override suspend fun readText(path: String): String? {
+                if (File(path).name in unreadable) throw IOException("IO")
+                return File(path).takeIf { it.isFile }?.readText()
+            }
 
             override suspend fun walk(
                 root: String,

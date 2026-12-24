@@ -74,6 +74,7 @@ data class StatusActions(
     val onAnswerNext: () -> Unit = {},
     val onUploadNow: (StatusRow) -> Unit = {},
     val onStartHelper: () -> Unit = {},
+    val onAllowFiles: () -> Unit = {},
 )
 
 /** Set on a game row that waits for the player's answer, which the row shows in amber. */
@@ -106,7 +107,7 @@ fun StatusScreen(
             event.type == KeyEventType.KeyDown && faceButton(event.key, selected, actions)
         },
     ) {
-        Headline(state.summary, state.uploadingGame, actions.onStartHelper)
+        Headline(state.summary, state.uploadingGame, actions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val panel = @Composable { panelModifier: Modifier ->
                 selected?.takeUnless { panelElsewhere }?.let {
@@ -159,7 +160,7 @@ internal fun canUpload(row: StatusRow) = !row.kind.asks && row.kind != RowKind.U
 private fun Headline(
     summary: Summary,
     uploadingGame: String?,
-    onStartHelper: () -> Unit,
+    actions: StatusActions,
 ) {
     val asks = summary is Summary.NeedsAnswer
     Column(Modifier.padding(top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,7 +179,10 @@ private fun Headline(
             )
         }
         if (summary == Summary.HelperStopped) {
-            Button(onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
+            Button(actions.onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
+        }
+        if (summary == Summary.NoFilesAccess) {
+            Button(actions.onAllowFiles) { Text(stringResource(R.string.action_allow_files)) }
         }
     }
 }
@@ -194,6 +198,7 @@ private fun summaryText(summary: Summary): String =
         is Summary.Waiting -> pluralStringResource(R.plurals.status_waiting, summary.count, summary.count)
         is Summary.Failing -> pluralStringResource(R.plurals.status_failing, summary.count, summary.count)
         Summary.HelperStopped -> stringResource(R.string.status_helper_stopped)
+        Summary.NoFilesAccess -> stringResource(R.string.status_no_files_access)
         Summary.SignedOut -> stringResource(R.string.status_signed_out)
         Summary.Empty -> stringResource(R.string.status_empty)
     }

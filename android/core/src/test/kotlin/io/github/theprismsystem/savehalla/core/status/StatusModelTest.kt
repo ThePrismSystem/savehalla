@@ -17,6 +17,7 @@ class StatusModelTest {
             needsAnswer = 0,
             anythingUploaded = true,
             failing = 0,
+            filesAccess = true,
         )
 
     @Test
@@ -35,6 +36,13 @@ class StatusModelTest {
 
     @Test
     fun allInRomm() = assertEquals(Summary.AllInRomm, StatusModel.summary(calm))
+
+    @Test
+    fun missingAllFilesAccessBlocks() {
+        val locked = calm.copy(filesAccess = false, needsAnswer = 1, failing = 2, uploading = listOf("Eden"))
+        assertEquals(Summary.NoFilesAccess, StatusModel.summary(locked))
+        assertEquals(Summary.HelperStopped, StatusModel.summary(locked.copy(helperRunning = false)))
+    }
 
     @Test
     fun failingGamesChangeTheHeadline() {
@@ -88,6 +96,7 @@ class StatusModelTest {
                 needsAnswer = 1,
                 anythingUploaded = false,
                 failing = 1,
+                filesAccess = false,
             )
         assertEquals(Summary.SignedOut, StatusModel.summary(busy))
     }

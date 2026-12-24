@@ -41,6 +41,7 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.IOException
 
 /** Reading and writing an emulator's save root: through the root helper, or directly for shared storage. */
 interface SaveRootAccess {
@@ -252,6 +253,11 @@ class EmulatorSync(
     ): SyncResult =
         try {
             val root = saveRoot(definition, pkg, access)
+            val last = stores.records.read().saveRoots[pkg]
+            if (root == null && last != null) {
+                // An SD card taken out, or a folder gone: say so instead of syncing as if it had no saves.
+                throw IOException("Can't find ${definition.name}'s saves. Last time they were in $last")
+            }
             if (root == null) {
                 SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
             } else {
