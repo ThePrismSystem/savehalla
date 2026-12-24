@@ -170,7 +170,7 @@ class EmulatorSync(
     ): List<LaunchGlance> {
         val definition = definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null }
         val root = definition?.let { saveRoot(it, pkg, access) } ?: return emptyList()
-        val redirects = access.redirectsFor(definition, pkg)
+        val redirects = access.redirectsFor(definition, pkg, root)
         val routed = redirects.over(access, root)
         val places =
             if (definition.perCore || definition.melonSaves != null) {
@@ -226,7 +226,20 @@ class EmulatorSync(
             definition.profileFrom?.let { source ->
                 access.readText(EmulatorFolders.file(source.file, pkg, root))?.let(source::read)
             }
-        return EmulatorRun(pkg, definition, root, files, definition.readOptions { optionTexts[it] }, profile)
+        val gameSettings =
+            definition.gameSettings
+                ?.let { folder ->
+                    access
+                        .walk("$root/$folder", 1)
+                        ?.entries
+                        .orEmpty()
+                        .filter { !it.isDirectory && it.path.endsWith(".ini") }
+                        .mapNotNull { entry ->
+                            access.readText("$root/$folder/${entry.path}")?.let { entry.path to it }
+                        }.toMap()
+                }.orEmpty()
+        val options = definition.readOptions { optionTexts[it] }
+        return EmulatorRun(pkg, definition, root, files, options, profile, gameSettings = gameSettings)
     }
 
     /** Where one backup run looks: the emulator, or one of a per-core emulator's [group]s. */
@@ -287,7 +300,7 @@ class EmulatorSync(
             if (root == null) {
                 SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
             } else {
-                val redirects = access.redirectsFor(definition, pkg)
+                val redirects = access.redirectsFor(definition, pkg, root)
                 val routed = redirects.over(access, root)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, routed)
                 refresh()
@@ -326,12 +339,15 @@ class EmulatorSync(
             // A card taken out, or a folder gone: the default folder would hold other saves, or none.
             throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")
         }
-        return (
-            listOfNotNull(named) +
-                definition.saveRoot.map {
-                    PathTemplate.resolve(it, pkg)
-                }
-        ).firstOrNull { access.exists(it) }
+        if (named != null) return named
+        val found = definition.saveRoot.map { PathTemplate.resolve(it, pkg) }.filter { access.exists(it) }
+        // Dolphin uses its old shared folder only while its own one is empty.
+        val used =
+            found.takeIf { definition.skipEmptyRoots }?.firstOrNull {
+                access.walk(it, 1)?.entries?.isNotEmpty() ==
+                    true
+            }
+        return used ?: found.firstOrNull()
     }
 
     private suspend fun backUp(

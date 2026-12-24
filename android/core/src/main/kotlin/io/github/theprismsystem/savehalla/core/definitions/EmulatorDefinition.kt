@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import kotlinx.serialization.Serializable
@@ -39,6 +40,12 @@ data class EmulatorDefinition(
     val perCore: Boolean = false,
     /** Saves named after each game's file, placed by melonDS Android's settings. */
     val melonSaves: MelonSaves? = null,
+    /** Dolphin.ini (a [PathTemplate]), whose [Core] settings can move GameCube memory cards and GCI folders. */
+    val dolphinCards: String? = null,
+    /** A folder below the save root of per-game INI files, named as Dolphin names them, overriding [options]. */
+    val gameSettings: String? = null,
+    /** A candidate save root with nothing in it is passed over, as the emulator itself does. */
+    val skipEmptyRoots: Boolean = false,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 )
@@ -82,3 +89,26 @@ data class MelonSaves(
 
 /** Whether this emulator plays [game]'s platform, aliases counted. */
 fun EmulatorDefinition.plays(game: LocalGame): Boolean = PlatformSlugs.anyOf(platforms, game.platform)
+
+/**
+ * The options [game]'s own settings change, from per-game INI [files] (name to text) named as Dolphin names
+ * them: `<first letter>.ini`, `<first three>.ini`, then `<six-character ID>.ini`, the later winning. The
+ * game's save ID is the first four characters of that ID, so any maker code matches. Files for one revision
+ * of a disc are left out, since the game's revision isn't known.
+ */
+fun EmulatorDefinition.gameOptions(
+    files: Map<String, String>,
+    game: GameIdentity,
+): Map<String, String> {
+    val id = game.saveId
+    val own = Regex("${Regex.escape(id)}[A-Z0-9]{2}\\.ini")
+    val names = listOf("${id.take(1)}.ini", "${id.take(PREFIX)}.ini") + files.keys.filter { own.matches(it) }.sorted()
+    val parsed = names.mapNotNull { files[it] }.map(IniFile::parse)
+    return options
+        .mapNotNull { source ->
+            parsed.mapNotNull { it[source.section]?.get(source.key) }.lastOrNull()?.let { source.option to it }
+        }.toMap()
+}
+
+/** Dolphin's per-game settings for every region of a game are named after the ID's first three characters. */
+private const val PREFIX = 3

@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 
 /**
@@ -43,13 +43,17 @@ data class Redirects(
 suspend fun SaveRootAccess.redirectsFor(
     definition: EmulatorDefinition,
     pkg: String,
+    root: String,
 ): Redirects {
-    val folders = definition.saveFolders ?: return Redirects(emptyMap())
-    val global =
-        folders.global?.let { source ->
-            readText(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
-        }
-    val perGame = folders.perGame?.let { source -> readText(PathTemplate.resolve(source.file, pkg))?.let(source::read) }
-    val moved = folders.moved { readText(PathTemplate.resolve(it, pkg)) }
-    return Redirects(moved + SaveFolders.redirects(global, perGame.orEmpty()).folders)
+    val file = { template: String -> EmulatorFolders.file(template, pkg, root) }
+    val folders = definition.saveFolders
+    val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
+    val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }
+    val moved = folders?.moved { readText(file(it)) }.orEmpty()
+    val cards =
+        definition.dolphinCards
+            ?.let { readText(file(it)) }
+            ?.let(DolphinCards::redirects)
+            .orEmpty()
+    return Redirects(cards + moved + SaveFolders.redirects(global, perGame.orEmpty()).folders)
 }

@@ -229,7 +229,7 @@ class PullRunner(
                 save.target.contentPath,
                 run.sigilRoot,
                 run.listing,
-                run.options,
+                run.optionsFor(save.identity),
                 settings().profiles[run.pkg] ?: run.profile,
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
                 run.redirects,

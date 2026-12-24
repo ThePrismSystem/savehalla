@@ -4,6 +4,8 @@ import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.core.sync.redirectsFor
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -67,9 +69,31 @@ class SaveFoldersTest {
     }
 
     @Test
+    fun dolphinsSettingsAreReadInItsSaveRoot() =
+        runBlocking {
+            val root = Files.createTempDirectory("dolphin").toFile()
+            try {
+                File(root, "Config").mkdirs()
+                File(
+                    root,
+                    "Config/Dolphin.ini",
+                ).writeText("[General]\nNANDRootPath = /sd/Wii\n[Core]\nGCIFolderAPathOverride = /sd/A\n")
+                val dolphin = DefinitionLoader.loadAll().single { it.id == "dolphin" }
+                val folders = LocalRootAccess().redirectsFor(dolphin, "org.dolphinemu.dolphinemu", root.path).folders
+                assertEquals("/sd/Wii", folders["Wii"])
+                assertEquals("/sd/A", folders["GC/USA/Card A"])
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
     fun settingsFilesThatArentThereMoveNothing() =
         runBlocking {
             val peanuts = DefinitionLoader.loadAll().single { it.id == "peanuts" }
-            assertEquals(Redirects(emptyMap()), LocalRootAccess().redirectsFor(peanuts, "dev.nxnative.android.peanuts"))
+            assertEquals(
+                Redirects(emptyMap()),
+                LocalRootAccess().redirectsFor(peanuts, "dev.nxnative.android.peanuts", "/nowhere"),
+            )
         }
 }

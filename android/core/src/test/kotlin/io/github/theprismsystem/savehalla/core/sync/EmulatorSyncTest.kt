@@ -211,6 +211,23 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun aGamesOwnSettingsChangeItsOptions() {
+        write(gci)
+        write("Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
+        write("GameSettings/GSHE01.ini", "[Core]\nSlotA = 1\n")
+        sync(listOf(dolphin.copy(gameSettings = "GameSettings")))
+        assertEquals(mapOf("SlotA" to "1"), requests.single().options)
+    }
+
+    @Test
+    fun anEmptyFirstRootIsPassedOverWhenTheEmulatorDoes() {
+        write(gci)
+        val empty = File(dir, "empty").apply { mkdirs() }
+        sync(listOf(dolphin.copy(saveRoot = listOf(empty.path, root.path))).map { it.copy(skipEmptyRoots = true) })
+        assertEquals(root.path, requests.firstOrNull()?.saveRoot)
+    }
+
+    @Test
     fun optionsComeFromTheEmulatorsSettings() {
         write(gci)
         write("Config/Dolphin.ini", "[Core]\nSlotA = 1\n")

@@ -284,7 +284,7 @@ class DefinitionFixturesTest {
     ): Map<String, String> =
         runBlocking {
             checkNotNull(definition(id).saveFolders).moved { file ->
-                readerFor(fixture)(file.removePrefix("{android_data}/files/"))
+                readerFor(fixture)(file.removePrefix("{android_data}/files/").removePrefix("{root}/"))
             }
         }
 
@@ -300,6 +300,56 @@ class DefinitionFixturesTest {
         )
         assertEquals(mapOf("nand" to "/storage/1234-ABCD/old/nand"), moved("eden", "eden-nand-only"))
         assertEquals(emptyMap(), moved("eden", "eden"))
+    }
+
+    @Test
+    fun dolphinReadsTheWiiNandRoot() {
+        assertEquals(mapOf("Wii" to "/storage/1234-ABCD/Dolphin/Wii"), moved("dolphin", "dolphin-moved"))
+        assertEquals(emptyMap(), moved("dolphin", "dolphin"))
+    }
+
+    @Test
+    fun dolphinIniMovesCardsAndGciFolders() {
+        assertEquals("{root}/Config/Dolphin.ini", definition("dolphin").dolphinCards)
+        val ini = checkNotNull(readerFor("dolphin-moved")("Config/Dolphin.ini"))
+        // A custom card or GCI folder keeps its name and takes the game's region; GCI folders say JPN for Japan.
+        assertEquals(
+            mapOf(
+                "GC/MemoryCardA.USA.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.USA.raw",
+                "GC/MemoryCardA.EUR.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.EUR.raw",
+                "GC/MemoryCardA.JAP.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.JAP.raw",
+                "GC/USA/Card A" to "/storage/1234-ABCD/Dolphin/GCI/USA",
+                "GC/EUR/Card A" to "/storage/1234-ABCD/Dolphin/GCI/EUR",
+                "GC/JAP/Card A" to "/storage/1234-ABCD/Dolphin/GCI/JPN",
+            ),
+            DolphinCards.redirects(ini),
+        )
+        // The override is used as it is, for every region.
+        val override = "[Core]\nGCIFolderAPath = /sd/GCI\nGCIFolderAPathOverride = /sd/Shared/\n"
+        assertEquals(
+            listOf("GC/USA/Card A", "GC/EUR/Card A", "GC/JAP/Card A").associateWith { "/sd/Shared" },
+            DolphinCards.redirects(override),
+        )
+        assertEquals(emptyMap(), DolphinCards.redirects("[Core]\nSlotA = 8\n"))
+    }
+
+    @Test
+    fun dolphinGameSettingsMoveItsCard() {
+        val dolphin = definition("dolphin")
+        assertEquals("GameSettings", dolphin.gameSettings)
+        val files =
+            File(fixture("dolphin-moved"), "GameSettings").listFiles().orEmpty().associate { it.name to it.readText() }
+        // GZL.ini, then GZLE01.ini: Dolphin's own order, the later winning. Revision 1's file isn't this disc's.
+        assertEquals(mapOf("SlotA" to "1"), dolphin.gameOptions(files, luigi))
+        val other = GameIdentity("gamecube", "47534845", "GSHE", "GSHE", 0)
+        assertEquals(emptyMap(), dolphin.gameOptions(files, other))
+    }
+
+    @Test
+    fun dolphinFallsBackToItsOldFolderOnlyWhenItsOwnIsEmpty() {
+        val dolphin = definition("dolphin")
+        assertEquals(listOf("{android_data}/files", "{shared}/dolphin-emu"), dolphin.saveRoot)
+        assertTrue(dolphin.skipEmptyRoots)
     }
 
     @Test

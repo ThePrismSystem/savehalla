@@ -55,12 +55,19 @@ class RedirectedRootAccess(
     ): Walked {
         val depth = sub.count { it == '/' } + 1
         val folder = "$root/$key"
-        if (depth > maxDepth || !exists(folder)) return Walked(emptyList())
-        val inside = if (maxDepth > depth) walk(folder, maxDepth - depth) else null
-        val entries =
-            listOf(FileEntry(sub, isDirectory = true, size = 0, mtimeMs = 0)) +
-                inside?.entries.orEmpty().map { it.copy(path = "$sub/${it.path}") }
-        return Walked(entries, inside?.truncated == true)
+        val present = depth <= maxDepth && exists(folder)
+        val file = if (present) inner.fileAt(real(folder)) else null
+        return when {
+            !present -> Walked(emptyList())
+            file != null -> Walked(listOf(file.copy(path = sub)))
+            else -> {
+                val inside = if (maxDepth > depth) walk(folder, maxDepth - depth) else null
+                val entries =
+                    listOf(FileEntry(sub, isDirectory = true, size = 0, mtimeMs = 0)) +
+                        inside?.entries.orEmpty().map { it.copy(path = "$sub/${it.path}") }
+                Walked(entries, inside?.truncated == true)
+            }
+        }
     }
 
     override suspend fun copy(
@@ -77,3 +84,14 @@ class RedirectedRootAccess(
 
     override suspend fun remove(path: String) = inner.remove(real(path))
 }
+
+/** [path] as its folder lists it when it's a file, such as a moved memory card; null for a folder. */
+private suspend fun SaveRootAccess.fileAt(path: String): FileEntry? =
+    if (walk(path, 1) != null) {
+        null
+    } else {
+        walk(path.substringBeforeLast('/'), 1)?.entries?.firstOrNull {
+            it.path == path.substringAfterLast('/') &&
+                !it.isDirectory
+        }
+    }

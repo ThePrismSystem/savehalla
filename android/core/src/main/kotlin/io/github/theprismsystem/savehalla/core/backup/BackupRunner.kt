@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
@@ -51,7 +52,12 @@ data class EmulatorRun(
     val sigilRoot: String = saveRoot,
     /** Folders below the save root the emulator keeps elsewhere, as `Redirects` holds them. */
     val redirects: Map<String, String> = emptyMap(),
-)
+    /** The definition's per-game settings files, name to text. */
+    val gameSettings: Map<String, String> = emptyMap(),
+) {
+    /** [options], changed by [game]'s own settings. */
+    fun optionsFor(game: GameIdentity): Map<String, String> = options + definition.gameOptions(gameSettings, game)
+}
 
 sealed interface BackupOutcome {
     data class Done(
@@ -231,7 +237,7 @@ class BackupRunner(
             target.contentPath,
             emulator.sigilRoot,
             emulator.listing,
-            emulator.options,
+            emulator.optionsFor(identity),
             settings.profiles[pkg] ?: emulator.profile,
             base?.let { BASE64_IN.decode(it) },
             emulator.redirects,

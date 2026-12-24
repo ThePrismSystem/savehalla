@@ -38,6 +38,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Dolphin's Wii saves are found after you pick a Wii NAND Root in its settings, and its memory
+  card or GCI folder after you move them in Dolphin.ini. A game's own slot A setting is used for
+  that game, and an old install that still keeps its data in dolphin-emu is found.
 - Eden and Eden Duo saves are found after you move the save folder or the NAND folder in Eden's
   settings.
 - When RomM turns down a sign-in, setup shows what RomM said. Before, every refusal read as
