@@ -236,7 +236,15 @@ class HelperServer(
                 try {
                     HelperJson.json.decodeFromString(HelperRequest.serializer(), frame.header.decodeToString())
                 } catch (e: SerializationException) {
-                    send(Failure(0, FailureCode.BAD_REQUEST, e.message.orEmpty()), NONE)
+                    // Answered with the request's own id, so the call waiting for it ends.
+                    send(
+                        Failure(
+                            HelperJson.idOf(frame.header.decodeToString()),
+                            FailureCode.BAD_REQUEST,
+                            e.message.orEmpty(),
+                        ),
+                        NONE,
+                    )
                     return
                 }
             val before = watched

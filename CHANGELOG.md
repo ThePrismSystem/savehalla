@@ -25,6 +25,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   a save it couldn't open. SD cards, which keep no owners, still take the save.
 - Pulled saves are flushed to storage before they replace the old ones, so a power cut right
   after a pull can't leave an empty save.
+- A save that an emulator cut short while SaveHalla was reading it no longer makes the read loop
+  forever. Calls to the root helper also give up after 30 seconds, or two minutes for a whole
+  folder, instead of waiting until Android stops the sync.
 
 ### Fixed
 

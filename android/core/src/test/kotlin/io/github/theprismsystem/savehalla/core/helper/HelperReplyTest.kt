@@ -19,6 +19,28 @@ class HelperReplyTest {
     }
 
     @Test
+    fun helloFromANewerHelperStillDecodes() {
+        val header =
+            """{"op":"helloOk","id":1,"protocol":9,"helperVersionCode":7,""" +
+                """"starter":"external","startedAtMs":5,"added":1}"""
+        val response = HelperJson.json.decodeFromString(HelperResponse.serializer(), header)
+        assertEquals(9, assertIs<HelloOk>(response).protocol)
+    }
+
+    @Test
+    fun helloFromANewerAppStillDecodes() {
+        val header = """{"op":"hello","id":1,"protocol":9,"appVersionCode":7,"packages":[],"added":1}"""
+        assertEquals(9, assertIs<Hello>(HelperJson.json.decodeFromString(HelperRequest.serializer(), header)).protocol)
+    }
+
+    @Test
+    fun requestTheHelperCantReadIsAnsweredWithItsId() {
+        assertEquals(42, HelperJson.idOf("""{"op":"something-new","id":42}"""))
+        assertEquals(0, HelperJson.idOf("not json"))
+        assertEquals(0, HelperJson.idOf("""{"op":"hello"}"""))
+    }
+
+    @Test
     fun answerGoesAsItIs() {
         val (response, payload) = sent(Data(3, eof = true), byteArrayOf(1, 2))
         assertEquals(Data(3, eof = true), response)

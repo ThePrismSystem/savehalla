@@ -1,13 +1,13 @@
 ---
 # savehalla-s7ef
 title: Reading a file through the helper loops forever when the file shrinks
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
     - pr-2
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T17:26:48Z
 parent: savehalla-i33f
 ---
 
@@ -17,9 +17,9 @@ PR 2: Security and the root helper. Found by: App code review, Simplification re
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -44,3 +44,7 @@ PR 2: Security and the root helper. Found by: App code review, Simplification re
 - **Do together with:** code-app I8 (the endless loop) and silent-failures C4/I6 (exists/readText that hide failures). Those fixes then remove code instead of adding a third variant.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+HelperReadable.read throws IOException("<path> changed while it was read") when the helper reports the end of the file short of the size it had when opened. RootFileAccess.read and HelperRootAccess copy/sha256 share one loop, HelperSession.readChunks in core, which ends at the helper's end of file. missingOrThrow moved to core/helper next to describe; HelperRootAccess.exists, readText and walk use it. Test: RootFileAccessTest.fileThatShrinksEndsTheRead.

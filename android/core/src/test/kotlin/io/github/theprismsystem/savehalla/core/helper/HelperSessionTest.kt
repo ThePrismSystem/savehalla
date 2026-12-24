@@ -53,6 +53,17 @@ class HelperSessionTest {
     }
 
     @Test
+    fun callTimesOut() =
+        runBlocking {
+            // Bounded, so a call that never times out fails this test instead of hanging it.
+            withTimeout(TIMEOUT) {
+                assertFailsWith<HelperTimeout> { session.call(timeoutMs = 100) { Stat(it, "/x") } }
+            }
+            // A call the helper never answered doesn't end the session.
+            assertFalse(session.isGone)
+        }
+
+    @Test
     fun awaitGoneReturnsWhenTheHelperHangsUp() =
         runBlocking {
             withTimeout(TIMEOUT) {

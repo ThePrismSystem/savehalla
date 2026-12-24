@@ -1,13 +1,13 @@
 ---
 # savehalla-qe06
 title: Helper protocol errors hang the app instead of failing
-status: todo
+status: completed
 type: bug
 priority: normal
 tags:
     - pr-2
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T17:26:48Z
 parent: savehalla-i33f
 ---
 
@@ -17,9 +17,9 @@ PR 2: Security and the root helper. Found by: Core code review, Silent failure r
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -45,3 +45,7 @@ PR 2: Security and the root helper. Found by: Core code review, Silent failure r
 `core/helper/HelperSession.kt:62-66`: if `build(id)` or encoding throws, the `pending` entry is left behind. Build and encode before registering.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+HelperJson decodes with ignoreUnknownKeys, so Hello, HelloOk and Failure from a newer app or helper still read. The helper answers an undecodable request with its own id (HelperJson.idOf) instead of 0. HelperSession.call takes timeoutMs (30 s; walks 120 s) and throws HelperTimeout, and builds and encodes the request before noting it as waiting. Tests: HelperSessionTest.callTimesOut, HelperReplyTest.helloFromANewerHelperStillDecodes, helloFromANewerAppStillDecodes, requestTheHelperCantReadIsAnsweredWithItsId.
