@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** A save ([slot] null) or a state slot of the game at [path] that came down from RomM. */
@@ -10,11 +11,15 @@ internal data class PulledItem(
     val slot: Int?,
 )
 
-/** [pulled] holds each save or state that came down; [stop] ends the run. */
+/**
+ * [pulled] holds each save or state that came down; [failed] the conflict keys of those that
+ * didn't, whose answers wait for the next try; [stop] ends the run.
+ */
 internal class Pulls(
     val pulled: List<PulledItem> = emptyList(),
     val deferred: List<String> = emptyList(),
     val stop: BackupOutcome? = null,
+    val failed: List<String> = emptyList(),
 )
 
 /** Brings down what the steps want from RomM, unless the emulator is running; then it all waits. */
@@ -40,10 +45,20 @@ internal class TwoWayPulls(
         wanted: List<TwoWayStep>,
     ): Pulls {
         val pulled = mutableListOf<PulledItem>()
+        val failed = mutableListOf<String>()
         var stop: BackupOutcome? = null
         val queue = wanted.iterator()
-        while (stop == null && queue.hasNext()) stop = pullGame(input, queue.next(), pulled)
-        return Pulls(pulled = pulled, stop = stop)
+        while (stop == null && queue.hasNext()) {
+            val step = queue.next()
+            stop =
+                try {
+                    pullGame(input, step, pulled, failed)
+                } catch (e: HelperGone) {
+                    // No fault of the game's: the whole run goes again once the helper is back.
+                    BackupOutcome.Retry(e.message.orEmpty(), step.path)
+                }
+        }
+        return Pulls(pulled = pulled, stop = stop, failed = failed)
     }
 
     /** Pulls the game's save and states; a stop for the whole run, or null to go on. */
@@ -51,6 +66,7 @@ internal class TwoWayPulls(
         input: TwoWayInput,
         step: TwoWayStep,
         pulled: MutableList<PulledItem>,
+        failed: MutableList<String>,
     ): BackupOutcome? {
         val target = step.decision.target
         val remoteSave = step.decision.remoteSave
@@ -75,16 +91,27 @@ internal class TwoWayPulls(
         val queue = pulls.iterator()
         while (stop == null && queue.hasNext()) {
             val (slot, outcome) = queue.next().invoke()
-            stop =
-                when (outcome) {
-                    PullOutcome.Pulled -> null.also { pulled += PulledItem(step.path, slot) }
-                    PullOutcome.Conflict -> null.also { conflicted(step.conflict(input.pass.run.pkg, slot, now())) }
-                    is PullOutcome.Failed -> null
-                    PullOutcome.SignedOut -> BackupOutcome.SignedOut
-                    is PullOutcome.Retry -> BackupOutcome.Retry(outcome.reason, step.path)
-                }
+            stop = noted(outcome, input.pass.run.pkg, step, slot, pulled to failed)
         }
         return stop
+    }
+
+    /** Notes how the pull of [step]'s save ([slot] null) or state went; a stop for the whole run, or null. */
+    private fun noted(
+        outcome: PullOutcome,
+        pkg: String,
+        step: TwoWayStep,
+        slot: Int?,
+        into: Pair<MutableList<PulledItem>, MutableList<String>>,
+    ): BackupOutcome? {
+        val (pulled, failed) = into
+        return when (outcome) {
+            PullOutcome.Pulled -> null.also { pulled += PulledItem(step.path, slot) }
+            PullOutcome.Conflict -> null.also { conflicted(step.conflict(pkg, slot, now())) }
+            is PullOutcome.Failed -> null.also { failed += Conflicts.key(pkg, step.path, slot) }
+            PullOutcome.SignedOut -> BackupOutcome.SignedOut
+            is PullOutcome.Retry -> BackupOutcome.Retry(outcome.reason, step.path)
+        }
     }
 
     private fun conflicted(conflict: Conflict) {

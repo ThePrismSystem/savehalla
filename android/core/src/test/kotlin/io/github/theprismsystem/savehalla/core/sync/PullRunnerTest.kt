@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -23,6 +24,7 @@ import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -389,6 +391,37 @@ class PullRunnerTest {
         assertEquals("old state", File(root, STATE).readText())
         assertTrue(record().lastError.orEmpty().contains("read-only"))
         assertEquals(emptyMap(), record().stateHashes)
+    }
+
+    @Test
+    fun helperGoneEndsTheRunForARetry() {
+        val gone =
+            object : SaveRootAccess by access {
+                override suspend fun copy(
+                    path: String,
+                    into: File,
+                ): Unit = throw HelperGone()
+
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw HelperGone()
+            }
+        val lost = PullPass(run, gone)
+        assertFailsWith<HelperGone> {
+            runBlocking {
+                runner.pullSave(
+                    lost,
+                    gshe,
+                    remoteSave,
+                    listOf(gci(gshe)),
+                    false,
+                )
+            }
+        }
+        assertFailsWith<HelperGone> { runBlocking { runner.pullState(lost, gshe, 1, STATE, remoteState) } }
+        // The helper going away is no fault of the game's, so nothing is noted against it.
+        assertNull(records.read().game(PKG, gshe.game.path)?.lastError)
     }
 
     @Test

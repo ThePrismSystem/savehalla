@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -186,17 +187,30 @@ class PullRunner(
             if (e.retryable) PullOutcome.Retry(e.message.orEmpty()) else failed(target, pkg, e.message.orEmpty())
         }
 
+    /** A copy of the save as it is, to put back if the restore fails; a lost helper ends the run instead. */
+    private suspend fun safetyCopy(
+        pass: PullPass,
+        save: SaveRestore,
+    ): Result<File?> =
+        try {
+            Result.success(
+                environment.safety.keep(save.target.game.path, pass.run.saveRoot, save.located) { path, into ->
+                    pass.access.copy(path, into)
+                },
+            )
+        } catch (e: HelperGone) {
+            throw e
+        } catch (e: IOException) {
+            Result.failure(e)
+        }
+
     private suspend fun restore(
         pass: PullPass,
         save: SaveRestore,
     ): PullOutcome {
         val run = pass.run
         val kept =
-            try {
-                environment.safety.keep(save.target.game.path, run.saveRoot, save.located) { path, into ->
-                    pass.access.copy(path, into)
-                }
-            } catch (e: IOException) {
+            safetyCopy(pass, save).getOrElse { e ->
                 return failed(save.target, run.pkg, "Couldn't copy the save before replacing it: ${e.message}")
             }
         val key = "${save.identity.platform}/${run.definition.layout}"
@@ -278,6 +292,8 @@ class PullRunner(
                 }
             }
             PullOutcome.Pulled
+        } catch (e: HelperGone) {
+            throw e
         } catch (e: IOException) {
             failed(state.target, run.pkg, "Couldn't write ${state.path.substringAfterLast('/')}: ${e.message}")
         }

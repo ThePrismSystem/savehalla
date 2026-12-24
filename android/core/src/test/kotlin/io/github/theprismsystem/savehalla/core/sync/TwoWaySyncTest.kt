@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -57,6 +58,9 @@ class TwoWaySyncTest {
             )
         }
     private val access = LocalRootAccess()
+
+    /** What pulls write through; a test swaps it to lose the helper mid-pull. */
+    private var pullAccess: SaveRootAccess = access
     private var running = emptySet<String>()
     private var collected: CollectResult =
         CollectResult.Collected(
@@ -241,7 +245,7 @@ class TwoWaySyncTest {
             val run = EmulatorRun(pkg, dolphin, from.path, snapshot.entries.keys.sorted(), emptyMap())
             val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
             twoWay.run(
-                TwoWayInput(PullPass(run, access), listOf(gshe), located, plan, snapshot) { scan(from, pkg) },
+                TwoWayInput(PullPass(run, pullAccess), listOf(gshe), located, plan, snapshot) { scan(from, pkg) },
                 runner,
                 DEVICE,
             )
@@ -373,6 +377,79 @@ class TwoWaySyncTest {
         assertEquals(emptyMap(), records.read().answers)
         assertEquals(emptyMap(), records.read().conflicts)
         assertEquals(emptyList(), uploads)
+    }
+
+    /** Both sides changed the save, and the player answered [choice]. */
+    private fun answered(choice: Choice) {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("theirs"))
+        sync()
+        records.update { Conflicts.answer(it, saveKey, choice) }
+    }
+
+    @Test
+    fun failedPullKeepsTheAnswer() {
+        answered(Choice.KEEP_ROMM)
+        source.downloadFail = RommException.Http(404, "gone")
+        assertEquals(0, sync().pulled)
+        // Used up, the player would be asked again with no word of why their choice didn't stick.
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+        assertTrue("404" in record().lastError.orEmpty())
+    }
+
+    @Test
+    fun retryMidPullKeepsTheAnswers() {
+        answered(Choice.KEEP_ROMM)
+        source.downloadFail = RommException.Unreachable(IOException("down"))
+        assertIs<BackupOutcome.Retry>(sync().outcome)
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun runningEmulatorKeepsItsAnswer() {
+        answered(Choice.KEEP_ROMM)
+        running = setOf(PKG)
+        assertEquals(listOf(gshe.game.path), sync().deferred)
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun helperGoneMidPullRetriesTheRun() {
+        answered(Choice.KEEP_ROMM)
+        pullAccess =
+            object : SaveRootAccess by access {
+                override suspend fun copy(
+                    path: String,
+                    into: File,
+                ): Unit = throw HelperGone()
+
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw HelperGone()
+            }
+        assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(sync().outcome).game)
+        // Not the game's fault: nothing is noted against it, and the answer waits for the retry.
+        assertNull(record().lastError)
+        assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun stateAnswerKeepRommPullsTheState() {
+        synced()
+        write("StateSaves/GSHE01.s01", "my state")
+        source.saves = listOf(remote("synced"))
+        sync()
+        write("StateSaves/GSHE01.s01", "my newer state")
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
+        sync()
+        val key = Conflicts.key(PKG, gshe.game.path, 1)
+        records.update { Conflicts.answer(it, key, Choice.KEEP_ROMM) }
+        assertEquals(1, sync().pulled)
+        assertEquals("state 7", File(root, "StateSaves/GSHE01.s01").readText())
+        assertNull(records.read().answers[key])
+        assertNull(records.read().conflicts[key])
     }
 
     @Test

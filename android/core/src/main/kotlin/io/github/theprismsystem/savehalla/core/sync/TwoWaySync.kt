@@ -105,7 +105,7 @@ class TwoWaySync(
                 Pulls(stop = outcome)
             }
         if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled)
-        if (pulls.stop == null) useAnswers(steps, pulls.deferred)
+        if (pulls.stop == null) useAnswers(steps, pulls.deferred, pulls.failed)
         return TwoWayResult(pulls.stop ?: outcome, pulls.pulled.size, pulls.deferred.distinct())
     }
 
@@ -261,8 +261,9 @@ class TwoWaySync(
     private fun useAnswers(
         steps: List<TwoWayStep>,
         deferred: List<String>,
+        failed: List<String>,
     ) {
-        val used = steps.filter { it.path !in deferred }.flatMap { it.answered }
+        val used = steps.filter { it.path !in deferred }.flatMap { it.answered } - failed.toSet()
         if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used.toSet()) }
     }
 }

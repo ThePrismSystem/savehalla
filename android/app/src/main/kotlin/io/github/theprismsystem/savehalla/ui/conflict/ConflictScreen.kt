@@ -67,18 +67,7 @@ fun ConflictScreen(
             .focusable(),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.conflict_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = Tokens.Text,
-            )
-            Text(
-                state.slot?.let { stringResource(R.string.conflict_state_body, state.title, it) }
-                    ?: stringResource(R.string.conflict_body, state.title),
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Tokens.TextSecondary,
-            )
+            Question(state)
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SlotCard(stringResource(R.string.this_device), state.hereMs, null, now, Modifier.weight(1f))
                 SlotCard(
@@ -135,3 +124,28 @@ private fun faceButton(
         Key.ButtonX -> true.also { onLater() }
         else -> false
     }
+
+/** What changed, and why the last answer didn't go through if it didn't. */
+@Composable
+private fun Question(state: ConflictUiState) {
+    Text(
+        stringResource(R.string.conflict_title),
+        style = MaterialTheme.typography.displaySmall,
+        color = Tokens.Text,
+    )
+    Text(
+        state.slot?.let { stringResource(R.string.conflict_state_body, state.title, it) }
+            ?: stringResource(R.string.conflict_body, state.title),
+        Modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Tokens.TextSecondary,
+    )
+    state.lastError?.let { error ->
+        Text(
+            stringResource(R.string.conflict_last_try, error),
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Tokens.Error,
+        )
+    }
+}

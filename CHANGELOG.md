@@ -26,6 +26,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A choice you made on the "Both saves changed" screen that couldn't be carried out is kept for the
+  next sync, and the screen says why it didn't go through. Before, the choice was dropped and you
+  were asked again with no explanation. A helper that stops mid-pull now makes the sync try again
+  later instead of marking each game as failed.
 - In two-way sync, when RomM answers but won't list its saves, backups still go up and the Status
   screen says why. Before, SaveHalla kept retrying and nothing went up. Errors that will come back
   the same, such as a save that's too large for RomM, are no longer retried either.
