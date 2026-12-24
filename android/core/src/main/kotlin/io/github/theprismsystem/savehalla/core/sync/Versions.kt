@@ -61,13 +61,15 @@ class Versions(
             is PullOutcome.Failed -> RestoreOutcome.Failed(outcome.reason)
             is PullOutcome.Retry -> RestoreOutcome.Failed(outcome.reason)
             PullOutcome.SignedOut -> RestoreOutcome.Failed(SIGNED_OUT)
-            PullOutcome.Conflict -> RestoreOutcome.Failed(NOT_FOUND)
+            PullOutcome.Conflict -> RestoreOutcome.Failed(CHANGED_HERE)
         }
     }
 
     companion object {
         private const val NOT_FOUND = "The emulator doesn't list this game."
         private const val SIGNED_OUT = "Sign in to RomM again."
+        private const val CHANGED_HERE =
+            "The save on this device changed since the last sync, so it wasn't replaced. Try again after the next sync."
 
         /** Every save of [romId] in [slot], newest first. */
         suspend fun list(

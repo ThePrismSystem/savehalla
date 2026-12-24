@@ -26,6 +26,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When an older version can't go back because the save on the device changed since the last sync,
+  SaveHalla says so. It used to say the emulator doesn't list the game.
 - A save state pulled from RomM is checked against RomM's hash before it's written, so a web page
   sent in its place (by a proxy's sign-in screen, say) no longer replaces the state on the device.
 - A game matched to another RomM ROM, by a new "Which game" answer or a re-import, uploads its save
