@@ -83,7 +83,15 @@ screen as not supported yet.
 Download `savehalla-<version>.apk` from the
 [Releases page](https://github.com/ThePrismSystem/savehalla/releases) and install it.
 Each release also has the APK's SHA-256, which you can check with
-`sha256sum -c savehalla-<version>.apk.sha256`.
+`sha256sum -c savehalla-<version>.apk.sha256`. Every release is signed with the same
+certificate, whose SHA-256 is:
+
+```text
+e358c2ebd313db3a20d23e8dea112aaf20d5ac2a2726ea55fcc222a48109727c
+```
+
+`apksigner verify --print-certs savehalla-<version>.apk` shows it, and apps such as
+AppVerifier can check it for you.
 
 [Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to
 date. Add `https://github.com/ThePrismSystem/savehalla` there as an app and turn on
