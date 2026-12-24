@@ -1,6 +1,15 @@
-# SaveHalla
+# ![SaveHalla: emulator saves, synced with RomM](docs/images/logo.svg)
 
+[![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/theprismsystem)
+
+[![Latest release](https://img.shields.io/github/v/release/ThePrismSystem/savehalla?include_prereleases&sort=semver&label=release)](https://github.com/ThePrismSystem/savehalla/releases)
+[![Downloads](https://img.shields.io/github/downloads/ThePrismSystem/savehalla/total)](https://github.com/ThePrismSystem/savehalla/releases)
+[![Android checks](https://github.com/ThePrismSystem/savehalla/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/ThePrismSystem/savehalla/actions/workflows/android.yml)
 [![codecov](https://codecov.io/gh/ThePrismSystem/savehalla/graph/badge.svg?token=EJ2WKY4553)](https://codecov.io/gh/ThePrismSystem/savehalla)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ThePrismSystem/savehalla/badge)](https://scorecard.dev/viewer/?uri=github.com/ThePrismSystem/savehalla)
+[![License: MIT](https://img.shields.io/github/license/ThePrismSystem/savehalla)](LICENSE)
+![Android 11 or later](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
+![Root required](https://img.shields.io/badge/root-required-E05D44)
 
 SaveHalla uploads the saves and save states of your Android emulators to
 [RomM](https://github.com/rommapp/romm) when you close a game, so you have a backup
@@ -13,6 +22,28 @@ where other apps can't read them. SaveHalla reads them with root, through a smal
 helper process that takes requests from SaveHalla only. In Back up only mode it never
 changes a save on the device. In two-way sync it writes the saves it brings from RomM,
 after keeping a copy of the files they replace.
+
+> [!WARNING]
+> SaveHalla needs root, and its helper runs as root to read your emulators' save
+> files and, in two-way sync, to write them. Use it at your own risk. It comes with no
+> warranty, so keep your own copy of any save you can't afford to lose.
+>
+> SaveHalla is an unofficial project. It isn't affiliated with or endorsed by AYN,
+> RomM, or the developers of any emulator it supports, and their names and trademarks
+> belong to their owners. Only download SaveHalla from this repository's
+> [Releases](https://github.com/ThePrismSystem/savehalla/releases) page.
+
+## Screenshots
+
+The screenshots show sample games on a screen the size of the AYN Thor's top screen.
+
+| Status | Games |
+|---|---|
+| ![Status screen saying every save is in RomM, with recent uploads and the selected game's copy on the device next to the one in RomM](docs/screenshots/status.png) | ![Games screen listing games by emulator, with how each was matched to a RomM game](docs/screenshots/games.png) |
+| Emulators | Settings |
+| ![Emulators screen listing each emulator's version, game count and save folder, with a switch to back it up](docs/screenshots/emulators.png) | ![Settings screen with the sync mode, notification, versions to keep, game folders and the helper's status](docs/screenshots/settings.png) |
+| Both saves changed | Versions |
+| ![Question shown when a game's save changed on the device and in RomM, asking which one to keep](docs/screenshots/conflict.png) | ![A game's earlier saves in RomM, each with the device it came from and a Restore button](docs/screenshots/versions.png) |
 
 ## What it needs
 
@@ -50,9 +81,13 @@ screen as not supported yet.
 ## Install
 
 Download `savehalla-<version>.apk` from the
-[latest release](https://github.com/ThePrismSystem/savehalla/releases/latest) and
-install it. The release also has the APK's SHA-256, which you can check with
+[Releases page](https://github.com/ThePrismSystem/savehalla/releases) and install it.
+Each release also has the APK's SHA-256, which you can check with
 `sha256sum -c savehalla-<version>.apk.sha256`.
+
+[Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to
+date. Add `https://github.com/ThePrismSystem/savehalla` there as an app and turn on
+Include prereleases, since every alpha is a prerelease.
 
 Then open SaveHalla and go through setup:
 
@@ -67,6 +102,25 @@ Then open SaveHalla and go through setup:
 From then on, closing a game uploads the saves and save states that changed. The
 Status screen shows each game's copy on the device next to the one in RomM.
 
+## If something goes wrong
+
+- The notification or the Status screen says the helper stopped: closed games aren't
+  uploaded until it runs again. Tap the notification, or Start helper on the Status
+  screen.
+- Uploads are waiting for RomM: SaveHalla keeps them and sends them once RomM can be
+  reached. If RomM opens in a browser on the same device, check that no VPN or
+  firewall app blocks SaveHalla.
+- RomM didn't accept the device's sign-in: open SaveHalla and sign in again. Saves
+  already in RomM stay there.
+- A game shows as not in RomM: its saves stay on the device until the game is in
+  RomM. Add it to RomM, or turn on Upload games RomM doesn't have in Settings.
+- An emulator is listed as not supported yet: SaveHalla doesn't know where it keeps
+  its saves. Ask for it in
+  [Feature Requests](https://github.com/ThePrismSystem/savehalla/discussions/categories/feature-requests).
+
+For anything else, [open a bug report](https://github.com/ThePrismSystem/savehalla/issues/new/choose).
+The form asks for your SaveHalla version, device, root method and emulator.
+
 ## How it works
 
 [docs/how-it-works.md](docs/how-it-works.md) covers the helper, how it starts, what it
@@ -76,9 +130,11 @@ lists the emulators and where each keeps its saves.
 
 ## Status
 
-SaveHalla has no release yet. All three phases of the design are built: it backs up
-saves and save states to RomM, brings newer ones back with two-way sync, restores
-older versions, and can upload games RomM doesn't have. The design is in
+SaveHalla is in alpha. All three phases of the design are built: it backs up saves
+and save states to RomM, brings newer ones back with two-way sync, restores older
+versions, and can upload games RomM doesn't have. Expect bugs, and start in Back up
+only mode, which never changes a save on the device, until you've seen it work with
+your emulators. The design is in
 [docs/superpowers/specs/2026-12-22-savehalla-design.md](docs/superpowers/specs/2026-12-22-savehalla-design.md)
 and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 
@@ -98,7 +154,7 @@ reached RomM.
 ## Support
 
 If SaveHalla is useful to you, you can support it on
-[Ko-fi](https://ko-fi.com/theprismsystem).
+[Ko-fi](https://ko-fi.com/theprismsystem). The Settings screen has the same link.
 
 ## Licenses
 
