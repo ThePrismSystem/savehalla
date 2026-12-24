@@ -91,7 +91,7 @@ class VersionsViewModel(
                 VersionsUiState(title, emptyList())
             } else {
                 try {
-                    val saves = Versions.list(client.sync, found.rom.id, settings.uploadSlot(deviceId))
+                    val saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId))
                     val emulator = graph.definitions.firstOrNull { found.pkg in it.packages }?.name ?: found.pkg
                     opened = Opened(path, found.pkg, emulator, saves)
                     VersionsUiState(title, rows(client, saves, deviceId))

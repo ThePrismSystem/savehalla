@@ -82,8 +82,10 @@ class SettingsTest {
     }
 
     @Test
-    fun backupOnlyUploadsToTheDeviceSlot() {
-        assertEquals("Thor", ready.copy(deviceName = "Thor").uploadSlot("dev"))
+    fun uploadSlotIncludesTheDeviceId() {
+        // Two Thors share a name; each backs up to its own slot, so RomM's cleanup keeps both.
+        assertEquals("Thor (01234567)", ready.copy(deviceName = "Thor").uploadSlot("0123456789abcdef"))
+        assertEquals("Thor (fedcba98)", ready.copy(deviceName = "Thor").uploadSlot("fedcba9876543210"))
         assertEquals("dev", ready.uploadSlot("dev"))
     }
 

@@ -192,7 +192,7 @@ class EndToEndDeviceTest {
             }
             shell("am force-stop $STAND_IN_PACKAGE")
 
-            val slot = graph.settings.read().deviceName
+            val slot = graph.settings.read().let { it.uploadSlot(checkNotNull(it.deviceId)) }
             val romId = romm.romId(DISC)
             var saves = emptyList<JSONObject>()
             var states = emptyList<JSONObject>()
@@ -270,7 +270,7 @@ class EndToEndDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             val romm = startSyncing(SyncMode.BACKUP_ONLY)
             val romId = romm.romId(DISC)
-            val slot = graph.settings.read().deviceName
+            val slot = graph.settings.read().let { it.uploadSlot(checkNotNull(it.deviceId)) }
             val inSlot = { romm.saves(romId).filter { it.optString("slot") == slot } }
 
             shell("am start -W -n $STAND_IN_PACKAGE/.WriteSavesActivity")

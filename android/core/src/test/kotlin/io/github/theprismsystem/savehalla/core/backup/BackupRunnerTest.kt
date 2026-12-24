@@ -184,7 +184,7 @@ class BackupRunnerTest {
         assertEquals(1, upload.romId)
         assertEquals("dolphin_standalone", upload.emulator)
         assertEquals("2512 of org.dolphinemu.dolphinemu", upload.emulatorVersion)
-        assertEquals("Thor", upload.slot)
+        assertEquals("Thor (dev-1)", upload.slot)
         assertEquals("dev-1", upload.deviceId)
         assertEquals("content1", upload.contentHash)
         assertEquals(5, upload.keep)
@@ -204,7 +204,7 @@ class BackupRunnerTest {
         assertEquals("2512 of org.dolphinemu.dolphinemu", saved.emulatorVersion)
         assertEquals("content1", saved.contentHash)
         assertEquals(NOW, saved.uploadedAtMs)
-        assertEquals("Thor", saved.slot)
+        assertEquals("Thor (dev-1)", saved.slot)
         assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), saved.snapshot)
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
     }

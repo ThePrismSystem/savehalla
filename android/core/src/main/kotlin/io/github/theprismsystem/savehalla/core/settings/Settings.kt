@@ -63,9 +63,19 @@ data class Settings(
 
     /**
      * The slot uploads go to: the shared one in two-way sync; otherwise one named after this device,
-     * so a backup never replaces a save another device made.
+     * with the start of its ID so two devices with the same name don't share it and a backup never
+     * replaces a save another device made.
      */
-    fun uploadSlot(deviceId: String): String = if (mode == SyncMode.TWO_WAY) SHARED_SLOT else deviceName ?: deviceId
+    fun uploadSlot(deviceId: String): String =
+        when {
+            mode == SyncMode.TWO_WAY -> SHARED_SLOT
+            deviceName != null -> "$deviceName (${deviceId.take(SLOT_ID_CHARS)})"
+            else -> deviceId
+        }
+
+    /** The slots a game's versions are listed from: [uploadSlot] and, for alpha.1 backups, the device name alone. */
+    fun versionSlots(deviceId: String): List<String> =
+        listOfNotNull(uploadSlot(deviceId), deviceName.takeIf { mode == SyncMode.BACKUP_ONLY })
 
     companion object {
         /** The choices the versions setting offers; null is "Off". */
@@ -73,6 +83,9 @@ data class Settings(
 
         /** The slot Argosy and RomM's own device sync treat as a game's current save. */
         const val SHARED_SLOT = "autosave"
+
+        /** How much of the device ID a backup slot's name carries. */
+        private const val SLOT_ID_CHARS = 8
     }
 }
 

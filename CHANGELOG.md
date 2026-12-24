@@ -29,6 +29,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
   the old save in place. Before, the failure was only logged, and the emulator could be left with
   a save it couldn't open. SD cards, which keep no owners, still take the save.
 
+### Changed
+
+- In backup only, each device's saves go to a slot named after the device plus the start of its
+  RomM device ID, such as "AYN Thor (1a2b3c4d)". Two devices with the same name used to share a slot,
+  and RomM's cleanup of old versions removed one device's backups as the other uploaded. Versions
+  still lists backups in the old slot.
+
 ### Fixed
 
 - When a save folder holds more than 20,000 files, or some SaveHalla can't open, two-way sync and
