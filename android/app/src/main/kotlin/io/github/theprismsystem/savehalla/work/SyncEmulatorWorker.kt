@@ -102,7 +102,7 @@ class SyncEmulatorWorker(
             }
         val runner = BackupRunner(collector, client, graph.records, graph.settings::read, environment)
         graph.safety.prune()
-        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg)) { running(session, pkg) }
+        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg), session::sees)
         val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()
         return sync.sync(pkg, access, runner, twoWay) to before
@@ -156,12 +156,6 @@ class SyncEmulatorWorker(
                 record.lastError?.startsWith(ROMM_ANSWERED) == true &&
                     record.lastError != before.games[key]?.lastError
             }?.let { (key, record) -> pathOfKey(key) to record.lastError.orEmpty().removePrefix(ROMM_ANSWERED) }
-
-    /** The emulators the helper sees running; any other answer counts [pkg] as running, so nothing is pulled. */
-    private suspend fun running(
-        session: HelperSession,
-        pkg: String,
-    ): Set<String> = if (session.sees(pkg)) setOf(pkg) else emptySet()
 
     private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
 

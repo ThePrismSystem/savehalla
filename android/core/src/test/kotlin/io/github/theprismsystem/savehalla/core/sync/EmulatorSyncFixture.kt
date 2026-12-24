@@ -309,7 +309,7 @@ abstract class EmulatorSyncFixture {
                 settings::read,
                 PullEnvironment(SafetyCopies(File(dir, "safety"), { now }), { now }, File(dir, "tmp")),
             ),
-        ) { emptySet() }
+        ) { false }
 
     protected fun glanceSync(definitions: List<EmulatorDefinition> = listOf(dolphin)) =
         EmulatorSync(

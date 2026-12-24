@@ -15,6 +15,7 @@ class HelperRequestHandlerTest {
     private val root: File = Files.createTempDirectory("handler").toFile().canonicalFile
     private val files = File(root, "data/data/pkg/files")
     private var watch: Watch? = null
+    private var looked: Collection<String>? = null
     private val held = mutableSetOf("pkg" to 7)
     private val resumed = mutableListOf<Pair<String, Int>>()
     private var overlays = 0
@@ -35,7 +36,7 @@ class HelperRequestHandlerTest {
             ownership = ownership,
             emulators =
                 object : EmulatorControl {
-                    override fun running() = setOf("pkg")
+                    override fun running(look: Collection<String>) = setOf("pkg").also { looked = look }
 
                     override fun ack(
                         pkg: String,
@@ -460,6 +461,13 @@ class HelperRequestHandlerTest {
     @Test
     fun runningNamesTheRunningEmulators() {
         assertEquals(RunningPackages(8, listOf("pkg")), handler.handle(Running(8)).first)
+    }
+
+    @Test
+    fun runningLooksAtTheNamedPackagesWithoutChangingTheWatch() {
+        handler.handle(Running(8, listOf("org.emu")))
+        assertEquals(listOf("org.emu"), looked)
+        assertNull(watch)
     }
 
     @Test

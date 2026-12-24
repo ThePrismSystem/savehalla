@@ -62,7 +62,10 @@ class HelperServer(
 
     private val emulators =
         object : EmulatorControl {
-            override fun running() = synchronized(detector) { detector.running() }
+            override fun running(look: Collection<String>): Set<String> {
+                if (!watched.containsAll(look)) watch(look.toSet())
+                return synchronized(detector) { detector.running() }
+            }
 
             override fun ack(
                 pkg: String,

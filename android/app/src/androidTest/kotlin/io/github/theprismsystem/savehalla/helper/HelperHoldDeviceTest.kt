@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.helper.sees
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -85,6 +86,24 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)
                 while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    @Test
+    fun holdsSurviveARunningCheck() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                val other = requireNotNull(HelperClient(context).connect(scope))
+                try {
+                    other.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName, FAKE)) }
+                    other.sees(context.packageName)
+                } finally {
+                    other.close()
+                }
+                val held = next(EventType.HELD)
+                shell("am start -n $FAKE/.WriteSavesActivity")
+                val pid = held.await().pid
+                assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
             }
         }
 

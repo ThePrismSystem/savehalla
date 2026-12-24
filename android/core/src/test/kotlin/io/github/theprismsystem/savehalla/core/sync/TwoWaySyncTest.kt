@@ -182,7 +182,7 @@ class TwoWaySyncTest {
             settings::read,
             PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "pull")),
         )
-    private val twoWay = TwoWaySync(records, TwoWay(source, puller) { running }, { NOW })
+    private val twoWay = TwoWaySync(records, TwoWay(source, puller) { it in running }, { NOW })
     private val runner =
         BackupRunner(
             collector,

@@ -20,7 +20,7 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 class TwoWay(
     val source: SaveSource,
     val puller: PullRunner,
-    val running: suspend () -> Set<String>,
+    val running: suspend (String) -> Boolean,
 )
 
 /**

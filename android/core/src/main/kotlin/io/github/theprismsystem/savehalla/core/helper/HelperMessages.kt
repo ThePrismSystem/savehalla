@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 4
+    const val VERSION = 5
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -124,11 +124,16 @@ data class AllowOverlay(
     override val id: Long,
 ) : ControlRequest
 
-/** Which watched emulators have a process alive, answered with [RunningPackages]. */
+/**
+ * Which watched emulators have a process alive, answered with [RunningPackages]. The helper starts
+ * watching [look] first, so a helper that has only just started sees those packages' processes. It
+ * changes no client's watch and no launch holds.
+ */
 @Serializable
 @SerialName("running")
 data class Running(
     override val id: Long,
+    val look: List<String> = emptyList(),
 ) : ControlRequest
 
 /**

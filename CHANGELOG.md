@@ -13,6 +13,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - Two emulators that play the same game file, such as Azahar and Azahar RF, each keep their own
   record of its save. Two-way sync no longer pulls one emulator's save into the other or reports
   conflicts that aren't there.
+- A sync no longer releases an emulator that SaveHalla is holding at launch to check RomM for a
+  newer save, so that check now runs every time.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

@@ -5,8 +5,8 @@ package io.github.theprismsystem.savehalla.core.helper
  * [Resume] and [AllowOverlay] about the watched emulators, and [SetBootLine] for the boot script.
  */
 interface EmulatorControl {
-    /** The watched packages with a process alive. */
-    fun running(): Set<String>
+    /** The watched packages with a process alive, after also watching [look]. */
+    fun running(look: Collection<String>): Set<String>
 
     /** Keeps [pkg]'s process held while the app asks RomM; false when it isn't held any more. */
     fun ack(

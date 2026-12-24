@@ -1,13 +1,13 @@
 ---
 # savehalla-eeol
 title: Checking whether an emulator is running turns off launch holds
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T14:59:20Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: App code review, Simplification revie
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -38,3 +38,7 @@ PR 1: Stop silent data problems. Found by: App code review, Simplification revie
 - **Change:** make it `suspend (String) -> Boolean`. The worker passes `session::sees` and the adapter function goes away. Tests to update: `EmulatorSyncFixture.kt:303`, `TwoWaySyncTest.kt:182`.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+`Running` now carries the packages to look at (`look`), and the helper starts watching them without touching any client's watch or the launch holds. `sees(pkg)` sends only that request. The protocol is 5, so an alpha.1 helper is restarted. `TwoWay.running` takes the package and the worker passes `session::sees`. Tests: HelperSessionTest.seesSendsOnlyARunningRequest, HelperRequestHandlerTest.runningLooksAtTheNamedPackagesWithoutChangingTheWatch, HelperLauncherTest.olderProtocolHelperIsRestarted, device HelperHoldDeviceTest.holdsSurviveARunningCheck.

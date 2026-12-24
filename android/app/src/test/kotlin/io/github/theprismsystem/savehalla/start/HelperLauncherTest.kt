@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.start
 
+import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.files.FakeHelper
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,9 @@ class HelperLauncherTest {
     /** The version of the helper listening now, or null when none is. */
     private var running: Long? = null
 
+    /** The protocol the helper listening now speaks. */
+    private var protocol = HelperProtocol.VERSION
+
     private inner class FakeStarter(
         override val id: String,
         private val isAvailable: Boolean = true,
@@ -37,7 +41,10 @@ class HelperLauncherTest {
 
         override suspend fun start(command: String): StartResult {
             commands += command
-            if (result == StartResult.Sent) running = startsVersion
+            if (result == StartResult.Sent) {
+                running = startsVersion
+                protocol = HelperProtocol.VERSION
+            }
             return result
         }
     }
@@ -46,10 +53,10 @@ class HelperLauncherTest {
         connects++
         val version = running ?: return null
         val helper =
-            FakeHelper(root, emptySet(), scope, version) {
+            FakeHelper(root, emptySet(), scope, version, protocol = protocol, onStop = {
                 stops++
                 running = null
-            }
+            })
         helpers += helper
         return helper.session
     }
@@ -129,6 +136,17 @@ class HelperLauncherTest {
             running = APP_VERSION
             val thor = FakeStarter("thor")
             assertIs<LaunchResult.Running>(launcher(thor).restart(null))
+            assertEquals(1, stops)
+            assertEquals(listOf("start with thor"), thor.commands)
+        }
+
+    @Test
+    fun olderProtocolHelperIsRestarted() =
+        runBlocking {
+            running = APP_VERSION
+            protocol = HelperProtocol.VERSION - 1
+            val thor = FakeStarter("thor")
+            assertIs<LaunchResult.Running>(launcher(thor).ensureRunning(null))
             assertEquals(1, stops)
             assertEquals(listOf("start with thor"), thor.commands)
         }
