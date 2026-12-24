@@ -27,7 +27,7 @@ interface EmulatorControl {
     fun releaseAll()
 
     /** Lets the helper's own app draw over the emulators, for the launch popup. */
-    fun allowOverlay()
+    fun allowOverlay(): Boolean
 
     /** Adds or removes the helper's line in the firmware's boot script; false when there is none. */
     fun setBootLine(enabled: Boolean): Boolean

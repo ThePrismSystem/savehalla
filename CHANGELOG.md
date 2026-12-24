@@ -26,6 +26,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- The launch question about RomM's newer save now closes in time to leave the download and restore
+  15 seconds of the hold on the emulator, and a pull stops before writing if the emulator has
+  started anyway, so a save is never replaced under a running game. A pull at launch that fails
+  waits as a conflict with a notification, and when RomM has signed this device out, SaveHalla
+  says so.
+- When Android won't let SaveHalla show the launch question, RomM's newer saves wait as conflicts
+  with a notification. Before, they were dropped and the game started on the older save each time.
 - A choice you made on the "Both saves changed" screen that couldn't be carried out is kept for the
   next sync, and the screen says why it didn't go through. Before, the choice was dropped and you
   were asked again with no explanation. A helper that stops mid-pull now makes the sync try again

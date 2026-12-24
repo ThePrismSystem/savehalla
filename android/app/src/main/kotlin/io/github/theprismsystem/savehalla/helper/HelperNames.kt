@@ -6,6 +6,9 @@ object HelperNames {
     const val WAKE_PACKAGE_EXTRA = "package"
     const val HOLD_ACTION = "io.github.theprismsystem.savehalla.EMULATOR_HELD"
     const val WAKE_PID_EXTRA = "pid"
+
+    /** When the hold began, in the device's milliseconds. */
+    const val WAKE_AT_EXTRA = "at"
     const val WAKE_RECEIVER = "io.github.theprismsystem.savehalla.work.WakeReceiver"
     const val PROCESS_NAME = "savehalla-helper"
 

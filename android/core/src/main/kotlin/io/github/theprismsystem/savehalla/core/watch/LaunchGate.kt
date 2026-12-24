@@ -10,8 +10,13 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
  */
 class LaunchGate(
     private val answerMs: Long = 3_000,
-    private val limitMs: Long = 60_000,
+    private val limitMs: Long = LIMIT_MS,
 ) {
+    companion object {
+        /** The longest the helper holds a starting emulator, counted from the hold's start. */
+        const val LIMIT_MS = 60_000L
+    }
+
     data class Hold(
         val pkg: String,
         val pid: Int,

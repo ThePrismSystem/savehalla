@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class LaunchCheckTest {
     private val pkg = "org.dolphinemu.dolphinemu"
@@ -130,6 +131,21 @@ class LaunchCheckTest {
             slowMs = 5_000
             assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
             assertEquals(LaunchCheck.BUDGET_MS, currentTime)
+        }
+
+    @Test
+    fun slowCheckSaysHowLongTheWalkTook() =
+        runTest {
+            val logs = mutableListOf<String>()
+            val timed = LaunchCheck(source, { records }, ::glance, log = { logs += it }, now = { currentTime })
+            saves = listOf(save(1, "theirs"))
+            slowMs = 5_000
+            assertEquals(LaunchDecision.Resume, timed.check(pkg, "dev-1"))
+            assertEquals(listOf("The launch check of $pkg gave up after 2000 ms; the walk took 0 ms"), logs)
+            failure = RommException.Unreachable(IOException("down"))
+            slowMs = 0
+            timed.check(pkg, "dev-1")
+            assertTrue("RomM can't be reached" in logs.last(), logs.last())
         }
 
     @Test

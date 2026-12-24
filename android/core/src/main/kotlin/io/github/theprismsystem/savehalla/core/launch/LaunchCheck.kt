@@ -47,24 +47,44 @@ class LaunchCheck(
     private val records: () -> SyncRecords,
     private val glance: suspend (pkg: String) -> LaunchGlance?,
     private val budgetMs: Long = BUDGET_MS,
+    private val log: (String) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     suspend fun check(
         pkg: String,
         deviceId: String,
-    ): LaunchDecision =
-        try {
-            withTimeoutOrNull(budgetMs) { decide(pkg, deviceId) } ?: LaunchDecision.Resume
-        } catch (_: RommException) {
-            LaunchDecision.Resume
-        } catch (_: IOException) {
-            LaunchDecision.Resume
+    ): LaunchDecision {
+        val started = now()
+        var walkedMs: Long? = null
+        return try {
+            withTimeoutOrNull(budgetMs) { decide(pkg, deviceId) { walkedMs = now() - started } }
+                ?: LaunchDecision.Resume.also {
+                    // Says how often the question can't be asked in time, and whether the walk is why.
+                    val walk = walkedMs?.let { "the walk took $it ms" } ?: "the walk hadn't finished"
+                    log("The launch check of $pkg gave up after $budgetMs ms; $walk")
+                }
+        } catch (e: RommException) {
+            failed(pkg, e)
+        } catch (e: IOException) {
+            failed(pkg, e)
         }
+    }
+
+    private fun failed(
+        pkg: String,
+        e: Exception,
+    ): LaunchDecision {
+        log("The launch check of $pkg failed: ${e.message}")
+        return LaunchDecision.Resume
+    }
 
     private suspend fun decide(
         pkg: String,
         deviceId: String,
+        walked: () -> Unit,
     ): LaunchDecision {
         val seen = glance(pkg)
+        walked()
         val ids =
             seen
                 ?.targets

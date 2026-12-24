@@ -45,10 +45,14 @@ class PullEnvironment(
     val tempDir: File,
 )
 
-/** One emulator's save root as a sync run found it. */
+/**
+ * One emulator's save root as a sync run found it. [proceed] says whether a pull may still write;
+ * when it says no, the pull stops before writing and answers [PullOutcome.Conflict].
+ */
 class PullPass(
     val run: EmulatorRun,
     val access: SaveRootAccess,
+    val proceed: () -> Boolean = { true },
 )
 
 /** A pass over the emulator's plain [access], read through the run's redirects. */
@@ -85,6 +89,7 @@ class PullRunner(
                     identity == null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
                     else ->
                         fetch(target, pass.run.pkg) { client.downloadSave(remote.id, deviceId, unit) }
+                            ?: PullOutcome.Conflict.takeUnless { pass.proceed() }
                             ?: restore(
                                 pass,
                                 SaveRestore(

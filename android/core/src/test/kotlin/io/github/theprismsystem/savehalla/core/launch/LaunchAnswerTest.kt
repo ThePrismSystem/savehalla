@@ -1,0 +1,103 @@
+package io.github.theprismsystem.savehalla.core.launch
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
+import io.github.theprismsystem.savehalla.core.sync.PullOutcome
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class LaunchAnswerTest {
+    private val dir: File = Files.createTempDirectory("answer").toFile()
+    private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
+    private val answer = LaunchAnswer(records, PKG)
+    private val kirby = LaunchOffer(gshe, save(70, 1), conflict = false)
+    private val zelda = LaunchOffer(gale, save(71, 2), conflict = true)
+    private val offer = LaunchDecision.Offer(listOf(kirby, zelda))
+
+    private fun save(
+        id: Int,
+        romId: Int,
+    ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", romId, "dolphin_standalone", "dev-2")
+
+    private fun conflictOf(game: LaunchOffer) =
+        records.read().conflicts[Conflicts.key(PKG, game.target.game.path, null)]
+
+    @AfterTest
+    fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun popupDeadlineLeavesTimeForThePull() {
+        // Held at 1 s, asked at 6 s: the hold ends at 61 s, and the pull keeps its 15 s.
+        assertEquals(40_000, LaunchAnswer.answerWindowMs(heldAtMs = 1_000, nowMs = 6_000))
+        assertEquals(0, LaunchAnswer.answerWindowMs(heldAtMs = 1_000, nowMs = 50_000))
+    }
+
+    @Test
+    fun releaseDuringThePullStopsBeforeWriting() {
+        var released = false
+        val pulled = mutableListOf<LaunchOffer>()
+        val outcomes =
+            runBlocking {
+                answer.act(true, offer, listOf(null, 5L), { released }) { game ->
+                    pulled += game
+                    // The helper lets the emulator run while this pull is under way.
+                    released = true
+                    PullOutcome.Pulled
+                }
+            }
+        assertEquals(listOf(kirby), pulled)
+        assertEquals(listOf(kirby to PullOutcome.Pulled, zelda to PullOutcome.Conflict), outcomes)
+        assertNull(conflictOf(kirby))
+        assertEquals(71, conflictOf(zelda)?.remoteId)
+    }
+
+    @Test
+    fun pullsThatDidntComeDownWaitAsConflicts() {
+        val failed = PullOutcome.Failed("no space")
+        val outcomes =
+            runBlocking {
+                answer.act(true, offer, listOf(null, null), { false }) { game ->
+                    if (game == kirby) PullOutcome.SignedOut else failed
+                }
+            }
+        assertEquals(listOf(kirby to PullOutcome.SignedOut, zelda to failed), outcomes)
+        assertEquals(70, conflictOf(kirby)?.remoteId)
+        assertEquals("dev-2", conflictOf(zelda)?.remoteDevice)
+    }
+
+    @Test
+    fun bKeepsThisDevicesSaves() {
+        assertEquals(
+            emptyList(),
+            runBlocking {
+                answer.act(false, offer, listOf(null, null), { false }) { error("no pull") }
+            },
+        )
+        val keys = offer.games.map { Conflicts.key(PKG, it.target.game.path, null) }
+        assertEquals(keys.associateWith { Choice.KEEP_DEVICE }, records.read().answers)
+    }
+
+    @Test
+    fun unansweredOffersWaitAsConflicts() {
+        // No answer in time, or no popup because the overlay isn't allowed.
+        runBlocking { answer.act(null, offer, listOf(3L, null), { false }) { error("no pull") } }
+        assertEquals(3L, conflictOf(kirby)?.localChangedAtMs)
+        assertEquals(71, conflictOf(zelda)?.remoteId)
+    }
+
+    private companion object {
+        const val PKG = "org.dolphinemu.dolphinemu"
+    }
+}

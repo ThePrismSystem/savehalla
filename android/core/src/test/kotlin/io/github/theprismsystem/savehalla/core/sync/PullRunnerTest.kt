@@ -394,6 +394,16 @@ class PullRunnerTest {
     }
 
     @Test
+    fun releasedHoldStopsThePullBeforeWriting() {
+        // The helper let the emulator run while RomM's save was downloading: writing now would be under it.
+        val outcome =
+            runBlocking { runner.pullSave(PullPass(run, access) { false }, gshe, remoteSave, listOf(gci(gshe)), false) }
+        assertEquals(PullOutcome.Conflict, outcome)
+        assertEquals(emptyList(), restorer.requests)
+        assertEquals(emptyList(), kept())
+    }
+
+    @Test
     fun helperGoneEndsTheRunForARetry() {
         val gone =
             object : SaveRootAccess by access {

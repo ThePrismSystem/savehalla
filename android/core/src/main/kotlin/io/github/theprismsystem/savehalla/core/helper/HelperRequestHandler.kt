@@ -69,7 +69,12 @@ class HelperRequestHandler(
                 }
             is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
             is Running -> RunningPackages(request.id, emulators.running(request.look).sorted())
-            is AllowOverlay -> Ok(request.id).also { emulators.allowOverlay() }
+            is AllowOverlay ->
+                if (emulators.allowOverlay()) {
+                    Ok(request.id)
+                } else {
+                    Failure(request.id, FailureCode.IO, "Android didn't let SaveHalla draw over other apps")
+                }
             is SetBootLine ->
                 if (emulators.setBootLine(request.enabled)) {
                     Ok(request.id)

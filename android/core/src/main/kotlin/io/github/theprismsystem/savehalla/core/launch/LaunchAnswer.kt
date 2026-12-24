@@ -1,0 +1,77 @@
+package io.github.theprismsystem.savehalla.core.launch
+
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflict
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
+import io.github.theprismsystem.savehalla.core.sync.PullOutcome
+import io.github.theprismsystem.savehalla.core.watch.LaunchGate
+
+/**
+ * Carries out the player's answer while the helper holds a starting emulator of [pkg]. A pulls RomM's saves
+ * one game at a time until the hold ends; B keeps this device's for the next sync to upload; no
+ * answer, or no popup to ask with, leaves the offers as conflicts. Whatever A asked for that didn't
+ * come down waits as a conflict too.
+ */
+class LaunchAnswer(
+    private val records: JsonFileStore<SyncRecords>,
+    private val pkg: String,
+) {
+    /**
+     * What became of each pull A asked for; empty for B or no answer. [hereMs] is when each game's
+     * save last changed here, and [released] whether the helper has let the emulator run.
+     */
+    suspend fun act(
+        choice: Boolean?,
+        offer: LaunchDecision.Offer,
+        hereMs: List<Long?>,
+        released: () -> Boolean,
+        pull: suspend (LaunchOffer) -> PullOutcome,
+    ): List<Pair<LaunchOffer, PullOutcome>> =
+        when (choice) {
+            true ->
+                offer.games.zip(hereMs).map { (game, here) ->
+                    // Once the emulator runs, a pull would write under it.
+                    val outcome = if (released()) PullOutcome.Conflict else pull(game)
+                    if (outcome != PullOutcome.Pulled) conflicted(game, here)
+                    game to outcome
+                }
+            false -> {
+                val keys = offer.games.map { Conflicts.key(pkg, it.target.game.path, null) }
+                records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
+                emptyList()
+            }
+            null -> emptyList<Pair<LaunchOffer, PullOutcome>>().also { leave(offer, hereMs) }
+        }
+
+    /** Leaves RomM's newer saves as conflicts, for when the player can't be asked or didn't answer. */
+    fun leave(
+        offer: LaunchDecision.Offer,
+        hereMs: List<Long?>,
+    ) {
+        offer.games.zip(hereMs) { game, here -> conflicted(game, here) }
+    }
+
+    private fun conflicted(
+        game: LaunchOffer,
+        changedAtMs: Long?,
+    ) {
+        val remote = game.remote
+        val conflict =
+            Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = changedAtMs)
+                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId)
+        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
+    }
+
+    companion object {
+        /** Kept for the download, the safety copy and the restore after the player answers. */
+        const val PULL_BUDGET_MS = 15_000L
+
+        /** How long the popup can wait for an answer at [nowMs] and still leave the pull its time. */
+        fun answerWindowMs(
+            heldAtMs: Long,
+            nowMs: Long,
+        ): Long = (heldAtMs + LaunchGate.LIMIT_MS - PULL_BUDGET_MS - nowMs).coerceAtLeast(0)
+    }
+}
