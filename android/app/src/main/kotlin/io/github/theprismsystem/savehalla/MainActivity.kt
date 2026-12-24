@@ -22,6 +22,7 @@ import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @DeviceOnly
@@ -39,7 +40,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        SyncStatusService.startIfWanted(this)
+        // Reads the settings, so off the main thread.
+        lifecycleScope.launch(Dispatchers.IO) { SyncStatusService.startIfWanted(this@MainActivity) }
         val models = AppModels(status, games, emulators, settings, Asks(which, conflict, versions, uploads), setup)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
         val bottom = BottomScreenController(this, status.focused, StatusActions(onUploadNow = status::uploadNow))

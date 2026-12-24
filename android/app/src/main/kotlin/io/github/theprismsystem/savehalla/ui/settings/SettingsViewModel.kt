@@ -76,15 +76,22 @@ class SettingsViewModel(
         )
     }
 
-    private fun change(block: (Settings) -> Settings) {
-        graph.settings.update(block)
-        changes.update { it + 1 }
+    /** Writes the change off the main thread, then runs [then] with the new settings. */
+    private fun change(
+        block: (Settings) -> Settings,
+        then: (Settings) -> Unit = {},
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            then(graph.settings.update(block))
+            changes.update { it + 1 }
+        }
     }
 
     fun notification(mode: NotificationMode) {
-        change { it.copy(notification = mode) }
         val app = getApplication<Application>()
-        if (mode == NotificationMode.ALWAYS) SyncStatusService.startIfWanted(app) else SyncStatusService.stop(app)
+        change({ it.copy(notification = mode) }) {
+            if (mode == NotificationMode.ALWAYS) SyncStatusService.startIfWanted(app) else SyncStatusService.stop(app)
+        }
     }
 
     /** The sync mode, for the header; setup chooses it too, so it is read again while shown. */
@@ -95,16 +102,16 @@ class SettingsViewModel(
 
     /** Switches the mode and tells the helper which emulators to hold as they start. */
     fun mode(mode: SyncMode) {
-        change { it.copy(mode = mode) }
-        StartHelperWorker.enqueue(getApplication())
+        change({ it.copy(mode = mode) }) { StartHelperWorker.enqueue(getApplication()) }
     }
 
-    fun keepVersions(keep: Int?) = change { it.copy(keepVersions = keep) }
+    fun keepVersions(keep: Int?) = change({ it.copy(keepVersions = keep) })
 
     /** With the start file, the helper also adds its line to the firmware's boot script, or takes it out. */
     fun startAtBoot(on: Boolean) {
-        change { it.copy(startAtBoot = on) }
-        if (graph.settings.read().starter == StartFile.STARTER) StartHelperWorker.enqueue(getApplication())
+        change({ it.copy(startAtBoot = on) }) { now ->
+            if (now.starter == StartFile.STARTER) StartHelperWorker.enqueue(getApplication())
+        }
     }
 
     /** Adds the folder a document tree link points to, or says the location can't be used; the next run scans again. */
@@ -112,19 +119,21 @@ class SettingsViewModel(
         val path = DocumentTree.toPath(link)
         folderError.value = path == null
         if (path == null) return
-        change { it.copy(gameFolders = (it.gameFolders + path).distinct()) }
-        graph.times.update { it.copy(libraryMs = 0) }
+        change({ it.copy(gameFolders = (it.gameFolders + path).distinct()) }) {
+            graph.times.update { it.copy(libraryMs = 0) }
+        }
     }
 
     fun removeFolder(path: String) {
-        change { it.copy(gameFolders = it.gameFolders - path) }
-        graph.times.update { it.copy(libraryMs = 0) }
+        change({ it.copy(gameFolders = it.gameFolders - path) }) { graph.times.update { it.copy(libraryMs = 0) } }
     }
 
     fun signOut() {
-        graph.account.signOut()
-        SyncStatusService.stop(getApplication())
-        changes.update { it + 1 }
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.account.signOut()
+            SyncStatusService.stop(getApplication())
+            changes.update { it + 1 }
+        }
     }
 
     /** Stops the helper and starts a new one, which is told the watched emulators again. */

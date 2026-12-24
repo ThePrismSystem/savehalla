@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Changing a setting, watching an emulator or picking a game folder no longer writes to storage on
+  the screen's own thread, which could make the screen stutter on a slow card.
 - Leaving the sign-in or Versions screen stops the RomM calls it started.
 - With notifications turned off, Status says so and offers a button to turn them on. Before,
   SaveHalla's notices about games that need you were dropped without a word.
