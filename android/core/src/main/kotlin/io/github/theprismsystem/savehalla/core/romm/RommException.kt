@@ -24,10 +24,14 @@ sealed class RommException(
         cause: IOException,
     ) : RommException("RomM can't be reached (${cause::class.simpleName})", cause)
 
+    /** RomM answered with success, but with a body SaveHalla couldn't read, so what it did is unknown. */
+    val unreadableAnswer: Boolean get() = this is Http && code in OK_CODES
+
     /** Worth trying again later: RomM couldn't be reached or failed itself. Any other answer will be the same. */
     val retryable: Boolean get() = this is Unreachable || (this is Http && code >= SERVER_ERROR)
 
     private companion object {
         const val SERVER_ERROR = 500
+        val OK_CODES = 200..299
     }
 }

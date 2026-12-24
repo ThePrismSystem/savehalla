@@ -101,7 +101,16 @@ class RommClient(
                 .addQueryParameter("overwrite", upload.overwrite.toString())
         upload.keep?.let { url.addQueryParameter("autocleanup_limit", it.toString()) }
         val body = multipart("saveFile", upload.fileName, upload.body)
-        return api.post(url.build(), body, SaveDto.serializer()).toSave()
+        return try {
+            api.post(url.build(), body, SaveDto.serializer()).toSave()
+        } catch (e: RommException.Http) {
+            // RomM took the upload but its answer didn't arrive readable: the newest save this device
+            // made in the slot is it, and uploading again would only add a copy.
+            if (!e.unreadableAnswer) throw e
+            saves(upload.romId, upload.slot)
+                .filter { it.originDeviceId == upload.deviceId }
+                .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id }) ?: throw e
+        }
     }
 
     override suspend fun uploadState(upload: StateUpload): RommState {

@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A save RomM accepted, but whose answer arrived garbled, counts as uploaded. Before, it was sent
+  again on the next sync, and in two-way sync it could show up as a conflict with itself.
 - When a save from RomM can't be written to this device, as on a full card, the game says so.
   Before, it said RomM couldn't be reached and tried again over and over.
 - Signing in again backs up the emulators you closed while RomM wasn't accepting the sign-in.
