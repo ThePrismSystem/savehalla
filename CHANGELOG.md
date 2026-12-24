@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A setting changed while the helper was starting, such as during the root prompt, reaches the
+  helper. Before, the helper kept the emulators it watched before the change.
 - The six-hourly check skips an emulator that is open. Before, when SaveHalla's status service
   wasn't running, it could back up a save the emulator was halfway through writing.
 - When the helper doesn't answer or fails to start, the backup of an emulator you just closed is
