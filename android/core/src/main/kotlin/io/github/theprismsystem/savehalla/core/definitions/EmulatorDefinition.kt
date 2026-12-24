@@ -96,7 +96,8 @@ fun EmulatorDefinition.plays(game: LocalGame): Boolean = PlatformSlugs.anyOf(pla
  * says. Dolphin's are `<first letter>.ini`, `<first three>.ini`, then `<six-character ID>.ini`, the later
  * winning; the game's save ID is the first four characters of that ID, so any maker code matches, and files
  * for one revision of a disc are left out, since the game's revision isn't known. DuckStation's is
- * `<serial>.ini`.
+ * `<serial>.ini`, and
+ * PCSX2's `<serial>_<CRC>.ini`.
  */
 fun EmulatorDefinition.gameOptions(
     files: Map<String, String>,
@@ -105,6 +106,10 @@ fun EmulatorDefinition.gameOptions(
     val names =
         when (gameSettings?.naming) {
             GameSettingsNaming.SERIAL -> listOf("${game.titleId}.ini")
+            GameSettingsNaming.SERIAL_CRC -> {
+                val own = Regex("${Regex.escape(game.titleId)}_[0-9A-Fa-f]{8}\\.ini")
+                files.keys.filter { own.matches(it) }.sorted()
+            }
             else -> {
                 val id = game.saveId
                 val own = Regex("${Regex.escape(id)}[A-Z0-9]{2}\\.ini")
@@ -137,4 +142,8 @@ enum class GameSettingsNaming {
     /** DuckStation's: `<serial>.ini`. */
     @SerialName("serial")
     SERIAL,
+
+    /** PCSX2's: `<serial>_<CRC>.ini`, the CRC being eight hex digits. */
+    @SerialName("serial-crc")
+    SERIAL_CRC,
 }

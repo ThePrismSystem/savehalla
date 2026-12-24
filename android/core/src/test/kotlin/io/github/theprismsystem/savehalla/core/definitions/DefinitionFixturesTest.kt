@@ -214,6 +214,40 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun armsx2ReadsItsGameFoldersFromItsPreferences() {
+        val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
+        assertEquals(
+            listOf("/storage/emulated/0/PS2", "/storage/1234-ABCD/PS2 Games"),
+            definition("pcsx2").gameFolders.flatMap { it.read(prefs) }.distinct(),
+        )
+        // Versions before the folder list kept one folder under "roms".
+        val legacy = "<map><string name=\"roms\">/storage/emulated/0/Old PS2</string></map>"
+        assertEquals(
+            listOf("/storage/emulated/0/Old PS2"),
+            definition("pcsx2").gameFolders.flatMap { it.read(legacy) },
+        )
+    }
+
+    @Test
+    fun armsx2ReadsItsCardNamesFromItsOwnSettingsFile() {
+        // ARMSX2 keeps PCSX2's settings in PCSX2-Android.ini; an old inis/PCSX2.ini beside it is stale.
+        assertEquals("Armsx2.ps2", definition("pcsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
+    }
+
+    @Test
+    fun pcsx2GameSettingsMoveItsCard() {
+        val pcsx2 = definition("pcsx2")
+        assertEquals(GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL_CRC), pcsx2.gameSettings)
+        val files =
+            mapOf(
+                "SLUS-20152_1A2B3C4D.ini" to "[MemoryCards]\nSlot1_Filename = Mine.ps2\n",
+                "SLUS-20153_00000000.ini" to "[MemoryCards]\nSlot1_Filename = Other.ps2\n",
+            )
+        val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
+        assertEquals(mapOf("Slot1_Filename" to "Mine.ps2"), pcsx2.gameOptions(files, game))
+    }
+
+    @Test
     fun ppssppReadsItsGameFolder() {
         assertEquals(listOf("/storage/emulated/0/PSP Games"), folders("ppsspp", "PSP/SYSTEM/ppsspp.ini"))
     }

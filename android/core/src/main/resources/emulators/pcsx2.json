@@ -35,6 +35,12 @@
         "folder": "memcards",
         "from": [
           {
+            "file": "{root}/PCSX2-Android.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "MemoryCards"
+          },
+          {
             "file": "{root}/inis/PCSX2.ini",
             "format": "ini",
             "section": "Folders",
@@ -47,6 +53,12 @@
         "folder": "sstates",
         "from": [
           {
+            "file": "{root}/PCSX2-Android.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "Savestates"
+          },
+          {
             "file": "{root}/inis/PCSX2.ini",
             "format": "ini",
             "section": "Folders",
@@ -54,8 +66,30 @@
           }
         ],
         "relativeTo": ""
+      },
+      {
+        "folder": "gamesettings",
+        "from": [
+          {
+            "file": "{root}/PCSX2-Android.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "GameSettings"
+          },
+          {
+            "file": "{root}/inis/PCSX2.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "GameSettings"
+          }
+        ],
+        "relativeTo": ""
       }
     ]
+  },
+  "gameSettings": {
+    "folder": "gamesettings",
+    "naming": "serial-crc"
   },
   "options": [
     {
@@ -66,6 +100,18 @@
     },
     {
       "file": "inis/PCSX2.ini",
+      "section": "MemoryCards",
+      "key": "Slot2_Filename",
+      "option": "Slot2_Filename"
+    },
+    {
+      "file": "PCSX2-Android.ini",
+      "section": "MemoryCards",
+      "key": "Slot1_Filename",
+      "option": "Slot1_Filename"
+    },
+    {
+      "file": "PCSX2-Android.ini",
       "section": "MemoryCards",
       "key": "Slot2_Filename",
       "option": "Slot2_Filename"
@@ -84,14 +130,26 @@
       "format": "ini",
       "section": "GameList",
       "keyPattern": "RecursivePaths|Paths"
+    },
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-json-list",
+      "key": "romsDirs"
+    },
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-xml",
+      "key": "roms"
     }
   ],
   "sources": [
     "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
-    "NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/<CRC>.ini can override it, which Phase 1 doesn't read",
+    "NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename from inis/PCSX2.ini",
     "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards",
     "PCSX2 inis/PCSX2.ini: game folders are [GameList] RecursivePaths and Paths, as in DuckStation",
     "ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)",
-    "ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards and Savestates in inis/PCSX2.ini (defaults memcards and sstates), a relative path being below the data folder"
+    "ARMSX2 platforms/android/app/src/main/cpp/native-lib.cpp: PCSX2's settings are <data folder>/PCSX2-Android.ini, the base settings layer, and a game's own are gamesettings/<serial>_<CRC>.ini, read as the game layer",
+    "ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards, Savestates and GameSettings (defaults memcards, sstates and gamesettings), a relative path being below the data folder",
+    "ARMSX2 platforms/android MainActivityRuntime.kt: game folders are the romsDirs preference in shared_prefs/ARMSX2.xml, a JSON list; older versions kept one folder under roms"
   ]
 }

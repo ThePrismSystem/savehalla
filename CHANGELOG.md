@@ -42,8 +42,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   card.
 - A folder picked under Documents in Android's file picker is read as the Documents folder it is.
 - XenDroid saves kept in a second content folder, such as one on an SD card, are found.
-- ARMSX2 saves are found in the system folder you picked in its setup, and NetherSX2 and ARMSX2
-  memory cards and save states are found after you move their folders in `PCSX2.ini`.
+- ARMSX2 saves are found in the system folder you picked in its setup, using the memory card names
+  and game folders from ARMSX2's own settings. NetherSX2 and ARMSX2 memory cards and save states
+  are found after you move their folders, and a game's own memory card is used for that game.
 - DuckStation memory cards and save states are found after you move their folders or name a
   shared card in its settings, and a game's own card type is used for that game.
 - RetroArch saves and states are found after a core, content folder or game override moves their
