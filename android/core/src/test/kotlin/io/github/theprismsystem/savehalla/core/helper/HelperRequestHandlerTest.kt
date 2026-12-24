@@ -3,12 +3,14 @@ package io.github.theprismsystem.savehalla.core.helper
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -82,10 +84,14 @@ class HelperRequestHandlerTest {
         PinnedFolders by PathFolders() {
         val calls = mutableListOf<String>()
 
+        /** What setting an owner throws, when set. */
+        var failure: IOException? = null
+
         override fun likeFile(
             model: File,
             target: File,
         ) {
+            failure?.let { throw it }
             calls += "file ${model.name} -> ${target.name}"
         }
 
@@ -93,6 +99,7 @@ class HelperRequestHandlerTest {
             folder: File,
             target: File,
         ) {
+            failure?.let { throw it }
             calls += "folder ${folder.name} -> ${target.name}"
         }
     }
@@ -520,6 +527,64 @@ class HelperRequestHandlerTest {
         }
         assertFalse(stuck, "the read waited on the pipe")
         assertIs<Failure>(answer.get())
+    }
+
+    @Test
+    fun ownerFailureFailsTheWrite() {
+        ownership.failure = OwnerUnsupported("EPERM")
+        assertIs<Failure>(write("/data/data/org.pkg/files/digits.txt", 0, true, "abc"))
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+        assertFalse(File(files, "digits.txt.savehalla-part").exists())
+        // A folder made for the write goes again too: root made it, and it has no owner.
+        assertIs<Failure>(write("/data/data/org.pkg/files/New/save.gci", 0, true, "gci"))
+        assertFalse(File(files, "New").exists())
+    }
+
+    @Test
+    fun fatVolumesSkipTheOwner() {
+        val card = File(root, "mnt/media_rw/1234-5678/Android/data/org.pkg/files").apply { mkdirs() }
+        val sd = Volume("/storage/1234-5678", "/mnt/media_rw/1234-5678", ownerless = true)
+        val handler = handlerWith({ PathPolicy(setOf("org.pkg"), listOf(sd), root.path) })
+        val path = "/storage/1234-5678/Android/data/org.pkg/files/save.gci"
+        ownership.failure = OwnerUnsupported("EPERM")
+        assertIs<Ok>(handler.handle(WriteFile(1, path, 0, true), "gci".encodeToByteArray()).first)
+        assertEquals("gci", File(card, "save.gci").readText())
+        // Any other failure still fails the write there.
+        ownership.failure = IOException("EIO")
+        assertIs<Failure>(handler.handle(WriteFile(2, path, 0, true), "new".encodeToByteArray()).first)
+        assertEquals("gci", File(card, "save.gci").readText())
+    }
+
+    @Test
+    fun fileTimeFailureIsReported() {
+        val writer = HelperFileWriter({ allowed }, ownership) { _, _, _ -> throw IOException("Couldn't set the time") }
+        assertFailsWith<IOException> {
+            writer.write(
+                WriteFile(1, "/data/data/org.pkg/files/digits.txt", 0, true, mtimeMs = 1234),
+                "abc".encodeToByteArray(),
+            )
+        }
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+        assertFalse(File(files, "digits.txt.savehalla-part").exists())
+    }
+
+    @Test
+    fun writeIsForcedBeforeTheRename() {
+        val log = mutableListOf<String>()
+        val digits = File(files, "digits.txt")
+        val writer =
+            HelperFileWriter({ allowed }, ownership) { part, path, mtimeMs ->
+                settle(RecordingChannel(part, log) { digits.readText() }, path, mtimeMs)
+            }
+        writer.write(WriteFile(1, "/data/data/org.pkg/files/digits.txt", 0, false), "ab".encodeToByteArray())
+        assertEquals(emptyList(), log)
+        writer.write(
+            WriteFile(2, "/data/data/org.pkg/files/digits.txt", 2, true, mtimeMs = 1234),
+            "c".encodeToByteArray(),
+        )
+        assertEquals(listOf("force(true) 0123456789"), log)
+        assertEquals("abc", digits.readText())
+        assertEquals(1234, digits.lastModified())
     }
 
     @Test

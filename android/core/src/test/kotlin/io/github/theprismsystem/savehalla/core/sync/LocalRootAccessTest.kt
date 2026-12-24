@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
+import io.github.theprismsystem.savehalla.core.helper.RecordingChannel
+import io.github.theprismsystem.savehalla.core.helper.settle
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.io.IOException
@@ -111,6 +113,24 @@ class LocalRootAccessTest {
             assertEquals("pulled", File(target).readText())
             access.remove(target)
             assertFalse(File(target).exists())
+        }
+
+    @Test
+    fun writeIsForcedBeforeTheRename() =
+        runTest {
+            val log = mutableListOf<String>()
+            val target = File(root, "save.gci").apply { writeText("old") }
+            val forcing =
+                LocalRootAccess {
+                    part,
+                    path,
+                    mtimeMs,
+                    ->
+                    settle(RecordingChannel(part, log) { target.readText() }, path, mtimeMs)
+                }
+            forcing.write(target.path, File(root, "download").apply { writeText("pulled") })
+            assertEquals(listOf("force(true) old"), log)
+            assertEquals("pulled", target.readText())
         }
 
     private companion object {

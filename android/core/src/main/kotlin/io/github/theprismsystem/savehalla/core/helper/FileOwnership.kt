@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.helper
 
 import java.io.File
+import java.io.IOException
 
 /**
  * Gives a file the helper wrote the owner, group, mode and SELinux label the emulator expects, so
@@ -22,3 +23,8 @@ interface FileOwnership {
         target: File,
     )
 }
+
+/** A volume that keeps no owners or labels, such as an SD card's FAT, refused to set one (EPERM, ENOTSUP). */
+class OwnerUnsupported(
+    message: String,
+) : IOException(message)

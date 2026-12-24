@@ -1,13 +1,13 @@
 ---
 # savehalla-ysfk
 title: Owner and SELinux label failures on written saves are only logged
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
     - pr-2
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T17:11:11Z
 parent: savehalla-i33f
 ---
 
@@ -17,9 +17,9 @@ PR 2: Security and the root helper. Found by: Silent failure review (silent-fail
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -30,3 +30,7 @@ PR 2: Security and the root helper. Found by: Silent failure review (silent-fail
 - Fix: ignore the errors only on volumes without owners (FAT/exFAT under `/mnt/media_rw`, EPERM/ENOTSUP). Elsewhere, fail the write with a Failure so `PullRunner` puts the safety copy back and records the error.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+OsFileOwnership throws instead of logging: OwnerUnsupported for EPERM, ENOTSUP or EOPNOTSUPP, an IOException for anything else; a missing label (ENODATA) is still skipped. HelperFileWriter removes the part, or a folder it made, and fails the write, except for OwnerUnsupported on a volume marked ownerless (Volume.defaults marks SD cards under /mnt/media_rw; PathPolicy.ownerless). Tests: HelperRequestHandlerTest.ownerFailureFailsTheWrite, fatVolumesSkipTheOwner.

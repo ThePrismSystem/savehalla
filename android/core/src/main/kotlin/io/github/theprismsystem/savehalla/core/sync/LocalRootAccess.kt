@@ -4,16 +4,22 @@ import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperFileWriter
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
+import io.github.theprismsystem.savehalla.core.helper.settle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 
 /** Save root reads and writes with plain file I/O, for folders in shared storage the app can reach itself. */
-class LocalRootAccess : SaveRootAccess {
+class LocalRootAccess(
+    private val finish: (part: FileChannel, path: File, mtimeMs: Long?) -> Unit = ::settle,
+) : SaveRootAccess {
     override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) { present(path) }
 
     override suspend fun readText(path: String): String? =
@@ -71,7 +77,10 @@ class LocalRootAccess : SaveRootAccess {
             val target = File(path)
             target.parentFile.mkdirs()
             val part = File(path + HelperFileWriter.PART_SUFFIX)
-            from.copyTo(part, overwrite = true)
+            FileChannel.open(part.toPath(), PART_OPTIONS).use { channel ->
+                from.inputStream().use { it.copyTo(Channels.newOutputStream(channel)) }
+                finish(channel, part, null)
+            }
             Files.move(
                 part.toPath(),
                 target.toPath(),
@@ -87,5 +96,7 @@ class LocalRootAccess : SaveRootAccess {
 
     private companion object {
         const val BUFFER = 1_048_576
+        val PART_OPTIONS =
+            setOf(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
     }
 }

@@ -20,6 +20,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - An address typed without `https://` or `http://` that gets no answer over https now asks before
   trying http. Before, SaveHalla moved to http without a word, so the sign-in could cross the
   network unencrypted.
+- A pulled save that can't be given the emulator's owner, label or file time now fails and leaves
+  the old save in place. Before, the failure was only logged, and the emulator could be left with
+  a save it couldn't open. SD cards, which keep no owners, still take the save.
+- Pulled saves are flushed to storage before they replace the old ones, so a power cut right
+  after a pull can't leave an empty save.
 
 ### Fixed
 

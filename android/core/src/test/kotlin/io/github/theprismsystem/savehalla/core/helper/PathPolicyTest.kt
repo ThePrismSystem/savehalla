@@ -120,7 +120,8 @@ class PathPolicyTest {
         assertEquals(
             listOf(
                 Volume("/storage/emulated/0", "/data/media/0"),
-                Volume("/storage/1234-ABCD", "/mnt/media_rw/1234-ABCD"),
+                // An SD card's FAT or exFAT keeps no owners or labels.
+                Volume("/storage/1234-ABCD", "/mnt/media_rw/1234-ABCD", ownerless = true),
             ),
             volumes,
         )

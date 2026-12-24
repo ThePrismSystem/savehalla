@@ -11,11 +11,12 @@ class PathRejected(
 data class Volume(
     val fuse: String,
     val backing: String,
+    val ownerless: Boolean = false,
 ) {
     companion object {
         fun defaults(sdCards: List<String>): List<Volume> =
             listOf(Volume("/storage/emulated/0", "/data/media/0")) +
-                sdCards.map { Volume("/storage/$it", "/mnt/media_rw/$it") }
+                sdCards.map { Volume("/storage/$it", "/mnt/media_rw/$it", ownerless = true) }
     }
 }
 
@@ -35,6 +36,13 @@ class PathPolicy(
             .flatMap { pkg ->
                 listOf("/data/data/$pkg", "/data/user/0/$pkg") + volumes.map { "${it.backing}/Android/data/$pkg" }
             }.map { File(rootPrefix + it).canonicalFile }
+
+    /** Whether [file] (a path [check] returned) is on a volume that keeps no owners, such as an SD card. */
+    fun ownerless(file: File): Boolean =
+        volumes.any { volume ->
+            val backing = File(rootPrefix + volume.backing).canonicalFile
+            volume.ownerless && (file == backing || file.path.startsWith(backing.path + File.separator))
+        }
 
     /** The allowed folder [file] (a path [check] returned) sits in. */
     fun rootOf(file: File): File = allowed.first { file == it || file.path.startsWith(it.path + File.separator) }
