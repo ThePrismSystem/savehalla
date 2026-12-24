@@ -159,6 +159,13 @@ class SyncEmulatorWorker(
                 graph.notifier.attention(AttentionKind.SIGNED_OUT, null)
                 Result.success()
             }
+            is BackupOutcome.NeedsProfile -> {
+                // Asked once; picking a profile queues the next run.
+                if (pkg !in before.profileChoices) {
+                    graph.notifier.attention(AttentionKind.NEEDS_PROFILE, graph.nameOf(pkg))
+                }
+                Result.success()
+            }
             else -> Result.success()
         }
     }

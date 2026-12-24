@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.emulators.EmulatorFacts
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
 import io.github.theprismsystem.savehalla.work.PackageVersions
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
+import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -76,6 +77,8 @@ class EmulatorsViewModel(
         profile: String,
     ) {
         graph.settings.update { it.copy(profiles = it.profiles + (pkg to profile)) }
+        // The emulator's backups waited for this answer.
+        SyncEmulatorWorker.enqueue(getApplication(), pkg)
         changes.update { it + 1 }
     }
 

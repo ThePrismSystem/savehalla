@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.status
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,6 +37,15 @@ class StatusModelTest {
 
     @Test
     fun allInRomm() = assertEquals(Summary.AllInRomm, StatusModel.summary(calm))
+
+    @Test
+    fun unansweredProfileNeedsAnAnswer() {
+        val records =
+            SyncRecords(profileChoices = mapOf("dev.eden" to listOf("user1", "user2"), "org.other" to listOf("a", "b")))
+        val settings = Settings(watched = setOf("dev.eden", "org.other"), profiles = mapOf("org.other" to "a"))
+        assertEquals(1, StatusModel.needsAnswer(PendingAnswers(), records, settings))
+        assertEquals(0, StatusModel.needsAnswer(PendingAnswers(), records, settings.copy(watched = setOf("org.other"))))
+    }
 
     @Test
     fun missingAllFilesAccessBlocks() {

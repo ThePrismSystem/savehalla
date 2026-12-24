@@ -13,7 +13,7 @@
     <string name="status_all_in_romm">Every save is in RomM.</string>
     <string name="status_uploading_one">Uploading %1$s.</string>
     <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
-    <plurals name="status_needs_answer"><item quantity="one">One game needs an answer.</item><item quantity="other">%d games need an answer.</item></plurals>
+    <plurals name="status_needs_answer"><item quantity="one">One question needs an answer.</item><item quantity="other">%d questions need an answer.</item></plurals>
     <plurals name="status_failing"><item quantity="one">One backup failed. SaveHalla will try again.</item><item quantity="other">%d backups failed. SaveHalla will try again.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">RomM can\'t be reached. One upload is waiting.</item><item quantity="other">RomM can\'t be reached. %d uploads are waiting.</item></plurals>
     <string name="status_no_files_access">All files access is off, so SaveHalla can\'t read saves in shared storage.</string>
@@ -210,6 +210,8 @@
     <string name="notif_which_text">Pick the RomM game for %s.</string>
     <string name="notif_failed_title">Couldn\'t upload %s</string>
     <string name="notif_failed_text">%s. SaveHalla will try again.</string>
+    <string name="notif_profile_title">Pick whose saves to back up</string>
+    <string name="notif_profile_text">%s has more than one profile. Choose one under Emulators.</string>
     <string name="notif_sync_failed_title">Couldn\'t back up %s</string>
     <string name="notif_expedited">Uploading saves to RomM</string>
     <string name="notif_conflict_text">Pick which save of %s to keep.</string>

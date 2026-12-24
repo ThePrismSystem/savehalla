@@ -1,13 +1,13 @@
 ---
 # savehalla-d5hz
 title: A profile question stops all of an emulator's syncing
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:27:46Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -30,3 +30,7 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 - Fix: count `profileChoices` for watched packages with no chosen profile as a "needs answer" item in `StatusModel.needsAnswer` and the Status list, post an attention notification on `NeedsProfile`, and queue `SyncEmulatorWorker` when a profile is picked.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+StatusModel.needsAnswer counts watched packages with recorded profileChoices and no chosen profile. The worker sends a NEEDS_PROFILE notification the first time a package asks, and EmulatorsViewModel.profile queues SyncEmulatorWorker. The headline's needs-answer text says "questions" since a profile isn't a game. Test: StatusModelTest.unansweredProfileNeedsAnAnswer. A row in the Status list for the profile question (with Answer next opening Emulators) is not built.

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
 /** What the status line and the ongoing notification are built from. */
@@ -65,11 +66,17 @@ sealed interface Summary {
 
 /** The one sentence that sums up the sync state; what stops uploads comes first. */
 object StatusModel {
-    /** Games that match several RomM games, and saves that changed on both sides. */
+    /**
+     * Games that match several RomM games, saves that changed on both sides, and watched emulators
+     * with several profiles where the player hasn't picked one.
+     */
     fun needsAnswer(
         pending: PendingAnswers,
         records: SyncRecords,
-    ): Int = pending.count + records.conflicts.size
+        settings: Settings = Settings(),
+    ): Int =
+        pending.count + records.conflicts.size +
+            records.profileChoices.keys.count { it in settings.watched && it !in settings.profiles }
 
     /** Games whose last backup failed, and emulators whose last run stopped early. */
     fun failing(records: SyncRecords): Int =

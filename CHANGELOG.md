@@ -34,6 +34,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   failed backup with a notification instead of being skipped as if the emulator had no saves. A
   settings file that can't be read no longer sends saves to the default folder.
 - The Status headline says when All files access is off, with a button to turn it back on.
+- An emulator with more than one profile now counts as a question in the Status headline and sends a
+  notification, and picking the profile under Emulators starts its backup right away. Before, its
+  backups stopped with no sign. The headline now says "questions" since not every one is about a game.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 
