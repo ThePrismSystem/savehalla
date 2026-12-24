@@ -23,6 +23,36 @@ stop_helper() {
   "$ADB" shell "pid=\$(pidof savehalla-helper); [ -z \"\$pid\" ] || kill \$pid" || true
 }
 
+# Whether an `am instrument -r` run passed with no test skipped. The device tests skip, through
+# an assumption (status code -4), when this script didn't set them up, so a skip here means
+# something went wrong. Names each skipped test.
+instrument_passed() {
+  local output=$1
+  local skipped
+  skipped="$(awk -F'=' '
+    /^INSTRUMENTATION_STATUS: class=/ { cls = $2 }
+    /^INSTRUMENTATION_STATUS: test=/ { name = $2 }
+    /^INSTRUMENTATION_STATUS_CODE: -4$/ { print cls "#" name }
+  ' <<<"$output")"
+  if [[ -n "$skipped" ]]; then
+    echo "these tests skipped themselves:" >&2
+    echo "$skipped" >&2
+    return 1
+  fi
+  grep -q '^OK (' <<<"$output"
+}
+
+# Runs one `am instrument` pass and fails the script unless every test in it passed.
+instrument() {
+  local results
+  results="$("$ADB" shell am instrument -w -r "$@" "$RUNNER" | tr -d '\r')"
+  echo "$results"
+  if ! instrument_passed "$results"; then
+    echo "instrumented tests failed" >&2
+    exit 1
+  fi
+}
+
 wait_for_helper() {
   local tries
   for tries in $(seq 1 20); do
@@ -70,14 +100,12 @@ main() {
   fi
 
   # am instrument, not connectedDebugAndroidTest: that task reinstalls the app and removes it
-  # afterwards, which takes the APK away from the running helper.
-  local results
-  results="$("$ADB" shell am instrument -w -e wakePackage "$wake_pkg" "${server[@]}" "$RUNNER" | tr -d '\r')"
-  echo "$results"
-  if ! grep -q '^OK (' <<<"$results"; then
-    echo "instrumented tests failed" >&2
-    exit 1
-  fi
+  # afterwards, which takes the APK away from the running helper. The script starter test
+  # replaces the helper the other tests share with one it starts itself, so it runs last,
+  # in a pass of its own.
+  local starter_test="io.github.theprismsystem.savehalla.start.ScriptStarterDeviceTest"
+  instrument -e notClass "$starter_test" -e wakePackage "$wake_pkg" "${server[@]}"
+  instrument -e class "$starter_test"
 
   local code=0
   "$ADB" shell "su 2000 sh -c 'CLASSPATH=$apk app_process /system/bin $PROBE'" || code=$?
@@ -87,4 +115,7 @@ main() {
   fi
 }
 
-main "$@"
+# Sourced by tests/device-test.bats, which must never reach a device.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

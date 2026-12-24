@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -17,15 +18,21 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
+import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
+import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
+import io.github.theprismsystem.savehalla.core.sync.forLog
+import io.github.theprismsystem.savehalla.core.sync.runFailureOf
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
@@ -75,12 +82,42 @@ class SyncEmulatorWorker(
             return Result.success()
         }
         return try {
-            val ran = sync(pkg, client, launched.session)
-            // A helper that went away mid-run can leave games unread; run again once it's back.
-            if (launched.session.isGone) Result.retry() else report(pkg, ran)
+            run(pkg, client, launched.session)
         } finally {
             launched.session.close()
         }
+    }
+
+    private suspend fun run(
+        pkg: String,
+        client: RommClient,
+        session: HelperSession,
+    ): Result =
+        runCatching { sync(pkg, client, session) }.fold(
+            onSuccess = { ran ->
+                graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
+                val reported = report(pkg, ran)
+                // A helper that went away mid-run can leave games unread; run again once it's back.
+                if (session.isGone) Result.retry() else reported
+            },
+            onFailure = { failed(pkg, it) },
+        )
+
+    /** Notes why the run stopped, tells the player when the reason is new, and retries what's worth retrying. */
+    private fun failed(
+        pkg: String,
+        e: Throwable,
+    ): Result {
+        val failure = runFailureOf(e)
+        Log.w(TAG, "Sync of $pkg stopped: ${e.forLog()}")
+        var isNew = false
+        graph.records.update { all ->
+            val (noted, new) = all.withEmulatorError(pkg, EmulatorError(failure.message, System.currentTimeMillis()))
+            isNew = new
+            noted
+        }
+        if (isNew) graph.notifier.attention(AttentionKind.SYNC_FAILED, graph.nameOf(pkg), failure.message)
+        return if (failure is RunFailure.Retry) Result.retry() else Result.failure()
     }
 
     private suspend fun sync(
@@ -101,7 +138,7 @@ class SyncEmulatorWorker(
             }
         val runner = BackupRunner(collector, client, graph.records, graph.settings::read, environment)
         graph.safety.prune()
-        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg)) { running(session, pkg) }
+        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg), session::sees)
         val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()
         return sync.sync(pkg, access, runner, twoWay) to before
@@ -123,6 +160,13 @@ class SyncEmulatorWorker(
                 graph.notifier.attention(AttentionKind.SIGNED_OUT, null)
                 Result.success()
             }
+            is BackupOutcome.NeedsProfile -> {
+                // Asked once; picking a profile queues the next run.
+                if (pkg !in before.profileChoices) {
+                    graph.notifier.attention(AttentionKind.NEEDS_PROFILE, graph.nameOf(pkg))
+                }
+                Result.success()
+            }
             else -> Result.success()
         }
     }
@@ -134,8 +178,8 @@ class SyncEmulatorWorker(
     ) {
         val notifier = graph.notifier
         result.needsAnswer.firstOrNull()?.let { notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
-        newRommRefusal(before)?.let { (path, answer) ->
-            notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, answer)
+        newGameError(before)?.let { (path, error) ->
+            notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, error)
         }
         graph.records
             .read()
@@ -145,29 +189,23 @@ class SyncEmulatorWorker(
         result.deferred.firstOrNull()?.let { notifier.attention(AttentionKind.NEWER_IN_ROMM, File(it).name) }
     }
 
-    /** A game RomM refused in this run and not before, with what RomM answered. */
-    private fun newRommRefusal(before: SyncRecords): Pair<String, String>? =
+    /** A game whose backup failed in this run for a reason it hadn't failed for before, with that reason. */
+    private fun newGameError(before: SyncRecords): Pair<String, String>? =
         graph.records
             .read()
             .games
             .entries
-            .firstOrNull { (path, record) ->
-                record.lastError?.startsWith(ROMM_ANSWERED) == true &&
-                    record.lastError != before.games[path]?.lastError
-            }?.let { (path, record) -> path to record.lastError.orEmpty().removePrefix(ROMM_ANSWERED) }
-
-    /** The emulators the helper sees running; any other answer counts [pkg] as running, so nothing is pulled. */
-    private suspend fun running(
-        session: HelperSession,
-        pkg: String,
-    ): Set<String> = if (session.sees(pkg)) setOf(pkg) else emptySet()
+            .firstNotNullOfOrNull { (key, record) ->
+                record.lastError
+                    ?.takeIf { it != before.games[key]?.lastError }
+                    ?.let { pathOfKey(key) to it }
+            }
 
     private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
 
     companion object {
         const val KEY_PACKAGE = "package"
         const val TAG = "sync"
-        private const val ROMM_ANSWERED = "RomM answered "
         private const val BACKOFF_SECONDS = 30L
 
         fun tag(pkg: String) = "sync:$pkg"

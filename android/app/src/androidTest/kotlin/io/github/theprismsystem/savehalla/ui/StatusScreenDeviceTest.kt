@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -56,13 +57,14 @@ class StatusScreenDeviceTest {
     private fun show(
         summary: Summary = Summary.AllInRomm,
         fontScale: Float = 1f,
+        failures: List<String> = emptyList(),
     ) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 SaveHallaTheme {
                     StatusScreen(
-                        StatusUiState(summary, needs, recent, emptyMap(), false, now, now),
+                        StatusUiState(summary, needs, recent, emptyMap(), false, now, now, failures = failures),
                         StatusActions(),
                     )
                 }
@@ -79,6 +81,12 @@ class StatusScreenDeviceTest {
     fun showsSummarySentence() {
         show()
         rule.onNodeWithTag(SUMMARY_TAG).assertTextEquals(text(R.string.status_all_in_romm))
+    }
+
+    @Test
+    fun emulatorFailureShowsUnderTheHeadline() {
+        show(Summary.Failing(1), failures = listOf("Dolphin: Can't find Dolphin's saves"))
+        rule.onNodeWithText("Dolphin: Can't find Dolphin's saves").assertIsDisplayed()
     }
 
     @Test

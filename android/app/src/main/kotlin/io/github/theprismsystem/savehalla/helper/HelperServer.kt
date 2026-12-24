@@ -62,7 +62,10 @@ class HelperServer(
 
     private val emulators =
         object : EmulatorControl {
-            override fun running() = synchronized(detector) { detector.running() }
+            override fun running(look: Collection<String>): Set<String> {
+                if (!watched.containsAll(look)) watch(look.toSet())
+                return synchronized(detector) { detector.running() }
+            }
 
             override fun ack(
                 pkg: String,
@@ -82,6 +85,9 @@ class HelperServer(
 
             override fun setBootLine(enabled: Boolean) = BootLine.set(enabled)
         }
+
+    /** Lets every held emulator run again, for when the helper is about to end. */
+    fun releaseAll() = emulators.releaseAll()
 
     fun run() {
         if (starter == StartFile.STARTER) BootLine.refresh()

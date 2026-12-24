@@ -180,14 +180,12 @@ class HelperSessionTest {
     }
 
     @Test
-    fun seesWatchesThePackageBeforeAskingWhatRuns() =
+    fun seesSendsOnlyARunningRequest() =
         runBlocking {
             withTimeout(TIMEOUT) {
                 val seen = async(Dispatchers.IO) { session.sees("org.emu") }
-                val watch = readRequest() as Watch
-                assertEquals(listOf("org.emu"), watch.packages)
-                reply(Ok(watch.id))
-                val running = readRequest() as Running
+                val running = assertIs<Running>(readRequest())
+                assertEquals(listOf("org.emu"), running.look)
                 reply(RunningPackages(running.id, listOf("org.emu")))
                 assertTrue(seen.await())
             }
@@ -199,7 +197,6 @@ class HelperSessionTest {
             withTimeout(TIMEOUT) {
                 val seen = async(Dispatchers.IO) { session.sees("org.emu") }
                 reply(Ok(readRequest().id))
-                reply(Ok(readRequest().id))
                 assertTrue(seen.await())
             }
         }
@@ -209,7 +206,6 @@ class HelperSessionTest {
         runBlocking {
             withTimeout(TIMEOUT) {
                 val seen = async(Dispatchers.IO) { session.sees("org.emu") }
-                reply(Ok(readRequest().id))
                 reply(RunningPackages(readRequest().id, listOf("org.other")))
                 assertFalse(seen.await())
             }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -122,6 +123,7 @@ private fun Destinations(
 
 @Composable
 private fun Status(models: AppModels) {
+    val context = LocalContext.current
     val state by models.status.state.collectAsStateWithLifecycle()
     val elsewhere by models.status.panelElsewhere.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
@@ -137,6 +139,7 @@ private fun Status(models: AppModels) {
                 onAnswerNext = { current.needs.firstOrNull()?.let { ask(models.asks, it) } },
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,
+                onAllowFiles = { openFilesAccess(context) },
             ),
             panelElsewhere = elsewhere,
         )

@@ -1,6 +1,11 @@
 [files]
-# Lockfiles are full of hashes and package names, not prose.
-extend-exclude = ["pnpm-lock.yaml", "package-lock.json", "*.lock"]
+# Lockfiles are full of hashes and package names, not prose. Bean file names are titles cut
+# short, and beans quote review findings as they were written.
+extend-exclude = ["pnpm-lock.yaml", "package-lock.json", "*.lock", ".beans/"]
+
+[default]
+# Bean IDs, such as savehalla-iy9e, are random letters and digits.
+extend-ignore-re = ["savehalla-[0-9a-z]{4}"]
 
 [default.extend-words]
 # DuckStation's save state extension.

@@ -6,7 +6,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.packageOfKey
+import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -80,7 +84,7 @@ class StatusViewModel(
                 .associateBy { it.path }
         val matches = StatusRows.matches(records, pending.keys.mapNotNull(library::get), catalog, graph.answers.read())
         val pkgs =
-            records.games.mapNotNull { (path, r) -> r.pkg?.let { path to it } }.toMap() + pending +
+            records.games.keys.associate { pathOfKey(it) to packageOfKey(it) } + pending +
                 uploading.entries.associate { (pkg, path) -> path to pkg }
         val waitingFor = graph.waiting.read().byEmulator
         val waiting =
@@ -95,7 +99,10 @@ class StatusViewModel(
                     }
                 }.toMap()
         val activity = SyncActivity(uploading.values.toSet(), waiting, periodic.firstOrNull()?.nextScheduleTimeMillis)
-        val (needs, recent) = StatusRows.from(records, matches, activity, pkgs.mapValues { graph.nameOf(it.value) })
+        val names =
+            pkgs.mapValues { graph.nameOf(it.value) } +
+                records.games.keys.associateWith { graph.nameOf(packageOfKey(it)) }
+        val (needs, recent) = StatusRows.from(records, matches, activity, names)
         val titles = recent.filter { it.path in activity.uploading }.map { it.title }
         return StatusUiState(
             summary = StatusModel.summary(graph.statusInput(sync, titles)),
@@ -109,6 +116,10 @@ class StatusViewModel(
                     .catalogMs
                     .takeIf { it > 0 },
             nowMs = now,
+            failures =
+                StatusModel.emulatorFailures(records, graph.settings.read().watched).map { (pkg, reason) ->
+                    getApplication<Application>().getString(R.string.status_emulator_failed, graph.nameOf(pkg), reason)
+                },
         )
     }
 
@@ -119,7 +130,7 @@ class StatusViewModel(
         matches: Map<String, MatchResult>,
     ): Map<String, FocusDetails> =
         pkgs.mapValues { (path, pkg) ->
-            val record = records.games[path]
+            val record = records.game(pkg, path)
             val rom = record?.let { catalog.byId(it.romId) }
             // A game waiting for an answer has no RomM game yet; its candidates share its platform.
             val slug = (rom ?: (matches[path] as? MatchResult.Several)?.candidates?.firstOrNull())?.platformSlug

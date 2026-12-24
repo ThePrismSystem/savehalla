@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import android.os.Environment
 import androidx.work.WorkInfo
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
@@ -8,6 +9,7 @@ import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.keyedByPackage
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
@@ -31,6 +33,7 @@ import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
@@ -60,7 +63,7 @@ class SyncGraph private constructor(
     private val packageName = context.packageName
     private val helperClient = HelperClient(context)
     val settings = store("settings.json", Settings.serializer()) { Settings() }
-    val records = store("records.json", SyncRecords.serializer()) { SyncRecords() }
+    val records = store("records.json", SyncRecords.serializer(), SyncRecords::keyedByPackage) { SyncRecords() }
     val library = store("library.json", LibraryIndex.serializer()) { LibraryIndex(emptyList()) }
     val answers = store("answers.json", MatchAnswers.serializer()) { MatchAnswers() }
     val times = store("refresh-times.json", RefreshTimes.serializer()) { RefreshTimes() }
@@ -80,7 +83,13 @@ class SyncGraph private constructor(
     /** False once starting or reaching the helper failed, until it runs again. */
     val helperRunning = MutableStateFlow(true)
     val stores = SyncStores(settings, records, library, answers, times)
-    val account = AccountRepository(settings, TokenVault(context))
+    val account =
+        AccountRepository(settings, TokenVault(context)) {
+            stores.forgetServer(catalog)
+            pending.write(PendingAnswers())
+            waiting.write(WaitingUploads())
+            uploads.write(UploadRecords())
+        }
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
     val notifier = Notifier(context)
     private val http = OkHttpClient()
@@ -167,7 +176,9 @@ class SyncGraph private constructor(
             signedOut = settings.read().signedOut,
             uploading = uploading.ifEmpty { running },
             waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
-            needsAnswer = StatusModel.needsAnswer(pending.read(), records.read()),
+            needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
+            failing = StatusModel.failing(records.read(), settings.read().watched),
+            filesAccess = Environment.isExternalStorageManager(),
             anythingUploaded =
                 records
                     .read()
@@ -179,8 +190,9 @@ class SyncGraph private constructor(
     private fun <T> store(
         name: String,
         serializer: KSerializer<T>,
+        upgrade: (T) -> T = { it },
         default: () -> T,
-    ) = JsonFileStore(File(filesDir, name), serializer, default)
+    ) = JsonFileStore(File(filesDir, name), serializer, upgrade, default)
 
     companion object {
         private const val EXTRA_DEFINITIONS = "emulators"

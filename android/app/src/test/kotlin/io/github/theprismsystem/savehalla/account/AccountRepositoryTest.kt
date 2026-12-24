@@ -49,6 +49,20 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun signingInToAnotherServerClearsItsData() {
+        var forgotten = 0
+        val account = AccountRepository(settings, tokens) { forgotten++ }
+        val signedIn = SignInResult.SignedIn("tok", "dev-1", setOf("roms.read"))
+        account.signIn(signedIn, "https://a.example.net", "Thor")
+        account.signIn(signedIn, "https://a.example.net/", "Thor")
+        assertEquals(0, forgotten)
+        account.signOut()
+        account.signIn(signedIn, "https://b.example.net", "Thor")
+        assertEquals(1, forgotten)
+        assertEquals("https://b.example.net", settings.read().serverUrl)
+    }
+
+    @Test
     fun signInKeepsWhatRommAllowed() {
         account.signIn(
             SignInResult.SignedIn("tok", "dev-1", setOf("roms.read", "roms.write")),

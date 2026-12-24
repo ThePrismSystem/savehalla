@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -76,7 +77,8 @@ class LaunchCheck(
             } else {
                 val definition = seen.run.definition
                 val remote = RemoteView.of(source.saves(ids, Settings.SHARED_SLOT), emptyList(), definition.layout)
-                TwoWayPlanner(definition, deviceId).decide(seen.targets, seen.plan, records(), remote).mapNotNull {
+                val known = records().forPackage(pkg)
+                TwoWayPlanner(definition, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
                     val asks = it.save == SyncAction.DOWNLOAD || it.save == SyncAction.CONFLICT
                     it.remoteSave?.takeIf { asks }?.let { save ->
                         LaunchOffer(

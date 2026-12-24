@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
@@ -9,16 +11,21 @@ import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EmulatorSyncTest : EmulatorSyncFixture() {
     @Test
@@ -187,6 +194,57 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun oneUnreadableStateFailsOnlyItsGame() {
+        val other = File(games, "Other Disc (USA).iso").apply { writeText("other") }
+        identities[other.name] = GameIdentity("gamecube", "47414c45", "GALE", "GALE", 0)
+        roms += rom(8, "47414c45")
+        write("StateSaves/GSHE01.s01", "state")
+        write("StateSaves/GALE01.s01", "other state")
+        unreadable += "GSHE01.s01"
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
+        assertEquals(listOf("GALE01.s01"), states.map { it.fileName })
+        assertEquals("Couldn't read GSHE01.s01", records.read().game(pkg, disc.path)?.lastError)
+    }
+
+    @Test
+    fun aStateThatReadsAgainClearsItsError() {
+        write("StateSaves/GSHE01.s01", "state")
+        unreadable += "GSHE01.s01"
+        sync()
+        unreadable.clear()
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
+        assertEquals(null, records.read().game(pkg, disc.path)?.lastError)
+    }
+
+    @Test
+    fun pendingPutBackGoesBackBeforePlanning() {
+        write(gci, "before the restore")
+        val kept =
+            runBlocking {
+                SafetyCopies(File(dir, "safety"), { now }).keep(disc.path, root.path, listOf(gci)) { path, into ->
+                    File(path).copyTo(into)
+                }
+            }
+        write(gci, "half written")
+        records.update {
+            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = kept?.path, lastError = "x") }
+        }
+        sync(twoWay = twoWay())
+        assertEquals("before the restore", File(root, gci).readText())
+        assertNull(records.read().game(pkg, disc.path)?.pendingPutBack)
+    }
+
+    @Test
+    fun gameWaitingForItsPutBackIsNotUploaded() {
+        write(gci, "half written")
+        records.update {
+            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = File(dir, "gone").path) }
+        }
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), sync(twoWay = twoWay()))
+        assertEquals(emptyList(), saves)
+    }
+
+    @Test
     fun unwatchedOrNotStartedIsSkipped() {
         settings.update { it.copy(watched = emptySet()) }
         assertEquals(SyncResult.Skipped(SkipReason.NOT_WATCHED), sync())
@@ -231,6 +289,79 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
         sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))))
         assertEquals(moved.path, requests.single().saveRoot)
+    }
+
+    @Test
+    fun firstSyncOnANewServerUsesItsIds() {
+        write(gci)
+        stores.answers.update { it.with(disc.path, 7) }
+        sync()
+        assertEquals(listOf(7), saves.map { it.romId })
+        saves.clear()
+        // Server B: ID 7 is another game there, and this one is 9. Less than a day has passed.
+        roms = mutableListOf(rom(7, "41414141"), rom(9, "47534845"))
+        now += DAY / 2
+        assertTrue(records.read().sigilState.isNotEmpty())
+        stores.forgetServer(JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
+        // Sigil's state says what A has; on B every save starts over. The save root stays.
+        assertEquals(emptyMap(), records.read().sigilState)
+        assertEquals(mapOf(pkg to root.path), records.read().saveRoots)
+        sync()
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
+
+    @Test
+    fun removedCardBlocksPullsAndSaysSo() {
+        write(gci)
+        sync()
+        val removed = File(dir, "card removed")
+        root.renameTo(removed)
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        val error = assertFailsWith<IOException> { sync(twoWay = twoWay()) }
+        assertEquals("Can't find Dolphin's saves. Last time they were in ${root.path}", error.message)
+        assertEquals(emptyList(), restored)
+        assertTrue(File(removed, gci).exists())
+        assertEquals(mapOf(pkg to root.path), records.read().saveRoots)
+    }
+
+    @Test
+    fun namedRootOnARemovedCardIsAnErrorEvenWithTheDefaultThere() {
+        write(gci)
+        val card = File(dir, "sdcard").apply { mkdirs() }
+        write(gci, under = card)
+        val pointer = File(dir, "memstick_dir.txt").apply { writeText(card.path + "\n") }
+        val definition = dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))
+        sync(listOf(definition))
+        assertEquals(mapOf(pkg to card.path), records.read().saveRoots)
+        card.renameTo(File(dir, "card removed"))
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        val error = assertFailsWith<IOException> { sync(listOf(definition), twoWay = twoWay()) }
+        assertEquals("Can't find Dolphin's saves. Its settings point to ${card.path}", error.message)
+        assertEquals(emptyList(), restored)
+        assertEquals(mapOf(pkg to card.path), records.read().saveRoots)
+    }
+
+    @Test
+    fun failedSettingsReadKeepsTheLastRoot() {
+        val moved = File(dir, "moved").apply { mkdirs() }
+        write(gci, under = moved)
+        write("Config/Dolphin.ini", "[General]\nISOPaths = 1\nISOPath0 = ${games.path}\n", under = moved)
+        val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
+        val definition = withFolders.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))
+        sync(listOf(definition))
+        val before = records.read().saveRoots to settings.read().emulatorFolders
+        unreadable += pointer.name
+        assertFailsWith<IOException> { sync(listOf(definition)) }
+        assertEquals(before, records.read().saveRoots to settings.read().emulatorFolders)
+        assertEquals(mapOf(pkg to moved.path), records.read().saveRoots)
     }
 
     @Test

@@ -26,6 +26,7 @@ import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.ui.conflict.CONFLICT_TAG
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictUiState
@@ -153,13 +154,23 @@ class ConflictScreenDeviceTest {
 
     @Test
     fun saveAndStateConflictsOfOneGameBothShow() {
-        val save = StatusRow("/g/kirby.iso", "Kirby Air Ride", "Dolphin", RowKind.CONFLICT, null, null)
+        val save =
+            StatusRow(
+                "/g/kirby.iso",
+                "Kirby Air Ride",
+                "Dolphin",
+                RowKind.CONFLICT,
+                null,
+                null,
+                id = Conflicts.key(DOLPHIN, "/g/kirby.iso", null),
+            )
+        val state = save.copy(slot = 3, id = Conflicts.key(DOLPHIN, "/g/kirby.iso", 3))
         rule.setContent {
             SaveHallaTheme {
                 StatusScreen(
                     StatusUiState(
                         Summary.NeedsAnswer(2),
-                        listOf(save, save.copy(slot = 3)),
+                        listOf(save, state),
                         emptyList(),
                         emptyMap(),
                         false,
@@ -175,6 +186,7 @@ class ConflictScreenDeviceTest {
     }
 
     private companion object {
+        const val DOLPHIN = "org.dolphinemu.dolphinemu"
         val PHONE_WIDTH = 360.dp
         val MIN_TARGET = 48.dp
     }

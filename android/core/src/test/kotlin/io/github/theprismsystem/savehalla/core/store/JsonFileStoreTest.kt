@@ -34,6 +34,14 @@ class JsonFileStoreTest {
     }
 
     @Test
+    fun readAppliesTheUpgrade() {
+        file.writeText("""{"count": 3}""")
+        val upgraded = JsonFileStore(file, Counter.serializer(), { it.copy(count = it.count * 10) }) { Counter() }
+        assertEquals(Counter(30), upgraded.read())
+        assertEquals(Counter(31), upgraded.update { it.copy(count = it.count + 1) })
+    }
+
+    @Test
     fun roundTrips() {
         store.write(Counter(7))
         assertEquals(Counter(7), JsonFileStore(file, Counter.serializer()) { Counter() }.read())

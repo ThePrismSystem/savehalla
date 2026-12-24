@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -55,7 +57,9 @@ class PullRunnerTest {
         File(root, STATE).also { it.parentFile.mkdirs() }.writeText("old state")
         records.write(
             SyncRecords(
-                mapOf(gshe.game.path to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG)),
+                mapOf(
+                    recordKey(PKG, gshe.game.path) to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG),
+                ),
                 sigilState = mapOf("gamecube/$LAYOUT" to Base64.getEncoder().encodeToString(byteArrayOf(4))),
             ),
         )
@@ -101,6 +105,7 @@ class PullRunnerTest {
         var result: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(9))
         var writes: String? = "restored save"
         var writesTo = gci(gshe)
+        var throws: Exception? = null
         val requests = mutableListOf<Pair<RestoreRequest, String>>()
 
         override fun restore(
@@ -109,6 +114,7 @@ class PullRunnerTest {
         ): RestoreResult {
             requests += request to unit.readText()
             writes?.let { File(root, writesTo).writeText(it) }
+            throws?.let { throw it }
             return result
         }
     }
@@ -118,7 +124,7 @@ class PullRunnerTest {
 
     private fun pullState() = runBlocking { runner.pullState(pass, gshe, 1, STATE, remoteState) }
 
-    private fun record() = assertNotNull(records.read().games[gshe.game.path])
+    private fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 
     private fun kept(): List<File> = safetyDir.listFiles().orEmpty().toList()
 
@@ -207,6 +213,88 @@ class PullRunnerTest {
         assertEquals("mine", record().contentHash)
         assertEquals("IO: disk full", record().lastError)
         assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+    }
+
+    @Test
+    fun restorerThatThrowsGetsItsCopyPutBack() {
+        restorer.writes = "half written"
+        restorer.throws = IOException("the helper couldn't write")
+        assertEquals(PullOutcome.Failed("IO: the helper couldn't write"), pullSave())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertEquals("IO: the helper couldn't write", record().lastError)
+    }
+
+    @Test
+    fun failedPutBackIsRetriedFirst() {
+        var writable = false
+        val flaky =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
+            }
+        restorer.writes = "half written"
+        restorer.throws = IOException("helper gone")
+        val outcome =
+            runBlocking { runner.pullSave(PullPass(run, flaky), gshe, remoteSave, listOf(gci(gshe)), false) }
+        assertEquals(PullOutcome.Failed(PullRunner.INCOMPLETE), outcome)
+        assertEquals("half written", File(root, gci(gshe)).readText())
+        assertEquals(PullRunner.INCOMPLETE, record().lastError)
+        assertEquals(kept().single().path, record().pendingPutBack)
+
+        runBlocking { runner.putBacks.pending(PKG, flaky) }
+        assertEquals(kept().single().path, record().pendingPutBack)
+
+        writable = true
+        runBlocking { runner.putBacks.pending(PKG, flaky) }
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertNull(record().pendingPutBack)
+        assertNull(record().lastError)
+    }
+
+    @Test
+    fun putBackLeavesASaveThePlayerChangedSince() {
+        var writable = false
+        val flaky =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
+            }
+        restorer.writes = "half written"
+        restorer.throws = IOException("helper gone")
+        runBlocking { runner.pullSave(PullPass(run, flaky), gshe, remoteSave, listOf(gci(gshe)), false) }
+        // The emulator ran on the half-written save, and the player saved.
+        File(root, gci(gshe)).writeText("played on")
+        writable = true
+        runBlocking { runner.putBacks.pending(PKG, flaky) }
+        assertEquals("played on", File(root, gci(gshe)).readText())
+        assertNull(record().pendingPutBack)
+        assertNull(record().lastError)
+        assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+    }
+
+    @Test
+    fun restorerRuntimeErrorGetsItsCopyPutBack() {
+        restorer.writes = "half written"
+        restorer.throws = IllegalStateException("sigil broke")
+        val outcome =
+            runBlocking { runner.pullSave(PullPass(run, access), gshe, remoteSave, listOf(gci(gshe)), false) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun stateCopyIsKeptWhenStatFails() {
+        val unsure =
+            object : SaveRootAccess by access {
+                override suspend fun exists(path: String): Boolean = throw IOException("can't tell")
+            }
+        val outcome = runBlocking { runner.pullState(PullPass(run, unsure), gshe, 1, STATE, remoteState) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals("old state", File(root, STATE).readText())
     }
 
     @Test

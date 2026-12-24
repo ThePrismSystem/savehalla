@@ -173,7 +173,7 @@ class BackupRunnerTest {
             )
         }
 
-    private fun record(target: GameTarget) = records.read().games[target.game.path]
+    private fun record(target: GameTarget) = records.read().game("org.dolphinemu.dolphinemu", target.game.path)
 
     @Test
     fun uploadsChangedUnitWithDeviceSlotAndKeep() {
@@ -264,7 +264,7 @@ class BackupRunnerTest {
     @Test
     fun failedUploadKeepsTheRecordAndAsksForRetry() {
         val before = GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe), mtime = 0)), "old", 7, emptyMap(), null)
-        records.write(SyncRecords(mapOf(gshe.game.path to before)))
+        records.write(SyncRecords(mapOf(recordKey("org.dolphinemu.dolphinemu", gshe.game.path) to before)))
         collector.answer(gshe, collected(1))
         collector.answer(gale, collected(2))
         romm.failSave = { RommException.Unreachable(IOException("down")) }
@@ -364,7 +364,12 @@ class BackupRunnerTest {
     @Test
     fun successClearsAnEarlierError() {
         records.write(
-            SyncRecords(mapOf(gshe.game.path to GameRecord(1, emptyMap(), null, null, emptyMap(), "DAMAGED"))),
+            SyncRecords(
+                mapOf(
+                    recordKey("org.dolphinemu.dolphinemu", gshe.game.path) to
+                        GameRecord(1, emptyMap(), null, null, emptyMap(), "DAMAGED"),
+                ),
+            ),
         )
         collector.answer(gshe, collected(1))
         run(plan(gshe))

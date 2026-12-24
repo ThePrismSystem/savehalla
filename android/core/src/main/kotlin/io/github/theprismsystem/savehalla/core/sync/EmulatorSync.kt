@@ -12,6 +12,8 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
@@ -39,6 +41,7 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.IOException
 
 /** Reading and writing an emulator's save root: through the root helper, or directly for shared storage. */
 interface SaveRootAccess {
@@ -174,7 +177,7 @@ class EmulatorSync(
                     }
                 }
             val snapshot = snapshot(root, collector.subdirs(saves.layout), routed)
-            val (targets, _, plan) = scan.plan(snapshot)
+            val (targets, _, plan) = scan.plan(snapshot, pkg)
             val files =
                 snapshot.entries
                     .filterValues { !it.isDirectory }
@@ -250,6 +253,11 @@ class EmulatorSync(
     ): SyncResult =
         try {
             val root = saveRoot(definition, pkg, access)
+            val last = stores.records.read().saveRoots[pkg]
+            if (root == null && last != null) {
+                // An SD card taken out, or a folder gone: say so instead of syncing as if it had no saves.
+                throw IOException("Can't find ${definition.name}'s saves. Last time they were in $last")
+            }
             if (root == null) {
                 SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
             } else {
@@ -257,6 +265,7 @@ class EmulatorSync(
                 val routed = redirects.over(access, root)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, routed)
                 refresh()
+                runner.twoWay?.let { it.puller.putBacks.pending(pkg, routed) }
                 if (definition.perCore || definition.melonSaves != null) {
                     CoreRun(
                         definition,
@@ -287,6 +296,10 @@ class EmulatorSync(
                         PathTemplate.resolve(source.file, pkg),
                     )?.let(source::rootFrom)
             }
+        if (named != null && !access.exists(named)) {
+            // A card taken out, or a folder gone: the default folder would hold other saves, or none.
+            throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")
+        }
         return (
             listOfNotNull(named) +
                 definition.saveRoot.map {
@@ -313,7 +326,7 @@ class EmulatorSync(
             cards.getOrPut(path) { collector.cardIds(definition.layout, root, "$root/$path") }
         }
         val scan = Scan(definition, root, access, matched, group?.saveFolder, cardIds)
-        val (targets, located, plan) = scan.plan(snapshot)
+        val (targets, located, plan) = scan.plan(snapshot, pkg)
         val files =
             snapshot.entries
                 .filterValues { !it.isDirectory }
@@ -332,7 +345,7 @@ class EmulatorSync(
                 val input =
                     TwoWayInput(PullPass(run, access), targets, located, plan, snapshot) {
                         cards.clear()
-                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh).third }
+                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).third }
                     }
                 TwoWaySync(stores.records, twoWay, clock.now).run(input, runner.backup, deviceId)
             } else {
@@ -400,20 +413,26 @@ class EmulatorSync(
         private val stemFolder: String? = null,
         private val cardIds: (String) -> List<String>,
     ) {
-        suspend fun plan(snapshot: SaveSnapshot): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
+        suspend fun plan(
+            snapshot: SaveSnapshot,
+            pkg: String,
+        ): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
             val files =
                 snapshot.entries
                     .filterValues { !it.isDirectory }
                     .keys
                     .sorted()
+            // A game whose half-restored save is still waiting for its safety copy is left alone.
+            val records = stores.records.read()
+            val ready = matched.filter { records.game(pkg, it.game.path)?.pendingPutBack == null }
             val targets =
                 if (definition.cardsNamedByTitle) {
-                    matched.map { target ->
+                    ready.map { target ->
                         CardTitles.contentPathFor(target, cardIds, files)?.let { target.copy(contentPath = it) }
                             ?: target
                     }
                 } else {
-                    matched
+                    ready
                 }
             // State files carry the game's ID in their names too; they upload as states, not through sigil.
             val saves =
@@ -426,7 +445,7 @@ class EmulatorSync(
             val plan =
                 BackupPlanner {
                     access.sha256("$root/$it")
-                }.plan(definition, targets, located, snapshot, stores.records.read())
+                }.plan(definition, targets, located, snapshot, records.forPackage(pkg))
             return Triple(targets, located, plan)
         }
     }

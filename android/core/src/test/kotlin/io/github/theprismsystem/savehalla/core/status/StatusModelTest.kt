@@ -1,6 +1,10 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorError
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,6 +18,8 @@ class StatusModelTest {
             waiting = 0,
             needsAnswer = 0,
             anythingUploaded = true,
+            failing = 0,
+            filesAccess = true,
         )
 
     @Test
@@ -32,6 +38,61 @@ class StatusModelTest {
 
     @Test
     fun allInRomm() = assertEquals(Summary.AllInRomm, StatusModel.summary(calm))
+
+    @Test
+    fun unansweredProfileNeedsAnAnswer() {
+        val records =
+            SyncRecords(profileChoices = mapOf("dev.eden" to listOf("user1", "user2"), "org.other" to listOf("a", "b")))
+        val settings = Settings(watched = setOf("dev.eden", "org.other"), profiles = mapOf("org.other" to "a"))
+        assertEquals(1, StatusModel.needsAnswer(PendingAnswers(), records, settings))
+        assertEquals(0, StatusModel.needsAnswer(PendingAnswers(), records, settings.copy(watched = setOf("org.other"))))
+    }
+
+    @Test
+    fun missingAllFilesAccessBlocks() {
+        val locked = calm.copy(filesAccess = false, needsAnswer = 1, failing = 2, uploading = listOf("Eden"))
+        assertEquals(Summary.NoFilesAccess, StatusModel.summary(locked))
+        assertEquals(Summary.HelperStopped, StatusModel.summary(locked.copy(helperRunning = false)))
+    }
+
+    @Test
+    fun failingGamesChangeTheHeadline() {
+        val failing = calm.copy(failing = 1)
+        assertEquals(Summary.Failing(1), StatusModel.summary(failing))
+        assertEquals(Summary.Failing(1), StatusModel.summary(failing.copy(anythingUploaded = false, waiting = 2)))
+        assertEquals(Summary.SignedOut, StatusModel.summary(failing.copy(signedOut = true)))
+        assertEquals(Summary.HelperStopped, StatusModel.summary(failing.copy(helperRunning = false)))
+    }
+
+    @Test
+    fun failingCountsGamesAndEmulators() {
+        val records =
+            SyncRecords(
+                mapOf(
+                    recordKey("org.emu", "/g/a") to GameRecord(1, pkg = "org.emu", lastError = "RomM answered 400"),
+                    recordKey("org.emu", "/g/b") to GameRecord(2, pkg = "org.emu"),
+                ),
+                emulatorErrors = mapOf("org.emu" to EmulatorError("disk full", 1)),
+            )
+        assertEquals(2, StatusModel.failing(records, setOf("org.emu")))
+    }
+
+    @Test
+    fun onlyWatchedEmulatorsCountAsFailing() {
+        val records =
+            SyncRecords(
+                mapOf(
+                    recordKey("org.gone", "/g/a") to GameRecord(1, pkg = "org.gone", lastError = "RomM answered 400"),
+                ),
+                emulatorErrors =
+                    mapOf(
+                        "org.emu" to EmulatorError("disk full", 1),
+                        "org.gone" to EmulatorError("old", 1),
+                    ),
+            )
+        assertEquals(1, StatusModel.failing(records, setOf("org.emu")))
+        assertEquals(mapOf("org.emu" to "disk full"), StatusModel.emulatorFailures(records, setOf("org.emu")))
+    }
 
     @Test
     fun uploading() =
@@ -65,6 +126,8 @@ class StatusModelTest {
                 waiting = 1,
                 needsAnswer = 1,
                 anythingUploaded = false,
+                failing = 1,
+                filesAccess = false,
             )
         assertEquals(Summary.SignedOut, StatusModel.summary(busy))
     }

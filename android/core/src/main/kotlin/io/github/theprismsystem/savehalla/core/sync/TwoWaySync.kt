@@ -7,6 +7,10 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.packageOfKey
+import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -16,7 +20,7 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 class TwoWay(
     val source: SaveSource,
     val puller: PullRunner,
-    val running: suspend () -> Set<String>,
+    val running: suspend (String) -> Boolean,
 )
 
 /**
@@ -80,8 +84,8 @@ class TwoWaySync(
         val answers = records.read().answers
         val steps =
             TwoWayPlanner(input.pass.run.definition, deviceId)
-                .decide(input.targets, input.plan, records.read(), remote)
-                .map { TwoWayStep.of(it, answers) }
+                .decide(input.targets, input.plan, records.read().forPackage(input.pass.run.pkg), remote)
+                .map { TwoWayStep.of(it, answers, input.pass.run.pkg) }
         noteConflicts(input, steps)
         val outcome = runner.run(input.pass.run, uploads(input, steps))
         refusedFromRomm(input.pass.run.pkg, remote)
@@ -181,7 +185,7 @@ class TwoWaySync(
         val sha =
             records
                 .read()
-                .games[target.game.path]
+                .game(input.pass.run.pkg, target.game.path)
                 ?.stateHashes
                 ?.get(state.slot)
         val entry = input.snapshot.entries[state.path]
@@ -199,8 +203,9 @@ class TwoWaySync(
         records.update { all ->
             all.copy(
                 games =
-                    all.games.mapValues { (path, record) ->
-                        if (path !in pulled) {
+                    all.games.mapValues { (key, record) ->
+                        val path = pathOfKey(key)
+                        if (packageOfKey(key) != input.pass.run.pkg || path !in pulled) {
                             record
                         } else {
                             val states =

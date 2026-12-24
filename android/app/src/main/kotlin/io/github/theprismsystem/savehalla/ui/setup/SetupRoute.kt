@@ -1,22 +1,18 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
 import android.Manifest
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
+import io.github.theprismsystem.savehalla.ui.openFilesAccess
 
 /** First setup wired to the view models and to the Android screens it sends the player to. */
 @Composable
@@ -68,18 +64,4 @@ fun SetupRoute(
             onProfile = emulators::profile,
         ),
     )
-}
-
-/** Android's all-files access page for this app, or the list of all apps when that page is missing. */
-private fun openFilesAccess(context: Context) {
-    val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${context.packageName}".toUri())
-    try {
-        context.startActivity(own)
-    } catch (_: ActivityNotFoundException) {
-        try {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-        } catch (_: ActivityNotFoundException) {
-            // No settings page for it on this device; the step keeps showing the button.
-        }
-    }
 }

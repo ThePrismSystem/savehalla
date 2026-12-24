@@ -10,6 +10,38 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 - SaveHalla scans every game folder Azahar RF has for games, not only the first one.
   The README now names Azahar RF among the supported emulators.
+- Two emulators that play the same game file, such as Azahar and Azahar RF, each keep their own
+  record of its save. Two-way sync no longer pulls one emulator's save into the other or reports
+  conflicts that aren't there.
+- A sync no longer releases an emulator that SaveHalla is holding at launch to check RomM for a
+  newer save, so that check now runs every time.
+- When a sync stops on an error, SaveHalla notes why, sends a notification the first time that
+  reason comes up, and tries again if the cause was storage or the connection to RomM. Before, the
+  job ended without a trace.
+- A state file that can't be read no longer stops the other games' backups. Its game is marked as
+  failed until the state uploads.
+- The Status headline says how many backups failed, with the reason under it when a whole emulator's
+  sync stopped. Failed games stay in the list however old they are, and an emulator you stop
+  watching no longer counts. Every new backup error sends a notification, not only RomM's refusals.
+- A restore from RomM that stops partway always puts the save from before it back. If even that
+  fails, the game isn't backed up until the next sync has put that save back, so a half-written save
+  can't reach RomM. If you've played and saved in the meantime, your new save stays.
+- The root helper answers a request that fails with an error instead of shutting down, and a link
+  to a removed folder no longer stops it. If the helper does crash, it first lets any emulator it
+  was holding at launch run again.
+- An error during the launch check, such as a pull from RomM failing, no longer crashes the app or
+  leaves the emulator paused; the game starts with the save on this device.
+- A save folder SaveHalla isn't allowed to read, or an SD card that was taken out, now shows as a
+  failed backup with a notification instead of being skipped as if the emulator had no saves. When
+  an emulator's settings point to a folder that's gone, or can't be read, SaveHalla no longer falls
+  back to the default folder.
+- The Status headline says when All files access is off, with a button to turn it back on.
+- An emulator with more than one profile now counts as a question in the Status headline and sends a
+  notification, and picking the profile under Emulators starts its backup right away. Before, its
+  backups stopped with no sign. The headline now says "questions" since not every one is about a game.
+- Signing in to a different RomM server forgets the old server's games, which-game answers and sync
+  records, so saves go to the right games on the new server from the first sync. Watched emulators
+  and folders stay.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

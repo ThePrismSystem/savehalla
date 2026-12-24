@@ -15,6 +15,7 @@ class HelperRequestHandlerTest {
     private val root: File = Files.createTempDirectory("handler").toFile().canonicalFile
     private val files = File(root, "data/data/pkg/files")
     private var watch: Watch? = null
+    private var looked: Collection<String>? = null
     private val held = mutableSetOf("pkg" to 7)
     private val resumed = mutableListOf<Pair<String, Int>>()
     private var overlays = 0
@@ -35,7 +36,7 @@ class HelperRequestHandlerTest {
             ownership = ownership,
             emulators =
                 object : EmulatorControl {
-                    override fun running() = setOf("pkg")
+                    override fun running(look: Collection<String>) = setOf("pkg").also { looked = look }
 
                     override fun ack(
                         pkg: String,
@@ -187,6 +188,56 @@ class HelperRequestHandlerTest {
     fun walkOfMissingFolderIsNotFound() {
         val (response, _) = handler.handle(Walk(2, "/data/data/pkg/nothing", 12))
         assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
+    }
+
+    @Test
+    fun danglingSymlinkDoesNotEndTheWalk() {
+        val card = File(files, "GC/USA/Card A")
+        Files.createSymbolicLink(File(card, "gone.gci").toPath(), File(root, "removed sd card").toPath())
+        val walked = entries(Walk(4, "/data/data/pkg/files/GC", 12)).map { it.path }
+        assertTrue("USA/Card A/01-GZLE-x.gci" in walked)
+    }
+
+    @Test
+    fun fileDeletedDuringAWalkIsSkipped() {
+        // A link to nothing stands in for a file deleted between the listing and its stat.
+        val card = File(files, "GC/USA/Card A")
+        Files.createSymbolicLink(File(card, "gone.gci").toPath(), File(root, "removed").toPath())
+        assertEquals(listOf("01-GZLE-x.gci"), entries(ListDir(3, "/data/data/pkg/files/GC/USA/Card A")).map { it.path })
+    }
+
+    @Test
+    fun requestThatThrowsAnswersAFailure() {
+        val broken =
+            HelperRequestHandler(
+                policy = { error("no volumes yet") },
+                onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
+                onWatch = {},
+                onStop = {},
+                ownership = ownership,
+                emulators = NoControl,
+            )
+        assertEquals(Failure(5, FailureCode.IO, "no volumes yet"), broken.handle(Stat(5, "/data/data/pkg/files")).first)
+    }
+
+    private object NoControl : EmulatorControl {
+        override fun running(look: Collection<String>) = emptySet<String>()
+
+        override fun ack(
+            pkg: String,
+            pid: Int,
+        ) = false
+
+        override fun resume(
+            pkg: String,
+            pid: Int,
+        ) = Unit
+
+        override fun releaseAll() = Unit
+
+        override fun allowOverlay() = Unit
+
+        override fun setBootLine(enabled: Boolean) = false
     }
 
     @Test
@@ -460,6 +511,13 @@ class HelperRequestHandlerTest {
     @Test
     fun runningNamesTheRunningEmulators() {
         assertEquals(RunningPackages(8, listOf("pkg")), handler.handle(Running(8)).first)
+    }
+
+    @Test
+    fun runningLooksAtTheNamedPackagesWithoutChangingTheWatch() {
+        handler.handle(Running(8, listOf("org.emu")))
+        assertEquals(listOf("org.emu"), looked)
+        assertNull(watch)
     }
 
     @Test

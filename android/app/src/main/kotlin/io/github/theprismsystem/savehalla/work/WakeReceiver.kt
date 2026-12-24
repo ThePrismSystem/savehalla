@@ -3,10 +3,13 @@ package io.github.theprismsystem.savehalla.work
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.helper.HelperNames
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +41,11 @@ class WakeReceiver : BroadcastReceiver() {
         pid: Int,
     ) {
         val pending = goAsync()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val scope =
+            CoroutineScope(
+                SupervisorJob() + Dispatchers.IO +
+                    CoroutineExceptionHandler { _, e -> Log.e(TAG, "Launch hold: ${e.forLog()}") },
+            )
         scope.launch {
             try {
                 withTimeoutOrNull(LIMIT_MS) {
@@ -60,6 +67,8 @@ class WakeReceiver : BroadcastReceiver() {
     }
 
     private companion object {
+        const val TAG = "SaveHalla"
+
         // Inside the minute Android gives a background broadcast, and past the helper's hold limit.
         const val LIMIT_MS = 55_000L
     }

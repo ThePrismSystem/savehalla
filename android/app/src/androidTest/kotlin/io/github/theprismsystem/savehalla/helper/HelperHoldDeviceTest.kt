@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.helper.sees
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -38,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Needs the helper running as root and the stand-in emulator installed; scripts/device-test.sh does both. */
 @RunWith(AndroidJUnit4::class)
@@ -77,7 +79,8 @@ class HelperHoldDeviceTest {
                 shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = held.await().pid
                 assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
-                assertEquals(listOf(FAKE), assertIs<RunningPackages>(session.call { Running(it) }.first).packages)
+                // Other tests' running checks add their packages to the helper's watch, so only FAKE's presence counts.
+                assertTrue(FAKE in assertIs<RunningPackages>(session.call { Running(it) }.first).packages)
                 delay(PAST_ANSWER_MS)
                 assertEquals("T", state(pid))
                 assertNull(saveSize())
@@ -85,6 +88,24 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)
                 while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    @Test
+    fun holdsSurviveARunningCheck(): Unit =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                val other = requireNotNull(HelperClient(context).connect(scope))
+                try {
+                    other.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName, FAKE)) }
+                    other.sees(context.packageName)
+                } finally {
+                    other.close()
+                }
+                val held = next(EventType.HELD)
+                shell("am start -n $FAKE/.WriteSavesActivity")
+                val pid = held.await().pid
+                assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
             }
         }
 

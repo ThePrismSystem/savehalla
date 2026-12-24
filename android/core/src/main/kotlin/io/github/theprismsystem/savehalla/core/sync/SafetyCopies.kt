@@ -38,6 +38,12 @@ class SafetyCopies(
         return folder
     }
 
+    /** Where each file of [kept] was copied from. */
+    fun origins(kept: File): List<String> {
+        val manifest = JSON.decodeFromString(Manifest.serializer(), File(kept, MANIFEST).readText())
+        return manifest.paths.map { "${manifest.root}/$it" }
+    }
+
     /** Writes each file of [kept] back where it was copied from, with [write]. */
     suspend fun putBack(
         kept: File,

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.recordKey
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,7 +19,7 @@ data class Conflict(
     val remoteDevice: String? = null,
     val localChangedAtMs: Long? = null,
 ) {
-    val key: String get() = Conflicts.key(path, slot)
+    val key: String get() = Conflicts.key(pkg, path, slot)
 
     fun withRemote(
         id: Int,
@@ -30,10 +31,12 @@ data class Conflict(
 enum class Choice { KEEP_ROMM, KEEP_DEVICE }
 
 object Conflicts {
+    /** [pkg]'s conflict over the game at [path]: its save, or the state in [slot]. */
     fun key(
+        pkg: String,
         path: String,
         slot: Int?,
-    ): String = if (slot == null) path else "$path#$slot"
+    ): String = recordKey(pkg, path).let { if (slot == null) it else "$it#$slot" }
 
     /** Stores the player's [choice] for the next sync and takes the conflict off the list. */
     fun answer(

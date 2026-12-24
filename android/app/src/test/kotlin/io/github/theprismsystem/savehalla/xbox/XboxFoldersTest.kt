@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.test.AfterTest
@@ -141,6 +142,27 @@ class XboxFoldersTest {
         assertEquals("save", File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").readText())
         assertEquals(time + 2_000, File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").lastModified())
         assertFalse(File(drive, "UDATA/4d530064/0002/SaveMeta.xbx").exists())
+    }
+
+    @Test
+    fun writeErrorRefusesWithIo() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val synced = collect()
+        val unit = File(dir, "unit.zip").copyTo(File(dir, "from-romm.zip"))
+        val failing =
+            object : TimedFileAccess by Folders {
+                override fun write(
+                    root: String,
+                    path: String,
+                    data: ByteArray,
+                    mtimeMs: Long,
+                ): Boolean = throw IOException("helper gone")
+            }
+
+        val result =
+            XboxFolderRestorer(failing).restore(RestoreRequest(request(synced.state), overwriteLocal = true), unit)
+
+        assertEquals(RestoreResult.Refused(RestoreResult.IO, "helper gone"), result)
     }
 
     @Test

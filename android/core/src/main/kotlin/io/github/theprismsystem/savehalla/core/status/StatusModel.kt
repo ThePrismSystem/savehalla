@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.packageOfKey
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
 /** What the status line and the ongoing notification are built from. */
@@ -13,6 +15,10 @@ data class StatusInput(
     val waiting: Int,
     val needsAnswer: Int,
     val anythingUploaded: Boolean,
+    /** Games and emulators whose last backup failed. */
+    val failing: Int,
+    /** Whether the app may read shared storage, where many emulators keep their saves. */
+    val filesAccess: Boolean,
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -46,7 +52,13 @@ sealed interface Summary {
         val count: Int,
     ) : Summary
 
+    data class Failing(
+        val count: Int,
+    ) : Summary
+
     data object HelperStopped : Summary
+
+    data object NoFilesAccess : Summary
 
     data object SignedOut : Summary
 
@@ -55,17 +67,39 @@ sealed interface Summary {
 
 /** The one sentence that sums up the sync state; what stops uploads comes first. */
 object StatusModel {
-    /** Games that match several RomM games, and saves that changed on both sides. */
+    /**
+     * Games that match several RomM games, saves that changed on both sides, and watched emulators
+     * with several profiles where the player hasn't picked one.
+     */
     fun needsAnswer(
         pending: PendingAnswers,
         records: SyncRecords,
-    ): Int = pending.count + records.conflicts.size
+        settings: Settings = Settings(),
+    ): Int =
+        pending.count + records.conflicts.size +
+            records.profileChoices.keys.count { it in settings.watched && it !in settings.profiles }
+
+    /** Games whose last backup failed, and emulators whose last run stopped early. */
+    fun failing(
+        records: SyncRecords,
+        watched: Set<String>,
+    ): Int =
+        records.games.count { (key, record) -> record.lastError != null && packageOfKey(key) in watched } +
+            records.emulatorErrors.keys.count { it in watched }
+
+    /** Why each watched emulator's last run stopped, by package. */
+    fun emulatorFailures(
+        records: SyncRecords,
+        watched: Set<String>,
+    ): Map<String, String> = records.emulatorErrors.filterKeys { it in watched }.mapValues { it.value.message }
 
     fun summary(input: StatusInput): Summary =
         when {
             input.signedOut -> Summary.SignedOut
             !input.helperRunning -> Summary.HelperStopped
+            !input.filesAccess -> Summary.NoFilesAccess
             input.needsAnswer > 0 -> Summary.NeedsAnswer(input.needsAnswer)
+            input.failing > 0 -> Summary.Failing(input.failing)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
             !input.anythingUploaded -> Summary.Empty

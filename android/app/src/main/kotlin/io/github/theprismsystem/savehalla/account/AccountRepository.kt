@@ -5,10 +5,14 @@ import io.github.theprismsystem.savehalla.core.signin.SignInResult
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
-/** The signed-in RomM account: the token in [vault], the server and device in [settings]. */
+/**
+ * The signed-in RomM account: the token in [vault], the server and device in [settings]. Signing in
+ * to another server than before calls [onNewServer] first, to forget the old server's games.
+ */
 class AccountRepository(
     private val settings: JsonFileStore<Settings>,
     private val vault: TokenStore,
+    private val onNewServer: () -> Unit = {},
 ) {
     fun token(): String? = vault.load()
 
@@ -17,6 +21,8 @@ class AccountRepository(
         server: String,
         deviceName: String,
     ) {
+        val before = settings.read().serverUrl
+        if (before != null && before.trimEnd('/') != server.trimEnd('/')) onNewServer()
         vault.save(result.token)
         settings.update {
             it.copy(

@@ -1,8 +1,11 @@
 package io.github.theprismsystem.savehalla.files
 
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
+import io.github.theprismsystem.savehalla.core.helper.Failure
+import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
+import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
@@ -28,6 +31,7 @@ class FakeHelper(
     scope: CoroutineScope,
     version: Long = 1,
     onStop: () -> Unit = {},
+    private val protocol: Int = HelperProtocol.VERSION,
 ) {
     val reads = AtomicInteger()
     private val toHelper = PipedOutputStream()
@@ -56,7 +60,12 @@ class FakeHelper(
                             frame.header.decodeToString(),
                         )
                     if (request is Read) reads.incrementAndGet()
-                    val (response, payload) = handler.handle(request, frame.payload)
+                    val (response, payload) =
+                        if (request is Hello && request.protocol != protocol) {
+                            Failure(request.id, FailureCode.WRONG_PROTOCOL, "helper speaks $protocol") to ByteArray(0)
+                        } else {
+                            handler.handle(request, frame.payload)
+                        }
                     val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
                     FrameCodec.write(fromHelper, header, payload)
                 }
@@ -91,7 +100,7 @@ class FakeHelper(
 
     /** The fake helper sees no emulators and holds nothing. */
     private object NoEmulators : EmulatorControl {
-        override fun running() = emptySet<String>()
+        override fun running(look: Collection<String>) = emptySet<String>()
 
         override fun allowOverlay() = Unit
 

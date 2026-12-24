@@ -11,11 +11,13 @@ import java.nio.file.StandardCopyOption
 /**
  * One value kept as JSON in [file]. Writes go to a temporary file that is synced and renamed over
  * the old one, so a crash leaves the old value or the new one. A file that no longer parses is kept
- * beside it as `<name>.corrupt` and the default is used.
+ * beside it as `<name>.corrupt` and the default is used. [upgrade] brings a value written by an older
+ * version up to date as it is read.
  */
 class JsonFileStore<T>(
     private val file: File,
     private val serializer: KSerializer<T>,
+    private val upgrade: (T) -> T = { it },
     private val default: () -> T,
 ) {
     private val lock = Any()
@@ -24,7 +26,7 @@ class JsonFileStore<T>(
         synchronized(lock) {
             if (!file.exists()) return default()
             try {
-                JSON.decodeFromString(serializer, file.readText())
+                upgrade(JSON.decodeFromString(serializer, file.readText()))
             } catch (_: SerializationException) {
                 setAside()
             } catch (_: IllegalArgumentException) {

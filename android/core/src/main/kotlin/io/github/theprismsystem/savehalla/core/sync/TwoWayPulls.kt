@@ -24,7 +24,7 @@ internal class TwoWayPulls(
         val wanted = steps.filter { it.pulls() }
         return when {
             wanted.isEmpty() -> Pulls()
-            input.pass.run.pkg in twoWay.running() -> Pulls(deferred = wanted.map { it.path })
+            twoWay.running(input.pass.run.pkg) -> Pulls(deferred = wanted.map { it.path })
             else -> pullAll(input, wanted)
         }
     }

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
@@ -18,11 +19,13 @@ import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +36,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Keeps a connection to the root helper while the ongoing notification is on: sees emulators
@@ -40,7 +44,11 @@ import kotlinx.coroutines.launch
  */
 @DeviceOnly
 class SyncStatusService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.IO +
+                CoroutineExceptionHandler { _, e -> Log.e(TAG, "Status service: ${e.forLog()}") },
+        )
     private val graph by lazy { SyncGraph.get(this) }
 
     private var shown: Summary? = null
@@ -76,8 +84,13 @@ class SyncStatusService : Service() {
 
     private suspend fun keepConnected() {
         while (currentCoroutineContext().isActive) {
-            val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
-            if (launched is LaunchResult.Running) follow(launched.session)
+            runCatching {
+                val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
+                if (launched is LaunchResult.Running) follow(launched.session)
+            }.onFailure { e ->
+                if (e !is Exception || e is CancellationException) throw e
+                Log.w(TAG, "Lost the helper; connecting again: ${e.forLog()}")
+            }
             graph.helperRunning.value = false
             delay(RECONNECT_MS)
         }
@@ -151,6 +164,7 @@ class SyncStatusService : Service() {
         graph.statusInput(WorkManager.getInstance(this).getWorkInfosByTag(SyncEmulatorWorker.TAG).get())
 
     companion object {
+        private const val TAG = "SaveHalla"
         private const val TICK_MS = 5_000L
         private const val RECONNECT_MS = 10_000L
 

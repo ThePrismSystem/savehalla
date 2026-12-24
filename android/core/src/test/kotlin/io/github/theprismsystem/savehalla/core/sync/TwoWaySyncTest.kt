@@ -16,6 +16,9 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -179,7 +182,7 @@ class TwoWaySyncTest {
             settings::read,
             PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "pull")),
         )
-    private val twoWay = TwoWaySync(records, TwoWay(source, puller) { running }, { NOW })
+    private val twoWay = TwoWaySync(records, TwoWay(source, puller) { it in running }, { NOW })
     private val runner =
         BackupRunner(
             collector,
@@ -203,15 +206,18 @@ class TwoWaySyncTest {
         text: String,
     ) = File(root, path).also { it.parentFile.mkdirs() }.writeText(text)
 
-    private suspend fun scan(): Pair<SaveSnapshot, BackupPlan> {
+    private suspend fun scan(
+        from: File = root,
+        pkg: String = PKG,
+    ): Pair<SaveSnapshot, BackupPlan> {
         val snapshot =
             SaveSnapshot(
-                root
+                from
                     .walkTopDown()
                     .filter { it.isFile }
                     .map {
                         FileEntry(
-                            it.relativeTo(root).invariantSeparatorsPath,
+                            it.relativeTo(from).invariantSeparatorsPath,
                             false,
                             it.length(),
                             it.lastModified(),
@@ -221,34 +227,39 @@ class TwoWaySyncTest {
         val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
         val plan =
             BackupPlanner {
-                access.sha256("${root.path}/$it")
-            }.plan(dolphin, listOf(gshe), located, snapshot, records.read())
+                access.sha256("${from.path}/$it")
+            }.plan(dolphin, listOf(gshe), located, snapshot, records.read().forPackage(pkg))
         return snapshot to plan
     }
 
-    private fun sync(): TwoWayResult =
+    private fun sync(
+        from: File = root,
+        pkg: String = PKG,
+    ): TwoWayResult =
         runBlocking {
-            val (snapshot, plan) = scan()
-            val run = EmulatorRun(PKG, dolphin, root.path, snapshot.entries.keys.sorted(), emptyMap())
+            val (snapshot, plan) = scan(from, pkg)
+            val run = EmulatorRun(pkg, dolphin, from.path, snapshot.entries.keys.sorted(), emptyMap())
             val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
             twoWay.run(
-                TwoWayInput(PullPass(run, access), listOf(gshe), located, plan, snapshot, ::scan),
+                TwoWayInput(PullPass(run, access), listOf(gshe), located, plan, snapshot) { scan(from, pkg) },
                 runner,
                 DEVICE,
             )
         }
 
-    /** A record of the save as it is on disk now, synced to [slot] with [hash]. */
+    /** A record of the save in [from] as it is on disk now, synced to [slot] with [hash] by [pkg]. */
     private fun synced(
         hash: String = "synced",
         slot: String = "autosave",
+        from: File = root,
+        pkg: String = PKG,
     ) = runBlocking {
-        val (snapshot, _) = scan()
-        records.write(
-            SyncRecords(
-                mapOf(gshe.game.path to GameRecord(1, snapshot.entries, hash, 1, pkg = PKG, slot = slot)),
-            ),
-        )
+        val (snapshot, _) = scan(from, pkg)
+        records.update {
+            it.withGame(gshe.game.path, 1, pkg) { _ ->
+                GameRecord(1, snapshot.entries, hash, 1, pkg = pkg, slot = slot)
+            }
+        }
     }
 
     private fun changeHere() {
@@ -263,7 +274,25 @@ class TwoWaySyncTest {
         id: Int = 70,
     ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2")
 
-    private fun record() = assertNotNull(records.read().games[gshe.game.path])
+    private fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
+
+    private val saveKey = Conflicts.key(PKG, gshe.game.path, null)
+
+    @Test
+    fun twoPackagesOfOneGameKeepTheirOwnRecords() {
+        val other = File(dir, "other")
+        File(other, gci(gshe)).also { it.parentFile.mkdirs() }.writeText("the other emulator's save")
+        synced()
+        synced(from = other, pkg = OTHER)
+        source.saves = listOf(remote("synced"))
+        repeat(2) {
+            assertEquals(BackupOutcome.Done(0, 0), sync().outcome)
+            assertEquals(BackupOutcome.Done(0, 0), sync(other, OTHER).outcome)
+        }
+        assertEquals(emptyList(), uploads)
+        assertEquals(emptyList(), restores)
+        assertEquals(emptyMap(), records.read().conflicts)
+    }
 
     @Test
     fun pullsANewerSaveForAClosedEmulator() {
@@ -309,7 +338,7 @@ class TwoWaySyncTest {
         sync()
         assertEquals(emptyList(), uploads)
         assertEquals(emptyList(), restores)
-        val conflict = assertNotNull(records.read().conflicts[gshe.game.path])
+        val conflict = assertNotNull(records.read().conflicts[saveKey])
         assertEquals(
             Conflict(gshe.game.path, 1, PKG, null, 70, "2026-12-23T10:00:00", "dev-2", conflict.localChangedAtMs),
             conflict,
@@ -324,7 +353,7 @@ class TwoWaySyncTest {
         source.saves = listOf(remote("synced"))
         refuseUpload = RommException.Conflict("moved on")
         sync()
-        val conflict = assertNotNull(records.read().conflicts[gshe.game.path])
+        val conflict = assertNotNull(records.read().conflicts[saveKey])
         assertEquals(
             Triple(70, "2026-12-23T10:00:00", "dev-2"),
             Triple(conflict.remoteId, conflict.remoteUpdatedAt, conflict.remoteDevice),
@@ -338,7 +367,7 @@ class TwoWaySyncTest {
         changeHere()
         source.saves = listOf(remote("theirs"))
         sync()
-        records.update { Conflicts.answer(it, gshe.game.path, Choice.KEEP_ROMM) }
+        records.update { Conflicts.answer(it, saveKey, Choice.KEEP_ROMM) }
         assertEquals(1, sync().pulled)
         assertEquals(true, restores.single().overwriteLocal)
         assertEquals(emptyMap(), records.read().answers)
@@ -352,7 +381,7 @@ class TwoWaySyncTest {
         changeHere()
         source.saves = listOf(remote("theirs"))
         sync()
-        records.update { Conflicts.answer(it, gshe.game.path, Choice.KEEP_DEVICE) }
+        records.update { Conflicts.answer(it, saveKey, Choice.KEEP_DEVICE) }
         sync()
         assertEquals(true, uploads.single().overwrite)
         assertEquals(emptyList(), restores)
@@ -400,7 +429,7 @@ class TwoWaySyncTest {
         write("StateSaves/GSHE01.s01", "my newer state")
         source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
         sync()
-        val conflict = assertNotNull(records.read().conflicts[Conflicts.key(gshe.game.path, 1)])
+        val conflict = assertNotNull(records.read().conflicts[Conflicts.key(PKG, gshe.game.path, 1)])
         assertEquals(7, conflict.remoteId)
         assertEquals("dev-2", conflict.remoteDevice)
         assertEquals("my newer state", File(root, "StateSaves/GSHE01.s01").readText())
@@ -466,7 +495,7 @@ class TwoWaySyncTest {
         synced()
         val other = Conflict("/g/other.iso", 2, "dev.eden.eden_emulator")
         records.update { it.copy(conflicts = mapOf(other.key to other)) }
-        records.update { it.copy(conflicts = it.conflicts + (gshe.game.path to Conflict(gshe.game.path, 1, PKG))) }
+        records.update { it.copy(conflicts = it.conflicts + (saveKey to Conflict(gshe.game.path, 1, PKG))) }
         source.saves = listOf(remote("synced"))
         sync()
         assertEquals(mapOf(other.key to other), records.read().conflicts)
@@ -478,11 +507,12 @@ class TwoWaySyncTest {
         source.saves = listOf(remote("theirs"))
         restoreResult = RestoreResult.Conflict
         assertEquals(0, sync().pulled)
-        assertTrue(gshe.game.path in records.read().conflicts)
+        assertTrue(saveKey in records.read().conflicts)
     }
 
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
+        const val OTHER = "com.joeyos.dolphinemu"
         const val LAYOUT = "dolphin_standalone"
         const val DEVICE = "dev-1"
         const val NOW = 5_000L

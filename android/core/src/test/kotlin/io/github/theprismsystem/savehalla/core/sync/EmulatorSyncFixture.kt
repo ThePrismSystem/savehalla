@@ -207,11 +207,17 @@ abstract class EmulatorSyncFixture {
         }
 
     protected var helperGone = false
+
+    /** File names the helper can't read, as when one goes away between the walk and its hash. */
+    protected val unreadable = mutableSetOf<String>()
     protected val access =
         object : SaveRootAccess {
             override suspend fun exists(path: String) = File(path).exists()
 
-            override suspend fun readText(path: String) = File(path).takeIf { it.isFile }?.readText()
+            override suspend fun readText(path: String): String? {
+                if (File(path).name in unreadable) throw IOException("IO")
+                return File(path).takeIf { it.isFile }?.readText()
+            }
 
             override suspend fun walk(
                 root: String,
@@ -243,11 +249,15 @@ abstract class EmulatorSyncFixture {
             }
 
             override suspend fun sha256(path: String): String =
-                MessageDigest
-                    .getInstance(
-                        "SHA-256",
-                    ).digest(File(path).readBytes())
-                    .joinToString("") { "%02x".format(it) }
+                if (File(path).name in unreadable) {
+                    throw IOException("IO")
+                } else {
+                    MessageDigest
+                        .getInstance(
+                            "SHA-256",
+                        ).digest(File(path).readBytes())
+                        .joinToString("") { "%02x".format(it) }
+                }
 
             override suspend fun write(
                 path: String,
@@ -309,7 +319,7 @@ abstract class EmulatorSyncFixture {
                 settings::read,
                 PullEnvironment(SafetyCopies(File(dir, "safety"), { now }), { now }, File(dir, "tmp")),
             ),
-        ) { emptySet() }
+        ) { false }
 
     protected fun glanceSync(definitions: List<EmulatorDefinition> = listOf(dolphin)) =
         EmulatorSync(
