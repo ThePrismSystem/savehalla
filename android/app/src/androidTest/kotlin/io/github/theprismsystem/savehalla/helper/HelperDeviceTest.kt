@@ -65,7 +65,7 @@ class HelperDeviceTest {
                         it,
                         HelperProtocol.VERSION,
                         1,
-                        listOf(context.packageName, SETTINGS),
+                        listOf(context.packageName, FAKE),
                     )
                 }
             assertIs<HelloOk>(hello)
@@ -83,6 +83,13 @@ class HelperDeviceTest {
         runBlocking {
             val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
             assertEquals("external", assertIs<HelloOk>(hello).starter)
+        }
+
+    @Test
+    fun helloNamingAnAppWithoutADefinitionIsRefused() =
+        runBlocking {
+            val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf("com.android.settings")) }
+            assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(hello).code)
         }
 
     @Test
@@ -194,20 +201,20 @@ class HelperDeviceTest {
     @Test
     fun reportsStartAndDeathOfWatchedPackage() =
         runBlocking {
-            shell("am force-stop $SETTINGS")
+            shell("am force-stop $FAKE")
             withTimeout(TIMEOUT_MS) {
                 val started =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                        session.events.first { it.pkg == FAKE && it.type == EventType.STARTED }
                     }
-                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
-                shell("am start -a android.settings.SETTINGS")
+                assertIs<Ok>(session.call { Watch(it, listOf(FAKE)) }.first)
+                shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = started.await().pid
                 val died =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == SETTINGS && it.type == EventType.DIED }
+                        session.events.first { it.pkg == FAKE && it.type == EventType.DIED }
                     }
-                shell("am force-stop $SETTINGS")
+                shell("am force-stop $FAKE")
                 assertEquals(pid, died.await().pid)
             }
         }
@@ -215,27 +222,27 @@ class HelperDeviceTest {
     @Test
     fun clientThatStartsWatchingLateLearnsWhatIsRunning() =
         runBlocking {
-            shell("am force-stop $SETTINGS")
+            shell("am force-stop $FAKE")
             withTimeout(TIMEOUT_MS) {
                 val started =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                        session.events.first { it.pkg == FAKE && it.type == EventType.STARTED }
                     }
-                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
-                shell("am start -a android.settings.SETTINGS")
+                assertIs<Ok>(session.call { Watch(it, listOf(FAKE)) }.first)
+                shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = started.await().pid
                 val late = requireNotNull(HelperClient(context).connect(scope))
                 try {
                     late.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
                     val replayed =
                         async(start = CoroutineStart.UNDISPATCHED) {
-                            late.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED && it.pid == pid }
+                            late.events.first { it.pkg == FAKE && it.type == EventType.STARTED && it.pid == pid }
                         }
-                    assertIs<Ok>(late.call { Watch(it, listOf(SETTINGS)) }.first)
+                    assertIs<Ok>(late.call { Watch(it, listOf(FAKE)) }.first)
                     replayed.await()
                 } finally {
                     late.close()
-                    shell("am force-stop $SETTINGS")
+                    shell("am force-stop $FAKE")
                 }
             }
             Unit
@@ -247,7 +254,8 @@ class HelperDeviceTest {
     }
 
     private companion object {
-        const val SETTINGS = "com.android.settings"
+        /** The fake emulator: the helper serves only packages SaveHalla has a definition for. */
+        const val FAKE = "io.github.theprismsystem.savehalla.fakeemulator"
         const val LABEL = "security.selinux"
         const val TIMEOUT_MS = 30_000L
         const val MANY = 2_000
