@@ -374,6 +374,14 @@ class PullRunnerTest {
     }
 
     @Test
+    fun stateListedWithoutAHashIsWritten() {
+        val unhashed = remoteState.copy(contentHash = null)
+        stateBody = "a state from an older RomM"
+        assertEquals(PullOutcome.Pulled, runBlocking { runner.pullState(pass, gshe, 1, STATE, unhashed) })
+        assertEquals("a state from an older RomM", File(root, STATE).readText())
+    }
+
+    @Test
     fun zippedStateIsWrittenWithoutTheCheck() {
         // RomM hashes a zipped state its own way, so SaveHalla can't compare it.
         val zip = java.io.ByteArrayOutputStream()

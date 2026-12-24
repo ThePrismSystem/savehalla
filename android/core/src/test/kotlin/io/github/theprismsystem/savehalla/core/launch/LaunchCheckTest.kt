@@ -149,6 +149,19 @@ class LaunchCheckTest {
         }
 
     @Test
+    fun slowWalkSaysItHadntFinished() =
+        runTest {
+            val logs = mutableListOf<String>()
+            val slow: suspend (String) -> List<LaunchGlance> = {
+                delay(5_000)
+                glance(it)
+            }
+            val timed = LaunchCheck(source, { records }, slow, log = { logs += it }, now = { currentTime })
+            assertEquals(LaunchDecision.Resume, timed.check(pkg, "dev-1"))
+            assertEquals(listOf("The launch check of $pkg gave up after 2000 ms; the walk hadn't finished"), logs)
+        }
+
+    @Test
     fun unreachableRommResumes() =
         runTest {
             failure = RommException.Unreachable(IOException("down"))

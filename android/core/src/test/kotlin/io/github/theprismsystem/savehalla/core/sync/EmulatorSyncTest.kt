@@ -474,26 +474,55 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
-    fun cardNamedByTitleGivesTheTitleAsContentPath() {
+    fun glanceSkipsWhatASyncSkips() {
+        write(gci)
+        sync()
+        val sync = glanceSync()
+        settings.update { it.copy(watched = emptySet()) }
+        assertEquals(emptyList(), runBlocking { sync.glance(pkg, access) })
+        settings.update { it.copy(watched = setOf(pkg)) }
+        root.deleteRecursively()
+        assertEquals(emptyList(), runBlocking { sync.glance(pkg, access) })
+    }
+
+    @Test
+    fun glanceFindsAGameOnItsMemoryCard() {
+        val duckstation = duckstationWithACard()
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        val seen = runBlocking { glanceSync(listOf(duckstation)).glance("com.github.stenzek.duckstation", access) }
+        assertEquals(
+            setOf("memcards/Final Fantasy VII_1.mcd"),
+            seen
+                .single()
+                .plan.entries.values
+                .flatMap { it.keys }
+                .toSet(),
+        )
+    }
+
+    private fun duckstationWithACard(): EmulatorDefinition {
         val station = File(dir, "duckstation").apply { mkdirs() }
         val chd = File(games, "Final Fantasy VII (Disc 1).chd").apply { writeText("ff7") }
         identities[chd.name] = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
         roms = mutableListOf(rom(11, "SCUS-94163", platform = "psx"))
         write("memcards/Final Fantasy VII_1.mcd", under = station)
         cards["memcards/Final Fantasy VII_1.mcd"] = listOf("SCUS-94163")
-        val duckstation =
-            EmulatorDefinition(
-                "duckstation",
-                "DuckStation",
-                listOf("com.github.stenzek.duckstation"),
-                "duckstation",
-                listOf("psx"),
-                mapOf("psx" to listOf("chd")),
-                listOf(station.path),
-                cardsNamedByTitle = true,
-            )
         settings.update { it.copy(watched = setOf("com.github.stenzek.duckstation")) }
-        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        return EmulatorDefinition(
+            "duckstation",
+            "DuckStation",
+            listOf("com.github.stenzek.duckstation"),
+            "duckstation",
+            listOf("psx"),
+            mapOf("psx" to listOf("chd")),
+            listOf(station.path),
+            cardsNamedByTitle = true,
+        )
+    }
+
+    @Test
+    fun cardNamedByTitleGivesTheTitleAsContentPath() {
+        sync(listOf(duckstationWithACard()), forPackage = "com.github.stenzek.duckstation")
         assertEquals("Final Fantasy VII.cue", requests.single().contentPath)
     }
 }
