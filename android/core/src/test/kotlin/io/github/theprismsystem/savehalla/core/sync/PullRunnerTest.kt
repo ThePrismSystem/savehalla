@@ -105,6 +105,7 @@ class PullRunnerTest {
         var result: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(9))
         var writes: String? = "restored save"
         var writesTo = gci(gshe)
+        var throws: IOException? = null
         val requests = mutableListOf<Pair<RestoreRequest, String>>()
 
         override fun restore(
@@ -113,6 +114,7 @@ class PullRunnerTest {
         ): RestoreResult {
             requests += request to unit.readText()
             writes?.let { File(root, writesTo).writeText(it) }
+            throws?.let { throw it }
             return result
         }
     }
@@ -211,6 +213,44 @@ class PullRunnerTest {
         assertEquals("mine", record().contentHash)
         assertEquals("IO: disk full", record().lastError)
         assertEquals("old save", File(kept().single(), gci(gshe)).readText())
+    }
+
+    @Test
+    fun restorerThatThrowsGetsItsCopyPutBack() {
+        restorer.writes = "half written"
+        restorer.throws = IOException("the helper couldn't write")
+        assertEquals(PullOutcome.Failed("IO: the helper couldn't write"), pullSave())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertEquals("IO: the helper couldn't write", record().lastError)
+    }
+
+    @Test
+    fun failedPutBackIsRetriedFirst() {
+        var writable = false
+        val flaky =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
+            }
+        restorer.writes = "half written"
+        restorer.throws = IOException("helper gone")
+        val outcome =
+            runBlocking { runner.pullSave(PullPass(run, flaky), gshe, remoteSave, listOf(gci(gshe)), false) }
+        assertEquals(PullOutcome.Failed(PullRunner.INCOMPLETE), outcome)
+        assertEquals("half written", File(root, gci(gshe)).readText())
+        assertEquals(PullRunner.INCOMPLETE, record().lastError)
+        assertEquals(kept().single().path, record().pendingPutBack)
+
+        runBlocking { runner.putBacks.pending(PKG, flaky) }
+        assertEquals(kept().single().path, record().pendingPutBack)
+
+        writable = true
+        runBlocking { runner.putBacks.pending(PKG, flaky) }
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertNull(record().pendingPutBack)
+        assertNull(record().lastError)
     }
 
     @Test

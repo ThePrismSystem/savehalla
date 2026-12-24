@@ -65,6 +65,8 @@ class PullRunner(
     private val settings: () -> Settings,
     private val environment: PullEnvironment,
 ) {
+    val putBacks = PutBacks(environment.safety, records)
+
     /** [located] are the game's save files now, relative to the save root. */
     suspend fun pullSave(
         pass: PullPass,
@@ -219,7 +221,13 @@ class PullRunner(
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
                 run.redirects,
             )
-        return when (val result = restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)) {
+        val result =
+            try {
+                restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)
+            } catch (e: IOException) {
+                RestoreResult.Refused(RestoreResult.IO, e.message)
+            }
+        return when (result) {
             is RestoreResult.Restored -> {
                 records.update { all ->
                     if (save.token != null) {
@@ -239,21 +247,13 @@ class PullRunner(
                 PullOutcome.Pulled
             }
             RestoreResult.Conflict -> PullOutcome.Conflict
-            is RestoreResult.Refused -> {
-                if (result.code == RestoreResult.IO && kept != null) putBack(kept, pass.access)
-                failed(save.target, run.pkg, listOfNotNull(result.code, result.problem).joinToString(": "))
-            }
-        }
-    }
-
-    private suspend fun putBack(
-        kept: File,
-        access: SaveRootAccess,
-    ) {
-        try {
-            environment.safety.putBack(kept) { path, from -> access.write(path, from) }
-        } catch (_: IOException) {
-            // The copy stays in the safety folder for its 30 days.
+            is RestoreResult.Refused ->
+                if (result.code == RestoreResult.IO && kept != null && !putBacks.write(kept, pass.access)) {
+                    // Half restored, and the copy couldn't go back either: the next run puts it back first.
+                    failed(save.target, run.pkg, INCOMPLETE, pendingPutBack = kept.path)
+                } else {
+                    failed(save.target, run.pkg, listOfNotNull(result.code, result.problem).joinToString(": "))
+                }
         }
     }
 
@@ -294,8 +294,13 @@ class PullRunner(
         target: GameTarget,
         pkg: String,
         message: String,
+        pendingPutBack: String? = null,
     ): PullOutcome {
-        records.update { all -> all.withGame(target.game.path, target.romId, pkg) { it.copy(lastError = message) } }
+        records.update { all ->
+            all.withGame(target.game.path, target.romId, pkg) {
+                it.copy(lastError = message, pendingPutBack = pendingPutBack ?: it.pendingPutBack)
+            }
+        }
         return PullOutcome.Failed(message)
     }
 
@@ -312,10 +317,13 @@ class PullRunner(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private companion object {
-        const val SERVER_ERROR = 500
-        const val BUFFER = 64 * 1024
-        val BASE64_IN: Base64.Decoder = Base64.getDecoder()
-        val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
+    companion object {
+        /** Noted on a game whose restore stopped partway, until its safety copy is back in place. */
+        const val INCOMPLETE =
+            "The restore stopped partway, so the save from before it goes back in place on the next sync"
+        private const val SERVER_ERROR = 500
+        private const val BUFFER = 64 * 1024
+        private val BASE64_IN: Base64.Decoder = Base64.getDecoder()
+        private val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
     }
 }

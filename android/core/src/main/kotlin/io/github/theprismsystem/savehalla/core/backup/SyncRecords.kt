@@ -62,6 +62,11 @@ data class GameRecord(
     val stateRemoteHashes: Map<Int, String> = emptyMap(),
     /** When a save or state last came down from RomM. */
     val pulledAtMs: Long? = null,
+    /**
+     * The safety copy of a restore that stopped partway and couldn't be written back then. The next
+     * run writes it back first, and the game isn't planned until that works.
+     */
+    val pendingPutBack: String? = null,
 )
 
 /** The key of [pkg]'s record of the game at [path]. A package name has no colon, so the first one ends it. */

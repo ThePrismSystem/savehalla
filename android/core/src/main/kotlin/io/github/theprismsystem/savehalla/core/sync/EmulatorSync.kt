@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
@@ -258,6 +259,7 @@ class EmulatorSync(
                 val routed = redirects.over(access, root)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, routed)
                 refresh()
+                runner.twoWay?.let { it.puller.putBacks.pending(pkg, routed) }
                 if (definition.perCore || definition.melonSaves != null) {
                     CoreRun(
                         definition,
@@ -410,14 +412,17 @@ class EmulatorSync(
                     .filterValues { !it.isDirectory }
                     .keys
                     .sorted()
+            // A game whose half-restored save is still waiting for its safety copy is left alone.
+            val records = stores.records.read()
+            val ready = matched.filter { records.game(pkg, it.game.path)?.pendingPutBack == null }
             val targets =
                 if (definition.cardsNamedByTitle) {
-                    matched.map { target ->
+                    ready.map { target ->
                         CardTitles.contentPathFor(target, cardIds, files)?.let { target.copy(contentPath = it) }
                             ?: target
                     }
                 } else {
-                    matched
+                    ready
                 }
             // State files carry the game's ID in their names too; they upload as states, not through sigil.
             val saves =
@@ -430,7 +435,7 @@ class EmulatorSync(
             val plan =
                 BackupPlanner {
                     access.sha256("$root/$it")
-                }.plan(definition, targets, located, snapshot, stores.records.read().forPackage(pkg))
+                }.plan(definition, targets, located, snapshot, records.forPackage(pkg))
             return Triple(targets, located, plan)
         }
     }

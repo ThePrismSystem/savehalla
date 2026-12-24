@@ -22,6 +22,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   failed until the state uploads.
 - The Status headline says how many backups failed, and failed games stay in the list however old
   they are. Every new backup error sends a notification, not only RomM's refusals.
+- A restore from RomM that stops partway always puts the save from before it back. If even that
+  fails, the game isn't backed up until the next sync has put that save back, so a half-written save
+  can't reach RomM.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

@@ -1,13 +1,13 @@
 ---
 # savehalla-xo0k
 title: A restorer that throws mid-write skips the safety copy put-back
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:13:28Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: App code review, Core code review, Si
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -64,3 +64,7 @@ Fix: wrap `restorer.restore` in try/catch for `IOException` (and `RuntimeExcepti
   - Have `XboxFolderRestorer` catch `IOException` around the writes and return `PartlyWritten`.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+PullRunner treats a restorer that throws an IOException like a Refused(IO): the safety copy goes back. XboxFolderRestorer catches write and remove errors and returns Refused(IO) itself. Tests: PullRunnerTest.restorerThatThrowsGetsItsCopyPutBack, XboxFoldersTest.writeErrorRefusesWithIo.

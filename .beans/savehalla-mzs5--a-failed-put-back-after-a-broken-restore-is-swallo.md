@@ -1,13 +1,13 @@
 ---
 # savehalla-mzs5
 title: A failed put-back after a broken restore is swallowed
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:13:28Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -30,3 +30,7 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 - Fix: when put-back fails, persist the pending safety-copy path on the game's record. At the start of the next run, before planning, retry the put-back, and block uploads and conflict prompts for that game until it succeeds. Set a `lastError` that says the save may be incomplete and a copy exists. Consider a "restore safety copy" action.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+When the put-back fails too, the game's record keeps the copy's path (GameRecord.pendingPutBack) and a lastError saying the save from before goes back on the next sync. EmulatorSync writes pending copies back before planning (PutBacks.pending), and a game still waiting for its copy is left out of the backup and two-way plans. Tests: PullRunnerTest.failedPutBackIsRetriedFirst, EmulatorSyncTest.pendingPutBackGoesBackBeforePlanning, EmulatorSyncTest.gameWaitingForItsPutBackIsNotUploaded.

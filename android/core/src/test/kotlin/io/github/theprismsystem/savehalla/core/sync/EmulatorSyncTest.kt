@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
@@ -20,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class EmulatorSyncTest : EmulatorSyncFixture() {
     @Test
@@ -208,6 +210,34 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         unreadable.clear()
         assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
         assertEquals(null, records.read().game(pkg, disc.path)?.lastError)
+    }
+
+    @Test
+    fun pendingPutBackGoesBackBeforePlanning() {
+        write(gci, "before the restore")
+        val kept =
+            runBlocking {
+                SafetyCopies(File(dir, "safety"), { now }).keep(disc.path, root.path, listOf(gci)) { path, into ->
+                    File(path).copyTo(into)
+                }
+            }
+        write(gci, "half written")
+        records.update {
+            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = kept?.path, lastError = "x") }
+        }
+        sync(twoWay = twoWay())
+        assertEquals("before the restore", File(root, gci).readText())
+        assertNull(records.read().game(pkg, disc.path)?.pendingPutBack)
+    }
+
+    @Test
+    fun gameWaitingForItsPutBackIsNotUploaded() {
+        write(gci, "half written")
+        records.update {
+            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = File(dir, "gone").path) }
+        }
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), sync(twoWay = twoWay()))
+        assertEquals(emptyList(), saves)
     }
 
     @Test

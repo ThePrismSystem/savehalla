@@ -29,9 +29,15 @@ class XboxFolderRestorer(
             } catch (e: IOException) {
                 return RestoreResult.Refused(DAMAGED, e.message)
             }
-        val current = XboxDrive.entries(access, collect.saveRoot, collect.listing, saveId)
-        val changedHere = current.isNotEmpty() && XboxSaveUnit.contentHash(current) != collect.state?.decodeToString()
-        return if (changedHere && !request.overwriteLocal) RestoreResult.Conflict else replace(collect, incoming)
+        return try {
+            val current = XboxDrive.entries(access, collect.saveRoot, collect.listing, saveId)
+            val changedHere =
+                current.isNotEmpty() && XboxSaveUnit.contentHash(current) != collect.state?.decodeToString()
+            if (changedHere && !request.overwriteLocal) RestoreResult.Conflict else replace(collect, incoming)
+        } catch (e: IOException) {
+            // Some files may be written already; the caller puts its safety copy back.
+            RestoreResult.Refused(RestoreResult.IO, e.message)
+        }
     }
 
     private fun replace(
