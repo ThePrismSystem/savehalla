@@ -97,8 +97,11 @@ class LaunchGuard(
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { offer ->
                         val path = offer.target.game.path
                         val glance = checkNotNull(glances.holding(path))
-                        // A pull stops before writing once the helper has let the emulator run.
-                        val pass = glance.run.pullPass(access).let { PullPass(it.run, it.access) { !held.released } }
+                        // A pull stops before writing once the helper has let, or is about to let, the emulator run.
+                        val pass =
+                            glance.run.pullPass(access).let {
+                                PullPass(it.run, it.access) { held.mayWrite(System.currentTimeMillis()) }
+                            }
                         val located =
                             glance.plan.entries[path]
                                 .orEmpty()

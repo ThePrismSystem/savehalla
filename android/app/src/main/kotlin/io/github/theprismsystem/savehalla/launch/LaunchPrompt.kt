@@ -43,6 +43,9 @@ class Held(
     fun markReleased() {
         released = true
     }
+
+    /** Whether a pull may start writing its save at [nowMs]: before the helper lets the emulator run. */
+    fun mayWrite(nowMs: Long): Boolean = !released && LaunchAnswer.mayWrite(atMs, nowMs)
 }
 
 /**
@@ -77,7 +80,10 @@ class LaunchPrompt(
             try {
                 val window = minOf(answerMs, LaunchAnswer.answerWindowMs(held.atMs, now()))
                 val choice = if (window > 0) answer(shown, window, released) else null
-                LaunchAnswer(records, held.pkg).act(choice, offer, shown.games.map { it.hereMs }, held::released, pull)
+                LaunchAnswer(
+                    records,
+                    held.pkg,
+                ).act(choice, offer, shown.games.map { it.hereMs }, { !held.mayWrite(now()) }, pull)
             } finally {
                 released.cancel()
                 // Whatever happened, the emulator runs: a pull that failed leaves this device's save.

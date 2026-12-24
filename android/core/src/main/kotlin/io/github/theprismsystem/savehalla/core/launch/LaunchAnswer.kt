@@ -20,7 +20,8 @@ class LaunchAnswer(
 ) {
     /**
      * What became of each pull A asked for; empty for B or no answer. [hereMs] is when each game's
-     * save last changed here, and [released] whether the helper has let the emulator run.
+     * save last changed here, and [released] whether writing has to stop: the helper has let the
+     * emulator run, or is about to.
      */
     suspend fun act(
         choice: Boolean?,
@@ -67,6 +68,18 @@ class LaunchAnswer(
     companion object {
         /** Kept for the download, the safety copy and the restore after the player answers. */
         const val PULL_BUDGET_MS = 15_000L
+
+        /** Kept clear at the end of the hold, so a restore that starts in time also ends in it. */
+        const val RESTORE_MS = 5_000L
+
+        /**
+         * Whether a pull may start writing at [nowMs]. The helper lets the emulator run when the hold
+         * reaches its limit, and a session that doesn't watch the emulator never hears that it did.
+         */
+        fun mayWrite(
+            heldAtMs: Long,
+            nowMs: Long,
+        ): Boolean = nowMs < heldAtMs + LaunchGate.LIMIT_MS - RESTORE_MS
 
         /** How long the popup can wait for an answer at [nowMs] and still leave the pull its time. */
         fun answerWindowMs(
