@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When the helper doesn't answer or fails to start, the backup of an emulator you just closed is
+  tried again soon. Before, it waited for the six-hourly check.
 - When a save folder holds more than 20,000 files, or some SaveHalla can't open, two-way sync and
   the launch check pause for that emulator and the status says why. Before, the files past the cut
   looked like missing saves, and RomM's copies could be pulled over them.

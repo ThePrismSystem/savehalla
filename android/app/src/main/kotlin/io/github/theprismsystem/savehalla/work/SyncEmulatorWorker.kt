@@ -74,7 +74,8 @@ class SyncEmulatorWorker(
         graph.helperRunning.value = launched is LaunchResult.Running
         if (launched !is LaunchResult.Running) {
             launched.notice()?.let { (kind, detail) -> graph.notifier.attention(kind, null, detail) }
-            return Result.success()
+            // No root, a refusal or a start file to run won't change by itself; the rest may next time.
+            return if (launched.worthRetrying()) Result.retry() else Result.success()
         }
         return try {
             run(pkg, client, launched.session)

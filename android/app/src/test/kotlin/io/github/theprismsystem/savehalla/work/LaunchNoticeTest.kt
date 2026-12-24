@@ -11,7 +11,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LaunchNoticeTest {
     @Test
@@ -21,6 +23,16 @@ class LaunchNoticeTest {
         val hello = HelloOk(1, HelperProtocol.VERSION, 1, "su", 0)
         assertNull(LaunchResult.Running(session, hello).notice())
         session.close()
+    }
+
+    @Test
+    fun startsThatMayWorkNextTimeAreRetried() {
+        // The close that started the sync waits for the retry instead of the six-hour check.
+        assertTrue(LaunchResult.NoReply("su").worthRetrying())
+        assertTrue(LaunchResult.Failed("thor", "binder died").worthRetrying())
+        assertFalse(LaunchResult.NoRoot.worthRetrying())
+        assertFalse(LaunchResult.Denied.worthRetrying())
+        assertFalse(LaunchResult.NeedsPlayer("/sdcard/start.sh").worthRetrying())
     }
 
     @Test
