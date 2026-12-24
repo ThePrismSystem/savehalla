@@ -4,6 +4,9 @@
 # refused, and stops the helper. Set ANDROID_SERIAL when more than one device is attached.
 # With the RomM test server up (scripts/romm-test-server.sh up), the end-to-end test runs too,
 # reaching the server at 10.0.2.2, the emulator's address for this computer.
+# SELinux stays enforcing, so the app connecting to the helper, the fake emulator knocking on
+# it, and emulators opening the files it writes meet the same checks as on a phone. The helper
+# itself runs in adb root's su domain here, where a phone's root manager has its own.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -69,7 +72,8 @@ main() {
   "$ADB" wait-for-device
   "$ADB" root >/dev/null
   "$ADB" wait-for-device
-  "$ADB" shell setenforce 0
+  # A run stopped halfway, or an earlier version of this script, may have left it permissive.
+  "$ADB" shell setenforce 1
   gradle installDebug installDebugAndroidTest :fake-emulator:installDebug
 
   local apk
