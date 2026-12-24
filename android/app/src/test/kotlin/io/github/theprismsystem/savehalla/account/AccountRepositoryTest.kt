@@ -55,7 +55,8 @@ class AccountRepositoryTest {
         settings.update { it.copy(backupStarted = true, watched = setOf("org.dolphinemu.dolphinemu")) }
         account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://a.example", "Thor")
         account.markSignedOut()
-        // Closes seen while RomM refused the token were skipped; the new sign-in hears of the settings that back them up.
+        // Closes seen while RomM refused the token were skipped; the new sign-in hears of the settings
+        // that back them up.
         account.signIn(SignInResult.SignedIn("tok2", "dev-1", setOf("roms.read")), "https://a.example", "Thor")
         assertEquals(2, seen.size)
         assertTrue(seen.last().backsUp("org.dolphinemu.dolphinemu"))
