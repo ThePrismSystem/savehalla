@@ -202,11 +202,13 @@ class HelperServer(
         var watched: Set<String> = emptySet()
 
         private val output = socket.outputStream
+        private val policies = PolicyCache({ named -> PathPolicy(named, Volume.defaults(sdCards())) })
         private val handler =
             HelperRequestHandler(
-                policy = { PathPolicy(packages, Volume.defaults(sdCards())) },
+                policy = policies::current,
                 onHello = { hello ->
                     packages = hello.packages.toSet()
+                    policies.hello(packages)
                     HelloOk(hello.id, HelperProtocol.VERSION, versionCode, starter, startedAt)
                 },
                 onWatch = { request ->
