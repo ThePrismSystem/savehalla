@@ -449,7 +449,7 @@ class TwoWaySyncTest {
         source.saves = listOf(remote("synced"))
         sync()
         write("StateSaves/GSHE01.s01", "my newer state")
-        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
         sync()
         val key = Conflicts.key(PKG, gshe.game.path, 1)
         records.update { Conflicts.answer(it, key, Choice.KEEP_ROMM) }
@@ -496,12 +496,12 @@ class TwoWaySyncTest {
         synced()
         write("StateSaves/GSHE01.s01", "my state")
         source.saves = listOf(remote("synced"))
-        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         val result = sync()
         assertEquals("GSHE01.s01", stateUploads.single().fileName)
         assertEquals("state 6", File(root, "StateSaves/GSHE01.s02").readText())
         assertEquals(1, result.pulled)
-        assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to "r2"), record().stateRemoteHashes)
+        assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to fakeStateHash(6)), record().stateRemoteHashes)
     }
 
     @Test
@@ -511,7 +511,7 @@ class TwoWaySyncTest {
         // A proxy refuses the save, while a state from another device comes down in the same run.
         refuseUpload = RommException.Http(413, "too large")
         source.saves = listOf(remote("synced"))
-        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         assertEquals(1, sync().pulled)
         assertEquals(emptyList(), uploads)
         refuseUpload = null
@@ -523,7 +523,7 @@ class TwoWaySyncTest {
     fun emulatorStartedDuringPullsDefersTheRest() {
         synced()
         source.saves = listOf(remote("theirs"))
-        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         // The player starts the emulator while its save comes down.
         afterRestore = { running = setOf(PKG) }
         val result = sync()
@@ -561,7 +561,7 @@ class TwoWaySyncTest {
         source.saves = listOf(remote("synced"))
         sync()
         write("StateSaves/GSHE01.s01", "my newer state")
-        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, "theirs", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
         sync()
         val conflict = assertNotNull(records.read().conflicts[Conflicts.key(PKG, gshe.game.path, 1)])
         assertEquals(7, conflict.remoteId)
@@ -576,7 +576,7 @@ class TwoWaySyncTest {
         changeHere()
         refuseUpload = RommException.Unreachable(IOException("down"))
         source.saves = listOf(remote("synced"))
-        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         val result = sync()
         assertIs<BackupOutcome.Retry>(result.outcome)
         assertEquals(0, result.pulled)

@@ -378,3 +378,10 @@ abstract class EmulatorSyncFixture {
         const val DAY = 24L * 60 * 60 * 1000
     }
 }
+
+/** RomM's hash of the state the fake sources send for [id]: the MD5 of its bytes. */
+internal fun fakeStateHash(id: Int): String =
+    java.security.MessageDigest
+        .getInstance("MD5")
+        .digest("state $id".toByteArray())
+        .joinToString("") { "%02x".format(it) }

@@ -52,7 +52,10 @@ class PullRunnerTest {
     private val pass = PullPass(run, access)
     private val remoteSave =
         RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "romm-hash", 1, LAYOUT, "dev-2")
-    private val remoteState = RommState(5, "GSHE01.s01", "2026-12-23T10:00:00", 1, "romm-state", LAYOUT, "dev-2")
+    private val remoteState = RommState(5, "GSHE01.s01", "2026-12-23T10:00:00", 1, md5(STATE_BODY), LAYOUT, "dev-2")
+
+    /** What RomM sends for a state. */
+    private var stateBody = STATE_BODY
 
     init {
         File(root, gci(gshe)).also { it.parentFile.mkdirs() }.writeText("old save")
@@ -99,7 +102,7 @@ class PullRunnerTest {
         ) {
             fail?.let { throw it }
             downloads += "state $id"
-            into.writeText("state from RomM")
+            into.writeBytes(stateBody.toByteArray(Charsets.ISO_8859_1))
         }
     }
 
@@ -360,12 +363,35 @@ class PullRunnerTest {
     }
 
     @Test
+    fun htmlPageInsteadOfAStateIsNotWritten() {
+        // A proxy's sign-in page, sent with a 200 in place of the state.
+        stateBody = "<html>Sign in to continue</html>"
+        assertIs<PullOutcome.Failed>(pullState())
+        assertEquals("old state", File(root, STATE).readText())
+        assertEquals(emptyList(), kept())
+        assertEquals(emptyMap(), record().stateHashes)
+        assertTrue("GSHE01.s01" in record().lastError.orEmpty(), record().lastError)
+    }
+
+    @Test
+    fun zippedStateIsWrittenWithoutTheCheck() {
+        // RomM hashes a zipped state its own way, so SaveHalla can't compare it.
+        val zip = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(zip).use {
+            it.putNextEntry(java.util.zip.ZipEntry("state.bin"))
+            it.write(1)
+        }
+        stateBody = zip.toString(Charsets.ISO_8859_1)
+        assertEquals(PullOutcome.Pulled, pullState())
+    }
+
+    @Test
     fun pullsAStateIntoItsSlot() {
         assertEquals(PullOutcome.Pulled, pullState())
         assertEquals("state from RomM", File(root, STATE).readText())
         assertEquals("old state", File(kept().single(), STATE).readText())
         assertEquals(mapOf(1 to sha256("state from RomM")), record().stateHashes)
-        assertEquals(mapOf(1 to "romm-state"), record().stateRemoteHashes)
+        assertEquals(mapOf(1 to md5(STATE_BODY)), record().stateRemoteHashes)
         assertEquals(listOf("state 5"), source.downloads)
     }
 
@@ -461,10 +487,17 @@ class PullRunnerTest {
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
+    private fun md5(text: String) =
+        java.security.MessageDigest
+            .getInstance("MD5")
+            .digest(text.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
         const val LAYOUT = "dolphin_standalone"
         const val STATE = "StateSaves/GSHE01.s01"
+        const val STATE_BODY = "state from RomM"
         const val NOW = 5_000L
     }
 

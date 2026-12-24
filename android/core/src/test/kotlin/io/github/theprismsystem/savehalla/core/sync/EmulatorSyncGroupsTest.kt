@@ -219,7 +219,8 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
         assertEquals(1, states.size)
         // Another device saved over slot 1 since.
-        remoteStates = listOf(RommState(5, "Quest (USA).state1", "2026-12-23T10:00:00", 9, "theirs", "mgba", "dev-2"))
+        remoteStates =
+            listOf(RommState(5, "Quest (USA).state1", "2026-12-23T10:00:00", 9, fakeStateHash(5), "mgba", "dev-2"))
         states.clear()
         sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
         assertEquals("state 5", File(ra, "states/mGBA/Quest (USA).state1").readText())
