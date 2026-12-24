@@ -9,6 +9,7 @@
   // Files git ignores (node_modules, coverage, build output) are skipped.
   "gitignore": true,
   // The PR template is the body of a pull request, which opens on its first
-  // section heading rather than a title.
-  "ignores": [".github/pull_request_template.md"],
+  // section heading rather than a title. Beans are issue notes that quote review findings
+  // as they were written.
+  "ignores": [".github/pull_request_template.md", ".beans/**"],
 }
