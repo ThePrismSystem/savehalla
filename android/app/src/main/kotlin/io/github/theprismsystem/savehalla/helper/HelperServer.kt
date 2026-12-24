@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperReply
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
+import io.github.theprismsystem.savehalla.core.helper.PackagesList
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
@@ -28,6 +29,7 @@ import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
+import io.github.theprismsystem.savehalla.core.watch.ProcessOwner
 import kotlinx.serialization.SerializationException
 import java.io.File
 import java.io.IOException
@@ -52,7 +54,11 @@ class HelperServer(
     private val clients = CopyOnWriteArrayList<Client>()
     private val detector = CloseDetector()
     private val gate = LaunchGate()
-    private val follower = EventFollower(::onEvent)
+    private val owner =
+        ProcessOwner(File("/proc")) { pkg ->
+            runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
+        }
+    private val follower = EventFollower(::onEvent, owner)
 
     @Volatile
     private var watched: Set<String> = emptySet()
@@ -133,9 +139,15 @@ class HelperServer(
                 val closed = detector.onEvent(event)
                 closed to gate.onEvent(event, holding, detector.closed())
             }
-        if (hold != null) Signals.stop(hold.pid)
+        // Only a process that really is the emulator gets paused, whatever the event says.
+        val held = hold?.takeIf { owner.owns(it.pid, it.pkg) }
+        if (hold != null && held == null) {
+            Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
+            synchronized(detector) { gate.release(hold.pkg, hold.pid) }
+        }
+        if (held != null) Signals.stop(held.pid)
         push(event)
-        if (hold != null) held(hold)
+        if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
     }
 

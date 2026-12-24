@@ -6,6 +6,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The root helper ignores process lines in the system event log unless the system wrote them, and
+  pauses a process at launch only if it really is the emulator. Any app can write to that log, so
+  before this an app could get the helper to pause any process for up to a minute, or make
+  SaveHalla think a running emulator had closed.
+
 ### Fixed
 
 - SaveHalla scans every game folder Azahar RF has for games, not only the first one.

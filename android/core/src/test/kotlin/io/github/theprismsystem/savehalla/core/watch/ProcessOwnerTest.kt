@@ -1,0 +1,75 @@
+package io.github.theprismsystem.savehalla.core.watch
+
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ProcessOwnerTest {
+    private val proc: File = Files.createTempDirectory("proc").toFile()
+    private val owner = ProcessOwner(proc) { mapOf(EMU to EMU_UID)[it] }
+
+    private fun process(
+        pid: Int,
+        name: String,
+        uid: Int,
+    ) {
+        val dir = File(proc, pid.toString()).apply { mkdirs() }
+        File(dir, "cmdline").writeText("$name\u0000--flag\u0000")
+        File(
+            dir,
+            "status",
+        ).writeText("Name:\t${name.take(15)}\nUmask:\t0077\nUid:\t$uid\t$uid\t$uid\t$uid\nGid:\t$uid\n")
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        proc.deleteRecursively()
+    }
+
+    @Test
+    fun pidOfAnotherAppIsNotOwned() {
+        process(100, "com.attacker", 10200)
+        process(101, EMU, EMU_UID)
+        assertFalse(owner.owns(100, EMU))
+        assertTrue(owner.owns(101, EMU))
+        assertFalse(owner.owns(102, EMU))
+    }
+
+    @Test
+    fun anotherAppNamedLikeTheEmulatorIsNotOwned() {
+        process(100, EMU, 10200)
+        assertFalse(owner.owns(100, EMU))
+    }
+
+    @Test
+    fun emulatorSubprocessesAndOtherUsersAreOwned() {
+        process(100, "$EMU:sandbox", EMU_UID)
+        process(101, EMU, 10 * PER_USER + EMU_UID)
+        assertTrue(owner.owns(100, EMU))
+        assertTrue(owner.owns(101, EMU))
+    }
+
+    @Test
+    fun unknownPackageOwnsNothing() {
+        process(100, "org.other", 10300)
+        assertFalse(owner.owns(100, "org.other"))
+    }
+
+    @Test
+    fun onlyTheSystemUidsSystemServerCounts() {
+        process(518, "system_server", 1000)
+        process(600, "system_server", 10200)
+        assertTrue(owner.isSystemServer(518))
+        assertFalse(owner.isSystemServer(600))
+        assertFalse(owner.isSystemServer(601))
+    }
+
+    private companion object {
+        const val EMU = "org.emu"
+        const val EMU_UID = 10150
+        const val PER_USER = 100_000
+    }
+}

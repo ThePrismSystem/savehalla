@@ -24,7 +24,7 @@ object HelperMain {
     fun main(args: Array<String>) {
         val starter = option(args, "--starter") ?: "external"
         val version = option(args, "--version")?.toLongOrNull() ?: BuildConfig.VERSION_CODE.toLong()
-        val packages = runCatching { File("/data/system/packages.list").readText() }.getOrDefault("")
+        val packages = runCatching { File(PackagesList.PATH).readText() }.getOrDefault("")
         val appUid = PackagesList.uidOf(packages, BuildConfig.APPLICATION_ID)
         if (appUid == null) {
             Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")

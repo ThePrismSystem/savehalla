@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.watch.EventLogParser
 import io.github.theprismsystem.savehalla.core.watch.ProcSnapshot
+import io.github.theprismsystem.savehalla.core.watch.ProcessCheck
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -19,9 +20,10 @@ import kotlin.concurrent.thread
 @DeviceOnly
 class EventFollower(
     private val onEvent: (HelperEvent) -> Unit,
+    processes: ProcessCheck,
     private val proc: File = File("/proc"),
 ) {
-    private val parser = EventLogParser()
+    private val parser = EventLogParser(processes)
     private val running = ConcurrentHashMap<Int, String>()
 
     @Volatile
