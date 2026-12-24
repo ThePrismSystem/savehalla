@@ -123,7 +123,7 @@ class CatalogSyncTest {
             val restarted = CatalogSync(FakeRomm(emptyMap()), store()).cached()
             assertEquals(3, restarted.size)
             val first = rom(10_000, "ngc")
-            assertEquals(listOf(first), restarted.byHash(FileHashes("x", first.hashes.single(), "y")))
+            assertEquals(listOf(first), restarted.byHash(FileHashes("x", first.hashes.single(), "y"), "gamecube"))
             assertEquals(listOf(first), restarted.byTitleId("gamecube", "T10000"))
         }
 

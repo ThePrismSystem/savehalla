@@ -32,7 +32,7 @@ class Matcher(
         catalog: RommCatalog,
         answers: MatchAnswers,
     ): MatchResult =
-        answered(game, catalog, answers) ?: game.hashes?.let { byHash(catalog.byHash(it)) }
+        answered(game, catalog, answers) ?: game.hashes?.let { byHash(catalog.byHash(it, game.platform)) }
             ?: byIdOrLateHash(game, catalog).let { if (it == MatchResult.NotInRomm) byTitle(game, catalog) else it }
 
     /** An answer naming a game RomM no longer has counts as no answer. */
@@ -118,7 +118,7 @@ class Matcher(
                 }.orEmpty()
         val late =
             if (byId.size != 1 && game.hashes == null) {
-                ensureHashes(game).hashes?.let { byHash(catalog.byHash(it)) }
+                ensureHashes(game).hashes?.let { byHash(catalog.byHash(it, game.platform)) }
             } else {
                 null
             }
