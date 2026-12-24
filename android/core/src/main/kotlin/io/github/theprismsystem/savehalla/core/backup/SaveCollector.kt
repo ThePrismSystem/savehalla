@@ -15,7 +15,10 @@ interface SaveCollector {
         into: File,
     ): CollectResult
 
-    /** The game IDs the saves on a memory card carry. */
+    /**
+     * The game IDs the saves on a memory card carry; none for a file that isn't a card. Throws
+     * IOException for a card it can't read, which may hold any game's saves.
+     */
     fun cardIds(
         layout: String,
         saveRoot: String,

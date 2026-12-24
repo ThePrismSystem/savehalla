@@ -78,6 +78,7 @@ class RedirectedRootAccessTest {
             file(root, "saves/0100C/ignored")
             val paths =
                 checkNotNull(access.walk("${root.path}/saves", 3))
+                    .entries
                     .filter { !it.isDirectory }
                     .map { it.path }
                     .sorted()
@@ -90,7 +91,7 @@ class RedirectedRootAccessTest {
             global.deleteRecursively()
             file(picked, "main")
             val paths =
-                checkNotNull(access.walk("${root.path}/saves", 3)).filter { !it.isDirectory }.map { it.path }
+                checkNotNull(access.walk("${root.path}/saves", 3)).entries.filter { !it.isDirectory }.map { it.path }
             assertEquals(listOf("0100A/main"), paths)
         }
 
@@ -99,7 +100,7 @@ class RedirectedRootAccessTest {
         runBlocking {
             picked.deleteRecursively()
             file(global, "0100B/main")
-            val entries = checkNotNull(access.walk("${root.path}/saves", 3))
+            val entries = checkNotNull(access.walk("${root.path}/saves", 3)).entries
             assertFalse(entries.any { it.path.startsWith("0100A") })
         }
 
@@ -138,13 +139,13 @@ class RedirectedRootAccessTest {
         runBlocking {
             val game = file(dir, "games/kart.nds", "rom")
             assertEquals("rom", access.readText(game.path))
-            assertEquals(listOf("kart.nds"), access.walk(game.parentFile.path, 1)?.map { it.path })
+            assertEquals(listOf("kart.nds"), access.walk(game.parentFile.path, 1)?.entries?.map { it.path })
         }
 
     @Test
     fun aShallowWalkListsAMovedFolderWithoutItsFiles() =
         runBlocking {
             file(global, "0100B/main")
-            assertEquals(listOf("saves"), checkNotNull(access.walk(root.path, 1)).map { it.path })
+            assertEquals(listOf("saves"), checkNotNull(access.walk(root.path, 1)).entries.map { it.path })
         }
 }

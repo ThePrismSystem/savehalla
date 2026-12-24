@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
-import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperFileWriter
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.settle
@@ -30,7 +30,7 @@ class LocalRootAccess(
     override suspend fun walk(
         root: String,
         maxDepth: Int,
-    ): List<FileEntry>? =
+    ): Walked? =
         withContext(Dispatchers.IO) {
             File(root).takeIf { present(root) && it.isDirectory }?.let { FolderWalk.walk(it, maxDepth) }
         }

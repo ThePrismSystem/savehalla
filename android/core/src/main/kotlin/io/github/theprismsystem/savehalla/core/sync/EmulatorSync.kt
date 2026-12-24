@@ -19,7 +19,7 @@ import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
-import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
@@ -48,11 +48,14 @@ interface SaveRootAccess {
 
     suspend fun readText(path: String): String?
 
-    /** Entries below [root], relative to it, at most [maxDepth] levels down; null when [root] isn't a folder. */
+    /**
+     * Entries below [root], relative to it, at most [maxDepth] levels down, and whether the list stops
+     * short; null when [root] isn't a folder.
+     */
     suspend fun walk(
         root: String,
         maxDepth: Int,
-    ): List<FileEntry>?
+    ): Walked?
 
     suspend fun copy(
         path: String,
@@ -156,7 +159,8 @@ class EmulatorSync(
     /**
      * What the launch check needs, one glance per save folder: the stored library and RomM games, and
      * one walk of the folder. RetroArch and WatermelonDS get one per group of games, as a sync groups
-     * them. No refresh, no hashing, no wait for the root to be quiet, and no states.
+     * them. No refresh, no hashing, no wait for the root to be quiet, and no states. A folder whose
+     * walk stopped short gets no glance, since a save it missed would be pulled over.
      */
     suspend fun glance(
         pkg: String,
@@ -175,14 +179,14 @@ class EmulatorSync(
             } else {
                 listOf(Place(definition, root, redirects = redirects))
             }
-        return places.map { glanceOf(it, pkg, routed) }
+        return places.mapNotNull { glanceOf(it, pkg, routed) }
     }
 
     private suspend fun glanceOf(
         place: Place,
         pkg: String,
         access: SaveRootAccess,
-    ): LaunchGlance {
+    ): LaunchGlance? {
         val root = place.root
         val saves = place.definition.copy(states = emptyList())
         val cards = HashMap<String, List<String>>()
@@ -195,6 +199,8 @@ class EmulatorSync(
             }
         val snapshot =
             snapshot(root, place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
+        // A save the walk missed would be overwritten without a safety copy.
+        if (snapshot.truncated) return null
         val (targets, _, plan) = scan.plan(snapshot, pkg)
         val files =
             snapshot.entries
@@ -356,7 +362,9 @@ class EmulatorSync(
         val run = place.runOf(runOf(pkg, definition, root, files, access))
         val settings = stores.settings.read()
         val deviceId = settings.signedIn?.deviceId
-        val twoWay = runner.twoWay?.takeIf { settings.pullsFor(pkg) && deviceId != null }
+        val pulls = settings.pullsFor(pkg) && deviceId != null
+        // A save the walk missed would look absent here and be pulled over without a safety copy.
+        val twoWay = runner.twoWay?.takeIf { pulls && !snapshot.truncated }
         val result =
             if (twoWay != null && deviceId != null) {
                 val input =
@@ -376,7 +384,8 @@ class EmulatorSync(
             all.copy(saveRoots = all.saveRoots + (pkg to root), profileChoices = choices)
         }
         val needs = if (group == null) needsAnswer else emptyList()
-        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, result.fallback)
+        val fallback = if (snapshot.truncated) truncatedNote(root, pulls) else result.fallback
+        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
     }
 
     /**
@@ -474,7 +483,8 @@ class EmulatorSync(
             val folders = (settings.gameFolders + settings.emulatorFolders.values.flatten()).distinct()
             val scanned = scanner.scan(folders.map(::File), stores.library.read())
             stores.library.update { scanned.keepingChangesIn(it) }
-            stores.times.update { it.copy(libraryMs = now) }
+            // A folder that couldn't be read is scanned again next sync, not a day later.
+            if (scanned.unavailable.isEmpty()) stores.times.update { it.copy(libraryMs = now) }
         }
         catalog.upToDate(settings.watchedPlatforms(definitions), stores.times, now, DAY_MS)
     }
@@ -544,18 +554,30 @@ private suspend fun corePlan(
     return games to plan
 }
 
+/** Why some of [root]'s saves may be missing from a run; [pulls] adds that two-way sync waits. */
+private fun truncatedNote(
+    root: String,
+    pulls: Boolean,
+): String {
+    val note =
+        "SaveHalla couldn't read every file in $root. It reads up to 20,000 and skips any it can't open. " +
+            "Saves there may not be backed up"
+    return if (pulls) "$note, and two-way sync waits until it can read them all." else "$note."
+}
+
 /** The files directly in the root and everything under the save and state folders, relative to the root. */
 private suspend fun snapshot(
     root: String,
     folders: List<String>,
     access: SaveRootAccess,
 ): SaveSnapshot {
-    val top = access.walk(root, 1).orEmpty().filter { !it.isDirectory }
-    val below =
-        folders.flatMap { folder ->
-            access.walk("$root/$folder", MAX_DEPTH).orEmpty().map { it.copy(path = "$folder/${it.path}") }
-        }
-    return SaveSnapshot((top + below).associateBy { it.path })
+    val top = access.walk(root, 1)
+    val below = folders.map { folder -> folder to access.walk("$root/$folder", MAX_DEPTH) }
+    val entries =
+        top?.entries.orEmpty().filter { !it.isDirectory } +
+            below.flatMap { (folder, walked) -> walked?.entries.orEmpty().map { it.copy(path = "$folder/${it.path}") } }
+    val truncated = top?.truncated == true || below.any { (_, walked) -> walked?.truncated == true }
+    return SaveSnapshot(entries.associateBy { it.path }, truncated)
 }
 
 private const val MAX_DEPTH = 12

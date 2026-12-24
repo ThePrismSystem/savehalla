@@ -172,6 +172,20 @@ class HelperRequestHandlerTest {
     }
 
     @Test
+    fun walkPastTheLimitSaysTruncated() {
+        val saves = File(files, "PSP/SAVEDATA").also { it.mkdirs() }
+        // With the SAVEDATA folder itself, one entry more than a walk lists.
+        repeat(HelperRequestHandler.MAX_WALK_ENTRIES) { File(saves, "S%05d.BIN".format(it)).createNewFile() }
+        val past = assertIs<Entries>(handler.handle(Walk(9, "/data/data/org.pkg/files/PSP", 12)).first)
+        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, past.entries.size)
+        assertTrue(past.truncated)
+        File(saves, "S00000.BIN").delete()
+        val atTheLimit = assertIs<Entries>(handler.handle(Walk(10, "/data/data/org.pkg/files/PSP", 12)).first)
+        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, atTheLimit.entries.size)
+        assertFalse(atTheLimit.truncated)
+    }
+
+    @Test
     fun walkOfAMissingFolderIsNotFound() {
         val (response, _) = handler.handle(Walk(10, "/data/data/org.pkg/files/none", 12))
         assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
@@ -183,9 +197,12 @@ class HelperRequestHandlerTest {
         File(shut, "hidden.bin").writeText("x")
         check(shut.setReadable(false) && shut.setExecutable(false)) { "These tests don't run as root" }
         try {
-            val paths = entries(Walk(12, "/data/data/org.pkg/files", 12)).map { it.path }
+            val walked = assertIs<Entries>(handler.handle(Walk(12, "/data/data/org.pkg/files", 12)).first)
+            val paths = walked.entries.map { it.path }
             assertTrue("digits.txt" in paths, paths.toString())
             assertTrue("shut/hidden.bin" !in paths, paths.toString())
+            // What it couldn't open may hold saves, so the list says it's short.
+            assertTrue(walked.truncated)
         } finally {
             shut.setReadable(true)
             shut.setExecutable(true)

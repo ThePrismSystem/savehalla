@@ -70,7 +70,7 @@ class EmulatorFolders(
                     .associateBy { it.path }
             val found =
                 definition.installedGames.flatMap { folder ->
-                    access.walk("$root/$folder", 1).orEmpty().filter { it.isDirectory }.mapNotNull { entry ->
+                    access.walk("$root/$folder", 1)?.entries.orEmpty().filter { it.isDirectory }.mapNotNull { entry ->
                         val path = "$root/$folder/${entry.path}"
                         known[path]?.takeIf { it.mtimeMs == entry.mtimeMs } ?: installedGame(path, entry.mtimeMs)
                     }

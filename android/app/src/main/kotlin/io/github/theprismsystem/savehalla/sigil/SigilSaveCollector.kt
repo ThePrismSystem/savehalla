@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.files.RedirectedFileAccess
 import java.io.File
+import java.io.IOException
 
 /** How sigil reaches [request]'s saves: through its redirects when the emulator moved some of them. */
 @DeviceOnly
@@ -81,9 +82,17 @@ class SigilSaveCollector(
                 .map { it.ownerId }
                 .filter { it.isNotEmpty() }
                 .distinct()
-        } catch (_: SigilException) {
-            // Not a card sigil reads, or one too damaged to list: no game can be told from it.
-            emptyList()
+        } catch (e: SigilException) {
+            // A card that can't be read or is damaged may hold any game's saves: read as "none", a pull
+            // would write over it without a safety copy, so the run stops instead.
+            if (e.code == SigilException.UNSUPPORTED_FORMAT || e.code == SigilException.NOT_FOUND) {
+                emptyList()
+            } else {
+                throw IOException(
+                    "Couldn't read the memory card ${File(cardPath).name} (${SigilCodes.name(e.code)})",
+                    e,
+                )
+            }
         }
 
     override fun profiles(

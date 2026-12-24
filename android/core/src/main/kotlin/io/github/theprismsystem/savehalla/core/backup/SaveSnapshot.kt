@@ -2,9 +2,13 @@ package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 
-/** An emulator's save root at one moment, keyed by path relative to the root. */
+/**
+ * An emulator's save root at one moment, keyed by path relative to the root. [truncated] when the
+ * walk stopped short, so a save may be missing from [entries].
+ */
 data class SaveSnapshot(
     val entries: Map<String, FileEntry>,
+    val truncated: Boolean = false,
 ) {
     /** Paths added, removed, or with another size, time or kind since [other]. */
     fun changedSince(other: SaveSnapshot): Set<String> =

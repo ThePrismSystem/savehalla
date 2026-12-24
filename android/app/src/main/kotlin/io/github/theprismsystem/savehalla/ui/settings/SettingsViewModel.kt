@@ -72,6 +72,7 @@ class SettingsViewModel(
                 .takeIf { it > 0 },
             System.currentTimeMillis(),
             emulatorFolders = emulatorFolders(settings, graph.definitions),
+            unreadableFolders = graph.library.read().unavailable,
         )
     }
 

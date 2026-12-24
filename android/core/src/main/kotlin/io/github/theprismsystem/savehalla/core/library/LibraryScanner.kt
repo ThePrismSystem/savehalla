@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.library
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import java.io.File
+import java.io.IOException
 
 /**
  * Finds the games in the game folders. A file counts when an emulator definition opens its
@@ -32,26 +33,43 @@ class LibraryScanner(
             }.groupBy({ it.first }, { it.second })
             .mapValues { (_, list) -> list.distinct() }
 
+    /**
+     * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that is
+     * out, keeps its games from [previous] and is named in [LibraryIndex.unavailable]. A file that
+     * can't be read is left out until a later scan can read it.
+     */
     fun scan(
         folders: List<File>,
         previous: LibraryIndex,
     ): LibraryIndex {
         val known = previous.games.associateBy { it.path }
-        val found = folders.flatMap { walk(it) }.distinct()
+        val (readable, unavailable) = folders.partition { it.list() != null }
+        val found = readable.flatMap { walk(it) }.distinct()
         val (gameFolders, files) = found.partition { it.isDirectory }
-        val named = files.flatMap { referencedBy(it) }.toSet()
+        val named = files.flatMap { readOrNull { referencedBy(it) }.orEmpty() }.toSet()
+        val kept =
+            previous.games.filter { game ->
+                game.installedBy != null || unavailable.any { game.path.startsWith("${it.path}/") }
+            }
         val games =
             files
                 .filter { it.canonicalPath !in named }
-                .map { file -> reuse(known[file.path], file) ?: read(file) } +
-                gameFolders.map { folder -> reuse(known[folder.path], folder) ?: readFolder(folder) } +
-                previous.games.filter { it.installedBy != null }
-        return LibraryIndex(games.sortedBy { it.path })
+                .mapNotNull { file -> reuse(known[file.path], file) ?: readOrNull { read(file) } } +
+                gameFolders.mapNotNull { folder ->
+                    reuse(known[folder.path], folder)
+                        ?: readOrNull { readFolder(folder) }
+                } +
+                kept
+        return LibraryIndex(games.sortedBy { it.path }, unavailable.map { it.path }.toSet())
     }
 
-    /** The game with its hashes, reading them now if the scan skipped them. */
+    /** The game with its hashes, reading them now if the scan skipped them; without them if the file can't be read. */
     fun ensureHashes(game: LocalGame): LocalGame =
-        if (game.hashes != null || game.isFolder) game else game.copy(hashes = FileHasher.hash(File(game.path)))
+        if (game.hashes != null || game.isFolder) {
+            game
+        } else {
+            readOrNull { game.copy(hashes = FileHasher.hash(File(game.path))) } ?: game
+        }
 
     /** The game files under [folder], and the folders that are games, without what's inside those. */
     private fun walk(folder: File): List<File> {
@@ -150,3 +168,11 @@ class LibraryScanner(
         private val CUE_FILE = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
     }
 }
+
+/** [read]'s result, or null when the file couldn't be read. */
+private fun <T> readOrNull(read: () -> T): T? =
+    try {
+        read()
+    } catch (_: IOException) {
+        null
+    }

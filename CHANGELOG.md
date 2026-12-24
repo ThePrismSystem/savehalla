@@ -31,6 +31,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When a save folder holds more than 20,000 files, or some SaveHalla can't open, two-way sync and
+  the launch check pause for that emulator and the status says why. Before, the files past the cut
+  looked like missing saves, and RomM's copies could be pulled over them.
+- One game file SaveHalla can't read no longer stops every backup; it is skipped until it can be
+  read. A game folder that can't be read, such as an SD card that's out, keeps its games, and
+  Settings says the folder can't be read.
+- A full or read-only card no longer leaves a pull stuck making a folder for its safety copy.
+- A memory card SaveHalla can't read stops the sync instead of counting as a card with no saves.
 - A newly watched emulator's games match RomM's on its first sync. Before, they could wait up to a
   day for SaveHalla to read RomM's games for that platform.
 - The Emulators screen counts Banana Native's games, and the Games screen lists them under Banana

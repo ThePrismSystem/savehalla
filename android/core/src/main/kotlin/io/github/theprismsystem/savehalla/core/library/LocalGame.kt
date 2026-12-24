@@ -22,6 +22,8 @@ data class LocalGame(
 @Serializable
 data class LibraryIndex(
     val games: List<LocalGame>,
+    /** Game folders the last scan couldn't read; their games are kept from the scan before. */
+    val unavailable: Set<String> = emptySet(),
 ) {
     /**
      * This scan with what other syncs wrote while it ran: the games installed in emulators, and
@@ -39,6 +41,6 @@ data class LibraryIndex(
                         later.mtimeMs == game.mtimeMs
                 if (hashedSince) later else game
             }
-        return LibraryIndex((scanned + now.games.filter { it.installedBy != null }).sortedBy { it.path })
+        return LibraryIndex((scanned + now.games.filter { it.installedBy != null }).sortedBy { it.path }, unavailable)
     }
 }

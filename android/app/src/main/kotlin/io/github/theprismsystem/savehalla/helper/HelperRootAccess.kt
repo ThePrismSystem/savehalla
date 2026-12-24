@@ -1,10 +1,10 @@
 package io.github.theprismsystem.savehalla.helper
 
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.Entries
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
-import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperWrites
 import io.github.theprismsystem.savehalla.core.helper.Ok
@@ -46,7 +46,7 @@ class HelperRootAccess(
     override suspend fun walk(
         root: String,
         maxDepth: Int,
-    ): List<FileEntry>? =
+    ): Walked? =
         when (
             val response =
                 session
@@ -55,7 +55,7 @@ class HelperRootAccess(
                     ) { Walk(it, root, maxDepth) }
                     .first
         ) {
-            is Entries -> response.entries
+            is Entries -> Walked(response.entries, response.truncated)
             else -> missingOrThrow(response)
         }
 

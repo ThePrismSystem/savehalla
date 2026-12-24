@@ -3,6 +3,9 @@ package io.github.theprismsystem.savehalla.core.sync
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
 import java.security.MessageDigest
 
 /**
@@ -67,12 +70,19 @@ class SafetyCopies(
             }.forEach { it.deleteRecursively() }
     }
 
+    /** A new folder for [game]'s copy; throws when it can't be made, as on a full or read-only card. */
     private fun newFolder(game: String): File {
         val base = "${now()}-${sha256(game).take(NAME_HASH)}"
-        var folder = File(dir, base)
-        var n = 1
-        while (!folder.mkdirs()) folder = File(dir, "$base-${++n}")
-        return folder
+        Files.createDirectories(dir.toPath())
+        for (n in 1..MAX_TRIES) {
+            val folder = File(dir, if (n == 1) base else "$base-$n")
+            try {
+                return Files.createDirectory(folder.toPath()).toFile()
+            } catch (_: FileAlreadyExistsException) {
+                // Another copy of the same game in the same moment; try the next name.
+            }
+        }
+        throw IOException("Couldn't make a folder for the safety copy in $dir")
     }
 
     private fun sha256(text: String): String =
@@ -81,6 +91,9 @@ class SafetyCopies(
     companion object {
         const val KEEP_MS = 30L * 24 * 60 * 60 * 1_000
         private const val NAME_HASH = 12
+
+        /** Names tried for one game's copies made in the same millisecond. */
+        private const val MAX_TRIES = 100
         private const val MANIFEST = "manifest.json"
         private val JSON = Json
     }

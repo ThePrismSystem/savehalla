@@ -1,6 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
-import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.files.Walked
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.test.Test
@@ -25,9 +25,9 @@ class RoutedRootAccessTest {
         override suspend fun walk(
             root: String,
             maxDepth: Int,
-        ): List<FileEntry> {
+        ): Walked {
             calls += "walk $root"
-            return emptyList()
+            return Walked(emptyList())
         }
 
         override suspend fun copy(

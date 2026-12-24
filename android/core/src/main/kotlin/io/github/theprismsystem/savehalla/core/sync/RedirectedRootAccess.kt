@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import java.io.File
 
@@ -31,16 +32,19 @@ class RedirectedRootAccess(
     override suspend fun walk(
         root: String,
         maxDepth: Int,
-    ): List<FileEntry>? {
+    ): Walked? {
         val relative = relativeOf(root) ?: return inner.walk(root, maxDepth)
         val below = redirects.below(relative)
         val tops = below.filter { sub -> below.none { sub.startsWith("$it/") } }
-        val own =
-            inner.walk(real(root), maxDepth)?.filter { entry ->
-                tops.none { entry.path == it || entry.path.startsWith("$it/") }
-            }
-        val moved = tops.flatMap { moved(if (relative.isEmpty()) it else "$relative/$it", it, maxDepth) }
-        return if (own == null && moved.isEmpty()) null else own.orEmpty() + moved
+        val walked = inner.walk(real(root), maxDepth)
+        val own = walked?.entries?.filter { entry -> tops.none { entry.path == it || entry.path.startsWith("$it/") } }
+        val moved = tops.map { moved(if (relative.isEmpty()) it else "$relative/$it", it, maxDepth) }
+        val truncated = walked?.truncated == true || moved.any { it.truncated }
+        return if (own == null && moved.all { it.entries.isEmpty() }) {
+            null
+        } else {
+            Walked(own.orEmpty() + moved.flatMap { it.entries }, truncated)
+        }
     }
 
     /** A redirected folder's entries, as [sub] below the walked folder. */
@@ -48,13 +52,15 @@ class RedirectedRootAccess(
         key: String,
         sub: String,
         maxDepth: Int,
-    ): List<FileEntry> {
+    ): Walked {
         val depth = sub.count { it == '/' } + 1
         val folder = "$root/$key"
-        if (depth > maxDepth || !exists(folder)) return emptyList()
-        val inside = if (maxDepth > depth) walk(folder, maxDepth - depth).orEmpty() else emptyList()
-        return listOf(FileEntry(sub, isDirectory = true, size = 0, mtimeMs = 0)) +
-            inside.map { it.copy(path = "$sub/${it.path}") }
+        if (depth > maxDepth || !exists(folder)) return Walked(emptyList())
+        val inside = if (maxDepth > depth) walk(folder, maxDepth - depth) else null
+        val entries =
+            listOf(FileEntry(sub, isDirectory = true, size = 0, mtimeMs = 0)) +
+                inside?.entries.orEmpty().map { it.copy(path = "$sub/${it.path}") }
+        return Walked(entries, inside?.truncated == true)
     }
 
     override suspend fun copy(

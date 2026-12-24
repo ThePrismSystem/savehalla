@@ -2,10 +2,12 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -33,6 +35,25 @@ class SafetyCopiesTest {
         assertEquals("copy of /root/GC/USA/a.gci", File(kept, "GC/USA/a.gci").readText())
         assertEquals("copy of /root/StateSaves/GSHE01.s01", File(kept, "StateSaves/GSHE01.s01").readText())
         assertTrue(kept.name.startsWith("1000-"), kept.name)
+    }
+
+    @Test
+    fun folderThatCantBeMadeThrows() {
+        // The safety folder's place is taken by a file, as a full or read-only card can leave it unmakeable.
+        dir.deleteRecursively()
+        dir.writeText("not a folder")
+        try {
+            assertFailsWith<IOException> { keep("GC/USA/a.gci") }
+        } finally {
+            dir.delete()
+        }
+    }
+
+    @Test
+    fun sameGameTwiceInOneMomentGetsTwoFolders() {
+        val first = assertNotNull(keep("GC/USA/a.gci"))
+        val second = assertNotNull(keep("GC/USA/a.gci"))
+        assertEquals(first.name + "-2", second.name)
     }
 
     @Test
