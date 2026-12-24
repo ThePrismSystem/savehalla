@@ -30,9 +30,9 @@ device.
 
 SaveHalla uploads what changed, then looks in RomM for saves and save states of that
 emulator's games. One that is newer in RomM, and that hasn't changed on the device
-since the last sync, is copied to the device. Nothing is written while the emulator
-runs: if you start it again first, the rest waits until it closes. The check every 6
-hours does the same.
+since the last sync, is copied to the device. Before each copy SaveHalla checks that the
+emulator isn't running. If you start it again, the rest waits until it closes; a copy
+already under way finishes first. The check every 6 hours does the same.
 
 ### When you start a game
 
