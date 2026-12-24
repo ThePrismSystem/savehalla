@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.signin
 
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.TokenPoll
 
 /** The two calls of RomM's device sign-in, which [RommClient] makes. */
@@ -51,7 +52,7 @@ class DeviceSignIn(
         var result: SignInResult? = null
         while (result == null && now() + interval < deadline) {
             sleep(interval)
-            when (val poll = client.pollDeviceToken(code.deviceCode)) {
+            when (val poll = poll(code.deviceCode)) {
                 TokenPoll.Pending -> Unit
                 TokenPoll.SlowDown -> interval += SLOW_DOWN_MS
                 TokenPoll.Denied -> result = SignInResult.Denied
@@ -62,6 +63,14 @@ class DeviceSignIn(
         if (result == null) sleep(deadline - now())
         return result ?: SignInResult.Expired
     }
+
+    /** A poll that couldn't reach RomM, or that RomM failed, counts as still waiting: the player may have approved. */
+    private suspend fun poll(deviceCode: String): TokenPoll =
+        try {
+            client.pollDeviceToken(deviceCode)
+        } catch (e: RommException) {
+            if (e.retryable) TokenPoll.Pending else throw e
+        }
 
     private companion object {
         const val MS = 1_000L

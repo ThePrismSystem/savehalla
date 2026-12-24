@@ -98,8 +98,8 @@ class SetupSignIn(
                 signIn.run(installId, deviceName, BuildConfig.VERSION_NAME, scopes()) { code ->
                     current.value = SignInUi.Code(code, ApprovalLink.of(server, code))
                 }
-            } catch (_: RommException) {
-                current.value = SignInUi.Address(server.toString(), ServerCheckResult.Unreachable)
+            } catch (e: RommException) {
+                current.value = SignInUi.Address(server.toString(), ServerCheck.signInFailure(e))
                 return
             }
         current.value =

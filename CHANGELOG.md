@@ -38,6 +38,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When RomM turns down a sign-in, setup shows what RomM said. Before, every refusal read as
+  RomM being out of reach.
+- A dropped connection while setup waits for you to approve the sign-in no longer ends it.
+  SaveHalla keeps asking until the code runs out.
+- A damaged token file no longer makes every RomM call fail; SaveHalla asks you to sign in again.
+  A keystore that isn't ready yet is tried again later and no longer signs you out.
+- A game only matches a RomM ROM by hash on its own platform, so its saves don't go to a game on
+  another platform that shares the file.
 - Changing a setting, watching an emulator or picking a game folder no longer writes to storage on
   the screen's own thread, which could make the screen stutter on a slow card.
 - Leaving the sign-in or Versions screen stops the RomM calls it started.

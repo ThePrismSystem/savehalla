@@ -171,6 +171,7 @@
     <string name="signin_http_question">%s didn\'t answer over https. Try http? Your sign-in won\'t be encrypted, so others on this network could read it.</string>
     <string name="action_use_http">Try http</string>
     <string name="err_not_romm">%s doesn\'t look like a RomM server.</string>
+    <string name="err_refused">RomM didn\'t allow the sign-in. It said: %s</string>
     <string name="err_old_romm">This RomM is version %s. SaveHalla needs 5.5 or later.</string>
     <string name="device_code_title">Approve this device</string>
     <string name="device_code_body">On a phone or computer signed in to RomM, open %s and approve SaveHalla.</string>

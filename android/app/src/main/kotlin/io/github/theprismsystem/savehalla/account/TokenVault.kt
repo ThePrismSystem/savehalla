@@ -6,9 +6,12 @@ import android.security.keystore.KeyProperties
 import io.github.theprismsystem.savehalla.DeviceOnly
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -21,12 +24,13 @@ import javax.crypto.spec.GCMParameterSpec
 @DeviceOnly
 class TokenVault(
     context: Context,
+    private val keys: () -> SecretKey = ::storedKey,
 ) : TokenStore {
     private val file = File(context.filesDir, "token.bin")
 
     override fun save(token: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        cipher.init(Cipher.ENCRYPT_MODE, keys())
         val iv = cipher.iv
         val sealed = cipher.doFinal(token.toByteArray())
         val bytes =
@@ -44,43 +48,35 @@ class TokenVault(
         check(temp.renameTo(file)) { "Couldn't store the token" }
     }
 
-    /** The token, or null when none is stored or the key can no longer open it. */
+    /**
+     * The token, or null when none is stored or the file can't be opened any more: damaged, or sealed
+     * with a key the keystore no longer has. A keystore that fails is an [IOException], worth trying again.
+     */
     override fun load(): String? {
-        if (!file.exists()) return null
+        val sealed = file.takeIf { it.exists() }?.readBytes()?.let(::split) ?: return null
         return try {
-            val bytes = ByteBuffer.wrap(file.readBytes())
-            val iv = ByteArray(bytes.get().toInt()).also { bytes.get(it) }
-            val sealed = ByteArray(bytes.remaining()).also { bytes.get(it) }
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
-            cipher.doFinal(sealed).decodeToString()
-        } catch (_: GeneralSecurityException) {
+            cipher.init(Cipher.DECRYPT_MODE, keys(), GCMParameterSpec(TAG_BITS, sealed.first))
+            cipher.doFinal(sealed.second).decodeToString()
+        } catch (_: AEADBadTagException) {
             null
-        } catch (_: java.nio.BufferUnderflowException) {
-            null
+        } catch (e: GeneralSecurityException) {
+            throw IOException("Couldn't open the stored RomM token: ${e.message}", e)
+        } catch (e: ProviderException) {
+            throw IOException("Couldn't open the stored RomM token: ${e.message}", e)
         }
     }
+
+    /** The IV and the ciphertext, or null when the file isn't laid out as [save] writes it. */
+    private fun split(bytes: ByteArray): Pair<ByteArray, ByteArray>? =
+        bytes.takeIf { it.size > IV_BYTES && it[0].toInt() == IV_BYTES }?.let {
+            it.copyOfRange(1, 1 + IV_BYTES) to it.copyOfRange(1 + IV_BYTES, it.size)
+        }
 
     override fun clear() {
         file.delete()
         keyStore().deleteEntry(ALIAS)
     }
-
-    private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-
-    private fun key(): SecretKey =
-        (keyStore().getKey(ALIAS, null) as SecretKey?) ?: KeyGenerator
-            .getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-            .apply {
-                init(
-                    KeyGenParameterSpec
-                        .Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                        .setKeySize(KEY_BITS)
-                        .build(),
-                )
-            }.generateKey()
 
     private companion object {
         const val KEYSTORE = "AndroidKeyStore"
@@ -88,5 +84,24 @@ class TokenVault(
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val KEY_BITS = 256
         const val TAG_BITS = 128
+
+        /** What Android's keystore gives AES-GCM. */
+        const val IV_BYTES = 12
+
+        fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+
+        fun storedKey(): SecretKey =
+            (keyStore().getKey(ALIAS, null) as SecretKey?) ?: KeyGenerator
+                .getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+                .apply {
+                    init(
+                        KeyGenParameterSpec
+                            .Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                            .setKeySize(KEY_BITS)
+                            .build(),
+                    )
+                }.generateKey()
     }
 }
