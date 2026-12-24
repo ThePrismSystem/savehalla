@@ -183,10 +183,12 @@ abstract class EmulatorSyncFixture {
         }
 
     protected val saves = mutableListOf<SaveUpload>()
+    protected var uploadFailure: RommException? = null
     protected val states = mutableListOf<StateUpload>()
     protected val uploader =
         object : SaveUploader {
             override suspend fun uploadSave(upload: SaveUpload): RommSave {
+                uploadFailure?.let { throw it }
                 saves += upload
                 return RommSave(
                     1,

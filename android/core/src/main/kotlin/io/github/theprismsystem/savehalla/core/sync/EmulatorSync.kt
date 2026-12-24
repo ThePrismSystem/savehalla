@@ -400,7 +400,15 @@ class EmulatorSync(
                 CorePlan.SyncsItself -> SyncResult.Skipped(SkipReason.SYNCS_ITSELF)
                 is CorePlan.Groups -> {
                     val needsAnswer = targets(definition, catalog.cached()).second
-                    val results = plan.groups.map { backUp(Place(it.definition, it.root, it), pkg, access, runner) }
+                    val results = mutableListOf<SyncResult>()
+                    val groups = plan.groups.iterator()
+                    // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
+                    while (groups.hasNext() &&
+                        results.none { it is SyncResult.Ran && it.outcome !is BackupOutcome.Done }
+                    ) {
+                        val group = groups.next()
+                        results += backUp(Place(group.definition, group.root, group), pkg, access, runner)
+                    }
                     stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
                     SyncResult.merge(results.filterIsInstance<SyncResult.Ran>(), needsAnswer)
                 }

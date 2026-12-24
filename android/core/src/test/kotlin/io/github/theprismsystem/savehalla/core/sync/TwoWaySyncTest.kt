@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,6 +79,10 @@ class TwoWaySyncTest {
     private var restoreResult: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(2))
     private val source = FakeSource()
 
+    /** Run while a backup collects, or after a restore, as another sync or the player would. */
+    private var duringCollect: () -> Unit = {}
+    private var afterRestore: () -> Unit = {}
+
     private val collector =
         object : SaveCollector {
             override fun collect(
@@ -85,6 +90,7 @@ class TwoWaySyncTest {
                 into: File,
             ): CollectResult {
                 into.writeText("unit")
+                duringCollect()
                 return collected
             }
 
@@ -141,6 +147,7 @@ class TwoWaySyncTest {
             ): RestoreResult {
                 restores += request
                 if (restoreResult is RestoreResult.Restored) File(root, gci(gshe)).writeText("restored save")
+                afterRestore()
                 return restoreResult
             }
         }
@@ -510,6 +517,41 @@ class TwoWaySyncTest {
         refuseUpload = null
         sync()
         assertEquals("autosave", uploads.single().slot)
+    }
+
+    @Test
+    fun emulatorStartedDuringPullsDefersTheRest() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        // The player starts the emulator while its save comes down.
+        afterRestore = { running = setOf(PKG) }
+        val result = sync()
+        assertEquals(1, result.pulled)
+        assertEquals(listOf(gshe.game.path), result.deferred)
+        assertFalse(File(root, "StateSaves/GSHE01.s02").exists())
+    }
+
+    @Test
+    fun backupAfterARestoreKeepsTheRestoresState() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("synced"))
+        // A launch pull restores the same save while this backup collects it.
+        duringCollect = {
+            duringCollect = {}
+            val pass = PullPass(EmulatorRun(PKG, dolphin, root.path, emptyList(), emptyMap()), access)
+            runBlocking { puller.pullSave(pass, gshe, remote("theirs"), listOf(gci(gshe)), true) }
+        }
+        sync()
+        // sigil's base for the save is the restore's: the backup collected from the save before it.
+        assertEquals(
+            listOf(Base64.getEncoder().encodeToString(byteArrayOf(2))),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
     }
 
     @Test

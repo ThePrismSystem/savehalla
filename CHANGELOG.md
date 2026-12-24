@@ -26,6 +26,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Two-way sync checks before each download that the emulator still isn't running. If you start a
+  game while saves come down, the rest wait for it to close, so the game never reads a half-restored
+  set.
+- A backup that runs while a launch pull restores the same save no longer overwrites the restore's
+  record of the save, which used to make the next sync see changes that weren't there.
+- When RomM signs SaveHalla out or asks it to retry during a RetroArch sync, the other cores stop
+  too, instead of making the same failing calls.
 - The launch question about RomM's newer save now closes in time to leave the download and restore
   15 seconds of the hold on the emulator, and a pull stops before writing if the emulator has
   started anyway, so a save is never replaced under a running game. A pull at launch that fails

@@ -22,7 +22,10 @@ internal class Pulls(
     val failed: List<String> = emptyList(),
 )
 
-/** Brings down what the steps want from RomM, unless the emulator is running; then it all waits. */
+/**
+ * Brings down what the steps want from RomM, unless the emulator is running; then it all waits.
+ * The player can start it between pulls, so each pull asks again, and what's left waits too.
+ */
 internal class TwoWayPulls(
     private val twoWay: TwoWay,
     private val records: JsonFileStore<SyncRecords>,
@@ -33,11 +36,7 @@ internal class TwoWayPulls(
         steps: List<TwoWayStep>,
     ): Pulls {
         val wanted = steps.filter { it.pulls() }
-        return when {
-            wanted.isEmpty() -> Pulls()
-            twoWay.running(input.pass.run.pkg) -> Pulls(deferred = wanted.map { it.path })
-            else -> pullAll(input, wanted)
-        }
+        return if (wanted.isEmpty()) Pulls() else pullAll(input, wanted)
     }
 
     private suspend fun pullAll(
@@ -46,19 +45,21 @@ internal class TwoWayPulls(
     ): Pulls {
         val pulled = mutableListOf<PulledItem>()
         val failed = mutableListOf<String>()
+        val deferred = mutableListOf<String>()
         var stop: BackupOutcome? = null
         val queue = wanted.iterator()
         while (stop == null && queue.hasNext()) {
             val step = queue.next()
             stop =
                 try {
-                    pullGame(input, step, pulled, failed)
+                    pullGame(input, step, pulled, failed to deferred)
                 } catch (e: HelperGone) {
                     // No fault of the game's: the whole run goes again once the helper is back.
                     BackupOutcome.Retry(e.message.orEmpty(), step.path)
                 }
+            if (deferred.isNotEmpty()) queue.forEachRemaining { deferred += it.path }
         }
-        return Pulls(pulled = pulled, stop = stop, failed = failed)
+        return Pulls(deferred = deferred, pulled = pulled, stop = stop, failed = failed)
     }
 
     /** Pulls the game's save and states; a stop for the whole run, or null to go on. */
@@ -66,8 +67,9 @@ internal class TwoWayPulls(
         input: TwoWayInput,
         step: TwoWayStep,
         pulled: MutableList<PulledItem>,
-        failed: MutableList<String>,
+        failedAndDeferred: Pair<MutableList<String>, MutableList<String>>,
     ): BackupOutcome? {
+        val (failed, deferred) = failedAndDeferred
         val target = step.decision.target
         val remoteSave = step.decision.remoteSave
         val pulls =
@@ -89,9 +91,13 @@ internal class TwoWayPulls(
             }
         var stop: BackupOutcome? = null
         val queue = pulls.iterator()
-        while (stop == null && queue.hasNext()) {
-            val (slot, outcome) = queue.next().invoke()
-            stop = noted(outcome, input.pass.run.pkg, step, slot, pulled to failed)
+        while (stop == null && deferred.isEmpty() && queue.hasNext()) {
+            if (twoWay.running(input.pass.run.pkg)) {
+                deferred += step.path
+            } else {
+                val (slot, outcome) = queue.next().invoke()
+                stop = noted(outcome, input.pass.run.pkg, step, slot, pulled to failed)
+            }
         }
         return stop
     }

@@ -6,12 +6,14 @@ import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -187,6 +189,26 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals("${both.path}/mGBA", requests.single().saveRoot)
         assertEquals("mgba", saves.single().emulator)
         assertEquals("mgba", states.single().emulator)
+    }
+
+    @Test
+    fun signedOutCoreStopsTheRun() {
+        val quest = retroArchGame()
+        val puzzle = File(games, "Puzzle (USA).gba").apply { writeText("rom 2") }
+        identities[puzzle.name] = GameIdentity("gba", "AGBPUZL", "AGBPUZL", "AGBPUZL", 0)
+        roms += rom(10, "AGBPUZL", platform = "gba")
+        File(raData, "info/gpsp_libretro.info").writeText("corename = \"gpSP\"\n")
+        val played =
+            listOf(quest to "mgba", puzzle to "gpsp").joinToString(",") { (game, core) ->
+                "{\"path\":\"${game.path}\",\"core_path\":\"/cores/${core}_libretro_android.so\"}"
+            }
+        File(raData, "content_history.lpl").writeText("{\"items\":[$played]}")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        write("saves/gpSP/Puzzle (USA).srm", under = ra)
+        uploadFailure = RommException.Unauthorized()
+        assertEquals(BackupOutcome.SignedOut, assertIs<SyncResult.Ran>(raSync()).outcome)
+        // The other core would only meet the same refusal.
+        assertEquals(1, requests.size)
     }
 
     @Test
