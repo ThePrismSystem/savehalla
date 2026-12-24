@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to SaveHalla are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and SaveHalla uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0-alpha.1] - 2026-12-24
+
+### Added
+
+- Signing in to RomM with a code you approve on a phone or computer, from a link or a
+  QR code. The RomM address is the only thing you type on the device.
+- A root helper that reads saves from emulators' private folders. SaveHalla starts it
+  with su (Magisk, KernelSU or APatch), the AYN Thor's root service, or a handheld's
+  Run script as Root menu, and starts it again after a restart.
+- Backing up saves and save states to RomM when you close a game, for Dolphin, Eden,
+  Azahar, DuckStation, ARMSX1, NetherSX2 and ARMSX2, PPSSPP, Vita3K, aPS3e, ARMSX3,
+  Cemu, hakuX, XenDroid, Peanuts, Asterwake, Banana Native, WatermelonDS and
+  RetroArch.
+- Two-way sync, which you can turn on in Settings. It brings newer saves from RomM
+  back to the device, asks when you start a game whose newer save is in RomM, and asks
+  which save to keep when both changed. Saves it replaces stay on the device for 30
+  days.
+- Writing one game's save into a shared memory card without changing the other games'
+  saves on it.
+- Matching each game file to a RomM game by file hash, game ID or title, and asking
+  which game it is when more than one fits.
+- A Versions screen that lists a game's earlier saves in RomM and restores any of
+  them, and a setting for how many versions to keep.
+- Uploading games RomM doesn't have, so their saves can sync once RomM adds them.
+- Finding saves in folders that emulator settings move, such as DolphinCS's data
+  folder, Peanuts' global and per-game save folders and WatermelonDS's save folder,
+  and scanning the game folders that emulators' settings name.
+- Leaving RetroArch alone when its own cloud sync already sends its saves to RomM.
+- Status, Games, Emulators and Settings screens that work with a gamepad. On the AYN
+  Thor, the selected game's details move to the bottom screen.
+- A notification that always shows whether every save is in RomM, or that only appears
+  when something needs you.
+
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.1...HEAD
+[0.1.0-alpha.1]: https://github.com/ThePrismSystem/savehalla/releases/tag/v0.1.0-alpha.1
