@@ -99,6 +99,8 @@ class SyncGraph private constructor(
             // Closes seen while RomM refused the token were skipped; back those emulators up now.
             onSignedIn = { now ->
                 now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it) }
+                // Signing out cancelled the twice-daily upload the switch still asks for.
+                if (now.uploadGames) UploadGamesWorker.schedule(context)
             },
         ) {
             stores.forgetServer(catalog)

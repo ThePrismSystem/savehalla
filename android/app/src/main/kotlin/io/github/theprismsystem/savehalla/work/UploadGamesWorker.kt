@@ -64,7 +64,7 @@ class UploadGamesWorker(
     }
 
     companion object {
-        private const val NAME = "upload-games"
+        internal const val NAME = "upload-games"
         private const val SOON = "upload-games-soon"
         private const val HOURS = 12L
         private const val FOLLOW_UP_MINUTES = 15L
