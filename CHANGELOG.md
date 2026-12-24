@@ -70,7 +70,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   read. A game folder that can't be read, such as an SD card that's out, keeps its games, and
   Settings says the folder can't be read.
 - A full or read-only card no longer leaves a pull stuck making a folder for its safety copy.
-- A memory card SaveHalla can't read stops the sync instead of counting as a card with no saves.
+- A memory card SaveHalla can't read no longer counts as a card with no saves. A read that fails
+  for a moment stops the sync until next time. A damaged card gets a note on Status, the other
+  games still back up, and two-way sync pulls nothing for that emulator until the card reads again.
 - A newly watched emulator's games match RomM's on its first sync. Before, they could wait up to a
   day for SaveHalla to read RomM's games for that platform.
 - The Emulators screen counts Banana Native's games, and the Games screen lists them under Banana

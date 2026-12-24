@@ -3,8 +3,10 @@ package io.github.theprismsystem.savehalla.sigil
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nendo.sigil.PosixFileAccess
+import com.nendo.sigil.SigilException
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import org.junit.After
@@ -70,6 +72,13 @@ class SharedCardDeviceTest {
         } finally {
             card.setReadable(true)
         }
+    }
+
+    @Test
+    fun damagedCardIsNotRetried() {
+        // A damaged card stays damaged: retrying the run would hold up every other game's backup.
+        assertIs<UnreadableCard>(SigilCodes.cardFailure("Card A.raw", SigilException.DAMAGED))
+        assertIs<IOException>(SigilCodes.cardFailure("Card A.raw", SigilException.IO))
     }
 
     @Test

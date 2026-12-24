@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
@@ -155,6 +156,9 @@ abstract class EmulatorSyncFixture {
 
     /** Memory cards, by path below the save root, that can't be read. */
     protected val unreadableCards = mutableSetOf<String>()
+
+    /** Memory cards, by path below the save root, that are damaged. */
+    protected val damagedCards = mutableSetOf<String>()
     protected var answer: CollectResult? = null
 
     protected val collector =
@@ -175,6 +179,7 @@ abstract class EmulatorSyncFixture {
             ): List<String> {
                 val path = cardPath.removePrefix("$saveRoot/")
                 if (path in unreadableCards) throw IOException("Couldn't read the memory card $path (IO)")
+                if (path in damagedCards) throw UnreadableCard("DAMAGED")
                 return cards[path].orEmpty()
             }
 

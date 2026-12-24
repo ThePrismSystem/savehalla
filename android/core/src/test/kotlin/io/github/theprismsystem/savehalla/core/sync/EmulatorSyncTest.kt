@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -580,6 +581,27 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         // Read as holding no games, the card's games would look saveless and be pulled over.
         assertFailsWith<IOException> { sync(listOf(duckstation), forPackage = station, twoWay = twoWay()) }
         assertEquals(emptyList(), restored)
+    }
+
+    @Test
+    fun damagedCardBacksUpTheRestWithoutPulls() {
+        val duckstation = duckstationWithACard()
+        val station = "com.github.stenzek.duckstation"
+        val crash = File(games, "Crash Bandicoot.chd").apply { writeText("crash") }
+        identities[crash.name] = GameIdentity("psx", "SCUS-94900", "SCUS-94900", "SCUS-94900", 0)
+        roms.add(rom(12, "SCUS-94900", platform = "psx"))
+        write("memcards/Crash Bandicoot_1.mcd", under = File(dir, "duckstation"))
+        cards["memcards/Crash Bandicoot_1.mcd"] = listOf("SCUS-94900")
+        damagedCards += "memcards/Final Fantasy VII_1.mcd"
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        remoteSaves =
+            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 11, "duckstation", "dev-2"))
+        // Retrying wouldn't mend the card, and stopping would leave every other game unbacked.
+        val result = assertIs<SyncResult.Ran>(sync(listOf(duckstation), forPackage = station, twoWay = twoWay()))
+        assertEquals(listOf(12), saves.map { it.romId })
+        // Read as holding no games, the card's games would look saveless and be pulled over.
+        assertEquals(emptyList(), restored)
+        assertContains(checkNotNull(result.fallback), "memcards/Final Fantasy VII_1.mcd")
     }
 
     @Test

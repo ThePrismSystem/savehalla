@@ -16,8 +16,9 @@ interface SaveCollector {
     ): CollectResult
 
     /**
-     * The game IDs the saves on a memory card carry; none for a file that isn't a card. Throws
-     * IOException for a card it can't read, which may hold any game's saves.
+     * The game IDs the saves on a memory card carry; none for a file that isn't a card. A card that
+     * can't be read may hold any game's saves: one that can't be read right now throws IOException,
+     * and one that won't read until it changes, such as a damaged card, throws [UnreadableCard].
      */
     fun cardIds(
         layout: String,
@@ -102,3 +103,8 @@ sealed interface CollectResult {
 
 private fun ByteArray?.contentEqualsNullable(other: ByteArray?): Boolean =
     if (this == null) other == null else other != null && contentEquals(other)
+
+/** A memory card that won't read until it changes, such as a damaged one; [reason] is why. */
+class UnreadableCard(
+    val reason: String,
+) : Exception("The memory card can't be read ($reason)")

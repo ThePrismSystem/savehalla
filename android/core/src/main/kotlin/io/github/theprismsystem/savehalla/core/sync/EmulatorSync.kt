@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -190,14 +191,9 @@ class EmulatorSync(
     ): LaunchGlance? {
         val root = place.root
         val saves = place.definition.copy(states = emptyList())
-        val cards = HashMap<String, List<String>>()
+        val cards = CardReads(collector, saves.layout, root)
         val matched = place.matched(targets(saves, catalog.cached(), hash = false).first)
-        val scan =
-            Scan(saves, root, access, matched, place.group?.saveFolder) { path ->
-                cards.getOrPut(path) {
-                    collector.cardIds(saves.layout, root, "$root/$path")
-                }
-            }
+        val scan = Scan(saves, root, access, matched, place.group?.saveFolder, cards::ids)
         val snapshot =
             snapshot(root, place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
         // A save the walk missed would be overwritten without a safety copy.
@@ -208,7 +204,9 @@ class EmulatorSync(
                 .filterValues { !it.isDirectory }
                 .keys
                 .sorted()
+        // So would one on a card that can't be read.
         return LaunchGlance(place.runOf(runOf(pkg, place.definition, root, files, access)), targets, plan)
+            .takeIf { cards.unreadable.isEmpty() }
     }
 
     /** The run as sigil needs it: the root's files and the options the definition reads. */
@@ -349,11 +347,8 @@ class EmulatorSync(
         val matched = place.matched(all)
         val folders = place.folders(collector)
         val snapshot = QuietWaiter({ snapshot(root, folders, access) }, clock.sleep).await()
-        val cards = HashMap<String, List<String>>()
-        val cardIds = { path: String ->
-            cards.getOrPut(path) { collector.cardIds(definition.layout, root, "$root/$path") }
-        }
-        val scan = Scan(definition, root, access, matched, group?.saveFolder, cardIds)
+        val cards = CardReads(collector, definition.layout, root)
+        val scan = Scan(definition, root, access, matched, group?.saveFolder, cards::ids)
         val (targets, located, plan) = scan.plan(snapshot, pkg)
         val files =
             snapshot.entries
@@ -364,13 +359,14 @@ class EmulatorSync(
         val settings = stores.settings.read()
         val deviceId = settings.signedIn?.deviceId
         val pulls = settings.pullsFor(pkg) && deviceId != null
-        // A save the walk missed would look absent here and be pulled over without a safety copy.
-        val twoWay = runner.twoWay?.takeIf { pulls && !snapshot.truncated }
+        // A save the walk missed or on a card that can't be read would look absent here and be pulled
+        // over without a safety copy.
+        val twoWay = runner.twoWay?.takeIf { pulls && !snapshot.truncated && cards.unreadable.isEmpty() }
         val result =
             if (twoWay != null && deviceId != null) {
                 val input =
                     TwoWayInput(PullPass(run, access), targets, located, plan, snapshot) {
-                        cards.clear()
+                        cards.forget()
                         snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).third }
                     }
                 TwoWaySync(stores.records, twoWay, clock.now).run(input, runner.backup, deviceId)
@@ -385,7 +381,12 @@ class EmulatorSync(
             all.copy(saveRoots = all.saveRoots + (pkg to root), profileChoices = choices)
         }
         val needs = if (group == null) needsAnswer else emptyList()
-        val fallback = if (snapshot.truncated) truncatedNote(root, pulls) else result.fallback
+        val notes =
+            listOfNotNull(
+                truncatedNote(root, pulls).takeIf { snapshot.truncated },
+                cards.unreadable.takeIf { it.isNotEmpty() }?.let { unreadableCardsNote(it, pulls) },
+            )
+        val fallback = notes.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
     }
 
@@ -553,6 +554,45 @@ private suspend fun corePlan(
             RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
         }
     return games to plan
+}
+
+/**
+ * The memory cards a run read, each once. A card that won't read until it changes, such as a damaged one,
+ * counts as holding no games and goes in [unreadable], by its path below the root, with sigil's reason.
+ */
+private class CardReads(
+    private val collector: SaveCollector,
+    private val layout: String,
+    private val root: String,
+) {
+    private val read = HashMap<String, List<String>>()
+    val unreadable = sortedMapOf<String, String>()
+
+    fun ids(path: String): List<String> =
+        read.getOrPut(path) {
+            try {
+                collector.cardIds(layout, root, "$root/$path")
+            } catch (e: UnreadableCard) {
+                unreadable[path] = e.reason
+                emptyList()
+            }
+        }
+
+    /** Reads every card again, for a plan made from a fresh walk. */
+    fun forget() {
+        read.clear()
+        unreadable.clear()
+    }
+}
+
+/** Which memory cards held up a run; [pulls] adds that two-way sync waits. */
+private fun unreadableCardsNote(
+    cards: Map<String, String>,
+    pulls: Boolean,
+): String {
+    val named = cards.entries.joinToString(", ") { (path, reason) -> "$path ($reason)" }
+    val note = "SaveHalla can't read the memory card $named, so the saves on it aren't backed up"
+    return if (pulls) "$note, and two-way sync waits until it can read it." else "$note."
 }
 
 /** Why some of [root]'s saves may be missing from a run; [pulls] adds that two-way sync waits. */
