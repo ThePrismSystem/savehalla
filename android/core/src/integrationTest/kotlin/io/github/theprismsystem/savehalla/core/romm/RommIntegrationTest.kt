@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.upload.GameUpload
 import kotlinx.coroutines.delay
@@ -21,7 +22,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.nio.file.Files
-import java.security.MessageDigest
 import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -97,8 +97,19 @@ class RommIntegrationTest {
             val platforms = client.platforms().associateBy { it.slug }
             val disc = client.roms(requireNotNull(platforms["ngc"]).id, 0, PAGE).items.single { it.fsName == DISC }
             assertEquals("47534845", disc.titleId)
-            assertTrue(disc.hashes.isNotEmpty())
-            assertTrue(client.roms(requireNotNull(platforms["gba"]).id, 0, PAGE).items.any { it.fsName == CARTRIDGE })
+            val cartridge =
+                client.roms(requireNotNull(platforms["gba"]).id, 0, PAGE).items.single {
+                    it.fsName ==
+                        CARTRIDGE
+                }
+            // Matching by hash finds a game only when RomM's hashes are in FileHasher's form.
+            for ((rom, file) in listOf(
+                disc to File(LIBRARY, "ngc/$DISC"),
+                cartridge to File(LIBRARY, "gba/$CARTRIDGE"),
+            )) {
+                val ours = FileHasher.hash(file)
+                assertTrue(rom.hashes.containsAll(listOf(ours.md5, ours.sha1)), "${rom.hashes} lacks $ours")
+            }
         }
 
     @Test
@@ -159,7 +170,8 @@ class RommIntegrationTest {
             val second = shared(1)
             val rom = disc(first.client)
             val slot = "shared-$unique"
-            first.client.uploadSave(save(rom, first, slot, "from the first", keep = 5))
+            val upload = save(rom, first, slot, "from the first", keep = 5)
+            first.client.uploadSave(upload)
             val listed =
                 second.client.sync
                     .saves(listOf(rom), slot)
@@ -167,9 +179,42 @@ class RommIntegrationTest {
             assertEquals(rom, listed.romId)
             assertEquals("dolphin_standalone", listed.emulator)
             assertEquals(first.id, listed.originDeviceId)
+            // RomM lists its own hash of the file, which sigil's content hash is made to equal; two-way sync compares
+            // the two to tell whether RomM's save is newer.
+            assertEquals(upload.contentHash, listed.contentHash)
             val into = File(dir, "pulled")
             second.client.sync.downloadSave(listed.id, second.id, into)
             assertEquals("from the first", into.readText())
+        }
+
+    @Test
+    fun saveListTakesSeveralGames() =
+        runBlocking {
+            val device = shared(0)
+            val gba = device.client.platforms().single { it.slug == "gba" }
+            val cartridge =
+                device.client
+                    .roms(gba.id, 0, PAGE)
+                    .items
+                    .single { it.fsName == CARTRIDGE }
+                    .id
+            val disc = disc(device.client)
+            val slot = "both-$unique"
+            device.client.uploadSave(save(disc, device, slot, "disc", keep = 5))
+            device.client.uploadSave(save(cartridge, device, slot, "cartridge", keep = 5))
+            assertEquals(
+                setOf(disc, cartridge),
+                device.client.sync
+                    .saves(listOf(disc, cartridge), slot)
+                    .map { it.romId }
+                    .toSet(),
+            )
+            assertEquals(
+                listOf(disc),
+                device.client.sync
+                    .saves(listOf(disc), slot)
+                    .map { it.romId },
+            )
         }
 
     @Test
@@ -285,7 +330,11 @@ class RommIntegrationTest {
         adminPost("api/auth/device/approve", approval.toString())
         repeat(POLLS) {
             when (val poll = anonymous.pollDeviceToken(code.deviceCode)) {
-                is TokenPoll.Granted -> return Device(RommClient(url, { poll.token }, http), poll.token, poll.deviceId)
+                is TokenPoll.Granted -> {
+                    // A grant read wrong, such as scopes under another key, would turn game uploads off.
+                    assertEquals(scopes.toSet(), poll.scopes)
+                    return Device(RommClient(url, { poll.token }, http), poll.token, poll.deviceId)
+                }
                 TokenPoll.Pending, TokenPoll.SlowDown -> delay(code.interval * MS_PER_SECOND)
                 else -> error("Sign-in ended with $poll")
             }
@@ -310,13 +359,14 @@ class RommIntegrationTest {
         keep: Int?,
     ): SaveUpload {
         val file = File(dir, "save-${UUID.randomUUID()}").also { it.writeText(text) }
+        // What a device sends: RomM's own hash of the file, the MD5 of one that isn't a zip.
         return SaveUpload(
             rom,
             "dolphin_standalone",
             "2512",
             slot,
             device.id,
-            sha256(text),
+            FileHasher.hash(file).md5,
             keep,
             "SaveHalla Disc.zip",
             file,
@@ -368,15 +418,13 @@ class RommIntegrationTest {
         http.newCall(request).execute().use { check(it.isSuccessful) { "$path answered ${it.code}" } }
     }
 
-    private fun sha256(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-
     private companion object {
         const val VERSION = "0.0.0-itest"
         const val PAGE = 50
         const val POLLS = 10
         const val DISC = "SaveHalla Disc (USA).iso"
         const val CARTRIDGE = "SaveHalla Test (USA).gba"
+        const val LIBRARY = "../../test/romm/library/roms"
         const val SCAN_WAIT_MS = 120_000L
         const val GAME_BYTES = 150
         const val CHUNK_BYTES = 64

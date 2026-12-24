@@ -51,7 +51,7 @@ internal data class DeviceTokenDto(
     @SerialName("access_token") val accessToken: String,
     @SerialName("device_id") val deviceId: String,
     @SerialName("expires_at") val expiresAt: String? = null,
-    val scopes: List<String> = emptyList(),
+    val scopes: List<String>,
 )
 
 @Serializable

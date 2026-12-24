@@ -109,6 +109,14 @@ class RommClientTest {
         }
 
     @Test
+    fun signInRejectsAMissingScopesField(): Unit =
+        runBlocking {
+            // Read as no scopes, a renamed field would turn game uploads off at every sign-in without a word.
+            answer(200, """{"access_token":"tok","device_id":"dev-9","expires_at":null}""")
+            assertFailsWith<RommException.Http> { client.pollDeviceToken("dc") }
+        }
+
+    @Test
     fun pollMapsEveryOutcome() =
         runBlocking {
             answer(400, """{"detail":"authorization_pending"}""")
