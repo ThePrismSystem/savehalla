@@ -127,7 +127,7 @@ class HelperServer(
                 return
             }
         val uid = socket.peerCredentials.uid
-        if (uid != appUid) {
+        if (!accepts(uid, appUid)) {
             Log.w(TAG, "Refused a connection from UID $uid")
             socket.close()
             return
