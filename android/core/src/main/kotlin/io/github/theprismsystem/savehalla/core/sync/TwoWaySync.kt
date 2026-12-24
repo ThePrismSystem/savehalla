@@ -11,6 +11,8 @@ import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -95,7 +97,7 @@ class TwoWaySync(
             } else {
                 Pulls(stop = outcome)
             }
-        if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled.toSet())
+        if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled)
         if (pulls.stop == null) useAnswers(steps, pulls.deferred)
         return TwoWayResult(pulls.stop ?: outcome, pulls.pulled.size, pulls.deferred.distinct())
     }
@@ -194,29 +196,59 @@ class TwoWaySync(
         return planned ?: unchanged
     }
 
-    /** Records the files of the games that were pulled as they are now, so the next run sees them unchanged. */
+    /**
+     * Records the files that were pulled as they are now, so the next run sees them unchanged. The
+     * rest of each game's record stays, so a change here that didn't go up still goes up next time.
+     */
     private suspend fun refresh(
         input: TwoWayInput,
-        pulled: Set<String>,
+        pulled: List<PulledItem>,
     ) {
         val (snapshot, plan) = input.rescan()
+        val byPath = pulled.groupBy({ it.path }, { it.slot })
+        val targets = input.targets.associateBy { it.game.path }
         records.update { all ->
             all.copy(
                 games =
                     all.games.mapValues { (key, record) ->
                         val path = pathOfKey(key)
-                        if (packageOfKey(key) != input.pass.run.pkg || path !in pulled) {
+                        val slots = byPath[path]
+                        val target = targets[path]
+                        if (packageOfKey(key) != input.pass.run.pkg || slots == null || target == null) {
                             record
                         } else {
-                            val states =
-                                plan.stateFiles[path].orEmpty().values.mapNotNull { file ->
-                                    snapshot.entries[file]?.let { file to it }
-                                }
-                            record.copy(snapshot = plan.entries[path].orEmpty() + states)
+                            record.copy(snapshot = refreshed(input, record.snapshot, target, slots, snapshot to plan))
                         }
                     },
             )
         }
+    }
+
+    /** [old] with the pulled save's files ([slots] holds null) and the pulled state slots' files as they are now. */
+    private fun refreshed(
+        input: TwoWayInput,
+        old: Map<String, FileEntry>,
+        target: GameTarget,
+        slots: List<Int?>,
+        now: Pair<SaveSnapshot, BackupPlan>,
+    ): Map<String, FileEntry> {
+        val (snapshot, plan) = now
+        val path = target.game.path
+        val savePulled = null in slots
+        val definition = input.pass.run.definition
+        val kept =
+            old.filterKeys { file ->
+                val slot = definition.stateSlot(file.substringAfterLast('/'), target, file.substringBeforeLast('/', ""))
+                if (slot == null) !savePulled else slot.second !in slots
+            }
+        val save = if (savePulled) plan.entries[path].orEmpty() else emptyMap()
+        val states =
+            plan.stateFiles[path]
+                .orEmpty()
+                .filterKeys { it in slots }
+                .values
+                .mapNotNull { file -> snapshot.entries[file]?.let { file to it } }
+        return kept + save + states
     }
 
     private fun useAnswers(

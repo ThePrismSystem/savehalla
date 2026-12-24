@@ -421,6 +421,21 @@ class TwoWaySyncTest {
     }
 
     @Test
+    fun statePullLeavesAChangedSaveToUpload() {
+        synced()
+        changeHere()
+        // A proxy refuses the save, while a state from another device comes down in the same run.
+        refuseUpload = RommException.Http(413, "too large")
+        source.saves = listOf(remote("synced"))
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, "r2", LAYOUT, "dev-2"))
+        assertEquals(1, sync().pulled)
+        assertEquals(emptyList(), uploads)
+        refuseUpload = null
+        sync()
+        assertEquals("autosave", uploads.single().slot)
+    }
+
+    @Test
     fun stateChangedOnBothSidesNeedsAnAnswer() {
         synced()
         write("StateSaves/GSHE01.s01", "my state")

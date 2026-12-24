@@ -4,9 +4,15 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
-/** [pulled] holds a game's path once per save or state that came down; [stop] ends the run. */
+/** A save ([slot] null) or a state slot of the game at [path] that came down from RomM. */
+internal data class PulledItem(
+    val path: String,
+    val slot: Int?,
+)
+
+/** [pulled] holds each save or state that came down; [stop] ends the run. */
 internal class Pulls(
-    val pulled: List<String> = emptyList(),
+    val pulled: List<PulledItem> = emptyList(),
     val deferred: List<String> = emptyList(),
     val stop: BackupOutcome? = null,
 )
@@ -33,7 +39,7 @@ internal class TwoWayPulls(
         input: TwoWayInput,
         wanted: List<TwoWayStep>,
     ): Pulls {
-        val pulled = mutableListOf<String>()
+        val pulled = mutableListOf<PulledItem>()
         var stop: BackupOutcome? = null
         val queue = wanted.iterator()
         while (stop == null && queue.hasNext()) stop = pullGame(input, queue.next(), pulled)
@@ -44,7 +50,7 @@ internal class TwoWayPulls(
     private suspend fun pullGame(
         input: TwoWayInput,
         step: TwoWayStep,
-        pulled: MutableList<String>,
+        pulled: MutableList<PulledItem>,
     ): BackupOutcome? {
         val target = step.decision.target
         val remoteSave = step.decision.remoteSave
@@ -71,7 +77,7 @@ internal class TwoWayPulls(
             val (slot, outcome) = queue.next().invoke()
             stop =
                 when (outcome) {
-                    PullOutcome.Pulled -> null.also { pulled += step.path }
+                    PullOutcome.Pulled -> null.also { pulled += PulledItem(step.path, slot) }
                     PullOutcome.Conflict -> null.also { conflicted(step.conflict(input.pass.run.pkg, slot, now())) }
                     is PullOutcome.Failed -> null
                     PullOutcome.SignedOut -> BackupOutcome.SignedOut
