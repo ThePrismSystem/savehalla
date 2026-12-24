@@ -57,25 +57,31 @@ suspend fun SaveRootAccess.redirectsFor(
         folders?.secondaryRoots.orEmpty().flatMap { second ->
             secondaryFolders(second, moved[second.folder] ?: "$root/${second.folder}", file)
         }
-    val gameFiles =
-        definition.gameSettings
-            ?.let { own -> gameMovedFiles(own, moved[own.folder] ?: "$root/${own.folder}") }
-            .orEmpty()
     val cards =
         definition.dolphinCards
             ?.let { readText(file(it)) }
             ?.let(DolphinCards::redirects)
             .orEmpty()
-    return Redirects(cards + moved + secondary + gameFiles + SaveFolders.redirects(global, perGame.orEmpty()).folders)
+    val others = cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders
+    val gameFiles =
+        definition.gameSettings
+            ?.let { own ->
+                gameMovedFiles(own, moved[own.folder] ?: "$root/${own.folder}") { moved[it] ?: "$root/$it" }
+                    .filter { (key, _) -> key !in others && own.moves.none { it.file == key } }
+            }.orEmpty()
+    return Redirects(others + gameFiles)
 }
 
 /**
  * Files games' own settings name by an absolute path, each listed by its name below its move's folder, so the
- * scan sees them; a relative one is in that folder already. [folder] is where the settings files really are.
+ * scan sees them; a relative one is in that folder already. One named like a file that folder has stays
+ * unlisted, as it would hide that file from every game. [folder] is where the settings files really are, and
+ * [base] gives a move's folder as a real path.
  */
 private suspend fun SaveRootAccess.gameMovedFiles(
     own: GameSettingsFiles,
     folder: String,
+    base: (String) -> String,
 ): List<Pair<String, String>> {
     if (own.moves.isEmpty()) return emptyList()
     return walk(folder, 1)
@@ -89,7 +95,7 @@ private suspend fun SaveRootAccess.gameMovedFiles(
                     "${move.relativeTo}/${it.substringAfterLast('/')}" to it
                 }
             }
-        }
+        }.filterNot { (key, _) -> exists("${base(key.substringBeforeLast('/'))}/${key.substringAfterLast('/')}") }
 }
 
 /** The folders [second] holds [SecondaryRoot.depth] levels down that its folder, really at [primary], doesn't have. */

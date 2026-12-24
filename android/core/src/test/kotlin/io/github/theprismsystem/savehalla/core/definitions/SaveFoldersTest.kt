@@ -168,6 +168,33 @@ class SaveFoldersTest {
         }
 
     @Test
+    fun duckStationGameCardNamedLikeAnotherCardLeavesThatCardAlone() =
+        runBlocking {
+            val root = Files.createTempDirectory("duckstation").toFile()
+            try {
+                File(root, "settings.ini").writeText("[MemoryCards]\nCard1Path = /sd/main/shared_card_1.mcd\n")
+                File(root, "memcards").mkdirs()
+                File(root, "memcards/SLUS-00594_1.mcd").writeText("card")
+                val settings = File(root, "gamesettings").apply { mkdirs() }
+                File(settings, "SCUS-94163.ini").writeText("[MemoryCards]\nCard1Path = /sd/ff7/shared_card_1.mcd\n")
+                File(settings, "SLES-00001.ini").writeText("[MemoryCards]\nCard2Path = /sd/other/shared_card_2.mcd\n")
+                File(settings, "SLUS-00594.ini").writeText("[MemoryCards]\nCard1Path = /sd/old/SLUS-00594_1.mcd\n")
+                File(settings, "SCES-00002.ini").writeText("[MemoryCards]\nCard1Path = /sd/fine.mcd\n")
+                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
+                // Every game reads the shared cards and the card folder's own files where they are.
+                assertEquals(
+                    mapOf(
+                        "memcards/shared_card_1.mcd" to "/sd/main/shared_card_1.mcd",
+                        "memcards/fine.mcd" to "/sd/fine.mcd",
+                    ),
+                    LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
+                )
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
     fun duckStationListsAGamesOwnCardKeptOutsideItsCardFolder() =
         runBlocking {
             val root = Files.createTempDirectory("duckstation").toFile()
