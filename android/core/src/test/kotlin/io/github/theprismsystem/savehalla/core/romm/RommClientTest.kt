@@ -326,6 +326,16 @@ class RommClientTest {
         }
 
     @Test
+    fun downloadThatCantBeWrittenIsNotUnreachable() =
+        runBlocking {
+            answer(200, "unit bytes")
+            // Where the file can't be made, as on a full or read-only card.
+            val into = File(dir, "missing folder/pulled.zip")
+            val error = assertFailsWith<DownloadNotWritten> { client.sync.downloadSave(70, "dev-9", into) }
+            assertTrue(error.message.orEmpty().startsWith("Couldn't write pulled.zip on this device"), error.message)
+        }
+
+    @Test
     fun downloadUnauthorizedThrows() =
         runBlocking {
             answer(401, """{"detail":"Invalid token"}""")

@@ -14,6 +14,7 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -47,7 +48,10 @@ internal class RommHttp(
         build: Request.Builder.() -> Unit,
     ): Answer = call(request(url).apply(build).build(), ::answer)
 
-    /** Writes a successful answer's body to [into]; any other answer throws as [check] does and leaves no file. */
+    /**
+     * Writes a successful answer's body to [into]; any other answer throws as [check] does and leaves
+     * no file. A failure to write [into] throws [DownloadNotWritten], not [RommException.Unreachable].
+     */
     suspend fun download(
         url: HttpUrl,
         into: File,
@@ -55,7 +59,7 @@ internal class RommHttp(
         val failed =
             call(request(url).get().build()) { response ->
                 if (response.code in OK_CODES) {
-                    into.outputStream().use { response.body.byteStream().copyTo(it) }
+                    copy(response.body.byteStream(), into)
                     null
                 } else {
                     Answer(response.code, response.body.string())
@@ -128,6 +132,8 @@ internal class RommHttp(
                     ) {
                         try {
                             continuation.resume(response.use(read))
+                        } catch (e: DownloadNotWritten) {
+                            continuation.resumeWithException(e)
                         } catch (e: IOException) {
                             continuation.resumeWithException(RommException.Unreachable(e))
                         }
@@ -138,6 +144,34 @@ internal class RommHttp(
 
     companion object {
         private fun answer(response: Response) = Answer(response.code, response.body.string())
+
+        /** Copies [from] into [into]; reading is RomM's side, a failed write the device's. */
+        private fun copy(
+            from: InputStream,
+            into: File,
+        ) {
+            val out = local(into) { into.outputStream() }
+            out.use {
+                val buffer = ByteArray(BUFFER)
+                var read = from.read(buffer)
+                while (read >= 0) {
+                    local(into) { out.write(buffer, 0, read) }
+                    read = from.read(buffer)
+                }
+            }
+        }
+
+        private fun <T> local(
+            into: File,
+            write: () -> T,
+        ): T =
+            try {
+                write()
+            } catch (e: IOException) {
+                throw DownloadNotWritten(into, e)
+            }
+
+        private const val BUFFER = 64 * 1024
 
         val JSON =
             Json {
@@ -152,3 +186,9 @@ internal class RommHttp(
         private const val CONFLICT = 409
     }
 }
+
+/** A download RomM sent that couldn't be written to this device, as on a full card. */
+class DownloadNotWritten(
+    into: File,
+    cause: IOException,
+) : IOException("Couldn't write ${into.name} on this device: ${cause.message}", cause)

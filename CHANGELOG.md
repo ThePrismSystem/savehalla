@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- When a save from RomM can't be written to this device, as on a full card, the game says so.
+  Before, it said RomM couldn't be reached and tried again over and over.
 - Signing in again backs up the emulators you closed while RomM wasn't accepting the sign-in.
   Before, those waited for the six-hourly check.
 - A setting changed while the helper was starting, such as during the root prompt, reaches the
