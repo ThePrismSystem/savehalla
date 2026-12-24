@@ -2,13 +2,16 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import org.w3c.dom.Element
 
 /**
  * A setting of the emulator's that names the folders its games are in. [file] is a [PathTemplate],
  * where `{root}` is the emulator's save root. An `ini` source takes every value in [section] whose key
  * matches [keyPattern], repeated keys included, split on `;`. An `xml-list` source takes the text of
- * every [element], a path such as `GamePaths/Entry`. A `prefs-xml` source names one folder under [key].
+ * every [element], a path such as `GamePaths/Entry`. A `prefs-xml` source names one folder under [key],
+ * and a `prefs-json-list` source a JSON list of folders under [key].
  */
 @Serializable
 data class GameFolderSource(
@@ -24,6 +27,7 @@ data class GameFolderSource(
         when (format) {
             SourceFormat.INI -> iniValues(text).flatMap { it.split(';') }
             SourceFormat.XML_LIST -> xmlValues(text)
+            SourceFormat.PREFS_JSON_LIST -> jsonListValues(text)
             else -> listOfNotNull(SaveRootSource(file, format, key).read(text))
         }.map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { DocumentTree.toPath(it) }
 
@@ -44,6 +48,16 @@ data class GameFolderSource(
                     else -> null
                 }
             }.toList()
+    }
+
+    /** The preference's JSON list; one that isn't a list of strings names no folders. */
+    private fun jsonListValues(text: String): List<String> {
+        val list = SaveRootSource(file, SourceFormat.PREFS_XML, key).read(text) ?: return emptyList()
+        return try {
+            Json.decodeFromString<List<String>>(list)
+        } catch (_: SerializationException) {
+            emptyList()
+        }
     }
 
     private fun xmlValues(text: String): List<String> {

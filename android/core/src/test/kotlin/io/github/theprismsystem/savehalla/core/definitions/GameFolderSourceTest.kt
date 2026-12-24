@@ -50,6 +50,30 @@ class GameFolderSourceTest {
     }
 
     @Test
+    fun readsAJsonListInAPreference() {
+        val source =
+            GameFolderSource(
+                "{app_data}/shared_prefs/{package}_preferences.xml",
+                SourceFormat.PREFS_JSON_LIST,
+                key = "game_paths",
+            )
+        val links =
+            "[&quot;content://com.android.externalstorage.documents/tree/primary%3AGames%2F3DS&quot;," +
+                "&quot;/storage/1234-ABCD/3DS&quot;]"
+        val xml = "<map><string name=\"game_paths\">$links</string></map>"
+        assertEquals(listOf("/storage/emulated/0/Games/3DS", "/storage/1234-ABCD/3DS"), source.read(xml))
+    }
+
+    @Test
+    fun aJsonListThatIsNotAListGivesNothing() {
+        val source =
+            GameFolderSource("{app_data}/shared_prefs/p.xml", SourceFormat.PREFS_JSON_LIST, key = "game_paths")
+        assertEquals(emptyList(), source.read("<map><string name=\"game_paths\">[not json</string></map>"))
+        assertEquals(emptyList(), source.read("<map><string name=\"game_paths\">{\"a\": 1}</string></map>"))
+        assertEquals(emptyList(), source.read("<map></map>"))
+    }
+
+    @Test
     fun readsRecursivePathsSplitOnSemicolons() {
         val source = GameFolderSource("{root}/settings.ini", SourceFormat.INI, "GameList", "RecursivePaths|Paths")
         val ini = "[GameList]\nRecursivePaths = /a;/b\nPaths = /c\n"
