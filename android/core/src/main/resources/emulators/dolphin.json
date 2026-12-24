@@ -72,7 +72,10 @@
       "option": "MemoryCardSize"
     }
   ],
-  "gameSettings": "GameSettings",
+  "gameSettings": {
+    "folder": "GameSettings",
+    "naming": "dolphin"
+  },
   "states": [
     {
       "folder": "StateSaves",

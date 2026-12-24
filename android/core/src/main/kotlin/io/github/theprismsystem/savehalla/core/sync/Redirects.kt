@@ -49,7 +49,7 @@ suspend fun SaveRootAccess.redirectsFor(
     val folders = definition.saveFolders
     val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
     val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }
-    val moved = folders?.moved { readText(file(it)) }.orEmpty()
+    val moved = folders?.moved(root) { readText(file(it)) }.orEmpty()
     val cards =
         definition.dolphinCards
             ?.let { readText(file(it)) }

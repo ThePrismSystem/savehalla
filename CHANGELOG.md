@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- DuckStation memory cards and save states are found after you move their folders or name a
+  shared card in its settings, and a game's own card type is used for that game.
 - RetroArch saves and states are found after a core, content folder or game override moves their
   folder.
 - Dolphin's Wii saves are found after you pick a Wii NAND Root in its settings, and its memory

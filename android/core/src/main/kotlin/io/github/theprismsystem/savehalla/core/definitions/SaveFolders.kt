@@ -18,16 +18,22 @@ data class SaveFolders(
     val moves: List<MovedFolder> = emptyList(),
 ) {
     /**
-     * Where each of [moves] went, by its folder below the root. [read] gives a settings file's text by
-     * its [PathTemplate].
+     * Where each of [moves] went, by its folder below the save [root]. [read] gives a settings file's text by
+     * its [PathTemplate]. A move whose folder is relative to another folder sees that folder's own move.
      */
-    suspend fun moved(read: suspend (String) -> String?): Map<String, String> =
-        moves
-            .mapNotNull { move ->
-                move.from
-                    .firstNotNullOfOrNull { source -> read(source.file)?.let(source::rootFrom) }
-                    ?.let { move.folder to it.trimEnd('/') }
-            }.toMap()
+    suspend fun moved(
+        root: String,
+        read: suspend (String) -> String?,
+    ): Map<String, String> {
+        val resolved = linkedMapOf<String, String>()
+        for (move in moves) {
+            val base = move.relativeTo?.let { resolved[it] ?: if (it.isEmpty()) root else "$root/$it" }
+            move.from
+                .firstNotNullOfOrNull { source -> read(source.file)?.let { source.rootFrom(it, base) } }
+                ?.let { resolved[move.folder] = it.trimEnd('/') }
+        }
+        return resolved
+    }
 
     companion object {
         private const val SAVES = "saves"
@@ -51,11 +57,15 @@ data class SaveFolders(
     }
 }
 
-/** A [folder] below the save root that a setting can move elsewhere: the first of [from] that names a folder wins. */
+/**
+ * A [folder] below the save root that a setting can move elsewhere: the first of [from] that names a folder
+ * wins. With [relativeTo], a relative value is below that folder of the save root, `""` being the root itself.
+ */
 @Serializable
 data class MovedFolder(
     val folder: String,
     val from: List<SaveRootSource>,
+    val relativeTo: String? = null,
 )
 
 /**

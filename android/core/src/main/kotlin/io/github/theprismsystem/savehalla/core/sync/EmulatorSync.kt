@@ -228,6 +228,7 @@ class EmulatorSync(
             }
         val gameSettings =
             definition.gameSettings
+                ?.folder
                 ?.let { folder ->
                     access
                         .walk("$root/$folder", 1)

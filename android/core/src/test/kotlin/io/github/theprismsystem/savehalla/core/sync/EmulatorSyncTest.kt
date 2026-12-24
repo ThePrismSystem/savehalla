@@ -4,7 +4,10 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
@@ -215,7 +218,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         write(gci)
         write("Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
         write("GameSettings/GSHE01.ini", "[Core]\nSlotA = 1\n")
-        sync(listOf(dolphin.copy(gameSettings = "GameSettings")))
+        sync(listOf(dolphin.copy(gameSettings = GameSettingsFiles("GameSettings", GameSettingsNaming.DOLPHIN))))
         assertEquals(mapOf("SlotA" to "1"), requests.single().options)
     }
 
@@ -584,6 +587,23 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
             listOf(station.path),
             cardsNamedByTitle = true,
         )
+    }
+
+    @Test
+    fun duckStationReadsAGamesCardTypeFromItsMovedSettingsFolder() {
+        val station = File(dir, "duckstation")
+        val moved = File(dir, "sd/gamesettings").apply { mkdirs() }
+        val duckstation =
+            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        duckstationWithACard()
+        write(
+            "settings.ini",
+            "[MemoryCards]\nCard1Type = PerGameTitle\n\n[Folders]\nGameSettings = ${moved.path}\n",
+            under = station,
+        )
+        File(moved, "SCUS-94163.ini").writeText("[MemoryCards]\nCard1Type = Shared\n")
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        assertEquals("Shared", requests.single().options["Card1Type"])
     }
 
     @Test

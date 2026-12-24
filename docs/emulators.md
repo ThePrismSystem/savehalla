@@ -98,6 +98,8 @@ Sources:
 - Systems: PlayStation
 - Save folder: `{android_data}/files`
 - Game folders: `[GameList] RecursivePaths` and `Paths` in `settings.ini`
+- Moved saves: `[MemoryCards] Directory` in `settings.ini` moves the cards and `[Folders] SaveStates` the states, a relative path being below the save folder. `[MemoryCards] Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
+- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `[Folders] GameSettings` can move
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
 - Memory cards are named after the game, so a game's card is found by the IDs on it
@@ -107,6 +109,9 @@ Sources:
 - src/core/system.cpp: states are \<serial>_\<slot>.sav, and \<serial>_resume.sav for the resume state
 - src/core/settings.cpp: the [MemoryCards] section and its card types
 - argosy-sigil docs/platforms/psx.md: duckstation cards memcards/\<title>_1.mcd by default
+- src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings, a relative path being below the data folder
+- src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card\<n>Path, below the card folder when relative, else shared_card_\<n>.mcd
+- src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are \<serial>.ini in the game settings folder, and its [MemoryCards] Card\<n>Type and Card\<n>Path win over the global ones
 
 ## ARMSX1
 

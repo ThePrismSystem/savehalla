@@ -49,9 +49,14 @@ data class SaveRootSource(
     /** For an INI file, the section [key] is in. */
     val section: String? = null,
 ) {
-    /** The save root as a path: the folder [text] names, and [subfolder] under it. */
-    fun rootFrom(text: String): String? {
-        val folder = read(text)?.let { DocumentTree.toPath(it) } ?: return null
+    /** The save root as a path: the folder [text] names, below [base] when it's relative, and [subfolder] under it. */
+    fun rootFrom(
+        text: String,
+        base: String? = null,
+    ): String? {
+        val folder =
+            read(text)?.let { DocumentTree.toPath(it) ?: base?.let { dir -> "$dir/${it.removePrefix("./")}" } }
+                ?: return null
         return if (subfolder == null) folder else "$folder/$subfolder"
     }
 

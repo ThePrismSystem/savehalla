@@ -277,13 +277,16 @@ class DefinitionFixturesTest {
     private fun prefs(vararg strings: Pair<String, String>) =
         strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" }
 
-    /** The folders [id]'s settings in the fixture [fixture] move, with `{android_data}/files` as the fixture. */
+    /**
+     * The folders [id]'s settings in the fixture [fixture] move, with `{android_data}/files` and `{root}` as the
+     * fixture and `/data/root` as the save root for relative paths.
+     */
     private fun moved(
         id: String,
         fixture: String,
     ): Map<String, String> =
         runBlocking {
-            checkNotNull(definition(id).saveFolders).moved { file ->
+            checkNotNull(definition(id).saveFolders).moved("/data/root") { file ->
                 readerFor(fixture)(file.removePrefix("{android_data}/files/").removePrefix("{root}/"))
             }
         }
@@ -336,13 +339,36 @@ class DefinitionFixturesTest {
     @Test
     fun dolphinGameSettingsMoveItsCard() {
         val dolphin = definition("dolphin")
-        assertEquals("GameSettings", dolphin.gameSettings)
+        assertEquals(GameSettingsFiles("GameSettings", GameSettingsNaming.DOLPHIN), dolphin.gameSettings)
         val files =
             File(fixture("dolphin-moved"), "GameSettings").listFiles().orEmpty().associate { it.name to it.readText() }
         // GZL.ini, then GZLE01.ini: Dolphin's own order, the later winning. Revision 1's file isn't this disc's.
         assertEquals(mapOf("SlotA" to "1"), dolphin.gameOptions(files, luigi))
         val other = GameIdentity("gamecube", "47534845", "GSHE", "GSHE", 0)
         assertEquals(emptyMap(), dolphin.gameOptions(files, other))
+    }
+
+    @Test
+    fun duckStationGameSettingsMoveItsCards() {
+        val duckstation = definition("duckstation")
+        // Relative folders are below the data folder; a relative card path is below the card folder.
+        assertEquals(
+            mapOf(
+                "memcards" to "/storage/1234-ABCD/PSX/cards",
+                "savestates" to "/data/root/mystates",
+                "gamesettings" to "/storage/1234-ABCD/PSX/gamesettings",
+                "memcards/shared_card_2.mcd" to "/storage/1234-ABCD/PSX/cards/mine.mcd",
+            ),
+            moved("duckstation", "duckstation-moved"),
+        )
+        assertEquals(GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL), duckstation.gameSettings)
+        val files =
+            File(fixture("duckstation-moved"), "gamesettings").listFiles().orEmpty().associate {
+                it.name to
+                    it.readText()
+            }
+        val ff7 = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
+        assertEquals(mapOf("Card1Type" to "Shared"), duckstation.gameOptions(files, ff7))
     }
 
     @Test
