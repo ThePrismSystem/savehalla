@@ -11,6 +11,7 @@ import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -50,7 +51,8 @@ class TokenVault(
 
     /**
      * The token, or null when none is stored or the file can't be opened any more: damaged, or sealed
-     * with a key the keystore no longer has. A keystore that fails is an [IOException], worth trying again.
+     * with a key the keystore no longer has or can't give back. Any other keystore failure is an
+     * [IOException], worth trying again.
      */
     override fun load(): String? {
         val sealed = file.takeIf { it.exists() }?.readBytes()?.let(::split) ?: return null
@@ -59,6 +61,8 @@ class TokenVault(
             cipher.init(Cipher.DECRYPT_MODE, keys(), GCMParameterSpec(TAG_BITS, sealed.first))
             cipher.doFinal(sealed.second).decodeToString()
         } catch (_: AEADBadTagException) {
+            null
+        } catch (_: UnrecoverableKeyException) {
             null
         } catch (e: GeneralSecurityException) {
             throw IOException("Couldn't open the stored RomM token: ${e.message}", e)
@@ -69,7 +73,7 @@ class TokenVault(
 
     /** The IV and the ciphertext, or null when the file isn't laid out as [save] writes it. */
     private fun split(bytes: ByteArray): Pair<ByteArray, ByteArray>? =
-        bytes.takeIf { it.size > IV_BYTES && it[0].toInt() == IV_BYTES }?.let {
+        bytes.takeIf { it.size >= 1 + IV_BYTES + TAG_BITS / Byte.SIZE_BITS && it[0].toInt() == IV_BYTES }?.let {
             it.copyOfRange(1, 1 + IV_BYTES) to it.copyOfRange(1 + IV_BYTES, it.size)
         }
 

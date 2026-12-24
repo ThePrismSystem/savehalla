@@ -8,6 +8,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
 import java.security.KeyStoreException
+import java.security.UnrecoverableKeyException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -30,6 +31,21 @@ class TokenVaultDeviceTest {
         file.writeBytes(byteArrayOf(DAMAGED_LENGTH) + file.readBytes().copyOfRange(1, file.length().toInt()))
         // No way back to the token: the player signs in again, and RomM calls go on without it.
         assertNull(TokenVault(context).load())
+    }
+
+    @Test
+    fun tokenFileTooShortForItsTagReadsAsNoToken() {
+        vault.save("rmm_device_token")
+        val file = File(context.filesDir, "token.bin")
+        file.writeBytes(file.readBytes().copyOfRange(0, SHORT_BYTES))
+        assertNull(TokenVault(context).load())
+    }
+
+    @Test
+    fun keyThatCantBeRecoveredReadsAsNoToken() {
+        vault.save("rmm_device_token")
+        // Trying again gets the same answer, so the player should sign in again.
+        assertNull(TokenVault(context) { throw UnrecoverableKeyException("key gone") }.load())
     }
 
     @Test
@@ -59,5 +75,8 @@ class TokenVaultDeviceTest {
     private companion object {
         // A length byte of 0x80 or more reads as negative.
         const val DAMAGED_LENGTH: Byte = -128
+
+        // The length byte, the 12-byte IV and less than GCM's 16-byte tag.
+        const val SHORT_BYTES = 1 + 12 + 4
     }
 }

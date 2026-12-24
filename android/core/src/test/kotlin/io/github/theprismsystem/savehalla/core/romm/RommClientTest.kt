@@ -369,6 +369,14 @@ class RommClientTest {
         }
 
     @Test
+    fun tokenThatCantBeReadIsWorthRetrying() =
+        runBlocking<Unit> {
+            val broken = RommClient(server.url("/"), { throw IOException("keystore not ready") }, http)
+            // A raw IOException would escape every caller that handles RommException.
+            assertTrue(assertFailsWith<RommException> { broken.platforms() }.retryable)
+        }
+
+    @Test
     fun downloadThatCantBeWrittenIsNotUnreachable() =
         runBlocking {
             answer(200, "unit bytes")

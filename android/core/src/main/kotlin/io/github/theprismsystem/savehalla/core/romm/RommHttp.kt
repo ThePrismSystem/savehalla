@@ -106,7 +106,13 @@ internal class RommHttp(
 
     private fun request(url: HttpUrl): Request.Builder {
         val builder = Request.Builder().url(url)
-        token()?.let { builder.header("Authorization", "Bearer $it") }
+        val token =
+            try {
+                token()
+            } catch (e: IOException) {
+                throw RommException.TokenUnreadable(e)
+            }
+        token?.let { builder.header("Authorization", "Bearer $it") }
         return builder
     }
 
