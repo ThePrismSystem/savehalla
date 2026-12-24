@@ -234,6 +234,11 @@ class SaveFoldersTest {
                     mapOf("memcards" to "/storage/emulated/0/PSX/memcards"),
                     LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
                 )
+                File(root, "settings.ini").writeText("[MemoryCards]\nDirectory = /storage/self/primary/PSX/memcards\n")
+                assertEquals(
+                    mapOf("memcards" to "/storage/self/primary/PSX/memcards"),
+                    LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
+                )
             } finally {
                 root.deleteRecursively()
             }

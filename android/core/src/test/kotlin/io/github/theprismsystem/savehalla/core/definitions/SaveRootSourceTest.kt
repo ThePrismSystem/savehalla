@@ -35,6 +35,9 @@ class SaveRootSourceTest {
         assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = \"/storage/sd/x\"   # a note\n"))
         assertEquals("/storage/sd/#x", contentRoot.read("[Storage]\ncontent_root = '/storage/sd/#x' # a note\n"))
         assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = '/storage/sd/x'\n"))
+        // Hand-edited lines: one without quotes, and one whose quote is never closed.
+        assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = /storage/sd/x # a note\n"))
+        assertNull(contentRoot.read("[Storage]\ncontent_root = \"/storage/sd/x\n"))
     }
 
     private val prefPath = SaveRootSource("{android_data}/files/config.yml", SourceFormat.YAML_KEY, "pref-path")
