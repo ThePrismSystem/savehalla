@@ -33,6 +33,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class SetupDeviceTest {
@@ -82,10 +84,29 @@ class SetupDeviceTest {
         val go = rule.onNode(hasText(text(R.string.action_continue)) and hasClickAction())
         go.performClick()
         rule.onNodeWithText(text(R.string.err_unreachable, "romm.lan")).assertIsDisplayed()
+        // Without an http address to offer, nothing asks about http.
+        rule.onNodeWithText(text(R.string.action_use_http)).assertDoesNotExist()
         go.performClick()
         rule.onNodeWithText(text(R.string.err_not_romm, "romm.lan")).assertIsDisplayed()
         go.performClick()
         rule.onNodeWithText(text(R.string.err_old_romm, "5.4.1")).assertIsDisplayed()
+    }
+
+    @Test
+    fun httpsFailureAsksBeforeHttp() {
+        var tried = false
+        show(
+            state(
+                SetupStep.SIGN_IN,
+                SignInUi.Address("romm.lan", ServerCheckResult.Unreachable, httpOffer = "http://romm.lan/"),
+            ),
+            SetupActions(onUseHttp = { tried = true }),
+        )
+        rule.onNodeWithText(text(R.string.signin_http_question, "romm.lan")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.err_unreachable, "romm.lan")).assertDoesNotExist()
+        assertFalse(tried)
+        rule.onNodeWithText(text(R.string.action_use_http)).performClick()
+        assertTrue(tried)
     }
 
     @Test

@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -17,14 +18,15 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RootFileAccessTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val root: File = Files.createTempDirectory("rootfiles").toFile().canonicalFile
-    private val files = File(root, "data/data/pkg/files").also { it.mkdirs() }
-    private val helper = FakeHelper(root, setOf("pkg"), scope)
+    private val files = File(root, "data/data/org.pkg/files").also { it.mkdirs() }
+    private val helper = FakeHelper(root, setOf("org.pkg"), scope)
     private val access = RootFileAccess(helper.session)
 
     init {
@@ -78,6 +80,28 @@ class RootFileAccessTest {
         assertEquals(BIG.toLong(), readable.size)
         assertContentEquals(bytes, readable.use { readAll(it) })
         assertTrue(helper.reads.get() >= 3, "only ${helper.reads.get()} reads")
+    }
+
+    @Test
+    fun fileThatShrinksEndsTheRead() {
+        File(files, "big.bin").writeBytes(Random(3).nextBytes(BIG))
+        val readable = requireNotNull(access.open(ROOT, "big.bin"))
+        File(files, "big.bin").writeBytes(ByteArray(SHRUNK))
+        var outcome: Result<ByteArray>? = null
+        val reader = thread { outcome = runCatching { readable.use { readAll(it) } } }
+        reader.join(READ_WAIT_MS)
+        assertFalse(reader.isAlive, "the read never ended")
+        val error = assertIs<IOException>(outcome?.exceptionOrNull())
+        assertTrue("changed" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun wholeReadOfAFileThatShrinksFails() {
+        File(files, "big.bin").writeBytes(Random(4).nextBytes(BIG))
+        // Cut between the size check and the read, as an emulator rewriting it would.
+        helper.beforeRead = { File(files, "big.bin").writeBytes(ByteArray(SHRUNK)) }
+        val error = assertFailsWith<IOException> { access.read(ROOT, "big.bin") }
+        assertTrue("changed" in error.message.orEmpty(), error.message)
     }
 
     @Test
@@ -170,7 +194,9 @@ class RootFileAccessTest {
     }
 
     private companion object {
-        const val ROOT = "/data/data/pkg/files"
+        const val SHRUNK = 10
+        const val READ_WAIT_MS = 10_000L
+        const val ROOT = "/data/data/org.pkg/files"
         const val BIG = 3 shl 20
     }
 }

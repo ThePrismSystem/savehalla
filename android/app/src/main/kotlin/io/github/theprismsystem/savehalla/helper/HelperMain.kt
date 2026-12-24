@@ -4,9 +4,11 @@ import android.net.LocalServerSocket
 import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.helper.PackagesList
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipFile
 import kotlin.system.exitProcess
 
 /**
@@ -19,17 +21,25 @@ object HelperMain {
     private const val TAG = "SaveHallaHelper"
     private const val EXIT_NO_APP = 2
     private const val EXIT_TAKEN = 3
+    private const val EXIT_NO_LIST = 4
+    private const val ASSET_DEFINITIONS = "assets/emulators/"
 
     @JvmStatic
     fun main(args: Array<String>) {
         val starter = option(args, "--starter") ?: "external"
         val version = option(args, "--version")?.toLongOrNull() ?: BuildConfig.VERSION_CODE.toLong()
-        val packages = runCatching { File("/data/system/packages.list").readText() }.getOrDefault("")
-        val appUid = PackagesList.uidOf(packages, BuildConfig.APPLICATION_ID)
-        if (appUid == null) {
-            Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")
-            exitProcess(EXIT_NO_APP)
-        }
+        val appUid =
+            when (val lookup = PackagesList.lookUp(File(PackagesList.PATH), BuildConfig.APPLICATION_ID)) {
+                is PackagesList.Lookup.Found -> lookup.uid
+                PackagesList.Lookup.NotInstalled -> {
+                    Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")
+                    exitProcess(EXIT_NO_APP)
+                }
+                is PackagesList.Lookup.Unreadable -> {
+                    Log.e(TAG, "Can't read ${PackagesList.PATH}, so the app's UID isn't known: ${lookup.reason}")
+                    exitProcess(EXIT_NO_LIST)
+                }
+            }
         val socket =
             try {
                 LocalServerSocket(HelperNames.socket(BuildConfig.APPLICATION_ID))
@@ -38,7 +48,9 @@ object HelperMain {
                 exitProcess(EXIT_TAKEN)
             }
         Log.i(TAG, "Helper $version started by $starter, serving UID $appUid")
-        val server = HelperServer(socket, appUid, starter, version)
+        val known =
+            DefinitionLoader.loadAll(ownDefinitions()).flatMap { it.packages }.toSet() + BuildConfig.APPLICATION_ID
+        val server = HelperServer(socket, appUid, starter, version, known)
         val crash = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             // A held emulator would stay frozen once the helper is gone.
@@ -48,6 +60,25 @@ object HelperMain {
         server.run()
         exitProcess(0)
     }
+
+    /**
+     * The extra definitions in this APK's assets/emulators, which the app reads too; the helper runs
+     * from the same APK, named by its class path.
+     */
+    private fun ownDefinitions(): List<String> =
+        runCatching {
+            ZipFile(System.getProperty("java.class.path").orEmpty()).use { apk ->
+                apk
+                    .entries()
+                    .asSequence()
+                    .filter { it.name.startsWith(ASSET_DEFINITIONS) && it.name.endsWith(".json") }
+                    .map { entry -> apk.getInputStream(entry).bufferedReader().use { it.readText() } }
+                    .toList()
+            }
+        }.getOrElse {
+            Log.w(TAG, "Couldn't read this APK's extra definitions: ${it.javaClass.simpleName}")
+            emptyList()
+        }
 
     private fun option(
         args: Array<String>,

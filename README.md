@@ -166,6 +166,12 @@ emulator, with the helper started as root. When the RomM test server is up
 setup, opens and closes a stand-in emulator, and checks that its save and save state
 reached RomM.
 
+Gradle checks every dependency it downloads against the checksums in
+`android/gradle/verification-metadata.xml`. After changing a dependency, or when a build
+stops with "Dependency verification failed", run `scripts/update-verification.sh` and
+commit the file. It runs every Gradle step CI runs, including the integration tests, so
+it needs Docker.
+
 ## Support
 
 If SaveHalla is useful to you, you can support it on

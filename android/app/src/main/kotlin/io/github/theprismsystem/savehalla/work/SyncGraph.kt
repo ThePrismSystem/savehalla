@@ -80,8 +80,11 @@ class SyncGraph private constructor(
     /** The game file being sent to RomM now, by path. */
     val uploadingGame = MutableStateFlow<String?>(null)
 
-    /** False once starting or reaching the helper failed, until it runs again. */
-    val helperRunning = MutableStateFlow(true)
+    /**
+     * Whether the helper is known to be running: not until a start, a sync or the status service
+     * says so, and false again once starting or reaching it fails.
+     */
+    val helperRunning = MutableStateFlow(false)
     val stores = SyncStores(settings, records, library, answers, times)
     val account =
         AccountRepository(settings, TokenVault(context)) {

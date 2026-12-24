@@ -80,7 +80,8 @@ private fun overlayShown(asks: Asks): Boolean {
     when {
         signIn != null -> {
             val flow = asks.uploads.signIn
-            val actions = SetupActions(flow::address, flow::check, flow::newCode, flow::tryAgain)
+            val actions =
+                SetupActions(flow::address, flow::check, flow::newCode, flow::tryAgain, onUseHttp = flow::useHttp)
             Surface(color = Tokens.Ground) { UploadSignInScreen(signIn, actions, asks.uploads::close) }
         }
         open != null -> Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }

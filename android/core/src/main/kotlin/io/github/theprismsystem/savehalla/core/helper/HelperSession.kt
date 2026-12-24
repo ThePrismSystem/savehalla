@@ -3,18 +3,26 @@ package io.github.theprismsystem.savehalla.core.helper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+
+/** The helper didn't answer a call within [timeoutMs]. */
+class HelperTimeout(
+    timeoutMs: Long,
+) : IOException("The helper didn't answer within $timeoutMs ms")
 
 class HelperGone(
     cause: Throwable? = null,
@@ -31,13 +39,20 @@ class HelperGone(
 class HelperSession(
     private val input: InputStream,
     private val output: OutputStream,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val onClose: () -> Unit = {},
 ) {
     private val ids = AtomicLong(0)
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<Pair<HelperResponse, ByteArray>>>()
     private val writing = Mutex()
-    private val eventFlow = MutableSharedFlow<HelperEvent>(extraBufferCapacity = EVENT_BUFFER)
+
+    // A listener too slow to keep up loses the oldest events, never the newest: a death that
+    // arrives last is the one that says an emulator has closed.
+    private val eventFlow =
+        MutableSharedFlow<HelperEvent>(
+            extraBufferCapacity = EVENT_BUFFER,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
 
     @Volatile
     private var closed = false
@@ -48,27 +63,64 @@ class HelperSession(
 
     /**
      * Sends the request [build] makes with a fresh id, with [payload] after it, and waits for its
-     * answer, or throws [HelperGone].
+     * answer, or throws [HelperGone], or [HelperTimeout] after [timeoutMs].
      */
     suspend fun call(
         payload: ByteArray = ByteArray(0),
+        timeoutMs: Long = CALL_TIMEOUT_MS,
         build: (Long) -> HelperRequest,
     ): Pair<HelperResponse, ByteArray> {
         val id = ids.incrementAndGet()
+        // Made before the call is noted, so a request that can't be built leaves nothing waiting.
+        val header = HelperJson.json.encodeToString(HelperRequest.serializer(), build(id)).encodeToByteArray()
+        return withTimeoutOrNull(timeoutMs) { send(id, header, payload, timeoutMs).await() } ?: run {
+            pending.remove(id)
+            throw HelperTimeout(timeoutMs)
+        }
+    }
+
+    /** Notes the call [id] as waiting and sends it, or throws [HelperGone]. */
+    private suspend fun send(
+        id: Long,
+        header: ByteArray,
+        payload: ByteArray,
+        timeoutMs: Long,
+    ): CompletableDeferred<Pair<HelperResponse, ByteArray>> {
         val answer = CompletableDeferred<Pair<HelperResponse, ByteArray>>()
         pending[id] = answer
         if (closed) {
             pending.remove(id)
             throw HelperGone()
         }
-        val header = HelperJson.json.encodeToString(HelperRequest.serializer(), build(id)).encodeToByteArray()
         try {
-            writing.withLock { withContext(Dispatchers.IO) { FrameCodec.write(output, header, payload) } }
+            writing.withLock { write(header, payload, timeoutMs) }
         } catch (e: IOException) {
             pending.remove(id)
             throw HelperGone(e)
         }
-        return answer.await()
+        return answer
+    }
+
+    /**
+     * Writes one frame. A helper that has stopped reading would block the write, and every call
+     * waiting behind it, for good, and a blocked write can't be cancelled: after [timeoutMs] the
+     * session hangs up instead, which ends it.
+     */
+    private suspend fun write(
+        header: ByteArray,
+        payload: ByteArray,
+        timeoutMs: Long,
+    ) {
+        val hangUp =
+            scope.launch {
+                delay(timeoutMs)
+                close()
+            }
+        try {
+            withContext(Dispatchers.IO) { FrameCodec.write(output, header, payload) }
+        } finally {
+            hangUp.cancel()
+        }
     }
 
     /** True once the helper has hung up or [close] was called. */
@@ -113,7 +165,13 @@ class HelperSession(
         pending.keys.toList().forEach { id -> pending.remove(id)?.completeExceptionally(HelperGone()) }
     }
 
-    private companion object {
-        const val EVENT_BUFFER = 64
+    companion object {
+        private const val EVENT_BUFFER = 256
+
+        /** How long a call waits for its answer. */
+        const val CALL_TIMEOUT_MS = 30_000L
+
+        /** How long a walk of a whole save folder waits. */
+        const val WALK_TIMEOUT_MS = 120_000L
     }
 }

@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperReply
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
+import io.github.theprismsystem.savehalla.core.helper.PackagesList
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
@@ -28,6 +29,7 @@ import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
+import io.github.theprismsystem.savehalla.core.watch.ProcessOwner
 import kotlinx.serialization.SerializationException
 import java.io.File
 import java.io.IOException
@@ -47,12 +49,18 @@ class HelperServer(
     private val appUid: Int,
     private val starter: String,
     private val versionCode: Long,
+    /** The packages the app may name: its emulator definitions' and its own. */
+    private val known: Set<String>,
 ) {
     private val startedAt = System.currentTimeMillis()
     private val clients = CopyOnWriteArrayList<Client>()
     private val detector = CloseDetector()
     private val gate = LaunchGate()
-    private val follower = EventFollower(::onEvent)
+    private val owner =
+        ProcessOwner(File("/proc")) { pkg ->
+            runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
+        }
+    private val follower = EventFollower(::onEvent, owner)
 
     @Volatile
     private var watched: Set<String> = emptySet()
@@ -62,6 +70,8 @@ class HelperServer(
 
     private val emulators =
         object : EmulatorControl {
+            override fun knows(pkg: String) = pkg in known
+
             override fun running(look: Collection<String>): Set<String> {
                 if (!watched.containsAll(look)) watch(look.toSet())
                 return synchronized(detector) { detector.running() }
@@ -117,7 +127,7 @@ class HelperServer(
                 return
             }
         val uid = socket.peerCredentials.uid
-        if (uid != appUid) {
+        if (!accepts(uid, appUid)) {
             Log.w(TAG, "Refused a connection from UID $uid")
             socket.close()
             return
@@ -133,9 +143,15 @@ class HelperServer(
                 val closed = detector.onEvent(event)
                 closed to gate.onEvent(event, holding, detector.closed())
             }
-        if (hold != null) Signals.stop(hold.pid)
+        // Only a process that really is the emulator gets paused, whatever the event says.
+        val held = hold?.takeIf { owner.owns(it.pid, it.pkg) }
+        if (hold != null && held == null) {
+            Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
+            synchronized(detector) { gate.release(hold.pkg, hold.pid) }
+        }
+        if (held != null) Signals.stop(held.pid)
         push(event)
-        if (hold != null) held(hold)
+        if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
     }
 
@@ -186,11 +202,13 @@ class HelperServer(
         var watched: Set<String> = emptySet()
 
         private val output = socket.outputStream
+        private val policies = PolicyCache({ named -> PathPolicy(named, Volume.defaults(sdCards())) })
         private val handler =
             HelperRequestHandler(
-                policy = { PathPolicy(packages, Volume.defaults(sdCards())) },
+                policy = policies::current,
                 onHello = { hello ->
                     packages = hello.packages.toSet()
+                    policies.hello(packages)
                     HelloOk(hello.id, HelperProtocol.VERSION, versionCode, starter, startedAt)
                 },
                 onWatch = { request ->
@@ -199,7 +217,7 @@ class HelperServer(
                     watch(watched)
                 },
                 onStop = {},
-                ownership = OsFileOwnership(),
+                files = OsHelperFiles(),
                 emulators = emulators,
             )
 
@@ -220,7 +238,15 @@ class HelperServer(
                 try {
                     HelperJson.json.decodeFromString(HelperRequest.serializer(), frame.header.decodeToString())
                 } catch (e: SerializationException) {
-                    send(Failure(0, FailureCode.BAD_REQUEST, e.message.orEmpty()), NONE)
+                    // Answered with the request's own id, so the call waiting for it ends.
+                    send(
+                        Failure(
+                            HelperJson.idOf(frame.header.decodeToString()),
+                            FailureCode.BAD_REQUEST,
+                            e.message.orEmpty(),
+                        ),
+                        NONE,
+                    )
                     return
                 }
             val before = watched

@@ -1,19 +1,25 @@
 package io.github.theprismsystem.savehalla.core.helper
 
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
+import java.io.EOFException
 import java.io.File
-import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 
-/** Answers the app's requests, only inside the folders [policy] allows. */
+/**
+ * Answers the app's requests, only inside the folders [policy] allows, and only about packages
+ * [emulators] knows: a request naming another package is refused.
+ */
 class HelperRequestHandler(
     private val policy: () -> PathPolicy,
     private val onHello: (Hello) -> HelloOk,
     private val onWatch: (Watch) -> Unit,
     private val onStop: () -> Unit,
-    ownership: FileOwnership,
+    private val files: HelperFiles,
     private val emulators: EmulatorControl,
 ) {
-    private val writer = HelperFileWriter(policy, ownership)
+    private val writer = HelperFileWriter(policy, files)
 
     /** Cleans up after a client that went away. */
     fun close() = writer.abandon()
@@ -41,10 +47,15 @@ class HelperRequestHandler(
             is Hello -> hello(request) to NONE
             is Walk -> walk(request) to NONE
             is ListDir -> list(request) to NONE
-            is Stat -> StatResult(request.id, policy().check(request.path).entry(request.path)) to NONE
+            is Stat ->
+                StatResult(
+                    request.id,
+                    files.reach(policy(), request.path) { dir, name -> files.pathOf(dir, name).entry(request.path) },
+                ) to
+                    NONE
             is Read -> read(request)
             is ReadText -> readText(request) to NONE
-            is ControlRequest -> control(request) to NONE
+            is ControlRequest -> (emulators.refusal(request) ?: control(request)) to NONE
         }
 
     private fun control(request: ControlRequest): HelperResponse =
@@ -75,7 +86,7 @@ class HelperRequestHandler(
 
     private fun hello(request: Hello): HelperResponse =
         if (request.protocol == HelperProtocol.VERSION) {
-            onHello(request)
+            emulators.unknown(request.id, request.packages) ?: onHello(request)
         } else {
             Failure(
                 request.id,
@@ -84,47 +95,42 @@ class HelperRequestHandler(
             )
         }
 
-    private fun walk(request: Walk): HelperResponse {
-        val root = policy().check(request.root)
-        if (!root.isDirectory) return notFound(request.id, request.root)
-        return Entries(request.id, FolderWalk.walk(root, request.maxDepth))
-    }
+    private fun walk(request: Walk): HelperResponse =
+        files.reachFolder(policy(), request.root) { dir ->
+            Entries(request.id, FolderWalk.walk(files.pathOf(dir, "."), request.maxDepth))
+        }
+            ?: notFound(request.id, request.root)
 
-    private fun list(request: ListDir): HelperResponse {
-        val dir = policy().check(request.path)
-        val children = dir.listFiles() ?: return notFound(request.id, request.path)
-        // A child gone since the listing, or a link to nothing, is left out.
-        return Entries(request.id, children.sortedBy { it.name }.mapNotNull { it.entry(it.name) })
-    }
+    private fun list(request: ListDir): HelperResponse =
+        files.reachFolder(policy(), request.path) { dir ->
+            val children = files.pathOf(dir, ".").listFiles().orEmpty()
+            // A child gone since the listing, or a link to nothing, is left out.
+            Entries(request.id, children.sortedBy { it.name }.mapNotNull { it.entry(it.name) })
+        } ?: notFound(request.id, request.path)
 
     private fun read(request: Read): Pair<HelperResponse, ByteArray> {
-        val file = policy().check(request.path)
-        return when {
-            !file.exists() -> notFound(request.id, request.path) to NONE
-            file.isDirectory || request.offset < 0 || request.length < 0 ->
-                Failure(request.id, FailureCode.BAD_REQUEST, "Can't read ${request.path} that way") to NONE
-            else ->
-                RandomAccessFile(file, "r").use { raf ->
-                    val size = raf.length()
-                    val left = maxOf(0, size - request.offset)
-                    val count = minOf(request.length.toLong(), FrameCodec.MAX_PAYLOAD.toLong(), left)
-                    val bytes = ByteArray(count.toInt())
-                    raf.seek(request.offset)
-                    raf.readFully(bytes)
-                    Data(request.id, eof = request.offset + count >= size) to bytes
-                }
-        }
+        val refused = Failure(request.id, FailureCode.BAD_REQUEST, "Can't read ${request.path} that way") to NONE
+        if (request.offset < 0 || request.length < 0) return refused
+        return files.reach(policy(), request.path) { dir, name ->
+            files.openRegular(dir, name)?.use { channel ->
+                val size = channel.size()
+                val left = maxOf(0, size - request.offset)
+                val count = minOf(request.length.toLong(), FrameCodec.MAX_PAYLOAD.toLong(), left)
+                Data(request.id, eof = request.offset + count >= size) to channel.readAt(request.offset, count.toInt())
+            } ?: refused
+        } ?: (notFound(request.id, request.path) to NONE)
     }
 
-    private fun readText(request: ReadText): HelperResponse {
-        val file = policy().check(request.path)
-        return when {
-            !file.isFile -> Text(request.id, null)
-            file.length() > MAX_TEXT ->
-                Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is too large to read as text")
-            else -> Text(request.id, file.readText())
-        }
-    }
+    private fun readText(request: ReadText): HelperResponse =
+        files.reach(policy(), request.path) { dir, name ->
+            files.openRegular(dir, name)?.use { channel ->
+                if (channel.size() > MAX_TEXT) {
+                    Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is too large to read as text")
+                } else {
+                    Text(request.id, Channels.newInputStream(channel).readBytes().decodeToString())
+                }
+            }
+        } ?: Text(request.id, null)
 
     private fun notFound(
         id: Long,
@@ -142,3 +148,60 @@ class HelperRequestHandler(
 
 private fun File.entry(name: String): FileEntry? =
     if (exists()) FileEntry(name, isDirectory, if (isDirectory) 0 else length(), lastModified()) else null
+
+/**
+ * [block] in the folder holding [path], reached from its allowed folder without following links,
+ * or null when [path] or a folder on the way is missing.
+ */
+private fun <T : Any> HelperFiles.reach(
+    policy: PathPolicy,
+    path: String,
+    block: (dir: Int, name: String) -> T?,
+): T? {
+    val file = policy.check(path)
+    return ifThere { inFolderOf(policy.rootOf(file), file, block = block) }
+}
+
+/** [block] in the folder [path], reached like [reach], or null when it is missing or isn't a folder. */
+private fun <T : Any> HelperFiles.reachFolder(
+    policy: PathPolicy,
+    path: String,
+    block: (dir: Int) -> T,
+): T? {
+    val folder = policy.check(path)
+    return ifThere { inFolder(policy.rootOf(folder), folder, block) }
+}
+
+/** [count] bytes from [offset], or [EOFException] when the file ends first. */
+private fun FileChannel.readAt(
+    offset: Long,
+    count: Int,
+): ByteArray {
+    val bytes = ByteBuffer.allocate(count)
+    while (bytes.hasRemaining()) {
+        if (read(bytes, offset + bytes.position()) <
+            0
+        ) {
+            throw EOFException("The file ended at ${offset + bytes.position()}")
+        }
+    }
+    return bytes.array()
+}
+
+/** A refusal of a [Watch] or [Running] request naming a package this control doesn't know. */
+private fun EmulatorControl.refusal(request: ControlRequest): Failure? =
+    when (request) {
+        is Watch -> unknown(request.id, request.packages + request.hold)
+        is Running -> unknown(request.id, request.look)
+        else -> null
+    }
+
+/** A refusal naming the first of [packages] this control doesn't know, or null when it knows them all. */
+private fun EmulatorControl.unknown(
+    id: Long,
+    packages: List<String>,
+): Failure? =
+    packages
+        .firstOrNull {
+            !knows(it)
+        }?.let { Failure(id, FailureCode.BAD_REQUEST, "The helper doesn't serve $it") }

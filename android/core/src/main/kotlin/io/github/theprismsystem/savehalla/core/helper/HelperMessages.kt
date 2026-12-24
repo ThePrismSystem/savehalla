@@ -3,6 +3,10 @@ package io.github.theprismsystem.savehalla.core.helper
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import java.io.IOException
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
@@ -262,12 +266,29 @@ data class HelperEvent(
 )
 
 object HelperJson {
+    /** The id of a request the helper couldn't decode, so its answer reaches the call, or 0. */
+    fun idOf(header: String): Long =
+        runCatching {
+            json
+                .parseToJsonElement(header)
+                .jsonObject["id"]
+                ?.jsonPrimitive
+                ?.longOrNull
+        }.getOrNull() ?: 0
+
     val json: Json =
         Json {
             classDiscriminator = "op"
             encodeDefaults = true
+            // Hello, HelloOk and Failure carry the protocol version, so an app and a helper of
+            // different versions must read each other's even when one has gained a field.
+            ignoreUnknownKeys = true
         }
 }
+
+/** Null when [response] says the file or folder isn't there; throws for any other answer. */
+fun missingOrThrow(response: HelperResponse): Nothing? =
+    if (response is Failure && response.code == FailureCode.NOT_FOUND) null else throw IOException(response.describe())
 
 /** A failure's code and message, or the unexpected answer itself, for an error message. */
 fun HelperResponse.describe(): String =

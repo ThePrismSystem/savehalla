@@ -10,7 +10,6 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.SetBootLine
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.start.StartFile
-import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.coroutineScope
 
@@ -29,7 +28,10 @@ class StartHelperWorker(
         coroutineScope {
             val graph = SyncGraph.get(applicationContext)
             val settings = graph.settings.read()
-            when (val launched = graph.launcher(this).ensureRunning(preferred = settings.starter)) {
+            val launched = graph.launcher(this).ensureRunning(preferred = settings.starter)
+            graph.helperRunning.value = launched is LaunchResult.Running
+            launched.notice()?.let { (kind, detail) -> graph.notifier.attention(kind, null, detail) }
+            when (launched) {
                 is LaunchResult.Running -> {
                     try {
                         launched.session.call { Watch(it, settings.watched.toList(), settings.holds) }
@@ -43,10 +45,6 @@ class StartHelperWorker(
                         launched.session.close()
                     }
                     Result.success()
-                }
-                is LaunchResult.NeedsPlayer -> {
-                    graph.notifier.attention(AttentionKind.HELPER_START_SCRIPT, null, launched.path)
-                    Result.failure()
                 }
                 else -> Result.failure()
             }

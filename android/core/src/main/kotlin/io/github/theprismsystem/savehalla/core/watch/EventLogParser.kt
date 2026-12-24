@@ -8,8 +8,14 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
  * which needn't start with the package, and activity creation is logged by the system, so the
  * parser remembers which watched package each process ID belongs to and each package's main
  * process, from start lines and from [seed].
+ *
+ * Any app can write to the event log, under its own process ID. So process and activity-creation
+ * lines count only from system_server, and an activity line from a process the parser hasn't
+ * learned of counts only once [processes] says it runs as that package.
  */
-class EventLogParser {
+class EventLogParser(
+    private val processes: ProcessCheck,
+) {
     private val packages = HashMap<Int, String>()
     private val mains = HashMap<String, Int>()
 
@@ -27,7 +33,8 @@ class EventLogParser {
         watched: Set<String>,
         nowMs: Long,
     ): HelperEvent? {
-        val match = LINE.matchEntire(line.trim()) ?: return null
+        val match =
+            LINE.matchEntire(line.trim())?.takeIf { trusted(it.groupValues[1], it.groupValues[2]) } ?: return null
         val (tag, linePid, body) = match.destructured
         val fields = body.split(',')
         return when (tag) {
@@ -108,9 +115,17 @@ class EventLogParser {
         val pid = linePid.toIntOrNull()
         val component = fields.getOrNull(1)?.trim().orEmpty()
         val known = pid?.let { packages[it] }?.takeIf { it in watched }
-        val pkg = known ?: watched.firstOrNull { named(component, it) }
+        val pkg =
+            known ?: watched
+                .firstOrNull { named(component, it) }
+                ?.takeIf { pid != null && processes.owns(pid, it) }
         return if (pid != null && pkg != null) HelperEvent(type, pkg, pid, nowMs) else null
     }
+
+    private fun trusted(
+        tag: String,
+        linePid: String,
+    ): Boolean = tag !in SYSTEM_TAGS || linePid.toIntOrNull()?.let(processes::isSystemServer) == true
 
     private fun named(
         component: String,
@@ -118,6 +133,8 @@ class EventLogParser {
     ): Boolean = component.substringBefore('/') == pkg || component.startsWith("$pkg.")
 
     private companion object {
+        /** Lines only system_server writes; one from any other process is forged. */
+        val SYSTEM_TAGS = setOf("am_proc_start", "am_proc_died", "am_kill", "am_proc_bound", "wm_create_activity")
         val LINE = Regex("""^[VDIWEF]/([a-z_]+)\s*\(\s*(\d+)\):\s*\[(.*)]$""")
         const val START_NAME = 3
         const val DEATH_NAME = 2

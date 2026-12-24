@@ -5,6 +5,9 @@ package io.github.theprismsystem.savehalla.core.helper
  * [Resume] and [AllowOverlay] about the watched emulators, and [SetBootLine] for the boot script.
  */
 interface EmulatorControl {
+    /** Whether [pkg] is one the app may name: an emulator SaveHalla has a definition for, or the app itself. */
+    fun knows(pkg: String): Boolean
+
     /** The watched packages with a process alive, after also watching [look]. */
     fun running(look: Collection<String>): Set<String>
 

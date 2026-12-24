@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.helper
 
 import android.os.ParcelFileDescriptor
 import android.system.Os
+import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
@@ -11,14 +12,19 @@ import io.github.theprismsystem.savehalla.core.helper.Entries
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
+import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
+import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
+import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.ListDir
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.ReadText
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
+import io.github.theprismsystem.savehalla.core.helper.Text
 import io.github.theprismsystem.savehalla.core.helper.Walk
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.WriteFile
@@ -35,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,6 +49,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -65,7 +73,7 @@ class HelperDeviceTest {
                         it,
                         HelperProtocol.VERSION,
                         1,
-                        listOf(context.packageName, SETTINGS),
+                        listOf(context.packageName, FAKE),
                     )
                 }
             assertIs<HelloOk>(hello)
@@ -83,6 +91,41 @@ class HelperDeviceTest {
         runBlocking {
             val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
             assertEquals("external", assertIs<HelloOk>(hello).starter)
+        }
+
+    @Test
+    fun otherAppsAreDisconnected() =
+        runBlocking {
+            val knock = "/data/data/$FAKE/files/knock.txt"
+            session.call { RemoveFile(it, knock) }
+            // A Hello the helper would answer if it talked to the fake emulator at all.
+            val hello = Hello(1, HelperProtocol.VERSION, 1, listOf(FAKE))
+            val header = HelperJson.json.encodeToString(HelperRequest.serializer(), hello).encodeToByteArray()
+            val frame = ByteArrayOutputStream().also { FrameCodec.write(it, header) }.toByteArray()
+            val socket = HelperNames.socket(context.packageName)
+            shell(
+                "am start -n $FAKE/.KnockActivity --es socket $socket --es frame ${Base64.encodeToString(
+                    frame,
+                    Base64.NO_WRAP,
+                )}",
+            )
+            val answer =
+                withTimeout(KNOCK_WAIT_MS) {
+                    var text: String? = null
+                    while (text == null) {
+                        text = (session.call { ReadText(it, knock) }.first as? Text)?.text
+                        if (text == null) delay(POLL_MS)
+                    }
+                    text
+                }
+            assertEquals("closed", answer)
+        }
+
+    @Test
+    fun helloNamingAnAppWithoutADefinitionIsRefused() =
+        runBlocking {
+            val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf("com.android.settings")) }
+            assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(hello).code)
         }
 
     @Test
@@ -194,20 +237,20 @@ class HelperDeviceTest {
     @Test
     fun reportsStartAndDeathOfWatchedPackage() =
         runBlocking {
-            shell("am force-stop $SETTINGS")
+            shell("am force-stop $FAKE")
             withTimeout(TIMEOUT_MS) {
                 val started =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                        session.events.first { it.pkg == FAKE && it.type == EventType.STARTED }
                     }
-                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
-                shell("am start -a android.settings.SETTINGS")
+                assertIs<Ok>(session.call { Watch(it, listOf(FAKE)) }.first)
+                shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = started.await().pid
                 val died =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == SETTINGS && it.type == EventType.DIED }
+                        session.events.first { it.pkg == FAKE && it.type == EventType.DIED }
                     }
-                shell("am force-stop $SETTINGS")
+                shell("am force-stop $FAKE")
                 assertEquals(pid, died.await().pid)
             }
         }
@@ -215,27 +258,27 @@ class HelperDeviceTest {
     @Test
     fun clientThatStartsWatchingLateLearnsWhatIsRunning() =
         runBlocking {
-            shell("am force-stop $SETTINGS")
+            shell("am force-stop $FAKE")
             withTimeout(TIMEOUT_MS) {
                 val started =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED }
+                        session.events.first { it.pkg == FAKE && it.type == EventType.STARTED }
                     }
-                assertIs<Ok>(session.call { Watch(it, listOf(SETTINGS)) }.first)
-                shell("am start -a android.settings.SETTINGS")
+                assertIs<Ok>(session.call { Watch(it, listOf(FAKE)) }.first)
+                shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = started.await().pid
                 val late = requireNotNull(HelperClient(context).connect(scope))
                 try {
                     late.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
                     val replayed =
                         async(start = CoroutineStart.UNDISPATCHED) {
-                            late.events.first { it.pkg == SETTINGS && it.type == EventType.STARTED && it.pid == pid }
+                            late.events.first { it.pkg == FAKE && it.type == EventType.STARTED && it.pid == pid }
                         }
-                    assertIs<Ok>(late.call { Watch(it, listOf(SETTINGS)) }.first)
+                    assertIs<Ok>(late.call { Watch(it, listOf(FAKE)) }.first)
                     replayed.await()
                 } finally {
                     late.close()
-                    shell("am force-stop $SETTINGS")
+                    shell("am force-stop $FAKE")
                 }
             }
             Unit
@@ -247,7 +290,11 @@ class HelperDeviceTest {
     }
 
     private companion object {
-        const val SETTINGS = "com.android.settings"
+        const val KNOCK_WAIT_MS = 20_000L
+        const val POLL_MS = 200L
+
+        /** The fake emulator: the helper serves only packages SaveHalla has a definition for. */
+        const val FAKE = "io.github.theprismsystem.savehalla.fakeemulator"
         const val LABEL = "security.selinux"
         const val TIMEOUT_MS = 30_000L
         const val MANY = 2_000

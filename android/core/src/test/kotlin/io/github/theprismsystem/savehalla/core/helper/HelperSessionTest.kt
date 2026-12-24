@@ -1,19 +1,23 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -51,6 +55,35 @@ class HelperSessionTest {
         val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
         FrameCodec.write(fromHelper, header, payload)
     }
+
+    @Test
+    fun callTimesOut() =
+        runBlocking {
+            // Bounded, so a call that never times out fails this test instead of hanging it.
+            withTimeout(TIMEOUT) {
+                assertFailsWith<HelperTimeout> { session.call(timeoutMs = 100) { Stat(it, "/x") } }
+            }
+            // A call the helper never answered doesn't end the session.
+            assertFalse(session.isGone)
+        }
+
+    @Test
+    fun helperThatStopsReadingEndsTheCall() =
+        runBlocking {
+            val quiet = PipedOutputStream()
+            val stalled = HelperSession(PipedInputStream(quiet, PIPE), StuckOutput(), scope)
+            try {
+                val started = System.nanoTime()
+                assertFailsWith<IOException> { stalled.call(timeoutMs = 200) { Stat(it, "/x") } }
+                val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+                assertTrue(tookMs < STUCK_MS / 2, "the write held the call for $tookMs ms")
+                // The session hung up to end the write, so later calls fail at once instead of queueing behind it.
+                assertTrue(stalled.isGone)
+            } finally {
+                stalled.close()
+                quiet.close()
+            }
+        }
 
     @Test
     fun awaitGoneReturnsWhenTheHelperHangsUp() =
@@ -109,6 +142,36 @@ class HelperSessionTest {
                 val received = async(start = CoroutineStart.UNDISPATCHED) { session.events.first() }
                 scope.launch { reply(EventPush(event = event)) }
                 assertEquals(event, received.await())
+            }
+        }
+
+    @Test
+    fun eventsPastTheBufferDropTheOldest() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = CopyOnWriteArrayList<Int>()
+                val gate = CompletableDeferred<Unit>()
+                // Undispatched, so it is listening before the first event goes out.
+                val collector =
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        session.events.collect { event ->
+                            seen += event.pid
+                            // A slow listener: it takes the first event, then stops until the rest are in.
+                            if (seen.size == 1) gate.await()
+                        }
+                    }
+                reply(EventPush(event = HelperEvent(EventType.STARTED, PKG, 0, 0)))
+                while (seen.isEmpty()) delay(POLL_MS)
+                (1..MANY_EVENTS).forEach { reply(EventPush(event = HelperEvent(EventType.STARTED, PKG, it, 0))) }
+                // An answer after the events comes once the session has read them all.
+                // On another thread: this one blocks reading the request.
+                val answered = scope.async { session.call { Stat(it, "/x") } }
+                readRequest()
+                reply(StatResult(1, null))
+                answered.await()
+                gate.complete(Unit)
+                while (seen.last() != MANY_EVENTS) delay(POLL_MS)
+                collector.cancel()
             }
         }
 
@@ -175,6 +238,9 @@ class HelperSessionTest {
         }
 
     private companion object {
+        const val MANY_EVENTS = 300
+        const val POLL_MS = 10L
+        const val PKG = "org.dolphinemu.dolphinemu"
         const val PIPE = 1 shl 20
         const val TIMEOUT = 5_000L
     }
@@ -210,4 +276,26 @@ class HelperSessionTest {
                 assertFalse(seen.await())
             }
         }
+}
+
+private const val STUCK_MS = 2_000L
+
+/** A socket the helper has stopped reading: a write blocks until it's closed, or for [STUCK_MS]. */
+private class StuckOutput : OutputStream() {
+    private val closed = CountDownLatch(1)
+
+    override fun write(b: Int) = block()
+
+    override fun write(
+        b: ByteArray,
+        off: Int,
+        len: Int,
+    ) = block()
+
+    override fun close() = closed.countDown()
+
+    private fun block() {
+        closed.await(STUCK_MS, TimeUnit.MILLISECONDS)
+        throw IOException("nobody reads")
+    }
 }

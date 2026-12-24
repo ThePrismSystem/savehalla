@@ -5,8 +5,6 @@ import com.nendo.sigil.SigilReadable
 import com.nendo.sigil.SigilStreamFileAccess
 import io.github.theprismsystem.savehalla.core.helper.Data
 import io.github.theprismsystem.savehalla.core.helper.Entries
-import io.github.theprismsystem.savehalla.core.helper.Failure
-import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
@@ -19,6 +17,8 @@ import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.describe
+import io.github.theprismsystem.savehalla.core.helper.missingOrThrow
+import io.github.theprismsystem.savehalla.core.helper.readChunks
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -45,19 +45,12 @@ class RootFileAccess(
         root: String,
         path: String,
     ): ByteArray? {
-        val readable = open(root, path) ?: return null
-        return readable.use {
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(FrameCodec.MAX_PAYLOAD)
-            var position = 0L
-            while (true) {
-                val count = it.read(position, buffer, 0, buffer.size)
-                if (count < 0) break
-                out.write(buffer, 0, count)
-                position += count
-            }
-            out.toByteArray()
-        }
+        val size = open(root, path)?.size ?: return null
+        val out = ByteArrayOutputStream()
+        runBlocking { session.readChunks(join(root, path)) { out.write(it) } }
+        // Ending short of the size it had a moment ago, the file was cut or rewritten meanwhile.
+        if (out.size() < size) throw IOException("$path changed while it was read")
+        return out.toByteArray()
     }
 
     override fun open(
@@ -127,7 +120,9 @@ class RootFileAccess(
         path: String,
         mtimeMs: Long? = null,
         read: (ByteArray) -> Int,
-    ) = runBlocking { HelperWrites.send(path, read, mtimeMs) { payload, build -> session.call(payload, build).first } }
+    ) = runBlocking {
+        HelperWrites.send(path, read, mtimeMs) { payload, build -> session.call(payload, build = build).first }
+    }
 
     private inner class HelperReadable(
         private val path: String,
@@ -142,14 +137,17 @@ class RootFileAccess(
         ): Int {
             if (position >= size) return -1
             var filled = 0
-            while (filled < length) {
+            var ended = false
+            while (filled < length && !ended) {
                 val want = minOf(length - filled, FrameCodec.MAX_PAYLOAD)
                 val (response, bytes) = call { Read(it, path, position + filled, want) }
                 if (response !is Data) throw IOException(response.describe())
                 bytes.copyInto(buffer, offset + filled)
                 filled += bytes.size
-                if (response.eof || bytes.isEmpty()) break
+                ended = response.eof || bytes.isEmpty()
             }
+            // Ending short of the size it had when opened, the file was cut or rewritten meanwhile.
+            if (filled < length && position + filled < size) throw IOException("$path changed while it was read")
             return filled
         }
 
@@ -159,15 +157,6 @@ class RootFileAccess(
     private fun call(build: (Long) -> HelperRequest): Pair<HelperResponse, ByteArray> =
         runBlocking { session.call(build = build) }
 }
-
-private fun missingOrThrow(response: HelperResponse): Nothing? =
-    if (response is Failure &&
-        response.code == FailureCode.NOT_FOUND
-    ) {
-        null
-    } else {
-        throw IOException(response.describe())
-    }
 
 private fun join(
     root: String,

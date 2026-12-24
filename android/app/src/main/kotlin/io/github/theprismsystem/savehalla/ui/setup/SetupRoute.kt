@@ -45,6 +45,7 @@ fun SetupRoute(
         SetupActions(
             onAddress = setup.signIn::address,
             onCheck = setup.signIn::check,
+            onUseHttp = setup.signIn::useHttp,
             onNewCode = setup.signIn::newCode,
             onTryAgain = setup.signIn::tryAgain,
             onStartHelper = setup::startHelper,

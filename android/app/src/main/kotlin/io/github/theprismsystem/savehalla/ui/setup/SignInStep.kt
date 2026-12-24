@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -70,13 +72,7 @@ private fun Address(
     // The field keeps its own text: the screen state arrives a moment later, too late for fast typing.
     var text by rememberSaveable { mutableStateOf(address.text) }
     val shown = text.trim()
-    val error =
-        when (val result = address.error) {
-            ServerCheckResult.Unreachable -> stringResource(R.string.err_unreachable, shown)
-            ServerCheckResult.NotRomm -> stringResource(R.string.err_not_romm, shown)
-            is ServerCheckResult.TooOld -> stringResource(R.string.err_old_romm, result.version)
-            else -> null
-        }
+    val error = addressError(address, shown)
     val ready = text.isNotBlank() && !address.checking
     OutlinedTextField(
         text,
@@ -114,6 +110,11 @@ private fun Address(
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PrimaryButton(stringResource(R.string.action_continue), actions.onCheck, enabled = ready)
+        if (address.httpOffer != null && !address.checking) {
+            OutlinedButton(actions.onUseHttp, border = BorderStroke(1.dp, Tokens.Primary)) {
+                Text(stringResource(R.string.action_use_http), color = Tokens.LinkPressed)
+            }
+        }
         if (address.checking) {
             CircularProgressIndicator(
                 Modifier.size(24.dp),
@@ -123,6 +124,23 @@ private fun Address(
         }
     }
 }
+
+/** Why the address [shown] didn't work, or the http question when https got no answer. */
+@Composable
+private fun addressError(
+    address: SignInUi.Address,
+    shown: String,
+): String? =
+    if (address.httpOffer != null) {
+        stringResource(R.string.signin_http_question, shown)
+    } else {
+        when (val result = address.error) {
+            ServerCheckResult.Unreachable -> stringResource(R.string.err_unreachable, shown)
+            ServerCheckResult.NotRomm -> stringResource(R.string.err_not_romm, shown)
+            is ServerCheckResult.TooOld -> stringResource(R.string.err_old_romm, result.version)
+            else -> null
+        }
+    }
 
 @Composable
 private fun Code(code: SignInUi.Code) {

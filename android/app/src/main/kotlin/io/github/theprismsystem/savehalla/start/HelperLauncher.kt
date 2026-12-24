@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import kotlinx.coroutines.delay
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface LaunchResult {
     data class Running(
@@ -98,11 +99,18 @@ class HelperLauncher(
     }
 
     private suspend fun attempt(starter: Starter): LaunchResult =
-        when (val result = starter.start(command(starter.id))) {
+        when (val result = startWith(starter)) {
             StartResult.Sent -> awaitHelper(starter.id)
             StartResult.Denied -> LaunchResult.Denied
             is StartResult.Failed -> LaunchResult.Failed(starter.id, result.reason)
             is StartResult.NeedsPlayer -> LaunchResult.NeedsPlayer(result.path)
+        }
+
+    /** [starter]'s answer; one that throws, as a firmware's service might, has failed. */
+    private suspend fun startWith(starter: Starter): StartResult =
+        runCatching { starter.start(command(starter.id)) }.getOrElse { e ->
+            if (e !is RuntimeException || e is CancellationException) throw e
+            StartResult.Failed(e.message ?: e.javaClass.simpleName)
         }
 
     private suspend fun awaitHelper(starter: String): LaunchResult {
