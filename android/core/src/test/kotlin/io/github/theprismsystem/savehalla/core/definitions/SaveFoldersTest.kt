@@ -88,6 +88,35 @@ class SaveFoldersTest {
         }
 
     @Test
+    fun xenDroidReadsTheSecondaryRoot() =
+        runBlocking {
+            val dir = Files.createTempDirectory("xendroid").toFile()
+            try {
+                val root = File(dir, "compose")
+                val sd = File(dir, "sd/content")
+                // toml++ writes a string without escapes as a literal string, in single quotes.
+                File(root.apply { mkdirs() }, "xenia-canary.config.toml")
+                    .writeText("[Storage]\ncontent_root_secondary = '${sd.path}'\n")
+                File(root, "content/E0000123/4D5307E6/00000001").mkdirs()
+                File(sd, "E0000123/4D5307E6/00000001").mkdirs()
+                File(sd, "E0000123/415607D2/00000001").mkdirs()
+                File(sd, "E0000123/415607D2/00000002").mkdirs()
+                val xendroid = DefinitionLoader.loadAll().single { it.id == "xendroid" }
+                val folders = LocalRootAccess().redirectsFor(xendroid, "xendroid.compose", root.path).folders
+                // A folder the content root has stays there, as XenDroid's SelectContentRoot keeps it.
+                assertEquals(
+                    mapOf(
+                        "content/E0000123/415607D2/00000001" to "${sd.path}/E0000123/415607D2/00000001",
+                        "content/E0000123/415607D2/00000002" to "${sd.path}/E0000123/415607D2/00000002",
+                    ),
+                    folders,
+                )
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+
+    @Test
     fun settingsFilesThatArentThereMoveNothing() =
         runBlocking {
             val peanuts = DefinitionLoader.loadAll().single { it.id == "peanuts" }

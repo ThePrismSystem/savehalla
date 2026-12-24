@@ -20,6 +20,10 @@ enum class SourceFormat {
     @SerialName("ini")
     INI,
 
+    /** A TOML file: [SaveRootSource.key] in its table, a string in double or single quotes. */
+    @SerialName("toml")
+    TOML,
+
     /** An XML file listing values as elements; used for game folders. */
     @SerialName("xml-list")
     XML_LIST,
@@ -66,6 +70,7 @@ data class SaveRootSource(
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
             SourceFormat.YAML_KEY -> yamlValue(text)
             SourceFormat.INI -> iniValue(text)
+            SourceFormat.TOML -> iniValue(text)?.removeSurrounding("'")
             SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
                 error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->

@@ -38,6 +38,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- XenDroid saves kept in a second content folder, such as one on an SD card, are found.
 - ARMSX2 saves are found in the system folder you picked in its setup, and NetherSX2 and ARMSX2
   memory cards and save states are found after you move their folders in `PCSX2.ini`.
 - DuckStation memory cards and save states are found after you move their folders or name a

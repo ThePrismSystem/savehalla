@@ -19,8 +19,26 @@
   "saveRoot": [
     "{android_data}/files/compose"
   ],
+  "saveFolders": {
+    "secondaryRoots": [
+      {
+        "folder": "content",
+        "from": [
+          {
+            "file": "{root}/xenia-canary.config.toml",
+            "format": "toml",
+            "section": "Storage",
+            "key": "content_root_secondary"
+          }
+        ],
+        "depth": 3
+      }
+    ]
+  },
   "sources": [
     "emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir(\"compose\")",
-    "argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/<XUID>/<title id>/00000001/"
+    "argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/<XUID>/<title id>/00000001/",
+    "emulator-core/src/main/java/xendroid/compose/Application.java get_global_config_file: settings are xenia-canary.config.toml in the storage root, written by toml++",
+    "xenia/kernel/xam/content_manager.cc and content_manager.h SelectContentRoot: [Storage] content_root_secondary is a second content root; a <XUID>/<title id>/<content type> folder is read from it while the content root has none"
   ]
 }

@@ -10,12 +10,14 @@ import org.w3c.dom.Element
  * them in `saves/<title id>` with the device save in `saves/<title id>_device`, as the peanuts layout
  * does: [global] names one folder that holds a `<title id>` folder per game, and [perGame] names a
  * game's own folder, used as it is. [moves] are other folders below the root that a setting can move.
+ * [secondaryRoots] are second roots a setting names for a folder.
  */
 @Serializable
 data class SaveFolders(
     val global: SaveRootSource? = null,
     val perGame: PerGameFolders? = null,
     val moves: List<MovedFolder> = emptyList(),
+    val secondaryRoots: List<SecondaryRoot> = emptyList(),
 ) {
     /**
      * Where each of [moves] went, by its folder below the save [root]. [read] gives a settings file's text by
@@ -56,6 +58,17 @@ data class SaveFolders(
         }
     }
 }
+
+/**
+ * A second root for [folder], named by the first of [from] that names one. Each folder [depth] levels below
+ * it that [folder] doesn't have is read from the second root, as XenDroid does with its content root.
+ */
+@Serializable
+data class SecondaryRoot(
+    val folder: String,
+    val from: List<SaveRootSource>,
+    val depth: Int,
+)
 
 /**
  * A [folder] below the save root that a setting can move elsewhere: the first of [from] that names a folder

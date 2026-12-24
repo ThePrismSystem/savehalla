@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
+import io.github.theprismsystem.savehalla.core.definitions.SecondaryRoot
 
 /**
  * Folders below a save root that the emulator keeps somewhere else: the relative path a layout
@@ -50,10 +51,30 @@ suspend fun SaveRootAccess.redirectsFor(
     val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
     val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }
     val moved = folders?.moved(root) { readText(file(it)) }.orEmpty()
+    val secondary = folders?.secondaryRoots.orEmpty().flatMap { secondaryFolders(it, root, file) }
     val cards =
         definition.dolphinCards
             ?.let { readText(file(it)) }
             ?.let(DolphinCards::redirects)
             .orEmpty()
-    return Redirects(cards + moved + SaveFolders.redirects(global, perGame.orEmpty()).folders)
+    return Redirects(cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders)
+}
+
+/** The folders [second] holds [SecondaryRoot.depth] levels down that its folder below [root] doesn't have. */
+private suspend fun SaveRootAccess.secondaryFolders(
+    second: SecondaryRoot,
+    root: String,
+    file: (String) -> String,
+): List<Pair<String, String>> {
+    val path =
+        second.from
+            .firstNotNullOfOrNull { source -> readText(file(source.file))?.let(source::rootFrom) }
+            ?.trimEnd('/')
+            ?: return emptyList()
+    return walk(path, second.depth)
+        ?.entries
+        .orEmpty()
+        .filter { it.isDirectory && it.path.count { c -> c == '/' } == second.depth - 1 }
+        .filterNot { exists("$root/${second.folder}/${it.path}") }
+        .map { "${second.folder}/${it.path}" to "$path/${it.path}" }
 }

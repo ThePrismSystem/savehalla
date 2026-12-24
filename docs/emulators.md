@@ -257,6 +257,7 @@ Sources:
 - Packages: `xendroid.compose`, `xendroid.compose.fork`
 - Systems: Xbox 360
 - Save folder: `{android_data}/files/compose`
+- Moved saves: `[Storage] content_root_secondary` in `xenia-canary.config.toml` names a second content folder, such as one on an SD card. A game's save folder there is used when the main content folder has none.
 - Save layout in sigil: `xendroid`
 - Save states: not backed up
 
@@ -264,6 +265,8 @@ Sources:
 
 - emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir("compose")
 - argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/\<XUID>/\<title id>/00000001/
+- emulator-core/src/main/java/xendroid/compose/Application.java get_global_config_file: settings are xenia-canary.config.toml in the storage root, written by toml++
+- xenia/kernel/xam/content_manager.cc and content_manager.h SelectContentRoot: [Storage] content_root_secondary is a second content root; a \<XUID>/\<title id>/\<content type> folder is read from it while the content root has none
 
 ## Peanuts
 
