@@ -117,6 +117,41 @@ class SaveFoldersTest {
         }
 
     @Test
+    fun xenDroidReadsAMovedContentRoot() =
+        runBlocking {
+            val dir = Files.createTempDirectory("xendroid").toFile()
+            try {
+                val root = File(dir, "compose")
+                val main = File(dir, "sd/main")
+                val second = File(dir, "sd/second")
+                File(root.apply { mkdirs() }, "xenia-canary.config.toml").writeText(
+                    "[Storage]\ncontent_root = '${main.path}'\ncontent_root_secondary = '${second.path}'\n",
+                )
+                File(main, "E0000123/4D5307E6/00000001").mkdirs()
+                File(second, "E0000123/4D5307E6/00000001").mkdirs()
+                File(second, "E0000123/415607D2/00000001").mkdirs()
+                val xendroid = DefinitionLoader.loadAll().single { it.id == "xendroid" }
+                val folders = LocalRootAccess().redirectsFor(xendroid, "xendroid.compose", root.path).folders
+                // The second root fills in only what the moved content root lacks.
+                assertEquals(
+                    mapOf(
+                        "content" to main.path,
+                        "content/E0000123/415607D2/00000001" to "${second.path}/E0000123/415607D2/00000001",
+                    ),
+                    folders,
+                )
+                // A relative content root is below the storage root.
+                File(root, "xenia-canary.config.toml").writeText("[Storage]\ncontent_root = 'saves'\n")
+                assertEquals(
+                    mapOf("content" to "${root.path}/saves"),
+                    LocalRootAccess().redirectsFor(xendroid, "xendroid.compose", root.path).folders,
+                )
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+
+    @Test
     fun settingsFilesThatArentThereMoveNothing() =
         runBlocking {
             val peanuts = DefinitionLoader.loadAll().single { it.id == "peanuts" }

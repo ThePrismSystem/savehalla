@@ -51,7 +51,10 @@ suspend fun SaveRootAccess.redirectsFor(
     val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
     val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }
     val moved = folders?.moved(root) { readText(file(it)) }.orEmpty()
-    val secondary = folders?.secondaryRoots.orEmpty().flatMap { secondaryFolders(it, root, file) }
+    val secondary =
+        folders?.secondaryRoots.orEmpty().flatMap { second ->
+            secondaryFolders(second, moved[second.folder] ?: "$root/${second.folder}", file)
+        }
     val cards =
         definition.dolphinCards
             ?.let { readText(file(it)) }
@@ -60,10 +63,10 @@ suspend fun SaveRootAccess.redirectsFor(
     return Redirects(cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders)
 }
 
-/** The folders [second] holds [SecondaryRoot.depth] levels down that its folder below [root] doesn't have. */
+/** The folders [second] holds [SecondaryRoot.depth] levels down that its folder, really at [primary], doesn't have. */
 private suspend fun SaveRootAccess.secondaryFolders(
     second: SecondaryRoot,
-    root: String,
+    primary: String,
     file: (String) -> String,
 ): List<Pair<String, String>> {
     val path =
@@ -75,6 +78,6 @@ private suspend fun SaveRootAccess.secondaryFolders(
         ?.entries
         .orEmpty()
         .filter { it.isDirectory && it.path.count { c -> c == '/' } == second.depth - 1 }
-        .filterNot { exists("$root/${second.folder}/${it.path}") }
+        .filterNot { exists("$primary/${it.path}") }
         .map { "${second.folder}/${it.path}" to "$path/${it.path}" }
 }
