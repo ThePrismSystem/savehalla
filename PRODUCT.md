@@ -91,11 +91,17 @@ RomM by hash and game ID, not only by file name.
 
 ## Brand Commitments
 
-The name is SaveHalla, chosen for now. No logo or other assets yet.
+The name is SaveHalla. The mark is two memory cards: this device's copy in front,
+filled console blue (#5C7CFF) with two slots, and RomM's copy behind it as a #8FA4FF
+outline, on the Ground navy (#0A0C24). The wordmark sets "Save" in Figtree Light and
+"Halla" in Figtree SemiBold in #8FA4FF, with "Emulator saves, synced with RomM" under it.
+The launcher icon layers are in `android/app/src/main/res/drawable/`, and the README's
+icon and logo are `docs/images/icon.svg` and `docs/images/logo.svg`.
 
 ## Evidence on Hand
 
-None yet. No screenshots, users or numbers exist; future work must not invent them.
+The README's screenshots in `docs/screenshots/` show sample games, not real use. No
+users or numbers exist yet; future work must not invent them.
 
 ## Product Principles
 

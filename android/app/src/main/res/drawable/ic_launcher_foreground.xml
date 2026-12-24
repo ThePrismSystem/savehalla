@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A memory card with two slots, the app's two-slot meter: this device and RomM. -->
+<!-- Two memory cards, this device's in front and RomM's behind: the app's two copies of a save. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#5C7CFF"
-        android:pathData="M38,30 L64,30 L72,38 L72,78 L38,78 Z" />
+        android:pathData="M46 30.5 V28 Q46 24 50 24 H68 L78 34 V66 Q78 70 74 70 H65.5"
+        android:strokeColor="#8FA4FF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.5" />
     <path
-        android:fillColor="#0A0C24"
-        android:pathData="M43,52 L52,52 L52,70 L43,70 Z M58,52 L67,52 L67,70 L58,70 Z" />
+        android:fillColor="#5C7CFF"
+        android:fillType="evenOdd"
+        android:pathData="M36 34 H54 L62 42 V74 Q62 78 58 78 H36 Q32 78 32 74 V38 Q32 34 36 34 Z M39.5 56 H43.5 Q45 56 45 57.5 V70.5 Q45 72 43.5 72 H39.5 Q38 72 38 70.5 V57.5 Q38 56 39.5 56 Z M50.5 56 H54.5 Q56 56 56 57.5 V70.5 Q56 72 54.5 72 H50.5 Q49 72 49 70.5 V57.5 Q49 56 50.5 56 Z" />
 </vector>

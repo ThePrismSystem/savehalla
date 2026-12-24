@@ -35,6 +35,55 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: version
+    attributes:
+      label: SaveHalla version
+      description: Shown in Android's app info for SaveHalla.
+      placeholder: 0.1.0-alpha.1
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: AYN Thor, Android 13
+    validations:
+      required: true
+
+  - type: dropdown
+    id: root
+    attributes:
+      label: Root
+      options:
+        - Magisk
+        - KernelSU
+        - APatch
+        - Root built into the device's firmware
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: emulator
+    attributes:
+      label: Emulator and its version
+      description: The emulator whose saves are affected, if any.
+      placeholder: Dolphin 2512
+    validations:
+      required: false
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Sync mode
+      options:
+        - Back up only
+        - Two-way sync
+    validations:
+      required: true
+
   - type: textarea
     id: context
     attributes:
