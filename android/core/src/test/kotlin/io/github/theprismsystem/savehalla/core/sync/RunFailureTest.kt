@@ -9,6 +9,10 @@ import kotlin.test.assertFailsWith
 
 class RunFailureTest {
     @Test
+    fun errorWithoutAMessageIsNamedByItsClass() =
+        assertEquals(RunFailure.Retry("IOException"), runFailureOf(IOException()))
+
+    @Test
     fun ioRetriesAndOtherErrorsStop() {
         assertEquals(RunFailure.Retry("disk full"), runFailureOf(IOException("disk full")))
         assertEquals(

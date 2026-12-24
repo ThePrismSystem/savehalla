@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import java.io.IOException
 import java.net.UnknownHostException
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -15,4 +16,8 @@ class LogTextTest {
         assertTrue(text.startsWith("IOException at "))
         assertTrue(" <- UnknownHostException at " in text)
     }
+
+    @Test
+    fun throwableWithoutAStackIsJustItsClass() =
+        assertEquals("IOException", IOException("x").apply { stackTrace = emptyArray() }.forLog())
 }
