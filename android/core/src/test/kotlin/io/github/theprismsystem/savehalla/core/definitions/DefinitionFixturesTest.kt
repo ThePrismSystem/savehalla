@@ -132,6 +132,15 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun armsx1ReadsItsDataFolder() {
+        val source = requireNotNull(definition("armsx1").saveRootFrom)
+        val prefs = File(fixture("armsx1"), "shared_prefs/ARMSX2.xml").readText()
+        assertEquals("/storage/1234-ABCD/Android/data/com.nanodata.armsx/files", source.rootFrom(prefs))
+        // Internal storage removes the setting, which leaves the default folder.
+        assertNull(source.rootFrom("<map><string name=\"bios\">/x</string></map>"))
+    }
+
+    @Test
     fun armsx2ReadsItsSystemFolder() {
         val source = requireNotNull(definition("pcsx2").saveRootFrom)
         val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()

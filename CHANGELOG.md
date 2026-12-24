@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- ARMSX1 memory cards are found in the data folder you picked in its setup, such as one on an SD
+  card.
 - A folder picked under Documents in Android's file picker is read as the Documents folder it is.
 - XenDroid saves kept in a second content folder, such as one on an SD card, are found.
 - ARMSX2 saves are found in the system folder you picked in its setup, and NetherSX2 and ARMSX2

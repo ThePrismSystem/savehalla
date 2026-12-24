@@ -117,13 +117,15 @@ Sources:
 
 - Packages: `com.nanodata.armsx`
 - Systems: PlayStation
-- Save folder: `{android_data}/files`
+- Save folder: the data folder picked in ARMSX1's setup (`systemDir` in `shared_prefs/ARMSX2.xml`), else `{android_data}/files`
 - Save layout in sigil: `armsx1`
 - Save states: not backed up
 
 Sources:
 
-- argosy-sigil docs/platforms/psx.md: psxlab/cards/card1.mcd and card2.mcd under the data root, the folder picked in ARMSX1's setup, else Android/data/com.nanodata.armsx/files; where the picked folder is stored is not known yet
+- argosy-sigil docs/platforms/psx.md: psxlab/cards/card1.mcd and card2.mcd under the data root, the folder picked in ARMSX1's setup, else Android/data/com.nanodata.armsx/files
+- ARMSX1 android/app/build.gradle: the app is com.nanodata.armsx
+- ARMSX1 android/app/src/main/java/com/armsx2/runtime/MainActivityRuntime.kt and ui/onboarding/OnboardingViewModel.kt: setup stores the picked data folder as the systemDir preference in shared_prefs/ARMSX2.xml, an absolute path; internal storage removes it, and an unset or unwritable one means getExternalFilesDir(null)
 
 ## NetherSX2 and ARMSX2
 
