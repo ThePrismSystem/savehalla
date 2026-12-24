@@ -42,11 +42,15 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** Where RomM sign-in stands. */
 sealed interface SignInUi {
-    /** Typing the address; [error] is why the last one didn't work. */
+    /**
+     * Typing the address; [error] is why the last one didn't work. [httpOffer] is the http address
+     * to offer when one typed without a scheme got no answer over https.
+     */
     data class Address(
         val text: String,
         val error: ServerCheckResult? = null,
         val checking: Boolean = false,
+        val httpOffer: String? = null,
     ) : SignInUi
 
     /** Waiting while the player approves [code] at [link], which carries it. */
@@ -99,6 +103,7 @@ data class SetupActions(
     val onContinue: () -> Unit = {},
     val onStart: () -> Unit = {},
     val onMode: (SyncMode) -> Unit = {},
+    val onUseHttp: () -> Unit = {},
 )
 
 private val STEPS =

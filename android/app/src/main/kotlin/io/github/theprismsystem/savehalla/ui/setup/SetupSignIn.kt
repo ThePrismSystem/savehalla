@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** The sign-in step: checks the address, then runs RomM's device sign-in and keeps the token. */
 class SetupSignIn(
@@ -41,22 +42,37 @@ class SetupSignIn(
         current.value = SignInUi.Address(text)
     }
 
-    /** Checks the typed address, trying https then http when it has no scheme, and signs in to the first RomM. */
+    /**
+     * Checks the typed address and signs in to the RomM there. One typed without a scheme is tried
+     * over https; when that gets no answer, the player is asked before http, which isn't encrypted.
+     */
     fun check() {
         val typed = (current.value as? SignInUi.Address)?.text ?: return
+        val candidates = ServerAddress.candidates(typed)
+        attempt(typed, candidates.firstOrNull(), httpOffer = candidates.getOrNull(1))
+    }
+
+    /** Tries the http address the player agreed to after https got no answer. */
+    fun useHttp() {
+        val address = current.value as? SignInUi.Address ?: return
+        attempt(address.text, address.httpOffer?.toHttpUrlOrNull(), httpOffer = null)
+    }
+
+    private fun attempt(
+        typed: String,
+        server: HttpUrl?,
+        httpOffer: HttpUrl?,
+    ) {
         current.value = SignInUi.Address(typed, checking = true)
         scope.launch(Dispatchers.IO) {
-            var result: ServerCheckResult = ServerCheckResult.Unreachable
-            var server: HttpUrl? = null
-            for (candidate in ServerAddress.candidates(typed)) {
-                result = ServerCheck.check(runCatching { graph.signInClient(candidate).heartbeat() })
-                server = candidate
-                if (result != ServerCheckResult.Unreachable) break
-            }
+            val result =
+                server?.let { ServerCheck.check(runCatching { graph.signInClient(it).heartbeat() }) }
+                    ?: ServerCheckResult.Unreachable
             if (result == ServerCheckResult.Ok && server != null) {
                 signIn(server)
             } else {
-                current.value = SignInUi.Address(typed, result)
+                val offer = httpOffer?.toString()?.takeIf { result == ServerCheckResult.Unreachable }
+                current.value = SignInUi.Address(typed, result, httpOffer = offer)
             }
         }
     }

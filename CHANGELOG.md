@@ -17,6 +17,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - The root helper reads and writes through folders it has opened, so an emulator that swaps one of
   its folders for a link mid-request can't make it write or read somewhere else. A pipe left in
   a save folder no longer stalls a sync.
+- An address typed without `https://` or `http://` that gets no answer over https now asks before
+  trying http. Before, SaveHalla moved to http without a word, so the sign-in could cross the
+  network unencrypted.
 
 ### Fixed
 
