@@ -105,7 +105,7 @@ class TwoWaySync(
                 Pulls(stop = outcome)
             }
         if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled)
-        if (pulls.stop == null) useAnswers(steps, pulls.deferred, pulls.failed)
+        useAnswers(input.pass.run.pkg, steps, pulls)
         return TwoWayResult(pulls.stop ?: outcome, pulls.pulled.size, pulls.deferred.distinct())
     }
 
@@ -179,7 +179,8 @@ class TwoWaySync(
         return input.plan.copy(
             collect = up,
             states = states,
-            force = up.map { it.game.path }.filter { it !in changed }.toSet(),
+            // Also the plan's own: a save matched to another ROM, which sigil sees as unchanged.
+            force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force }.toSet(),
             overwrite = steps.filter { it.saveAnswer == Choice.KEEP_DEVICE }.map { it.path }.toSet(),
         )
     }
@@ -259,12 +260,21 @@ class TwoWaySync(
     }
 
     private fun useAnswers(
+        pkg: String,
         steps: List<TwoWayStep>,
-        deferred: List<String>,
-        failed: List<String>,
+        pulls: Pulls,
     ) {
-        val used = steps.filter { it.path !in deferred }.flatMap { it.answered } - failed.toSet()
-        if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used.toSet()) }
+        // A pull that came down used its answer, even when the run then stopped or the rest waits:
+        // kept, it would bring RomM's copy down again over whatever the player saves next.
+        val pulled = pulls.pulled.map { Conflicts.key(pkg, it.path, it.slot) }
+        val rest =
+            if (pulls.stop == null) {
+                steps.filter { it.path !in pulls.deferred }.flatMap { it.answered } - pulls.failed.toSet()
+            } else {
+                emptyList()
+            }
+        val used = (pulled + rest).toSet()
+        if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used) }
     }
 }
 

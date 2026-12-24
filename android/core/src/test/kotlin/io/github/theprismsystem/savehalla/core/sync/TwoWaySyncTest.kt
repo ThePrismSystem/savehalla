@@ -157,6 +157,7 @@ class TwoWaySyncTest {
         var states = listOf<RommState>()
         var fail: RommException? = null
         var downloadFail: RommException? = null
+        var stateDownloadFail: RommException? = null
         var listings = 0
 
         override suspend fun saves(
@@ -182,7 +183,10 @@ class TwoWaySyncTest {
         override suspend fun downloadState(
             id: Int,
             into: File,
-        ) = into.writeText("state $id")
+        ) {
+            stateDownloadFail?.let { throw it }
+            into.writeText("state $id")
+        }
     }
 
     private val puller =
@@ -411,6 +415,28 @@ class TwoWaySyncTest {
         source.downloadFail = RommException.Unreachable(IOException("down"))
         assertIs<BackupOutcome.Retry>(sync().outcome)
         assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey])
+    }
+
+    @Test
+    fun answerWhosePullCameDownIsUsedUpWhenTheRestWaits() {
+        answered(Choice.KEEP_ROMM)
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
+        // The player starts the game once its save is down, before the state comes.
+        afterRestore = { running = setOf(PKG) }
+        val result = sync()
+        assertEquals(1, result.pulled)
+        assertEquals(listOf(gshe.game.path), result.deferred)
+        // Kept, the answer would pull RomM's save again over what the player saves in this session.
+        assertNull(records.read().answers[saveKey])
+    }
+
+    @Test
+    fun answerWhosePullCameDownIsUsedUpWhenALaterPullRetries() {
+        answered(Choice.KEEP_ROMM)
+        source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
+        source.stateDownloadFail = RommException.Unreachable(IOException("down"))
+        assertIs<BackupOutcome.Retry>(sync().outcome)
+        assertNull(records.read().answers[saveKey])
     }
 
     @Test

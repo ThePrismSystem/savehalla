@@ -298,6 +298,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     fun rematchedGameUploadsInTwoWay() = rematchedGameUploads(twoWay())
 
     private fun rematchedGameUploads(twoWay: TwoWay?) {
+        if (twoWay != null) settings.update { it.copy(mode = SyncMode.TWO_WAY) }
         write(gci)
         roms = mutableListOf(rom(7, "47534845"), rom(8, "47534845"))
         stores.answers.update { it.with(disc.path, 7) }

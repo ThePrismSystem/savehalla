@@ -45,15 +45,17 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - When RomM signs SaveHalla out or asks it to retry during a RetroArch sync, the other cores stop
   too, instead of making the same failing calls.
 - The launch question about RomM's newer save now closes in time to leave the download and restore
-  15 seconds of the hold on the emulator, and a pull stops before writing if the emulator has
-  started anyway, so a save is never replaced under a running game. A pull at launch that fails
-  waits as a conflict with a notification, and when RomM has signed this device out, SaveHalla
-  says so.
+  15 seconds of the hold on the emulator. A pull doesn't start writing once the emulator runs, or
+  when less than 5 seconds of the hold are left, so a save isn't replaced under a game that has
+  started. A pull at launch that fails waits as a conflict with a notification, and when RomM has
+  signed this device out, SaveHalla says so.
 - When Android won't let SaveHalla show the launch question, RomM's newer saves wait as conflicts
   with a notification. Before, they were dropped and the game started on the older save each time.
 - A choice you made on the "Both saves changed" screen that couldn't be carried out is kept for the
-  next sync, and the screen says why it didn't go through. Before, the choice was dropped and you
-  were asked again with no explanation. A helper that stops mid-pull now makes the sync try again
+  next sync, and the game shows as failed on the Status screen until it goes through. Before, the
+  choice was dropped and you were asked again with no explanation. A choice whose save or state
+  came down is used up, even when the rest of the sync waits for the game to close, so it can't
+  bring RomM's copy down again over what you save next. A helper that stops mid-pull now makes the sync try again
   later instead of marking each game as failed.
 - In two-way sync, when RomM answers but won't list its saves, backups still go up and the Status
   screen says why. Before, SaveHalla kept retrying and nothing went up. Errors that will come back
