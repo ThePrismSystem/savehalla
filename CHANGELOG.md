@@ -26,6 +26,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A game matched to another RomM ROM, by a new "Which game" answer or a re-import, uploads its save
+  to the new ROM on the next sync. In back-up-only mode it used to wait until the save changed again.
 - Two-way sync checks before each download that the emulator still isn't running. If you start a
   game while saves come down, the rest wait for it to close, so the game never reads a half-restored
   set.

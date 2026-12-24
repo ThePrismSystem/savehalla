@@ -82,7 +82,13 @@ class BackupPlanner(
                     }
                 }
             }
-        return BackupPlan(collect, states, entries, stateFiles, unreadable = unreadable)
+        // Sigil keeps its state per platform, so a save it already sent for another ROM looks unchanged.
+        val rematched =
+            collect
+                .filter { records.games[it.game.path]?.let { record -> record.romId != it.romId } == true }
+                .map { it.game.path }
+                .toSet()
+        return BackupPlan(collect, states, entries, stateFiles, force = rematched, unreadable = unreadable)
     }
 
     private fun needsCollect(

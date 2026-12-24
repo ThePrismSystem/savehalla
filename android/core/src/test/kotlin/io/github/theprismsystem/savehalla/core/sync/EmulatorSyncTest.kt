@@ -292,6 +292,26 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun rematchedGameUploadsInBackupOnly() = rematchedGameUploads(twoWay = null)
+
+    @Test
+    fun rematchedGameUploadsInTwoWay() = rematchedGameUploads(twoWay())
+
+    private fun rematchedGameUploads(twoWay: TwoWay?) {
+        write(gci)
+        roms = mutableListOf(rom(7, "47534845"), rom(8, "47534845"))
+        stores.answers.update { it.with(disc.path, 7) }
+        sync(twoWay = twoWay)
+        assertEquals(listOf(7), saves.map { it.romId })
+        saves.clear()
+        // The player answers "Which game" again; sigil, keeping its state per platform, sees no change.
+        stores.answers.update { it.with(disc.path, 8) }
+        answer = CollectResult.Collected("save.gci", "content", "identity", false, byteArrayOf(1), 4)
+        sync(twoWay = twoWay)
+        assertEquals(listOf(8), saves.map { it.romId })
+    }
+
+    @Test
     fun firstSyncOnANewServerUsesItsIds() {
         write(gci)
         stores.answers.update { it.with(disc.path, 7) }
