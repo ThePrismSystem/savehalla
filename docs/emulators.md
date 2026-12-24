@@ -313,7 +313,10 @@ RetroArch names a game's saves and states after its file, and sorts them into a 
 the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
 the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
 waits. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
-read as the folders they point to, and the history file is the one `content_history_path` names. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
+read as the folders they point to, and the history file is the one `content_history_path` names.
+Override files can move a game's save and state folders: `<core>.cfg`, `<content folder>.cfg` and
+`<game>.cfg` in `<config folder>/<core>/`, read in that order with the game's file winning. The
+config folder is `rgui_config_directory`, `config` beside `retroarch.cfg` by default. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
 SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
 Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
 
@@ -326,3 +329,5 @@ Sources:
 - libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree
 - configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/
 - argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm
+- configuration.c config_load_override: override files are \<config folder>/\<core name>/\<core name>.cfg, \<content folder name>.cfg and \<game name>.cfg, appended in that order
+- file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config

@@ -344,4 +344,39 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         raSync()
         assertEquals("mgba", states.single().emulator)
     }
+
+    @Test
+    fun retroArchGameOverrideWins() {
+        retroArchGame()
+        // Core, then content folder, then game: RetroArch loads them in that order, the game's last.
+        write("config/mGBA/mGBA.cfg", "savefile_directory = \"${ra.path}/core-saves\"\n", ra)
+        write("config/mGBA/games.cfg", "savefile_directory = \"${ra.path}/folder-saves\"\n", ra)
+        write(
+            "config/mGBA/Quest (USA).cfg",
+            "savefile_directory = \"${ra.path}/game-saves\"\nsort_savefiles_enable = \"false\"\n",
+            ra,
+        )
+        write("game-saves/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals("${ra.path}/game-saves", requests.single().saveRoot)
+    }
+
+    @Test
+    fun retroArchContentFolderOverrideMovesItsGamesSaves() {
+        retroArchGame()
+        write("config/mGBA/mGBA.cfg", "savefile_directory = \"${ra.path}/core-saves\"\n", ra)
+        write("config/mGBA/games.cfg", "savefile_directory = \"${ra.path}/folder-saves\"\n", ra)
+        write("folder-saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals("${ra.path}/folder-saves/mGBA", requests.single().saveRoot)
+    }
+
+    @Test
+    fun retroArchOverridesComeFromItsConfigFolderSetting() {
+        retroArchGame(config = raConfig + "rgui_config_directory = \"${ra.path}/my-config\"\n")
+        write("my-config/mGBA/mGBA.cfg", "savefile_directory = \"${ra.path}/core-saves\"\n", ra)
+        write("core-saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals("${ra.path}/core-saves/mGBA", requests.single().saveRoot)
+    }
 }

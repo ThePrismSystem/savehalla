@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- RetroArch saves and states are found after a core, content folder or game override moves their
+  folder.
 - Dolphin's Wii saves are found after you pick a Wii NAND Root in its settings, and its memory
   card or GCI folder after you move them in Dolphin.ini. A game's own slot A setting is used for
   that game, and an old install that still keeps its data in dolphin-emu is found.
