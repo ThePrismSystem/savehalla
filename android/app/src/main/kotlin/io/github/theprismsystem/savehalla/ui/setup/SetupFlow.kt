@@ -49,11 +49,10 @@ sealed interface SignInUi {
         val checking: Boolean = false,
     ) : SignInUi
 
-    /** Waiting while the player approves [code] at [link]. */
+    /** Waiting while the player approves [code] at [link], which carries it. */
     data class Code(
         val code: DeviceCode,
         val link: String,
-        val qrLink: String,
     ) : SignInUi
 
     data class Expired(

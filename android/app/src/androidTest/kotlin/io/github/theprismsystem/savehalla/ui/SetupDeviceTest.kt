@@ -91,14 +91,12 @@ class SetupDeviceTest {
     @Test
     fun codeAndQrShown() {
         val code = DeviceCode("device-1", "WXYZ-1234", "/pair", "/pair?code=WXYZ-1234", expiresIn = 600, interval = 5)
-        show(
-            state(
-                SetupStep.SIGN_IN,
-                SignInUi.Code(code, "https://romm.example/pair", "https://romm.example/pair?code=WXYZ-1234"),
-            ),
-        )
-        rule.onNodeWithText("WXYZ-1234").assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.device_code_body, "https://romm.example/pair")).assertIsDisplayed()
+        show(state(SetupStep.SIGN_IN, SignInUi.Code(code, "https://romm.example/pair?code=WXYZ-1234")))
+        // RomM's page takes the code from the link and has no box to type it in.
+        rule.onNodeWithText("WXYZ-1234").assertDoesNotExist()
+        rule
+            .onNodeWithText(text(R.string.device_code_body, "https://romm.example/pair?code=WXYZ-1234"))
+            .assertIsDisplayed()
         rule.onNodeWithContentDescription(text(R.string.device_code_qr_label)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.device_code_waiting)).assertIsDisplayed()
     }
