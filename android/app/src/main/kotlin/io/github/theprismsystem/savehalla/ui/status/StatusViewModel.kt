@@ -45,6 +45,13 @@ class StatusViewModel(
     private val focusedKey = MutableStateFlow<String?>(null)
     private val onScreen = MutableStateFlow(false)
 
+    init {
+        // Until the status service connects or a sync runs, nothing has said whether the helper runs.
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.helperRunning.value = graph.launcher(viewModelScope).running() != null
+        }
+    }
+
     /** True while the bottom screen shows the focused game, so the Status screen leaves it out. */
     val panelElsewhere = MutableStateFlow(false)
 
