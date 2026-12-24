@@ -191,7 +191,7 @@ class EmulatorSync(
     ): LaunchGlance? {
         val root = place.root
         val saves = place.definition.copy(states = emptyList())
-        val cards = CardReads(collector, saves.layout, root)
+        val cards = CardReads(collector, saves.layout, root, place.redirects)
         val matched = place.matched(targets(saves, catalog.cached(), hash = false).first)
         val scan = Scan(saves, root, access, matched, place.group?.saveFolder, cards::ids)
         val snapshot =
@@ -364,7 +364,7 @@ class EmulatorSync(
         val matched = place.matched(all)
         val folders = place.folders(collector)
         val snapshot = QuietWaiter({ snapshot(root, folders, access) }, clock.sleep).await()
-        val cards = CardReads(collector, definition.layout, root)
+        val cards = CardReads(collector, definition.layout, root, place.redirects)
         val scan = Scan(definition, root, access, matched, group?.saveFolder, cards::ids)
         val (targets, located, plan) = scan.plan(snapshot, pkg)
         val files =
@@ -576,11 +576,13 @@ private suspend fun corePlan(
 /**
  * The memory cards a run read, each once. A card that won't read until it changes, such as a damaged one,
  * counts as holding no games and goes in [unreadable], by its path below the root, with sigil's reason.
+ * Each is read where it really is, since [redirects] can move a card or its folder out of the root.
  */
 private class CardReads(
     private val collector: SaveCollector,
     private val layout: String,
     private val root: String,
+    private val redirects: Redirects,
 ) {
     private val read = HashMap<String, List<String>>()
     val unreadable = sortedMapOf<String, String>()
@@ -588,7 +590,7 @@ private class CardReads(
     fun ids(path: String): List<String> =
         read.getOrPut(path) {
             try {
-                collector.cardIds(layout, root, "$root/$path")
+                collector.cardIds(layout, root, redirects.real(root, path))
             } catch (e: UnreadableCard) {
                 unreadable[path] = e.reason
                 emptyList()

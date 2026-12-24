@@ -607,6 +607,23 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun duckStationFindsItsCardInAMovedFolder() {
+        val station = File(dir, "duckstation")
+        val moved = File(dir, "sd/cards").apply { mkdirs() }
+        val duckstation =
+            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        duckstationWithACard()
+        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
+        cards.remove("memcards/Final Fantasy VII_1.mcd")
+        write("settings.ini", "[MemoryCards]\nDirectory = ${moved.path}\n", under = station)
+        val card = File(moved, "Final Fantasy VII_1.mcd").apply { writeText("card") }
+        // Sigil reads the card where it really is.
+        cards[card.path] = listOf("SCUS-94163")
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        assertEquals(moved.path, requests.single().redirects["memcards"])
+    }
+
+    @Test
     fun unreadableCardStopsTheRunBeforeAnyPull() {
         val duckstation = duckstationWithACard()
         val station = "com.github.stenzek.duckstation"
