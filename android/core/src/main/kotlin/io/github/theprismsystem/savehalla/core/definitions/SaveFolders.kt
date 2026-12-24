@@ -1,0 +1,61 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+import io.github.theprismsystem.savehalla.core.sync.Redirects
+import kotlinx.serialization.Serializable
+import org.w3c.dom.Element
+
+/**
+ * Where the player moved a game's saves, for layouts that keep them in `saves/<title id>` with the
+ * device save in `saves/<title id>_device`, as the peanuts layout does. [global] names one folder
+ * that holds a `<title id>` folder per game; [perGame] names a game's own folder, used as it is.
+ */
+@Serializable
+data class SaveFolders(
+    val global: SaveRootSource? = null,
+    val perGame: PerGameFolders? = null,
+) {
+    companion object {
+        private const val SAVES = "saves"
+        private const val DEVICE = "_device"
+
+        /** A game's own folder wins, unless it is the global folder itself. */
+        fun redirects(
+            global: String?,
+            perGame: Map<String, String>,
+        ): Redirects {
+            val shared = global?.trimEnd('/')
+            val own =
+                perGame
+                    .filterValues { it.trimEnd('/') != shared }
+                    .flatMap { (id, folder) ->
+                        val path = folder.trimEnd('/')
+                        listOf("$SAVES/$id" to path, "$SAVES/$id$DEVICE" to "$path$DEVICE")
+                    }
+            return Redirects(listOfNotNull(shared?.let { SAVES to it }).toMap() + own)
+        }
+    }
+}
+
+/**
+ * A prefs-xml file ([file] is a [PathTemplate]) whose strings named `<keyPrefix><title id>` each name
+ * a game's folder.
+ */
+@Serializable
+data class PerGameFolders(
+    val file: String,
+    val keyPrefix: String,
+) {
+    /** Title ID to folder, from the file's [text]. */
+    fun read(text: String): Map<String, String> {
+        val nodes = (XmlText.parse(text) ?: return emptyMap()).documentElement.childNodes
+        return (0 until nodes.length)
+            .map(nodes::item)
+            .filterIsInstance<Element>()
+            .filter { it.tagName == "string" && it.getAttribute("name").startsWith(keyPrefix) }
+            .mapNotNull { element ->
+                val folder = DocumentTree.toPath(element.textContent.trim())?.trimEnd('/')
+                folder?.takeIf { it.isNotEmpty() }?.let { element.getAttribute("name").removePrefix(keyPrefix) to it }
+            }.toMap()
+    }
+}

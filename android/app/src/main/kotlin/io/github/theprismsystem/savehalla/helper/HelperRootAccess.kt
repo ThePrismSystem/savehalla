@@ -61,7 +61,7 @@ class HelperRootAccess(
         from: File,
     ) {
         from.inputStream().use { input ->
-            HelperWrites.send(path, { input.read(it) }) { payload, build -> session.call(payload, build).first }
+            HelperWrites.send(path, { input.read(it) }, null) { payload, build -> session.call(payload, build).first }
         }
     }
 

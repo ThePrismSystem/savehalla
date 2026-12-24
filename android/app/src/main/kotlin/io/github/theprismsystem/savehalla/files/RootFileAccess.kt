@@ -30,7 +30,8 @@ import java.io.IOException
  */
 class RootFileAccess(
     private val session: HelperSession,
-) : SigilStreamFileAccess {
+) : SigilStreamFileAccess,
+    TimedFileAccess {
     override fun list(
         root: String,
         path: String,
@@ -80,6 +81,26 @@ class RootFileAccess(
         return true
     }
 
+    override fun write(
+        root: String,
+        path: String,
+        data: ByteArray,
+        mtimeMs: Long,
+    ): Boolean {
+        val input = data.inputStream()
+        send(join(root, path), mtimeMs) { input.read(it) }
+        return true
+    }
+
+    override fun mtime(
+        root: String,
+        path: String,
+    ): Long? =
+        when (val response = call { Stat(it, join(root, path)) }.first) {
+            is StatResult -> response.entry?.takeUnless { it.isDirectory }?.mtimeMs
+            else -> missingOrThrow(response)
+        }
+
     override fun writeFrom(
         root: String,
         path: String,
@@ -104,8 +125,9 @@ class RootFileAccess(
 
     private fun send(
         path: String,
+        mtimeMs: Long? = null,
         read: (ByteArray) -> Int,
-    ) = runBlocking { HelperWrites.send(path, read) { payload, build -> session.call(payload, build).first } }
+    ) = runBlocking { HelperWrites.send(path, read, mtimeMs) { payload, build -> session.call(payload, build).first } }
 
     private inner class HelperReadable(
         private val path: String,
@@ -136,18 +158,18 @@ class RootFileAccess(
 
     private fun call(build: (Long) -> HelperRequest): Pair<HelperResponse, ByteArray> =
         runBlocking { session.call(build = build) }
-
-    private fun missingOrThrow(response: HelperResponse): Nothing? =
-        if (response is Failure &&
-            response.code == FailureCode.NOT_FOUND
-        ) {
-            null
-        } else {
-            throw IOException(response.describe())
-        }
-
-    private fun join(
-        root: String,
-        path: String,
-    ): String = if (path.isEmpty()) root else root.trimEnd('/') + "/" + path.trimStart('/')
 }
+
+private fun missingOrThrow(response: HelperResponse): Nothing? =
+    if (response is Failure &&
+        response.code == FailureCode.NOT_FOUND
+    ) {
+        null
+    } else {
+        throw IOException(response.describe())
+    }
+
+private fun join(
+    root: String,
+    path: String,
+): String = if (path.isEmpty()) root else root.trimEnd('/') + "/" + path.trimStart('/')

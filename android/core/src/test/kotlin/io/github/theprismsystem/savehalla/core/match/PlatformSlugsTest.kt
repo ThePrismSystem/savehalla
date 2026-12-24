@@ -13,6 +13,11 @@ class PlatformSlugsTest {
     }
 
     @Test
+    fun switchTwoGamesAreSwitchGamesToSigil() {
+        assertTrue(PlatformSlugs.same("switch-2", "switch"))
+    }
+
+    @Test
     fun differentSystemsDiffer() {
         assertFalse(PlatformSlugs.same("genesis", "sega32"))
     }

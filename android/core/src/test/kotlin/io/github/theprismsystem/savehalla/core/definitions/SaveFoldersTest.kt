@@ -1,0 +1,75 @@
+package io.github.theprismsystem.savehalla.core.definitions
+
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.Redirects
+import io.github.theprismsystem.savehalla.core.sync.redirectsFor
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SaveFoldersTest {
+    private val launcher =
+        """
+        <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+        <map>
+            <string name="folder_save_0100A">/storage/sd/mine/zelda/</string>
+            <string name="folder_pack_0100A">/storage/sd/packs/0100A</string>
+            <string name="folder_save_0100B">/storage/sd/saves/switch</string>
+            <boolean name="folder_save_flag" value="true" />
+        </map>
+        """.trimIndent()
+
+    @Test
+    fun eachGamesFolderIsReadFromItsKey() {
+        assertEquals(
+            mapOf("0100A" to "/storage/sd/mine/zelda", "0100B" to "/storage/sd/saves/switch"),
+            PerGameFolders("{app_data}/shared_prefs/launcher.xml", "folder_save_").read(launcher),
+        )
+    }
+
+    @Test
+    fun aBrokenFileNamesNoFolders() {
+        assertEquals(emptyMap(), PerGameFolders("launcher.xml", "folder_save_").read("<map"))
+    }
+
+    @Test
+    fun theGlobalFolderHoldsEveryGamesFolder() {
+        assertEquals(Redirects(mapOf("saves" to "/sd/saves")), SaveFolders.redirects("/sd/saves", emptyMap()))
+    }
+
+    @Test
+    fun aGamesOwnFolderIsUsedAsItIsWithItsDeviceSaveBeside() {
+        assertEquals(
+            Redirects(mapOf("saves/0100A" to "/sd/zelda", "saves/0100A_device" to "/sd/zelda_device")),
+            SaveFolders.redirects(null, mapOf("0100A" to "/sd/zelda")),
+        )
+    }
+
+    @Test
+    fun aGamesFolderThatIsTheGlobalOneMeansTheGlobalOne() {
+        assertEquals(
+            Redirects(mapOf("saves" to "/sd/saves")),
+            SaveFolders.redirects("/sd/saves/", mapOf("0100B" to "/sd/saves")),
+        )
+    }
+
+    @Test
+    fun noFoldersLeaveTheRootAlone() {
+        assertEquals(Redirects(emptyMap()), SaveFolders.redirects(null, emptyMap()))
+    }
+
+    @Test
+    fun aKeyWithNoUsableFolderIsSkipped() {
+        val text =
+            """<map><string name="folder_save_0100A"> </string>""" +
+                """<string name="folder_save_0100B">content://com.other.provider/tree/x</string></map>"""
+        assertEquals(emptyMap(), PerGameFolders("launcher.xml", "folder_save_").read(text))
+    }
+
+    @Test
+    fun settingsFilesThatArentThereMoveNothing() =
+        runBlocking {
+            val peanuts = DefinitionLoader.loadAll().single { it.id == "peanuts" }
+            assertEquals(Redirects(emptyMap()), LocalRootAccess().redirectsFor(peanuts, "dev.nxnative.android.peanuts"))
+        }
+}

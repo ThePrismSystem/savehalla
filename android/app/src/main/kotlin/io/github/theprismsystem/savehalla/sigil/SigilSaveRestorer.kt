@@ -36,7 +36,7 @@ class SigilSaveRestorer(
                     emptyList(),
                     false,
                     collect.profile,
-                    access(collect.saveRoot),
+                    accessFor(collect, access),
                 )
             RestoreResult.Restored(result.contentHash, result.state)
         } catch (e: SigilException) {

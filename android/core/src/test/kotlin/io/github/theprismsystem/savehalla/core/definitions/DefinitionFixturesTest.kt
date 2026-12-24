@@ -264,6 +264,76 @@ class DefinitionFixturesTest {
         assertEquals(listOf("switch"), peanuts.platforms)
     }
 
+    private fun prefs(vararg strings: Pair<String, String>) =
+        strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" }
+
+    @Test
+    fun peanutsReadsItsGlobalAndPerGameSaveFolders() {
+        val folders = checkNotNull(definition("peanuts").saveFolders)
+        val global = checkNotNull(folders.global)
+        assertEquals("{app_data}/shared_prefs/peanuts.xml", global.file)
+        assertEquals("/storage/SD/saves/switch", global.rootFrom(prefs("save_dir" to "/storage/SD/saves/switch")))
+        val perGame = checkNotNull(folders.perGame)
+        assertEquals("{app_data}/shared_prefs/launcher.xml", perGame.file)
+        assertEquals(
+            mapOf("0100A" to "/storage/SD/zelda"),
+            perGame.read(prefs("folder_save_0100A" to "/storage/SD/zelda", "folder_pack_0100A" to "/storage/SD/p")),
+        )
+    }
+
+    @Test
+    fun asterwakeAndBananaNativeKeepPeanutsSaves() {
+        for ((id, pkg) in listOf("asterwake" to "dev.asterwake.android", "banana-native" to "dev.bananative.android")) {
+            val definition = definition(id)
+            assertEquals(listOf(pkg), definition.packages)
+            assertEquals("peanuts", definition.layout)
+            assertEquals(listOf("{android_data}/files", "{app_data}/files"), definition.saveRoot)
+            assertEquals(listOf("nup", "nsp"), definition.extensions["switch"])
+            assertEquals("folder_save_", definition.saveFolders?.perGame?.keyPrefix)
+        }
+    }
+
+    @Test
+    fun ppssppDuoReadsItsMemoryStickFolder() {
+        val duo = definition("ppsspp-duo")
+        assertEquals(listOf("org.ppsspp.ppssppduo"), duo.packages)
+        assertEquals("ppsspp_standalone", duo.layout)
+        val tree = "6B10-F074%3Aroms%2Fpsp"
+        val link = "content://com.android.externalstorage.documents/tree/$tree/document/$tree"
+        assertEquals("/storage/6B10-F074/roms/psp", checkNotNull(duo.saveRootFrom).rootFrom("$link\n"))
+    }
+
+    @Test
+    fun watermelondsReadsMelonDsSaveSettings() {
+        val melon = definition("watermelonds")
+        assertEquals(listOf("me.magnum.melondualds"), melon.packages)
+        assertEquals("melonds", melon.layout)
+        assertEquals(listOf("nds"), melon.extensions["nds"])
+        assertEquals(
+            MelonSaves(
+                "{app_data}/shared_prefs/{package}_preferences.xml",
+                "use_rom_dir",
+                "sram_dir",
+                "save_file_use_srm_extension",
+                "save_state_location",
+            ),
+            melon.melonSaves,
+        )
+        val game = GameIdentity("nds", "Kart (USA)", "Kart (USA)", "Kart (USA)", 0)
+        assertEquals(3, melon.states.single().matches("Kart (USA).ml3", game, "Kart (USA)"))
+        assertNull(melon.states.single().matches("Kart (USA).sav", game, "Kart (USA)"))
+    }
+
+    @Test
+    fun hakuxKeepsItsDriveAsFolders() {
+        val hakux = definition("hakux")
+        assertEquals(listOf("com.rfandango.haku_x"), hakux.packages)
+        assertEquals("hakux", hakux.layout)
+        assertEquals(listOf("xbox"), hakux.platforms)
+        assertEquals(listOf("iso", "xiso"), hakux.extensions["xbox"])
+        assertEquals(listOf("{app_data}/files/native/hdd/Partition1"), hakux.saveRoot)
+    }
+
     @Test
     fun retroarchStatesAreNamedAfterTheRom() {
         val rule = definition("retroarch").states.single()

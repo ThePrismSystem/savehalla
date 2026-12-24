@@ -16,11 +16,10 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
-import io.github.theprismsystem.savehalla.core.sync.PullPass
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
-import io.github.theprismsystem.savehalla.files.FileAccessFor
+import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
-import io.github.theprismsystem.savehalla.sigil.SigilSaveCollector
+import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -58,14 +57,14 @@ class LaunchGuard(
         deviceId: String,
     ) {
         val access = RoutedRootAccess(HelperRootAccess(held.session), LocalRootAccess())
-        val sync = graph.emulatorSync(client, SigilSaveCollector { root -> FileAccessFor.pick(root, held.session) })
+        val sync = graph.emulatorSync(client, SaveTools.collector(held.session))
         var seen: LaunchGlance? = null
         val check = LaunchCheck(client.sync, graph.records::read, { sync.glance(it, access).also { g -> seen = g } })
         val decision = check.check(held.pkg, deviceId)
         val glance = seen
         if (decision is LaunchDecision.Offer && glance != null && overlayAllowed(held.session)) {
             val puller = graph.pullRunner(client, held.session, held.pkg)
-            val pass = PullPass(glance.run, access)
+            val pass = glance.run.pullPass(access)
             LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, ui(decision, glance)) { offer ->
                 val located =
                     glance.plan.entries[offer.target.game.path]

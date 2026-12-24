@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,16 +18,21 @@ class DefinitionLoaderTest {
                 "aps3e",
                 "armsx1",
                 "armsx3",
+                "asterwake",
                 "azahar",
+                "banana-native",
                 "cemu",
                 "dolphin",
                 "duckstation",
                 "eden",
+                "hakux",
                 "pcsx2",
                 "peanuts",
                 "ppsspp",
+                "ppsspp-duo",
                 "retroarch",
                 "vita3k",
+                "watermelonds",
                 "xendroid",
             ),
             all.map { it.id }.sorted(),
@@ -34,8 +40,9 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    fun everyLayoutIsKnownToSigil() {
-        all.forEach { assertTrue(it.layout in SIGIL_LAYOUTS, "${it.id} has layout ${it.layout}") }
+    fun everyLayoutIsOneSigilOrSaveHallaReads() {
+        // hakuX's drive is folders, which SaveHalla reads itself; sigil reads Xbox saves only from an image.
+        all.forEach { assertTrue(it.layout in SIGIL_LAYOUTS + XboxSaveUnit.LAYOUT, "${it.id} has layout ${it.layout}") }
     }
 
     @Test

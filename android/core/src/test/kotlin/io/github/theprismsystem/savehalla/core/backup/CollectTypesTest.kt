@@ -18,6 +18,7 @@ class CollectTypesTest {
         assertEquals(request(byteArrayOf(1, 2)), request(byteArrayOf(1, 2)))
         assertEquals(request(byteArrayOf(1, 2)).hashCode(), request(byteArrayOf(1, 2)).hashCode())
         assertEquals(request(null), request(null))
+        assertEquals(request(null).hashCode(), request(null).hashCode())
         assertNotEquals(request(byteArrayOf(1)), request(byteArrayOf(2)))
         assertNotEquals(request(null), request(byteArrayOf(1)))
         assertNotEquals(request(byteArrayOf(1)), request(null))

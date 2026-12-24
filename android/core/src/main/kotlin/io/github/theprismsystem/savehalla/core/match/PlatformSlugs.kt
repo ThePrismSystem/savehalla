@@ -10,6 +10,8 @@ object PlatformSlugs {
             setOf("genesis", "genesis-slash-megadrive"),
             setOf("32x", "sega32"),
             setOf("dreamcast", "dc"),
+            // Sigil reads a Switch 2 game as switch; its title ID (04...) keeps it apart.
+            setOf("switch", "switch-2"),
         )
 
     fun canonical(slug: String): String {

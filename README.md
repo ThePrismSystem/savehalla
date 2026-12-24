@@ -30,7 +30,18 @@ after keeping a copy of the files they replace.
 | DuckStation | PlayStation |
 | ARMSX1 | PlayStation |
 | NetherSX2 and ARMSX2 | PlayStation 2 |
-| PPSSPP | PSP |
+| PPSSPP, including PPSSPP Duo | PSP |
+| Vita3K | PS Vita |
+| aPS3e | PS3 |
+| ARMSX3 | PS3 |
+| Cemu | Wii U |
+| hakuX | Xbox |
+| XenDroid | Xbox 360 |
+| Peanuts | Switch |
+| Asterwake | Switch 2, Switch |
+| Banana Native | Switch 2 |
+| WatermelonDS | Nintendo DS |
+| RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast |
 
 [docs/emulators.md](docs/emulators.md) has each one's packages and where it keeps its
 saves and save states. Other emulators you have installed are listed on the Emulators

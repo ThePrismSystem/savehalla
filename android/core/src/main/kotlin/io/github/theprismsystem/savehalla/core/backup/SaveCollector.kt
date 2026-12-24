@@ -43,6 +43,8 @@ data class CollectRequest(
     val profile: String?,
     /** What the last upload of this platform and emulator left; null the first time. */
     val state: ByteArray?,
+    /** Folders below the save root the emulator keeps elsewhere; sigil reads them where they are. */
+    val redirects: Map<String, String> = emptyMap(),
 ) {
     override fun equals(other: Any?): Boolean =
         other is CollectRequest &&
@@ -53,10 +55,12 @@ data class CollectRequest(
             listing == other.listing &&
             options == other.options &&
             profile == other.profile &&
-            state.contentEqualsNullable(other.state)
+            state.contentEqualsNullable(other.state) &&
+            redirects == other.redirects
 
     override fun hashCode(): Int =
-        listOf(game, layout, contentPath, saveRoot, listing, options, profile, state?.contentHashCode()).hashCode()
+        listOf(game, layout, contentPath, saveRoot, listing, options, profile, state?.contentHashCode(), redirects)
+            .hashCode()
 }
 
 sealed interface CollectResult {

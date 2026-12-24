@@ -6,12 +6,14 @@ import java.io.IOException
 object HelperWrites {
     /**
      * Writes [path] with the bytes [read] gives: it fills a buffer and returns how many bytes it
-     * put there, or -1 at the end. [call] sends one request with its payload and returns the answer.
-     * Throws [IOException] when the helper refuses a part.
+     * put there, or -1 at the end. With [mtimeMs], the file gets that time. [call] sends one
+     * request with its payload and returns the answer. Throws [IOException] when the helper
+     * refuses a part.
      */
     suspend fun send(
         path: String,
         read: (ByteArray) -> Int,
+        mtimeMs: Long?,
         call: suspend (ByteArray, (Long) -> HelperRequest) -> HelperResponse,
     ) {
         var offset = 0L
@@ -19,7 +21,7 @@ object HelperWrites {
         while (true) {
             val next = chunk(read)
             val start = offset
-            val response = call(current) { WriteFile(it, path, start, last = next == null) }
+            val response = call(current) { WriteFile(it, path, start, next == null, mtimeMs.takeIf { next == null }) }
             if (response !is Ok) throw IOException(response.describe())
             if (next == null) return
             offset += current.size

@@ -32,11 +32,10 @@ import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
-import io.github.theprismsystem.savehalla.files.FileAccessFor
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
+import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
-import io.github.theprismsystem.savehalla.sigil.SigilSaveRestorer
 import io.github.theprismsystem.savehalla.start.HelperLauncher
 import io.github.theprismsystem.savehalla.start.ScriptStarter
 import io.github.theprismsystem.savehalla.start.Starter
@@ -104,7 +103,7 @@ class SyncGraph private constructor(
         pkg: String,
     ) = PullRunner(
         client.sync,
-        SigilSaveRestorer { root -> FileAccessFor.pick(root, session) },
+        SaveTools.restorer(session),
         records,
         settings::read,
         PullEnvironment(safety, System::currentTimeMillis, File(cacheDir, "pull/$pkg")),

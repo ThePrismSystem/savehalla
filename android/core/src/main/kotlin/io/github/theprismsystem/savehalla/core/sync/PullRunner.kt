@@ -49,6 +49,9 @@ class PullPass(
     val access: SaveRootAccess,
 )
 
+/** A pass over the emulator's plain [access], read through the run's redirects. */
+fun EmulatorRun.pullPass(access: SaveRootAccess): PullPass = PullPass(this, Redirects(redirects).over(access, saveRoot))
+
 /**
  * Brings a save or state down from RomM in place of the device's. The download comes first, so a
  * failed one changes nothing; then the files about to be replaced go to the safety copies; then
@@ -214,6 +217,7 @@ class PullRunner(
                 run.options,
                 settings().profiles[run.pkg] ?: run.profile,
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
+                run.redirects,
             )
         return when (val result = restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)) {
             is RestoreResult.Restored -> {

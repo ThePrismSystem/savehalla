@@ -1,0 +1,52 @@
+package io.github.theprismsystem.savehalla.files
+
+import com.nendo.sigil.SigilFileAccess
+import com.nendo.sigil.SigilFileEntry
+import io.github.theprismsystem.savehalla.core.sync.Redirects
+
+/**
+ * Sigil's view of a save root whose [redirects] are read where they really are; [pick] gives the
+ * access for each real path, the helper's or plain files, as those folders can be on either side.
+ */
+class RedirectedFileAccess(
+    private val redirects: Redirects,
+    private val pick: (String) -> SigilFileAccess,
+) : SigilFileAccess {
+    private fun <T> at(
+        root: String,
+        path: String,
+        call: SigilFileAccess.(String, String) -> T,
+    ): T {
+        val real = redirects.real(root, path)
+        return pick(real).call(real.substringBeforeLast('/'), real.substringAfterLast('/'))
+    }
+
+    override fun list(
+        root: String,
+        path: String,
+    ): List<SigilFileEntry>? {
+        val moved = redirects.below(path).map { it.substringBefore('/') }.distinct()
+        val own = at(root, path) { r, p -> list(r, p) }?.filter { it.name !in moved }
+        val present =
+            moved
+                .filter { name -> at(root, if (path.isEmpty()) name else "$path/$name") { r, p -> list(r, p) } != null }
+                .map { SigilFileEntry(it, true) }
+        return if (own == null && present.isEmpty()) null else own.orEmpty() + present
+    }
+
+    override fun read(
+        root: String,
+        path: String,
+    ): ByteArray? = at(root, path) { r, p -> read(r, p) }
+
+    override fun write(
+        root: String,
+        path: String,
+        data: ByteArray,
+    ): Boolean = at(root, path) { r, p -> write(r, p, data) }
+
+    override fun remove(
+        root: String,
+        path: String,
+    ): Boolean = at(root, path) { r, p -> remove(r, p) }
+}

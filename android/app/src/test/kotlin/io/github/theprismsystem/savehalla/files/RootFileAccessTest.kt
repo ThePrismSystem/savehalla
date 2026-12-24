@@ -107,6 +107,30 @@ class RootFileAccessTest {
     }
 
     @Test
+    fun aTimedWriteKeepsItsTime() {
+        assertTrue(access.write(ROOT, "digits.txt", "abc".encodeToByteArray(), 1_700_000_000_000))
+        assertEquals(1_700_000_000_000, File(files, "digits.txt").lastModified())
+    }
+
+    @Test
+    fun theFilesTimeIsRead() {
+        File(files, "digits.txt").setLastModified(1_700_000_000_000)
+        assertEquals(1_700_000_000_000, access.mtime(ROOT, "digits.txt"))
+        assertEquals(null, access.mtime(ROOT, "gone.txt"))
+    }
+
+    @Test
+    fun aFolderHasNoTime() {
+        File(files, "folder").mkdirs()
+        assertEquals(null, access.mtime(ROOT, "folder"))
+    }
+
+    @Test
+    fun timeOutsideAllowedFoldersFails() {
+        assertFailsWith<IOException> { access.mtime("/data/data/other/files", "x.bin") }
+    }
+
+    @Test
     fun writeFromCopiesALargeFileInParts() {
         val bytes = ByteArray(BIG) { it.toByte() }
         File(files, "big.bin").writeBytes(bytes)
