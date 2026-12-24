@@ -245,6 +245,8 @@ class DefinitionFixturesTest {
             )
         val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
         assertEquals(mapOf("Slot1_Filename" to "Mine.ps2"), pcsx2.gameOptions(files, game))
+        val other = GameIdentity("ps2", "SLUS-20153", "SLUS-20153", "SLUS-20153", 0)
+        assertEquals(emptyMap(), pcsx2.gameOptions(mapOf("SLUS-20153_00000000.ini" to "[EmuCore]\nX = 1\n"), other))
     }
 
     @Test
@@ -450,6 +452,11 @@ class DefinitionFixturesTest {
                 "memcards/shared_card_2.mcd" to "/sd/two.mcd",
             ),
             duckstation.gameRedirects(files, ff7, folder),
+        )
+        // A game whose settings say nothing about its cards keeps them where they are.
+        assertEquals(
+            emptyMap(),
+            duckstation.gameRedirects(mapOf("SCUS-94163.ini" to "[Display]\nScale = 2\n"), ff7, folder),
         )
     }
 

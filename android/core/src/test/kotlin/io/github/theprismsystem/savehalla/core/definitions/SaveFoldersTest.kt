@@ -101,6 +101,8 @@ class SaveFoldersTest {
                 File(sd, "E0000123/4D5307E6/00000001").mkdirs()
                 File(sd, "E0000123/415607D2/00000001").mkdirs()
                 File(sd, "E0000123/415607D2/00000002").mkdirs()
+                // Only folders at a content type's depth are content folders.
+                File(sd, "E0000123/415607D2/notes.txt").writeText("not content")
                 val xendroid = DefinitionLoader.loadAll().single { it.id == "xendroid" }
                 val folders = LocalRootAccess().redirectsFor(xendroid, "xendroid.compose", root.path).folders
                 // A folder the content root has stays there, as XenDroid's SelectContentRoot keeps it.
@@ -154,10 +156,36 @@ class SaveFoldersTest {
     @Test
     fun settingsFilesThatArentThereMoveNothing() =
         runBlocking {
-            val peanuts = DefinitionLoader.loadAll().single { it.id == "peanuts" }
-            assertEquals(
-                Redirects(emptyMap()),
-                LocalRootAccess().redirectsFor(peanuts, "dev.nxnative.android.peanuts", "/nowhere"),
-            )
+            val all = DefinitionLoader.loadAll()
+            for (id in listOf("peanuts", "dolphin", "xendroid", "duckstation")) {
+                val definition = all.single { it.id == id }
+                assertEquals(
+                    Redirects(emptyMap()),
+                    LocalRootAccess().redirectsFor(definition, definition.packages.first(), "/nowhere"),
+                    id,
+                )
+            }
+        }
+
+    @Test
+    fun duckStationListsAGamesOwnCardKeptOutsideItsCardFolder() =
+        runBlocking {
+            val root = Files.createTempDirectory("duckstation").toFile()
+            try {
+                val settings = File(root, "gamesettings").apply { mkdirs() }
+                File(settings, "SCUS-94163.ini").writeText("[MemoryCards]\nCard1Path = /sd/ff7.mcd\n")
+                // A card in the card folder is listed there already, and other files hold no cards.
+                File(settings, "SLUS-00594.ini").writeText("[MemoryCards]\nCard1Path = beside.mcd\n")
+                File(settings, "SLES-00001.ini").writeText("[Display]\nScale = 2\n")
+                File(settings, "notes.txt").writeText("[MemoryCards]\nCard1Path = /sd/notes.mcd\n")
+                File(settings, "old").mkdirs()
+                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
+                assertEquals(
+                    mapOf("memcards/ff7.mcd" to "/sd/ff7.mcd"),
+                    LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
+                )
+            } finally {
+                root.deleteRecursively()
+            }
         }
 }

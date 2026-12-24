@@ -72,6 +72,8 @@ class SaveRootSourceTest {
                 "Paths\\save_directory = \"/storage/1234-ABCD/A=B\"\n"
         assertEquals("/storage/1234-ABCD/A=B", source.read(text))
         assertNull(source.read("[UI]\nPaths\\save_directory=\n"))
+        // A line that opens a section without closing it isn't a section.
+        assertNull(source.read("[Other]\n[UI\nPaths\\save_directory=/wrong\n"))
     }
 
     @Test
