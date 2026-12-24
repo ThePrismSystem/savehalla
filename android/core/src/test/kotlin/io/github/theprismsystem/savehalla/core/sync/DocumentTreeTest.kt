@@ -13,6 +13,13 @@ class DocumentTreeTest {
     }
 
     @Test
+    fun homeTreeIsDocuments() {
+        // The Files app's Documents root: ExternalStorageProvider's "home" root.
+        assertEquals("/storage/emulated/0/Documents/Saves", DocumentTree.toPath("${base}home%3ASaves"))
+        assertEquals("/storage/emulated/0/Documents", DocumentTree.toPath("${base}home%3A"))
+    }
+
+    @Test
     fun sdCardTreeWithNestedFolder() {
         assertEquals("/storage/1A2B-3C4D/Emu/Azahar", DocumentTree.toPath("${base}1A2B-3C4D%3AEmu%2FAzahar"))
     }

@@ -8,6 +8,9 @@ import java.nio.charset.StandardCharsets
 object DocumentTree {
     private const val PREFIX = "content://com.android.externalstorage.documents/tree/"
     private const val PRIMARY = "primary"
+
+    /** ExternalStorageProvider's root for the primary volume's Documents folder (ROOT_ID_HOME). */
+    private const val HOME = "home"
     private const val SAF = "saf://"
 
     /** The path for [link]; a path is returned as it is, and a link to another provider gives null. */
@@ -22,7 +25,12 @@ object DocumentTree {
                 val tree = URLDecoder.decode(link.removePrefix(PREFIX).substringBefore('/'), StandardCharsets.UTF_8)
                 val volume = tree.substringBefore(':')
                 val folder = tree.substringAfter(':', "")
-                val base = if (volume == PRIMARY) shared else "/storage/$volume"
+                val base =
+                    when (volume) {
+                        PRIMARY -> shared
+                        HOME -> "$shared/Documents"
+                        else -> "/storage/$volume"
+                    }
                 if (folder.isEmpty()) base else "$base/$folder"
             }
             else -> null
