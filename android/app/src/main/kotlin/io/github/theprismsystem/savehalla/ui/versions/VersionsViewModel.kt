@@ -6,11 +6,11 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommClient
@@ -124,9 +124,8 @@ class VersionsViewModel(
                 ?.let(::packageOfKey)
                 ?: game.installedBy
                 ?: graph.definitions
-                    .filter { definition ->
-                        definition.platforms.any { PlatformSlugs.same(it, game.platform.orEmpty()) }
-                    }.flatMap { it.packages }
+                    .filter { it.plays(game) }
+                    .flatMap { it.packages }
                     .firstOrNull { it in watched }
         return if (match == null || pkg == null) null else Found(match.rom, pkg)
     }

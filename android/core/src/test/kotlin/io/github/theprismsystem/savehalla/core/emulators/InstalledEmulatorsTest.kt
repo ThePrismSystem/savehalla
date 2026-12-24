@@ -97,6 +97,13 @@ class InstalledEmulatorsTest {
     }
 
     @Test
+    fun bananaNativeCountsSwitchTwoGames() {
+        // Banana Native plays switch-2; the library reads its games as switch.
+        val index = LibraryIndex(listOf(LocalGame("/s/game.nsp", 1, 1, "switch", null, null)))
+        assertEquals(1, InstalledEmulators.gameCounts(index, definitions)["banana-native"])
+    }
+
+    @Test
     fun emulatorThatSyncsWithRommItselfIsMarked() {
         val (supported, _) = rows(facts = EmulatorFacts(ownSync = setOf(ppsspp)))
         assertEquals(listOf(false, true), supported.map { it.syncsItself })

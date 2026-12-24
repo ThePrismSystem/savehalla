@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import kotlinx.serialization.Serializable
 
 /**
@@ -77,3 +79,6 @@ data class MelonSaves(
     /** Where states go: `save_dir` (the default), `rom_dir` or `internal_dir`. */
     val stateLocationKey: String,
 )
+
+/** Whether this emulator plays [game]'s platform, aliases counted. */
+fun EmulatorDefinition.plays(game: LocalGame): Boolean = PlatformSlugs.anyOf(platforms, game.platform)

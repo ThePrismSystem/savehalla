@@ -63,9 +63,10 @@ class UploadGamesWorker(
                     it
             }
         val games =
-            graph.library.read().games.filter { game ->
-                game.platform?.let { platform -> platforms.any { PlatformSlugs.same(it, platform) } } == true
-            }
+            graph.library
+                .read()
+                .games
+                .filter { PlatformSlugs.anyOf(platforms, it.platform) }
         return try {
             if (uploader.run(games).followUp) followUp(applicationContext)
             Result.success()

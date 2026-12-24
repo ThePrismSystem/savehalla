@@ -73,6 +73,14 @@ class GameListTest {
     }
 
     @Test
+    fun switchTwoGroupsWithSwitch() {
+        // Banana Native plays switch-2 and is the only one watched; its games read as switch.
+        val names = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("dev.bananative.android"))
+        val rows = GameList.rows(LibraryIndex(listOf(game("/s/game.nsp", "switch"))), emptyMap(), GameFilter.ALL, names)
+        assertEquals("Banana Native", rows.single().group)
+    }
+
+    @Test
     fun platformWithoutAnEmulatorGroupsUnderItsName() {
         val rows =
             GameList.rows(

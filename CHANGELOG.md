@@ -31,6 +31,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- The Emulators screen counts Banana Native's games, and the Games screen lists them under Banana
+  Native. Before, it showed 0 games and grouped them under another Switch emulator.
 - Signing out stops the job that sends RomM the games it lacks. Before, it went on calling RomM.
 - When RomM stops accepting this device's sign-in, a game's Versions screen says to sign in again.
   Before, it said RomM couldn't be reached.

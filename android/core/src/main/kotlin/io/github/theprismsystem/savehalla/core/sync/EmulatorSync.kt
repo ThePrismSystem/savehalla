@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -28,7 +29,6 @@ import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
@@ -509,10 +509,8 @@ class EmulatorSync(
             stores.library
                 .read()
                 .games
-                .filter { game ->
-                    game.platform?.let { platform -> definition.platforms.any { PlatformSlugs.same(it, platform) } } ==
-                        true
-                }.map { it to matcher.match(it, catalog, answers) }
+                .filter(definition::plays)
+                .map { it to matcher.match(it, catalog, answers) }
         if (hashed.isNotEmpty()) {
             stores.library.update { index ->
                 index.copy(
@@ -545,9 +543,10 @@ private suspend fun corePlan(
     access: SaveRootAccess,
 ): Pair<List<LocalGame>, CorePlan> {
     val games =
-        stores.library.read().games.filter { game ->
-            game.platform?.let { platform -> definition.platforms.any { PlatformSlugs.same(it, platform) } } == true
-        }
+        stores.library
+            .read()
+            .games
+            .filter(definition::plays)
     val saves = definition.melonSaves
     val plan =
         if (saves != null) {

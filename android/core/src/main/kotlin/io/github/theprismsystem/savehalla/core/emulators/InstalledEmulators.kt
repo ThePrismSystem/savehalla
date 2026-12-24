@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.emulators
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
@@ -74,6 +75,6 @@ object InstalledEmulators {
         definitions: List<EmulatorDefinition>,
     ): Map<String, Int> =
         definitions
-            .associate { definition -> definition.id to index.games.count { it.platform in definition.platforms } }
+            .associate { definition -> definition.id to index.games.count(definition::plays) }
             .filterValues { it > 0 }
 }
