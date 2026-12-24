@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
@@ -184,6 +185,29 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
         assertEquals("GSHE01.s01", states.single().fileName)
         assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun oneUnreadableStateFailsOnlyItsGame() {
+        val other = File(games, "Other Disc (USA).iso").apply { writeText("other") }
+        identities[other.name] = GameIdentity("gamecube", "47414c45", "GALE", "GALE", 0)
+        roms += rom(8, "47414c45")
+        write("StateSaves/GSHE01.s01", "state")
+        write("StateSaves/GALE01.s01", "other state")
+        unreadable += "GSHE01.s01"
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
+        assertEquals(listOf("GALE01.s01"), states.map { it.fileName })
+        assertEquals("Couldn't read GSHE01.s01", records.read().game(pkg, disc.path)?.lastError)
+    }
+
+    @Test
+    fun aStateThatReadsAgainClearsItsError() {
+        write("StateSaves/GSHE01.s01", "state")
+        unreadable += "GSHE01.s01"
+        sync()
+        unreadable.clear()
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
+        assertEquals(null, records.read().game(pkg, disc.path)?.lastError)
     }
 
     @Test

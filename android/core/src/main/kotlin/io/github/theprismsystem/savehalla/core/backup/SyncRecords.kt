@@ -25,7 +25,23 @@ data class SyncRecords(
     val ownSync: Set<String> = emptySet(),
     /** Games a per-core emulator has no core for yet, by path. */
     val noCore: Set<String> = emptySet(),
+    /** Why each emulator package's last run stopped early; a run that finishes clears it. */
+    val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
 )
+
+/** What stopped an emulator's last sync run, and when. */
+@Serializable
+data class EmulatorError(
+    val message: String,
+    val atMs: Long,
+)
+
+/** Notes [error] for [pkg]; true when its message differs from the one noted before, so the player hears of it. */
+fun SyncRecords.withEmulatorError(
+    pkg: String,
+    error: EmulatorError,
+): Pair<SyncRecords, Boolean> =
+    copy(emulatorErrors = emulatorErrors + (pkg to error)) to (emulatorErrors[pkg]?.message != error.message)
 
 /** [snapshot] holds the save and state files as they were when last backed up or found unchanged. */
 @Serializable

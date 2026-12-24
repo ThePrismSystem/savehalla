@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorError
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
@@ -14,6 +16,7 @@ class StatusModelTest {
             waiting = 0,
             needsAnswer = 0,
             anythingUploaded = true,
+            failing = 0,
         )
 
     @Test
@@ -32,6 +35,25 @@ class StatusModelTest {
 
     @Test
     fun allInRomm() = assertEquals(Summary.AllInRomm, StatusModel.summary(calm))
+
+    @Test
+    fun failingGamesChangeTheHeadline() {
+        val failing = calm.copy(failing = 1)
+        assertEquals(Summary.Failing(1), StatusModel.summary(failing))
+        assertEquals(Summary.Failing(1), StatusModel.summary(failing.copy(anythingUploaded = false, waiting = 2)))
+        assertEquals(Summary.SignedOut, StatusModel.summary(failing.copy(signedOut = true)))
+        assertEquals(Summary.HelperStopped, StatusModel.summary(failing.copy(helperRunning = false)))
+    }
+
+    @Test
+    fun failingCountsGamesAndEmulators() {
+        val records =
+            SyncRecords(
+                mapOf("a" to GameRecord(1, lastError = "RomM answered 400"), "b" to GameRecord(2)),
+                emulatorErrors = mapOf("org.emu" to EmulatorError("disk full", 1)),
+            )
+        assertEquals(2, StatusModel.failing(records))
+    }
 
     @Test
     fun uploading() =
@@ -65,6 +87,7 @@ class StatusModelTest {
                 waiting = 1,
                 needsAnswer = 1,
                 anythingUploaded = false,
+                failing = 1,
             )
         assertEquals(Summary.SignedOut, StatusModel.summary(busy))
     }

@@ -55,7 +55,7 @@ data class SyncActivity(
     val nextCheckMs: Long? = null,
 )
 
-/** The status screen's two lists: games that need an answer, then the most recent backups. */
+/** The status screen's two lists: games that need an answer, then failed games and the most recent backups. */
 object StatusRows {
     const val RECENT = 20
 
@@ -118,7 +118,10 @@ object StatusRows {
             (known + starting).sortedWith(
                 compareBy<StatusRow> { it.kind != RowKind.UPLOADING }.thenByDescending { it.atMs ?: Long.MIN_VALUE },
             )
-        return needs to recent.take(RECENT)
+        // A failed game stays listed however old it is; the rest fill the list up to RECENT.
+        val failed = recent.count { it.kind == RowKind.FAILED }
+        val newest = recent.filter { it.kind != RowKind.FAILED }.take((RECENT - failed).coerceAtLeast(0)).toSet()
+        return needs to recent.filter { it.kind == RowKind.FAILED || it in newest }
     }
 
     /**

@@ -14,6 +14,7 @@
     <string name="status_uploading_one">Uploading %1$s.</string>
     <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
     <plurals name="status_needs_answer"><item quantity="one">One game needs an answer.</item><item quantity="other">%d games need an answer.</item></plurals>
+    <plurals name="status_failing"><item quantity="one">One backup failed. SaveHalla will try again.</item><item quantity="other">%d backups failed. SaveHalla will try again.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">RomM can\'t be reached. One upload is waiting.</item><item quantity="other">RomM can\'t be reached. %d uploads are waiting.</item></plurals>
     <string name="status_helper_stopped">The helper isn\'t running, so closed games aren\'t uploaded.</string>
     <string name="status_signed_out">RomM didn\'t accept this device\'s sign-in. Sign in again to keep uploading.</string>
@@ -207,7 +208,8 @@
     <string name="notif_which_title">Which game is this?</string>
     <string name="notif_which_text">Pick the RomM game for %s.</string>
     <string name="notif_failed_title">Couldn\'t upload %s</string>
-    <string name="notif_failed_text">RomM answered: %s. SaveHalla will try again.</string>
+    <string name="notif_failed_text">%s. SaveHalla will try again.</string>
+    <string name="notif_sync_failed_title">Couldn\'t back up %s</string>
     <string name="notif_expedited">Uploading saves to RomM</string>
     <string name="notif_conflict_text">Pick which save of %s to keep.</string>
     <string name="notif_newer_title">RomM has a newer save</string>

@@ -3,7 +3,9 @@ package io.github.theprismsystem.savehalla.core.backup
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.matches
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import java.io.IOException
 
 /** A local game matched to a RomM ROM; [contentPath] is the path sigil names its saves after. */
 data class GameTarget(
@@ -34,6 +36,8 @@ data class BackupPlan(
     val stateFiles: Map<String, Map<Int, String>> = emptyMap(),
     val force: Set<String> = emptySet(),
     val overwrite: Set<String> = emptySet(),
+    /** Games with a state file that couldn't be read, with what to note on the game. */
+    val unreadable: Map<GameTarget, String> = emptyMap(),
 )
 
 /** Picks the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */
@@ -63,13 +67,21 @@ class BackupPlanner(
             }
         val collect = targets.filter { needsCollect(entries.getValue(it.game.path), current[it.game.path]) }
         val stateFiles = targets.associate { it.game.path to stateFilesOf(definition, it, now) }
+        val unreadable = mutableMapOf<GameTarget, String>()
         val states =
             targets.flatMap { target ->
                 stateFiles.getValue(target.game.path).mapNotNull { (slot, path) ->
-                    stateTarget(target, slot, path, now.entries.getValue(path), current[target.game.path])
+                    try {
+                        stateTarget(target, slot, path, now.entries.getValue(path), current[target.game.path])
+                    } catch (e: HelperGone) {
+                        throw e
+                    } catch (_: IOException) {
+                        unreadable[target] = UNREADABLE + path.substringAfterLast('/')
+                        null
+                    }
                 }
             }
-        return BackupPlan(collect, states, entries, stateFiles)
+        return BackupPlan(collect, states, entries, stateFiles, unreadable = unreadable)
     }
 
     private fun needsCollect(

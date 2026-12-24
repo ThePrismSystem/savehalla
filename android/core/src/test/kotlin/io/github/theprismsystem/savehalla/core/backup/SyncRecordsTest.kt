@@ -30,6 +30,16 @@ class SyncRecordsTest {
     }
 
     @Test
+    fun sameFailureNotifiesOnce() {
+        val (once, first) = SyncRecords().withEmulatorError("org.a", EmulatorError("disk full", 1))
+        val (twice, second) = once.withEmulatorError("org.a", EmulatorError("disk full", 2))
+        val (other, third) = twice.withEmulatorError("org.a", EmulatorError("no space left", 3))
+        assertEquals(listOf(true, false, true), listOf(first, second, third))
+        assertEquals(EmulatorError("disk full", 2), twice.emulatorErrors["org.a"])
+        assertEquals(EmulatorError("no space left", 3), other.emulatorErrors["org.a"])
+    }
+
+    @Test
     fun alphaOneRecordsMoveToPackageKeys() {
         val state = Conflict(path, 5, "org.a", slot = 2)
         val old =

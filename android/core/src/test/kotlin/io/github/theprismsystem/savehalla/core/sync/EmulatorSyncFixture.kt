@@ -207,6 +207,9 @@ abstract class EmulatorSyncFixture {
         }
 
     protected var helperGone = false
+
+    /** File names the helper can't read, as when one goes away between the walk and its hash. */
+    protected val unreadable = mutableSetOf<String>()
     protected val access =
         object : SaveRootAccess {
             override suspend fun exists(path: String) = File(path).exists()
@@ -243,11 +246,15 @@ abstract class EmulatorSyncFixture {
             }
 
             override suspend fun sha256(path: String): String =
-                MessageDigest
-                    .getInstance(
-                        "SHA-256",
-                    ).digest(File(path).readBytes())
-                    .joinToString("") { "%02x".format(it) }
+                if (File(path).name in unreadable) {
+                    throw IOException("IO")
+                } else {
+                    MessageDigest
+                        .getInstance(
+                            "SHA-256",
+                        ).digest(File(path).readBytes())
+                        .joinToString("") { "%02x".format(it) }
+                }
 
             override suspend fun write(
                 path: String,

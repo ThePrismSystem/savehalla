@@ -53,6 +53,16 @@ class StatusRowsTest {
     }
 
     @Test
+    fun failedRowsAreAlwaysListed() {
+        val records =
+            (1..25).associate { "/g/$it.iso" to uploaded(it.toLong()) } +
+                ("/g/1.iso" to uploaded(1).copy(lastError = "RomM answered 400"))
+        val (_, recent) = rows(records)
+        assertEquals(20, recent.size)
+        assertEquals(RowKind.FAILED, recent.single { it.path == "/g/1.iso" }.kind)
+    }
+
+    @Test
     fun waitingWhenRetryPending() {
         val (_, recent) =
             rows(

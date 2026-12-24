@@ -1,13 +1,13 @@
 ---
 # savehalla-axuw
 title: The Status headline ignores sync errors
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:07Z
+updated_at: 2026-12-24T15:07:05Z
 parent: savehalla-xcni
 blocked_by:
     - savehalla-3a2m
@@ -19,9 +19,9 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -32,3 +32,7 @@ PR 1: Stop silent data problems. Found by: Silent failure review (silent-failure
 - Fix: add a `failing` count to `StatusInput`/`Summary` (shown below SignedOut and HelperStopped, above AllInRomm). Always list FAILED rows (as `needs` does, or sort them first). Notify on any newly set `lastError`, not only RomM's answers.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+StatusInput.failing counts games with a lastError plus emulators with a recorded error (StatusModel.failing), and Summary.Failing shows below SignedOut, HelperStopped and NeedsAnswer. FAILED rows are always in the recent list. Any newly set lastError sends the UPLOAD_FAILED notification, and a stopped run sends SYNC_FAILED. Tests: StatusModelTest.failingGamesChangeTheHeadline, StatusModelTest.failingCountsGamesAndEmulators, StatusRowsTest.failedRowsAreAlwaysListed.

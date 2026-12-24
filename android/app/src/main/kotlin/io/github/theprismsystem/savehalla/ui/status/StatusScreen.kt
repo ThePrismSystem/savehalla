@@ -192,6 +192,7 @@ private fun summaryText(summary: Summary): String =
                 ?: pluralStringResource(R.plurals.status_uploading_many, summary.games.size, summary.games.size)
         is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
         is Summary.Waiting -> pluralStringResource(R.plurals.status_waiting, summary.count, summary.count)
+        is Summary.Failing -> pluralStringResource(R.plurals.status_failing, summary.count, summary.count)
         Summary.HelperStopped -> stringResource(R.string.status_helper_stopped)
         Summary.SignedOut -> stringResource(R.string.status_signed_out)
         Summary.Empty -> stringResource(R.string.status_empty)

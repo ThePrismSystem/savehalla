@@ -13,6 +13,8 @@ data class StatusInput(
     val waiting: Int,
     val needsAnswer: Int,
     val anythingUploaded: Boolean,
+    /** Games and emulators whose last backup failed. */
+    val failing: Int,
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -46,6 +48,10 @@ sealed interface Summary {
         val count: Int,
     ) : Summary
 
+    data class Failing(
+        val count: Int,
+    ) : Summary
+
     data object HelperStopped : Summary
 
     data object SignedOut : Summary
@@ -61,11 +67,16 @@ object StatusModel {
         records: SyncRecords,
     ): Int = pending.count + records.conflicts.size
 
+    /** Games whose last backup failed, and emulators whose last run stopped early. */
+    fun failing(records: SyncRecords): Int =
+        records.games.values.count { it.lastError != null } + records.emulatorErrors.size
+
     fun summary(input: StatusInput): Summary =
         when {
             input.signedOut -> Summary.SignedOut
             !input.helperRunning -> Summary.HelperStopped
             input.needsAnswer > 0 -> Summary.NeedsAnswer(input.needsAnswer)
+            input.failing > 0 -> Summary.Failing(input.failing)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
             !input.anythingUploaded -> Summary.Empty

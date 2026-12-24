@@ -15,6 +15,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
   conflicts that aren't there.
 - A sync no longer releases an emulator that SaveHalla is holding at launch to check RomM for a
   newer save, so that check now runs every time.
+- When a sync stops on an error, SaveHalla notes why, sends a notification the first time that
+  reason comes up, and tries again if the cause was storage or the connection to RomM. Before, the
+  job ended without a trace.
+- A state file that can't be read no longer stops the other games' backups. Its game is marked as
+  failed until the state uploads.
+- The Status headline says how many backups failed, and failed games stay in the list however old
+  they are. Every new backup error sends a notification, not only RomM's refusals.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

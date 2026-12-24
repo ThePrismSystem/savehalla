@@ -1,13 +1,13 @@
 ---
 # savehalla-3a2m
 title: Sync errors end the sync job without a retry, a record or a notification
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:07:05Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Silent failure review, Test coverage 
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -53,3 +53,7 @@ PR 1: Stop silent data problems. Found by: Silent failure review, Test coverage 
 `SyncEmulatorWorker.report` and `attend` (`android/app/src/main/kotlin/io/github/theprismsystem/savehalla/work/SyncEmulatorWorker.kt:110-157`) are only reached on the E2E happy path. That leaves untested: Retry to retry, SignedOut to `markSignedOut`, a new RomM refusal to a notification, and helper not running (`:68`) to success, which drops the close. Extract the mapping and unit-test it.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+The worker catches what a run throws and sorts it with runFailureOf: storage errors and RomM being unreachable or answering 5xx retry, anything else stops until the next close or check. The cause is kept per emulator in SyncRecords.emulatorErrors, a notification goes out when the message is new (withEmulatorError), and a run that finishes clears it. report() now runs even when the helper went away, so the retry doesn't swallow that run's notifications (M1). A state file whose hash fails is noted on its game (BackupPlan.unreadable) and the other games go on; a later state upload clears that note. The worker glue itself gets its device test with savehalla-g96x (S5). Tests: RunFailureTest.ioRetriesAndOtherErrorsStop, SyncRecordsTest.sameFailureNotifiesOnce, EmulatorSyncTest.oneUnreadableStateFailsOnlyItsGame, EmulatorSyncTest.aStateThatReadsAgainClearsItsError.

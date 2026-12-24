@@ -25,6 +25,7 @@ enum class AttentionKind {
     CONFLICT,
     NEWER_IN_ROMM,
     HELPER_START_SCRIPT,
+    SYNC_FAILED,
 }
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
@@ -97,6 +98,9 @@ class Notifier(
                 AttentionKind.HELPER_START_SCRIPT ->
                     string(R.string.notif_helper_stopped_title) to
                         context.getString(R.string.helper_start_script, detail.orEmpty())
+                AttentionKind.SYNC_FAILED ->
+                    context.getString(R.string.notif_sync_failed_title, game.orEmpty()) to
+                        context.getString(R.string.notif_failed_text, detail.orEmpty())
             }
         post(
             ATTENTION_ID + kind.ordinal,
@@ -115,6 +119,8 @@ class Notifier(
             is Summary.Waiting -> string(R.string.notif_waiting)
             is Summary.NeedsAnswer ->
                 context.resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
+            is Summary.Failing ->
+                context.resources.getQuantityString(R.plurals.status_failing, summary.count, summary.count)
             Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)
             Summary.SignedOut -> string(R.string.notif_signed_out_title)
             Summary.Empty -> string(R.string.status_empty)

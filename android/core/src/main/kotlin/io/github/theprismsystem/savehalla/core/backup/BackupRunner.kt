@@ -73,6 +73,9 @@ sealed interface BackupOutcome {
     ) : BackupOutcome
 }
 
+/** Starts the error noted on a game whose state file couldn't be read; a state upload clears it. */
+internal const val UNREADABLE = "Couldn't read "
+
 /**
  * Collects each planned game's saves with sigil and uploads the ones that changed, then the save
  * states. A game's record and sigil's state change only once RomM has taken the upload.
@@ -155,7 +158,7 @@ class BackupRunner(
         } catch (e: HelperGone) {
             throw e
         } catch (_: IOException) {
-            recordError(state.target, emulator.pkg, "Couldn't read ${into.name}")
+            recordError(state.target, emulator.pkg, UNREADABLE + into.name)
             false
         }
 
@@ -173,7 +176,9 @@ class BackupRunner(
 
         suspend fun run(): BackupOutcome {
             environment.tempDir.mkdirs()
-            return saves() ?: states() ?: BackupOutcome.Done(uploaded, unchanged)
+            val outcome = saves() ?: states() ?: BackupOutcome.Done(uploaded, unchanged)
+            plan.unreadable.forEach { (target, message) -> recordError(target, pkg, message) }
+            return outcome
         }
 
         private suspend fun saves(): BackupOutcome? {
@@ -334,6 +339,7 @@ class BackupRunner(
                                     stateRemoteHashes =
                                         stored.contentHash?.let { hash -> it.stateRemoteHashes + (state.slot to hash) }
                                             ?: (it.stateRemoteHashes - state.slot),
+                                    lastError = it.lastError?.takeUnless { error -> error.startsWith(UNREADABLE) },
                                 )
                             }
                         }
