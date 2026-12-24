@@ -130,7 +130,10 @@ private suspend fun SaveRootAccess.gameMovedFiles(
         }.filterNot { (key, _) -> exists("${base(key.substringBeforeLast('/'))}/${key.substringAfterLast('/')}") }
 }
 
-/** The folders [second], at [path], holds [SecondaryRoot.depth] levels down that its folder, really at [primary], doesn't have. */
+/**
+ * The folders [second], at [path], holds [SecondaryRoot.depth] levels down that its folder, really at [primary],
+ * doesn't have.
+ */
 private suspend fun SaveRootAccess.secondaryFolders(
     second: SecondaryRoot,
     path: String,

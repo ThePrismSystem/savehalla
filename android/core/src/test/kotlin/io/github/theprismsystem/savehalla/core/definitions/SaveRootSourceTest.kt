@@ -28,7 +28,9 @@ class SaveRootSourceTest {
     @Test
     fun tomlValueLeavesOutItsComment() {
         // XenDroid's default config, padded and commented as it ships (assets/config/default_config.toml).
-        val line = "content_root = \"\"                                 \t# Root path for guest content storage (saves, etc.)"
+        val line =
+            "content_root = \"\"                                 " +
+                "\t# Root path for guest content storage (saves, etc.)"
         assertNull(contentRoot.read("[Storage]\n$line\n"))
         assertEquals("/storage/sd/x", contentRoot.read("[Storage]\ncontent_root = \"/storage/sd/x\"   # a note\n"))
         assertEquals("/storage/sd/#x", contentRoot.read("[Storage]\ncontent_root = '/storage/sd/#x' # a note\n"))
