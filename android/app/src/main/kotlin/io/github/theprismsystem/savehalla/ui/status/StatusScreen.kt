@@ -59,6 +59,8 @@ data class StatusUiState(
     val nowMs: Long,
     /** The game file being sent to RomM because it lacked the game, by name. */
     val uploadingGame: String? = null,
+    /** Why watched emulators' last runs stopped, one "<emulator>: <reason>" line each. */
+    val failures: List<String> = emptyList(),
 )
 
 /** The game the Status screen has focused, with the screen's state, for the bottom screen. */
@@ -107,7 +109,7 @@ fun StatusScreen(
             event.type == KeyEventType.KeyDown && faceButton(event.key, selected, actions)
         },
     ) {
-        Headline(state.summary, state.uploadingGame, actions)
+        Headline(state.summary, state.uploadingGame, state.failures, actions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val panel = @Composable { panelModifier: Modifier ->
                 selected?.takeUnless { panelElsewhere }?.let {
@@ -160,6 +162,7 @@ internal fun canUpload(row: StatusRow) = !row.kind.asks && row.kind != RowKind.U
 private fun Headline(
     summary: Summary,
     uploadingGame: String?,
+    failures: List<String>,
     actions: StatusActions,
 ) {
     val asks = summary is Summary.NeedsAnswer
@@ -178,6 +181,7 @@ private fun Headline(
                 color = Tokens.TextSecondary,
             )
         }
+        failures.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Tokens.Error) }
         if (summary == Summary.HelperStopped) {
             Button(actions.onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
         }

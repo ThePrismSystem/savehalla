@@ -296,6 +296,10 @@ class EmulatorSync(
                         PathTemplate.resolve(source.file, pkg),
                     )?.let(source::rootFrom)
             }
+        if (named != null && !access.exists(named)) {
+            // A card taken out, or a folder gone: the default folder would hold other saves, or none.
+            throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")
+        }
         return (
             listOfNotNull(named) +
                 definition.saveRoot.map {

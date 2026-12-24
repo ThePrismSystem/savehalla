@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -45,7 +46,8 @@ import kotlin.coroutines.cancellation.CancellationException
 class SyncStatusService : Service() {
     private val scope =
         CoroutineScope(
-            SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.e(TAG, "Status service", e) },
+            SupervisorJob() + Dispatchers.IO +
+                CoroutineExceptionHandler { _, e -> Log.e(TAG, "Status service: ${e.forLog()}") },
         )
     private val graph by lazy { SyncGraph.get(this) }
 
@@ -87,7 +89,7 @@ class SyncStatusService : Service() {
                 if (launched is LaunchResult.Running) follow(launched.session)
             }.onFailure { e ->
                 if (e !is Exception || e is CancellationException) throw e
-                Log.w(TAG, "Lost the helper; connecting again", e)
+                Log.w(TAG, "Lost the helper; connecting again: ${e.forLog()}")
             }
             graph.helperRunning.value = false
             delay(RECONNECT_MS)

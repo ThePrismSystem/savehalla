@@ -16,6 +16,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface PullOutcome {
     data object Pulled : PullOutcome
@@ -221,12 +222,13 @@ class PullRunner(
                 records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
                 run.redirects,
             )
+        // Whatever stops a restore partway, the safety copy goes back.
         val result =
-            try {
-                restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit)
-            } catch (e: IOException) {
-                RestoreResult.Refused(RestoreResult.IO, e.message)
-            }
+            runCatching { restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit) }
+                .getOrElse { e ->
+                    if (e is CancellationException || e is Error) throw e
+                    RestoreResult.Refused(RestoreResult.IO, e.message ?: e.javaClass.simpleName)
+                }
         return when (result) {
             is RestoreResult.Restored -> {
                 records.update { all ->
@@ -250,6 +252,7 @@ class PullRunner(
             is RestoreResult.Refused ->
                 if (result.code == RestoreResult.IO && kept != null && !putBacks.write(kept, pass.access)) {
                     // Half restored, and the copy couldn't go back either: the next run puts it back first.
+                    putBacks.noteLeft(kept, pass.access)
                     failed(save.target, run.pkg, INCOMPLETE, pendingPutBack = kept.path)
                 } else {
                     failed(save.target, run.pkg, listOfNotNull(result.code, result.problem).joinToString(": "))

@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.status
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
@@ -67,10 +68,30 @@ class StatusModelTest {
     fun failingCountsGamesAndEmulators() {
         val records =
             SyncRecords(
-                mapOf("a" to GameRecord(1, lastError = "RomM answered 400"), "b" to GameRecord(2)),
+                mapOf(
+                    recordKey("org.emu", "/g/a") to GameRecord(1, pkg = "org.emu", lastError = "RomM answered 400"),
+                    recordKey("org.emu", "/g/b") to GameRecord(2, pkg = "org.emu"),
+                ),
                 emulatorErrors = mapOf("org.emu" to EmulatorError("disk full", 1)),
             )
-        assertEquals(2, StatusModel.failing(records))
+        assertEquals(2, StatusModel.failing(records, setOf("org.emu")))
+    }
+
+    @Test
+    fun onlyWatchedEmulatorsCountAsFailing() {
+        val records =
+            SyncRecords(
+                mapOf(
+                    recordKey("org.gone", "/g/a") to GameRecord(1, pkg = "org.gone", lastError = "RomM answered 400"),
+                ),
+                emulatorErrors =
+                    mapOf(
+                        "org.emu" to EmulatorError("disk full", 1),
+                        "org.gone" to EmulatorError("old", 1),
+                    ),
+            )
+        assertEquals(1, StatusModel.failing(records, setOf("org.emu")))
+        assertEquals(mapOf("org.emu" to "disk full"), StatusModel.emulatorFailures(records, setOf("org.emu")))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
@@ -79,8 +80,18 @@ object StatusModel {
             records.profileChoices.keys.count { it in settings.watched && it !in settings.profiles }
 
     /** Games whose last backup failed, and emulators whose last run stopped early. */
-    fun failing(records: SyncRecords): Int =
-        records.games.values.count { it.lastError != null } + records.emulatorErrors.size
+    fun failing(
+        records: SyncRecords,
+        watched: Set<String>,
+    ): Int =
+        records.games.count { (key, record) -> record.lastError != null && packageOfKey(key) in watched } +
+            records.emulatorErrors.keys.count { it in watched }
+
+    /** Why each watched emulator's last run stopped, by package. */
+    fun emulatorFailures(
+        records: SyncRecords,
+        watched: Set<String>,
+    ): Map<String, String> = records.emulatorErrors.filterKeys { it in watched }.mapValues { it.value.message }
 
     fun summary(input: StatusInput): Summary =
         when {

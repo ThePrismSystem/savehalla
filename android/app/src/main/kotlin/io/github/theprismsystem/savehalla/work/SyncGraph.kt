@@ -177,7 +177,7 @@ class SyncGraph private constructor(
             uploading = uploading.ifEmpty { running },
             waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
-            failing = StatusModel.failing(records.read()),
+            failing = StatusModel.failing(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
             anythingUploaded =
                 records

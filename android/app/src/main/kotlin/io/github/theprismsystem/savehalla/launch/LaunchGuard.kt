@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.sigil.SaveTools
@@ -53,7 +54,7 @@ class LaunchGuard(
                 try {
                     runCatching { look(held, client, deviceId) }.onFailure { e ->
                         if (e !is Exception || e is CancellationException) throw e
-                        Log.w(TAG, "The launch check of $pkg failed; letting it start", e)
+                        Log.w(TAG, "The launch check of $pkg failed; letting it start: ${e.forLog()}")
                     }
                 } finally {
                     withContext(NonCancellable) { resume(held) }

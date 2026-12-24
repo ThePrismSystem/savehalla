@@ -31,6 +31,7 @@ import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.runFailureOf
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
@@ -108,7 +109,7 @@ class SyncEmulatorWorker(
         e: Throwable,
     ): Result {
         val failure = runFailureOf(e)
-        Log.w(TAG, "Sync of $pkg stopped", e)
+        Log.w(TAG, "Sync of $pkg stopped: ${e.forLog()}")
         var isNew = false
         graph.records.update { all ->
             val (noted, new) = all.withEmulatorError(pkg, EmulatorError(failure.message, System.currentTimeMillis()))

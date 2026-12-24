@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.helper.HelperNames
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -42,7 +43,8 @@ class WakeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val scope =
             CoroutineScope(
-                SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.e(TAG, "Launch hold", e) },
+                SupervisorJob() + Dispatchers.IO +
+                    CoroutineExceptionHandler { _, e -> Log.e(TAG, "Launch hold: ${e.forLog()}") },
             )
         scope.launch {
             try {

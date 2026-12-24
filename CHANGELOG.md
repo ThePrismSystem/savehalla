@@ -20,19 +20,21 @@ All notable changes to SaveHalla are documented in this file. The format follows
   job ended without a trace.
 - A state file that can't be read no longer stops the other games' backups. Its game is marked as
   failed until the state uploads.
-- The Status headline says how many backups failed, and failed games stay in the list however old
-  they are. Every new backup error sends a notification, not only RomM's refusals.
+- The Status headline says how many backups failed, with the reason under it when a whole emulator's
+  sync stopped. Failed games stay in the list however old they are, and an emulator you stop
+  watching no longer counts. Every new backup error sends a notification, not only RomM's refusals.
 - A restore from RomM that stops partway always puts the save from before it back. If even that
   fails, the game isn't backed up until the next sync has put that save back, so a half-written save
-  can't reach RomM.
+  can't reach RomM. If you've played and saved in the meantime, your new save stays.
 - The root helper answers a request that fails with an error instead of shutting down, and a link
   to a removed folder no longer stops it. If the helper does crash, it first lets any emulator it
   was holding at launch run again.
 - An error during the launch check, such as a pull from RomM failing, no longer crashes the app or
   leaves the emulator paused; the game starts with the save on this device.
 - A save folder SaveHalla isn't allowed to read, or an SD card that was taken out, now shows as a
-  failed backup with a notification instead of being skipped as if the emulator had no saves. A
-  settings file that can't be read no longer sends saves to the default folder.
+  failed backup with a notification instead of being skipped as if the emulator had no saves. When
+  an emulator's settings point to a folder that's gone, or can't be read, SaveHalla no longer falls
+  back to the default folder.
 - The Status headline says when All files access is off, with a button to turn it back on.
 - An emulator with more than one profile now counts as a question in the Status headline and sends a
   notification, and picking the profile under Emulators starts its backup right away. Before, its

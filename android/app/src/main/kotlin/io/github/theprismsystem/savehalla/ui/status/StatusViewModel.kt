@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
@@ -115,6 +116,10 @@ class StatusViewModel(
                     .catalogMs
                     .takeIf { it > 0 },
             nowMs = now,
+            failures =
+                StatusModel.emulatorFailures(records, graph.settings.read().watched).map { (pkg, reason) ->
+                    getApplication<Application>().getString(R.string.status_emulator_failed, graph.nameOf(pkg), reason)
+                },
         )
     }
 

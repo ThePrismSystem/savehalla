@@ -329,6 +329,27 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun namedRootOnARemovedCardIsAnErrorEvenWithTheDefaultThere() {
+        write(gci)
+        val card = File(dir, "sdcard").apply { mkdirs() }
+        write(gci, under = card)
+        val pointer = File(dir, "memstick_dir.txt").apply { writeText(card.path + "\n") }
+        val definition = dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))
+        sync(listOf(definition))
+        assertEquals(mapOf(pkg to card.path), records.read().saveRoots)
+        card.renameTo(File(dir, "card removed"))
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        val error = assertFailsWith<IOException> { sync(listOf(definition), twoWay = twoWay()) }
+        assertEquals("Can't find Dolphin's saves. Its settings point to ${card.path}", error.message)
+        assertEquals(emptyList(), restored)
+        assertEquals(mapOf(pkg to card.path), records.read().saveRoots)
+    }
+
+    @Test
     fun failedSettingsReadKeepsTheLastRoot() {
         val moved = File(dir, "moved").apply { mkdirs() }
         write(gci, under = moved)
