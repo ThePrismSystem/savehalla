@@ -11,9 +11,11 @@ import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
@@ -287,6 +289,25 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
         sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))))
         assertEquals(moved.path, requests.single().saveRoot)
+    }
+
+    @Test
+    fun firstSyncOnANewServerUsesItsIds() {
+        write(gci)
+        stores.answers.update { it.with(disc.path, 7) }
+        sync()
+        assertEquals(listOf(7), saves.map { it.romId })
+        saves.clear()
+        // Server B: ID 7 is another game there, and this one is 9. Less than a day has passed.
+        roms = mutableListOf(rom(7, "41414141"), rom(9, "47534845"))
+        now += DAY / 2
+        assertTrue(records.read().sigilState.isNotEmpty())
+        stores.forgetServer(JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
+        // Sigil's state says what A has; on B every save starts over. The save root stays.
+        assertEquals(emptyMap(), records.read().sigilState)
+        assertEquals(mapOf(pkg to root.path), records.read().saveRoots)
+        sync()
+        assertEquals(listOf(9), saves.map { it.romId })
     }
 
     @Test

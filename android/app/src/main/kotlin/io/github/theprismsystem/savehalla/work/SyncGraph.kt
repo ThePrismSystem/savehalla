@@ -33,6 +33,7 @@ import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
@@ -82,7 +83,13 @@ class SyncGraph private constructor(
     /** False once starting or reaching the helper failed, until it runs again. */
     val helperRunning = MutableStateFlow(true)
     val stores = SyncStores(settings, records, library, answers, times)
-    val account = AccountRepository(settings, TokenVault(context))
+    val account =
+        AccountRepository(settings, TokenVault(context)) {
+            stores.forgetServer(catalog)
+            pending.write(PendingAnswers())
+            waiting.write(WaitingUploads())
+            uploads.write(UploadRecords())
+        }
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
     val notifier = Notifier(context)
     private val http = OkHttpClient()

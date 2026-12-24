@@ -37,6 +37,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - An emulator with more than one profile now counts as a question in the Status headline and sends a
   notification, and picking the profile under Emulators starts its backup right away. Before, its
   backups stopped with no sign. The headline now says "questions" since not every one is about a game.
+- Signing in to a different RomM server forgets the old server's games, which-game answers and sync
+  records, so saves go to the right games on the new server from the first sync. Watched emulators
+  and folders stay.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

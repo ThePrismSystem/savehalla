@@ -1,13 +1,13 @@
 ---
 # savehalla-7hz0
 title: Switching RomM servers keeps the old server's game list, answers and records
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:30:31Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: Test coverage review (tests C2).
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -30,3 +30,7 @@ PR 1: Stop silent data problems. Found by: Test coverage review (tests C2).
 - Test to add: an `AccountRepositoryTest` or `EmulatorSyncTest` case. Sign in to A, sync, sign out, sign in to B with a different catalog. The first sync on B must refresh the catalog, ignore A's answers and upload every game with B's IDs.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+AccountRepository calls onNewServer when the server URL differs from the last one (trailing slash ignored). SyncGraph passes a callback that runs SyncStores.forgetServer (catalog, its refresh time, which-game answers, and SyncRecords down to saveRoots, profileChoices and noCore) and empties pending answers, waiting uploads and game upload records. Tests: AccountRepositoryTest.signingInToAnotherServerClearsItsData, EmulatorSyncTest.firstSyncOnANewServerUsesItsIds (each part of forgetServer checked by removing it).
