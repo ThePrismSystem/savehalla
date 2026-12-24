@@ -4,9 +4,9 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.matches
-import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.definitions.pathOf
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -101,7 +101,6 @@ class TwoWayPlanner(
         record: GameRecord?,
         remoteStates: List<RommState>,
     ): List<StateDecision> {
-        val identity = target.game.identity ?: return emptyList()
         val local = plan.stateFiles[target.game.path].orEmpty()
         val changed =
             plan.states
@@ -112,7 +111,9 @@ class TwoWayPlanner(
             remoteStates
                 .sortedBy { it.updatedAt }
                 .mapNotNull { state ->
-                    slotOf(state.fileName, identity)?.let { (slot, path) -> slot to (state to path) }
+                    definition.stateSlot(state.fileName, target)?.let { (rule, slot) ->
+                        slot to (state to rule.pathOf(state.fileName))
+                    }
                 }.toMap()
         return (local.keys + remote.keys).sorted().map { slot ->
             val remoteState = remote[slot]?.first
@@ -140,17 +141,6 @@ class TwoWayPlanner(
             StateDecision(slot, local[slot] ?: remote.getValue(slot).second, action, remoteState)
         }
     }
-
-    /** The slot a state file of RomM's holds for the game, and its path in the save root. */
-    private fun slotOf(
-        fileName: String,
-        identity: GameIdentity,
-    ): Pair<Int, String>? =
-        definition.states.firstNotNullOfOrNull { rule ->
-            rule.matches(fileName, identity)?.let { slot ->
-                slot to if (rule.folder.isEmpty()) fileName else "${rule.folder}/$fileName"
-            }
-        }
 
     companion object {
         /** Stand-ins that can't be a real hash: a change whose hash isn't known yet, and an unchanged side. */

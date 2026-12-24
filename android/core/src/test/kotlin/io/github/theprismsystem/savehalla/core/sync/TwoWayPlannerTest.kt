@@ -8,6 +8,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.definitions.IdForm
+import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -163,6 +165,37 @@ class TwoWayPlannerTest {
             ),
             decision.states,
         )
+    }
+
+    @Test
+    fun stateNamedAfterTheGameMatches() {
+        // RetroArch and melonDS name a state after the game's file, not an ID inside it.
+        val rule = StateRule("states", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)
+        val planner = TwoWayPlanner(dolphin.copy(states = listOf(rule)), DEVICE)
+        val quest = gshe.copy(contentPath = "/roms/Quest (USA).iso")
+        val here = "states/Quest (USA).state1"
+        val theirs = state("Quest (USA).state1", "r1-new")
+        val plan =
+            BackupPlan(
+                emptyList(),
+                emptyList(),
+                mapOf(quest.game.path to mapOf(gci(gshe) to entry(gci(gshe)))),
+                mapOf(quest.game.path to mapOf(1 to here)),
+            )
+        val synced = record(stateHashes = mapOf(1 to "sha1"), stateRemote = mapOf(1 to "r1"))
+        val decision =
+            planner
+                .decide(
+                    listOf(quest),
+                    plan,
+                    SyncRecords(mapOf(quest.game.path to synced)),
+                    RemoteView.of(
+                        listOf(save("synced")),
+                        listOf(theirs, state("Other Game.state2", "r2", id = 6)),
+                        LAYOUT,
+                    ),
+                ).single()
+        assertEquals(listOf(StateDecision(1, here, SyncAction.DOWNLOAD, theirs)), decision.states)
     }
 
     @Test

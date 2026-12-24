@@ -272,6 +272,7 @@ abstract class EmulatorSyncFixture {
         }
 
     protected var remoteSaves = listOf<RommSave>()
+    protected var remoteStates = listOf<RommState>()
     protected var listings = 0
     protected val restored = mutableListOf<RestoreRequest>()
     protected val saveSource =
@@ -284,7 +285,7 @@ abstract class EmulatorSyncFixture {
                 return remoteSaves
             }
 
-            override suspend fun states(romIds: List<Int>) = emptyList<RommState>()
+            override suspend fun states(romIds: List<Int>) = remoteStates.filter { it.romId in romIds }
 
             override suspend fun downloadSave(
                 id: Int,

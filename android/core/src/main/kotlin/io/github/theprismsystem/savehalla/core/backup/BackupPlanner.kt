@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.definitions.matches
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -96,20 +97,14 @@ class BackupPlanner(
         definition: EmulatorDefinition,
         target: GameTarget,
         now: SaveSnapshot,
-    ): Map<Int, String> {
-        val identity = target.game.identity ?: return emptyMap()
-        return definition.states
-            .flatMap { rule ->
-                now.entries
-                    .filter { (path, entry) -> !entry.isDirectory && path.substringBeforeLast('/', "") == rule.folder }
-                    .mapNotNull { (path, _) ->
-                        rule.matches(path.substringAfterLast('/'), identity, stemOf(target.contentPath))?.let {
-                            it to
-                                path
-                        }
-                    }
+    ): Map<Int, String> =
+        now.entries
+            .filter { (_, entry) -> !entry.isDirectory }
+            .mapNotNull { (path, _) ->
+                definition
+                    .stateSlot(path.substringAfterLast('/'), target, folder = path.substringBeforeLast('/', ""))
+                    ?.let { (_, slot) -> slot to path }
             }.toMap()
-    }
 
     /** A state file not touched since its last upload isn't read again. */
     private suspend fun stateTarget(
@@ -134,3 +129,20 @@ class BackupPlanner(
 
 /** A game file's name without its folder or extension. */
 fun stemOf(path: String): String = path.substringAfterLast('/').substringBeforeLast('.')
+
+/**
+ * The rule and slot [fileName] holds among [target]'s states, or null when it isn't one of them.
+ * [folder] narrows it to that folder's rule, for a file found on the device; a state in RomM has
+ * only its name.
+ */
+fun EmulatorDefinition.stateSlot(
+    fileName: String,
+    target: GameTarget,
+    folder: String? = null,
+): Pair<StateRule, Int>? {
+    val identity = target.game.identity ?: return null
+    val stem = stemOf(target.contentPath)
+    return states
+        .filter { folder == null || it.folder == folder }
+        .firstNotNullOfOrNull { rule -> rule.matches(fileName, identity, stem)?.let { rule to it } }
+}

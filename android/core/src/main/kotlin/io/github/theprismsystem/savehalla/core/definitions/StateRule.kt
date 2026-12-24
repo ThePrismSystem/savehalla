@@ -54,6 +54,9 @@ fun StateRule.matches(
     }
 }
 
+/** Where a state named [fileName] sits, relative to the save root. */
+fun StateRule.pathOf(fileName: String): String = if (folder.isEmpty()) fileName else "$folder/$fileName"
+
 private const val HEX = 16
 
 private fun asciiOfHex(hex: String): String? {

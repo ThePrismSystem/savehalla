@@ -26,6 +26,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- In two-way sync, RetroArch and WatermelonDS states no longer upload again on every close when
+  nothing changed, and states saved on another device now come down to this one.
 - SaveHalla scans every game folder Azahar RF has for games, not only the first one.
   The README now names Azahar RF among the supported emulators.
 - Two emulators that play the same game file, such as Azahar and Azahar RF, each keep their own
