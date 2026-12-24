@@ -21,9 +21,42 @@
       "cue"
     ]
   },
+  "saveRootFrom": {
+    "file": "{app_data}/shared_prefs/ARMSX2.xml",
+    "format": "prefs-xml",
+    "key": "systemDir"
+  },
   "saveRoot": [
     "{android_data}/files"
   ],
+  "saveFolders": {
+    "moves": [
+      {
+        "folder": "memcards",
+        "from": [
+          {
+            "file": "{root}/inis/PCSX2.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "MemoryCards"
+          }
+        ],
+        "relativeTo": ""
+      },
+      {
+        "folder": "sstates",
+        "from": [
+          {
+            "file": "{root}/inis/PCSX2.ini",
+            "format": "ini",
+            "section": "Folders",
+            "key": "Savestates"
+          }
+        ],
+        "relativeTo": ""
+      }
+    ]
+  },
   "options": [
     {
       "file": "inis/PCSX2.ini",
@@ -57,6 +90,8 @@
     "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
     "NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/<CRC>.ini can override it, which Phase 1 doesn't read",
     "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards",
-    "PCSX2 inis/PCSX2.ini: game folders are [GameList] RecursivePaths and Paths, as in DuckStation"
+    "PCSX2 inis/PCSX2.ini: game folders are [GameList] RecursivePaths and Paths, as in DuckStation",
+    "ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)",
+    "ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards and Savestates in inis/PCSX2.ini (defaults memcards and sstates), a relative path being below the data folder"
   ]
 }

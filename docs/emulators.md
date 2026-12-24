@@ -129,8 +129,9 @@ Sources:
 
 - Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
 - Systems: PlayStation 2
-- Save folder: `{android_data}/files`
+- Save folder: the `systemDir` folder in ARMSX2's settings (`shared_prefs/ARMSX2.xml`), else `{android_data}/files`
 - Game folders: `[GameList] RecursivePaths` and `Paths` in `inis/PCSX2.ini`
+- Moved saves: `[Folders] MemoryCards` and `Savestates` in `inis/PCSX2.ini`, a relative path being below the save folder
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
 
@@ -139,6 +140,8 @@ Sources:
 - pcsx2/VMManager.cpp: states are \<serial> (\<CRC>).\<slot, two digits>.p2s in sstates
 - NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename; a game's gamesettings/\<CRC>.ini can override it, which Phase 1 doesn't read
 - argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards
+- ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)
+- ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards and Savestates in inis/PCSX2.ini (defaults memcards and sstates), a relative path being below the data folder
 
 ## PPSSPP
 

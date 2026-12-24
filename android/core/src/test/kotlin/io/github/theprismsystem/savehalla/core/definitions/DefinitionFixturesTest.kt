@@ -132,6 +132,22 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun armsx2ReadsItsSystemFolder() {
+        val source = requireNotNull(definition("pcsx2").saveRootFrom)
+        val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
+        assertEquals("/storage/1234-ABCD/Android/data/com.armsx2/files", source.rootFrom(prefs))
+        // Older versions stored the picked folder as a document tree link.
+        val legacy =
+            "<map><string name=\"systemDir\">" +
+                "content://com.android.externalstorage.documents/tree/primary%3APCSX2</string></map>"
+        assertEquals("${PathTemplate.SHARED}/PCSX2", source.rootFrom(legacy))
+        assertEquals(
+            mapOf("memcards" to "/storage/1234-ABCD/PS2/cards", "sstates" to "/data/root/mystates"),
+            moved("pcsx2", "armsx2"),
+        )
+    }
+
+    @Test
     fun ppssppRootFromText() {
         val source = requireNotNull(definition("ppsspp").saveRootFrom)
         val text = File(fixture("ppsspp"), "memstick_dir.txt").readText()

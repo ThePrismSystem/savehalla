@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- ARMSX2 saves are found in the system folder you picked in its setup, and NetherSX2 and ARMSX2
+  memory cards and save states are found after you move their folders in `PCSX2.ini`.
 - DuckStation memory cards and save states are found after you move their folders or name a
   shared card in its settings, and a game's own card type is used for that game.
 - RetroArch saves and states are found after a core, content folder or game override moves their
