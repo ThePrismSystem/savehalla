@@ -8,7 +8,10 @@ interface ProcessCheck {
     /** Whether [pid] is system_server, the only writer of the process lines worth believing. */
     fun isSystemServer(pid: Int): Boolean
 
-    /** Whether [pid] runs as [pkg]: with the package's UID, named [pkg] or `[pkg]:<name>`. */
+    /**
+     * Whether [pid] runs as [pkg]: with the package's UID, and named [pkg] or `[pkg]:<name>`, or not
+     * named yet, as at am_proc_bound.
+     */
     fun owns(
         pid: Int,
         pkg: String,
@@ -36,10 +39,11 @@ class ProcessOwner(
     ): Boolean {
         val appId = uidOf(pkg)
         val uid = uid(pid)
+        val name = name(pid)
         return appId != null &&
             uid != null &&
             uid % PER_USER == appId % PER_USER &&
-            name(pid)?.substringBefore(':') == pkg
+            (name == UNNAMED || name?.substringBefore(':') == pkg)
     }
 
     private fun name(pid: Int): String? = read(pid, "cmdline")?.substringBefore('\u0000')
@@ -65,6 +69,9 @@ class ProcessOwner(
     private companion object {
         const val SYSTEM_SERVER = "system_server"
         const val SYSTEM_UID = 1000
+
+        /** A new app process's name until it binds its application, which comes after am_proc_bound. */
+        const val UNNAMED = "<pre-initialized>"
 
         /** Android's UID range per user: a package's UID for user N is N * PER_USER + its app ID. */
         const val PER_USER = 100_000

@@ -53,6 +53,15 @@ class ProcessOwnerTest {
     }
 
     @Test
+    fun processBoundButNotYetNamedIsOwnedByItsUid() {
+        // At am_proc_bound, Android hasn't given the process its package name yet.
+        process(100, "<pre-initialized>", EMU_UID)
+        process(101, "<pre-initialized>", 10200)
+        assertTrue(owner.owns(100, EMU))
+        assertFalse(owner.owns(101, EMU))
+    }
+
+    @Test
     fun unknownPackageOwnsNothing() {
         process(100, "org.other", 10300)
         assertFalse(owner.owns(100, "org.other"))
