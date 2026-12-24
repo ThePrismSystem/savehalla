@@ -112,16 +112,14 @@ class BackupRunner(
             null
         } catch (_: RommException.Unauthorized) {
             BackupOutcome.SignedOut
-        } catch (e: RommException.Unreachable) {
-            BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
-        } catch (e: RommException.Http) {
-            if (e.code >= SERVER_ERROR) {
+        } catch (e: RommException.Conflict) {
+            null.also { conflicted(target, pkg, e.message.orEmpty()) }
+        } catch (e: RommException) {
+            if (e.retryable) {
                 BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
             } else {
                 null.also { recordError(target, pkg, e.message.orEmpty()) }
             }
-        } catch (e: RommException.Conflict) {
-            null.also { conflicted(target, pkg, e.message.orEmpty()) }
         } finally {
             environment.uploading(null)
         }
@@ -372,7 +370,6 @@ class BackupRunner(
     private companion object {
         const val AMBIGUOUS = "AMBIGUOUS"
         const val UNCOLLECTED = "UNCOLLECTED"
-        const val SERVER_ERROR = 500
         val BASE64_IN: Base64.Decoder = Base64.getDecoder()
         val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
     }

@@ -11,6 +11,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -42,6 +43,17 @@ class RommClientTest {
         name: String,
         text: String,
     ) = File(dir, name).also { it.writeText(text) }
+
+    @Test
+    fun onlyUnreachableAnd5xxRetry() {
+        assertTrue(RommException.Unreachable(IOException("down")).retryable)
+        assertTrue(RommException.Http(500, null).retryable)
+        assertTrue(RommException.Http(503, "busy").retryable)
+        assertFalse(RommException.Http(499, null).retryable)
+        assertFalse(RommException.Http(413, "too large").retryable)
+        assertFalse(RommException.Unauthorized().retryable)
+        assertFalse(RommException.Conflict("moved on").retryable)
+    }
 
     @Test
     fun heartbeatReadsVersion() =

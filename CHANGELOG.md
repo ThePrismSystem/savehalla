@@ -26,6 +26,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- In two-way sync, when RomM answers but won't list its saves, backups still go up and the Status
+  screen says why. Before, SaveHalla kept retrying and nothing went up. Errors that will come back
+  the same, such as a save that's too large for RomM, are no longer retried either.
 - In two-way sync, a save you changed that couldn't go up, or that needs an answer, is no longer
   forgotten when a state comes down from RomM in the same sync.
 - In two-way sync, RetroArch and WatermelonDS states no longer upload again on every close when

@@ -101,6 +101,8 @@ sealed interface SyncResult {
         val needsAnswer: List<String>,
         val pulled: Int = 0,
         val deferred: List<String> = emptyList(),
+        /** Why only a backup ran, when RomM wouldn't list its saves for two-way sync. */
+        val fallback: String? = null,
     ) : SyncResult
 
     data class Skipped(
@@ -116,7 +118,8 @@ sealed interface SyncResult {
             val stopped = runs.map { it.outcome }.firstOrNull { it !is BackupOutcome.Done }
             val done = runs.map { it.outcome }.filterIsInstance<BackupOutcome.Done>()
             val outcome = stopped ?: BackupOutcome.Done(done.sumOf { it.uploaded }, done.sumOf { it.unchanged })
-            return Ran(outcome, needsAnswer, runs.sumOf { it.pulled }, runs.flatMap { it.deferred })
+            val fallback = runs.firstNotNullOfOrNull { it.fallback }
+            return Ran(outcome, needsAnswer, runs.sumOf { it.pulled }, runs.flatMap { it.deferred }, fallback)
         }
     }
 }
@@ -358,7 +361,8 @@ class EmulatorSync(
                     ?: all.profileChoices
             all.copy(saveRoots = all.saveRoots + (pkg to root), profileChoices = choices)
         }
-        return SyncResult.Ran(outcome, if (group == null) needsAnswer else emptyList(), result.pulled, result.deferred)
+        val needs = if (group == null) needsAnswer else emptyList()
+        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, result.fallback)
     }
 
     /**

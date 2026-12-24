@@ -495,6 +495,20 @@ class TwoWaySyncTest {
     }
 
     @Test
+    fun rommRefusalFallsBackToBackupOnly() {
+        synced()
+        changeHere()
+        // RomM answers, but won't list: a retry would get the same answer, and nothing would go up meanwhile.
+        source.fail = RommException.Http(422, "rom_ids")
+        val result = sync()
+        assertEquals(BackupOutcome.Done(1, 0), result.outcome)
+        assertEquals("autosave", uploads.single().slot)
+        assertEquals(false, uploads.single().overwrite)
+        assertTrue("422" in assertNotNull(result.fallback))
+        assertEquals(emptyList(), restores)
+    }
+
+    @Test
     fun listingFailureAsksForRetry() {
         synced()
         changeHere()

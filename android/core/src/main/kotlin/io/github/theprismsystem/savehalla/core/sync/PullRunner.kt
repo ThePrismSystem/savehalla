@@ -182,18 +182,8 @@ class PullRunner(
             null
         } catch (_: RommException.Unauthorized) {
             PullOutcome.SignedOut
-        } catch (e: RommException.Unreachable) {
-            PullOutcome.Retry(e.message.orEmpty())
-        } catch (e: RommException.Http) {
-            if (e.code >=
-                SERVER_ERROR
-            ) {
-                PullOutcome.Retry(e.message.orEmpty())
-            } else {
-                failed(target, pkg, e.message.orEmpty())
-            }
         } catch (e: RommException) {
-            failed(target, pkg, e.message.orEmpty())
+            if (e.retryable) PullOutcome.Retry(e.message.orEmpty()) else failed(target, pkg, e.message.orEmpty())
         }
 
     private suspend fun restore(
@@ -324,7 +314,6 @@ class PullRunner(
         /** Noted on a game whose restore stopped partway, until its safety copy is back in place. */
         const val INCOMPLETE =
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
-        private const val SERVER_ERROR = 500
         private const val BUFFER = 64 * 1024
         private val BASE64_IN: Base64.Decoder = Base64.getDecoder()
         private val BASE64_OUT: Base64.Encoder = Base64.getEncoder()

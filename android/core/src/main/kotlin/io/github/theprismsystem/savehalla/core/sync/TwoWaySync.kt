@@ -38,11 +38,15 @@ class TwoWayInput(
     val rescan: suspend () -> Pair<SaveSnapshot, BackupPlan>,
 )
 
-/** [deferred] are the games whose newer copy in RomM waits for the emulator to close. */
+/**
+ * [deferred] are the games whose newer copy in RomM waits for the emulator to close; [fallback] says
+ * why only a backup ran, when RomM wouldn't list its saves.
+ */
 data class TwoWayResult(
     val outcome: BackupOutcome,
     val pulled: Int = 0,
     val deferred: List<String> = emptyList(),
+    val fallback: String? = null,
 )
 
 /**
@@ -60,21 +64,24 @@ class TwoWaySync(
         runner: BackupRunner,
         deviceId: String,
     ): TwoWayResult {
-        val (remote, stop) = listed(input)
-        return if (remote == null) TwoWayResult(checkNotNull(stop)) else synced(input, runner, deviceId, remote)
+        val remote =
+            runCatching { listed(input) }.getOrElse { e ->
+                if (e !is RommException) throw e
+                return when {
+                    e is RommException.Unauthorized -> TwoWayResult(BackupOutcome.SignedOut)
+                    e.retryable -> TwoWayResult(BackupOutcome.Retry(e.message.orEmpty()))
+                    // Asking again would get the same answer, so back up as one-way sync would meanwhile.
+                    else -> TwoWayResult(runner.run(input.pass.run, input.plan), fallback = fallbackOf(e))
+                }
+            }
+        return synced(input, runner, deviceId, remote)
     }
 
-    /** RomM's shared slot and states for the run's games, or what stops the run when RomM can't say. */
-    private suspend fun listed(input: TwoWayInput): Pair<RemoteView?, BackupOutcome?> {
+    /** RomM's shared slot and states for the run's games. */
+    private suspend fun listed(input: TwoWayInput): RemoteView {
         val ids = input.targets.map { it.romId }.distinct()
-        return try {
-            val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT)
-            RemoteView.of(saves, twoWay.source.states(ids), input.pass.run.definition.layout) to null
-        } catch (_: RommException.Unauthorized) {
-            null to BackupOutcome.SignedOut
-        } catch (e: RommException) {
-            null to BackupOutcome.Retry(e.message.orEmpty())
-        }
+        val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT)
+        return RemoteView.of(saves, twoWay.source.states(ids), input.pass.run.definition.layout)
     }
 
     private suspend fun synced(
@@ -259,3 +266,7 @@ class TwoWaySync(
         if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used.toSet()) }
     }
 }
+
+/** Why a run backed up only: RomM answered, but wouldn't list its saves. */
+private fun fallbackOf(e: RommException) =
+    "Two-way sync is paused because RomM wouldn't list its saves (${e.message}). Backups still go up."
