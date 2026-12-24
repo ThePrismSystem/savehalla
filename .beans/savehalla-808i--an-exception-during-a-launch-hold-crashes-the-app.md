@@ -1,13 +1,13 @@
 ---
 # savehalla-808i
 title: An exception during a launch hold crashes the app and leaves the emulator paused
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:19:19Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: App code review (code-app I5).
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -35,3 +35,7 @@ PR 1: Stop silent data problems. Found by: App code review (code-app I5).
 - **Fix:** In `onHeld`, wrap the work in `try { … } catch (e: Exception) { log } finally { resume(held) }`, rethrowing `CancellationException`. Add a `CoroutineExceptionHandler` to the service and receiver scopes. Catch around `ensureRunning`/`follow` inside the `keepConnected` loop.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+LaunchPrompt.ask resumes the emulator in a finally block, so a pull that throws still lets it run. LaunchGuard catches and logs anything look() throws (cancellation rethrown) and resumes in a NonCancellable finally. SyncStatusService's reconnect loop catches a failed connect or follow and keeps reconnecting, and both the service's and WakeReceiver's scopes get a CoroutineExceptionHandler. Test: device LaunchPopupDeviceTest.errorWhileHeldStillResumes. The same test file's conflict and answer lookups now use the package keys from savehalla-iy9e.

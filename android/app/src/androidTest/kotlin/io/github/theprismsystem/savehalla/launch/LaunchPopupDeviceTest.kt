@@ -27,6 +27,7 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -47,6 +48,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -63,6 +65,7 @@ class LaunchPopupDeviceTest {
     private lateinit var popup: LaunchPopup
 
     private val path = "/g/gshe.iso"
+    private val key = Conflicts.key(FAKE, path, null)
     private val target =
         GameTarget(
             LocalGame(path, 10, 1, "gamecube", GameIdentity("gamecube", "47534845", "GSHE", "GSHE", 0), null),
@@ -122,7 +125,7 @@ class LaunchPopupDeviceTest {
                 press("KEYCODE_BUTTON_B")
                 asking.await()
                 assertEquals(emptyList(), pulled)
-                assertEquals(mapOf(path to Choice.KEEP_DEVICE), records.read().answers)
+                assertEquals(mapOf(key to Choice.KEEP_DEVICE), records.read().answers)
                 while (saveSize() == null) delay(POLL_MS)
             }
         }
@@ -135,8 +138,8 @@ class LaunchPopupDeviceTest {
                 ask(heldStandIn(ack = false)).await()
                 assertFalse(popup.isShowing)
                 assertEquals(emptyList(), pulled)
-                assertEquals(70, records.read().conflicts[path]?.remoteId)
-                assertNull(records.read().answers[path])
+                assertEquals(70, records.read().conflicts[key]?.remoteId)
+                assertNull(records.read().answers[key])
             }
         }
 
@@ -148,7 +151,30 @@ class LaunchPopupDeviceTest {
                 ask(heldStandIn(), ANSWER_MS).await()
                 assertFalse(popup.isShowing)
                 assertEquals(emptyList(), pulled)
-                assertEquals(70, records.read().conflicts[path]?.remoteId)
+                assertEquals(70, records.read().conflicts[key]?.remoteId)
+                while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    @Test
+    fun errorWhileHeldStillResumes() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                val held = heldStandIn()
+                val prompt = LaunchPrompt(popup, records)
+                // On the test's supervisor scope, so the failure reaches the assertion, not the test runner.
+                val asking =
+                    scope.async {
+                        prompt.ask(
+                            held,
+                            offer,
+                            shown,
+                        ) { throw IOException("the helper went away") }
+                    }
+                while (!popup.focused && !asking.isCompleted) delay(POLL_MS)
+                press("KEYCODE_BUTTON_A")
+                assertIs<IOException>(runCatching { asking.await() }.exceptionOrNull())
+                assertFalse(popup.isShowing)
                 while (saveSize() == null) delay(POLL_MS)
             }
         }

@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.launch
 
 import android.content.Context
 import android.provider.Settings
+import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
@@ -23,6 +24,9 @@ import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Answers the helper's hold of a starting emulator. It acknowledges the hold at once, so connecting
@@ -45,7 +49,15 @@ class LaunchGuard(
         val held = Held(session, pkg, pid)
         when {
             !settings.pullsFor(pkg) || client == null || deviceId == null -> resume(held)
-            acked(held) -> look(held, client, deviceId)
+            acked(held) ->
+                try {
+                    runCatching { look(held, client, deviceId) }.onFailure { e ->
+                        if (e !is Exception || e is CancellationException) throw e
+                        Log.w(TAG, "The launch check of $pkg failed; letting it start", e)
+                    }
+                } finally {
+                    withContext(NonCancellable) { resume(held) }
+                }
             // The helper already let it run.
             else -> Unit
         }
@@ -124,5 +136,9 @@ class LaunchGuard(
         } catch (_: HelperGone) {
             // A helper that's gone has let every process run.
         }
+    }
+
+    private companion object {
+        const val TAG = "SaveHalla"
     }
 }

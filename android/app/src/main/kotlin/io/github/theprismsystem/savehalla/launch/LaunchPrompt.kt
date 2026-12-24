@@ -51,21 +51,28 @@ class LaunchPrompt(
         shown: LaunchUi,
         pull: suspend (LaunchOffer) -> PullOutcome,
     ) {
-        val choice = answer(held, shown)
+        try {
+            act(answer(held, shown), held.pkg, offer, shown, pull)
+        } finally {
+            // Whatever happened, the emulator runs: a pull that failed leaves this device's save.
+            withContext(NonCancellable) { resume(held) }
+        }
+    }
+
+    private suspend fun act(
+        choice: Boolean?,
+        pkg: String,
+        offer: LaunchDecision.Offer,
+        shown: LaunchUi,
+        pull: suspend (LaunchOffer) -> PullOutcome,
+    ) {
         when (choice) {
-            true -> {
-                offer.games.forEach { if (pull(it) == PullOutcome.Conflict) conflicted(held.pkg, it, null) }
-                resume(held)
-            }
+            true -> offer.games.forEach { if (pull(it) == PullOutcome.Conflict) conflicted(pkg, it, null) }
             false -> {
-                val keys = offer.games.map { Conflicts.key(held.pkg, it.target.game.path, null) }
+                val keys = offer.games.map { Conflicts.key(pkg, it.target.game.path, null) }
                 records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
-                resume(held)
             }
-            null -> {
-                offer.games.zip(shown.games) { game, ui -> conflicted(held.pkg, game, ui.hereMs) }
-                resume(held)
-            }
+            null -> offer.games.zip(shown.games) { game, ui -> conflicted(pkg, game, ui.hereMs) }
         }
     }
 

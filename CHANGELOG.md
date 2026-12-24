@@ -28,6 +28,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - The root helper answers a request that fails with an error instead of shutting down, and a link
   to a removed folder no longer stops it. If the helper does crash, it first lets any emulator it
   was holding at launch run again.
+- An error during the launch check, such as a pull from RomM failing, no longer crashes the app or
+  leaves the emulator paused; the game starts with the save on this device.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 
