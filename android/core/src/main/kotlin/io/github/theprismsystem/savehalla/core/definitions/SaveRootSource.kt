@@ -69,8 +69,8 @@ data class SaveRootSource(
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
             SourceFormat.YAML_KEY -> yamlValue(text)
-            SourceFormat.INI -> iniValue(text)
-            SourceFormat.TOML -> iniValue(text)?.removeSurrounding("'")
+            SourceFormat.INI -> iniValue(text)?.removeSurrounding("\"")
+            SourceFormat.TOML -> iniValue(text)?.let(::tomlString)
             SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
                 error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
@@ -82,7 +82,7 @@ data class SaveRootSource(
                 }
         }?.ifEmpty { null }
 
-    /** [key]'s value in [section], without the quotes some emulators put around paths. */
+    /** [key]'s value in [section], as written. */
     private fun iniValue(text: String): String? {
         val name = requireNotNull(key) { "An INI save root needs a key" }
         var current: String? = null
@@ -96,10 +96,17 @@ data class SaveRootSource(
                         null
                     }
                     current == section && '=' in line && line.substringBefore('=').trim() == name ->
-                        line.substringAfter('=').trim().removeSurrounding("\"")
+                        line.substringAfter('=').trim()
                     else -> null
                 }
             }
+    }
+
+    /** A TOML string in double or single quotes, without a comment after it, which XenDroid's default config has. */
+    private fun tomlString(value: String): String? {
+        val quote = value.firstOrNull()?.takeIf { it == '"' || it == '\'' } ?: return value.substringBefore('#').trim()
+        val end = value.indexOf(quote, 1)
+        return if (end < 0) null else value.substring(1, end)
     }
 
     private fun yamlValue(text: String): String? {
