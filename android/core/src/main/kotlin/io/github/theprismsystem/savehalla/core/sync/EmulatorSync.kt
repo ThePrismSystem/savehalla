@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
@@ -240,7 +241,25 @@ class EmulatorSync(
                         }.toMap()
                 }.orEmpty()
         val options = definition.readOptions { optionTexts[it] }
-        return EmulatorRun(pkg, definition, root, files, options, profile, gameSettings = gameSettings)
+        val moves = definition.gameSettings?.moves.orEmpty()
+        val gameFiles =
+            gameSettings.values
+                .map(IniFile::parse)
+                .flatMap { ini ->
+                    moves.mapNotNull { move -> ini[move.section]?.get(move.key)?.let { move.below(root, it) } }
+                }.distinct()
+                .filter { access.exists(it) }
+                .toSet()
+        return EmulatorRun(
+            pkg,
+            definition,
+            root,
+            files,
+            options,
+            profile,
+            gameSettings = gameSettings,
+            gameFiles = gameFiles,
+        )
     }
 
     /** Where one backup run looks: the emulator, or one of a per-core emulator's [group]s. */

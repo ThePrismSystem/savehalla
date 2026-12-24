@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
 /** Syncs of emulators that keep saves on memory cards: finding a game's card, moved cards, and damaged ones. */
@@ -101,6 +102,38 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         val request = requests.single()
         assertEquals("Shared", request.options["Card1Type"])
         assertEquals(own.path, request.redirects["memcards/shared_card_1.mcd"])
+    }
+
+    @Test
+    fun duckStationListsTheSharedCardAGameNamesForThatGame() {
+        val station = File(dir, "duckstation")
+        val duckstation =
+            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        duckstationWithACard()
+        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
+        cards.remove("memcards/Final Fantasy VII_1.mcd")
+        val own = File(dir, "sd/ff7.mcd").apply { parentFile.mkdirs() }.apply { writeText("card") }
+        cards[own.path] = listOf("SCUS-94163")
+        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = ${own.path}\n", station)
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        // Sigil finds a card through the listing, and no shared card is in the card folder.
+        assertContains(requests.single().listing, "memcards/shared_card_1.mcd")
+    }
+
+    @Test
+    fun duckStationGameWhoseOwnCardIsMissingGetsNoSharedCard() {
+        val station = File(dir, "duckstation")
+        val duckstation =
+            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        duckstationWithACard()
+        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
+        cards.remove("memcards/Final Fantasy VII_1.mcd")
+        write("memcards/shared_card_1.mcd", under = station)
+        cards["memcards/shared_card_1.mcd"] = listOf("SCUS-94163")
+        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = /sd/gone.mcd\n", station)
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        // The game plays its own card, which isn't there yet: the everyday shared card isn't its own.
+        assertFalse("memcards/shared_card_1.mcd" in requests.single().listing)
     }
 
     @Test

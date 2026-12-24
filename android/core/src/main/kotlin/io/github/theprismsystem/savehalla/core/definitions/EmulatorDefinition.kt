@@ -155,7 +155,13 @@ data class GameMove(
     val section: String,
     val key: String,
     val relativeTo: String,
-)
+) {
+    /** The file a game's [value] for this move names, as a path below [root]: an absolute one as it is. */
+    fun below(
+        root: String,
+        value: String,
+    ): String = if (value.startsWith("/")) value else "$root/$relativeTo/$value"
+}
 
 @Serializable
 enum class GameSettingsNaming {
@@ -180,14 +186,21 @@ fun EmulatorDefinition.gameRedirects(
     files: Map<String, String>,
     game: GameIdentity,
     folder: (String) -> String,
-): Map<String, String> {
+): Map<String, String> =
+    gameMoves(files, game)
+        .map { (move, value) ->
+            move.file to if (value.startsWith("/")) value else "${folder(move.relativeTo)}/$value"
+        }.toMap()
+
+/** The values [game]'s own settings give its [GameSettingsFiles.moves], the later file winning. */
+fun EmulatorDefinition.gameMoves(
+    files: Map<String, String>,
+    game: GameIdentity,
+): Map<GameMove, String> {
     val moves = gameSettings?.moves.orEmpty()
     if (moves.isEmpty()) return emptyMap()
     val parsed = ownSettings(files, game)
     return moves
-        .mapNotNull { move ->
-            parsed.mapNotNull { it[move.section]?.get(move.key) }.lastOrNull()?.let { value ->
-                move.file to if (value.startsWith("/")) value else "${folder(move.relativeTo)}/$value"
-            }
-        }.toMap()
+        .mapNotNull { move -> parsed.mapNotNull { it[move.section]?.get(move.key) }.lastOrNull()?.let { move to it } }
+        .toMap()
 }

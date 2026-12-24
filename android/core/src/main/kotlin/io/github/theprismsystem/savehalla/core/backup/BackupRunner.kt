@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameMove
+import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -55,6 +57,8 @@ data class EmulatorRun(
     val redirects: Map<String, String> = emptyMap(),
     /** The definition's per-game settings files, name to text. */
     val gameSettings: Map<String, String> = emptyMap(),
+    /** The files games' own settings point to that are there, each as [GameMove.below] names it. */
+    val gameFiles: Set<String> = emptySet(),
 ) {
     /** [options], changed by [game]'s own settings. */
     fun optionsFor(game: GameIdentity): Map<String, String> = options + definition.gameOptions(gameSettings, game)
@@ -62,6 +66,18 @@ data class EmulatorRun(
     /** [redirects], with the files [game]'s own settings point elsewhere. */
     fun redirectsFor(game: GameIdentity): Map<String, String> =
         redirects + definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
+
+    /**
+     * [listing], as sigil sees it for [game]: each file its own settings point elsewhere is listed while that
+     * file is there, and left out while it isn't, so sigil neither misses the game's card nor reads another.
+     */
+    fun listingFor(game: GameIdentity): List<String> {
+        val own = definition.gameMoves(gameSettings, game)
+        if (own.isEmpty()) return listing
+        val (present, absent) = own.entries.partition { (move, value) -> move.below(saveRoot, value) in gameFiles }
+        val gone = absent.map { it.key.file }.toSet()
+        return listing.filterNot { it in gone } + present.map { it.key.file }.filterNot { it in listing }
+    }
 }
 
 sealed interface BackupOutcome {
@@ -241,7 +257,7 @@ class BackupRunner(
             layout,
             target.contentPath,
             emulator.sigilRoot,
-            emulator.listing,
+            emulator.listingFor(identity),
             emulator.optionsFor(identity),
             settings.profiles[pkg] ?: emulator.profile,
             base?.let { BASE64_IN.decode(it) },
