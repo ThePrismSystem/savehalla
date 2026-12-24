@@ -65,7 +65,7 @@ class LaunchCheckTest {
     private var changed = false
     private val glances = mutableListOf<String>()
 
-    private fun glance(asked: String): LaunchGlance? {
+    private fun glance(asked: String): List<LaunchGlance> {
         glances += asked
         val entries = mapOf(gci(gshe) to entry(gci(gshe), mtime = if (changed) 2 else 1))
         val plan =
@@ -74,8 +74,8 @@ class LaunchCheckTest {
                 states = emptyList(),
                 entries = mapOf(gshe.game.path to entries, gale.game.path to emptyMap()),
             )
-        return LaunchGlance(EmulatorRun(pkg, dolphin, "/root", emptyList(), emptyMap()), listOf(gshe, gale), plan)
-            .takeIf { asked == pkg }
+        val seen = LaunchGlance(EmulatorRun(pkg, dolphin, "/root", emptyList(), emptyMap()), listOf(gshe, gale), plan)
+        return if (asked == pkg) listOf(seen) else emptyList()
     }
 
     private val check = LaunchCheck(source, { records }, ::glance)

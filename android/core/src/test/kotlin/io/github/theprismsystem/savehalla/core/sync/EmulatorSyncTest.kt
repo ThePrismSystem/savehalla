@@ -137,29 +137,29 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         write("StateSaves/GSHE01.s01", "state")
         sync()
         val sync = glanceSync()
-        val unchanged = runBlocking { sync.glance(pkg, access) }
-        assertEquals(listOf(7), unchanged?.targets?.map { it.romId })
-        assertEquals(root.path, unchanged?.run?.saveRoot)
-        assertEquals(dolphin, unchanged?.run?.definition)
-        assertEquals(emptyList(), unchanged?.plan?.collect)
+        val unchanged = runBlocking { sync.glance(pkg, access) }.single()
+        assertEquals(listOf(7), unchanged.targets.map { it.romId })
+        assertEquals(root.path, unchanged.run.saveRoot)
+        assertEquals(dolphin, unchanged.run.definition)
+        assertEquals(emptyList(), unchanged.plan.collect)
         assertEquals(
             setOf(gci),
             unchanged
-                ?.plan
-                ?.entries
-                ?.values
-                ?.flatMap { it.keys }
-                ?.toSet(),
+                .plan
+                .entries
+                .values
+                .flatMap { it.keys }
+                .toSet(),
         )
         File(root, gci).apply { writeText("newer save") }.setLastModified(System.currentTimeMillis() + 60_000)
         val identifiedBefore = identified
         val sleepsBefore = sleeps.size
-        val changed = runBlocking { sync.glance(pkg, access) }
-        assertEquals(listOf(7), changed?.plan?.collect?.map { it.romId })
-        assertEquals(emptyList(), changed?.plan?.states)
+        val changed = runBlocking { sync.glance(pkg, access) }.single()
+        assertEquals(listOf(7), changed.plan.collect.map { it.romId })
+        assertEquals(emptyList(), changed.plan.states)
         assertEquals(identifiedBefore, identified)
         assertEquals(sleepsBefore, sleeps.size)
-        assertEquals(null, runBlocking { sync.glance("org.other.emulator", access) })
+        assertEquals(emptyList(), runBlocking { sync.glance("org.other.emulator", access) })
     }
 
     @Test

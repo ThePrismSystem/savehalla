@@ -56,9 +56,9 @@ class VersionsTest {
             if (it ==
                 PKG
             ) {
-                glance
+                listOf(glance)
             } else {
-                null
+                emptyList()
             }
         }) { if (helperGone) throw HelperGone() else running }
 
@@ -225,7 +225,7 @@ class VersionsTest {
 
     @Test
     fun anIoErrorWithoutAMessageSaysTheHelperStoppedAnswering() {
-        val quiet = Versions(runner, LocalRootAccess(), { glance }) { throw java.io.IOException() }
+        val quiet = Versions(runner, LocalRootAccess(), { listOf(glance) }) { throw java.io.IOException() }
         assertEquals(
             RestoreOutcome.Failed(HelperGone.MESSAGE),
             runBlocking { quiet.restore(gshe.game.path, save(2, "x"), PKG) },

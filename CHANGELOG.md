@@ -6,6 +6,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- RetroArch and WatermelonDS games get the launch check, and their older versions can be put back
+  from the Games screen, into the folder each game saves to.
+
 ### Security
 
 - The root helper ignores process lines in the system event log unless the system wrote them, and

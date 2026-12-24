@@ -155,39 +155,54 @@ class EmulatorSync(
     }
 
     /**
-     * What the launch check needs: the stored library and RomM games, and one walk of the save root.
-     * No refresh, no hashing, no wait for the root to be quiet, and no states.
+     * What the launch check needs, one glance per save folder: the stored library and RomM games, and
+     * one walk of the folder. RetroArch and WatermelonDS get one per group of games, as a sync groups
+     * them. No refresh, no hashing, no wait for the root to be quiet, and no states.
      */
     suspend fun glance(
         pkg: String,
         access: SaveRootAccess,
-    ): LaunchGlance? {
-        val definition =
-            definitions.firstOrNull { pkg in it.packages }?.takeIf {
-                skipReason(pkg, it) == null && !it.perCore && it.melonSaves == null
-            }
-        val root = definition?.let { saveRoot(it, pkg, access) }
-        return root?.let {
-            val redirects = access.redirectsFor(checkNotNull(definition), pkg)
-            val routed = redirects.over(access, root)
-            val saves = definition.copy(states = emptyList())
-            val cards = HashMap<String, List<String>>()
-            val matched = targets(saves, catalog.cached(), hash = false).first
-            val scan =
-                Scan(saves, root, routed, matched) { path ->
-                    cards.getOrPut(path) {
-                        collector.cardIds(saves.layout, root, "$root/$path")
-                    }
+    ): List<LaunchGlance> {
+        val definition = definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null }
+        val root = definition?.let { saveRoot(it, pkg, access) } ?: return emptyList()
+        val redirects = access.redirectsFor(definition, pkg)
+        val routed = redirects.over(access, root)
+        val places =
+            if (definition.perCore || definition.melonSaves != null) {
+                when (val plan = corePlan(stores, definition, pkg, root, routed).second) {
+                    CorePlan.SyncsItself -> emptyList()
+                    is CorePlan.Groups -> plan.groups.map { Place(it.definition, it.root, it) }
                 }
-            val snapshot = snapshot(root, collector.subdirs(saves.layout), routed)
-            val (targets, _, plan) = scan.plan(snapshot, pkg)
-            val files =
-                snapshot.entries
-                    .filterValues { !it.isDirectory }
-                    .keys
-                    .sorted()
-            LaunchGlance(runOf(pkg, definition, root, files, routed).copy(redirects = redirects.folders), targets, plan)
-        }
+            } else {
+                listOf(Place(definition, root, redirects = redirects))
+            }
+        return places.map { glanceOf(it, pkg, routed) }
+    }
+
+    private suspend fun glanceOf(
+        place: Place,
+        pkg: String,
+        access: SaveRootAccess,
+    ): LaunchGlance {
+        val root = place.root
+        val saves = place.definition.copy(states = emptyList())
+        val cards = HashMap<String, List<String>>()
+        val matched = place.matched(targets(saves, catalog.cached(), hash = false).first)
+        val scan =
+            Scan(saves, root, access, matched, place.group?.saveFolder) { path ->
+                cards.getOrPut(path) {
+                    collector.cardIds(saves.layout, root, "$root/$path")
+                }
+            }
+        val snapshot =
+            snapshot(root, place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
+        val (targets, _, plan) = scan.plan(snapshot, pkg)
+        val files =
+            snapshot.entries
+                .filterValues { !it.isDirectory }
+                .keys
+                .sorted()
+        return LaunchGlance(place.runOf(runOf(pkg, place.definition, root, files, access)), targets, plan)
     }
 
     /** The run as sigil needs it: the root's files and the options the definition reads. */
@@ -223,6 +238,10 @@ class EmulatorSync(
                 val platform = definition.platforms.first()
                 all.filter { it.game.path in core.paths }.map { it.withStemIdentity(it.game.platform ?: platform) }
             } ?: all
+
+        /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
+        fun runOf(run: EmulatorRun): EmulatorRun =
+            group?.let { run.inFolder(it.saveFolder) } ?: run.copy(redirects = redirects.folders)
 
         fun folders(collector: SaveCollector): List<String> {
             val saves = group?.let { listOf(it.saveFolder) } ?: collector.subdirs(definition.layout)
@@ -335,11 +354,7 @@ class EmulatorSync(
                 .filterValues { !it.isDirectory }
                 .keys
                 .sorted()
-        val run =
-            runOf(pkg, definition, root, files, access).let { run ->
-                group?.let { run.inFolder(it.saveFolder) }
-                    ?: run.copy(redirects = place.redirects.folders)
-            }
+        val run = place.runOf(runOf(pkg, definition, root, files, access))
         val settings = stores.settings.read()
         val deviceId = settings.deviceId
         val twoWay = runner.twoWay?.takeIf { settings.pullsFor(pkg) && deviceId != null }
@@ -377,18 +392,7 @@ class EmulatorSync(
         private val runner: Runners,
     ) {
         suspend fun run(): SyncResult {
-            val games =
-                stores.library.read().games.filter { game ->
-                    game.platform?.let { platform -> definition.platforms.any { PlatformSlugs.same(it, platform) } } ==
-                        true
-                }
-            val saves = definition.melonSaves
-            val plan =
-                if (saves != null) {
-                    MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(saves.file, pkg)), games)
-                } else {
-                    RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
-                }
+            val (games, plan) = corePlan(stores, definition, pkg, root, access)
             stores.records.update { all ->
                 val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty()
                 all.copy(
@@ -527,22 +531,45 @@ class EmulatorSync(
         return targets to results.filter { it.second is MatchResult.Several }.map { it.first.path }
     }
 
-    /** The files directly in the root and everything under the save and state folders, relative to the root. */
-    private suspend fun snapshot(
-        root: String,
-        folders: List<String>,
-        access: SaveRootAccess,
-    ): SaveSnapshot {
-        val top = access.walk(root, 1).orEmpty().filter { !it.isDirectory }
-        val below =
-            folders.flatMap { folder ->
-                access.walk("$root/$folder", MAX_DEPTH).orEmpty().map { it.copy(path = "$folder/${it.path}") }
-            }
-        return SaveSnapshot((top + below).associateBy { it.path })
-    }
-
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1000
-        const val MAX_DEPTH = 12
     }
 }
+
+/** The games of [definition]'s platforms and how a per-core or melonDS emulator groups them. */
+private suspend fun corePlan(
+    stores: SyncStores,
+    definition: EmulatorDefinition,
+    pkg: String,
+    root: String,
+    access: SaveRootAccess,
+): Pair<List<LocalGame>, CorePlan> {
+    val games =
+        stores.library.read().games.filter { game ->
+            game.platform?.let { platform -> definition.platforms.any { PlatformSlugs.same(it, platform) } } == true
+        }
+    val saves = definition.melonSaves
+    val plan =
+        if (saves != null) {
+            MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(saves.file, pkg)), games)
+        } else {
+            RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
+        }
+    return games to plan
+}
+
+/** The files directly in the root and everything under the save and state folders, relative to the root. */
+private suspend fun snapshot(
+    root: String,
+    folders: List<String>,
+    access: SaveRootAccess,
+): SaveSnapshot {
+    val top = access.walk(root, 1).orEmpty().filter { !it.isDirectory }
+    val below =
+        folders.flatMap { folder ->
+            access.walk("$root/$folder", MAX_DEPTH).orEmpty().map { it.copy(path = "$folder/${it.path}") }
+        }
+    return SaveSnapshot((top + below).associateBy { it.path })
+}
+
+private const val MAX_DEPTH = 12

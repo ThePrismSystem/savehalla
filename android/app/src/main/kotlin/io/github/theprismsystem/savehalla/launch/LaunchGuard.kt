@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
+import io.github.theprismsystem.savehalla.core.launch.holding
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -78,7 +79,7 @@ class LaunchGuard(
     ) {
         val access = RoutedRootAccess(HelperRootAccess(held.session), LocalRootAccess())
         val sync = graph.emulatorSync(client, SaveTools.collector(held.session))
-        var seen: LaunchGlance? = null
+        var seen: List<LaunchGlance> = emptyList()
         val check =
             LaunchCheck(
                 client.sync,
@@ -87,17 +88,19 @@ class LaunchGuard(
                 log = { Log.i(TAG, it) },
             )
         val decision = check.check(held.pkg, deviceId)
-        val glance = seen
-        if (decision is LaunchDecision.Offer && glance != null) {
-            val shown = ui(decision, glance)
+        val glances = seen
+        if (decision is LaunchDecision.Offer) {
+            val shown = ui(decision, glances)
             if (overlayAllowed(held.session)) {
                 val puller = graph.pullRunner(client, held.session, held.pkg)
-                // A pull stops before writing once the helper has let the emulator run.
-                val pass = glance.run.pullPass(access).let { PullPass(it.run, it.access) { !held.released } }
                 val outcomes =
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { offer ->
+                        val path = offer.target.game.path
+                        val glance = checkNotNull(glances.holding(path))
+                        // A pull stops before writing once the helper has let the emulator run.
+                        val pass = glance.run.pullPass(access).let { PullPass(it.run, it.access) { !held.released } }
                         val located =
-                            glance.plan.entries[offer.target.game.path]
+                            glance.plan.entries[path]
                                 .orEmpty()
                                 .keys
                                 .toList()
@@ -132,7 +135,7 @@ class LaunchGuard(
 
     private fun ui(
         offer: LaunchDecision.Offer,
-        glance: LaunchGlance,
+        glances: List<LaunchGlance>,
     ): LaunchUi {
         val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
         return LaunchUi(
@@ -141,7 +144,11 @@ class LaunchGuard(
                 LaunchGameUi(
                     catalog.byId(game.target.romId)?.let { it.name ?: it.fsName }
                         ?: path.substringAfterLast('/').substringBeforeLast('.'),
-                    glance.plan.entries[path]
+                    glances
+                        .holding(path)
+                        ?.plan
+                        ?.entries
+                        ?.get(path)
                         ?.values
                         ?.maxOfOrNull { it.mtimeMs },
                     RommTime.epochMs(game.remote.updatedAt),

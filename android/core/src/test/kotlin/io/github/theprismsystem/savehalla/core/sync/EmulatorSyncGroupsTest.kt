@@ -5,8 +5,11 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
+import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
+import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
@@ -14,7 +17,6 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Emulators synced one group of games at a time: RetroArch by core, melonDS by save folder. */
@@ -60,10 +62,86 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(1, states.size)
     }
 
-    @Test
-    fun melonSavesHaveNoLaunchCheck() {
-        assertNull(runBlocking { glanceSync(listOf(melon)).glance(melonPkg, access) })
+    private fun melonGame(prefs: String? = null): File {
+        settings.update { it.copy(watched = setOf(melonPkg)) }
+        prefs?.let { melonPrefs.writeText("<map>$it</map>") }
+        val game = File(games, "Kart (USA).nds").apply { writeText("rom") }
+        identities[game.name] = GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0)
+        roms += rom(11, "AMCE", platform = "nds")
+        return game
     }
+
+    private fun melonSync() = sync(listOf(dolphin, melon), forPackage = melonPkg, twoWay = twoWay())
+
+    @Test
+    fun watermelonDsVersionRestoresBesideTheGame() {
+        val game = melonGame()
+        write("Kart (USA).sav", under = games)
+        sync(listOf(dolphin, melon), forPackage = melonPkg)
+        val outcome = restore(listOf(dolphin, melon), melonPkg, game, version(11, "melonds"))
+        assertEquals(RestoreOutcome.Restored, outcome)
+        val request = restored.single().collect
+        assertEquals("melonds", request.layout)
+        assertEquals(games.path, request.saveRoot)
+        assertTrue(kept("Kart (USA).sav"))
+    }
+
+    @Test
+    fun watermelonDsVersionRestoresIntoThePickedFolder() {
+        val picked = File(dir, "picked").apply { mkdirs() }
+        val game =
+            melonGame(
+                """<boolean name="use_rom_dir" value="false" />""" +
+                    """<set name="sram_dir"><string>${picked.path}</string></set>""" +
+                    """<boolean name="save_file_use_srm_extension" value="true" />""",
+            )
+        write("Kart (USA).srm", under = picked)
+        sync(listOf(dolphin, melon), forPackage = melonPkg)
+        assertEquals(RestoreOutcome.Restored, restore(listOf(dolphin, melon), melonPkg, game, version(11, "libretro")))
+        val request = restored.single().collect
+        assertEquals("libretro", request.layout)
+        assertEquals(picked.path, request.saveRoot)
+    }
+
+    @Test
+    fun watermelonDsNewerRommSaveIsOffered() {
+        val game = melonGame()
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write("Kart (USA).sav", under = games)
+        melonSync()
+        // Another device saved since.
+        remoteSaves = listOf(version(11, "melonds", hash = "theirs"))
+        val offer = assertIs<LaunchDecision.Offer>(launchCheck(listOf(dolphin, melon), melonPkg))
+        assertEquals(listOf(game.path), offer.games.map { it.target.game.path })
+    }
+
+    private fun version(
+        romId: Int,
+        layout: String,
+        hash: String = "older",
+    ) = RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", hash, romId, layout, "dev-2")
+
+    private fun restore(
+        definitions: List<EmulatorDefinition>,
+        pkg: String,
+        game: File,
+        version: RommSave,
+    ): RestoreOutcome {
+        val sync = glanceSync(definitions)
+        val versions = Versions(twoWay().puller, access, { sync.glance(it, access) }, { false })
+        return runBlocking { versions.restore(game.path, version, pkg) }
+    }
+
+    private fun launchCheck(
+        definitions: List<EmulatorDefinition>,
+        pkg: String,
+    ): LaunchDecision {
+        val sync = glanceSync(definitions)
+        return runBlocking { LaunchCheck(saveSource, records::read, { sync.glance(it, access) }).check(pkg, "dev-1") }
+    }
+
+    /** Whether a safety copy of [name] was kept before the restore. */
+    private fun kept(name: String) = File(dir, "safety").walk().any { it.name == name }
 
     private val raPkg = "com.retroarch.aarch64"
     private val ra = File(dir, "retroarch").apply { mkdirs() }
@@ -104,6 +182,37 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
     }
 
     private fun raSync() = sync(listOf(dolphin, retroarch), forPackage = raPkg)
+
+    @Test
+    fun retroArchVersionRestoresIntoTheCoreFolder() {
+        val game = retroArchGame()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(RestoreOutcome.Restored, restore(listOf(dolphin, retroarch), raPkg, game, version(9, "mgba")))
+        val request = restored.single().collect
+        assertEquals("mgba", request.layout)
+        assertEquals("${ra.path}/saves/mGBA", request.saveRoot)
+        assertTrue(kept("Quest (USA).srm"))
+    }
+
+    @Test
+    fun retroArchNewerRommSaveIsOffered() {
+        val game = retroArchGame()
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
+        remoteSaves = listOf(version(9, "mgba", hash = "theirs"))
+        val offer = assertIs<LaunchDecision.Offer>(launchCheck(listOf(dolphin, retroarch), raPkg))
+        assertEquals(listOf(game.path), offer.games.map { it.target.game.path })
+    }
+
+    @Test
+    fun retroArchSyncingWithThisRommHasNoLaunchCheck() {
+        retroArchGame(config = raConfig + webdav + "webdav_url = \"https://romm.example/api/sync/retroarch/\"\n")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        remoteSaves = listOf(version(9, "mgba", hash = "theirs"))
+        assertEquals(LaunchDecision.Resume, launchCheck(listOf(dolphin, retroarch), raPkg))
+    }
 
     @Test
     fun retroArchSyncingWithThisRommIsSkipped() {
