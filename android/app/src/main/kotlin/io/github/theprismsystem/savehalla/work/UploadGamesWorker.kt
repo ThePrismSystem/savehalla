@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.sync.upToDate
 import io.github.theprismsystem.savehalla.core.upload.GameUploader
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import java.util.concurrent.TimeUnit
@@ -34,23 +35,10 @@ class UploadGamesWorker(
         val settings = graph.settings.read()
         val client = graph.romm()
         if (!settings.uploadGames || settings.signedIn == null || client == null) return Result.success()
-        val platforms =
-            graph.definitions
-                .filter { definition -> definition.packages.any { it in settings.watched } }
-                .flatMap { it.platforms }
-                .toSet()
+        val platforms = settings.watchedPlatforms(graph.definitions)
         val catalogs = CatalogSync(client, graph.catalog)
-        val catalog =
-            suspend {
-                try {
-                    catalogs
-                        .refresh(
-                            platforms,
-                        ).also { graph.times.update { it.copy(catalogMs = System.currentTimeMillis()) } }
-                } catch (_: RommException) {
-                    catalogs.cached()
-                }
-            }
+        // Read afresh every time: the games just sent should show up as RomM's.
+        val catalog = suspend { catalogs.upToDate(platforms, graph.times, System.currentTimeMillis(), maxAgeMs = 0) }
         val uploader =
             GameUploader(
                 client.games,

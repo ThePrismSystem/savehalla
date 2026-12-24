@@ -36,7 +36,6 @@ import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.inFolder
 import io.github.theprismsystem.savehalla.core.retroarch.withStemIdentity
-import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
@@ -477,19 +476,7 @@ class EmulatorSync(
             stores.library.update { scanned.keepingChangesIn(it) }
             stores.times.update { it.copy(libraryMs = now) }
         }
-        if (now - times.catalogMs >= DAY_MS) {
-            val platforms =
-                definitions
-                    .filter { definition ->
-                        definition.packages.any { it in settings.watched }
-                    }.flatMap { it.platforms }
-            try {
-                catalog.refresh(platforms.toSet())
-                stores.times.update { it.copy(catalogMs = now) }
-            } catch (_: RommException) {
-                // RomM's games from the last refresh stand in until RomM answers again.
-            }
-        }
+        catalog.upToDate(settings.watchedPlatforms(definitions), stores.times, now, DAY_MS)
     }
 
     /**

@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.settings
 
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,6 +32,10 @@ data class Settings(
     /** What RomM allowed at the last sign-in. */
     val scopes: Set<String> = emptySet(),
 ) {
+    /** The platforms of the emulators the player watches. */
+    fun watchedPlatforms(definitions: List<EmulatorDefinition>): Set<String> =
+        definitions.filter { definition -> definition.packages.any { it in watched } }.flatMap { it.platforms }.toSet()
+
     /** Where the sign-in stands. */
     val account: Account
         get() {

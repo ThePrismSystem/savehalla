@@ -31,6 +31,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A newly watched emulator's games match RomM's on its first sync. Before, they could wait up to a
+  day for SaveHalla to read RomM's games for that platform.
 - The Emulators screen counts Banana Native's games, and the Games screen lists them under Banana
   Native. Before, it showed 0 games and grouped them under another Switch emulator.
 - Signing out stops the job that sends RomM the games it lacks. Before, it went on calling RomM.

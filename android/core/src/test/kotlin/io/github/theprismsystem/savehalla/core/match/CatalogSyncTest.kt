@@ -5,6 +5,8 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RomPage
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
+import io.github.theprismsystem.savehalla.core.sync.upToDate
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -44,12 +46,33 @@ class CatalogSyncTest {
     private val ps2 = RommPlatform(2, "ps2", "PlayStation 2")
     private val snes = RommPlatform(3, "snes", "Super Nintendo")
 
+    private companion object {
+        const val START = 1_000_000L
+        const val HOUR = 60L * 60 * 1000
+        const val DAY = 24 * HOUR
+    }
+
     private fun store() = JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() }
 
     @AfterTest
     fun cleanUp() {
         dir.deleteRecursively()
     }
+
+    @Test
+    fun newlyWatchedPlatformRefreshesTheCatalog() =
+        runBlocking {
+            val times = JsonFileStore(File(dir, "times.json"), RefreshTimes.serializer()) { RefreshTimes() }
+            val catalogs = CatalogSync(FakeRomm(mapOf(ngc to 2, ps2 to 3)), store())
+            assertEquals(2, catalogs.upToDate(setOf("gamecube"), times, START, DAY).size)
+            requests.clear()
+            // Within the day the same platforms, under any of their names, come from the copy.
+            assertEquals(2, catalogs.upToDate(setOf("ngc"), times, START + HOUR, DAY).size)
+            assertEquals(emptyList(), requests)
+            // A platform the copy wasn't read for, such as a newly watched emulator's, reads RomM the same day.
+            assertEquals(5, catalogs.upToDate(setOf("gamecube", "ps2"), times, START + HOUR, DAY).size)
+            assertEquals(START + HOUR, times.read().catalogMs)
+        }
 
     @Test
     fun readsAllPages() =
