@@ -47,7 +47,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
   and game folders from ARMSX2's own settings. NetherSX2 and ARMSX2 memory cards and save states
   are found after you move their folders, and a game's own memory card is used for that game.
 - DuckStation memory cards and save states are found after you move their folders or name a
-  shared card in its settings, and a game's own card type is used for that game.
+  shared card in its settings, and a game's own card type and shared card are used for that game.
 - RetroArch saves and states are found after a core, content folder or game override moves their
   folder.
 - Dolphin's Wii saves are found after you pick a Wii NAND Root in its settings, and its memory

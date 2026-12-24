@@ -624,6 +624,24 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun duckStationGameUsesTheSharedCardItsSettingsName() {
+        val station = File(dir, "duckstation")
+        val duckstation =
+            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        duckstationWithACard()
+        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
+        cards.remove("memcards/Final Fantasy VII_1.mcd")
+        val own = File(dir, "sd/ff7.mcd").apply { parentFile.mkdirs() }.apply { writeText("card") }
+        cards[own.path] = listOf("SCUS-94163")
+        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = ${own.path}\n", station)
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        // Sigil reads a shared card by its usual name; for this game that is the card its settings name.
+        val request = requests.single()
+        assertEquals("Shared", request.options["Card1Type"])
+        assertEquals(own.path, request.redirects["memcards/shared_card_1.mcd"])
+    }
+
+    @Test
     fun unreadableCardStopsTheRunBeforeAnyPull() {
         val duckstation = duckstationWithACard()
         val station = "com.github.stenzek.duckstation"

@@ -420,7 +420,10 @@ class DefinitionFixturesTest {
             ),
             moved("duckstation", "duckstation-moved"),
         )
-        assertEquals(GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL), duckstation.gameSettings)
+        assertEquals(
+            "gamesettings" to GameSettingsNaming.SERIAL,
+            duckstation.gameSettings?.let { it.folder to it.naming },
+        )
         val files =
             File(fixture("duckstation-moved"), "gamesettings").listFiles().orEmpty().associate {
                 it.name to
@@ -428,6 +431,26 @@ class DefinitionFixturesTest {
             }
         val ff7 = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
         assertEquals(mapOf("Card1Type" to "Shared"), duckstation.gameOptions(files, ff7))
+    }
+
+    @Test
+    fun duckStationGameSettingsNameItsOwnSharedCard() {
+        val duckstation = definition("duckstation")
+        val ff7 = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
+        val folder = { relative: String -> "/data/root/$relative" }
+        // A relative card is below the card folder; an absolute one is used as it is.
+        val files =
+            mapOf(
+                "SCUS-94163.ini" to "[MemoryCards]\nCard1Type = Shared\nCard1Path = ff7.mcd\nCard2Path = /sd/two.mcd\n",
+                "SLUS-00594.ini" to "[MemoryCards]\nCard1Path = other.mcd\n",
+            )
+        assertEquals(
+            mapOf(
+                "memcards/shared_card_1.mcd" to "/data/root/memcards/ff7.mcd",
+                "memcards/shared_card_2.mcd" to "/sd/two.mcd",
+            ),
+            duckstation.gameRedirects(files, ff7, folder),
+        )
     }
 
     @Test

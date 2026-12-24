@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
+import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
@@ -57,6 +58,10 @@ data class EmulatorRun(
 ) {
     /** [options], changed by [game]'s own settings. */
     fun optionsFor(game: GameIdentity): Map<String, String> = options + definition.gameOptions(gameSettings, game)
+
+    /** [redirects], with the files [game]'s own settings point elsewhere. */
+    fun redirectsFor(game: GameIdentity): Map<String, String> =
+        redirects + definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
 }
 
 sealed interface BackupOutcome {
@@ -240,7 +245,7 @@ class BackupRunner(
             emulator.optionsFor(identity),
             settings.profiles[pkg] ?: emulator.profile,
             base?.let { BASE64_IN.decode(it) },
-            emulator.redirects,
+            emulator.redirectsFor(identity),
         )
 
         private fun keep(target: GameTarget): Step {

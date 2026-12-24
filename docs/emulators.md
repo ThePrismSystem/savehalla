@@ -99,7 +99,7 @@ Sources:
 - Save folder: `{android_data}/files`
 - Game folders: `[GameList] RecursivePaths` and `Paths` in `settings.ini`
 - Moved saves: `[MemoryCards] Directory` in `settings.ini` moves the cards and `[Folders] SaveStates` the states, a relative path being below the save folder. `[MemoryCards] Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
-- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `[Folders] GameSettings` can move
+- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `[Folders] GameSettings` can move. A game's own `Card1Path` or `Card2Path` names the shared card it uses.
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
 - Memory cards are named after the game, so a game's card is found by the IDs on it

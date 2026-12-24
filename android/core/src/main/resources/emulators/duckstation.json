@@ -102,7 +102,21 @@
   ],
   "gameSettings": {
     "folder": "gamesettings",
-    "naming": "serial"
+    "naming": "serial",
+    "moves": [
+      {
+        "file": "memcards/shared_card_1.mcd",
+        "section": "MemoryCards",
+        "key": "Card1Path",
+        "relativeTo": "memcards"
+      },
+      {
+        "file": "memcards/shared_card_2.mcd",
+        "section": "MemoryCards",
+        "key": "Card2Path",
+        "relativeTo": "memcards"
+      }
+    ]
   },
   "states": [
     {

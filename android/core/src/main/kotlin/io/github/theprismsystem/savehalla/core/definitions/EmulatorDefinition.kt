@@ -103,6 +103,18 @@ fun EmulatorDefinition.gameOptions(
     files: Map<String, String>,
     game: GameIdentity,
 ): Map<String, String> {
+    val parsed = ownSettings(files, game)
+    return options
+        .mapNotNull { source ->
+            parsed.mapNotNull { it[source.section]?.get(source.key) }.lastOrNull()?.let { source.option to it }
+        }.toMap()
+}
+
+/** [game]'s own settings files among [files], parsed, in the order the emulator layers them. */
+private fun EmulatorDefinition.ownSettings(
+    files: Map<String, String>,
+    game: GameIdentity,
+): List<Map<String, Map<String, String>>> {
     val names =
         when (gameSettings?.naming) {
             GameSettingsNaming.SERIAL -> listOf("${game.titleId}.ini")
@@ -116,21 +128,33 @@ fun EmulatorDefinition.gameOptions(
                 listOf("${id.take(1)}.ini", "${id.take(PREFIX)}.ini") + files.keys.filter { own.matches(it) }.sorted()
             }
         }
-    val parsed = names.mapNotNull { files[it] }.map(IniFile::parse)
-    return options
-        .mapNotNull { source ->
-            parsed.mapNotNull { it[source.section]?.get(source.key) }.lastOrNull()?.let { source.option to it }
-        }.toMap()
+    return names.mapNotNull { files[it] }.map(IniFile::parse)
 }
 
 /** Dolphin's per-game settings for every region of a game are named after the ID's first three characters. */
 private const val PREFIX = 3
 
-/** A [folder] below the save root of per-game INI files, named after each game as [naming] says. */
+/**
+ * A [folder] below the save root of per-game INI files, named after each game as [naming] says. [moves] are
+ * files a game's own settings can point elsewhere.
+ */
 @Serializable
 data class GameSettingsFiles(
     val folder: String,
     val naming: GameSettingsNaming,
+    val moves: List<GameMove> = emptyList(),
+)
+
+/**
+ * A [file] below the save root that a game's own [key] in [section] points elsewhere, below the [relativeTo]
+ * folder when relative: DuckStation's own shared card for a game.
+ */
+@Serializable
+data class GameMove(
+    val file: String,
+    val section: String,
+    val key: String,
+    val relativeTo: String,
 )
 
 @Serializable
@@ -146,4 +170,24 @@ enum class GameSettingsNaming {
     /** PCSX2's: `<serial>_<CRC>.ini`, the CRC being eight hex digits. */
     @SerialName("serial-crc")
     SERIAL_CRC,
+}
+
+/**
+ * The files [game]'s own settings point elsewhere, by their place below the save root: an absolute path as
+ * it is, a relative one below its move's folder, which [folder] gives as a real path.
+ */
+fun EmulatorDefinition.gameRedirects(
+    files: Map<String, String>,
+    game: GameIdentity,
+    folder: (String) -> String,
+): Map<String, String> {
+    val moves = gameSettings?.moves.orEmpty()
+    if (moves.isEmpty()) return emptyMap()
+    val parsed = ownSettings(files, game)
+    return moves
+        .mapNotNull { move ->
+            parsed.mapNotNull { it[move.section]?.get(move.key) }.lastOrNull()?.let { value ->
+                move.file to if (value.startsWith("/")) value else "${folder(move.relativeTo)}/$value"
+            }
+        }.toMap()
 }

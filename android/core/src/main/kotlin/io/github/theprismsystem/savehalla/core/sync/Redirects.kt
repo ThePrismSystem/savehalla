@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
+import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SecondaryRoot
 
@@ -55,12 +57,39 @@ suspend fun SaveRootAccess.redirectsFor(
         folders?.secondaryRoots.orEmpty().flatMap { second ->
             secondaryFolders(second, moved[second.folder] ?: "$root/${second.folder}", file)
         }
+    val gameFiles =
+        definition.gameSettings
+            ?.let { own -> gameMovedFiles(own, moved[own.folder] ?: "$root/${own.folder}") }
+            .orEmpty()
     val cards =
         definition.dolphinCards
             ?.let { readText(file(it)) }
             ?.let(DolphinCards::redirects)
             .orEmpty()
-    return Redirects(cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders)
+    return Redirects(cards + moved + secondary + gameFiles + SaveFolders.redirects(global, perGame.orEmpty()).folders)
+}
+
+/**
+ * Files games' own settings name by an absolute path, each listed by its name below its move's folder, so the
+ * scan sees them; a relative one is in that folder already. [folder] is where the settings files really are.
+ */
+private suspend fun SaveRootAccess.gameMovedFiles(
+    own: GameSettingsFiles,
+    folder: String,
+): List<Pair<String, String>> {
+    if (own.moves.isEmpty()) return emptyList()
+    return walk(folder, 1)
+        ?.entries
+        .orEmpty()
+        .filter { !it.isDirectory && it.path.endsWith(".ini") }
+        .mapNotNull { readText("$folder/${it.path}")?.let(IniFile::parse) }
+        .flatMap { ini ->
+            own.moves.mapNotNull { move ->
+                ini[move.section]?.get(move.key)?.takeIf { it.startsWith("/") }?.let {
+                    "${move.relativeTo}/${it.substringAfterLast('/')}" to it
+                }
+            }
+        }
 }
 
 /** The folders [second] holds [SecondaryRoot.depth] levels down that its folder, really at [primary], doesn't have. */
