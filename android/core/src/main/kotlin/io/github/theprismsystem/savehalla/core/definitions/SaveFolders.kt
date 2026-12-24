@@ -6,15 +6,29 @@ import kotlinx.serialization.Serializable
 import org.w3c.dom.Element
 
 /**
- * Where the player moved a game's saves, for layouts that keep them in `saves/<title id>` with the
- * device save in `saves/<title id>_device`, as the peanuts layout does. [global] names one folder
- * that holds a `<title id>` folder per game; [perGame] names a game's own folder, used as it is.
+ * Where the player moved saves out of the save root. [global] and [perGame] are for layouts that keep
+ * them in `saves/<title id>` with the device save in `saves/<title id>_device`, as the peanuts layout
+ * does: [global] names one folder that holds a `<title id>` folder per game, and [perGame] names a
+ * game's own folder, used as it is. [moves] are other folders below the root that a setting can move.
  */
 @Serializable
 data class SaveFolders(
     val global: SaveRootSource? = null,
     val perGame: PerGameFolders? = null,
+    val moves: List<MovedFolder> = emptyList(),
 ) {
+    /**
+     * Where each of [moves] went, by its folder below the root. [read] gives a settings file's text by
+     * its [PathTemplate].
+     */
+    suspend fun moved(read: suspend (String) -> String?): Map<String, String> =
+        moves
+            .mapNotNull { move ->
+                move.from
+                    .firstNotNullOfOrNull { source -> read(source.file)?.let(source::rootFrom) }
+                    ?.let { move.folder to it.trimEnd('/') }
+            }.toMap()
+
     companion object {
         private const val SAVES = "saves"
         private const val DEVICE = "_device"
@@ -36,6 +50,13 @@ data class SaveFolders(
         }
     }
 }
+
+/** A [folder] below the save root that a setting can move elsewhere: the first of [from] that names a folder wins. */
+@Serializable
+data class MovedFolder(
+    val folder: String,
+    val from: List<SaveRootSource>,
+)
 
 /**
  * A prefs-xml file ([file] is a [PathTemplate]) whose strings named `<keyPrefix><title id>` each name

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -275,6 +276,31 @@ class DefinitionFixturesTest {
 
     private fun prefs(vararg strings: Pair<String, String>) =
         strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" }
+
+    /** The folders [id]'s settings in the fixture [fixture] move, with `{android_data}/files` as the fixture. */
+    private fun moved(
+        id: String,
+        fixture: String,
+    ): Map<String, String> =
+        runBlocking {
+            checkNotNull(definition(id).saveFolders).moved { file ->
+                readerFor(fixture)(file.removePrefix("{android_data}/files/"))
+            }
+        }
+
+    @Test
+    fun edenReadsMovedSaveAndNandFolders() {
+        // Android's [UI] Paths keys win over [Data Storage]; an empty save folder means the NAND's.
+        assertEquals(
+            mapOf(
+                "nand" to "/storage/1234-ABCD/Eden/nand",
+                "nand/user/save" to "/storage/1234-ABCD/Eden Saves!/user/save",
+            ),
+            moved("eden", "eden-moved"),
+        )
+        assertEquals(mapOf("nand" to "/storage/1234-ABCD/old/nand"), moved("eden", "eden-nand-only"))
+        assertEquals(emptyMap(), moved("eden", "eden"))
+    }
 
     @Test
     fun peanutsReadsItsGlobalAndPerGameSaveFolders() {

@@ -50,5 +50,6 @@ suspend fun SaveRootAccess.redirectsFor(
             readText(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
         }
     val perGame = folders.perGame?.let { source -> readText(PathTemplate.resolve(source.file, pkg))?.let(source::read) }
-    return SaveFolders.redirects(global, perGame.orEmpty())
+    val moved = folders.moved { readText(PathTemplate.resolve(it, pkg)) }
+    return Redirects(moved + SaveFolders.redirects(global, perGame.orEmpty()).folders)
 }

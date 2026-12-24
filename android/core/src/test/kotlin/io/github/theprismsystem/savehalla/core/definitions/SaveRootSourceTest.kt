@@ -59,8 +59,19 @@ class SaveRootSourceTest {
 
     @Test
     fun gameFolderFormatsAreNotSaveRoots() {
-        assertFailsWith<IllegalStateException> { SaveRootSource("x.ini", SourceFormat.INI).read("[General]\n") }
+        assertFailsWith<IllegalStateException> { SaveRootSource("x.xml", SourceFormat.XML_LIST).read("<a/>") }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.ini", SourceFormat.INI).read("[General]\n") }
         assertFailsWith<IllegalArgumentException> { SaveRootSource("x.yml", SourceFormat.YAML_KEY).read("a: b\n") }
+    }
+
+    @Test
+    fun iniKeyIsReadFromItsOwnSection() {
+        val source = SaveRootSource("config.ini", SourceFormat.INI, "Paths\\save_directory", section = "UI")
+        val text =
+            "[Other]\nPaths\\save_directory=/wrong\n[UI]\nPaths\\save_directory\\default=false\n" +
+                "Paths\\save_directory = \"/storage/1234-ABCD/A=B\"\n"
+        assertEquals("/storage/1234-ABCD/A=B", source.read(text))
+        assertNull(source.read("[UI]\nPaths\\save_directory=\n"))
     }
 
     @Test

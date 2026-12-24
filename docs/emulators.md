@@ -33,6 +33,7 @@ Sources:
 - Systems: Switch
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
+- Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. When it's empty, saves stay in the NAND folder, which `[UI] Paths\nand_directory` or else `[Data%20Storage] nand_directory` can move.
 - Save layout in sigil: `eden`
 - Save states: not backed up
 
@@ -40,6 +41,10 @@ Sources:
 
 - src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
 - argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title
+- src/android/app/src/main/jni/android_config.cpp: ReadUIValues reads Paths\nand_directory and Paths\save_directory under [UI] after Config::ReadDataStorageValues, a NAND folder only when set, and an empty save folder means the NAND folder
+- src/frontend_common/config.cpp: ReadDataStorageValues reads nand_directory under [Data%20Storage]; a path holding characters such as ! or = is written in quotes, which are dropped on reading
+- src/core/hle/service/filesystem/filesystem.cpp: save data is rooted at the save folder, so saves are under \<save folder>/user/save
+- src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/\<volume>/\<folder>
 
 ## Azahar
 

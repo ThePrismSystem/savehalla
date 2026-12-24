@@ -16,7 +16,7 @@ enum class SourceFormat {
     @SerialName("text")
     TEXT,
 
-    /** An INI file; used for game folders, whose keys can repeat. */
+    /** An INI file: a save root is [SaveRootSource.key] in its section; game folders take every key that matches. */
     @SerialName("ini")
     INI,
 
@@ -46,6 +46,8 @@ data class SaveRootSource(
     val key: String? = null,
     val onlyIf: PreferenceCondition? = null,
     val subfolder: String? = null,
+    /** For an INI file, the section [key] is in. */
+    val section: String? = null,
 ) {
     /** The save root as a path: the folder [text] names, and [subfolder] under it. */
     fun rootFrom(text: String): String? {
@@ -58,7 +60,8 @@ data class SaveRootSource(
         when (format) {
             SourceFormat.TEXT -> text.lineSequence().firstOrNull()?.trim()
             SourceFormat.YAML_KEY -> yamlValue(text)
-            SourceFormat.INI, SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
+            SourceFormat.INI -> iniValue(text)
+            SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
                 error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
                 XmlText.parse(text)?.let { prefs ->
@@ -68,6 +71,26 @@ data class SaveRootSource(
                         ?.takeIf { onlyIf == null || prefs.value(onlyIf.key) == onlyIf.value }
                 }
         }?.ifEmpty { null }
+
+    /** [key]'s value in [section], without the quotes some emulators put around paths. */
+    private fun iniValue(text: String): String? {
+        val name = requireNotNull(key) { "An INI save root needs a key" }
+        var current: String? = null
+        return text
+            .lineSequence()
+            .map { it.trim() }
+            .firstNotNullOfOrNull { line ->
+                when {
+                    line.startsWith("[") && line.endsWith("]") -> {
+                        current = line.substring(1, line.length - 1).trim()
+                        null
+                    }
+                    current == section && '=' in line && line.substringBefore('=').trim() == name ->
+                        line.substringAfter('=').trim().removeSurrounding("\"")
+                    else -> null
+                }
+            }
+    }
 
     private fun yamlValue(text: String): String? {
         val name = requireNotNull(key) { "yaml-key needs a key" }

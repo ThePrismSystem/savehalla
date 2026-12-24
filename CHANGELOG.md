@@ -38,6 +38,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Eden and Eden Duo saves are found after you move the save folder or the NAND folder in Eden's
+  settings.
 - When RomM turns down a sign-in, setup shows what RomM said. Before, every refusal read as
   RomM being out of reach.
 - A dropped connection while setup waits for you to approve the sign-in no longer ends it.
