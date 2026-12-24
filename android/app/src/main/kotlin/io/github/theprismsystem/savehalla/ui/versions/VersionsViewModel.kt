@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.runCancellable
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
@@ -143,7 +144,7 @@ class VersionsViewModel(
                     null, deviceId -> null
                     else ->
                         names.getOrPut(device) {
-                            runCatching { client.sync.deviceName(device) }.getOrNull()
+                            runCancellable { client.sync.deviceName(device) }.getOrNull()
                                 ?: device
                         }
                 }
