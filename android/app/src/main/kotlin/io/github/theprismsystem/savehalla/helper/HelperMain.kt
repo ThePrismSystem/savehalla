@@ -38,7 +38,14 @@ object HelperMain {
                 exitProcess(EXIT_TAKEN)
             }
         Log.i(TAG, "Helper $version started by $starter, serving UID $appUid")
-        HelperServer(socket, appUid, starter, version).run()
+        val server = HelperServer(socket, appUid, starter, version)
+        val crash = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            // A held emulator would stay frozen once the helper is gone.
+            runCatching { server.releaseAll() }
+            crash?.uncaughtException(thread, e)
+        }
+        server.run()
         exitProcess(0)
     }
 

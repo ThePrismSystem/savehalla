@@ -25,6 +25,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A restore from RomM that stops partway always puts the save from before it back. If even that
   fails, the game isn't backed up until the next sync has put that save back, so a half-written save
   can't reach RomM.
+- The root helper answers a request that fails with an error instead of shutting down, and a link
+  to a removed folder no longer stops it. If the helper does crash, it first lets any emulator it
+  was holding at launch run again.
 
 ## [0.1.0-alpha.1] - 2026-12-24
 

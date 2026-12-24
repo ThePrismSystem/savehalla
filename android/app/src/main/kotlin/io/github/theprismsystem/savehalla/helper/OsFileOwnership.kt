@@ -22,7 +22,7 @@ class OsFileOwnership : FileOwnership {
         model: File,
         target: File,
     ) {
-        val stat = Os.lstat(model.path)
+        val stat = attempt(model) { Os.lstat(model.path) } ?: return
         apply(target, stat.st_uid, stat.st_gid, stat.st_mode and PERMISSIONS, label(model))
     }
 
@@ -30,7 +30,7 @@ class OsFileOwnership : FileOwnership {
         folder: File,
         target: File,
     ) {
-        val stat = Os.lstat(folder.path)
+        val stat = attempt(folder) { Os.lstat(folder.path) } ?: return
         val mode = if (target.isDirectory) stat.st_mode and PERMISSIONS else stat.st_mode and FILE_PERMISSIONS
         apply(target, stat.st_uid, stat.st_gid, mode, label(folder))
     }
@@ -56,7 +56,7 @@ class OsFileOwnership : FileOwnership {
                     ).use { attempt(target) { Os.setxattr("/proc/self/fd/${it.fd}", LABEL, bytes, 0) } }
             }
         } finally {
-            Os.close(fd)
+            attempt(target) { Os.close(fd) }
         }
     }
 

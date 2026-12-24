@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.ListDir
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
@@ -166,6 +167,20 @@ class HelperDeviceTest {
             assertEquals(Os.stat(folder.path).st_uid, Os.lstat(target.path).st_uid)
             folder.deleteRecursively()
             elsewhere.delete()
+            Unit
+        }
+
+    @Test
+    fun listingWithADanglingLinkKeepsTheHelperUp() =
+        runBlocking {
+            val folder = File(context.filesDir, "dangling").also { it.deleteRecursively() }
+            File(folder.also { it.mkdirs() }, "save.bin").writeBytes(byteArrayOf(1))
+            Os.symlink(File(context.filesDir, "removed").path, File(folder, "gone.bin").path)
+            val (listed, _) = session.call { ListDir(it, folder.path) }
+            assertEquals(listOf("save.bin"), assertIs<Entries>(listed).entries.map { it.path })
+            val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
+            assertIs<HelloOk>(hello)
+            folder.deleteRecursively()
             Unit
         }
 

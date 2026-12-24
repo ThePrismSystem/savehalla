@@ -1,13 +1,13 @@
 ---
 # savehalla-8vfn
 title: Unexpected errors kill the root helper and leave held emulators paused
-status: todo
+status: completed
 type: bug
 priority: critical
 tags:
     - pr-1
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-24T15:16:24Z
 parent: savehalla-xcni
 ---
 
@@ -17,9 +17,9 @@ PR 1: Stop silent data problems. Found by: App code review, Core code review, Si
 
 ## Checklist
 
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
 
 ## Review findings
 
@@ -53,3 +53,7 @@ Fix: map a missing child to a skipped entry (`mapNotNull`), or report it as a no
 - Tests to add: a `HelperRequestHandlerTest` case where `ListDir` hits a vanishing child, expecting the child skipped or a Failure. Also a test that any `RuntimeException` becomes a Failure response.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+HelperRequestHandler.handle answers any Exception with Failure(IO) (Errors still end the process). ListDir leaves out a child that's gone or a link to nothing. OsFileOwnership's lstat and close go through attempt(). HelperMain installs an uncaught-exception handler that releases every hold (SIGCONT) before the default handler ends the process. Tests: HelperRequestHandlerTest.fileDeletedDuringAWalkIsSkipped, HelperRequestHandlerTest.requestThatThrowsAnswersAFailure, HelperRequestHandlerTest.danglingSymlinkDoesNotEndTheWalk (guard; the walk already skipped it), device HelperDeviceTest.listingWithADanglingLinkKeepsTheHelperUp.

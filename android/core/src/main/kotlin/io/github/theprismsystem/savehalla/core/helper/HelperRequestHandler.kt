@@ -2,7 +2,6 @@ package io.github.theprismsystem.savehalla.core.helper
 
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import java.io.File
-import java.io.IOException
 import java.io.RandomAccessFile
 
 /** Answers the app's requests, only inside the folders [policy] allows. */
@@ -23,12 +22,13 @@ class HelperRequestHandler(
         request: HelperRequest,
         payload: ByteArray = NONE,
     ): Pair<HelperResponse, ByteArray> =
-        try {
-            dispatch(request, payload)
-        } catch (e: PathRejected) {
-            Failure(request.id, FailureCode.REJECTED_PATH, e.message.orEmpty()) to NONE
-        } catch (e: IOException) {
-            Failure(request.id, FailureCode.IO, e.message.orEmpty()) to NONE
+        // Whatever a request runs into is answered: an error left to the thread would end the helper.
+        runCatching { dispatch(request, payload) }.getOrElse { e ->
+            when (e) {
+                is PathRejected -> Failure(request.id, FailureCode.REJECTED_PATH, e.message.orEmpty()) to NONE
+                is Exception -> Failure(request.id, FailureCode.IO, e.message.orEmpty()) to NONE
+                else -> throw e
+            }
         }
 
     private fun dispatch(
@@ -93,7 +93,8 @@ class HelperRequestHandler(
     private fun list(request: ListDir): HelperResponse {
         val dir = policy().check(request.path)
         val children = dir.listFiles() ?: return notFound(request.id, request.path)
-        return Entries(request.id, children.sortedBy { it.name }.map { requireNotNull(it.entry(it.name)) })
+        // A child gone since the listing, or a link to nothing, is left out.
+        return Entries(request.id, children.sortedBy { it.name }.mapNotNull { it.entry(it.name) })
     }
 
     private fun read(request: Read): Pair<HelperResponse, ByteArray> {
