@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -36,6 +37,7 @@ import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -58,14 +60,26 @@ class StatusScreenDeviceTest {
         summary: Summary = Summary.AllInRomm,
         fontScale: Float = 1f,
         failures: List<String> = emptyList(),
+        notificationsOff: Boolean = false,
+        actions: StatusActions = StatusActions(),
     ) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 SaveHallaTheme {
                     StatusScreen(
-                        StatusUiState(summary, needs, recent, emptyMap(), false, now, now, failures = failures),
-                        StatusActions(),
+                        StatusUiState(
+                            summary,
+                            needs,
+                            recent,
+                            emptyMap(),
+                            false,
+                            now,
+                            now,
+                            failures = failures,
+                            notificationsOff = notificationsOff,
+                        ),
+                        actions,
                     )
                 }
             }
@@ -87,6 +101,21 @@ class StatusScreenDeviceTest {
     fun emulatorFailureShowsUnderTheHeadline() {
         show(Summary.Failing(1), failures = listOf("Dolphin: Can't find Dolphin's saves"))
         rule.onNodeWithText("Dolphin: Can't find Dolphin's saves").assertIsDisplayed()
+    }
+
+    @Test
+    fun notificationsOffSaysSoAndOffersTheSetting() {
+        val opened = mutableListOf<Unit>()
+        show(notificationsOff = true, actions = StatusActions(onAllowNotifications = { opened += Unit }))
+        rule.onNodeWithText(text(R.string.status_notifications_off)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_allow_notifications)).performClick()
+        assertEquals(1, opened.size)
+    }
+
+    @Test
+    fun notificationsOnSaysNothingAboutThem() {
+        show()
+        rule.onNodeWithText(text(R.string.status_notifications_off)).assertDoesNotExist()
     }
 
     @Test

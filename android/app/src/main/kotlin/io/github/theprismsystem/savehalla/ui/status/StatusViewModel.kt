@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.ui.status
 
 import android.app.Application
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
@@ -124,6 +125,7 @@ class StatusViewModel(
                     .catalogMs
                     .takeIf { it > 0 },
             nowMs = now,
+            notificationsOff = !NotificationManagerCompat.from(getApplication<Application>()).areNotificationsEnabled(),
             failures =
                 StatusModel.emulatorFailures(records, graph.settings.read().watched).map { (pkg, reason) ->
                     getApplication<Application>().getString(R.string.status_emulator_failed, graph.nameOf(pkg), reason)

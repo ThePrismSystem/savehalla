@@ -61,6 +61,8 @@ data class StatusUiState(
     val uploadingGame: String? = null,
     /** Why watched emulators' last runs stopped, one "<emulator>: <reason>" line each. */
     val failures: List<String> = emptyList(),
+    /** Android won't show SaveHalla's notifications, so what needs the player only shows here. */
+    val notificationsOff: Boolean = false,
 )
 
 /** The game the Status screen has focused, with the screen's state, for the bottom screen. */
@@ -77,6 +79,7 @@ data class StatusActions(
     val onUploadNow: (StatusRow) -> Unit = {},
     val onStartHelper: () -> Unit = {},
     val onAllowFiles: () -> Unit = {},
+    val onAllowNotifications: () -> Unit = {},
 )
 
 /** Set on a game row that waits for the player's answer, which the row shows in amber. */
@@ -109,7 +112,7 @@ fun StatusScreen(
             event.type == KeyEventType.KeyDown && faceButton(event.key, selected, actions)
         },
     ) {
-        Headline(state.summary, state.uploadingGame, state.failures, actions)
+        Headline(state, actions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val panel = @Composable { panelModifier: Modifier ->
                 selected?.takeUnless { panelElsewhere }?.let {
@@ -160,11 +163,10 @@ internal fun canUpload(row: StatusRow) = !row.kind.asks && row.kind != RowKind.U
 
 @Composable
 private fun Headline(
-    summary: Summary,
-    uploadingGame: String?,
-    failures: List<String>,
+    state: StatusUiState,
     actions: StatusActions,
 ) {
+    val summary = state.summary
     val asks = summary is Summary.NeedsAnswer
     Column(Modifier.padding(top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -174,19 +176,27 @@ private fun Headline(
             color = if (asks) Tokens.NeedsAnswer else Tokens.Text,
             fontWeight = if (asks) FontWeight.Medium else FontWeight.Light,
         )
-        uploadingGame?.let {
+        state.uploadingGame?.let {
             Text(
                 stringResource(R.string.upload_progress, it),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Tokens.TextSecondary,
             )
         }
-        failures.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Tokens.Error) }
+        state.failures.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Tokens.Error) }
         if (summary == Summary.HelperStopped) {
             Button(actions.onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
         }
         if (summary == Summary.NoFilesAccess) {
             Button(actions.onAllowFiles) { Text(stringResource(R.string.action_allow_files)) }
+        }
+        if (state.notificationsOff) {
+            Text(
+                stringResource(R.string.status_notifications_off),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Tokens.NeedsAnswer,
+            )
+            Button(actions.onAllowNotifications) { Text(stringResource(R.string.action_allow_notifications)) }
         }
     }
 }

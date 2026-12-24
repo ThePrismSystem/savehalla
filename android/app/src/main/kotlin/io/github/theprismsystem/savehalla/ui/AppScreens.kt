@@ -141,6 +141,7 @@ private fun Status(models: AppModels) {
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,
                 onAllowFiles = { openFilesAccess(context) },
+                onAllowNotifications = { openNotificationSettings(context) },
             ),
             panelElsewhere = elsewhere,
         )
