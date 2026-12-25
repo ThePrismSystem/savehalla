@@ -151,7 +151,7 @@ class TwoWaySync(
                 conflicts =
                     all.conflicts.mapValues { (_, conflict) ->
                         val save = remote.saves[conflict.romId]
-                        val refused = conflict.pkg == pkg && conflict.slot == null && conflict.remoteId == null
+                        val refused = conflict.pkg == pkg && conflict.slot == null && !conflict.rommSideKnown
                         if (refused && save != null) {
                             conflict.withRemote(save)
                         } else {

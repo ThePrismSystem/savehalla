@@ -32,6 +32,12 @@ data class Conflict(
 ) {
     val key: String get() = Conflicts.key(pkg, path, slot)
 
+    /**
+     * Whether SaveHalla has seen RomM's side: a list showed it. A save upload RomM refused hasn't, until
+     * the next list fills it in.
+     */
+    val rommSideKnown: Boolean get() = remoteId != null
+
     fun withRemote(
         id: Int,
         updatedAt: String,
