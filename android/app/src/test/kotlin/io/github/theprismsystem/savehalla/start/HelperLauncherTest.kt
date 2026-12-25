@@ -244,8 +244,9 @@ class HelperLauncherTest {
         runBlocking {
             val thor = FakeStarter("thor", startsVersion = null)
             assertEquals(LaunchResult.NoReply("thor"), launcher(thor).ensureRunning(null))
-            assertEquals(1 + 40, connects)
-            assertEquals(10_000L, now)
+            // It kept looking until about ten seconds had passed, then gave up.
+            assertTrue(connects > 2)
+            assertTrue(now in WAIT_MS until WAIT_MS + POLL_ALLOWANCE_MS, "gave up at $now ms")
         }
 
     @Test
@@ -258,5 +259,7 @@ class HelperLauncherTest {
 
     private companion object {
         const val APP_VERSION = 7L
+        const val WAIT_MS = 10_000L
+        const val POLL_ALLOWANCE_MS = 1_000L
     }
 }

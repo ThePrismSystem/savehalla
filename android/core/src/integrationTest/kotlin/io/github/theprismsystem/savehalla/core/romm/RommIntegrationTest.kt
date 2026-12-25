@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.romm
 
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
+import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.core.upload.GameUpload
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -119,13 +120,17 @@ class RommIntegrationTest {
             val device = shared(0)
             val rom = disc(device.client)
             val slot = "versions-$unique"
-            repeat(3) { version -> device.client.uploadSave(save(rom, device, slot, "version $version", keep = null)) }
-            assertEquals(
-                3,
-                device.client.sync
-                    .saves(listOf(rom), slot, device.id)
-                    .size,
-            )
+            val ids =
+                (0 until 3).map {
+                    device.client
+                        .uploadSave(
+                            save(rom, device, slot, "version $it", keep = null),
+                        ).id
+                }
+            val listed = Versions.list(device.client.sync, rom, listOf(slot), device.id)
+            assertEquals(ids.reversed(), listed.map { it.id })
+            // The newest-first order rests on reading RomM's own time format.
+            assertTrue(listed.all { RommTime.epochMs(it.updatedAt) != null }, listed.map { it.updatedAt }.toString())
         }
 
     @Test
@@ -134,8 +139,15 @@ class RommIntegrationTest {
             val device = shared(0)
             val rom = disc(device.client)
             val slot = "keep-$unique"
-            repeat(3) { version -> device.client.uploadSave(save(rom, device, slot, "version $version", keep = 2)) }
-            assertEquals(2, device.client.saves(rom, slot).size)
+            val ids = (0 until 3).map { device.client.uploadSave(save(rom, device, slot, "version $it", keep = 2)).id }
+            // The two RomM keeps are the newest.
+            assertEquals(
+                ids.takeLast(2).toSet(),
+                device.client
+                    .saves(rom, slot)
+                    .map { it.id }
+                    .toSet(),
+            )
         }
 
     @Test

@@ -119,7 +119,8 @@ class VersionsTest {
             request: RestoreRequest,
             unit: File,
         ): RestoreResult {
-            File(root, gci(gshe)).writeText(unit.readText())
+            // As sigil does: the save on the device changes only when the restore goes through.
+            if (result is RestoreResult.Restored) File(root, gci(gshe)).writeText(unit.readText())
             return result
         }
     }
@@ -232,6 +233,7 @@ class VersionsTest {
     fun saveThatChangedOnTheDeviceMeanwhileIsNotRestoredOver() {
         restorer.result = RestoreResult.Conflict
         assertIs<RestoreOutcome.Failed>(runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) })
+        assertEquals("old save", File(root, gci(gshe)).readText())
     }
 
     private companion object {

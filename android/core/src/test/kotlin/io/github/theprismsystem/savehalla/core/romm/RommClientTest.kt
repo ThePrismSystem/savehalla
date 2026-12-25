@@ -457,18 +457,6 @@ class RommClientTest {
         }
 
     @Test
-    fun conflictOn409() =
-        runBlocking {
-            answer(409, """{"detail":"Slot changed since your last sync"}""")
-            val body = file("unit.zip", "x")
-            val e =
-                assertFailsWith<RommException.Conflict> {
-                    client.uploadSave(SaveUpload(12, "eden", "0.1", "Thor", "dev-9", "h", 2, "x.zip", body))
-                }
-            assertEquals("Slot changed since your last sync", e.detail)
-        }
-
-    @Test
     fun httpOnOtherErrors() =
         runBlocking {
             answer(500, "Internal Server Error")

@@ -36,7 +36,9 @@ import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.setup.APPROVAL_LINK_TAG
 import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
+import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.UploadGamesWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +48,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.util.UUID
 import kotlin.test.assertContentEquals
 
 internal const val DISC = "SaveHalla Disc (USA).iso"
@@ -99,6 +102,7 @@ class EndToEnd(
     val app = instrumentation.targetContext.applicationContext as Application
     val graph by lazy { SyncGraph.get(app) }
     val folder = File("/storage/emulated/0/SaveHallaEndToEnd")
+    private var helperStartsBefore = emptySet<UUID>()
 
     /** The test library's disc, which the device tests carry as an asset. */
     val disc: ByteArray get() =
@@ -317,6 +321,17 @@ class EndToEnd(
     }
 
     private fun reset() {
+        // A sync left retrying by one test would otherwise run inside the next. Other tests' work,
+        // such as the wake test's, stays.
+        val work = WorkManager.getInstance(app)
+        work.cancelAllWorkByTag(SyncEmulatorWorker.tag(STAND_IN_PACKAGE)).result.get()
+        UploadGamesWorker.cancel(app)
+        helperStartsBefore =
+            work
+                .getWorkInfosForUniqueWork(StartHelperWorker.NAME)
+                .get()
+                .map { it.id }
+                .toSet()
         SyncStatusService.stop(app)
         graph.account.signOut()
         graph.settings.write(Settings())
@@ -338,6 +353,7 @@ class EndToEnd(
     private fun helperWatching(): Boolean {
         val work = WorkManager.getInstance(app).getWorkInfosForUniqueWork(StartHelperWorker.NAME).get()
         Log.d(TAG, "start-helper work: ${work.map { it.state }}")
-        return work.any { it.state == WorkInfo.State.SUCCEEDED }
+        // One from before this test's reset doesn't count.
+        return work.any { it.state == WorkInfo.State.SUCCEEDED && it.id !in helperStartsBefore }
     }
 }

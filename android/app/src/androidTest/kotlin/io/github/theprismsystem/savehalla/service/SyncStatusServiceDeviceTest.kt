@@ -72,13 +72,10 @@ class SyncStatusServiceDeviceTest {
     @Test
     fun closeWakesTheAppOnceTheServiceStops() {
         SyncStatusService.startIfWanted(context)
-        // The service hears the stand-in start only once the helper has its watch list, so start it until it does.
-        await("the service to see the stand-in") {
-            shell("am force-stop $STAND_IN")
-            shell("am start -W -n $STAND_IN/.WriteSavesActivity")
-            Thread.sleep(SEEN_MS)
-            STAND_IN in RunningEmulators.packages
-        }
+        // Started once, whether before or after the helper gets the watch list: the helper answers
+        // the watch with what's already running.
+        shell("am start -W -n $STAND_IN/.WriteSavesActivity")
+        await("the service to see the stand-in") { STAND_IN in RunningEmulators.packages }
 
         SyncStatusService.stop(context)
         await("the service to stop") { RunningEmulators.packages.isEmpty() }
@@ -93,6 +90,5 @@ class SyncStatusServiceDeviceTest {
         const val STAND_IN = "io.github.theprismsystem.savehalla.fakeemulator"
         const val TIMEOUT_MS = 20_000L
         const val POLL_MS = 250L
-        const val SEEN_MS = 1_000L
     }
 }

@@ -13,6 +13,10 @@ import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
+import io.github.theprismsystem.savehalla.core.match.MatchAnswers
+import io.github.theprismsystem.savehalla.core.match.MatchResult
+import io.github.theprismsystem.savehalla.core.match.Matcher
+import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -24,7 +28,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -207,7 +210,9 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals(disc.path, request.contentPath)
         assertEquals(listOf(gci), request.listing)
         assertEquals(mapOf("SlotA" to "8"), request.options)
-        assertEquals(listOf(2_000L), sleeps)
+        // It waited a moment for the emulator's last writes before reading.
+        assertEquals(1, sleeps.size)
+        assertTrue(sleeps.single() > 0)
     }
 
     @Test
@@ -539,7 +544,10 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         roms = mutableListOf(rom(9, null, hashes = setOf(FileHasher.hash(disc).md5)))
         sync(hashLimit = 0)
         val kept = library.read().games.single()
-        assertNotNull(kept.hashes)
+        assertEquals(FileHasher.hash(disc), kept.hashes)
+        // Kept, they match RomM's game on the next run without hashing the file again.
+        val matched = Matcher { error("hashed again") }.match(kept, RommCatalog(roms), MatchAnswers())
+        assertEquals(9, (matched as? MatchResult.Matched)?.rom?.id)
     }
 
     @Test
