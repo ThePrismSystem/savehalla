@@ -25,10 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +32,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
 import io.github.theprismsystem.savehalla.ui.status.SlotCard
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -61,9 +58,8 @@ fun ConflictScreen(
             .safeDrawingPadding()
             .padding(start = 40.dp, end = 40.dp, top = 22.dp)
             .testTag(CONFLICT_TAG)
-            .onPreviewKeyEvent { event ->
-                event.type == KeyEventType.KeyDown && faceButton(event.key, onAnswer, onLater)
-            }.focusRequester(focus)
+            .onButtonPress { faceButton(it, onAnswer, onLater) }
+            .focusRequester(focus)
             .focusable(),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

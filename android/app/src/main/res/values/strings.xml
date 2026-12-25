@@ -27,7 +27,7 @@
     <string name="status_needs_header">Needs an answer</string>
     <string name="status_recent_header">Recent</string>
     <string name="status_col_slots">%1$s · RomM</string>
-    <plurals name="row_which_game"><item quantity="other">%d RomM games match · pick one</item></plurals>
+    <plurals name="row_which_game"><item quantity="one">Another file is the same RomM game · pick one</item><item quantity="other">%d RomM games match · pick one</item></plurals>
     <string name="row_uploaded">%1$s · uploaded %2$s</string>
     <string name="row_uploading">%1$s · uploading</string>
     <string name="row_waiting">%1$s · waiting for RomM</string>
@@ -77,7 +77,12 @@
     <string name="versions_confirm_body">SaveHalla keeps your current save as a safety copy for 30 days, then sends this version to RomM as the newest save.</string>
     <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
     <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
-    <string name="versions_failed">Couldn\'t restore this version, so the save on this device is unchanged. %1$s</string>
+    <string name="versions_failed">Couldn\'t restore this save, so the one on this device is unchanged. %1$s</string>
+    <string name="versions_incomplete">The restore stopped partway, and the save on this device is damaged. The next sync puts back the save from before. Don\'t play this game until then.</string>
+    <string name="versions_copies_title">Safety copies on this device</string>
+    <string name="versions_copies_help">Saves that SaveHalla replaced here in the last 30 days.</string>
+    <string name="versions_copy_state">%1$s · save state, slot %2$d</string>
+    <string name="versions_confirm_copy_body">SaveHalla keeps what\'s here now as a new safety copy, then sends the restored save to RomM as the newest. If games share this memory card, their saves on it go back too.</string>
     <string name="versions_sign_in">RomM didn\'t accept this device\'s sign-in. Sign in again to see this game\'s saves.</string>
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
@@ -88,6 +93,7 @@
     <!-- Which game is this? -->
     <string name="which_title">Which game is this?</string>
     <string name="which_body">More than one RomM game matches %s. Pick the one this file is.</string>
+    <string name="which_body_shared">Another file with its own saves matches the same RomM game as %s, and RomM can keep the saves of only one. Pick the game to sync this file.</string>
     <string name="which_candidate_detail">%1$s · %2$s</string>
     <string name="which_pick">Pick</string>
     <string name="which_not_in_romm">It\'s not in RomM</string>

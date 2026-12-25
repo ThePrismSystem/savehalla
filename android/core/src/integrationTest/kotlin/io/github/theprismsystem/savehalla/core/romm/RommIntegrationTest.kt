@@ -207,6 +207,8 @@ class RommIntegrationTest {
             val into = File(dir, "pulled")
             second.client.sync.downloadSave(listed.id, second.id, into)
             assertEquals("from the first", into.readText())
+            // The size a download is checked against before it's restored.
+            assertEquals(into.length(), listed.sizeBytes)
         }
 
     @Test

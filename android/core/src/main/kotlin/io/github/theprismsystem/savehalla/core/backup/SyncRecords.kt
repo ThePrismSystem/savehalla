@@ -1,8 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
-import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.Serializable
 
@@ -22,7 +22,13 @@ data class SyncRecords(
     val conflicts: Map<String, Conflict> = emptyMap(),
     /** The player's answers to conflicts, by [Conflict.key], for the next sync to act on. */
     @Serializable(with = AnswersSerializer::class)
-    val answers: Map<String, Choice> = emptyMap(),
+    val answers: Map<String, Answer> = emptyMap(),
+    /**
+     * The safety copies of restores that haven't finished, by [recordKey]: noted before a restore
+     * writes anything, so one that is cut off is put back by the next run. The game isn't planned
+     * until then. They are about this device's files, so they outlive a change of server.
+     */
+    val pendingPutBacks: Map<String, String> = emptyMap(),
     /** Packages whose own sync sends saves and states to this RomM server, so SaveHalla leaves them alone. */
     val ownSync: Set<String> = emptySet(),
     /** Games a per-core emulator has no core for yet, by path. */
@@ -64,13 +70,12 @@ data class GameRecord(
     val stateRemoteHashes: Map<Int, String> = emptyMap(),
     /** When a save or state last came down from RomM. */
     val pulledAtMs: Long? = null,
-    /**
-     * The safety copy of a restore that stopped partway and couldn't be written back then. The next
-     * run writes it back first, and the game isn't planned until that works.
-     */
+    /** Where alpha.2 kept [SyncRecords.pendingPutBacks]; only read, by [upgraded]. */
     val pendingPutBack: String? = null,
     /** RomM's ID for the save last pulled, kept when RomM had no hash for it and [contentHash] is null. */
     val pulledSaveId: Int? = null,
+    /** RomM's own time for the save last synced. An older one in RomM later on is no newer save to pull. */
+    val syncedSaveAt: String? = null,
 )
 
 /** The key of [pkg]'s record of the game at [path]. A package name has no colon, so the first one ends it. */
@@ -97,32 +102,6 @@ fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == rom
 /** [pkg]'s records keyed by game path, as the planners read them. Only for reading: never write it back. */
 fun SyncRecords.forPackage(pkg: String): SyncRecords =
     copy(games = games.filterKeys { packageOfKey(it) == pkg }.mapKeys { pathOfKey(it.key) })
-
-/**
- * Moves records kept by game path, as alpha.1 kept them, to their package's key. A record or answer
- * whose package can't be told is dropped, so that game is synced or asked about once more.
- */
-fun SyncRecords.keyedByPackage(): SyncRecords {
-    if ((games.keys + conflicts.keys + answers.keys).none(::isPathKey)) return this
-
-    fun pkgOf(key: String) = conflicts[key]?.pkg ?: games[key.substringBefore('#')]?.pkg
-    return copy(
-        games =
-            games.entries
-                .mapNotNull { (key, record) ->
-                    if (!isPathKey(key)) key to record else record.pkg?.let { recordKey(it, key) to record }
-                }.toMap(),
-        conflicts = conflicts.mapKeys { (key, conflict) -> if (isPathKey(key)) conflict.key else key },
-        answers =
-            answers.entries
-                .mapNotNull { (key, choice) ->
-                    if (!isPathKey(key)) key to choice else pkgOf(key)?.let { "$it:$key" to choice }
-                }.toMap(),
-    )
-}
-
-/** Game paths are absolute; package-keyed entries start with the package. */
-private fun isPathKey(key: String) = key.startsWith("/")
 
 /** Changes [pkg]'s record of the game; a game now matched to another ROM starts a fresh one. */
 internal fun SyncRecords.withGame(

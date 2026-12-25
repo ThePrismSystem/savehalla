@@ -82,4 +82,15 @@ class XboxSaveUnitTest {
             assertFailsWith<IOException>(name) { XboxSaveUnit.read(unit, "4d530064") }
         }
     }
+
+    @Test
+    fun aUnitWithoutFilesIsRefused() {
+        // Restoring it would remove the game's save and put nothing in its place.
+        val unit = File(dir, "empty.zip")
+        ZipOutputStream(unit.outputStream()).use {
+            it.putNextEntry(ZipEntry("UDATA/4d530064/"))
+            it.closeEntry()
+        }
+        assertFailsWith<IOException> { XboxSaveUnit.read(unit, "4d530064") }
+    }
 }

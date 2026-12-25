@@ -112,6 +112,7 @@ internal data class SaveDto(
     @SerialName("content_hash") val contentHash: String? = null,
     @SerialName("rom_id") val romId: Int,
     val emulator: String? = null,
+    @SerialName("file_size_bytes") val sizeBytes: Long? = null,
     @SerialName("origin_device_id") val originDeviceId: String? = null,
     /** Each device that synced the save, listed when the request names a device. */
     @SerialName("device_syncs") val deviceSyncs: List<DeviceSyncDto> = emptyList(),
@@ -127,6 +128,7 @@ internal data class SaveDto(
             emulator,
             originDeviceId,
             deviceSyncs.firstOrNull { it.deviceId == originDeviceId }?.deviceName,
+            sizeBytes,
         )
 }
 

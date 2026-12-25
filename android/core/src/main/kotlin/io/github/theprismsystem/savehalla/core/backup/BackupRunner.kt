@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.definitions.GameMove
 import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
@@ -18,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import java.io.File
 import java.io.IOException
 
@@ -156,10 +158,60 @@ class BackupRunner(
         }
     }
 
+    /**
+     * Collects [target]'s save and, when it holds just what [remote] does, records the two as synced.
+     * False for a save that differs or can't be collected.
+     */
+    fun recordIfSame(
+        emulator: EmulatorRun,
+        plan: BackupPlan,
+        target: GameTarget,
+        remote: RommSave,
+    ): Boolean {
+        val identity = target.game.identity?.takeIf { remote.contentHash != null } ?: return false
+        val layout = emulator.definition.layout
+        val base = records.read().sigilStateFor(identity, layout)
+        val unit = File(environment.tempDir.apply { mkdirs() }, "same-$layout-${target.romId}")
+        val result =
+            try {
+                val request = emulator.collectRequest(identity, target.contentPath, settings().profiles, base)
+                collector.collect(request, unit)
+            } finally {
+                unit.delete()
+            }
+        val same = (result as? CollectResult.Collected)?.takeIf { it.contentHash == remote.contentHash }
+        if (same != null) recordSame(emulator, plan, target, remote, same.state)
+        return same != null
+    }
+
+    private fun recordSame(
+        emulator: EmulatorRun,
+        plan: BackupPlan,
+        target: GameTarget,
+        remote: RommSave,
+        state: ByteArray,
+    ) {
+        val identity = checkNotNull(target.game.identity)
+        records.update { all ->
+            all
+                .withGame(target.game.path, target.romId, emulator.pkg) {
+                    it.copy(
+                        snapshot = it.snapshot + plan.entries[target.game.path].orEmpty(),
+                        contentHash = remote.contentHash,
+                        pulledSaveId = null,
+                        syncedSaveAt = remote.updatedAt,
+                        slot = Settings.SHARED_SLOT,
+                        lastError = null,
+                    )
+                }.withSigilState(identity, emulator.definition.layout, state)
+        }
+    }
+
     /** Runs an upload: a refused token stops the run, an unreachable or failing server asks for a retry. */
     private suspend fun attempt(
         target: GameTarget,
         pkg: String,
+        local: Map<String, FileEntry>,
         block: suspend () -> Unit,
     ): BackupOutcome? {
         environment.uploading(target.game.path)
@@ -169,7 +221,7 @@ class BackupRunner(
         } catch (_: RommException.Unauthorized) {
             BackupOutcome.SignedOut
         } catch (e: RommException.Conflict) {
-            null.also { conflicted(target, pkg, e.message.orEmpty()) }
+            null.also { conflicted(target, pkg, local, e.message.orEmpty()) }
         } catch (e: RommException) {
             if (e.retryable) {
                 BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
@@ -185,10 +237,12 @@ class BackupRunner(
     private fun conflicted(
         target: GameTarget,
         pkg: String,
+        local: Map<String, FileEntry>,
         message: String,
     ) {
         if (settings().mode != SyncMode.TWO_WAY) return recordError(target, pkg, message)
-        val conflict = Conflict(target.game.path, target.romId, pkg, localChangedAtMs = environment.now())
+        val conflict =
+            Conflict(target.game.path, target.romId, pkg, localChangedAtMs = environment.now(), local = local)
         records.update { it.withConflict(conflict) }
     }
 
@@ -300,25 +354,26 @@ class BackupRunner(
             result: CollectResult.Collected,
             unit: File,
             base: ByteArray?,
-        ): BackupOutcome? =
-            attempt(target, pkg) {
+        ): BackupOutcome? {
+            val entries = plan.entries[target.game.path].orEmpty()
+            return attempt(target, pkg, entries) {
                 val slot = settings.uploadSlot(deviceId)
-                client.uploadSave(
-                    SaveUpload(
-                        romId = target.romId,
-                        emulator = layout,
-                        emulatorVersion = version,
-                        slot = slot,
-                        deviceId = deviceId,
-                        contentHash = result.contentHash,
-                        keep = settings.keepVersions,
-                        fileName = result.artifact,
-                        body = unit,
-                        // Back up only never pulls, so a save this install never saw is kept as an older version.
-                        overwrite = settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
-                    ),
-                )
-                val entries = plan.entries[target.game.path].orEmpty()
+                val stored =
+                    client.uploadSave(
+                        SaveUpload(
+                            romId = target.romId,
+                            emulator = layout,
+                            emulatorVersion = version,
+                            slot = slot,
+                            deviceId = deviceId,
+                            contentHash = result.contentHash,
+                            keep = settings.keepVersions,
+                            fileName = result.artifact,
+                            body = unit,
+                            // Back up only never pulls, so a save this install never saw is kept as an older version.
+                            overwrite = settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
+                        ),
+                    )
                 val identity = checkNotNull(target.game.identity)
                 records.update { all ->
                     // A restore since the collect wrote a newer base for sigil; this one is older than it.
@@ -329,15 +384,17 @@ class BackupRunner(
                                 snapshot = it.snapshot + entries,
                                 contentHash = result.contentHash,
                                 pulledSaveId = null,
+                                syncedSaveAt = stored.updatedAt,
                                 slot = slot,
                                 uploadedAtMs = environment.now(),
                                 lastError = null,
                                 emulatorVersion = version,
                             )
-                        }
+                        }.settled(Conflicts.key(pkg, target.game.path, null))
                 }
                 uploaded++
             }
+        }
 
         /** AMBIGUOUS stops the run for a profile choice; UNCOLLECTED waits behind the other games once. */
         private fun refused(
@@ -368,7 +425,7 @@ class BackupRunner(
             val file = File(environment.tempDir, state.path.substringAfterLast('/'))
             return try {
                 if (copied(emulator, state, file)) {
-                    attempt(state.target, pkg) {
+                    attempt(state.target, pkg, mapOf(state.path to state.entry)) {
                         val stored =
                             client.uploadState(
                                 StateUpload(
@@ -381,12 +438,13 @@ class BackupRunner(
                                 ),
                             )
                         records.update { all ->
-                            all.withGame(state.target.game.path, state.target.romId, pkg) {
-                                it.withState(state.slot, state.sha256, stored.contentHash).copy(
-                                    snapshot = it.snapshot + (state.path to state.entry),
-                                    lastError = it.lastError?.takeUnless { error -> error.startsWith(UNREADABLE) },
-                                )
-                            }
+                            all
+                                .withGame(state.target.game.path, state.target.romId, pkg) {
+                                    it.withState(state.slot, state.sha256, stored.version).copy(
+                                        snapshot = it.snapshot + (state.path to state.entry),
+                                        lastError = it.lastError?.takeUnless { e -> e.startsWith(UNREADABLE) },
+                                    )
+                                }.settled(Conflicts.key(pkg, state.target.game.path, state.slot))
                         }
                         uploaded++
                     }

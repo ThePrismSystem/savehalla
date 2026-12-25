@@ -65,16 +65,21 @@ class LocalRootAccess(
             val target = File(path)
             target.parentFile.mkdirs()
             val part = File(path + HelperFileWriter.PART_SUFFIX)
-            FileChannel.open(part.toPath(), PART_OPTIONS).use { channel ->
-                from.inputStream().use { it.copyTo(Channels.newOutputStream(channel)) }
-                finish(channel, part, null)
+            try {
+                FileChannel.open(part.toPath(), PART_OPTIONS).use { channel ->
+                    from.inputStream().use { it.copyTo(Channels.newOutputStream(channel)) }
+                    finish(channel, part, null)
+                }
+                Files.move(
+                    part.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } finally {
+                // Only there still when the write failed.
+                part.delete()
             }
-            Files.move(
-                part.toPath(),
-                target.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
         }
     }
 

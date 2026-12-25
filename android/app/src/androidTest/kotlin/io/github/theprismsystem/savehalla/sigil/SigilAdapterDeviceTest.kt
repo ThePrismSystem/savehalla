@@ -103,11 +103,12 @@ class SigilAdapterDeviceTest {
         val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), unit))
         val original = gci.readBytes()
         edit()
-        val restored =
-            assertIs<RestoreResult.Restored>(
-                restorer.restore(RestoreRequest(request(game(), first.state), overwriteLocal = true), unit),
-            )
+        val noted = mutableListOf<String>()
+        val request = RestoreRequest(request(game(), first.state), overwriteLocal = true) { noted += it }
+        val restored = assertIs<RestoreResult.Restored>(restorer.restore(request, unit))
         assertContentEquals(original, gci.readBytes())
+        // Told of the write, SaveHalla can undo a restore that stops partway.
+        assertTrue(gci.path in noted, noted.toString())
         assertEquals(first.contentHash, restored.contentHash)
     }
 

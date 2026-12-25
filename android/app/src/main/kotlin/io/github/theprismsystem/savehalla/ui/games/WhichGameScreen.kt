@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** A RomM game the file could be. [detail] is its regions and revision, when RomM has them. */
@@ -49,7 +50,10 @@ data class WhichGameUiState(
     val path: String,
     val fileName: String,
     val candidates: List<Candidate>,
-)
+) {
+    /** The file matches one RomM game, and another file with saves of its own matches it too. */
+    val sharesGame: Boolean get() = candidates.size == 1
+}
 
 /** Asks which RomM game a file is. [onAnswer] gets a RomM game ID, or null for "It's not in RomM". */
 @Composable
@@ -61,7 +65,14 @@ fun WhichGameScreen(
 ) {
     BackHandler(onBack = onLater)
     val first = remember { FocusRequester() }
-    Column(modifier.fillMaxSize().safeDrawingPadding().padding(start = 40.dp, end = 40.dp, top = 22.dp)) {
+    Column(
+        modifier
+            .fillMaxSize()
+            // A opened this from the Status screen, and may still be held.
+            .onButtonPress { false }
+            .safeDrawingPadding()
+            .padding(start = 40.dp, end = 40.dp, top = 22.dp),
+    ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
                 stringResource(R.string.which_title),
@@ -69,7 +80,11 @@ fun WhichGameScreen(
                 color = Tokens.Text,
             )
             Text(
-                stringResource(R.string.which_body, state.fileName),
+                if (state.sharesGame) {
+                    stringResource(R.string.which_body_shared, state.fileName)
+                } else {
+                    stringResource(R.string.which_body, state.fileName)
+                },
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Tokens.TextSecondary,

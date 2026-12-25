@@ -17,7 +17,19 @@ sealed interface MatchResult {
     data object NotInRomm : MatchResult
 }
 
-enum class MatchedBy { HASH, ID, ANSWER, TITLE }
+/**
+ * This result as the question a sync asks about a file: which of several RomM games it is, or, with one
+ * candidate, whether it's this file rather than another whose saves count as that game's.
+ */
+fun MatchResult.question(): MatchResult.Several? =
+    when (this) {
+        is MatchResult.Several -> this
+        is MatchResult.Matched -> MatchResult.Several(listOf(rom))
+        MatchResult.NotInRomm -> null
+    }
+
+/** How a file was matched, surest first. */
+enum class MatchedBy { ANSWER, HASH, ID, TITLE }
 
 /**
  * Finds a local game in RomM: the player's answer first, then the file's hash, then its game ID on

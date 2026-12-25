@@ -40,6 +40,13 @@ data class VersionRow(
     val device: String?,
 )
 
+/** A safety copy on this device, made at [atMs] of the game's save, or of the state in [slot]. */
+data class CopyRow(
+    val id: String,
+    val atMs: Long,
+    val slot: Int?,
+)
+
 sealed interface VersionsMessage {
     data object Working : VersionsMessage
 
@@ -50,6 +57,9 @@ sealed interface VersionsMessage {
     /** RomM stopped accepting this device's sign-in. */
     data object SignIn : VersionsMessage
 
+    /** The save is a mix until the next sync puts back the one from before. */
+    data object Incomplete : VersionsMessage
+
     data class Running(
         val emulator: String,
     ) : VersionsMessage
@@ -59,16 +69,25 @@ sealed interface VersionsMessage {
     ) : VersionsMessage
 }
 
-/** [rows] is null while RomM is asked. */
+/** [rows] are RomM's versions, null while it's asked; [copies] the safety copies on this device. */
 data class VersionsUiState(
     val title: String,
     val rows: List<VersionRow>?,
     val message: VersionsMessage? = null,
+    val copies: List<CopyRow> = emptyList(),
 )
 
 data class VersionsActions(
     val onRestore: (Int) -> Unit = {},
     val onClose: () -> Unit = {},
+    val onRestoreCopy: (String) -> Unit = {},
+)
+
+/** A restore the player is asked to confirm. */
+private class Confirming(
+    val atMs: Long,
+    val body: Int,
+    val restore: () -> Unit,
 )
 
 @Composable
@@ -78,7 +97,7 @@ fun VersionsScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = actions.onClose)
-    var confirming by remember { mutableStateOf<VersionRow?>(null) }
+    var confirming by remember { mutableStateOf<Confirming?>(null) }
     Column(
         modifier
             .fillMaxSize()
@@ -92,32 +111,17 @@ fun VersionsScreen(
             color = Tokens.Text,
         )
         state.message?.let { Message(it) }
-        val rows = state.rows
-        when {
-            rows == null -> CircularProgressIndicator(color = Tokens.Primary)
-            rows.isEmpty() && state.message == null ->
-                Text(
-                    stringResource(R.string.versions_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Tokens.TextSecondary,
-                )
-            else ->
-                LazyColumn(Modifier.fillMaxWidth()) {
-                    items(rows, key = { it.id }) { row ->
-                        Version(row, state.message != VersionsMessage.Working) { confirming = row }
-                    }
-                }
-        }
+        Saves(state, actions) { confirming = it }
     }
-    confirming?.let { row ->
+    confirming?.let { asked ->
         AlertDialog(
             onDismissRequest = { confirming = null },
-            title = { Text(stringResource(R.string.versions_confirm_title, time(row.atMs))) },
-            text = { Text(stringResource(R.string.versions_confirm_body)) },
+            title = { Text(stringResource(R.string.versions_confirm_title, time(asked.atMs))) },
+            text = { Text(stringResource(asked.body)) },
             confirmButton = {
                 TextButton({
                     confirming = null
-                    actions.onRestore(row.id)
+                    asked.restore()
                 }) { Text(stringResource(R.string.versions_restore)) }
             },
             dismissButton = { TextButton({ confirming = null }) { Text(stringResource(R.string.action_cancel)) } },
@@ -126,9 +130,53 @@ fun VersionsScreen(
     }
 }
 
+/** RomM's versions, then the copies on this device. */
 @Composable
-private fun Version(
-    row: VersionRow,
+private fun Saves(
+    state: VersionsUiState,
+    actions: VersionsActions,
+    onAsk: (Confirming) -> Unit,
+) {
+    val rows = state.rows
+    val enabled = state.message != VersionsMessage.Working
+    LazyColumn(Modifier.fillMaxWidth()) {
+        if (rows == null) {
+            item { CircularProgressIndicator(color = Tokens.Primary) }
+        } else if (rows.isEmpty() && state.message == null) {
+            item { Note(stringResource(R.string.versions_empty)) }
+        }
+        items(rows.orEmpty(), key = { it.id }) { row ->
+            val device = row.device ?: stringResource(R.string.this_device)
+            Save(stringResource(R.string.versions_row, time(row.atMs), device), enabled) {
+                onAsk(Confirming(row.atMs, R.string.versions_confirm_body) { actions.onRestore(row.id) })
+            }
+        }
+        if (state.copies.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.versions_copies_title),
+                    Modifier.padding(top = 18.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Tokens.Text,
+                )
+                Note(stringResource(R.string.versions_copies_help))
+            }
+        }
+        items(state.copies, key = { it.id }) { copy ->
+            val at = time(copy.atMs)
+            Save(copy.slot?.let { stringResource(R.string.versions_copy_state, at, it) } ?: at, enabled) {
+                onAsk(Confirming(copy.atMs, R.string.versions_confirm_copy_body) { actions.onRestoreCopy(copy.id) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Tokens.TextSecondary)
+
+@Composable
+private fun Save(
+    label: String,
     enabled: Boolean,
     onRestore: () -> Unit,
 ) {
@@ -142,7 +190,7 @@ private fun Version(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(R.string.versions_row, time(row.atMs), row.device ?: stringResource(R.string.this_device)),
+            label,
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
             color = Tokens.Text,
@@ -161,6 +209,7 @@ private fun Message(message: VersionsMessage) {
             VersionsMessage.Restored -> stringResource(R.string.versions_restored)
             VersionsMessage.Unreachable -> stringResource(R.string.versions_unreachable)
             VersionsMessage.SignIn -> stringResource(R.string.versions_sign_in)
+            VersionsMessage.Incomplete -> stringResource(R.string.versions_incomplete)
             is VersionsMessage.Running -> stringResource(R.string.versions_running, message.emulator)
             is VersionsMessage.Failed -> stringResource(R.string.versions_failed, message.reason)
         }

@@ -87,7 +87,10 @@ private fun overlayShown(asks: Asks): Boolean {
         open != null -> Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
         shown != null ->
             Surface(color = Tokens.Ground) {
-                VersionsScreen(shown, VersionsActions(asks.versions::restore, asks.versions::close))
+                VersionsScreen(
+                    shown,
+                    VersionsActions(asks.versions::restore, asks.versions::close, asks.versions::restoreCopy),
+                )
             }
         choice != null -> {
             val now = remember(choice.key) { System.currentTimeMillis() }

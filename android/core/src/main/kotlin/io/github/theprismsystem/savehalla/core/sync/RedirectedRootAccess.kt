@@ -86,7 +86,7 @@ class RedirectedRootAccess(
 }
 
 /** [path] as its folder lists it when it's a file, such as a moved memory card; null for a folder. */
-private suspend fun SaveRootAccess.fileAt(path: String): FileEntry? =
+internal suspend fun SaveRootAccess.fileAt(path: String): FileEntry? =
     if (walk(path, 1) != null) {
         null
     } else {

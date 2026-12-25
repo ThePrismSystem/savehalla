@@ -8,11 +8,19 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 /**
  * Forgets what belongs to the RomM server the player signed in to before: its games, the answers
  * that name them, and what was synced to it, so the next run matches and uploads against the new
- * one. Watched emulators, their save roots and game folders stay.
+ * one. Watched emulators, their save roots and game folders stay, and so do saves a stopped restore
+ * left half written, which would otherwise go to the new server as the player's.
  */
 fun SyncStores.forgetServer(catalog: JsonFileStore<CatalogCache>) {
     catalog.write(CatalogCache())
     times.update { it.copy(catalogMs = 0) }
     answers.write(MatchAnswers())
-    records.update { SyncRecords(saveRoots = it.saveRoots, profileChoices = it.profileChoices, noCore = it.noCore) }
+    records.update {
+        SyncRecords(
+            saveRoots = it.saveRoots,
+            profileChoices = it.profileChoices,
+            noCore = it.noCore,
+            pendingPutBacks = it.pendingPutBacks,
+        )
+    }
 }

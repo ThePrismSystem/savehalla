@@ -184,6 +184,30 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
     private fun raSync() = sync(listOf(dolphin, retroarch), forPackage = raPkg)
 
     @Test
+    fun twoFilesOfOneRommGameInTwoCoresWaitForThePlayer() {
+        val game = retroArchGame()
+        val copy = File(games, "Quest (Europe).gba").apply { writeText("rom 2") }
+        identities[copy.name] = quest
+        File(raData, "info/vba_libretro.info").writeText("corename = \"VBA\"\n")
+        File(raData, "content_history.lpl").writeText(
+            "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}," +
+                "{\"path\":\"${copy.path}\",\"core_path\":\"/cores/vba_libretro_android.so\"}]}",
+        )
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        write("saves/VBA/Quest (Europe).srm", "another", under = ra)
+        val result = assertIs<SyncResult.Ran>(raSync())
+        assertEquals(setOf(game.path, copy.path), result.needsAnswer.toSet())
+        assertEquals(emptyList(), saves)
+        assertEquals(
+            emptyList(),
+            runBlocking { glanceSync(listOf(dolphin, retroarch)).glance(raPkg, access) }.flatMap { it.targets },
+        )
+        stores.answers.update { it.insteadOfOthers(copy.path, 9) }
+        raSync()
+        assertEquals(listOf(copy.path), requests.map { it.contentPath })
+    }
+
+    @Test
     fun retroArchVersionRestoresIntoTheCoreFolder() {
         val game = retroArchGame()
         write("saves/mGBA/Quest (USA).srm", under = ra)

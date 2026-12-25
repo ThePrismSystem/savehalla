@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,7 +35,30 @@ class ConflictsTest {
     fun answerClearsTheConflictAndKeepsTheChoice() {
         val answered = Conflicts.answer(records, state.key, Choice.KEEP_ROMM)
         assertEquals(mapOf(save.key to save), answered.conflicts)
-        assertEquals(mapOf(state.key to Choice.KEEP_ROMM), answered.answers)
+        assertEquals(mapOf(state.key to Answer(Choice.KEEP_ROMM)), answered.answers)
+    }
+
+    @Test
+    fun answerHoldsOnlyForTheCopiesItWasGivenAbout() {
+        val here = mapOf("a.gci" to FileEntry("a.gci", false, 8, 3))
+        val played = mapOf("a.gci" to FileEntry("a.gci", false, 8, 9))
+        val romms = Answer(Choice.KEEP_ROMM, here, 70, "monday")
+        assertTrue(romms.holdsFor(here, 70, "monday"))
+        assertFalse(romms.holdsFor(played, 70, "monday"))
+        assertFalse(romms.holdsFor(here, 71, "tuesday"))
+        assertFalse(romms.holdsFor(here, 70, "tuesday"))
+        // Nothing in RomM to take.
+        assertFalse(Answer(Choice.KEEP_ROMM, here).holdsFor(here, null, null))
+    }
+
+    @Test
+    fun keepingThisDevicesSaveStillHoldsOnceThePlayerPlaysOn() {
+        val here = mapOf("a.gci" to FileEntry("a.gci", false, 8, 3))
+        val played = mapOf("a.gci" to FileEntry("a.gci", false, 8, 9))
+        val mine = Answer(Choice.KEEP_DEVICE, here, 70, "monday")
+        assertTrue(mine.holdsFor(played, 70, "monday"))
+        assertFalse(mine.holdsFor(played, 71, "tuesday"))
+        assertFalse(mine.holdsFor(emptyMap(), 70, "monday"))
     }
 
     @Test

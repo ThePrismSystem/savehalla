@@ -11,10 +11,14 @@ interface SaveRestorer {
     ): RestoreResult
 }
 
-/** [collect] names the game and save root; [overwriteLocal] replaces saves changed since the last sync. */
+/**
+ * [collect] names the game and save root; [overwriteLocal] replaces saves changed since the last sync.
+ * [note] hears the full path of each file just before the restore writes it.
+ */
 data class RestoreRequest(
     val collect: CollectRequest,
     val overwriteLocal: Boolean,
+    val note: (String) -> Unit = {},
 )
 
 sealed interface RestoreResult {
@@ -27,7 +31,7 @@ sealed interface RestoreResult {
     /** The saves on the device changed since the last sync; nothing was written. */
     data object Conflict : RestoreResult
 
-    /** Sigil refused; only [IO] can have left some files written. */
+    /** Sigil refused. After [IO], or once [RestoreRequest.note] has heard of a file, some may be written. */
     data class Refused(
         val code: String,
         val problem: String?,

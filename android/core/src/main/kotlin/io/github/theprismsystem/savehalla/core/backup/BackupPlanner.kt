@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.definitions.matches
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.title
 import java.io.IOException
@@ -15,6 +16,7 @@ data class GameTarget(
     val game: LocalGame,
     val romId: Int,
     val contentPath: String,
+    val matchedBy: MatchedBy = MatchedBy.HASH,
 )
 
 /** A save state to upload; [path] is relative to the save root. */
@@ -41,7 +43,18 @@ data class BackupPlan(
     val overwrite: Set<String> = emptySet(),
     /** Games with a state file that couldn't be read, with what to note on the game. */
     val unreadable: Map<GameTarget, String> = emptyMap(),
-)
+) {
+    /** This plan without the games at [paths]. */
+    fun without(paths: Set<String>): BackupPlan =
+        copy(
+            collect = collect.filter { it.game.path !in paths },
+            states = states.filter { it.target.game.path !in paths },
+            entries = entries - paths,
+            stateFiles = stateFiles - paths,
+            force = force - paths,
+            unreadable = unreadable.filterKeys { it.game.path !in paths },
+        )
+}
 
 /** Picks the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */
 class BackupPlanner(

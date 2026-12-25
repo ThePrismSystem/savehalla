@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.core.match.question
 import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -41,20 +42,21 @@ class WhichGameViewModel(
 
     /**
      * Keeps the answer, drops the question, and runs the emulator's sync again so its saves go to the
-     * picked game.
+     * picked game. Picked over another file of the same game, this one takes the other's place.
      */
     fun answer(romId: Int?) {
         val game = path.value ?: return
+        val shares = state.value?.sharesGame == true
         path.value = null
         viewModelScope.launch(Dispatchers.IO) {
-            graph.answers.update { it.with(game, romId) }
+            graph.answers.update { if (shares) it.insteadOfOthers(game, romId) else it.with(game, romId) }
             val pkg = graph.pending.read().emulatorOf(game)
             graph.pending.update { it.without(game) }
             pkg?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
         }
     }
 
-    /** The question for [game], or null once it matches one RomM game or none. */
+    /** The question for [game], or null once it has an answer or matches nothing. */
     private fun build(game: String): WhichGameUiState? {
         val catalog = graph.catalog.read().catalog()
         val local =
@@ -62,7 +64,10 @@ class WhichGameViewModel(
                 .read()
                 .games
                 .firstOrNull { it.path == game }
-        val several = local?.let { Matcher { g -> g }.match(it, catalog, graph.answers.read()) } as? MatchResult.Several
+        val match = local?.let { Matcher { g -> g }.match(it, catalog, graph.answers.read()) }
+        // A sync asks about a file with a single match when another file has saves for the same game.
+        val asked = graph.pending.read().emulatorOf(game) != null
+        val several = if (asked) match?.question() else match as? MatchResult.Several
         return several?.let {
             WhichGameUiState(
                 game,

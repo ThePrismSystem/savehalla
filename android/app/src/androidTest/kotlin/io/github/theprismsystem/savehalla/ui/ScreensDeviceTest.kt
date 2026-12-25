@@ -64,13 +64,14 @@ class ScreensDeviceTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun which(): MutableList<Int?> {
-        val answers = mutableListOf<Int?>()
-        val candidates =
+    private fun which(
+        candidates: List<Candidate> =
             listOf(
                 Candidate(2, "Pokemon XD", "Nintendo GameCube", "USA", "xd.rvz"),
                 Candidate(3, "Pokemon XG", "Nintendo GameCube", null, "xg.rvz"),
-            )
+            ),
+    ): MutableList<Int?> {
+        val answers = mutableListOf<Int?>()
         rule.setContent {
             SaveHallaTheme {
                 WhichGameScreen(
@@ -142,6 +143,19 @@ class ScreensDeviceTest {
         val answers = which()
         rule.onNodeWithText("Pokemon XG").performClick()
         rule.runOnIdle { assertEquals(listOf<Int?>(3), answers) }
+    }
+
+    @Test
+    fun fileThatSharesItsGameIsAskedAboutWithThatGame() {
+        val answers = which(listOf(Candidate(2, "Pokemon XD", "Nintendo GameCube", "USA", "xd.rvz")))
+        val body =
+            InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext
+                .getString(R.string.which_body_shared, "xg.rvz")
+        rule.onNodeWithText(body).assertIsDisplayed()
+        rule.onNodeWithText("Pokemon XD").performClick()
+        rule.runOnIdle { assertEquals(listOf<Int?>(2), answers) }
     }
 
     @Test

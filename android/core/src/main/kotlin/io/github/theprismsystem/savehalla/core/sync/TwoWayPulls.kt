@@ -1,126 +1,108 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.backup.withConflict
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
-/** A save ([slot] null) or a state slot of the game at [path] that came down from RomM. */
-internal data class PulledItem(
-    val path: String,
-    val slot: Int?,
-)
-
-/**
- * [pulled] holds each save or state that came down; [failed] the conflict keys of those that
- * didn't, whose answers wait for the next try; [stop] ends the run.
- */
+/** [pulled] counts the saves and states that came down; [stop] ends the run. */
 internal class Pulls(
-    val pulled: List<PulledItem> = emptyList(),
+    val pulled: Int = 0,
     val deferred: List<String> = emptyList(),
     val stop: BackupOutcome? = null,
-    val failed: List<String> = emptyList(),
 )
 
 /**
  * Brings down what the steps want from RomM, unless the emulator is running; then it all waits.
- * The player can start it between pulls, so each pull asks again, and what's left waits too.
+ * The player can start it between pulls or during a download, so each pull asks again right before
+ * it writes, and what's left waits too. [afterSave] hears of each save as soon as it's in place.
  */
 internal class TwoWayPulls(
     private val twoWay: TwoWay,
     private val records: JsonFileStore<SyncRecords>,
-    private val now: () -> Long,
+    private val input: TwoWayInput,
+    private val afterSave: suspend (GameTarget) -> Unit,
 ) {
-    suspend fun pull(
-        input: TwoWayInput,
-        steps: List<TwoWayStep>,
-    ): Pulls {
-        val wanted = steps.filter { it.pulls() }
-        return if (wanted.isEmpty()) Pulls() else pullAll(input, wanted)
-    }
+    private var pulled = 0
+    private val deferred = mutableListOf<String>()
 
-    private suspend fun pullAll(
-        input: TwoWayInput,
-        wanted: List<TwoWayStep>,
-    ): Pulls {
-        val pulled = mutableListOf<PulledItem>()
-        val failed = mutableListOf<String>()
-        val deferred = mutableListOf<String>()
+    suspend fun pull(steps: List<TwoWayStep>): Pulls {
         var stop: BackupOutcome? = null
-        val queue = wanted.iterator()
+        val queue = steps.filter { it.pulls() }.iterator()
         while (stop == null && queue.hasNext()) {
             val step = queue.next()
             stop =
                 try {
-                    pullGame(input, step, pulled, failed to deferred)
+                    pullGame(step)
                 } catch (e: HelperGone) {
                     // No fault of the game's: the whole run goes again once the helper is back.
                     BackupOutcome.Retry(e.message.orEmpty(), step.path)
                 }
             if (deferred.isNotEmpty()) queue.forEachRemaining { deferred += it.path }
         }
-        return Pulls(deferred = deferred, pulled = pulled, stop = stop, failed = failed)
+        return Pulls(pulled, deferred, stop)
+    }
+
+    /** One pull: of the save, for a null [slot], or of a state. [local] are the files it was decided over. */
+    private class Pull(
+        val slot: Int?,
+        val local: Map<String, FileEntry>,
+        val run: suspend () -> PullOutcome,
+    )
+
+    private fun pullsOf(step: TwoWayStep): List<Pull> {
+        val target = step.decision.target
+        val saves = input.plan.entries[step.path].orEmpty()
+        val save =
+            step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
+                val overwrite = step.saveAnswer == Choice.KEEP_ROMM
+                Pull(null, saves) {
+                    twoWay.puller.pullSave(input.pass, target, remote, input.plan.located(step.path), overwrite)
+                }
+            }
+        val states =
+            step.states.filter { it.second == SyncAction.DOWNLOAD }.mapNotNull { (state, _) ->
+                val seen = input.snapshot.entries[state.path]
+                state.remote?.let { remote ->
+                    Pull(state.slot, input.stateEntry(state)) {
+                        twoWay.puller.pullState(input.pass, target, state, remote, seen)
+                    }
+                }
+            }
+        return listOfNotNull(save) + states
     }
 
     /** Pulls the game's save and states; a stop for the whole run, or null to go on. */
-    private suspend fun pullGame(
-        input: TwoWayInput,
-        step: TwoWayStep,
-        pulled: MutableList<PulledItem>,
-        failedAndDeferred: Pair<MutableList<String>, MutableList<String>>,
-    ): BackupOutcome? {
-        val (failed, deferred) = failedAndDeferred
-        val target = step.decision.target
-        val remoteSave = step.decision.remoteSave
-        val pulls =
-            buildList<suspend () -> Pair<Int?, PullOutcome>> {
-                if (step.save == SyncAction.DOWNLOAD && remoteSave != null) {
-                    add {
-                        val located = input.plan.located(step.path)
-                        val overwrite = step.saveAnswer == Choice.KEEP_ROMM
-                        null to twoWay.puller.pullSave(input.pass, target, remoteSave, located, overwrite)
-                    }
-                }
-                step.states.filter { it.second == SyncAction.DOWNLOAD }.forEach { (state, _) ->
-                    state.remote?.let { remote ->
-                        add {
-                            state.slot to twoWay.puller.pullState(input.pass, target, state.slot, state.path, remote)
-                        }
-                    }
-                }
-            }
+    private suspend fun pullGame(step: TwoWayStep): BackupOutcome? {
         var stop: BackupOutcome? = null
-        val queue = pulls.iterator()
+        val queue = pullsOf(step).iterator()
         while (stop == null && deferred.isEmpty() && queue.hasNext()) {
-            if (twoWay.running(input.pass.run.pkg)) {
-                deferred += step.path
-            } else {
-                val (slot, outcome) = queue.next().invoke()
-                stop = noted(outcome, input.pass.run.pkg, step, slot, pulled to failed)
-            }
+            val pull = queue.next()
+            val outcome = if (input.pass.proceed()) pull.run() else PullOutcome.Running
+            stop = noted(outcome, step, pull)
+            if (outcome == PullOutcome.Pulled && pull.slot == null) afterSave(step.decision.target)
         }
         return stop
     }
 
-    /** Notes how the pull of [step]'s save ([slot] null) or state went; a stop for the whole run, or null. */
+    /** Notes how [step]'s [pull] went; a stop for the whole run, or null. */
     private fun noted(
         outcome: PullOutcome,
-        pkg: String,
         step: TwoWayStep,
-        slot: Int?,
-        into: Pair<MutableList<PulledItem>, MutableList<String>>,
-    ): BackupOutcome? {
-        val (pulled, failed) = into
-        return when (outcome) {
-            PullOutcome.Pulled -> null.also { pulled += PulledItem(step.path, slot) }
-            PullOutcome.Conflict -> null.also { conflicted(step.conflict(pkg, slot, now())) }
-            is PullOutcome.Failed -> null.also { failed += Conflicts.key(pkg, step.path, slot) }
+        pull: Pull,
+    ): BackupOutcome? =
+        when (outcome) {
+            PullOutcome.Pulled -> null.also { pulled++ }
+            PullOutcome.Conflict -> null.also { conflicted(step.conflict(input.pass.run.pkg, pull.slot, pull.local)) }
+            PullOutcome.Running -> null.also { deferred += step.path }
+            is PullOutcome.Failed, PullOutcome.Incomplete -> null
             PullOutcome.SignedOut -> BackupOutcome.SignedOut
             is PullOutcome.Retry -> BackupOutcome.Retry(outcome.reason, step.path)
         }
-    }
 
     private fun conflicted(conflict: Conflict) {
         records.update { it.withConflict(conflict) }

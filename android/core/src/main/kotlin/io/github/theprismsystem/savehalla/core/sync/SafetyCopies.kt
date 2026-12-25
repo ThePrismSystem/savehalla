@@ -1,13 +1,19 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.library.FileHasher
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.security.MessageDigest
+
+/** One game's files as they were at [atMs], in [folder]; [paths] are relative to [root], the save root then. */
+data class SafetyCopy(
+    val folder: File,
+    val atMs: Long,
+    val root: String,
+    val paths: List<String>,
+)
 
 /**
  * Copies of the files a pull is about to replace, one folder per pull named by when it was made,
@@ -18,13 +24,6 @@ class SafetyCopies(
     private val now: () -> Long,
     private val keepMs: Long = KEEP_MS,
 ) {
-    @Serializable
-    private data class Manifest(
-        val game: String,
-        val root: String,
-        val paths: List<String>,
-    )
-
     /**
      * Copies [paths], relative to [root], with [copy] (which gets each file's full path) into a
      * new folder for [game]. Null when there is nothing to copy.
@@ -34,42 +33,80 @@ class SafetyCopies(
         root: String,
         paths: List<String>,
         copy: suspend (String, File) -> Unit,
-    ): File? {
-        if (paths.isEmpty()) return null
+    ): File? = if (paths.isEmpty()) null else open(game, root, paths, copy).folder
+
+    /** As [keep], but with a folder even for no files, for the note of what a restore writes. */
+    internal suspend fun open(
+        game: String,
+        root: String,
+        paths: List<String>,
+        copy: suspend (String, File) -> Unit,
+    ): KeptCopy {
         val folder = newFolder(game)
-        paths.forEach { path -> copy("$root/$path", File(folder, path).also { it.parentFile.mkdirs() }) }
-        File(folder, MANIFEST).writeText(JSON.encodeToString(Manifest.serializer(), Manifest(game, root, paths)))
-        return folder
+        val kept = KeptCopy(folder)
+        var whole = false
+        try {
+            paths.forEach { path -> copy("$root/$path", File(folder, path).also { it.parentFile.mkdirs() }) }
+            kept.describe(KeptCopy.Manifest(game, root, paths))
+            whole = true
+        } finally {
+            if (!whole) kept.discard()
+        }
+        return kept
     }
 
-    /** Where each file of [kept] was copied from. */
-    fun origins(kept: File): List<String> {
-        val manifest = JSON.decodeFromString(Manifest.serializer(), File(kept, MANIFEST).readText())
-        return manifest.paths.map { "${manifest.root}/$it" }
+    /** A new copy of the files [kept] holds, as they are now; those that are gone are left out. */
+    internal suspend fun again(
+        kept: KeptCopy,
+        exists: suspend (String) -> Boolean,
+        copy: suspend (String, File) -> Unit,
+    ): File? {
+        val manifest = kept.manifest()
+        val there = manifest.paths.filter { exists("${manifest.root}/$it") }
+        return keep(manifest.game, manifest.root, there, copy)
     }
 
-    /** Writes each file of [kept] back where it was copied from, with [write]. */
-    suspend fun putBack(
-        kept: File,
-        write: suspend (String, File) -> Unit,
-    ) {
-        val manifest = JSON.decodeFromString(Manifest.serializer(), File(kept, MANIFEST).readText())
-        manifest.paths.forEach { path -> write("${manifest.root}/$path", File(kept, path)) }
+    /** The copies kept of [game]'s files, newest first. */
+    fun of(game: String): List<SafetyCopy> =
+        folders()
+            .mapNotNull { (folder, atMs) ->
+                KeptCopy(folder)
+                    .whole()
+                    ?.takeIf { it.game == game && it.paths.isNotEmpty() }
+                    ?.let { SafetyCopy(folder, atMs, it.root, it.paths) }
+            }.sortedByDescending { it.atMs }
+
+    /**
+     * Deletes the copies [keepMs] old or older, except those in [pending], which a stopped restore
+     * still needs. A copy named with a time no clock should have shown gets the present one: its age
+     * can't be told, so it's kept [keepMs] from now.
+     */
+    fun prune(pending: Set<String> = emptySet()) {
+        val now = now()
+        // Before the clock is set nothing's age can be told.
+        if (now < EARLIEST) return
+        folders().filter { (folder, _) -> folder.path !in pending }.forEach { (folder, atMs) ->
+            if (atMs !in EARLIEST..now) {
+                folder.renameTo(freeName("$now-${folder.name.substringAfter('-')}"))
+            } else if (atMs <= now - keepMs) {
+                folder.deleteRecursively()
+            }
+        }
     }
 
-    /** Deletes the copies [keepMs] old or older. */
-    fun prune() {
-        val cutoff = now() - keepMs
-        dir
-            .listFiles()
-            .orEmpty()
-            .filter { folder ->
-                folder.name
-                    .substringBefore('-')
-                    .toLongOrNull()
-                    ?.let { it <= cutoff } == true
-            }.forEach { it.deleteRecursively() }
-    }
+    private fun freeName(base: String): File =
+        generateSequence(1) { it + 1 }
+            .map { File(dir, if (it == 1) base else "$base-$it") }
+            .first { !it.exists() }
+
+    /** The folders of copies, each with the time in its name. */
+    private fun folders(): List<Pair<File, Long>> =
+        dir.listFiles().orEmpty().mapNotNull { folder ->
+            folder.name
+                .substringBefore('-')
+                .toLongOrNull()
+                ?.let { folder to it }
+        }
 
     /** A new folder for [game]'s copy; throws when it can't be made, as on a full or read-only card. */
     private fun newFolder(game: String): File {
@@ -91,11 +128,12 @@ class SafetyCopies(
 
     companion object {
         const val KEEP_MS = 30L * 24 * 60 * 60 * 1_000
+
+        /** The start of 2025, before SaveHalla existed: a clock that shows an earlier time isn't set yet. */
+        const val EARLIEST = 1_735_689_600_000L
         private const val NAME_HASH = 12
 
         /** Names tried for one game's copies made in the same millisecond. */
         private const val MAX_TRIES = 100
-        private const val MANIFEST = "manifest.json"
-        private val JSON = Json
     }
 }

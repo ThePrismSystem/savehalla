@@ -100,6 +100,8 @@ data class RommSave(
     val originDeviceId: String?,
     /** The name of the device it came from, where RomM's list of the save's syncs gives one. */
     val originDeviceName: String? = null,
+    /** The size of the uploaded file. */
+    val sizeBytes: Long? = null,
 )
 
 /** RomM keeps one state per file name and game, and replaces it when that name is uploaded again. */
@@ -112,4 +114,7 @@ data class RommState(
     val contentHash: String?,
     val emulator: String?,
     val originDeviceId: String?,
-)
+) {
+    /** What tells this upload of the state from the next: RomM's hash, or without one, its ID and time. */
+    val version: String get() = contentHash ?: "$id@$updatedAt"
+}

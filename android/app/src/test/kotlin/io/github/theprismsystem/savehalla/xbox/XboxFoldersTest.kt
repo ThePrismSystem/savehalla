@@ -197,6 +197,37 @@ class XboxFoldersTest {
     }
 
     @Test
+    fun aUnitWithoutFilesLeavesTheSave() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val empty = File(dir, "empty.zip")
+        XboxSaveUnit.write(emptyList(), empty)
+        assertIs<RestoreResult.Refused>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), empty))
+        assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
+    }
+
+    @Test
+    fun eachFileIsNotedBeforeItsWritten() {
+        file("udata/4D530064/TitleMeta.xbx", "meta")
+        val unit = File(dir, "newer.zip")
+        XboxSaveUnit.write(
+            listOf("UDATA/4d530064/TitleMeta.xbx", "UDATA/4d530064/0001/SaveMeta.xbx").map {
+                XboxSaveUnit.Entry(it, "newer".encodeToByteArray(), time)
+            },
+            unit,
+        )
+        val noted = mutableMapOf<String, Boolean>()
+        val request = RestoreRequest(request(), overwriteLocal = true) { noted[it] = File(it).exists() }
+        assertIs<RestoreResult.Restored>(restorer.restore(request, unit))
+        assertEquals(
+            mapOf(
+                "${drive.path}/udata/4D530064/TitleMeta.xbx" to true,
+                "${drive.path}/udata/4D530064/0001/SaveMeta.xbx" to false,
+            ),
+            noted,
+        )
+    }
+
+    @Test
     fun theDriveHasTwoSaveFoldersAndNoCardsOrProfiles() {
         assertEquals(listOf("UDATA", "TDATA"), collector.subdirs(XboxSaveUnit.LAYOUT))
         assertEquals(emptyList(), collector.cardIds(XboxSaveUnit.LAYOUT, drive.path, drive.path))

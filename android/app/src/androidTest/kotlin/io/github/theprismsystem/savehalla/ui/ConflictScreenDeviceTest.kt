@@ -113,6 +113,19 @@ class ConflictScreenDeviceTest {
         }
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun heldButtonAnswersOnce() {
+        val (answers, _) = show()
+        rule.onNodeWithTag(CONFLICT_TAG).performKeyInput {
+            keyDown(Key.ButtonA)
+            // Long enough for the button to repeat, as when it's still held from opening the question.
+            advanceEventTime(HELD_MS)
+            keyUp(Key.ButtonA)
+        }
+        rule.runOnIdle { assertEquals(listOf(Choice.KEEP_ROMM), answers) }
+    }
+
     @Test
     fun everyChoiceFitsAPhoneHeldUpright() {
         val (answers, later) = show(width = PHONE_WIDTH)
@@ -187,6 +200,7 @@ class ConflictScreenDeviceTest {
 
     private companion object {
         const val DOLPHIN = "org.dolphinemu.dolphinemu"
+        const val HELD_MS = 2_000L
         val PHONE_WIDTH = 360.dp
         val MIN_TARGET = 48.dp
     }

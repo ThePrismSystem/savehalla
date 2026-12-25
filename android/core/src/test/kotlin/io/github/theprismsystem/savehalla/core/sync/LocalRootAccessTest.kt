@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.RecordingChannel
 import io.github.theprismsystem.savehalla.core.helper.settle
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.io.IOException
@@ -28,6 +29,24 @@ class LocalRootAccessTest {
             writeText(text)
             setLastModified(MTIME)
         }
+
+    @Test
+    fun failedWriteLeavesNoPart() {
+        val failing = LocalRootAccess { _, _, _ -> throw IOException("no space") }
+        val target = File(root, "save.srm").apply { writeText("old") }
+        val from = File(root, "new").apply { writeText("new") }
+        assertFailsWith<IOException> { runBlocking { failing.write(target.path, from) } }
+        assertEquals("old", target.readText())
+        assertEquals(setOf("save.srm", "new"), root.list().orEmpty().toSet())
+    }
+
+    @Test
+    fun partLeftByAKilledWriteIsNotListed() {
+        File(root, "save.srm").writeText("save")
+        File(root, "save.srm.savehalla-part").writeText("sa")
+        val walked = runBlocking { LocalRootAccess().walk(root.path, 1) }
+        assertEquals(listOf("save.srm"), walked?.entries?.map { it.path })
+    }
 
     @Test
     fun existsForFilesAndFolders() =

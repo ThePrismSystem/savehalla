@@ -108,7 +108,10 @@ class LaunchCheckTest {
             saves = listOf(save(1, "theirs"), save(2, "gale"))
             assertEquals(
                 LaunchDecision.Offer(
-                    listOf(LaunchOffer(gshe, save(1, "theirs"), false), LaunchOffer(gale, save(2, "gale"), false)),
+                    listOf(
+                        LaunchOffer(gshe, save(1, "theirs"), false, mapOf(gci(gshe) to entry(gci(gshe)))),
+                        LaunchOffer(gale, save(2, "gale"), false),
+                    ),
                 ),
                 check.check(pkg, "dev-1"),
             )
@@ -120,7 +123,16 @@ class LaunchCheckTest {
             changed = true
             saves = listOf(save(1, "theirs"))
             assertEquals(
-                LaunchDecision.Offer(listOf(LaunchOffer(gshe, save(1, "theirs"), true))),
+                LaunchDecision.Offer(
+                    listOf(
+                        LaunchOffer(
+                            gshe,
+                            save(1, "theirs"),
+                            conflict = true,
+                            local = mapOf(gci(gshe) to entry(gci(gshe), mtime = 2)),
+                        ),
+                    ),
+                ),
                 check.check(pkg, "dev-1"),
             )
         }

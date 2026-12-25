@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -34,13 +35,16 @@ sealed interface LaunchDecision {
     ) : LaunchDecision
 }
 
-/** RomM's newer save for a game; [conflict] when the device's save changed too, at [hereMs] where known. */
+/** RomM's newer save for a game, whose save on this device is [local]; [conflict] when that changed too. */
 data class LaunchOffer(
     val target: GameTarget,
     val remote: RommSave,
     val conflict: Boolean,
-    val hereMs: Long? = null,
-)
+    val local: Map<String, FileEntry> = emptyMap(),
+) {
+    /** When the save on this device last changed, where there is one. */
+    val hereMs: Long? get() = local.values.maxOfOrNull { it.mtimeMs }
+}
 
 /**
  * Asks RomM, while a starting emulator is held, whether it has a newer save for any of the
@@ -122,6 +126,7 @@ class LaunchCheck(
                     it.target,
                     save,
                     it.save == SyncAction.CONFLICT,
+                    seen.plan.entries[it.target.game.path].orEmpty(),
                 )
             }
         }

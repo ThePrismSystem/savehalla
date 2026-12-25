@@ -30,8 +30,11 @@ class UploadGamesWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val graph = SyncGraph.get(applicationContext)
+    private val graph = SyncGraph.get(context)
+
+    override suspend fun doWork(): Result = graph.locks.alone(SyncGraph.GAME_UPLOADS) { upload() }
+
+    private suspend fun upload(): Result {
         val settings = graph.settings.read()
         val client = graph.romm()
         if (!settings.uploadGames || settings.signedIn == null || client == null) return Result.success()

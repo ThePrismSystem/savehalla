@@ -26,19 +26,23 @@ private fun sigilKey(
     layout: String,
 ) = "${identity.platform}/$layout"
 
-/**
- * This record with [slot]'s state at [sha] on the device and at [remoteHash] in RomM; RomM gives no
- * hash for some states, and then none is kept.
- */
+/** This record with [slot]'s state at [sha] on the device and at [version] in RomM. */
 fun GameRecord.withState(
     slot: Int,
     sha: String,
-    remoteHash: String?,
+    version: String,
 ): GameRecord =
     copy(
         stateHashes = stateHashes + (slot to sha),
-        stateRemoteHashes = remoteHash?.let { stateRemoteHashes + (slot to it) } ?: (stateRemoteHashes - slot),
+        stateRemoteHashes = stateRemoteHashes + (slot to version),
     )
 
-/** These records with [conflict] waiting for the player, in place of any earlier one for the same save. */
-fun SyncRecords.withConflict(conflict: Conflict): SyncRecords = copy(conflicts = conflicts + (conflict.key to conflict))
+/**
+ * These records with [conflict] waiting for the player, in place of any earlier one for the same
+ * save and any answer to it.
+ */
+fun SyncRecords.withConflict(conflict: Conflict): SyncRecords =
+    copy(conflicts = conflicts + (conflict.key to conflict), answers = answers - conflict.key)
+
+/** These records with nothing left to ask about [key]'s save or state, which is now the same on both sides. */
+internal fun SyncRecords.settled(key: String): SyncRecords = copy(conflicts = conflicts - key, answers = answers - key)
