@@ -76,25 +76,25 @@ object StatusRows {
             matches.mapNotNull { (path, match) ->
                 (match as? MatchResult.Several)?.let {
                     StatusRow(
-                        path,
-                        stemOf(path),
-                        emulators[path].orEmpty(),
-                        RowKind.WHICH_GAME,
-                        null,
-                        null,
-                        it.candidates.size,
+                        path = path,
+                        title = stemOf(path),
+                        emulator = emulators[path].orEmpty(),
+                        kind = RowKind.WHICH_GAME,
+                        atMs = null,
+                        retryAtMs = null,
+                        candidates = it.candidates.size,
                     )
                 }
             }
         val conflicts =
             records.conflicts.values.map {
                 StatusRow(
-                    it.path,
-                    title(it.path, matches[it.path]),
-                    emulators[it.path].orEmpty(),
-                    RowKind.CONFLICT,
-                    null,
-                    null,
+                    path = it.path,
+                    title = title(it.path, matches[it.path]),
+                    emulator = emulators[it.path].orEmpty(),
+                    kind = RowKind.CONFLICT,
+                    atMs = null,
+                    retryAtMs = null,
                     slot = it.slot,
                     id = it.key,
                 )
@@ -119,7 +119,14 @@ object StatusRows {
                         .map(::pathOfKey)
                         .toSet() - answered
             ).map { path ->
-                StatusRow(path, stemOf(path), emulators[path].orEmpty(), RowKind.UPLOADING, null, null)
+                StatusRow(
+                    path = path,
+                    title = stemOf(path),
+                    emulator = emulators[path].orEmpty(),
+                    kind = RowKind.UPLOADING,
+                    atMs = null,
+                    retryAtMs = null,
+                )
             }
         val recent =
             (known + starting).sortedWith(
@@ -169,7 +176,14 @@ object StatusRows {
                 else -> RowKind.UPLOADED
             }
         val retryAt = if (kind == RowKind.FAILED) activity.nextCheckMs else retry
-        return StatusRow(path, title(path, match), emulator, kind, pulled ?: record.uploadedAtMs, retryAt)
+        return StatusRow(
+            path = path,
+            title = title(path, match),
+            emulator = emulator,
+            kind = kind,
+            atMs = pulled ?: record.uploadedAtMs,
+            retryAtMs = retryAt,
+        )
     }
 
     private fun title(

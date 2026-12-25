@@ -19,7 +19,14 @@ internal class TwoWayStep(
         changedAtMs: Long?,
     ): Conflict {
         val target = decision.target
-        val base = Conflict(target.game.path, target.romId, pkg, slot, localChangedAtMs = changedAtMs)
+        val base =
+            Conflict(
+                path = target.game.path,
+                romId = target.romId,
+                pkg = pkg,
+                slot = slot,
+                localChangedAtMs = changedAtMs,
+            )
         return if (slot == null) {
             decision.remoteSave?.let(base::withRemote)
         } else {

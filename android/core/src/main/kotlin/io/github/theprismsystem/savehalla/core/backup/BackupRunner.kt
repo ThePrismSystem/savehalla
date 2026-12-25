@@ -305,17 +305,17 @@ class BackupRunner(
                 val slot = settings.uploadSlot(deviceId)
                 client.uploadSave(
                     SaveUpload(
-                        target.romId,
-                        layout,
-                        version,
-                        slot,
-                        deviceId,
-                        result.contentHash,
-                        settings.keepVersions,
-                        result.artifact,
-                        unit,
+                        romId = target.romId,
+                        emulator = layout,
+                        emulatorVersion = version,
+                        slot = slot,
+                        deviceId = deviceId,
+                        contentHash = result.contentHash,
+                        keep = settings.keepVersions,
+                        fileName = result.artifact,
+                        body = unit,
                         // Back up only never pulls, so a save this install never saw is kept as an older version.
-                        settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
+                        overwrite = settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
                     ),
                 )
                 val entries = plan.entries[target.game.path].orEmpty()
@@ -370,7 +370,14 @@ class BackupRunner(
                     attempt(state.target, pkg) {
                         val stored =
                             client.uploadState(
-                                StateUpload(state.target.romId, layout, version, deviceId, file.name, file),
+                                StateUpload(
+                                    romId = state.target.romId,
+                                    emulator = layout,
+                                    emulatorVersion = version,
+                                    deviceId = deviceId,
+                                    fileName = file.name,
+                                    body = file,
+                                ),
                             )
                         records.update { all ->
                             all.withGame(state.target.game.path, state.target.romId, pkg) {

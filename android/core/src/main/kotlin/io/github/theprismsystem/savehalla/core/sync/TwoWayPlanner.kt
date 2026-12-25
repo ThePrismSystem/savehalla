@@ -84,7 +84,7 @@ class TwoWayPlanner(
             }
         val remoteSave = remote.saves[target.romId]
         val synced = record?.contentHash?.takeIf { record.slot == Settings.SHARED_SLOT }
-        val save = SyncDecision.decide(local, remoteSave?.let(::remoteToken), synced)
+        val save = SyncDecision.decide(local = local, remote = remoteSave?.let(::remoteToken), synced = synced)
         val states = states(target, plan, record, remote.states[target.romId].orEmpty())
         return if (!hasSave &&
             remoteSave == null &&
@@ -138,7 +138,12 @@ class TwoWayPlanner(
                         REMOTE_CHANGE
                     }
                 }
-            val action = SyncDecision.decide(localToken, remoteToken, SYNCED.takeIf { recorded })
+            val action =
+                SyncDecision.decide(
+                    local = localToken,
+                    remote = remoteToken,
+                    synced = SYNCED.takeIf { recorded },
+                )
             StateDecision(slot, local[slot] ?: remote.getValue(slot).second, action, remoteState)
         }
     }
