@@ -223,12 +223,12 @@ class EmulatorSync(
                 .distinct()
                 .associateWith {
                     access.readText(
-                        EmulatorFolders.file(if (it.startsWith("{")) it else "{root}/$it", pkg, root),
+                        PathTemplate.resolve(if (it.startsWith("{")) it else "{root}/$it", pkg, root = root),
                     )
                 }
         val profile =
             definition.profileFrom?.let { source ->
-                access.readText(EmulatorFolders.file(source.file, pkg, root))?.let(source::read)
+                access.readText(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read)
             }
         val gameSettings =
             definition.gameSettings
@@ -255,7 +255,7 @@ class EmulatorSync(
                 .toSet()
         val ownCards =
             definition.ownCards?.let { own ->
-                access.readText(EmulatorFolders.file(own.file, pkg, root))?.let { preferenceValue(it, own.key) }
+                access.readText(PathTemplate.resolve(own.file, pkg, root = root))?.let { preferenceValue(it, own.key) }
             } == "true"
         return EmulatorRun(
             pkg,
