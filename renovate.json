@@ -71,6 +71,13 @@
         "/^org\\.jetbrains\\.kotlin/"
       ],
       "allowedVersions": "<2.4.30"
+    },
+    {
+      "description": "detekt 1.23 fails on JDK 25, so the JDK that runs Gradle in CI stays at 17. Remove this rule once a stable detekt runs on a newer JDK.",
+      "matchDepNames": [
+        "java-jdk"
+      ],
+      "allowedVersions": "17"
     }
   ],
   "customManagers": [
