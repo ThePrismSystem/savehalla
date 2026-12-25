@@ -28,9 +28,7 @@ class StartHelperWorker(
         coroutineScope {
             val graph = SyncGraph.get(applicationContext)
             val settings = graph.settings.read()
-            val launched = graph.launcher(this).ensureRunning(preferred = settings.starter)
-            graph.helperRunning.value = launched is LaunchResult.Running
-            launched.notice()?.let { (kind, detail) -> graph.notifier.attention(kind, null, detail) }
+            val launched = graph.startHelper(this)
             when (launched) {
                 is LaunchResult.Running -> {
                     try {

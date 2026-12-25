@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.ensureHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,7 +148,7 @@ class VersionsViewModel(
         version: RommSave,
     ): VersionsMessage {
         val client = graph.romm()
-        val launched = graph.launcher(this).ensureRunning(graph.settings.read().starter)
+        val launched = graph.ensureHelper(this)
         val app = getApplication<Application>()
         return if (client == null || launched !is LaunchResult.Running) {
             VersionsMessage.Failed(app.getString(R.string.status_helper_stopped))

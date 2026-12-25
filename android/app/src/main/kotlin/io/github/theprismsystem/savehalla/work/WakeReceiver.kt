@@ -54,7 +54,7 @@ class WakeReceiver : BroadcastReceiver() {
             try {
                 withTimeoutOrNull(LIMIT_MS) {
                     val graph = SyncGraph.get(context)
-                    val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
+                    val launched = graph.ensureHelper(scope)
                     if (launched is LaunchResult.Running) {
                         try {
                             LaunchGuard(context.applicationContext, graph).onHeld(launched.session, pkg, pid, atMs)
