@@ -16,13 +16,13 @@ class RetroArchHistoryTest {
             playlist(
                 "/roms/snes/Game.sfc" to "/data/user/0/com.retroarch.aarch64/cores/snes9x_libretro_android.so",
             )
-        assertEquals(mapOf("/roms/snes/Game.sfc" to "snes9x"), RetroArchHistory.cores(lpl))
+        assertEquals(mapOf("/roms/snes/Game.sfc" to PlayedWith("snes9x")), RetroArchHistory.cores(lpl))
     }
 
     @Test
     fun aCoreFileWithoutAndroidInItsName() {
         assertEquals(
-            mapOf("/roms/gb/A.gb" to "gambatte"),
+            mapOf("/roms/gb/A.gb" to PlayedWith("gambatte")),
             RetroArchHistory.cores(
                 playlist(
                     "/roms/gb/A.gb" to "/cores/gambatte_libretro.so",
@@ -38,7 +38,7 @@ class RetroArchHistoryTest {
                 "/roms/gba/A.gba" to "/cores/mgba_libretro_android.so",
                 "/roms/gba/A.gba" to "/cores/gpsp_libretro_android.so",
             )
-        assertEquals(mapOf("/roms/gba/A.gba" to "mgba"), RetroArchHistory.cores(lpl))
+        assertEquals(mapOf("/roms/gba/A.gba" to PlayedWith("mgba")), RetroArchHistory.cores(lpl))
     }
 
     @Test
@@ -49,7 +49,7 @@ class RetroArchHistoryTest {
     @Test
     fun contentInsideAnArchiveIsTheArchive() {
         val lpl = playlist("/roms/nes/A.zip#A.nes" to "/cores/nestopia_libretro_android.so")
-        assertEquals(mapOf("/roms/nes/A.zip" to "nestopia"), RetroArchHistory.cores(lpl))
+        assertEquals(mapOf("/roms/nes/A.zip" to PlayedWith("nestopia", "A.nes")), RetroArchHistory.cores(lpl))
     }
 
     @Test
@@ -59,10 +59,11 @@ class RetroArchHistoryTest {
 
     @Test
     fun historyWinsOverPlaylists() {
-        val history = mapOf("/roms/gba/A.gba" to "mgba")
-        val playlists = listOf(mapOf("/roms/gba/A.gba" to "gpsp", "/roms/gba/B.gba" to "gpsp"))
+        val (mgba, gpsp) = listOf(PlayedWith("mgba"), PlayedWith("gpsp"))
+        val history = mapOf("/roms/gba/A.gba" to mgba)
+        val playlists = listOf(mapOf("/roms/gba/A.gba" to gpsp, "/roms/gba/B.gba" to gpsp))
         assertEquals(
-            mapOf("/roms/gba/A.gba" to "mgba", "/roms/gba/B.gba" to "gpsp"),
+            mapOf("/roms/gba/A.gba" to mgba, "/roms/gba/B.gba" to gpsp),
             RetroArchHistory.merge(history, playlists),
         )
     }
@@ -71,9 +72,12 @@ class RetroArchHistoryTest {
     fun readsTheCoresNameFromItsInfoFile() {
         assertEquals(
             "Snes9x",
-            RetroArchHistory.libraryName("display_name = \"Nintendo - SNES / SFC (Snes9x)\"\ncorename = \"Snes9x\"\n"),
+            RetroArchHistory.libraryName(
+                "core",
+                "display_name = \"Nintendo - SNES / SFC (Snes9x)\"\ncorename = \"Snes9x\"\n",
+            ),
         )
-        assertNull(RetroArchHistory.libraryName("display_name = \"x\"\n"))
+        assertNull(RetroArchHistory.libraryName("core", "display_name = \"x\"\n"))
     }
 
     @Test
@@ -91,7 +95,7 @@ class RetroArchHistoryTest {
                 "{\"path\":\"/g/d.gba\",\"core_path\":\"/cores/mgba_libretro.so\"}",
             )
         val lpl = items.joinToString(",", "{\"items\":[", "]}")
-        assertEquals(mapOf("/g/d.gba" to "mgba"), RetroArchHistory.cores(lpl))
+        assertEquals(mapOf("/g/d.gba" to PlayedWith("mgba")), RetroArchHistory.cores(lpl))
     }
 
     @Test
@@ -102,7 +106,21 @@ class RetroArchHistoryTest {
 
     @Test
     fun infoFileWithoutACoreNameSaysNothing() {
-        assertEquals(null, RetroArchHistory.libraryName("display_name = \"mGBA\"\n"))
-        assertEquals(null, RetroArchHistory.libraryName("corename = \"\"\n"))
+        assertEquals(null, RetroArchHistory.libraryName("core", "display_name = \"mGBA\"\n"))
+        assertEquals(null, RetroArchHistory.libraryName("core", "corename = \"\"\n"))
+    }
+
+    @Test
+    fun aCoreNamedOtherwiseInItsInfoFileGoesByItsOwnName() {
+        val info = "corename = \"mupen64plus_next_gles3\"\n"
+        assertEquals("Mupen64Plus-Next", RetroArchHistory.libraryName("mupen64plus_next_gles3", info))
+    }
+
+    @Test
+    fun anEntryWithoutACoreHasThePlaylists() {
+        val items = "\"items\":[{\"path\":\"/g/a#1.gba\",\"core_path\":\"DETECT\"}]"
+        val lpl = "{\"default_core_path\":\"/cores/mgba_libretro_android.so\",$items}"
+        assertEquals(mapOf("/g/a#1.gba" to PlayedWith("mgba")), RetroArchHistory.cores(lpl))
+        assertEquals(null, RetroArchHistory.cores("{\"items\":3}"))
     }
 }

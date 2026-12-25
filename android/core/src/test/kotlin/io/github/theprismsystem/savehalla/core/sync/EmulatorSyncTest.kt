@@ -371,7 +371,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val moved = File(dir, "moved").apply { mkdirs() }
         write(gci, under = moved)
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
-        sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))))
+        sync(listOf(dolphin.copy(saveRootFrom = listOf(SaveRootSource(pointer.path, SourceFormat.TEXT)))))
         assertEquals(moved.path, requests.single().saveRoot)
     }
 
@@ -439,7 +439,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val card = File(dir, "sdcard").apply { mkdirs() }
         write(gci, under = card)
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(card.path + "\n") }
-        val definition = dolphin.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))
+        val definition = dolphin.copy(saveRootFrom = listOf(SaveRootSource(pointer.path, SourceFormat.TEXT)))
         sync(listOf(definition))
         assertEquals(mapOf(pkg to card.path), records.read().saveRoots)
         card.renameTo(File(dir, "card removed"))
@@ -460,7 +460,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         write(gci, under = moved)
         write("Config/Dolphin.ini", "[General]\nISOPaths = 1\nISOPath0 = ${games.path}\n", under = moved)
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
-        val definition = withFolders.copy(saveRootFrom = SaveRootSource(pointer.path, SourceFormat.TEXT))
+        val definition = withFolders.copy(saveRootFrom = listOf(SaveRootSource(pointer.path, SourceFormat.TEXT)))
         sync(listOf(definition))
         val before = records.read().saveRoots to settings.read().emulatorFolders
         unreadable += pointer.name
@@ -473,7 +473,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     fun withoutTheEmulatorsFileTheUsualSaveRootIsUsed() {
         write(gci)
         val missing = File(dir, "memstick_dir.txt").path
-        sync(listOf(dolphin.copy(saveRootFrom = SaveRootSource(missing, SourceFormat.TEXT))))
+        sync(listOf(dolphin.copy(saveRootFrom = listOf(SaveRootSource(missing, SourceFormat.TEXT)))))
         assertEquals(dolphin.saveRoot.first(), requests.single().saveRoot)
     }
 

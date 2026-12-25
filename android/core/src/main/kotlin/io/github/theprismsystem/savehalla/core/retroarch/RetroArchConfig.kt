@@ -38,9 +38,17 @@ data class CloudSync(
     }
 }
 
+/** Which files hold a core's options: [shared] for every core, and `.opt` files with [perCore] and [perGame] on. */
+data class CoreOptionFiles(
+    val shared: String,
+    val perCore: Boolean,
+    val perGame: Boolean,
+)
+
 /**
  * What SaveHalla reads from retroarch.cfg. Folders are absolute: `default` and a `:` prefix mean the config's own.
- * [overridesDir] holds the override files, `<core>/<core, content folder or game>.cfg`.
+ * [overridesDir] holds the override files, `<core>/<core, content folder or game>.cfg`, and the core options,
+ * in `.opt` files named the same way.
  */
 data class RetroArchConfig(
     val saves: Sorting,
@@ -50,6 +58,11 @@ data class RetroArchConfig(
     val infoDir: String,
     val cloudSync: CloudSync?,
     val overridesDir: String,
+    /** The system folder, or null for the content's own. */
+    val systemDir: String?,
+    /** Whether RetroArch loads override files. */
+    val overrides: Boolean,
+    val coreOptions: CoreOptionFiles,
 ) {
     companion object {
         /** RetroArch's history playlist, named in the config or in its default folder. */
@@ -61,46 +74,57 @@ data class RetroArchConfig(
             text: String,
             root: String,
             appData: String,
-        ): RetroArchConfig = parse(listOf(text), root, appData)
+            home: String = root,
+        ): RetroArchConfig = parse(listOf(text), root, appData, home)
 
-        /** [texts] are retroarch.cfg and then the override files RetroArch loads, a later one's settings winning. */
+        /** The `key = "value"` lines of a RetroArch settings or core options file. */
+        fun values(text: String): Map<String, String> =
+            text
+                .lineSequence()
+                .mapNotNull { LINE.matchEntire(it.trim()) }
+                .associate { it.groupValues[1] to it.groupValues[2] }
+
+        /**
+         * [texts] are retroarch.cfg and then the override files RetroArch loads, a later one's settings winning.
+         * [home] holds the default folders of a setting that isn't there.
+         */
         fun parse(
             texts: List<String>,
             root: String,
             appData: String,
+            home: String = root,
         ): RetroArchConfig {
-            val values =
-                texts
-                    .flatMap { text ->
-                        text
-                            .lineSequence()
-                            .mapNotNull { LINE.matchEntire(it.trim()) }
-                            .map {
-                                it.groupValues[1] to
-                                    it.groupValues[2]
-                            }.toList()
-                    }.toMap()
+            val values = texts.map(::values).fold(emptyMap<String, String>()) { all, more -> all + more }
             val settings = Settings(values, root)
             return RetroArchConfig(
                 Sorting(
-                    settings.folder("savefile_directory", "$root/saves"),
+                    settings.folder("savefile_directory", "$home/saves"),
                     settings.flag("sort_savefiles_enable", true),
                     settings.flag("sort_savefiles_by_content_enable", false),
                     settings.flag("savefiles_in_content_dir", false),
                 ),
                 Sorting(
-                    settings.folder("savestate_directory", "$root/states"),
+                    settings.folder("savestate_directory", "$home/states"),
                     settings.flag("sort_savestates_enable", true),
                     settings.flag("sort_savestates_by_content_enable", false),
                     settings.flag("savestates_in_content_dir", false),
                 ),
                 settings.file("content_history_path")
                     ?: "${settings.folder("content_history_dir", appData) ?: appData}/$HISTORY",
-                settings.folder("playlist_directory", "$root/playlists") ?: "$root/playlists",
+                settings.folder("playlist_directory", "$home/playlists") ?: "$home/playlists",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
                 cloudSync(values, settings),
                 // Empty means the folder retroarch.cfg is in.
-                settings.folder("rgui_config_directory", "$root/config") ?: root,
+                settings.folder("rgui_config_directory", "$home/config") ?: root,
+                settings
+                    .folder("system_directory", "$home/system")
+                    .takeUnless { settings.flag("systemfiles_in_content_dir", false) },
+                settings.flag("auto_overrides_enable", true),
+                CoreOptionFiles(
+                    settings.file("core_options_path") ?: "$root/retroarch-core-options.cfg",
+                    perCore = !settings.flag("global_core_options", false),
+                    perGame = settings.flag("game_specific_options", true),
+                ),
             )
         }
 

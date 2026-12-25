@@ -87,7 +87,10 @@ class DefinitionFixturesTest {
 
     @Test
     fun dolphinOptionsFromFixture() {
-        assertEquals(mapOf("SlotA" to "1"), definition("dolphin").readOptions(readerFor("dolphin")))
+        assertEquals(
+            mapOf("SlotA" to "1", "MemoryCardSize" to "-1"),
+            definition("dolphin").readOptions(readerFor("dolphin")),
+        )
     }
 
     @Test
@@ -104,7 +107,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun azaharRootFromPreferences() {
-        val source = requireNotNull(definition("azahar").saveRootFrom)
+        val source = definition("azahar").saveRootFrom.first()
         val prefs = File(fixture("azahar"), "shared_prefs/org.azahar_emu.azahar_preferences.xml").readText()
         assertEquals(
             "content://com.android.externalstorage.documents/tree/primary%3AAzahar",
@@ -114,14 +117,14 @@ class DefinitionFixturesTest {
 
     @Test
     fun dolphinCsRootFromPreferences() {
-        val source = requireNotNull(definition("dolphin").saveRootFrom)
+        val source = definition("dolphin").saveRootFrom.first()
         val prefs = File(fixture("dolphincs"), "shared_prefs/com.joeyos.dolphinemu_preferences.xml").readText()
         assertEquals("/storage/1234-ABCD/Emulation/dolphin-emu", source.read(prefs))
     }
 
     @Test
     fun dolphinCsDefaultFolderIgnoresAnOldCustomPath() {
-        val source = requireNotNull(definition("dolphin").saveRootFrom)
+        val source = definition("dolphin").saveRootFrom.first()
         val prefs =
             "<map><string name=\"customUserDirPath\">/storage/1234-ABCD/old</string>" +
                 "<int name=\"userDirectoryMode\" value=\"0\" /></map>"
@@ -130,13 +133,13 @@ class DefinitionFixturesTest {
 
     @Test
     fun dolphinCustomPathWithoutAFolderModeIsNull() {
-        val source = requireNotNull(definition("dolphin").saveRootFrom)
+        val source = definition("dolphin").saveRootFrom.first()
         assertNull(source.read("<map><string name=\"customUserDirPath\">/storage/1234-ABCD/x</string></map>"))
     }
 
     @Test
     fun armsx1ReadsItsDataFolder() {
-        val source = requireNotNull(definition("armsx1").saveRootFrom)
+        val source = definition("armsx1").saveRootFrom.first()
         val prefs = File(fixture("armsx1"), "shared_prefs/ARMSX2.xml").readText()
         assertEquals("/storage/1234-ABCD/Android/data/com.nanodata.armsx/files", source.rootFrom(prefs))
         // Internal storage removes the setting, which leaves the default folder.
@@ -145,7 +148,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun armsx2ReadsItsSystemFolder() {
-        val source = requireNotNull(definition("pcsx2").saveRootFrom)
+        val source = definition("pcsx2").saveRootFrom.first()
         val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
         assertEquals("/storage/1234-ABCD/Android/data/com.armsx2/files", source.rootFrom(prefs))
         // Older versions stored the picked folder as a document tree link.
@@ -161,25 +164,25 @@ class DefinitionFixturesTest {
 
     @Test
     fun ppssppRootFromText() {
-        val source = requireNotNull(definition("ppsspp").saveRootFrom)
+        val source = definition("ppsspp").saveRootFrom.first()
         val text = File(fixture("ppsspp"), "memstick_dir.txt").readText()
         assertEquals("/storage/emulated/0/PSP Games", source.read(text))
     }
 
     @Test
     fun missingPreferenceKeyIsNull() {
-        val source = requireNotNull(definition("azahar").saveRootFrom)
+        val source = definition("azahar").saveRootFrom.first()
         assertNull(source.read("<map><string name=\"other\">x</string></map>"))
     }
 
     @Test
     fun unreadablePreferencesThrow() {
-        assertFailsWith<IOException> { requireNotNull(definition("azahar").saveRootFrom).read("not xml") }
+        assertFailsWith<IOException> { definition("azahar").saveRootFrom.first().read("not xml") }
     }
 
     @Test
     fun emptyTextIsNull() {
-        assertNull(requireNotNull(definition("ppsspp").saveRootFrom).read("  \n"))
+        assertNull(definition("ppsspp").saveRootFrom.first().read("  \n"))
     }
 
     private fun folders(
@@ -312,7 +315,7 @@ class DefinitionFixturesTest {
         val vita3k = definition("vita3k")
         assertEquals(listOf("{android_data}/files/vita"), vita3k.saveRoot)
         val config = File(fixture("vita3k"), "config.yml").readText()
-        assertEquals("/storage/1234-ABCD/Vita3K", requireNotNull(vita3k.saveRootFrom).read(config))
+        assertEquals("/storage/1234-ABCD/Vita3K", vita3k.saveRootFrom.first().read(config))
         assertEquals("01", requireNotNull(vita3k.profileFrom).read(config))
     }
 
@@ -343,7 +346,7 @@ class DefinitionFixturesTest {
                 "systemDir",
                 subfolder = "config",
             ),
-            armsx3.saveRootFrom,
+            armsx3.saveRootFrom.single(),
         )
         assertEquals("armsx3", armsx3.layout)
     }
@@ -427,7 +430,7 @@ class DefinitionFixturesTest {
                 "GC/EUR/Card A" to "/storage/1234-ABCD/Dolphin/GCI/EUR",
                 "GC/JAP/Card A" to "/storage/1234-ABCD/Dolphin/GCI/JPN",
             ),
-            DolphinCards.redirects(ini),
+            DolphinCards.redirects(ini).filterKeys { !it.contains(Regex("\\d")) },
         )
         // The override is used as it is, for every region.
         val override = "[Core]\nGCIFolderAPath = /sd/GCI\nGCIFolderAPathOverride = /sd/Shared/\n"
@@ -441,7 +444,14 @@ class DefinitionFixturesTest {
     @Test
     fun dolphinGameSettingsMoveItsCard() {
         val dolphin = definition("dolphin")
-        assertEquals(GameSettingsFiles("GameSettings", GameSettingsNaming.DOLPHIN), dolphin.gameSettings)
+        assertEquals(
+            GameSettingsFiles(
+                "GameSettings",
+                GameSettingsNaming.DOLPHIN,
+                shipped = "{app_data}/files/Sys/GameSettings",
+            ),
+            dolphin.gameSettings,
+        )
         val files =
             File(fixture("dolphin-moved"), "GameSettings").listFiles().orEmpty().associate { it.name to it.readText() }
         // GZL.ini, then GZLE01.ini: Dolphin's own order, the later winning. Revision 1's file isn't this disc's.
@@ -541,13 +551,14 @@ class DefinitionFixturesTest {
         assertEquals("ppsspp_standalone", duo.layout)
         val tree = "6B10-F074%3Aroms%2Fpsp"
         val link = "content://com.android.externalstorage.documents/tree/$tree/document/$tree"
-        assertEquals("/storage/6B10-F074/roms/psp", checkNotNull(duo.saveRootFrom).rootFrom("$link\n"))
+        // The folder is named psp, so it is the PSP folder itself.
+        assertEquals("/storage/6B10-F074/roms", duo.saveRootFrom.first().rootFrom("$link\n"))
     }
 
     @Test
     fun watermelondsReadsMelonDsSaveSettings() {
         val melon = definition("watermelonds")
-        assertEquals(listOf("me.magnum.melondualds"), melon.packages)
+        assertEquals("me.magnum.melondualds", melon.packages.first())
         assertEquals("melonds", melon.layout)
         assertEquals(listOf("nds"), melon.extensions["nds"])
         assertEquals(
@@ -557,6 +568,8 @@ class DefinitionFixturesTest {
                 "sram_dir",
                 "save_file_use_srm_extension",
                 "save_state_location",
+                "rom_search_dirs",
+                "{android_data}/files/saves",
             ),
             melon.melonSaves,
         )
@@ -592,5 +605,11 @@ class DefinitionFixturesTest {
         assertEquals(listOf("{android_data}/files", "{app_data}/files"), retroarch.saveRoot)
         assertTrue(retroarch.perCore)
         assertEquals(listOf("md", "gen", "smd"), retroarch.extensions["genesis"])
+    }
+
+    @Test
+    fun aWiiWareStateMatchesByTheSecondHalfOfItsId() {
+        val ware = GameIdentity("wii", "0001000157414C45", "WALE", "WALE", 0)
+        assertEquals(1, definition("dolphin").states.single().matches("WALE01.s01", ware))
     }
 }

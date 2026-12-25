@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import kotlinx.serialization.Serializable
@@ -17,13 +18,17 @@ data class SaveFolders(
     val perGame: PerGameFolders? = null,
     val moves: List<MovedFolder> = emptyList(),
     val secondaryRoots: List<SecondaryRoot> = emptyList(),
+    /** Saves can also be in Eden's newer folders. */
+    val edenNewer: Boolean = false,
 ) {
     /**
      * Where each of [moves] went, by its folder below the save [root]. [read] gives a settings file's text by
-     * its [PathTemplate]. A move whose folder is relative to another folder sees that folder's own move.
+     * its [PathTemplate], and [isThere] tells whether a folder exists. A move whose folder is relative to
+     * another folder sees that folder's own move.
      */
     suspend fun moved(
         root: String,
+        isThere: suspend (String) -> Boolean = { true },
         read: suspend (String) -> String?,
     ): Map<String, String> {
         val resolved = linkedMapOf<String, String>()
@@ -31,7 +36,9 @@ data class SaveFolders(
             val base = move.relativeTo?.let { resolved[it] ?: if (it.isEmpty()) root else "$root/$it" }
             move.from
                 .firstNotNullOfOrNull { source -> read(source.file)?.let { source.rootFrom(it, base) } }
-                ?.let { resolved[move.folder] = it.trimEnd('/') }
+                ?.trimEnd('/')
+                ?.takeIf { !move.onlyIfThere || isThere(it) }
+                ?.let { resolved[move.folder] = it }
         }
         return resolved
     }
@@ -55,6 +62,32 @@ data class SaveFolders(
                     }
             return Redirects(listOfNotNull(shared?.let { SAVES to it }).toMap() + own)
         }
+
+        /**
+         * The games that play the save in the app's own `saves` folder though a global folder is set, back at
+         * [root]: the app's folder holds a save, the global one holds none, and the game never played from
+         * there ([lives]). [app] and [global] list the two folders (Peanuts' SavesFolder.pick).
+         */
+        fun keptInApp(
+            root: String,
+            app: Walked?,
+            global: Walked?,
+            lives: Set<String>,
+        ): Map<String, String> =
+            (titlesIn(app) - titlesIn(global) - lives)
+                .flatMap { id -> listOf("$SAVES/$id", "$SAVES/$id$DEVICE") }
+                .associateWith { "$root/$it" }
+
+        /** The title IDs with a file in their save folder, their device save or another user's. */
+        private fun titlesIn(folder: Walked?): Set<String> =
+            folder
+                ?.entries
+                .orEmpty()
+                .filter { !it.isDirectory && '/' in it.path }
+                .map { it.path.substringBefore('/').take(TITLE_ID) }
+                .toSet()
+
+        private const val TITLE_ID = 16
     }
 }
 
@@ -78,6 +111,8 @@ data class MovedFolder(
     val folder: String,
     val from: List<SaveRootSource>,
     val relativeTo: String? = null,
+    /** The emulator keeps its default folder while the one named isn't there. */
+    val onlyIfThere: Boolean = false,
 )
 
 /**

@@ -18,6 +18,7 @@ import java.nio.file.StandardOpenOption
 
 /** Save root reads and writes with plain file I/O, for folders in shared storage the app can reach itself. */
 class LocalRootAccess(
+    private val volumes: () -> List<String> = { emptyList() },
     private val finish: (part: FileChannel, path: File, mtimeMs: Long?) -> Unit = ::settle,
 ) : SaveRootAccess {
     override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) { present(path) }
@@ -84,6 +85,8 @@ class LocalRootAccess(
             }
         }
     }
+
+    override suspend fun cards(): List<String> = volumes()
 
     override suspend fun remove(path: String) {
         withContext(Dispatchers.IO) { Files.delete(File(path).toPath()) }

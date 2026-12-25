@@ -2,6 +2,12 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -94,7 +100,7 @@ class DefinitionLoaderTest {
         // Without the check, it would fail at the first sync instead, as no save root found.
         val noKey =
             """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +
-                """"saveRoot":[],"saveRootFrom":{"file":"{app_data}/p.xml","format":"prefs-xml"},"sources":[]}"""
+                """"saveRoot":[],"saveRootFrom":[{"file":"{app_data}/p.xml","format":"prefs-xml"}],"sources":[]}"""
         assertFails { DefinitionLoader.loadAll(listOf(noKey)) }
     }
 
@@ -109,17 +115,15 @@ class DefinitionLoaderTest {
     @Test
     fun pathsUseOnlyKnownPlaceholders() {
         // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
-        val known = setOf("shared", "android_data", "app_data", "package", "root")
+        val known = setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial")
         all.forEach { definition ->
             val paths =
-                definition.saveRoot +
-                    listOfNotNull(
-                        definition.saveRootFrom?.file,
-                        definition.profileFrom?.file,
-                        definition.dolphinCards,
-                    ) +
-                    definition.gameFolders.map { it.file }
-            val used = paths.flatMap { path -> Regex("""\{([^}]*)\}""").findAll(path).map { it.groupValues[1] } }
+                Json
+                    .encodeToJsonElement(EmulatorDefinition.serializer(), definition.copy(sources = emptyList()))
+                    .strings()
+                    .filterNot { it.startsWith("^") }
+            // A count in a pattern, such as {16}, is no placeholder.
+            val used = paths.flatMap { path -> Regex("""\{([^}\d]*)\}""").findAll(path).map { it.groupValues[1] } }
             assertTrue(known.containsAll(used), "${definition.id}: ${used - known}")
         }
     }
@@ -141,4 +145,11 @@ class DefinitionLoaderTest {
                 """"saveRoot":[],"sources":[],"savRoot":[]}"""
         assertFailsWith<SerializationException> { DefinitionLoader.loadAll(listOf(typo)) }
     }
+
+    private fun JsonElement.strings(): List<String> =
+        when (this) {
+            is JsonObject -> values.flatMap { it.strings() }
+            is JsonArray -> flatMap { it.strings() }
+            is JsonPrimitive -> listOfNotNull(contentOrNull)
+        }
 }

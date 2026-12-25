@@ -17,11 +17,13 @@
       "pbp"
     ]
   },
-  "saveRootFrom": {
-    "file": "{app_data}/shared_prefs/ARMSX2.xml",
-    "format": "prefs-xml",
-    "key": "systemDir"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-xml",
+      "key": "systemDir"
+    }
+  ],
   "saveRoot": [
     "{android_data}/files"
   ],

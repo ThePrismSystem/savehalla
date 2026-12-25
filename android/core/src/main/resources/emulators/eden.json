@@ -4,7 +4,9 @@
   "packages": [
     "dev.eden.eden_emulator",
     "dev.legacy.eden_emulator",
-    "dev.igawa6.edenduo"
+    "dev.igawa6.edenduo",
+    "dev.eden.eden_emulator.nightly",
+    "com.miHoYo.Yuanshen"
   ],
   "layout": "eden",
   "platforms": [
@@ -38,7 +40,8 @@
             "section": "Data%20Storage",
             "key": "nand_directory"
           }
-        ]
+        ],
+        "onlyIfThere": true
       },
       {
         "folder": "nand/user/save",
@@ -50,9 +53,11 @@
             "key": "Paths\\save_directory",
             "subfolder": "user/save"
           }
-        ]
+        ],
+        "onlyIfThere": true
       }
-    ]
+    ],
+    "edenNewer": true
   },
   "gameFolders": [
     {
@@ -69,6 +74,9 @@
     "src/android/app/src/main/jni/android_config.cpp: ReadUIValues reads Paths\\nand_directory and Paths\\save_directory under [UI] after Config::ReadDataStorageValues, a NAND folder only when set, and an empty save folder means the NAND folder",
     "src/frontend_common/config.cpp: ReadDataStorageValues reads nand_directory under [Data%20Storage]; AdjustOutputString quotes a path holding characters such as ! or =, and ReadStringSetting drops the quotes",
     "src/core/hle/service/filesystem/filesystem.cpp: CreateSaveDataFactory roots save data at the save folder, so saves are under <save folder>/user/save",
-    "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/<volume>/<folder>"
+    "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/<volume>/<folder>",
+    "src/android/app/build.gradle.kts: nightly builds end in .nightly, and the optimized flavor is com.miHoYo.Yuanshen",
+    "src/common/fs/path_util.cpp SetEdenPath: a folder that isn't there leaves the default in use",
+    "src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/<user ID>/<title ID>/0 and user/save/device/<title ID>/0 are used when they exist"
   ]
 }

@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.definitions.GameMove
 import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
+import io.github.theprismsystem.savehalla.core.definitions.preferredOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -63,10 +64,16 @@ data class EmulatorRun(
     val gameFiles: Set<String> = emptySet(),
     /** Whether the preference that turns on the definition's [EmulatorDefinition.ownCards] is on. */
     val ownCards: Boolean = false,
+    /** The settings files the emulator ships for these games, name to text. */
+    val shippedSettings: Map<String, String> = emptyMap(),
+    /** The games' own settings kept as preferences, by serial. */
+    val gamePreferences: Map<String, String> = emptyMap(),
 ) {
     /** [options], changed by [game]'s own settings, and its own card when it plays one. */
     fun optionsFor(game: GameIdentity): Map<String, String> {
-        val options = options + definition.gameOptions(gameSettings, game)
+        val options =
+            options + definition.gameOptions(shippedSettings, game) + definition.gameOptions(gameSettings, game) +
+                definition.preferredOptions(gamePreferences, game)
         val own = definition.ownCards?.takeIf { ownCards && game.titleId.isNotBlank() } ?: return options
         val slot = options[own.option]
         return if (slot == null || slot.equals(own.defaultCard, ignoreCase = true)) {

@@ -124,4 +124,14 @@ class GameFolderSourceTest {
             emptyList(),
             dolphin.read("[General\nISOPath0 = /storage/emulated/0/Games\n"),
         )
+
+    @Test
+    fun aQuotedLinkIsRead() {
+        val source = GameFolderSource("x", SourceFormat.INI, "UI", """Paths\\gamedirs\\\d+\\path""")
+        val link = "content://com.android.externalstorage.documents/tree/1234-ABCD%3ARoms%2FSwitch"
+        assertEquals(
+            listOf("/storage/1234-ABCD/Roms/Switch"),
+            source.read("[UI]\nPaths\\gamedirs\\1\\path=\"$link\"\n"),
+        )
+    }
 }

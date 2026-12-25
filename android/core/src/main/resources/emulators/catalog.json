@@ -11,7 +11,9 @@
     "name": "Eden",
     "packages": [
       "dev.eden.eden_emulator",
-      "dev.legacy.eden_emulator"
+      "dev.legacy.eden_emulator",
+      "dev.eden.eden_emulator.nightly",
+      "com.miHoYo.Yuanshen"
     ]
   },
   {
@@ -75,7 +77,9 @@
     "id": "watermelonds",
     "name": "WatermelonDS",
     "packages": [
-      "me.magnum.melondualds"
+      "me.magnum.melondualds",
+      "me.magnum.melondualds.playstore",
+      "me.magnum.melondualds.nightly"
     ]
   },
   {

@@ -14,10 +14,11 @@ while that emulator syncs.
 
 - Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`
 - Systems: GameCube, Wii
-- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`, else `{android_data}/files`, or the old `{shared}/dolphin-emu` while that folder is empty
+- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`; `{shared}/dolphin-emu` while it's `1` and `dolphin-emu` on the SD card while it's `2`; else `{android_data}/files`, or the old `{shared}/dolphin-emu` while that folder is empty
 - Game folders: `[General] ISOPath0`, `ISOPath1` and so on in `Config/Dolphin.ini`
 - Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names memory card A's file and `GCIFolderAPath` its GCI folder, and Dolphin adds the game's region to each; `GCIFolderAPathOverride` names the GCI folder as it is.
-- Per-game settings: `[Core] SlotA` in a game's `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini` changes its slot A device
+- Per-game settings: `[Core] SlotA` and `MemoryCardSize` in a game's `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini` change its slot A card. The settings Dolphin ships for games, in `{app_data}/files/Sys/GameSettings`, come before them. `[Main.General] NANDRootPath` gives a Wii game a Wii folder of its own.
+- Not backed up: a memory card in slot B. The Status screen says so when there is one.
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
 
@@ -35,14 +36,20 @@ Sources:
 - Source/Core/Core/HW/EXI/EXI_DeviceMemoryCard.cpp GetGCIFolderPath: GCIFolderAPathOverride is used as it is
 - Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp GetGameIniFilenames: per-game settings are \<first letter>.ini, \<first three>.ini, \<ID>.ini and \<ID>r\<revision>.ini in GameSettings, loaded in that order
 - Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the old \<shared>/dolphin-emu folder is used while getExternalFilesDir(null) is empty
+- DolphinCS (JoeysRetroHandhelds/DolphinCS) DirectoryInitialization.kt getUserDirectoryPath: userDirectoryMode 1 is \<shared>/dolphin-emu and 2 is dolphin-emu on the first removable volume
+- Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the settings Dolphin ships for games are in filesDir/Sys/GameSettings, and Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp loads them before the player's
+- Data/Sys/GameSettings: GDQ, GWT, GWL, GST, GDX, GDK, GQ4 and GPXJ01 set [Core] MemoryCardSize; Source/Core/Core/Config/MainSettings.cpp defaults it to -1 and GetMemcardPath adds .\<blocks> to a smaller card's name
+- Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp MapINIToRealLocation: a game's [Main.General] is the main settings' [General], so NANDRootPath there gives the game a Wii folder of its own
+- Source/Core/Core/Config/MainSettings.cpp: [Core] SlotB is a second memory card, GC/MemoryCardB.\<region>.raw or GC/\<region>/Card B
 
 ## Eden
 
-- Packages: `dev.eden.eden_emulator`, `dev.legacy.eden_emulator`, `dev.igawa6.edenduo`
+- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which borrows a game's ID), `dev.igawa6.edenduo`
 - Systems: Switch
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
-- Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. When it's empty, saves stay in the NAND folder, which `[UI] Paths\nand_directory` or else `[Data%20Storage] nand_directory` can move.
+- Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. When it's empty, saves stay in the NAND folder, which `[UI] Paths\nand_directory` or else `[Data%20Storage] nand_directory` can move. A folder that isn't there leaves the default in use, except on an SD card that's out, where the sync waits.
+- Newer save folders: `user/save/account/<user ID>/<title ID>/0` and `user/save/device/<title ID>/0` are used when they exist, as Eden does
 - Save layout in sigil: `eden`
 - Save states: not backed up
 
@@ -54,12 +61,15 @@ Sources:
 - src/frontend_common/config.cpp: ReadDataStorageValues reads nand_directory under [Data%20Storage]; a path holding characters such as ! or = is written in quotes, which are dropped on reading
 - src/core/hle/service/filesystem/filesystem.cpp: save data is rooted at the save folder, so saves are under \<save folder>/user/save
 - src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/\<volume>/\<folder>
+- src/android/app/build.gradle.kts: nightly builds end in .nightly, and the optimized flavor is com.miHoYo.Yuanshen
+- src/common/fs/path_util.cpp SetEdenPath: a folder that isn't there leaves the default in use
+- src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/\<user ID>/\<title ID>/0 and user/save/device/\<title ID>/0 are used when they exist
 
 ## Azahar
 
 - Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar` (Azahar RF), `io.github.lime3ds.android`
 - Systems: 3DS
-- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `CITRA_DIRECTORY`
+- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `CITRA_DIRECTORY`, or `LIME3DS_DIRECTORY` in Lime3DS builds from before Azahar
 - Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`, and for Azahar RF, which can
   have several, the JSON list under `game_paths` in the same file
 - Save layout in sigil: `azahar`
@@ -71,13 +81,14 @@ Sources:
 - src/core/savestate.cpp: states are \<title ID, 16 hex digits>.\<slot, two digits>.cst
 - src/common/common_paths.h: STATES_DIR is states
 - argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc
+- src/android/app/src/main/java/org/citra/citra_emu/utils/CitraDirectoryUtils.kt: Lime3DS kept the user folder as LIME3DS_DIRECTORY, which Azahar takes over on an upgrade
 
 ## WatermelonDS
 
-- Packages: `me.magnum.melondualds`
+- Packages: `me.magnum.melondualds`, `me.magnum.melondualds.playstore`, `me.magnum.melondualds.nightly`
 - Systems: Nintendo DS, from `.nds` files
 - Settings: `{app_data}/shared_prefs/me.magnum.melondualds_preferences.xml`
-- Save folder: beside the game by default. With `use_rom_dir` turned off, the folder picked in `sram_dir`.
+- Save folder: beside the game by default. With `use_rom_dir` turned off, the folder picked in `sram_dir`. A game opened from a frontend that isn't in one of the library's folders (`rom_search_dirs`) saves to `{android_data}/files/saves`, unless `sram_dir` is in use.
 - Save layout in sigil: `melonds`, or `libretro` when `save_file_use_srm_extension` names saves `.srm`
 - Save states: `<game file name>.ml<slot>`, backed up only when they're kept with the saves: `save_state_location` is `save_dir`, the default, or `rom_dir` while saves are beside the game too
 
@@ -91,6 +102,8 @@ Sources:
 - impl/SharedPreferencesSettingsRepository.kt getSaveStateDirectory: save_state_location save_dir (the default) keeps states with the saves, rom_dir beside the game, internal_dir in the app's files
 - impl/FileSystemSaveStatesRepository.kt: states are \<game file name without extension>.ml\<slot>
 - argosy-sigil 2.0.0 docs/platforms/nds.md: layout melonds is {stem}.sav; the default (libretro) row is {stem}.srm
+- app/build.gradle.kts: the Play Store and nightly builds end in .playstore and .nightly
+- impl/SharedPreferencesSettingsRepository.kt getSaveFileDirectory and impl/FileSystemRomsRepository.kt getRomAtUri: a game opened from a frontend that isn't in the library (the rom_search_dirs folders) has no known folder, so its saves go to getExternalFilesDir/saves
 
 ## DuckStation
 
@@ -138,7 +151,7 @@ Sources:
 - Game folders: NetherSX2's `[GameList] RecursivePaths` and `Paths`; ARMSX2's `romsDirs` list in `shared_prefs/ARMSX2.xml`
 - Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings, a relative path being below the save folder
 - Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move
-- Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`
+- Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`. A card picked for one game in ARMSX2 is read from its `config.game.<serial>` preference, which ARMSX2 copies to the INI file at the game's next launch.
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
 
@@ -154,12 +167,13 @@ Sources:
 - ARMSX2 platforms/android ConfigStore.kt and Settings.kt toJson: the settings are a JSON object in the config.global preference of shared_prefs/ARMSX2.xml, with memoryCardSlot1Filename and memoryCardSlot2Filename
 - ARMSX2 platforms/android Settings.kt applyTo and native-lib.cpp setSetting and commitSettings: each game's resolved settings go into the base layer, which is saved, so PCSX2-Android.ini names the card of the game run last
 - ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays \<serial>.ps2
+- ARMSX2 platforms/android ConfigStore.kt keyForGame: a game's own settings are a JSON object with only what differs, in the config.game.\<serial> preference of shared_prefs/ARMSX2.xml
 
 ## PPSSPP
 
 - Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`
 - Systems: PSP
-- Save folder: the folder named in `{app_data}/files/memstick_dir.txt`, else `{android_data}/files`, else `{shared}`
+- Save folder: the folder named in `{app_data}/files/memstick_dir.txt`, else whichever of `{android_data}/files` and `{shared}` holds a `PSP` folder. A named folder that is itself called `PSP`, in any case, is the PSP folder, so saves are in its `SAVEDATA`.
 - Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, the game browser's last folder
 - Save layout in sigil: `ppsspp_standalone`
 - Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
@@ -169,6 +183,8 @@ Sources:
 - UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder
 - Core/SaveState.cpp: states are \<game ID>_\<version>_\<slot>.ppst in PSP/PPSSPP_STATE
 - argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA
+- Common/File/PathUtil.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder
+- UI/NativeApp.cpp: without memstick_dir.txt, Android 10 and older use shared storage
 
 ## PPSSPP Duo
 
@@ -288,7 +304,8 @@ Sources:
 - Packages: `dev.nxnative.android.peanuts`
 - Systems: Switch
 - Save folder: `{android_data}/files`, else `{app_data}/files`
-- Moved saves: a game's own save folder, `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml`, holds that game's save as it is, with the device save in `<folder>_device` beside it. Otherwise the global save folder, `save_dir` in `{app_data}/shared_prefs/peanuts.xml`, holds a `<title id>` folder per game. A game whose own folder is the global folder uses the global folder.
+- Moved saves: a game's own save folder, `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml`, holds that game's save as it is, with the device save in `<folder>_device` beside it. Otherwise the global save folder, `save_dir` in `{app_data}/shared_prefs/peanuts.xml`, holds a `<title id>` folder per game. A game whose own folder is the global folder uses the global folder. While the global folder has no save for a game and the app's own folder has one, Peanuts plays the app's, unless `saves-folder/<title id>` says the game has played from the global folder.
+- Not backed up: saves of users other than the first. The Status screen says so when there are any.
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -298,6 +315,8 @@ Sources:
 - Peanuts on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy beside each, which sigil leaves out; the private files folder holds none
 - Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a \<title id> folder per game
 - Asterwake's Folders.java and GameActivity.saveDir (the same code): a game's picked save folder is folder_save_\<title id> in shared_prefs/launcher.xml, used as the save itself
+- Users.java and UserSaveDirs.java: another user's save is \<save folder>_user_\<user ID>, and the first user's is the save folder itself
+- Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/\<title id> doesn't say it lives there
 
 ## Asterwake
 
@@ -305,6 +324,7 @@ Sources:
 - Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves: a game's own save folder, as in Peanuts. This version has no global save folder.
+- Not backed up: saves of users other than the first, as in Peanuts
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -313,6 +333,7 @@ Sources:
 - android/app/src/main/java/dev/nxnative/android/AppStorage.java: a game's save is saves/\<title id> in getExternalFilesDir, with saves/\<title id>_device beside it
 - Folders.java and GameActivity.saveDir: a picked save folder is folder_save_\<title id> in shared_prefs/launcher.xml
 - docs/guides/getting-started.md: games are dump folders, .nup files or .nsp files; SaveHalla reads the files
+- Users.java and UserSaveDirs.java: another user's save is \<save folder>_user_\<user ID>, and the first user's is the save folder itself
 
 ## Banana Native
 
@@ -326,6 +347,7 @@ Sources:
 
 - android/app/build.gradle: the release app is dev.bananative.android
 - AppStorage.java, Folders.java and GameActivity.saveDir: the same save folders as Asterwake
+- Users.java and UserSaveDirs.java: another user's save is \<save folder>_user_\<user ID>, and the first user's is the save folder itself
 
 ## RetroArch
 
@@ -338,11 +360,25 @@ Sources:
 RetroArch names a game's saves and states after its file, and sorts them into a folder named after
 the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
 the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
-waits. The Games screen says so, or that the history or the `.info` file can't be read. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
+waits. The Games screen says so, or that the history or the `.info` file can't be read. A playlist's
+own core counts for the games in it that have none. Mupen64Plus-Next's `.info` files give another name
+than the core does, so SaveHalla uses the core's. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
 read as the folders they point to, and the history file is the one `content_history_path` names.
 Override files can move a game's save and state folders: `<core>.cfg`, `<content folder>.cfg` and
 `<game>.cfg` in `<config folder>/<core>/`, read in that order with the game's file winning. The
-config folder is `rgui_config_directory`, `config` beside `retroarch.cfg` by default. When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
+config folder is `rgui_config_directory`, `config` beside `retroarch.cfg` by default. With
+`auto_overrides_enable` off, override files are left alone, as in RetroArch.
+
+Core options can change where a core saves, such as a memory card per game or one for all. SaveHalla
+reads them from the file RetroArch uses: `<game>.opt`, `<content folder>.opt` or `<core>.opt` in
+`<config folder>/<core>/`, else `retroarch-core-options.cfg`. Flycast keeps its memory cards in `dc` in
+the system folder unless `reicast_per_content_vmus` gives each game its own.
+
+Cartridge games in a `.zip` are scanned when the zip holds one game. Their saves are named after the
+file RetroArch opened, the one in the zip or the zip itself. Games in a `.7z`, and discs in a zip,
+aren't scanned. RetroArch's automatic states (`.state.auto`) aren't backed up.
+
+When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
 SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
 Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
 
@@ -357,3 +393,12 @@ Sources:
 - argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm
 - configuration.c config_load_override: override files are \<config folder>/\<core name>/\<core name>.cfg, \<content folder name>.cfg and \<game name>.cfg, appended in that order
 - file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config
+- mupen64plus-libretro-nx libretro/libretro.c retro_get_system_info: library_name is Mupen64Plus-Next, though the .info files of the gles2 and gles3 builds have a corename of their own; runloop.c sorts saves by library_name
+- runloop.c RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY and configuration.c system_directory: the system folder, or the content's own when that is empty or systemfiles_in_content_dir is on
+- flycast core/oslib/oslib.cpp getVmuPath and shell/libretro/libretro.cpp: VMUs are \<system folder>/dc/vmu_save_\<port>.bin unless reicast_per_content_vmus is VMU A1 or All VMUs
+- runloop.c runloop_init_core_options_path: core options come from one file, \<game>.opt, \<content folder>.opt or \<core>.opt in \<config folder>/\<core>/, else core_options_path or retroarch-core-options.cfg beside retroarch.cfg
+- argosy-sigil 2.0.0 docs/platforms/psx.md, saturn.md, segacd.md and dreamcast.md: the core options that change which files a core saves to
+- runloop.c runloop_path_set_basename: a game in an archive names its saves after the file in it, in the archive's folder
+- playlist.c: an entry with no core of its own (DETECT) plays with the playlist's default_core_path
+- configuration.c auto_overrides_enable: off, no override file is loaded
+- frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in \<shared>/RetroArch

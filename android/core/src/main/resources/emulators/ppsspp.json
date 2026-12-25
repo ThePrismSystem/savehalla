@@ -21,10 +21,13 @@
     "{android_data}/files",
     "{shared}"
   ],
-  "saveRootFrom": {
-    "file": "{app_data}/files/memstick_dir.txt",
-    "format": "text"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/files/memstick_dir.txt",
+      "format": "text",
+      "ownFolder": "PSP"
+    }
+  ],
   "states": [
     {
       "folder": "PSP/PPSSPP_STATE",
@@ -44,6 +47,9 @@
     "UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder",
     "Core/SaveState.cpp: states are <game ID>_<version>_<slot>.ppst in PSP/PPSSPP_STATE",
     "argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA",
-    "PPSSPP PSP/SYSTEM/ppsspp.ini: the game browser's folder is [General] CurrentDirectory"
-  ]
+    "PPSSPP PSP/SYSTEM/ppsspp.ini: the game browser's folder is [General] CurrentDirectory",
+    "Common/File/PathUtil.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder",
+    "UI/NativeApp.cpp: without memstick_dir.txt, Android 10 and older use shared storage"
+  ],
+  "saveRootHolds": "PSP"
 }

@@ -30,6 +30,8 @@ class MelonPlannerTest {
                     "sram_dir",
                     "save_file_use_srm_extension",
                     "save_state_location",
+                    "rom_search_dirs",
+                    "{android_data}/files/saves",
                 ),
         )
     private val kart = game("/storage/SD/roms/nds/Kart (USA).nds")
@@ -37,19 +39,36 @@ class MelonPlannerTest {
 
     private fun game(path: String) = LocalGame(path, 1, 1, "nds", null, null)
 
-    private companion object {
-        const val TREE = "content://com.android.externalstorage.documents/tree"
+    @Test
+    fun aGameOutsideTheLibrarySavesInTheAppsFolder() {
+        val more = """<map><set name="rom_search_dirs"><string>$TREE/SD%3Aroms%2Fnds%2Fmore</string></set></map>"""
+        val folders = plan(more).associate { it.paths.single() to folderOf(it) }
+        val own = "/storage/emulated/0/Android/data/me.magnum.melondualds/files/saves"
+        assertEquals(mapOf(kart.path to own, dogs.path to "/storage/SD/roms/nds/more"), folders)
+        assertEquals(listOf(own), plan(null).map(::folderOf))
     }
 
-    private fun prefs(vararg lines: String) = lines.joinToString("", "<map>", "</map>")
+    @Test
+    fun aLibraryFolderSaveHallaCantPlaceMayHoldTheGame() {
+        val cloud = """<map><set name="rom_search_dirs"><string>content://com.example/tree/x</string></set></map>"""
+        assertEquals(2, plan(cloud).size)
+    }
 
-    private fun plan(settings: String?) = MelonPlanner.plan(definition, settings, listOf(kart, dogs)).groups
+    private companion object {
+        const val TREE = "content://com.android.externalstorage.documents/tree"
+        const val LIBRARY = """<set name="rom_search_dirs"><string>$TREE/SD%3Aroms%2Fnds</string></set>"""
+    }
+
+    private fun prefs(vararg lines: String) = lines.joinToString("", "<map>$LIBRARY", "</map>")
+
+    private fun plan(settings: String?) =
+        MelonPlanner.plan(definition, "me.magnum.melondualds", settings, listOf(kart, dogs)).groups
 
     private fun folderOf(group: CoreGroup) = "${group.root}/${group.saveFolder}"
 
     @Test
     fun savesSitBesideEachGameByDefault() {
-        val groups = plan(null)
+        val groups = plan(prefs())
         assertEquals(setOf("/storage/SD/roms/nds", "/storage/SD/roms/nds/more"), groups.map(::folderOf).toSet())
         assertEquals(setOf(kart.path), groups.single { it.saveFolder == "nds" }.paths)
         assertTrue(groups.all { it.definition.layout == "melonds" })
@@ -87,7 +106,7 @@ class MelonPlannerTest {
 
     @Test
     fun statesBesideTheSavesAreKeptInTheSaveFolder() {
-        val group = plan(null).single { it.saveFolder == "nds" }
+        val group = plan(prefs()).single { it.saveFolder == "nds" }
         assertEquals(listOf("nds"), group.definition.states.map { it.folder })
     }
 

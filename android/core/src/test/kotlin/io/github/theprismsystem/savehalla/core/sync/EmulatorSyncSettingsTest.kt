@@ -21,7 +21,7 @@ import kotlin.test.assertIs
 class EmulatorSyncSettingsTest : EmulatorSyncFixture() {
     private val prefs = File(dir, "shared_prefs/prefs.xml").apply { parentFile.mkdirs() }
     private val moved = File(dir, "moved").apply { mkdirs() }
-    private val named = dolphin.copy(saveRootFrom = SaveRootSource(prefs.path, SourceFormat.PREFS_XML, "root"))
+    private val named = dolphin.copy(saveRootFrom = listOf(SaveRootSource(prefs.path, SourceFormat.PREFS_XML, "root")))
 
     private fun naming(folder: String) = "<map><string name=\"root\">$folder</string></map>"
 

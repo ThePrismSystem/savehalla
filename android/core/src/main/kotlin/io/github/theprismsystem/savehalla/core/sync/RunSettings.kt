@@ -1,0 +1,99 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.IniFile
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.isDolphinSettingsOf
+import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
+import io.github.theprismsystem.savehalla.core.definitions.preferencesFrom
+import io.github.theprismsystem.savehalla.core.definitions.readOptions
+
+/** The run as sigil needs it: the root's files and the options the definition reads for [games]. */
+internal suspend fun EmulatorDefinition.runOf(
+    pkg: String,
+    root: String,
+    snapshot: SaveSnapshot,
+    access: SaveRootAccess,
+    games: List<GameTarget>,
+): EmulatorRun {
+    val definition = this
+    val optionTexts =
+        definition.options
+            .map { it.file }
+            .distinct()
+            .associateWith {
+                access.readSettings(
+                    PathTemplate.resolve(if (it.startsWith("{")) it else "{root}/$it", pkg, root = root),
+                )
+            }
+    val profile =
+        definition.profileFrom?.let { source ->
+            access.readSettings(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read)
+        }
+    val gameSettings = access.gameSettings(definition, root)
+    val options = definition.readOptions { optionTexts[it] }
+    val moves = definition.gameSettings?.moves.orEmpty()
+    val gameFiles =
+        gameSettings.values
+            .map(IniFile::parse)
+            .flatMap { ini ->
+                moves.mapNotNull { move -> ini[move.section]?.get(move.key)?.let { move.below(root, it) } }
+            }.distinct()
+            .filter { access.exists(it) }
+            .toSet()
+    val ownCards =
+        definition.ownCards?.let { own ->
+            access.readSettings(PathTemplate.resolve(own.file, pkg, root = root))?.let { preferenceValue(it, own.key) }
+        } == "true"
+    return EmulatorRun(
+        pkg,
+        definition,
+        root,
+        snapshot.listing,
+        options,
+        profile,
+        gameSettings = gameSettings,
+        gameFiles = gameFiles,
+        ownCards = ownCards,
+        shippedSettings = access.shippedSettings(definition, pkg, games),
+        gamePreferences =
+            definition.gamePreferences
+                ?.let { own ->
+                    access.readSettings(PathTemplate.resolve(own.file, pkg))?.let { preferencesFrom(it, own.keyPrefix) }
+                }.orEmpty(),
+    )
+}
+
+/** The definition's per-game settings files below [root], name to text. */
+internal suspend fun SaveRootAccess.gameSettings(
+    definition: EmulatorDefinition,
+    root: String,
+): Map<String, String> {
+    val folder = definition.gameSettings?.let { "$root/${it.folder}" } ?: return emptyMap()
+    return walk(folder, 1)
+        ?.entries
+        .orEmpty()
+        .filter { !it.isDirectory && it.path.endsWith(".ini") }
+        .mapNotNull { entry -> readText("$folder/${entry.path}")?.let { entry.path to it } }
+        .toMap()
+}
+
+/** The settings files the emulator ships for [games]: Dolphin has some two thousand, so only theirs are read. */
+private suspend fun SaveRootAccess.shippedSettings(
+    definition: EmulatorDefinition,
+    pkg: String,
+    games: List<GameTarget>,
+): Map<String, String> {
+    val folder = definition.gameSettings?.shipped?.let { PathTemplate.resolve(it, pkg) } ?: return emptyMap()
+    val ids = games.mapNotNull { it.game.identity?.saveId }.toSet()
+    return walk(folder, 1)
+        ?.entries
+        .orEmpty()
+        .filter { entry -> ids.any { isDolphinSettingsOf(entry.path, it) } }
+        .mapNotNull { entry -> readText("$folder/${entry.path}")?.let { entry.path to it } }
+        .toMap()
+}

@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
+import io.github.theprismsystem.savehalla.core.definitions.DolphinNands
+import io.github.theprismsystem.savehalla.core.definitions.EdenSaves
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
@@ -57,7 +59,14 @@ suspend fun SaveRootAccess.redirectsFor(
     val folders = definition.saveFolders
     val global = folders?.global?.let { source -> readSettings(file(source.file))?.let(source::rootFrom) }
     val perGame = folders?.perGame?.let { source -> readSettings(file(source.file))?.let(source::read) }
-    val moved = folders?.moved(root) { readSettings(file(it)) }.orEmpty()
+    val moved =
+        folders
+            ?.moved(
+                root,
+                // On a card that's out, the folder may well be there: the check below stops the run.
+                isThere = { path -> offMissingCard(listOf(path)) != null || exists(path) },
+            ) { readSettings(file(it)) }
+            .orEmpty()
     val seconds =
         folders?.secondaryRoots.orEmpty().mapNotNull { second ->
             second.from
@@ -74,7 +83,10 @@ suspend fun SaveRootAccess.redirectsFor(
             ?.let { readSettings(file(it)) }
             ?.let(DolphinCards::redirects)
             .orEmpty()
-    val others = cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders
+    val kept = global?.let { keptInApp(root, it) }.orEmpty()
+    val others =
+        cards + moved + secondary + newerSaves(folders, moved, root) + kept +
+            SaveFolders.redirects(global, perGame.orEmpty()).folders + gameNands(definition, root)
     val own = definition.gameSettings
     val games =
         own
@@ -86,12 +98,65 @@ suspend fun SaveRootAccess.redirectsFor(
             }.orEmpty()
     val gameFiles = games.filter { (key, _) -> key !in others && own?.moves.orEmpty().none { it.file == key } }
     offMissingCard(others.values + games.map { it.second } + seconds.map { it.second })?.let { path ->
-        throw IOException(
-            "Can't find ${definition.name}'s saves in $path. Put back the SD card they're on, then sync again.",
-        )
+        throw cardOut(definition, path)
     }
     return Redirects(others + gameFiles)
 }
+
+/** The games that still play the app's own save though the [global] folder is set; none while that one isn't there. */
+private suspend fun SaveRootAccess.keptInApp(
+    root: String,
+    global: String,
+): Map<String, String> {
+    val there = walk(global, SAVE_DEPTH) ?: return emptyMap()
+    val own = walk("$root/saves", SAVE_DEPTH)
+    val lives =
+        walk("$root/$LIVES", 1)
+            ?.entries
+            .orEmpty()
+            .filter { readText("$root/$LIVES/${it.path}")?.trim()?.trimEnd('/') == global.trimEnd('/') }
+            .map { it.path }
+            .toSet()
+    return SaveFolders.keptInApp(root, own, there, lives)
+}
+
+/** Where Peanuts notes, per title ID, the global folder a game plays from (DefaultSaves.lives). */
+private const val LIVES = "saves-folder"
+private const val SAVE_DEPTH = 12
+
+/** Eden's newer save folders, wherever its settings [moved] the saves. */
+private suspend fun SaveRootAccess.newerSaves(
+    folders: SaveFolders?,
+    moved: Map<String, String>,
+    root: String,
+): Map<String, String> {
+    if (folders?.edenNewer != true) return emptyMap()
+    val nand = moved["nand"] ?: "$root/nand"
+    val saves = moved[EdenSaves.SAVES] ?: "$nand/user/save"
+    return EdenSaves.redirects(
+        saves,
+        walk("$saves/${EdenSaves.ACCOUNTS}", EdenSaves.DEPTH),
+        walk("$saves/${EdenSaves.DEVICES}", EdenSaves.DEPTH),
+    )
+}
+
+/** The Wii folders games' own Dolphin settings name. */
+private suspend fun SaveRootAccess.gameNands(
+    definition: EmulatorDefinition,
+    root: String,
+): Map<String, String> {
+    if (definition.dolphinCards == null) return emptyMap()
+    val nands = DolphinNands.named(gameSettings(definition, root))
+    offMissingCard(nands.values.toList())?.let { throw cardOut(definition, it) }
+    return nands
+        .map { (id, nand) -> DolphinNands.redirects(id, nand, walk(DolphinNands.titlesIn(nand), 2)) }
+        .fold(emptyMap()) { all, more -> all + more }
+}
+
+private fun cardOut(
+    definition: EmulatorDefinition,
+    path: String,
+) = IOException("Can't find ${definition.name}'s saves in $path. Put back the SD card they're on, then sync again.")
 
 /** The first of [paths] on a removable volume, such as `/storage/1234-ABCD`, that isn't there. */
 private suspend fun SaveRootAccess.offMissingCard(paths: List<String>): String? =

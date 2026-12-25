@@ -1,56 +1,76 @@
 package io.github.theprismsystem.savehalla.core.retroarch
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+
+/** The [core] RetroArch plays a game with. [inside] is the file it opened in a zip, which names the saves. */
+data class PlayedWith(
+    val core: String,
+    val inside: String? = null,
+)
 
 /** Which core RetroArch plays each game with, from its history and playlists, and what a core calls itself. */
 object RetroArchHistory {
     private val SUFFIXES = listOf("_libretro_android.so", "_libretro.so")
+    private val ARCHIVE = Regex("""^(.*\.(?:zip|7z|apk))#(.+)$""", RegexOption.IGNORE_CASE)
+
+    /** The cores whose `.info` file has another name than the core gives itself, which is the one RetroArch uses. */
+    private val OWN_NAMES =
+        mapOf(
+            "mupen64plus_next_gles3" to "Mupen64Plus-Next",
+            "mupen64plus_next_gles2" to "Mupen64Plus-Next",
+        )
     private val CORENAME = Regex("""^corename\s*=\s*"(.*)"\s*$""", RegexOption.MULTILINE)
 
     /**
-     * Content path to core name from one `.lpl` file, or null when it can't be read as one. The first entry
-     * for a path wins: history lists newest first.
+     * Content path to core from one `.lpl` file, or null when it can't be read as one. The first entry
+     * for a path wins: history lists newest first. An entry with no core of its own has the playlist's.
      */
-    fun cores(lpl: String): Map<String, String>? {
-        val items =
+    fun cores(lpl: String): Map<String, PlayedWith>? {
+        val playlist =
             try {
-                Json
-                    .parseToJsonElement(lpl)
-                    .jsonObject["items"]
-                    ?.jsonArray
-                    .orEmpty()
+                Json.parseToJsonElement(lpl).jsonObject.also { it["items"]?.jsonArray }
             } catch (_: IllegalArgumentException) {
                 // Not JSON, or JSON of another shape.
                 return null
             }
-        val cores = LinkedHashMap<String, String>()
-        items.forEach { item ->
+        val usual = playlist["default_core_path"].text()?.let(::coreName)
+        val cores = LinkedHashMap<String, PlayedWith>()
+        playlist["items"]?.jsonArray.orEmpty().forEach { item ->
             val fields = item as? JsonObject ?: return@forEach
-            val path = fields["path"]?.jsonPrimitive?.contentOrNull
-            val core = fields["core_path"]?.jsonPrimitive?.contentOrNull?.let(::coreName)
-            if (!path.isNullOrEmpty() && core != null) cores.putIfAbsent(path.substringBefore('#'), core)
+            val path = fields["path"].text()
+            val core = fields["core_path"].text()?.let(::coreName) ?: usual
+            if (!path.isNullOrEmpty() && core != null) {
+                val archive = ARCHIVE.matchEntire(path)?.groupValues
+                cores.putIfAbsent(archive?.get(1) ?: path, PlayedWith(core, archive?.get(2)))
+            }
         }
         return cores
     }
 
     /** The history's cores, then each playlist's for games the history doesn't name. */
     fun merge(
-        history: Map<String, String>,
-        playlists: List<Map<String, String>>,
-    ): Map<String, String> = playlists.fold(history) { known, playlist -> playlist + known }
+        history: Map<String, PlayedWith>,
+        playlists: List<Map<String, PlayedWith>>,
+    ): Map<String, PlayedWith> = playlists.fold(history) { known, playlist -> playlist + known }
 
-    /** The `corename` in a core's `.info` file, which RetroArch names that core's save folders after. */
-    fun libraryName(info: String): String? =
-        CORENAME
+    /** The name RetroArch gives [core]'s folders: the `corename` in its `.info` file, but for a few cores. */
+    fun libraryName(
+        core: String,
+        info: String,
+    ): String? =
+        OWN_NAMES[core] ?: CORENAME
             .find(info)
             ?.groupValues
             ?.get(1)
             ?.ifEmpty { null }
+
+    private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull
 
     private fun coreName(corePath: String): String? {
         val file = corePath.substringAfterLast('/')

@@ -29,6 +29,13 @@
     "Banana Native Folders.java and GameActivity.saveDir: a picked save folder is folder_save_<title id> in shared_prefs/launcher.xml, used as the save itself",
     "Banana Native android/app/build.gradle: the release app is dev.bananative.android",
     "Asterwake docs/guides/getting-started.md: games are dump folders, .nup files or .nsp files",
-    "argosy-sigil 2.0.0 docs/platforms/switch.md: .nup and .nsp read as switch, Switch 2 ids included; layout peanuts"
+    "argosy-sigil 2.0.0 docs/platforms/switch.md: .nup and .nsp read as switch, Switch 2 ids included; layout peanuts",
+    "Users.java and UserSaveDirs.java: another user's save is <save folder>_user_<user ID>, and the first user's is the save folder itself"
+  ],
+  "unread": [
+    {
+      "pattern": "saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+",
+      "note": "Banana Native has saves of more than one user. SaveHalla backs up the first user's only."
+    }
   ]
 }

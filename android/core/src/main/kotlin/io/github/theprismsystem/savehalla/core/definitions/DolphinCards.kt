@@ -8,6 +8,9 @@ package io.github.theprismsystem.savehalla.core.definitions
 object DolphinCards {
     /** Dolphin's region folder and file names; a custom GCI folder names Japan's JPN. */
     private val REGIONS = mapOf("USA" to "USA", "EUR" to "EUR", "JAP" to "JPN")
+
+    /** What a card smaller than 2043 blocks has in its name after the region. */
+    private val SIZES = listOf("", ".59", ".123", ".251", ".507", ".1019")
     private val CARD_REGIONS = listOf("USA", "JAP", "EUR", "DEV")
     private val FOLDER_REGIONS = listOf("USA", "JPN", "EUR", "DEV")
 
@@ -22,7 +25,10 @@ object DolphinCards {
         val file = path.substringAfterLast('/')
         val ext = file.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
         val name = file.removeSuffix(ext).withoutRegion(".", CARD_REGIONS)
-        return REGIONS.keys.associate { region -> "GC/MemoryCardA.$region.raw" to "$dir$name.$region$ext" }
+        return REGIONS.keys
+            .flatMap { region ->
+                SIZES.map { size -> "GC/MemoryCardA.$region$size.raw" to "$dir$name.$region$size$ext" }
+            }.toMap()
     }
 
     private fun gciFolder(

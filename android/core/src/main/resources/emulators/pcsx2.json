@@ -21,11 +21,13 @@
       "cue"
     ]
   },
-  "saveRootFrom": {
-    "file": "{app_data}/shared_prefs/ARMSX2.xml",
-    "format": "prefs-xml",
-    "key": "systemDir"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-xml",
+      "key": "systemDir"
+    }
+  ],
   "saveRoot": [
     "{android_data}/files"
   ],
@@ -174,6 +176,11 @@
     "ARMSX2 platforms/android MainActivityRuntime.kt: game folders are the romsDirs preference in shared_prefs/ARMSX2.xml, a JSON list; older versions kept one folder under roms",
     "ARMSX2 platforms/android ConfigStore.kt and Settings.kt toJson: the settings are a JSON object in the config.global preference of shared_prefs/ARMSX2.xml, with memoryCardSlot1Filename and memoryCardSlot2Filename",
     "ARMSX2 platforms/android Settings.kt applyTo and native-lib.cpp setSetting and commitSettings: each game's resolved settings go into the base layer, which is saved, so PCSX2-Android.ini names the card of the game run last",
-    "ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays <serial>.ps2"
-  ]
+    "ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays <serial>.ps2",
+    "ARMSX2 platforms/android ConfigStore.kt keyForGame: a game's own settings are a JSON object with only what differs, in the config.game.<serial> preference of shared_prefs/ARMSX2.xml"
+  ],
+  "gamePreferences": {
+    "file": "{app_data}/shared_prefs/ARMSX2.xml",
+    "keyPrefix": "config.game."
+  }
 }

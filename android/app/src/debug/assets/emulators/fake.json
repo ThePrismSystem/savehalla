@@ -16,11 +16,13 @@
   "saveRoot": [
     "{android_data}/files"
   ],
-  "saveRootFrom": {
-    "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-    "format": "prefs-xml",
-    "key": "SAVE_FOLDER"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+      "format": "prefs-xml",
+      "key": "SAVE_FOLDER"
+    }
+  ],
   "states": [
     {
       "folder": "StateSaves",

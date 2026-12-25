@@ -35,4 +35,18 @@ class IniFileTest {
     fun linesWithoutEqualsAreIgnored() {
         assertEquals(mapOf("A" to emptyMap<String, String>()), IniFile.parse("[A]\njunk\n"))
     }
+
+    @Test
+    fun namesMatchInAnyCaseAndQuotesAreDropped() {
+        val ini = IniFile.parse("[core]\nslota = 1\n[Core]\nMemcardAPath = \"/cards/a.raw\"\n")
+        assertEquals("1", ini["Core"]?.get("SlotA"))
+        assertEquals("/cards/a.raw", ini["CORE"]?.get("memcardapath"))
+    }
+
+    @Test
+    fun settingsFilesOfAGameGoByTheStartOfItsId() {
+        val names = listOf("G.ini", "GZL.ini", "GZLE01.ini", "GZLE01r1.ini", "GZLP01.ini", "GAL.ini")
+        assertEquals(names.take(3), names.filter { isDolphinSettingsOf(it, "GZLE") })
+        assertEquals(emptyList(), names.filter { isDolphinSettingsOf(it, "") })
+    }
 }

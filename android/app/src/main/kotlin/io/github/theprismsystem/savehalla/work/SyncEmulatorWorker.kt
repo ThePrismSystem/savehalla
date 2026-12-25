@@ -117,7 +117,7 @@ class SyncEmulatorWorker(
         client: RommClient,
         session: HelperSession,
     ): Pair<SyncResult, SyncRecords> {
-        val access = routedAccess(session)
+        val access = routedAccess(session, graph.sdCards)
         val collector = SaveTools.collector(session)
         val environment =
             BackupEnvironment(

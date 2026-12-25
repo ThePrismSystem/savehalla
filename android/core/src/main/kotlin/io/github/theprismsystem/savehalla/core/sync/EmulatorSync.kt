@@ -19,14 +19,12 @@ import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
-import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
-import io.github.theprismsystem.savehalla.core.definitions.readOptions
+import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -81,6 +79,9 @@ interface SaveRootAccess {
     )
 
     suspend fun remove(path: String)
+
+    /** The folders of the SD cards that are in, the one Android lists first leading. */
+    suspend fun cards(): List<String> = emptyList()
 }
 
 /** When the game folders were last scanned and RomM's games last read. */
@@ -271,7 +272,7 @@ class EmulatorSync(
             null
         } else {
             val watch = WalkWatch(access)
-            val run = place.runOf(runOf(pkg, place.definition, root, snapshot.listing, watch))
+            val run = place.runOf(place.definition.runOf(pkg, root, snapshot, watch, scanned.targets))
             val cut = watch.cut.firstOrNull()?.also { problem(unreadFolder(it)) }
             if (cut == null) LaunchGlance(run, scanned.targets, scanned.plan) else null
         }
@@ -297,13 +298,15 @@ class EmulatorSync(
                     val platform = definition.platforms.first()
                     all
                         .filter { it.game.path in core.paths && it.game.path !in leftOut }
+                        .map { it.copy(contentPath = core.contents[it.game.path] ?: it.contentPath) }
                         .map { it.withStemIdentity(it.game.platform ?: platform) }
                 } ?: all,
             )
 
         /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
         fun runOf(run: EmulatorRun): EmulatorRun =
-            group?.let { run.inFolder(it.saveFolder) } ?: run.copy(redirects = redirects.folders)
+            group?.let { run.copy(options = run.options + it.options).inFolder(it.saveFolder) }
+                ?: run.copy(redirects = redirects.folders)
 
         fun folders(collector: SaveCollector): List<String> {
             val saves = group?.let { listOf(it.saveFolder) } ?: collector.subdirs(definition.layout)
@@ -393,7 +396,7 @@ class EmulatorSync(
         val plan = scanned.plan
         stores.forgetGoneStates(pkg, matched, snapshot)
         val watch = WalkWatch(access)
-        val run = place.runOf(runOf(pkg, definition, root, snapshot.listing, watch))
+        val run = place.runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets))
         val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
         val settings = stores.settings.read()
         val deviceId = settings.signedIn?.deviceId
@@ -423,7 +426,7 @@ class EmulatorSync(
             listOfNotNull(
                 short?.let { truncatedNote(it, pulls) },
                 cards.unreadable.takeIf { it.isNotEmpty() }?.let { unreadableCardsNote(it, pulls) },
-            )
+            ) + definition.unreadNotes(snapshot.files)
         val fallback = notes.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
     }
@@ -527,7 +530,7 @@ class EmulatorSync(
                     snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, stemFolder) } },
                 )
             val located =
-                stemFolder?.let { SaveLocator.locateByStem(targets, saves, it) }
+                stemFolder?.let { SaveLocator.locateByStem(targets, saves, it, cardIds) }
                     ?: SaveLocator.locate(targets, saves, cardIds)
             val plan =
                 BackupPlanner {
@@ -621,7 +624,7 @@ private suspend fun corePlan(
             .filter(definition::plays)
     val model = definition.saveModel
     return if (model is SaveModel.Melon) {
-        MelonPlanner.plan(definition, access.readSettings(PathTemplate.resolve(model.keys.file, pkg)), games)
+        MelonPlanner.plan(definition, pkg, access.readSettings(PathTemplate.resolve(model.keys.file, pkg)), games)
     } else {
         RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
     }
@@ -715,64 +718,3 @@ private fun Walked.emptyFolders(): List<String> {
 }
 
 private const val MAX_DEPTH = 12
-
-/** The run as sigil needs it: the root's files and the options the definition reads. */
-private suspend fun runOf(
-    pkg: String,
-    definition: EmulatorDefinition,
-    root: String,
-    listing: List<String>,
-    access: SaveRootAccess,
-): EmulatorRun {
-    val optionTexts =
-        definition.options
-            .map { it.file }
-            .distinct()
-            .associateWith {
-                access.readSettings(
-                    PathTemplate.resolve(if (it.startsWith("{")) it else "{root}/$it", pkg, root = root),
-                )
-            }
-    val profile =
-        definition.profileFrom?.let { source ->
-            access.readSettings(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read)
-        }
-    val gameSettings =
-        definition.gameSettings
-            ?.folder
-            ?.let { folder ->
-                access
-                    .walk("$root/$folder", 1)
-                    ?.entries
-                    .orEmpty()
-                    .filter { !it.isDirectory && it.path.endsWith(".ini") }
-                    .mapNotNull { entry ->
-                        access.readText("$root/$folder/${entry.path}")?.let { entry.path to it }
-                    }.toMap()
-            }.orEmpty()
-    val options = definition.readOptions { optionTexts[it] }
-    val moves = definition.gameSettings?.moves.orEmpty()
-    val gameFiles =
-        gameSettings.values
-            .map(IniFile::parse)
-            .flatMap { ini ->
-                moves.mapNotNull { move -> ini[move.section]?.get(move.key)?.let { move.below(root, it) } }
-            }.distinct()
-            .filter { access.exists(it) }
-            .toSet()
-    val ownCards =
-        definition.ownCards?.let { own ->
-            access.readSettings(PathTemplate.resolve(own.file, pkg, root = root))?.let { preferenceValue(it, own.key) }
-        } == "true"
-    return EmulatorRun(
-        pkg,
-        definition,
-        root,
-        listing,
-        options,
-        profile,
-        gameSettings = gameSettings,
-        gameFiles = gameFiles,
-        ownCards = ownCards,
-    )
-}

@@ -144,7 +144,7 @@ abstract class EmulatorSyncFixture {
                     RommPlatform(4, "nds", "Nintendo DS"),
                     RommPlatform(5, "ps2", "PlayStation 2"),
                     RommPlatform(6, "wii", "Wii"),
-                )
+                ) + MORE_PLATFORMS.mapIndexed { i, slug -> RommPlatform(i + 7, slug, slug) }
             }
 
             override suspend fun roms(
@@ -152,7 +152,7 @@ abstract class EmulatorSyncFixture {
                 offset: Int,
                 limit: Int,
             ): RomPage {
-                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba", 4 to "nds", 5 to "ps2", 6 to "wii")[platformId]
+                val slug = (listOf("ngc", "psx", "gba", "nds", "ps2", "wii") + MORE_PLATFORMS)[platformId - 1]
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
         }
@@ -165,6 +165,9 @@ abstract class EmulatorSyncFixture {
 
     /** Memory cards, by path below the save root, that are damaged. */
     protected val damagedCards = mutableSetOf<String>()
+
+    /** The game every card holds, when set. */
+    protected var cardOwner: String? = null
     protected var answer: CollectResult? = null
 
     protected val collector =
@@ -187,7 +190,7 @@ abstract class EmulatorSyncFixture {
                 val path = cardPath.removePrefix("$saveRoot/")
                 if (path in unreadableCards) throw IOException("Couldn't read the memory card $path (IO)")
                 if (path in damagedCards) throw UnreadableCard("DAMAGED")
-                return cards[path].orEmpty()
+                return cardOwner?.let(::listOf) ?: cards[path].orEmpty()
             }
 
             override fun profiles(
@@ -198,6 +201,15 @@ abstract class EmulatorSyncFixture {
             override fun subdirs(layout: String) =
                 when (layout) {
                     "duckstation", "pcsx2_standalone" -> listOf("memcards")
+                    "eden" -> listOf("nand/user/save/0000000000000000")
+                    "azahar" -> listOf("sdmc/Nintendo 3DS")
+                    "ppsspp_standalone" -> listOf("PSP/SAVEDATA")
+                    "vita3k" -> listOf("ux0/user")
+                    "aps3e", "armsx3" -> listOf("dev_hdd0/home")
+                    "cemu" -> listOf("mlc01/usr/save")
+                    "armsx1" -> listOf("psxlab/cards")
+                    "hakux" -> listOf("UDATA", "TDATA")
+                    "xendroid" -> listOf("content")
                     "peanuts" -> listOf("saves")
                     else -> listOf("GC", "Wii")
                 }
@@ -244,7 +256,7 @@ abstract class EmulatorSyncFixture {
 
     /** File names the helper can't read, as when one goes away between the walk and its hash. */
     protected val unreadable = mutableSetOf<String>()
-    protected val access =
+    protected open val access: SaveRootAccess =
         object : SaveRootAccess {
             override suspend fun exists(path: String) = File(path).exists()
 
@@ -412,6 +424,8 @@ abstract class EmulatorSyncFixture {
 
     companion object {
         const val DAY = 24L * 60 * 60 * 1000
+        val MORE_PLATFORMS =
+            listOf("switch", "3ds", "psp", "psvita", "ps3", "wiiu", "xbox", "xbox360", "n64", "dc", "segacd", "saturn")
     }
 }
 

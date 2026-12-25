@@ -8,6 +8,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Added
 
+- RetroArch cartridge games in a `.zip` are found, matched and synced.
+- RetroArch's core options are read, so saves on per-game and shared memory cards are found.
+- Nightly and optimized Eden builds, and the Play Store and nightly builds of WatermelonDS.
+- The Status screen says when Dolphin has saves on a memory card in slot B, or Peanuts, Asterwake or
+  Banana Native has saves of a second user. SaveHalla doesn't back those up.
 - The Versions screen lists the safety copies SaveHalla kept of a game's saves and save states, and
   can put one back, even while RomM can't be reached.
 
@@ -26,6 +31,19 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- PPSSPP: saves are found when the folder picked in PPSSPP is itself named `PSP`.
+- DolphinCS: saves are found when its folder is set to internal storage or the SD card.
+- Dolphin: a second memory card file, which Dolphin makes for games that need a small card, no longer
+  stops the sync. A Wii folder set for one game is read, and so are states of WiiWare and Virtual
+  Console games.
+- RetroArch: Dreamcast saves are read from the system folder, where Flycast keeps them, and Nintendo 64
+  saves of Mupen64Plus-Next from the folder it uses.
+- Eden: game folders picked on an SD card are scanned, and the newer save folders are read.
+- WatermelonDS: saves of games opened from a frontend are found in the app's own folder.
+- Peanuts: a game whose save is still in the app's folder is synced from there while a saves folder is
+  set. Before, that save was missed.
+- ARMSX2: a memory card picked for one game counts right away, without waiting for the game to start.
+- Lime3DS: the save folder of builds from before Azahar is found.
 - An answer to "Both saves changed" now counts only for the two saves you were asked about. If
   RomM gets another save, or you play on after choosing RomM's, SaveHalla asks again.
 - A restore cut off by a crash or a restart is undone on the next sync, and files it had added are

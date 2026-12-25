@@ -12,7 +12,7 @@ class RedirectedRootAccess(
     private val inner: SaveRootAccess,
     private val root: String,
     private val redirects: Redirects,
-) : SaveRootAccess {
+) : SaveRootAccess by inner {
     private fun relativeOf(path: String): String? =
         when {
             path == root -> ""

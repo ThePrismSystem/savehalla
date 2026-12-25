@@ -195,7 +195,7 @@ class VersionsViewModel(
         } else {
             try {
                 val session = launched.session
-                val access = routedAccess(session)
+                val access = routedAccess(session, graph.sdCards)
                 val sync = graph.emulatorSync(client, SaveTools.collector(session))
                 val versions =
                     Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->

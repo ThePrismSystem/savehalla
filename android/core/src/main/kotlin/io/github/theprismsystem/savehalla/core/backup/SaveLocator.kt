@@ -52,30 +52,83 @@ object SaveLocator {
         )
 
     /**
-     * Saves named after the game's file, as RetroArch keeps them, directly in [folder]. When that's
-     * the game's own folder, the game file and a disc sheet's tracks aren't saves.
+     * Files every game of a platform shares, below the folder a RetroArch core saves in. Sigil reads no IDs on
+     * them, so each game's collect finds out whether it has a save there.
+     */
+    private val SHARED_VOLUMES =
+        mapOf(
+            "segacd" to Regex("""scd_[EUJ]\.brm|\d+[KM]bit_cart\.brm"""),
+            "dreamcast" to Regex("""vmu_save_[A-D][12]\.bin"""),
+            "saturn" to Regex("""mednafen_saturn_libretro_shared\.(bkr|bcr|smpc)|yabasanshiro/backup\.bin"""),
+        )
+
+    /** Cards every game shares, whose saves name their game. */
+    private val SHARED_CARD =
+        Regex("""pcsx-card[12]\.mcd|duckstation_shared_card_[12]\.mcd|mednafen_psx_libretro_shared\.\d+\.mcr""")
+
+    /** Cards and VMUs of one game's own, named after its ID in place of its file. */
+    private val ID_CARD = Regex("""(.+?)(_[12]\.mcd|\.[A-D][12]\.bin)""", RegexOption.IGNORE_CASE)
+
+    /** Kronos keeps its files, named after the game's, in a folder of its own. */
+    private val KRONOS = Regex("""kronos/saturn/(.+?)(-ext\d+[KM])?\.ram""")
+
+    /**
+     * The saves RetroArch's cores keep in [folder]: named after the game's file or its ID, or shared by every
+     * game of its platform. When that's the game's own folder, the game file and a disc sheet's tracks aren't
+     * saves. [cardIds] gives the title IDs on a card.
      */
     fun locateByStem(
         targets: List<GameTarget>,
         snapshot: SaveSnapshot,
         folder: String,
+        cardIds: (String) -> List<String> = { emptyList() },
     ): Map<String, List<String>> {
-        val files =
-            snapshot.entries.filterValues { !it.isDirectory }.keys.filter {
-                it.substringBeforeLast('/') ==
-                    folder
-            }
+        val files = snapshot.files.filter { it.startsWith("$folder/") }.map { it.removePrefix("$folder/") }
+        val cards = files.filter(SHARED_CARD::matches).associateWith { cardIds("$folder/$it") }
         return targets.associate { target ->
-            val prefix = "${stemOf(target.contentPath)}."
             val game = gameFileNames(target.contentPath)
             target.game.path to
                 files
-                    .filter {
-                        val name = it.substringAfterLast('/')
-                        name.startsWith(prefix) && STEM_SAVE.matches(name.removePrefix(prefix)) && name !in game
-                    }.sorted()
+                    .filter { it !in game && (isNamedAfter(target, it) || isSharedWith(target, it, cards[it])) }
+                    .map { "$folder/$it" }
+                    .sorted()
         }
     }
+
+    private fun isNamedAfter(
+        target: GameTarget,
+        file: String,
+    ): Boolean {
+        val stem = stemOf(target.contentPath)
+        val ids = idsOf(target)
+        val id = ID_CARD.matchEntire(file)?.groupValues?.get(1)
+        return when {
+            file.startsWith(PSP_SAVES) -> ids.any { file.removePrefix(PSP_SAVES).startsWith(it, ignoreCase = true) }
+            '/' in file -> KRONOS.matchEntire(file)?.groupValues?.get(1) == stem
+            file.startsWith("$stem.") && STEM_SAVE.matches(file.removePrefix("$stem.")) -> true
+            else -> id != null && ids.any { it.replace(NOT_IN_NAMES, "_").equals(id, ignoreCase = true) }
+        }
+    }
+
+    private const val PSP_SAVES = "PSP/SAVEDATA/"
+
+    /** What Flycast replaces in a game's ID to name its VMU. */
+    private val NOT_IN_NAMES = Regex("""[ /\\:*?|<>]""")
+
+    private fun isSharedWith(
+        target: GameTarget,
+        file: String,
+        owners: List<String>?,
+    ): Boolean =
+        SHARED_VOLUMES[target.game.platform]?.matches(file) == true ||
+            owners.orEmpty().any { owner -> idsOf(target).any { owner.equals(it, ignoreCase = true) } }
+
+    private fun idsOf(target: GameTarget): List<String> =
+        (listOf(target.game) + target.otherDiscs)
+            .mapNotNull { it.identity }
+            .flatMap { listOf(it.saveId, it.titleId) }
+            .filter { it.length >= MIN_ID }
+            .distinct()
 
     /**
      * [target] with its saves named after the disc last played, for a set whose discs each have a save file
@@ -107,12 +160,7 @@ object SaveLocator {
         files: List<String>,
         cards: Map<String, List<String>>,
     ): List<String> {
-        val ids =
-            (listOf(target.game) + target.otherDiscs)
-                .mapNotNull { it.identity }
-                .flatMap { listOf(it.saveId, it.titleId) }
-                .filter { it.length >= MIN_ID }
-                .distinct()
+        val ids = idsOf(target)
         return files.filter { path ->
             ids.any { path.contains(it, ignoreCase = true) } ||
                 cards[path].orEmpty().any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
