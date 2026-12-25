@@ -2,7 +2,7 @@ buildscript {
     // The build tools (the Android Gradle plugin, ktlint) ask for versions of these libraries that have
     // published advisories. Each request is moved to a fixed version before Gradle resolves it, so the
     // old one is never downloaded. None of them ships in the APK.
-    val patchedLibraries by extra(
+    val patchedLibraries =
         listOf(
             "ch.qos.logback:logback-classic:1.5.38",
             "ch.qos.logback:logback-core:1.5.38",
@@ -15,8 +15,8 @@ buildscript {
             "org.bouncycastle:bcutil-jdk18on:1.87",
             "org.freemarker:freemarker:2.3.35",
             "org.jdom:jdom2:2.0.6.1",
-        ).associate { it.substringBeforeLast(':') to it.substringAfterLast(':') },
-    )
+        ).associate { it.substringBeforeLast(':') to it.substringAfterLast(':') }
+    extra["patchedLibraries"] = patchedLibraries
     configurations.classpath {
         resolutionStrategy.eachDependency {
             patchedLibraries["${requested.group}:${requested.name}"]?.let { useVersion(it) }
@@ -34,12 +34,12 @@ plugins {
     alias(libs.plugins.kover) apply false
 }
 
-val patchedLibraries: Map<String, String> by extra
+val patchedLibraries = extra["patchedLibraries"] as Map<*, *>
 
 allprojects {
     configurations.configureEach {
         resolutionStrategy.eachDependency {
-            patchedLibraries["${requested.group}:${requested.name}"]?.let { useVersion(it) }
+            (patchedLibraries["${requested.group}:${requested.name}"] as String?)?.let { useVersion(it) }
         }
     }
 }
