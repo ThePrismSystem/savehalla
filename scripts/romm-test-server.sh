@@ -8,7 +8,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STATE_DIR="${TMPDIR:-/tmp}/savehalla-romm-itest"
+# shellcheck source=scripts/lib/romm-state.sh
+source "$ROOT/scripts/lib/romm-state.sh"
+STATE_DIR="$ROMM_STATE_DIR"
 URL="http://127.0.0.1:18090"
 TEST_USER="itest"
 TEST_GAMES=3
@@ -42,7 +44,8 @@ games_listed() {
 
 up() {
   down 2>/dev/null
-  mkdir -p "$STATE_DIR"
+  # Without -p: it fails when someone else has made the folder since `down` removed it.
+  mkdir -m 755 "$STATE_DIR"
   cp -R "$ROOT/test/romm/library" "$STATE_DIR/library"
   local ngc="$STATE_DIR/library/roms/ngc"
   "$ROOT/scripts/test-disc.sh" "$ngc/SaveHalla Disc (USA).iso"

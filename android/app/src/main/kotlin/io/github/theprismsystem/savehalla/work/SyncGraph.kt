@@ -26,6 +26,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartCommand
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
@@ -42,7 +43,6 @@ import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperClient
-import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier

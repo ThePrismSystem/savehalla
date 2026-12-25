@@ -20,23 +20,7 @@
   },
   "packageRules": [
     {
-      "description": "Non-major updates to development tools come as one PR a week, and GitHub merges it once every required check passes.",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchDepTypes": [
-        "devDependencies"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "development tools (non-major)",
-      "automerge": true,
-      "platformAutomerge": true
-    },
-    {
-      "description": "Tools CI installs by command line or from a requirements file, grouped with the rest of the development tools.",
+      "description": "Tools CI downloads or installs from a requirements file come as one PR a week, and GitHub merges it once every required check passes.",
       "matchManagers": [
         "pip_requirements",
         "custom.regex"
@@ -81,17 +65,6 @@
     }
   ],
   "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Tools the workflows install by command line. The comment on the line before says where each version comes from.",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\n[^\\n]*?(?:luarocks install \\S+ |Install-Module \\S+ -RequiredVersion |npm install --global --ignore-scripts [^@\\s]+@|pip install [^=\\s]+==)(?<currentValue>[^\\s\"']+)"
-      ],
-      "extractVersionTemplate": "^v?(?<version>.+)$"
-    },
     {
       "customType": "regex",
       "description": "Tools downloaded from a GitHub release and checked against their SHA-256. Renovate reads the new hash from the release's checksums file, so the version and hash always change together.",

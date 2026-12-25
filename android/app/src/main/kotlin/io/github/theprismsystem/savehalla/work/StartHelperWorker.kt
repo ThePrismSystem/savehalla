@@ -13,7 +13,7 @@ import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
-import io.github.theprismsystem.savehalla.service.AttentionKind
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.coroutineScope
 

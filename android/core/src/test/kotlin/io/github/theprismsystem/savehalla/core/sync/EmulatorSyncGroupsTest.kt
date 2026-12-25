@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -86,6 +87,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals("melonds", request.layout)
         assertEquals(games.path, request.saveRoot)
         assertTrue(kept("Kart (USA).sav"))
+        assertEquals("restored", File(games, "Kart (USA).sav").readText())
     }
 
     @Test
@@ -103,6 +105,8 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         val request = restored.single().collect
         assertEquals("libretro", request.layout)
         assertEquals(picked.path, request.saveRoot)
+        assertEquals("restored", File(picked, "Kart (USA).srm").readText())
+        assertFalse(File(games, "Kart (USA).srm").exists())
     }
 
     @Test
@@ -225,6 +229,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals("mgba", request.layout)
         assertEquals("${ra.path}/saves/mGBA", request.saveRoot)
         assertTrue(kept("Quest (USA).srm"))
+        assertEquals("restored", File(ra, "saves/mGBA/Quest (USA).srm").readText())
     }
 
     @Test

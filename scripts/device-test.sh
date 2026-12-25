@@ -7,6 +7,7 @@
 # SELinux stays enforcing, so the app connecting to the helper, the fake emulator knocking on
 # it, and emulators opening the files it writes meet the same checks as on a phone. The helper
 # itself runs in adb root's su domain here, where a phone's root manager has its own.
+# Last, the release build runs against a helper of its own, since only it is minified.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +17,11 @@ RUNNER="$PKG.test/androidx.test.runner.AndroidJUnitRunner"
 HELPER="io.github.theprismsystem.savehalla.helper.HelperMain"
 PROBE="io.github.theprismsystem.savehalla.helper.HelperProbe"
 ADB="${ADB:-adb}"
-ROMM_ENV="${TMPDIR:-/tmp}/savehalla-romm-itest/env"
+RELEASE_PKG="io.github.theprismsystem.savehalla"
+SMOKE_SETTINGS='{"deviceName":"Smoke test","serverUrl":"http://127.0.0.1:9","deviceId":"smoke","backupStarted":true}'
+# shellcheck source=scripts/lib/romm-state.sh
+source "$ROOT/scripts/lib/romm-state.sh"
+ROMM_ENV="$ROMM_STATE_DIR/env"
 
 gradle() {
   "$ANDROID_DIR/gradlew" -p "$ANDROID_DIR" "$@"
@@ -56,16 +61,69 @@ instrument() {
   fi
 }
 
-wait_for_helper() {
-  local tries
+# Retries a command once a second for 20 seconds, then fails naming what it waited for.
+wait_until() {
+  local what=$1 tries
+  shift
   for tries in $(seq 1 20); do
-    if "$ADB" shell grep -q "@$PKG.helper" /proc/net/unix; then
+    if "$@"; then
       return 0
     fi
     sleep 1
   done
-  echo "the helper didn't start listening after $tries seconds" >&2
+  echo "$what: not after $tries seconds" >&2
   return 1
+}
+
+# Starts the helper from the app in the APK at $1 and waits until it listens for package $2.
+start_helper() {
+  local apk=$1 pkg=$2
+  "$ADB" shell "CLASSPATH=$apk setsid app_process /system/bin --nice-name=savehalla-helper $HELPER --starter external --version 1 </dev/null >/dev/null 2>&1 &"
+  wait_until "the helper listens for $pkg" "$ADB" shell grep -q "@$pkg.helper" /proc/net/unix
+}
+
+apk_of() {
+  local path
+  path="$("$ADB" shell pm path "$1" | head -n 1 | tr -d '\r')"
+  echo "${path#package:}"
+}
+
+# Whether /proc/net/unix, given as $1, has a connection to package $2's helper. The sixth column is
+# the socket's state: 01 for the one that listens, 03 for one with an app at its other end.
+helper_has_client() {
+  awk -v name="@$2.helper" '$NF == name && $6 == "03" { found = 1 } END { exit !found }' <<<"$1"
+}
+
+release_connected() {
+  helper_has_client "$("$ADB" shell cat /proc/net/unix | tr -d '\r')" "$RELEASE_PKG"
+}
+
+# Runs the minified release build: its helper has to start, and the app has to read its settings and
+# stay connected to the helper. R8 breaking a serializer or an entry point shows up nowhere else
+# before a release.
+smoke_release() {
+  gradle assembleRelease
+  local tools signed files owner
+  tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)"
+  signed="$ANDROID_DIR/app/build/outputs/apk/release/app-release-smoke.apk"
+  "$tools/zipalign" -f -P 16 4 "$ANDROID_DIR/app/build/outputs/apk/release/app-release-unsigned.apk" "$signed"
+  "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android "$signed"
+  # Over a real release this fails, as its key is another, so what's removed afterwards is only this.
+  "$ADB" install -r "$signed"
+  trap 'stop_helper; "$ADB" uninstall "$RELEASE_PKG" >/dev/null' EXIT
+  stop_helper
+  start_helper "$(apk_of "$RELEASE_PKG")" "$RELEASE_PKG"
+
+  # Set up as far as the status service needs to start; the server is never reached.
+  files="/data/data/$RELEASE_PKG/files"
+  owner="$("$ADB" shell stat -c %u "/data/data/$RELEASE_PKG" | tr -d '\r')"
+  "$ADB" shell "mkdir -p $files && echo '$SMOKE_SETTINGS' >$files/settings.json && chown -R $owner:$owner $files && restorecon -R $files"
+  "$ADB" shell pm grant "$RELEASE_PKG" android.permission.POST_NOTIFICATIONS
+  "$ADB" shell am start -W -n "$RELEASE_PKG/$RELEASE_PKG.MainActivity"
+  if ! wait_until "the release build connects to its helper" release_connected; then
+    "$ADB" logcat -d -s AndroidRuntime:E SaveHalla:V >&2
+    exit 1
+  fi
 }
 
 main() {
@@ -77,13 +135,11 @@ main() {
   gradle installDebug installDebugAndroidTest :fake-emulator:installDebug
 
   local apk
-  apk="$("$ADB" shell pm path "$PKG" | head -n 1 | tr -d '\r')"
-  apk="${apk#package:}"
+  apk="$(apk_of "$PKG")"
 
   stop_helper
   trap stop_helper EXIT
-  "$ADB" shell "CLASSPATH=$apk setsid app_process /system/bin --nice-name=savehalla-helper $HELPER --starter external --version 1 </dev/null >/dev/null 2>&1 &"
-  wait_for_helper
+  start_helper "$apk" "$PKG"
 
   # The helper's wake-up broadcast, sent as root the way the helper sends it, for a package
   # named for this run so WakeDeviceTest finds exactly one upload queued for it.
@@ -96,6 +152,10 @@ main() {
   # The RomM test server, if it is up, for the end-to-end test.
   local server=()
   if [[ -z "${ROMM_TEST_URL:-}" && -f "$ROMM_ENV" ]]; then
+    if ! own_folder "$ROMM_STATE_DIR"; then
+      echo "$ROMM_STATE_DIR isn't a folder only you can write to, so its env file isn't read" >&2
+      exit 1
+    fi
     # shellcheck disable=SC1090
     source "$ROMM_ENV"
   fi
@@ -109,6 +169,7 @@ main() {
   # last, in a pass of their own.
   local start_tests="io.github.theprismsystem.savehalla.start.ScriptStarterDeviceTest"
   start_tests+=",io.github.theprismsystem.savehalla.start.HelperStartDeviceTest"
+  start_tests+=",io.github.theprismsystem.savehalla.start.HelperLossDeviceTest"
   instrument -e notClass "$start_tests" -e wakePackage "$wake_pkg" "${server[@]}"
   instrument -e class "$start_tests"
 
@@ -118,6 +179,8 @@ main() {
     echo "the probe run as the shell user exited $code, expected 3 (refused)" >&2
     exit 1
   fi
+
+  smoke_release
 }
 
 # Sourced by tests/device-test.bats, which must never reach a device.

@@ -15,22 +15,9 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.status.Attention
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.Summary
-
-enum class AttentionKind {
-    HELPER_STOPPED,
-    SIGNED_OUT,
-    WHICH_GAME,
-    UPLOAD_FAILED,
-    CONFLICT,
-    NEWER_IN_ROMM,
-    HELPER_START_SCRIPT,
-    SYNC_FAILED,
-    NEEDS_PROFILE,
-    STORE_RESET,
-    HELPER_REFUSED,
-    HELPER_NAME_TAKEN,
-}
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
 @DeviceOnly
@@ -192,3 +179,6 @@ class Notifier(
         private const val ATTENTION_ID = 10
     }
 }
+
+/** Shows each of [all]. */
+fun Notifier.attention(all: List<Attention>) = all.forEach { attention(it.kind, it.name, it.detail) }

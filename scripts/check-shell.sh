@@ -19,17 +19,20 @@ USAGE
 
 # Untracked files count too, so a new script is checked before it's added.
 shell_files() {
-  local file
-  while IFS= read -r file; do
+  local file listed
+  # Read before the loop: a git that fails inside < <(...) would look like no scripts to check.
+  listed="$(git ls-files --cached --others --exclude-standard -- '*.sh' '*.bats')" || return 1
+  sort -u <<<"$listed" | while IFS= read -r file; do
     if [[ -f "$file" ]]; then
       printf '%s\n' "$file"
     fi
-  done < <(git ls-files --cached --others --exclude-standard -- '*.sh' '*.bats' | sort -u)
+  done
 }
 
 step_lint() {
-  local files=()
-  mapfile -t files < <(shell_files)
+  local files=() listed
+  listed="$(shell_files)" || return 1
+  [[ -z "$listed" ]] || mapfile -t files <<<"$listed"
   if ((${#files[@]} == 0)); then
     echo "No *.sh or *.bats files to check."
     return 0

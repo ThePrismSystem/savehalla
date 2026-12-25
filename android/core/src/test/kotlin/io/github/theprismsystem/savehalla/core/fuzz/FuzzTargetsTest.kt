@@ -5,7 +5,9 @@ import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
+import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.random.Random
 import kotlin.test.Test
 
@@ -47,6 +49,44 @@ class FuzzTargetsTest {
             )
         (known.map(String::encodeToByteArray) + noise).forEach(SettingsFuzzer::fuzzerTestOneInput)
     }
+
+    @Test
+    fun filesThatPlaceASaveAreReadOrReported() {
+        val known =
+            listOf(
+                "savefile_directory = \"~/saves\"\nsort_savefiles_enable = \"false\"\n",
+                """{"default_core_path":"","items":[""" +
+                    """{"path":"/g/a.zip#a.gba","core_path":"/c/mgba_libretro_android.so"}]}""",
+                """{"items":[1,{"path":2},{"path":"/g/a.gba","core_path":null}]}""",
+                """{"items":{}}""",
+                "[Core]\nSlotA = 1\nMemcardAPath = /sd/Card.USA.raw\nGCIFolderAPath = /sd/USA\n",
+                "[Main.General]\nNANDRootPath = /sd/Wii\n",
+                melon("saf://t%"),
+                melon("content://com.android.externalstorage.documents/tree/primary%3AS"),
+            )
+        (known.map(String::encodeToByteArray) + noise).forEach(LibraryFuzzer::fuzzerTestOneInput)
+    }
+
+    @Test
+    fun savesFromRommThatAreNoXboxUnitAreRefused() {
+        val unit = File.createTempFile("known", ".zip")
+        try {
+            fun zipped(name: String): ByteArray {
+                XboxSaveUnit.write(listOf(XboxSaveUnit.Entry(name, byteArrayOf(1), 0)), unit)
+                return unit.readBytes()
+            }
+            val good = zipped("UDATA/${XboxUnitFuzzer.SAVE_ID}/save.bin")
+            val known = listOf(good, good.copyOf(good.size / 2), zipped("UDATA/${XboxUnitFuzzer.SAVE_ID}/../x"))
+            (known + noise).forEach(XboxUnitFuzzer::fuzzerTestOneInput)
+        } finally {
+            unit.delete()
+        }
+    }
+
+    /** WatermelonDS's preferences with its save folder set to [folder]. */
+    private fun melon(folder: String) =
+        """<map><boolean name="use_rom_dir" value="false" />""" +
+            """<set name="sram_dir"><string>$folder</string></set></map>"""
 
     private companion object {
         const val SEED = 20261224

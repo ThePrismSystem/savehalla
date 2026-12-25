@@ -13,16 +13,17 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
-import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.launch.holding
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
+import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.helper.routedAccess
-import io.github.theprismsystem.savehalla.service.AttentionKind
+import io.github.theprismsystem.savehalla.service.attention
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
@@ -117,31 +118,15 @@ class LaunchGuard(
                         val pass = glance.run.pullPass(access) { held.mayWrite(System.currentTimeMillis()) }
                         puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
                     }
-                tell(outcomes, decision, shown)
+                if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
+                val told = outcomes.attention { shown.games.getOrNull(decision.games.indexOf(it))?.title }
+                graph.notifier.attention(told)
             } else {
                 // No popup to ask with: RomM's saves wait as conflicts, and the player hears of them.
                 LaunchAnswer(graph.records, held.pkg).leave(decision)
                 shown.games.forEach { graph.notifier.attention(AttentionKind.NEWER_IN_ROMM, it.title) }
             }
         }
-    }
-
-    /** Tells the player of pulls A asked for that didn't come down, which now wait as conflicts. */
-    private fun tell(
-        outcomes: List<Pair<LaunchOffer, PullOutcome>>,
-        offer: LaunchDecision.Offer,
-        shown: LaunchUi,
-    ) {
-        if (outcomes.any { it.second == PullOutcome.SignedOut }) {
-            graph.account.markSignedOut()
-            graph.notifier.attention(AttentionKind.SIGNED_OUT, null)
-        }
-        outcomes
-            .filter { it.second != PullOutcome.Pulled && it.second != PullOutcome.SignedOut }
-            .forEach { (game, _) ->
-                val title = shown.games.getOrNull(offer.games.indexOf(game))?.title
-                graph.notifier.attention(AttentionKind.CONFLICT, title)
-            }
     }
 
     private fun ui(offer: LaunchDecision.Offer): LaunchUi {

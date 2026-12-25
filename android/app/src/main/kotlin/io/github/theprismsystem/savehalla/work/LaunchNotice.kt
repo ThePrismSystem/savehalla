@@ -1,6 +1,6 @@
 package io.github.theprismsystem.savehalla.work
 
-import io.github.theprismsystem.savehalla.service.AttentionKind
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.start.LaunchResult
 
 /**

@@ -128,8 +128,12 @@ class VersionsTest {
             request: RestoreRequest,
             unit: File,
         ): RestoreResult {
-            // As sigil does: the save on the device changes only when the restore goes through.
-            if (result is RestoreResult.Restored) File(root, gci(gshe)).writeText(unit.readText())
+            // A write error leaves half a save; every other refusal comes before anything is written.
+            when ((result as? RestoreResult.Refused)?.why) {
+                is Refusal.Io -> File(root, gci(gshe)).writeText("half")
+                null -> if (result is RestoreResult.Restored) File(root, gci(gshe)).writeText(unit.readText())
+                else -> Unit
+            }
             return result
         }
     }

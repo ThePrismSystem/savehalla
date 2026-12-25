@@ -31,6 +31,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A save file that gets shorter while SaveHalla copies it stops the copy, so a safety copy is never
+  incomplete without a word.
 - PPSSPP: saves are found when the folder picked in PPSSPP is itself named `PSP`.
 - DolphinCS: saves are found when its folder is set to internal storage or the SD card.
 - Dolphin: a second memory card file, which Dolphin makes for games that need a small card, no longer

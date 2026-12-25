@@ -17,6 +17,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import kotlin.test.assertEquals
@@ -72,20 +73,23 @@ class SettingsViewModelDeviceTest {
             try {
                 instrumentation.runOnMainSync { model.keepVersions(keep) }
                 withTimeout(WAIT_MS) { while (graph.settings.read().keepVersions != keep) delay(POLL_MS) }
-                // StrictMode reports a main-thread write once the thread is idle again.
-                instrumentation.waitForIdleSync()
-                delay(REPORT_MS)
+                // StrictMode reports in order, so once this write of the test's own is in, so is any of the model's.
+                instrumentation.runOnMainSync(::writeMarker)
+                withTimeout(WAIT_MS) { while (writes.none(::isMarker)) delay(POLL_MS) }
             } finally {
                 instrumentation.runOnMainSync { StrictMode.setThreadPolicy(usual) }
             }
             // A write on the main thread can stall the screen on a slow card.
-            assertEquals(emptyList(), writes.map { it.javaClass.simpleName })
+            assertEquals(emptyList(), writes.filterNot(::isMarker).map { it.stackTraceToString() })
         }
+
+    private fun writeMarker() = File(app.cacheDir, "strict-mode-marker").writeText("")
+
+    private fun isMarker(write: Violation) = write.stackTrace.any { it.methodName == "writeMarker" }
 
     private companion object {
         // Longer than the model's ten-second tick.
         const val WAIT_MS = 15_000L
         const val POLL_MS = 50L
-        const val REPORT_MS = 1_000L
     }
 }

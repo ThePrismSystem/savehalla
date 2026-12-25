@@ -40,3 +40,14 @@ raw_run() {
   run instrument_passed "$(raw_run -2 'FAILURES!!!')"
   [ "$status" -ne 0 ]
 }
+
+@test "helper_has_client tells a connected helper from one that only listens" {
+  local listening="0000: 00000002 00000000 00010000 0001 01 123 @org.example.helper"
+  local connected="0000: 00000003 00000000 00000000 0001 03 124 @org.example.helper"
+  run helper_has_client "$listening" org.example
+  [ "$status" -ne 0 ]
+  run helper_has_client "$listening"$'\n'"$connected" org.example
+  [ "$status" -eq 0 ]
+  run helper_has_client "$connected" org.example.debug
+  [ "$status" -ne 0 ]
+}

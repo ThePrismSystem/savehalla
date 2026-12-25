@@ -107,6 +107,9 @@ abstract class EmulatorSyncFixture {
 
     protected var now = 10 * DAY
     protected val sleeps = mutableListOf<Long>()
+
+    /** Runs whenever a sync waits, as an emulator that keeps writing would. */
+    protected var onSleep: () -> Unit = {}
     protected val identities = mutableMapOf(disc.name to gshe)
     protected var identified = 0
     protected val identifier =
@@ -354,7 +357,17 @@ abstract class EmulatorSyncFixture {
                 unit: File,
             ): RestoreResult {
                 restored += request
-                write(gci, "restored")
+                val collect = request.collect
+                val stem = File(collect.contentPath).nameWithoutExtension
+                val path =
+                    when (collect.layout) {
+                        "melonds" -> "$stem.sav"
+                        "libretro", "mgba" -> "$stem.srm"
+                        else -> gci
+                    }
+                val file = File(collect.redirects[path] ?: "${collect.saveRoot}/$path")
+                request.note(file.path)
+                file.apply { parentFile.mkdirs() }.writeText("restored")
                 return RestoreResult.Restored("pulled", byteArrayOf(3))
             }
         }
@@ -405,8 +418,8 @@ abstract class EmulatorSyncFixture {
             catalog,
             collector,
             SyncClock({ now }, {
-                sleeps +=
-                    it
+                sleeps += it
+                onSleep()
             }),
         ).sync(forPackage, access, runner, twoWay, unlessRunning)
     }
