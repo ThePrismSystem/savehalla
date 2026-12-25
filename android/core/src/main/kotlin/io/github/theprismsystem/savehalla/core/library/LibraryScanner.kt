@@ -40,11 +40,13 @@ class LibraryScanner(
     /**
      * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that is
      * out, or a file that can't be read, keeps its games from [previous] and is named in
-     * [LibraryIndex.unavailable].
+     * [LibraryIndex.unavailable]. [soFar] is given what the scan knows after every [SAVE_EVERY] games read, so
+     * one that's cut short goes on from there.
      */
     fun scan(
         folders: List<File>,
         previous: LibraryIndex,
+        soFar: (LibraryIndex) -> Unit = {},
     ): LibraryIndex {
         val known = previous.games.associateBy { it.path }
         val (readable, missing) = folders.partition { it.list() != null }
@@ -56,13 +58,25 @@ class LibraryScanner(
             file: File,
             read: () -> T,
         ): T? = readOrNull(read).also { if (it == null) failed += file.path }
+        val fresh = mutableMapOf<String, LocalGame>()
+
+        fun readNow(
+            file: File,
+            read: () -> LocalGame,
+        ): LocalGame? =
+            tried(file, read)?.also {
+                fresh[it.path] = it
+                if (fresh.size % SAVE_EVERY == 0) soFar(previous.with(fresh.values))
+            }
         val named = files.flatMap { file -> tried(file) { referencedBy(file) }.orEmpty() }.toSet()
         val games =
             files
                 .filter { it.canonicalPath !in named }
-                .mapNotNull { file -> reuse(known[file.path], file) ?: tried(file) { read(file, known[file.path]) } } +
+                .mapNotNull { file ->
+                    reuse(known[file.path], file) ?: readNow(file) { read(file, known[file.path]) }
+                } +
                 gameFolders.mapNotNull { folder ->
-                    reuse(known[folder.path], folder) ?: tried(folder) { readFolder(folder) }
+                    reuse(known[folder.path], folder) ?: readNow(folder) { readFolder(folder) }
                 }
         val scanned = games.map { it.path }.toSet()
         val kept =
@@ -175,6 +189,9 @@ class LibraryScanner(
     companion object {
         /** Larger files are hashed only when a match needs them. */
         const val DEFAULT_HASH_LIMIT = 256L shl 20
+
+        /** How many games are read between two saves of the index. */
+        internal const val SAVE_EVERY = 20
         private val CUE_FILE = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
     }
 }

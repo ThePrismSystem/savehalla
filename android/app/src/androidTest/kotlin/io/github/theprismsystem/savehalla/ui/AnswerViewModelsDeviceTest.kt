@@ -11,11 +11,14 @@ import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
+import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,6 +28,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
+import kotlin.test.assertNull
 
 /** What answering a conflict or a which-game question stores, and the sync it starts. */
 @RunWith(AndroidJUnit4::class)
@@ -133,9 +137,25 @@ class AnswerViewModelsDeviceTest {
         }
     }
 
+    @Test
+    fun aClosedVersionsScreenStaysClosed() =
+        runBlocking<Unit> {
+            val model = VersionsViewModel(app)
+            withContext(Dispatchers.Main) {
+                model.open(game)
+                model.close()
+            }
+            // Long enough for the list, which is empty for a game the library doesn't have.
+            delay(SETTLE_MS)
+            assertNull(model.state.value)
+            withContext(Dispatchers.Main) { model.open(game) }
+            withTimeout(WAIT_MS) { model.state.first { it?.rows != null } }
+        }
+
     private companion object {
         const val ROM = 12
         const val ID_CHARS = 8
+        const val SETTLE_MS = 1_000L
         const val WAIT_MS = 10_000L
         const val POLL_MS = 50L
     }

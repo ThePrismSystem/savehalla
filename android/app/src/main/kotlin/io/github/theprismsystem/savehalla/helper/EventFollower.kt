@@ -15,7 +15,7 @@ import kotlin.concurrent.thread
 /**
  * Follows `logcat -b events` for the watched packages' starts, deaths and trips to the background.
  * Every 2 seconds it also checks that the processes it knows of are still in /proc, which catches
- * a death the log missed. If logcat can't be kept running, /proc is all it reads.
+ * a death the log missed. While logcat can't be kept running, /proc is all it reads.
  */
 @DeviceOnly
 class EventFollower(
@@ -50,24 +50,27 @@ class EventFollower(
 
     private fun followLog() {
         val restarts = LogRestarts()
-        do {
+        while (true) {
             val started = System.nanoTime()
             try {
-                val process = ProcessBuilder(LOGCAT, "-b", "events", "-T", "1", "-v", "brief").start()
+                val process =
+                    ProcessBuilder(LOGCAT, "-b", "events", "-T", "1", "-v", "threadtime", "-v", "epoch").start()
                 process.inputStream.bufferedReader().forEachLine { line ->
-                    val event = synchronized(parser) { parser.parse(line, watched, clock()) }
+                    logWorks = true
+                    val event = synchronized(parser) { parser.parse(line, watched) }
                     if (event != null) deliver(event)
                 }
                 process.waitFor()
             } catch (e: IOException) {
                 Log.w(TAG, "logcat failed", e)
             }
-            val givingUp = restarts.ended(ranMs = (System.nanoTime() - started) / NANOS_PER_MS)
-            Log.w(TAG, "logcat stopped (${restarts.shortRuns} short runs in a row)")
-            if (!givingUp) Thread.sleep(RETRY_MS * restarts.shortRuns)
-        } while (!givingUp)
-        logWorks = false
-        Log.w(TAG, "Reading /proc only from now on")
+            val waitMs = restarts.ended(ranMs = (System.nanoTime() - started) / NANOS_PER_MS)
+            logWorks = !restarts.failing
+            Log.w(TAG, "logcat stopped (${restarts.shortRuns} short runs in a row); again in $waitMs ms")
+            Thread.sleep(waitMs)
+            // What started meanwhile isn't in the lines that follow.
+            watch(watched)
+        }
     }
 
     private fun pollProc() {
@@ -104,7 +107,6 @@ class EventFollower(
         const val LOGCAT = "/system/bin/logcat"
         const val TAG = HelperNames.LOG_TAG
         const val NANOS_PER_MS = 1_000_000L
-        const val RETRY_MS = 2_000L
         const val POLL_MS = 2_000L
     }
 }

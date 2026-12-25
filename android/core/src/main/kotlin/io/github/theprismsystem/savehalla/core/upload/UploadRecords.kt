@@ -5,13 +5,15 @@ import java.io.File
 
 /**
  * The games sent to RomM, by path, the games RomM has no platform for, with their platform, and the games
- * whose last upload failed.
+ * whose last upload failed. [stopped] games were still being sent when their run ended, as when Android
+ * stops a long one.
  */
 @Serializable
 data class UploadRecords(
     val games: Map<String, UploadRecord> = emptyMap(),
     val noPlatform: Map<String, String> = emptyMap(),
     val failed: Map<String, UploadFailure> = emptyMap(),
+    val stopped: Set<String> = emptySet(),
 )
 
 /**

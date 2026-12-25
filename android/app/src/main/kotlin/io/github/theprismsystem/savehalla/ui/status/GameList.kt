@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,9 +64,13 @@ internal fun GameList(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val firstKey = (state.needs + state.recent).firstOrNull()?.key
+    // Once per visit: another game that becomes the first row later doesn't take the focus.
+    var focused by remember { mutableStateOf(false) }
     val device = stringResource(if (state.onThor) R.string.this_thor else R.string.this_device)
     val row = @Composable { game: StatusRow ->
-        GameRow(game, state.nowMs, game == selected, game.key == firstKey, select, actions.onOpen)
+        GameRow(game, state.nowMs, game == selected, game.key == firstKey && !focused, {
+            focused = true
+        }, select, actions.onOpen)
     }
     LazyColumn(modifier) {
         section(R.string.status_needs_header, device, state.needs, "needs", row)
@@ -120,7 +125,8 @@ private fun GameRow(
     row: StatusRow,
     now: Long,
     selected: Boolean,
-    first: Boolean,
+    takesFocus: Boolean,
+    onTaken: () -> Unit,
     select: (StatusRow) -> Unit,
     onOpen: (StatusRow) -> Unit,
 ) {
@@ -175,7 +181,12 @@ private fun GameRow(
         }
         SlotMeter(device, romm)
     }
-    if (first) LaunchedEffect(Unit) { requester.requestFocus() }
+    if (takesFocus) {
+        LaunchedEffect(Unit) {
+            requester.requestFocus()
+            onTaken()
+        }
+    }
 }
 
 private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)

@@ -15,6 +15,9 @@ class LaunchGate(
     companion object {
         /** The longest the helper holds a starting emulator, counted from the hold's start. */
         const val LIMIT_MS = 60_000L
+
+        /** A start read from the log later than this has run too long to be held before it loads its save. */
+        private const val FRESH_MS = 2_000L
     }
 
     data class Hold(
@@ -26,16 +29,18 @@ class LaunchGate(
 
     private val holds = LinkedHashMap<Int, Hold>()
 
-    /** The hold [event] starts, if any. A death ends its process's hold. */
+    /** The hold [event] starts, if any; one read late at [nowMs] starts none. A death ends its process's hold. */
     fun onEvent(
         event: HelperEvent,
         hold: Set<String>,
         closed: Set<String>,
+        nowMs: Long,
     ): Hold? {
         if (event.type == EventType.DIED) holds.remove(event.pid)
         val starts =
             event.pkg in hold &&
                 event.pid !in holds &&
+                nowMs - event.atMs <= FRESH_MS &&
                 (event.type == EventType.BOUND || event.type == EventType.CREATED && event.pkg in closed)
         if (!starts) return null
         return Hold(event.pkg, event.pid, event.atMs).also { holds[event.pid] = it }

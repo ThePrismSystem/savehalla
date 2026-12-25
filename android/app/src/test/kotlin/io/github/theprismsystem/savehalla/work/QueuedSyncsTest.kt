@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.work
 
+import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import java.util.UUID
 import kotlin.test.Test
@@ -24,5 +25,18 @@ class QueuedSyncsTest {
             )
         assertEquals(setOf("org.offline", "org.retry", "org.behind"), jobs.queuedPackages())
         assertEquals(3, jobs.queued().size)
+    }
+
+    @Test
+    fun aNewSyncReplacesOneThatWaitsToTryAgain() {
+        val waiting = job("org.a", WorkInfo.State.ENQUEUED, attempts = 3)
+        val behind = job("org.a", WorkInfo.State.BLOCKED)
+        assertEquals(ExistingWorkPolicy.REPLACE, listOf(waiting, behind).joinPolicy())
+        // One that runs, or has yet to run once, keeps its turn.
+        val running = job("org.a", WorkInfo.State.RUNNING, attempts = 3)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(running, behind).joinPolicy())
+        val offline = job("org.a", WorkInfo.State.ENQUEUED)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(offline).joinPolicy())
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, emptyList<WorkInfo>().joinPolicy())
     }
 }

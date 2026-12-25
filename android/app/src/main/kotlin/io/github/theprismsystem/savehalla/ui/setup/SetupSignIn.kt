@@ -13,12 +13,18 @@ import io.github.theprismsystem.savehalla.core.signin.SignInResult
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import kotlin.coroutines.CoroutineContext
 
 /** The sign-in step: checks the address, then runs RomM's device sign-in and keeps the token. */
 class SetupSignIn(
@@ -34,12 +40,26 @@ class SetupSignIn(
     private val current = MutableStateFlow<SignInUi>(SignInUi.Address(""))
     val state: StateFlow<SignInUi> = current
 
+    /** The check or sign-in under way; it ends when the address changes or its screen closes. */
+    private var job: Job? = null
+
+    fun cancel() {
+        job?.cancel()
+    }
+
+    private fun start(work: suspend CoroutineScope.() -> Unit) {
+        cancel()
+        job = scope.launch(Dispatchers.IO, block = work)
+    }
+
     /** Starts from the address used last, if any. */
     fun prefill(server: String?) {
+        cancel()
         current.value = SignInUi.Address(server.orEmpty())
     }
 
     fun address(text: String) {
+        cancel()
         current.value = SignInUi.Address(text)
     }
 
@@ -64,8 +84,9 @@ class SetupSignIn(
         server: HttpUrl?,
         httpOffer: HttpUrl?,
     ) {
+        cancel()
         current.value = SignInUi.Address(typed, checking = true)
-        scope.launch(Dispatchers.IO) {
+        start {
             val result =
                 server?.let { ServerCheck.check(runCancellable { graph.signInClient(it).heartbeat() }) }
                     ?: ServerCheckResult.Unreachable
@@ -73,14 +94,14 @@ class SetupSignIn(
                 signIn(server)
             } else {
                 val offer = httpOffer?.toString()?.takeIf { result == ServerCheckResult.Unreachable }
-                current.value = SignInUi.Address(typed, result, httpOffer = offer)
+                current.show(coroutineContext, SignInUi.Address(typed, result, httpOffer = offer))
             }
         }
     }
 
     fun newCode() {
         val server = (current.value as? SignInUi.Expired)?.server ?: return
-        scope.launch(Dispatchers.IO) { ServerAddress.candidates(server).firstOrNull()?.let { signIn(it) } }
+        start { ServerAddress.candidates(server).firstOrNull()?.let { signIn(it) } }
     }
 
     fun tryAgain() {
@@ -89,6 +110,7 @@ class SetupSignIn(
     }
 
     private suspend fun signIn(server: HttpUrl) {
+        val context = currentCoroutineContext()
         val settings = graph.settings.read()
         val installId = settings.installId ?: InstallId.from(androidId)
         if (settings.installId == null) graph.settings.update { it.copy(installId = installId) }
@@ -96,13 +118,15 @@ class SetupSignIn(
         val result =
             try {
                 signIn.run(installId, deviceName, BuildConfig.VERSION_NAME, scopes()) { code ->
-                    current.value = SignInUi.Code(code, ApprovalLink.of(server, code))
+                    current.show(context, SignInUi.Code(code, ApprovalLink.of(server, code)))
                 }
             } catch (e: RommException) {
-                current.value = SignInUi.Address(server.toString(), ServerCheck.signInFailure(e))
+                current.show(context, SignInUi.Address(server.toString(), ServerCheck.signInFailure(e)))
                 return
             }
-        current.value =
+        context.ensureActive()
+        current.show(
+            context,
             when (result) {
                 is SignInResult.SignedIn -> {
                     graph.account.signIn(result, server.toString(), deviceName)
@@ -110,7 +134,17 @@ class SetupSignIn(
                 }
                 SignInResult.Expired -> SignInUi.Expired(server.toString())
                 SignInResult.Denied -> SignInUi.Denied(server.toString())
-            }
+            },
+        )
         if (result is SignInResult.SignedIn) onSignedIn()
     }
+}
+
+/** Shows [ui] unless [context]'s job was cancelled, also when that happens just now. */
+private fun MutableStateFlow<SignInUi>.show(
+    context: CoroutineContext,
+    ui: SignInUi,
+) {
+    update { if (context.isActive) ui else it }
+    context.ensureActive()
 }

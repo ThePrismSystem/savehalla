@@ -19,7 +19,7 @@ class EventLogParserTest {
         watched: Set<String>,
     ): List<HelperEvent> {
         val parser = EventLogParser(processes)
-        return lines(fixture).mapNotNull { parser.parse(it, watched, NOW) }
+        return lines(fixture).mapNotNull { parser.parse(it, watched) }
     }
 
     /** The fixtures' system_server process IDs. Any other process owns what it names unless [strangers] lists it. */
@@ -33,6 +33,15 @@ class EventLogParserTest {
                 pkg: String,
             ) = pid !in strangers
         }
+
+    /** Reads a line written without its time, `I/tag(pid): [...]`, as logged at [NOW]. */
+    private fun EventLogParser.read(
+        short: String,
+        watched: Set<String>,
+    ): HelperEvent? {
+        val stamped = short.replace(Regex("""^I/(\w+)\s*\(\s*(\d+)\):"""), "1798234408.670 $2 $2 I $1:")
+        return parse(stamped, watched)
+    }
 
     private fun summary(events: List<HelperEvent>): List<String> = events.map { "${it.type} ${it.pid}" }
 
@@ -49,14 +58,14 @@ class EventLogParserTest {
                 "I/am_kill(10111): [0,424242,io.github.theprismsystem.savehalla.fakeemulator,0,x]",
                 "I/wm_create_activity(10111): [0,1,2,io.github.theprismsystem.savehalla.fakeemulator/.Main,x]",
             )
-        assertEquals(emptyList(), forged.mapNotNull { parser.parse(it, watched, NOW) })
+        assertEquals(emptyList(), forged.mapNotNull { parser.read(it, watched) })
     }
 
     @Test
     fun pauseWrittenByAnotherAppIsIgnored() {
         strangers += 10111
         val line = "I/wm_on_paused_called(10111): [1,org.dolphinemu.dolphinemu.ui.main.MainActivity,performPause]"
-        assertNull(EventLogParser(processes).parse(line, setOf("org.dolphinemu.dolphinemu"), NOW))
+        assertNull(EventLogParser(processes).read(line, setOf("org.dolphinemu.dolphinemu")))
     }
 
     @Test
@@ -120,14 +129,14 @@ class EventLogParserTest {
         val line = "I/am_proc_start(  477): [0,5000,10200,org.dolphinemu.dolphinemu:sandbox,service,{x/y}]"
         assertEquals(
             "org.dolphinemu.dolphinemu",
-            EventLogParser(processes).parse(line, setOf("org.dolphinemu.dolphinemu"), NOW)?.pkg,
+            EventLogParser(processes).read(line, setOf("org.dolphinemu.dolphinemu"))?.pkg,
         )
     }
 
     @Test
     fun similarPackageNameIsNotWatched() {
         val line = "I/am_kill (  486): [0,4312,com.android.settings.intelligence,0,depends on provider]"
-        assertNull(EventLogParser(processes).parse(line, setOf("com.android.settings"), NOW))
+        assertNull(EventLogParser(processes).read(line, setOf("com.android.settings")))
     }
 
     @Test
@@ -140,7 +149,7 @@ class EventLogParserTest {
             "I/am_proc_start(  477): [0]",
             "I/wm_on_resume_called( 1): []",
             "not a log line at all",
-        ).forEach { assertNull(parser.parse(it, setOf("com.android.settings"), NOW), it) }
+        ).forEach { assertNull(parser.read(it, setOf("com.android.settings")), it) }
     }
 
     @Test
@@ -148,14 +157,14 @@ class EventLogParserTest {
         val parser = EventLogParser(processes)
         parser.seed(mapOf(4000 to "dev.eden.eden_emulator"), emptyMap())
         val line = "I/wm_on_resume_called( 4000): [1,org.yuzu.yuzu_emu.activities.EmulationActivity,RESUME_ACTIVITY]"
-        val event = parser.parse(line, setOf("dev.eden.eden_emulator"), NOW)
+        val event = parser.read(line, setOf("dev.eden.eden_emulator"))
         assertEquals(HelperEvent(EventType.RESUMED, "dev.eden.eden_emulator", 4000, NOW), event)
     }
 
     @Test
     fun resumeOfUnknownPidMatchesByClassName() {
         val line = "I/am_on_paused_called( 77): [1,org.dolphinemu.dolphinemu.ui.main.MainActivity,performPause]"
-        val event = EventLogParser(processes).parse(line, setOf("org.dolphinemu.dolphinemu"), NOW)
+        val event = EventLogParser(processes).read(line, setOf("org.dolphinemu.dolphinemu"))
         assertEquals(HelperEvent(EventType.PAUSED, "org.dolphinemu.dolphinemu", 77, NOW), event)
     }
 
@@ -164,9 +173,9 @@ class EventLogParserTest {
         val parser = EventLogParser(processes)
         val watched = setOf("dev.eden.eden_emulator")
         parser.seed(mapOf(4000 to "dev.eden.eden_emulator"), emptyMap())
-        parser.parse("I/am_proc_died(  477): [0,4000,dev.eden.eden_emulator,0,10]", watched, NOW)
+        parser.read("I/am_proc_died(  477): [0,4000,dev.eden.eden_emulator,0,10]", watched)
         val resume = "I/wm_on_resume_called( 4000): [1,org.yuzu.yuzu_emu.activities.EmulationActivity,RESUME_ACTIVITY]"
-        assertNull(parser.parse(resume, watched, NOW))
+        assertNull(parser.read(resume, watched))
     }
 
     /** Settings started cold, closed with Back and started again while its process lived, on API 33. */
@@ -192,7 +201,7 @@ class EventLogParserTest {
     fun boundOfASubprocessIsIgnored() {
         val parser = EventLogParser(processes)
         val line = "I/am_proc_bound(  530): [0,5400,com.android.settings:remote]"
-        assertNull(parser.parse(line, setOf("com.android.settings"), NOW))
+        assertNull(parser.read(line, setOf("com.android.settings")))
     }
 
     @Test
@@ -205,13 +214,13 @@ class EventLogParserTest {
                 "I/am_proc_start(  530): [0,5400,1000,com.android.settings:remote,service,{y}]",
                 CREATE_SETTINGS,
             )
-        val events = lines.mapNotNull { parser.parse(it, watched, NOW) }
+        val events = lines.mapNotNull { parser.read(it, watched) }
         assertEquals(HelperEvent(EventType.CREATED, "com.android.settings", 5316, NOW), events.last())
     }
 
     @Test
     fun createdBeforeTheProcessStartsIsIgnored() {
-        assertNull(EventLogParser(processes).parse(CREATE_SETTINGS, setOf("com.android.settings"), NOW))
+        assertNull(EventLogParser(processes).read(CREATE_SETTINGS, setOf("com.android.settings")))
     }
 
     @Test
@@ -219,22 +228,29 @@ class EventLogParserTest {
         val parser = EventLogParser(processes)
         val watched = setOf("com.android.settings")
         parser.seed(mapOf(5316 to "com.android.settings"), mapOf("com.android.settings" to 5316))
-        assertEquals(EventType.CREATED, parser.parse(CREATE_SETTINGS, watched, NOW)?.type)
-        parser.parse("I/am_proc_died(  530): [0,5316,com.android.settings,900,0]", watched, NOW)
-        assertNull(parser.parse(CREATE_SETTINGS, watched, NOW))
+        assertEquals(EventType.CREATED, parser.read(CREATE_SETTINGS, watched)?.type)
+        parser.read("I/am_proc_died(  530): [0,5316,com.android.settings,900,0]", watched)
+        assertNull(parser.read(CREATE_SETTINGS, watched))
     }
 
     @Test
     fun createdOfAnUnwatchedPackageIsIgnored() {
         val parser = EventLogParser(processes)
         parser.seed(mapOf(5316 to "com.android.settings"), mapOf("com.android.settings" to 5316))
-        assertNull(parser.parse(CREATE_SETTINGS, setOf("org.dolphinemu.dolphinemu"), NOW))
+        assertNull(parser.read(CREATE_SETTINGS, setOf("org.dolphinemu.dolphinemu")))
+    }
+
+    @Test
+    fun anEventIsAsOldAsItsLine() {
+        val line = "1700000000.250   530   530 I am_proc_bound: [0,5316,com.android.settings]"
+        val event = EventLogParser(processes).parse(line, setOf("com.android.settings"))
+        assertEquals(HelperEvent(EventType.BOUND, "com.android.settings", 5316, 1_700_000_000_250), event)
     }
 
     private companion object {
         const val CREATE_SETTINGS =
             "I/wm_create_activity(  530): [0,75024936,957,com.android.settings/.homepage.SettingsHomepageActivity," +
                 "android.settings.SETTINGS,NULL,NULL,NULL,268435456]"
-        const val NOW = 1_000L
+        const val NOW = 1_798_234_408_670L
     }
 }

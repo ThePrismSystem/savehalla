@@ -84,6 +84,26 @@ All notable changes to SaveHalla are documented in this file. The format follows
   says so.
 - "Both saves changed" says what happens to the copy you don't keep. For a save state, keeping this
   device's replaces the one in RomM for good.
+- Closing a game or choosing "Upload now" syncs at once when an earlier sync is waiting to try again.
+  After RomM had been out of reach for a while, that wait could be hours.
+- Large games no longer fail to upload because RomM takes more than 10 seconds to put the file
+  together, and large saves aren't sent again and again for the same reason. A game file RomM already
+  has counts as sent.
+- Android no longer stops a large game's upload after about 10 minutes. If one is stopped anyway, the
+  other games go first next time.
+- The first scan of a large library goes on where it stopped instead of starting over.
+- After root was denied once, allowing it in the root manager is enough. Before, SaveHalla had to be
+  restarted too.
+- A helper that didn't start is tried again, after a restart as well, with longer waits between tries.
+- Signing out of two-way sync also stops emulators from being paused as they start.
+- "Which game is this?" notifies once for each game.
+- A sync that stops with an error no longer cancels the syncs waiting behind it.
+- A finished upload no longer moves the selection on the Status screen to another game.
+- Changing the address or closing the screen ends a sign-in that is still under way, and a closed list
+  of versions no longer opens again.
+- Tapping a notification brings the open screen forward instead of adding a second one.
+- An emulator that has been running for a while is no longer paused because its start was seen late.
+  The helper also goes back to Android's event log after losing it.
 
 ### Security
 

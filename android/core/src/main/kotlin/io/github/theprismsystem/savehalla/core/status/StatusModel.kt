@@ -33,6 +33,12 @@ data class PendingAnswers(
             .toSet()
             .size
 
+    /** The first of [paths] the player wasn't asked about after [pkg]'s run before. */
+    fun firstNew(
+        pkg: String,
+        paths: List<String>,
+    ): String? = paths.firstOrNull { it !in byEmulator[pkg].orEmpty() }
+
     fun without(path: String) = copy(byEmulator = byEmulator.mapValues { (_, paths) -> paths - path })
 
     fun emulatorOf(path: String): String? = byEmulator.entries.firstOrNull { path in it.value }?.key

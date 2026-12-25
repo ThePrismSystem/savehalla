@@ -257,6 +257,17 @@ class HelperLauncherTest {
             assertTrue(helpers.isNotEmpty())
         }
 
+    @Test
+    fun attachStartsNoHelperAndLeavesAnotherVersionAlone() =
+        runBlocking {
+            val thor = FakeStarter("thor")
+            assertEquals(null, launcher(thor).attach())
+            running = APP_VERSION + 1
+            assertEquals(null, launcher(thor).attach())
+            assertEquals(emptyList(), thor.commands)
+            assertEquals(0, stops)
+        }
+
     private companion object {
         const val APP_VERSION = 7L
         const val WAIT_MS = 10_000L

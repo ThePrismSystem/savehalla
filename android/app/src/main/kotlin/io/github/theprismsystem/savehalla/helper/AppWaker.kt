@@ -4,10 +4,12 @@ import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import java.io.IOException
+import kotlin.concurrent.thread
 
 /**
  * Starts the app when the helper needs it and it isn't connected: when an emulator closes, so it
- * can back up, and when one is held, so it can check RomM.
+ * can back up, and when one is held, so it can check RomM. `am broadcast` ends only once the app has
+ * answered, up to a minute for a hold, so each runs on its own thread.
  */
 @DeviceOnly
 object AppWaker {
@@ -47,10 +49,14 @@ object AppWaker {
                 HelperNames.WAKE_PACKAGE_EXTRA,
                 pkg,
             ) + extras
-        // A wake that doesn't arrive is a close missed until the next periodic check.
-        val woke =
-            runTwice({ exitCodeOf(command) }) { code -> Log.w(TAG, "Waking the app for $pkg failed (exit code $code)") }
-        if (!woke) Log.e(TAG, "Couldn't wake the app for $pkg")
+        thread(isDaemon = true, name = "wake") {
+            // A wake that doesn't arrive is a close missed until the next periodic check.
+            val woke =
+                runTwice({ exitCodeOf(command) }) { code ->
+                    Log.w(TAG, "Waking the app for $pkg failed (exit code $code)")
+                }
+            if (!woke) Log.e(TAG, "Couldn't wake the app for $pkg")
+        }
     }
 
     /** [command]'s exit code, or -1 when it couldn't be run. */

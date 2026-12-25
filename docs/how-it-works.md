@@ -221,6 +221,8 @@ day and when you turn it on.
   the game is uploaded and waits for RomM's next scan.
 - When a game can't be uploaded, the Games screen says why. SaveHalla tries again on the
   next run, or once the file changes if RomM refused it.
+- A notification shows while a game is sent, so Android lets a large one finish. An upload that is
+  stopped starts over, after the other games.
 
 ## RetroArch
 

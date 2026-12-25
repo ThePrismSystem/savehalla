@@ -545,7 +545,10 @@ class EmulatorSync(
         // An update may tell games apart the last scan couldn't.
         if (library.isOlderThan(scanner.version) || now - times.libraryMs >= DAY_MS) {
             val folders = (settings.gameFolders + settings.emulatorFolders.values.flatten()).distinct()
-            val scanned = scanner.scan(folders.map(::File), library)
+            val scanned =
+                scanner.scan(folders.map(::File), library) { soFar ->
+                    stores.library.update { soFar.keepingChangesIn(it) }
+                }
             stores.library.update { scanned.keepingChangesIn(it) }
             // What couldn't be read is scanned again next sync, not a day later.
             if (scanned.unavailable.isEmpty()) stores.times.update { it.copy(libraryMs = now) }

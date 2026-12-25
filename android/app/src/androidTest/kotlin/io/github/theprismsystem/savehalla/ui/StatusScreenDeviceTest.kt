@@ -1,6 +1,9 @@
 package io.github.theprismsystem.savehalla.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -173,5 +176,23 @@ class StatusScreenDeviceTest {
         val layout = layouts.single()
         assertTrue(layout.lineCount > 1)
         assertFalse(layout.didOverflowHeight)
+    }
+
+    @Test
+    fun aNewFirstRowDoesNotTakeTheFocus() {
+        var games by mutableStateOf(recent)
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, emptyList(), games, emptyMap(), false, now, now),
+                    StatusActions(),
+                )
+            }
+        }
+        gameRow("Luigi's Mansion").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        gameRow("Crazy Taxi").assertIsFocused()
+        games = listOf(row("Pikmin", RowKind.UPLOADED)) + recent
+        gameRow("Pikmin").assertIsDisplayed()
+        gameRow("Crazy Taxi").assertIsFocused()
     }
 }

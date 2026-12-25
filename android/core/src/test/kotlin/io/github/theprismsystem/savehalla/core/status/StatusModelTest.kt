@@ -180,4 +180,12 @@ class StatusModelTest {
         assertEquals(Summary.LeftOut(2), StatusModel.summary(some.copy(anythingUploaded = false)))
         assertEquals(Summary.Waiting(1), StatusModel.summary(some.copy(waiting = 1)))
     }
+
+    @Test
+    fun onlyAGameNotAskedAboutBeforeIsNew() {
+        val asked = PendingAnswers(mapOf("org.a" to listOf("/a.iso")))
+        assertEquals(null, asked.firstNew("org.a", listOf("/a.iso")))
+        assertEquals("/b.iso", asked.firstNew("org.a", listOf("/a.iso", "/b.iso")))
+        assertEquals("/a.iso", asked.firstNew("org.b", listOf("/a.iso")))
+    }
 }

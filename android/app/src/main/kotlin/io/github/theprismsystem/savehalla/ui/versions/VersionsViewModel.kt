@@ -30,11 +30,13 @@ import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.ensureHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The open Versions screen, if any: one game's saves in RomM and its safety copies, and restoring one of them. */
 class VersionsViewModel(
@@ -44,6 +46,7 @@ class VersionsViewModel(
     private val current = MutableStateFlow<VersionsUiState?>(null)
     val state: StateFlow<VersionsUiState?> = current.asStateFlow()
     private var opened: Opened? = null
+    private var loading: Job? = null
 
     /** The game at [path], the emulator package that plays it, and the saves and copies listed for it. */
     private class Opened(
@@ -55,11 +58,14 @@ class VersionsViewModel(
     )
 
     fun open(path: String) {
-        current.value = VersionsUiState(stemOf(path), null)
-        viewModelScope.launch(Dispatchers.IO) { load(path) }
+        close()
+        val title = stemOf(path)
+        current.value = VersionsUiState(title, null)
+        loading = viewModelScope.launch(Dispatchers.IO) { load(path, title) }
     }
 
     fun close() {
+        loading?.cancel()
         opened = null
         current.value = null
     }
@@ -83,7 +89,8 @@ class VersionsViewModel(
         current.update { it?.copy(message = VersionsMessage.Working) }
         viewModelScope.launch(Dispatchers.IO) {
             val message = graph.locks.alone(game.pkg) { restoreWithHelper(game, how) }
-            current.update { it?.copy(message = message) }
+            // On the main thread, where the screen opens and closes: it may show another game by now.
+            withContext(Dispatchers.Main) { if (opened === game) current.update { it?.copy(message = message) } }
         }
     }
 
@@ -95,12 +102,15 @@ class VersionsViewModel(
         val layout: String?,
     )
 
-    private suspend fun load(path: String) {
+    private suspend fun load(
+        path: String,
+        stem: String,
+    ) {
         val settings = graph.settings.read()
         val found = find(path, settings.watched)
         val client = graph.romm()
         val deviceId = settings.signedIn?.deviceId
-        val title = found?.rom?.title ?: current.value?.title.orEmpty()
+        val title = found?.rom?.title ?: stem
         val copies = found?.let { graph.safety.of(path) }.orEmpty()
         val rows = found?.let { game -> copies.map { rowOf(it, game) } }.orEmpty()
         var saves = emptyList<RommSave>()
@@ -118,8 +128,11 @@ class VersionsViewModel(
                 message = VersionsMessage.Unreachable
             }
         }
-        opened = found?.let { Opened(path, it.pkg, graph.nameOf(it.pkg), saves, copies) }
-        current.value = VersionsUiState(title, rows(saves, deviceId), message, rows)
+        // On the main thread, so a screen closed meanwhile has cancelled this and stays closed.
+        withContext(Dispatchers.Main) {
+            opened = found?.let { Opened(path, it.pkg, graph.nameOf(it.pkg), saves, copies) }
+            current.value = VersionsUiState(title, rows(saves, deviceId), message, rows)
+        }
     }
 
     private fun rowOf(

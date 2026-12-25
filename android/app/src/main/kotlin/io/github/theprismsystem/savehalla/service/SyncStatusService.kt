@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -17,7 +18,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
-import io.github.theprismsystem.savehalla.core.status.StatusInput
+import io.github.theprismsystem.savehalla.core.start.StartBackoff
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.sync.forLog
@@ -36,6 +37,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -52,8 +56,6 @@ class SyncStatusService : Service() {
                 CoroutineExceptionHandler { _, e -> Log.e(TAG, "Status service: ${e.forLog()}") },
         )
     private val graph by lazy { SyncGraph.get(this) }
-
-    private var shown: Summary? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -85,10 +87,18 @@ class SyncStatusService : Service() {
     }
 
     private suspend fun keepConnected() {
+        val starts = StartBackoff()
         while (currentCoroutineContext().isActive) {
             runCatching {
-                val launched = graph.ensureHelper(scope)
-                if (launched is LaunchResult.Running) follow(launched.session)
+                // One the player started shows up at once, but running the root command again waits longer each time.
+                val start = starts.isDue(SystemClock.elapsedRealtime())
+                val launched = if (start) graph.ensureHelper(scope) else graph.launcher(scope).attach()
+                if (launched is LaunchResult.Running) {
+                    starts.worked()
+                    follow(launched.session)
+                } else if (start) {
+                    starts.failed(SystemClock.elapsedRealtime())
+                }
             }.onFailure { e ->
                 if (e !is Exception || e is CancellationException) throw e
                 Log.w(TAG, "Lost the helper; connecting again: ${e.forLog()}")
@@ -164,18 +174,12 @@ class SyncStatusService : Service() {
     }
 
     private suspend fun keepStatus() {
-        while (currentCoroutineContext().isActive) {
-            val summary = StatusModel.summary(statusInput())
-            if (summary != shown) {
-                graph.notifier.showStatus(summary)
-                shown = summary
-            }
-            delay(TICK_MS)
-        }
+        val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+        val syncs = WorkManager.getInstance(this).getWorkInfosByTagFlow(SyncEmulatorWorker.TAG)
+        combine(syncs, ticks) { jobs, _ -> StatusModel.summary(graph.statusInput(jobs)) }
+            .distinctUntilChanged()
+            .collect(graph.notifier::showStatus)
     }
-
-    private fun statusInput(): StatusInput =
-        graph.statusInput(WorkManager.getInstance(this).getWorkInfosByTag(SyncEmulatorWorker.TAG).get())
 
     companion object {
         private const val TAG = "SaveHalla"

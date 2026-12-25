@@ -18,6 +18,7 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.time.Duration
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -27,6 +28,9 @@ internal class RommHttp(
     private val token: () -> String?,
     private val http: OkHttpClient,
 ) {
+    /** For requests RomM may work on for minutes before it answers, such as joining the parts of a large game. */
+    private val patient = http.newBuilder().readTimeout(PATIENCE).build()
+
     class Answer(
         val code: Int,
         val body: String,
@@ -37,19 +41,25 @@ internal class RommHttp(
     suspend fun <T> get(
         url: HttpUrl,
         serializer: KSerializer<T>,
-    ): T = decode(check(call(request(url).get().build(), ::answer)), serializer)
+        slow: Boolean = false,
+    ): T = decode(check(send(url, slow) { get() }), serializer)
 
     suspend fun <T> post(
         url: HttpUrl,
         body: RequestBody,
         serializer: KSerializer<T>,
-    ): T = decode(check(send(url) { post(body) }), serializer)
+        slow: Boolean = false,
+    ): T = decode(check(send(url, slow) { post(body) }), serializer)
 
-    /** Sends the request [build] makes, with the token, and gives the answer whatever its status. */
+    /**
+     * Sends the request [build] makes, with the token, and gives the answer whatever its status. RomM gets
+     * minutes to answer a [slow] one.
+     */
     suspend fun send(
         url: HttpUrl,
+        slow: Boolean = false,
         build: Request.Builder.() -> Unit,
-    ): Answer = call(request(url).apply(build).build(), ::answer)
+    ): Answer = call(request(url).apply(build).build(), if (slow) patient else http, ::answer)
 
     /**
      * Writes a successful answer's body to [into]; any other answer throws as [check] does and leaves
@@ -60,7 +70,7 @@ internal class RommHttp(
         into: File,
     ) {
         val failed =
-            call(request(url).get().build()) { response ->
+            call(request(url).get().build(), patient) { response ->
                 // RomM sends a save or state as a file; a web page comes from something in front of it, such
                 // as a sign-in page, and would be written over the player's save.
                 if (response.code in OK_CODES && response.body.contentType()?.subtype == "html") {
@@ -125,10 +135,11 @@ internal class RommHttp(
 
     private suspend fun <T> call(
         request: Request,
+        client: OkHttpClient,
         read: (Response) -> T,
     ): T =
         suspendCancellableCoroutine { continuation ->
-            val call = http.newCall(request)
+            val call = client.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(
                 object : Callback {
@@ -188,6 +199,7 @@ internal class RommHttp(
             }
 
         private const val BUFFER = 64 * 1024
+        private val PATIENCE = Duration.ofMinutes(10)
 
         val JSON =
             Json {

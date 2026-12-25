@@ -7,6 +7,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -271,6 +272,22 @@ class LibraryScannerTest {
         assertFalse(second.isOlderThan(newer.version))
         assertEquals(1, calls.size)
         assertTrue(second.games.single().identifiedBy == newer.version)
+    }
+
+    @Test
+    fun aScanCutShortGoesOnFromWhatItRead() {
+        repeat(LibraryScanner.SAVE_EVERY + 1) { file("ps2-$it.chd", "game $it") }
+        var saved = LibraryIndex(emptyList())
+        assertFailsWith<IllegalStateException> {
+            scanner.scan(listOf(dir), LibraryIndex(emptyList())) {
+                saved = it
+                error("stopped")
+            }
+        }
+        assertEquals(LibraryScanner.SAVE_EVERY, saved.games.size)
+        var saves = 0
+        assertEquals(LibraryScanner.SAVE_EVERY + 1, scanner.scan(listOf(dir), saved) { saves++ }.games.size)
+        assertEquals(0, saves)
     }
 
     private companion object {

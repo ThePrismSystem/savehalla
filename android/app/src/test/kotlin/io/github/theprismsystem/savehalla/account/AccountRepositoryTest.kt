@@ -151,4 +151,13 @@ class AccountRepositoryTest {
         assertEquals(5, stored.keepVersions)
         assertEquals("https://romm.example.net", stored.serverUrl)
     }
+
+    @Test
+    fun aRefusedTokenIsHeardOfOnce() {
+        var refused = 0
+        val account = AccountRepository(settings, tokens, onRefused = { refused++ })
+        repeat(2) { account.markSignedOut() }
+        assertEquals(1, refused)
+        assertTrue(settings.read().signedOut)
+    }
 }

@@ -57,15 +57,17 @@ class EventFollowerTest {
 
     @Test
     fun restartsResetAfterALongRun() {
-        val restarts = LogRestarts(attempts = 3, longRunMs = MINUTE)
-        assertFalse(restarts.ended(ranMs = 1_000))
-        assertFalse(restarts.ended(ranMs = 1_000))
+        val restarts = LogRestarts(attempts = 3, longRunMs = MINUTE, soonMs = 2, laterMs = 100)
+        assertEquals(listOf(2L, 4L), List(2) { restarts.ended(ranMs = 1_000) })
         // A run of an hour: logcat works, so the count starts again.
-        assertFalse(restarts.ended(ranMs = 60 * MINUTE))
-        assertFalse(restarts.ended(ranMs = 1_000))
-        assertFalse(restarts.ended(ranMs = 1_000))
-        assertEquals(2, restarts.shortRuns)
-        assertTrue(restarts.ended(ranMs = 1_000))
+        assertEquals(0, restarts.ended(ranMs = 60 * MINUTE))
+        assertEquals(listOf(2L, 4L), List(2) { restarts.ended(ranMs = 1_000) })
+        assertFalse(restarts.failing)
+        // Tried again later, however often it fails.
+        assertEquals(listOf(100L, 100L), List(2) { restarts.ended(ranMs = 1_000) })
+        assertTrue(restarts.failing)
+        restarts.ended(ranMs = 60 * MINUTE)
+        assertFalse(restarts.failing)
     }
 
     private companion object {

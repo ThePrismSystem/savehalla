@@ -159,4 +159,19 @@ class JsonFileStoreTest {
         assertEquals(Counter(), reporting.read())
         assertEquals(listOf(file), reported)
     }
+
+    @Test
+    fun aFileIsParsedOnlyWhenItChanged() {
+        val target = File(dir, "cached.json")
+        var parsed = 0
+        val store = JsonFileStore(target, Settings.serializer(), { it.also { parsed++ } }) { Settings() }
+        target.writeText("""{"deviceName":"Thor"}""")
+        repeat(3) { assertEquals("Thor", store.read().deviceName) }
+        assertEquals(1, parsed)
+        target.writeText("""{"deviceName":"Odin 2"}""")
+        assertEquals("Odin 2", store.read().deviceName)
+        store.write(Settings(deviceName = "Pocket"))
+        assertEquals("Pocket", store.read().deviceName)
+        assertEquals(2, parsed)
+    }
 }

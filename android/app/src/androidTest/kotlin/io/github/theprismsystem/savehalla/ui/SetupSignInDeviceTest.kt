@@ -85,6 +85,20 @@ class SetupSignInDeviceTest {
         fail("still checking: ${signIn.state.value}")
     }
 
+    @Test
+    fun aChangedAddressEndsTheCheckUnderWay() {
+        val typed = "$HOST:${server.localPort}"
+        signIn.address(typed)
+        signIn.check()
+        signIn.address("other.example")
+        // Long enough for the first check to have shown its answer.
+        val deadline = System.currentTimeMillis() + SETTLE_MS
+        while (System.currentTimeMillis() < deadline) {
+            assertEquals(SignInUi.Address("other.example"), signIn.state.value)
+            Thread.sleep(POLL_MS)
+        }
+    }
+
     private companion object {
         const val BACKLOG = 8
 
@@ -93,6 +107,7 @@ class SetupSignInDeviceTest {
         const val TLS_HANDSHAKE = 0x16
         const val WAIT_MS = 20_000L
         const val POLL_MS = 50L
+        const val SETTLE_MS = 2_000L
         const val NOT_ROMM = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     }
 }

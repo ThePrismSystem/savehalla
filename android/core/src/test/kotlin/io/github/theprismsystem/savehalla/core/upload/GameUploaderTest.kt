@@ -11,6 +11,8 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -316,6 +318,22 @@ class GameUploaderTest {
         run(sheet)
         assertEquals(listOf("5 Disc.cue null"), uploads.sent)
     }
+
+    @Test
+    fun aGameCutShortGoesLastNextTime() =
+        runBlocking {
+            val games = listOf(game("Big.gba", "gba"), game("Small.gba", "gba"))
+            uploads.gate = CompletableDeferred()
+            val run = launch { uploader.run(games) }
+            uploads.entered.await()
+            run.cancelAndJoin()
+            assertEquals(setOf(games[0].path), records.read().stopped)
+            uploads.gate = null
+            uploads.sent.clear()
+            uploader.run(games)
+            assertEquals(listOf("3 Small.gba null", "3 Big.gba null"), uploads.sent)
+            assertEquals(emptySet(), records.read().stopped)
+        }
 
     private companion object {
         const val KNOWN_MD5 = "known-md5"

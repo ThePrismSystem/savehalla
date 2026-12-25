@@ -71,6 +71,14 @@ class Notifier(
     fun expedited(): Notification =
         builder(STATUS).setContentTitle(context.getString(R.string.notif_expedited)).setSilent(true).build()
 
+    /** Shown while a [game] file RomM lacks is sent. */
+    fun uploadingGame(game: String): Notification =
+        builder(STATUS)
+            .setContentTitle(context.getString(R.string.notif_uploading, game))
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+
     /**
      * [game] names the game, for the kinds about one game; [detail] is what RomM answered for
      * UPLOAD_FAILED, what the helper did for HELPER_REFUSED, and the start file's path for HELPER_START_SCRIPT.
@@ -149,7 +157,8 @@ class Notifier(
                 PendingIntent.getActivity(
                     context,
                     0,
-                    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    Intent(context, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                     PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
@@ -174,6 +183,7 @@ class Notifier(
         const val ATTENTION = "attention"
         const val STATUS_ID = 1
         const val EXPEDITED_ID = 2
+        const val GAME_UPLOAD_ID = 3
         private const val ATTENTION_ID = 10
     }
 }

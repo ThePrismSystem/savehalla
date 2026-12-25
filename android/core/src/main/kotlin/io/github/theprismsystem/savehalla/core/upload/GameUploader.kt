@@ -23,7 +23,8 @@ data class UploadSummary(
  * Sends RomM the games it lacks, when the player asks for it: each game no RomM game matches, on a
  * platform RomM has, that the player didn't say RomM lacks. A disc's tracks follow once RomM has made
  * a game of its cue sheet. RomM then scans those platforms, so the games turn up in its library. A game
- * that can't be sent is noted with the reason; RomM refusing the sign-in stops the run.
+ * that can't be sent is noted with the reason; RomM refusing the sign-in stops the run. A game whose upload
+ * was cut short goes after the others next time, so one that never gets through doesn't hold them up.
  */
 class GameUploader(
     private val uploads: GameUploads,
@@ -46,10 +47,11 @@ class GameUploader(
     private suspend fun sendAll(games: List<LocalGame>): UploadSummary {
         val platforms = uploads.platforms()
         val current = catalog()
-        sendTracks(current, platforms)
+        val stopped = records.read().stopped
+        sendTracks(current, platforms) { it !in stopped }
         val noPlatform = HashMap<String, String>()
         val sent = mutableListOf<Pair<String, Int>>()
-        for (game in lacking(games, current)) {
+        for (game in lacking(games, current).sortedBy { it.path in stopped }) {
             val platform = platforms.firstOrNull { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
             val file = File(game.path)
             val files = DiscFiles.of(file)
@@ -60,6 +62,7 @@ class GameUploader(
                 files != null && send(game, platform.id, files) -> sent += game.path to platform.id
             }
         }
+        sendTracks(current, platforms) { it in stopped }
         val scanned = sent.isEmpty() || scan(sent.map { it.second }.distinct())
         val paths = sent.map { it.first }.toSet()
         records.update { all ->
@@ -131,10 +134,11 @@ class GameUploader(
     private suspend fun sendTracks(
         current: RommCatalog,
         platforms: List<RommPlatform>,
+        which: (path: String) -> Boolean,
     ) {
         val slugs = platforms.associate { it.id to it.slug }
         val known = records.read()
-        for ((path, record) in known.games) {
+        for ((path, record) in known.games.filterKeys(which)) {
             val rom =
                 slugs[record.platformId]?.let { slug ->
                     current.onPlatform(slug).firstOrNull {
@@ -167,9 +171,10 @@ class GameUploader(
         // Sent anyway, a file that's gone would arrive empty.
         if (!upload.file.isFile) return note(path, upload.file, "${upload.file.name} is gone", again = true)
         uploading(path)
+        records.update { it.copy(stopped = it.stopped + path) }
         return try {
             uploads.uploadGame(upload) {}
-            records.update { it.copy(failed = it.failed - path) }
+            records.update { it.copy(failed = it.failed - path, stopped = it.stopped - path) }
             true
         } catch (e: RommException.Unauthorized) {
             throw e
@@ -190,7 +195,7 @@ class GameUploader(
         again: Boolean,
     ): Boolean {
         val failure = UploadFailure(reason, file.name, file.length(), file.lastModified(), again)
-        records.update { it.copy(failed = it.failed + (path to failure)) }
+        records.update { it.copy(failed = it.failed + (path to failure), stopped = it.stopped - path) }
         return false
     }
 
