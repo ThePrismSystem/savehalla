@@ -2,9 +2,11 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 
 /**
@@ -32,24 +34,39 @@ class EmulatorFolders(
         }
     }
 
-    /** Keeps the folders the emulator's settings name; a change makes the next refresh rescan at once. */
+    /**
+     * Keeps the folders the emulator's settings name; a change makes the next refresh rescan at once. While a
+     * settings file can't be read, the folders from before stay.
+     */
     private suspend fun noteFolders(
         definition: EmulatorDefinition,
         pkg: String,
         root: String,
         access: SaveRootAccess,
     ) {
-        val folders =
-            definition.gameFolders
-                .flatMap { source ->
-                    access.readText(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read).orEmpty()
-                }.distinct()
-        if (folders !=
+        val before =
             stores.settings
                 .read()
                 .emulatorFolders[pkg]
                 .orEmpty()
-        ) {
+        var unread = false
+        val named =
+            definition.gameFolders.flatMap { source ->
+                try {
+                    access
+                        .readSettings(
+                            PathTemplate.resolve(source.file, pkg, root = root),
+                        )?.let(source::read)
+                        .orEmpty()
+                } catch (e: HelperGone) {
+                    throw e
+                } catch (_: IOException) {
+                    unread = true
+                    emptyList()
+                }
+            }
+        val folders = (if (unread) before + named else named).distinct()
+        if (folders != before) {
             stores.settings.update { it.copy(emulatorFolders = it.emulatorFolders + (pkg to folders)) }
             stores.times.update { it.copy(libraryMs = 0) }
         }
@@ -69,14 +86,23 @@ class EmulatorFolders(
                     .games
                     .filter { it.installedBy == pkg }
                     .associateBy { it.path }
+            var cut = false
             val found =
                 definition.installedGames.flatMap { folder ->
-                    access.walk("$root/$folder", 1)?.entries.orEmpty().filter { it.isDirectory }.mapNotNull { entry ->
+                    val walked = access.walk("$root/$folder", 1)
+                    cut = cut || walked?.truncated == true
+                    walked?.entries.orEmpty().filter { it.isDirectory }.mapNotNull { entry ->
                         val path = "$root/$folder/${entry.path}"
-                        known[path]?.takeIf { it.mtimeMs == entry.mtimeMs } ?: installedGame(path, entry.mtimeMs)
+                        known[path]?.takeIf {
+                            it.mtimeMs == entry.mtimeMs && it.identity != null && it.identifiedBy == scanner.version
+                        } ?: installedGame(path, entry.mtimeMs)
                     }
                 }
-            stores.library.update { index -> index.copy(games = index.games.filter { it.installedBy != pkg } + found) }
+            // Games a listing that stopped short leaves out may still be installed.
+            val unseen = if (cut) known.values.filter { game -> found.none { it.path == game.path } } else emptyList()
+            stores.library.update { index ->
+                index.copy(games = index.games.filter { it.installedBy != pkg } + found + unseen)
+            }
         }
 
         private suspend fun installedGame(

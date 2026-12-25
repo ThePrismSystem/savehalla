@@ -1,6 +1,5 @@
 package io.github.theprismsystem.savehalla.core.retroarch
 
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -13,8 +12,11 @@ object RetroArchHistory {
     private val SUFFIXES = listOf("_libretro_android.so", "_libretro.so")
     private val CORENAME = Regex("""^corename\s*=\s*"(.*)"\s*$""", RegexOption.MULTILINE)
 
-    /** Content path to core name from one `.lpl` file. The first entry for a path wins: history lists newest first. */
-    fun cores(lpl: String): Map<String, String> {
+    /**
+     * Content path to core name from one `.lpl` file, or null when it can't be read as one. The first entry
+     * for a path wins: history lists newest first.
+     */
+    fun cores(lpl: String): Map<String, String>? {
         val items =
             try {
                 Json
@@ -22,10 +24,9 @@ object RetroArchHistory {
                     .jsonObject["items"]
                     ?.jsonArray
                     .orEmpty()
-            } catch (_: SerializationException) {
-                emptyList()
             } catch (_: IllegalArgumentException) {
-                emptyList()
+                // Not JSON, or JSON of another shape.
+                return null
             }
         val cores = LinkedHashMap<String, String>()
         items.forEach { item ->

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import java.io.IOException
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
@@ -28,6 +29,17 @@ object DocumentTree {
                 PREFIX,
             ) -> decoded(link.removePrefix(PREFIX).substringBefore('/'))?.let { fromTree(it, shared) }
             else -> null
+        }
+
+    /**
+     * The path a setting's [value] names, or null for one that is no absolute path. A link SaveHalla can't
+     * turn into a path throws, as the saves are somewhere it can't look.
+     */
+    fun settingPath(value: String): String? =
+        toPath(value) ?: if ("://" in value) {
+            throw IOException("The emulator's settings name a folder SaveHalla can't reach: $value")
+        } else {
+            null
         }
 
     /** The path for a decoded tree ID, such as `primary:Azahar`. */

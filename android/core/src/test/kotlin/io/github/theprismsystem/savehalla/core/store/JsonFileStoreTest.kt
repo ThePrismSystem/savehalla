@@ -142,4 +142,21 @@ class JsonFileStoreTest {
         assertTrue(settings.startAtBoot)
         assertFalse(settings.signedOut)
     }
+
+    @Test
+    fun aMissingFileComesBackFromItsBackup() {
+        store.write(Counter(4))
+        file.delete()
+        assertEquals(Counter(4), store.read())
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun aMissingFileWithADamagedBackupIsAReset() {
+        val reported = mutableListOf<File>()
+        File(dir, "counter.json.bak").writeText("{not json")
+        val reporting = JsonFileStore(file, Counter.serializer(), onReset = { reported += it }) { Counter() }
+        assertEquals(Counter(), reporting.read())
+        assertEquals(listOf(file), reported)
+    }
 }

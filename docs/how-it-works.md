@@ -18,6 +18,11 @@ open. The helper does only that, and only for the app.
 5. If RomM can't be reached, the upload waits and SaveHalla tries again later. A check
    every 6 hours catches anything missed.
 
+If SaveHalla can't read a settings file that says where the saves are, or the file names a
+folder it can't reach, it stops and the Status screen says so. The emulator's default folder
+could hold older saves, or none. When a setting that named the folder is gone, one sync stops
+too, and the next uses the default folder, as the emulator does by then.
+
 ## Two-way sync
 
 You pick a mode during setup and can change it in Settings. Back up only, the default,
@@ -80,8 +85,10 @@ doesn't choose. The game shows on the Status screen as "Both saves changed", and
 notification says so. The choice shows when each save was made and on which device:
 press A to keep RomM's, B to keep this device's, or X to decide later. The same
 happens when RomM refuses an upload because another device saved to the slot first.
-The save you don't keep isn't lost: SaveHalla keeps a copy for 30 days, and RomM keeps
-older versions. Your answer is about those two saves: if either changes before the next
+If you keep RomM's save, SaveHalla keeps a copy of the device's for 30 days. If you keep
+the device's, RomM keeps its own as an older version, up to your version limit. RomM has
+no older versions of save states, so keeping the device's state replaces RomM's for good.
+Your answer is about those two saves: if either changes before the next
 sync, SaveHalla may ask again.
 
 ### Two files of one game
@@ -98,7 +105,8 @@ the one written last syncs.
 ## Older versions
 
 RomM keeps each upload as a version of the game's save, up to the number "Keep previous
-versions" allows. With No limit, RomM keeps up to its own limit, 50 per slot unless its
+versions" allows, which is 10 unless you change it. The limit counts per slot, so in Back up
+only each device has its own. With No limit, RomM keeps up to its own limit, 50 per slot unless its
 admin changed it. On the Games screen, tap a game RomM has, or press Y on it, to see the
 versions in the slot this device uploads to (its own slot in Back up only, `autosave` in
 two-way sync), newest first, with when and on which device each was made. If two emulators
@@ -162,7 +170,8 @@ stops, the Status screen and the notification say so, with a button to start it.
 
 The Run script as Root menu has no hook at boot of its own. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so with Start at boot on, the helper adds its
-start line to that file, and takes it out when you turn Start at boot off. Only root
+start line to that file, and takes it out when you turn Start at boot off. If the helper
+isn't running then, the line stays until the helper next starts. Only root
 can write that file. The line names SaveHalla's installed APK file, which Android
 deletes when the app is updated or uninstalled, so the line never runs anything else
 as root. After an update, starting the helper once from the menu points the line at
@@ -190,7 +199,10 @@ The matching goes in this order:
    device.
 
 Saves are matched to games by the IDs in their file names or headers, and save states
-by the name the emulator gives them.
+by the name the emulator gives them. So a game whose ID SaveHalla can't read from its file
+can match a RomM game by file or by name, but its saves can't be backed up. The Games
+screen says so. RetroArch and WatermelonDS name saves after the game's file, so there it
+works without an ID.
 
 ## Games RomM doesn't have
 
@@ -207,6 +219,8 @@ day and when you turn it on.
 - After uploading, it asks RomM to scan that system, so the game shows up there, and
   looks again 15 minutes later. When RomM doesn't allow that scan, the Games screen says
   the game is uploaded and waits for RomM's next scan.
+- When a game can't be uploaded, the Games screen says why. SaveHalla tries again on the
+  next run, or once the file changes if RomM refused it.
 
 ## RetroArch
 

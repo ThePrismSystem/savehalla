@@ -1,16 +1,19 @@
 package io.github.theprismsystem.savehalla.core.games
 
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.upload.UploadFailure
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.core.upload.UploadRecord
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class GameListTest {
     private fun rom(
@@ -133,5 +136,25 @@ class GameListTest {
             )
         val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
         assertEquals(emptyList(), rows.filter { it.upload != null })
+    }
+
+    @Test
+    fun aReasonPlayingWontFixStandsInForTheMissingCore() {
+        val path = "/p/crisis.cso"
+        val notes = RowNotes(noCore = setOf(path), leftOut = mapOf(path to LeftOut.NO_CORE_INFO))
+        val row = GameList.rows(index, matches, GameFilter.ALL, emulators, notes).single { it.path == path }
+        assertEquals(LeftOut.NO_CORE_INFO, row.leftOut)
+        assertFalse(row.noCore)
+    }
+
+    @Test
+    fun aFailedUploadIsNotedEvenOnceRommHasTheGame() {
+        val path = "/p/crisis.cso"
+        val uploads = UploadRecords(failed = mapOf(path to UploadFailure("RomM answered 413", "x.bin", 1, 1, false)))
+        val rom = CatalogRom(1, "Crisis", "crisis.cso", "psp", null, emptyList(), null, emptySet())
+        val inRomm = mapOf(path to MatchResult.Matched(rom, MatchedBy.ID))
+        val rows = GameList.rows(index, inRomm, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
+        val row = rows.single { it.path == path }
+        assertEquals(UploadNote.Failed("RomM answered 413", again = false), row.upload)
     }
 }

@@ -108,7 +108,8 @@ users or numbers exist yet; future work must not invent them.
 
 ## Product Principles
 
-- A save is never lost: anything the app replaces can be brought back.
+- A save is never lost: any save the app replaces can be brought back. A save state can be too,
+  except one in RomM that the player chose to replace with the device's.
 - Ask only when the app can't know: matching, conflicts and newer saves at launch are
   the only questions.
 - Stay out of the way of playing: popups answer with one button press.

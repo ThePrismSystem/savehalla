@@ -2,11 +2,13 @@ package io.github.theprismsystem.savehalla.core.retroarch
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 
 /**
@@ -24,10 +26,14 @@ sealed interface CorePlan {
     /** RetroArch's own sync sends saves and states to this RomM server. */
     data object SyncsItself : CorePlan
 
-    /** The games grouped by core and folders; [noCore] holds those no history or playlist gives a core. */
+    /**
+     * The games grouped by core and folders; [noCore] holds those without a core SaveHalla can use, and
+     * [leftOut] says why for those that playing them won't help.
+     */
     data class Groups(
         val groups: List<CoreGroup>,
         val noCore: Set<String>,
+        val leftOut: Map<String, LeftOut> = emptyMap(),
     ) : CorePlan
 }
 
@@ -46,16 +52,25 @@ class RetroArchPlanner(
         val appData = PathTemplate.resolve(APP_DATA, pkg)
         val config = RetroArchConfig.parse(text, root, appData)
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
-        val cores = cores(config)
+        val (cores, historyRead) = cores(config)
+        val leftOut = mutableMapOf<String, LeftOut>()
         val libraries = HashMap<String, String?>()
         val overrides = Overrides(config.overridesDir)
         val placed =
             games.mapNotNull { game ->
-                val core = cores[game.path] ?: return@mapNotNull null
+                val core = cores[game.path]
+                if (core == null) {
+                    if (!historyRead) leftOut[game.path] = LeftOut.HISTORY_UNREADABLE
+                    return@mapNotNull null
+                }
                 val library =
                     libraries.getOrPut(core) {
                         access.readText("${config.infoDir}/${core}_libretro.info")?.let(RetroArchHistory::libraryName)
-                    } ?: return@mapNotNull null
+                    }
+                if (library == null) {
+                    leftOut[game.path] = LeftOut.NO_CORE_INFO
+                    return@mapNotNull null
+                }
                 val own = overrides.texts(library, game.path)
                 val used = if (own.isEmpty()) config else RetroArchConfig.parse(listOf(text) + own, root, appData)
                 game.path to
@@ -67,11 +82,12 @@ class RetroArchPlanner(
             }
         val groups =
             placed.groupBy({ it.second }, { it.first }).map { (place, paths) -> place.group(definition, paths.toSet()) }
-        return CorePlan.Groups(groups, games.map { it.path }.toSet() - placed.map { it.first }.toSet())
+        return CorePlan.Groups(groups, games.map { it.path }.toSet() - placed.map { it.first }.toSet(), leftOut)
     }
 
-    private suspend fun cores(config: RetroArchConfig): Map<String, String> {
-        val history = access.readText(config.historyFile)?.let(RetroArchHistory::cores).orEmpty()
+    /** Each game's core, and whether the history could be read; a playlist that can't be is passed over. */
+    private suspend fun cores(config: RetroArchConfig): Pair<Map<String, String>, Boolean> {
+        val history = coresIn(config.historyFile)
         val playlists =
             access
                 .walk(config.playlistDir, 1)
@@ -79,9 +95,17 @@ class RetroArchPlanner(
                 .orEmpty()
                 .filter { !it.isDirectory && it.path.endsWith(PLAYLIST) }
                 .sortedBy { it.path }
-                .mapNotNull { access.readText("${config.playlistDir}/${it.path}")?.let(RetroArchHistory::cores) }
-        return RetroArchHistory.merge(history, playlists)
+                .mapNotNull { coresIn("${config.playlistDir}/${it.path}") }
+        return RetroArchHistory.merge(history.orEmpty(), playlists) to (history != null)
     }
+
+    /** The cores one playlist names, none for a missing one, or null when it can't be read. */
+    private suspend fun coresIn(path: String): Map<String, String>? =
+        try {
+            access.readText(path).let { if (it == null) emptyMap() else RetroArchHistory.cores(it) }
+        } catch (_: FileTooLarge) {
+            null
+        }
 
     /**
      * RetroArch's override files in [dir]: `<core>/<core>.cfg`, `<core>/<content folder>.cfg` and

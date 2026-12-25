@@ -28,6 +28,7 @@ enum class AttentionKind {
     SYNC_FAILED,
     NEEDS_PROFILE,
     STORE_RESET,
+    HELPER_REFUSED,
 }
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
@@ -72,7 +73,7 @@ class Notifier(
 
     /**
      * [game] names the game, for the kinds about one game; [detail] is what RomM answered for
-     * UPLOAD_FAILED, and the start file's path for HELPER_START_SCRIPT.
+     * UPLOAD_FAILED, what the helper did for HELPER_REFUSED, and the start file's path for HELPER_START_SCRIPT.
      */
     fun attention(
         kind: AttentionKind,
@@ -109,6 +110,9 @@ class Notifier(
                 AttentionKind.STORE_RESET ->
                     string(R.string.notif_store_reset_title) to
                         context.getString(R.string.notif_store_reset_text, detail.orEmpty())
+                AttentionKind.HELPER_REFUSED ->
+                    string(R.string.notif_helper_refused_title) to
+                        context.getString(R.string.notif_helper_refused_text, detail.orEmpty())
             }
         post(
             ATTENTION_ID + kind.ordinal,
@@ -129,6 +133,8 @@ class Notifier(
                 context.resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
             is Summary.Failing ->
                 context.resources.getQuantityString(R.plurals.status_failing, summary.count, summary.count)
+            is Summary.LeftOut ->
+                context.resources.getQuantityString(R.plurals.status_left_out, summary.count, summary.count)
             Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)
             Summary.NoFilesAccess -> string(R.string.status_no_files_access)
             Summary.SignedOut -> string(R.string.notif_signed_out_title)

@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.leftOutOf
 import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -198,17 +199,19 @@ class SyncGraph private constructor(
         val running =
             sync
                 .filter { it.state == WorkInfo.State.RUNNING }
-                .flatMap { SyncEmulatorWorker.packagesOf(it) }
+                .flatMap(::packagesOf)
                 .map(::nameOf)
                 .distinct()
         return StatusInput(
             helperRunning = helperRunning.value,
             signedOut = settings.read().account is Account.TokenRefused,
             uploading = uploading.ifEmpty { running },
-            waiting = sync.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 },
+            // Two jobs of one emulator are one wait.
+            waiting = sync.queuedPackages().size,
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
             failing = StatusModel.failing(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
+            leftOut = records.read().leftOutOf(settings.read().watched).size,
             anythingUploaded =
                 records
                     .read()

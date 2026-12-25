@@ -10,7 +10,6 @@ import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -24,10 +23,12 @@ import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.sync.EmulatorProblem
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.core.sync.forLog
+import io.github.theprismsystem.savehalla.core.sync.problemOf
 import io.github.theprismsystem.savehalla.core.sync.runFailureOf
 import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
@@ -88,14 +89,10 @@ class SyncEmulatorWorker(
     ): Result =
         runCatching { sync(pkg, client, session) }.fold(
             onSuccess = { ran ->
-                // A run that fell back to a backup still says why, until a full run clears it.
-                val fallback = (ran.first as? SyncResult.Ran)?.fallback
-                if (fallback ==
-                    null
-                ) {
-                    graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
-                } else {
-                    graph.noteProblem(pkg, fallback)
+                when (val problem = ran.first.problemOf(graph.nameOf(pkg))) {
+                    EmulatorProblem.Gone -> graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
+                    EmulatorProblem.Unchanged -> Unit
+                    is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message)
                 }
                 val reported = report(pkg, ran)
                 // A helper that went away mid-run can leave games unread; run again once it's back.
@@ -198,8 +195,13 @@ class SyncEmulatorWorker(
             .games
             .entries
             .firstNotNullOfOrNull { (key, record) ->
-                record.lastError
-                    ?.takeIf { it != before.games[key]?.lastError }
+                val known =
+                    before.games[key]
+                        ?.errors
+                        ?.all
+                        .orEmpty()
+                record.errors.all
+                    .firstOrNull { it !in known }
                     ?.let { key.path to it }
             }
 
@@ -211,11 +213,7 @@ class SyncEmulatorWorker(
         const val TAG = "sync"
         private const val BACKOFF_SECONDS = 30L
 
-        fun tag(pkg: String) = "sync:$pkg"
-
-        /** The emulator packages a sync run's tags name. */
-        fun packagesOf(info: WorkInfo): List<String> =
-            info.tags.filter { it.startsWith(tag("")) }.map { it.removePrefix(tag("")) }
+        fun tag(pkg: String) = SYNC_TAG + pkg
 
         /** [check] marks the periodic check's syncs, which skip an emulator the helper sees running. */
         fun enqueue(

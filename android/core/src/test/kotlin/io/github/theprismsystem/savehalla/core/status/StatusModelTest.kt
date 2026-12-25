@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
@@ -69,7 +70,8 @@ class StatusModelTest {
         val records =
             SyncRecords(
                 mapOf(
-                    GameKey("org.emu", "/g/a") to GameRecord(1, pkg = "org.emu", lastError = "RomM answered 400"),
+                    GameKey("org.emu", "/g/a") to
+                        GameRecord(1, pkg = "org.emu", errors = GameErrors(save = "RomM answered 400")),
                     GameKey("org.emu", "/g/b") to GameRecord(2, pkg = "org.emu"),
                 ),
                 emulatorErrors = mapOf("org.emu" to EmulatorError("disk full", 1)),
@@ -82,7 +84,8 @@ class StatusModelTest {
         val records =
             SyncRecords(
                 mapOf(
-                    GameKey("org.gone", "/g/a") to GameRecord(1, pkg = "org.gone", lastError = "RomM answered 400"),
+                    GameKey("org.gone", "/g/a") to
+                        GameRecord(1, pkg = "org.gone", errors = GameErrors(save = "RomM answered 400")),
                 ),
                 emulatorErrors =
                     mapOf(
@@ -168,5 +171,13 @@ class StatusModelTest {
         assertEquals(0, StatusModel.needsAnswer(PendingAnswers(), records, picked))
         val gone = watched.copy(profiles = mapOf("dev.eden" to "user9"))
         assertEquals(1, StatusModel.needsAnswer(PendingAnswers(), records, gone))
+    }
+
+    @Test
+    fun gamesThatCantBeBackedUpAreInTheHeadlineOnceTheRestIsDone() {
+        val some = calm.copy(leftOut = 2)
+        assertEquals(Summary.LeftOut(2), StatusModel.summary(some))
+        assertEquals(Summary.LeftOut(2), StatusModel.summary(some.copy(anythingUploaded = false)))
+        assertEquals(Summary.Waiting(1), StatusModel.summary(some.copy(waiting = 1)))
     }
 }

@@ -22,7 +22,8 @@ data class UploadSummary(
 /**
  * Sends RomM the games it lacks, when the player asks for it: each game no RomM game matches, on a
  * platform RomM has, that the player didn't say RomM lacks. A disc's tracks follow once RomM has made
- * a game of its cue sheet. RomM then scans those platforms, so the games turn up in its library.
+ * a game of its cue sheet. RomM then scans those platforms, so the games turn up in its library. A game
+ * that can't be sent is noted with the reason; RomM refusing the sign-in stops the run.
  */
 class GameUploader(
     private val uploads: GameUploads,
@@ -50,9 +51,12 @@ class GameUploader(
         val sent = mutableListOf<Pair<String, Int>>()
         for (game in lacking(games, current)) {
             val platform = platforms.firstOrNull { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
-            val files = DiscFiles.of(File(game.path))
+            val file = File(game.path)
+            val files = DiscFiles.of(file)
             when {
                 platform == null -> noPlatform[game.path] = game.platform.orEmpty()
+                // A playlist's discs go one by one; a sheet needs every track it names.
+                files == null && file.extension.lowercase() != "m3u" -> note(game.path, file, MISSING_TRACK, true)
                 files != null && send(game, platform.id, files) -> sent += game.path to platform.id
             }
         }
@@ -94,13 +98,15 @@ class GameUploader(
         current: RommCatalog,
     ): List<LocalGame> {
         val given = answers()
-        val sent = records.read().games
+        val known = records.read()
+        val sent = known.games
         val matcher = Matcher(ensureHashes)
         return games.filter { game ->
             !game.isFolder &&
                 game.installedBy == null &&
                 game.platform != null &&
                 game.path !in given.byPath &&
+                known.failed[game.path]?.stands(File(game.path)) != true &&
                 sent[game.path]?.let { it.size == game.size && it.mtimeMs == game.mtimeMs } != true &&
                 matcher.match(game, current, given) == MatchResult.NotInRomm
         }
@@ -113,7 +119,6 @@ class GameUploader(
         files: List<File>,
     ): Boolean {
         val first = files.first()
-        if (!first.isFile) return false
         val taken = upload(game.path, GameUpload(platformId, first))
         if (taken) {
             val record = UploadRecord(game.size, game.mtimeMs, platformId, first.name, files.drop(1).map { it.name })
@@ -128,7 +133,8 @@ class GameUploader(
         platforms: List<RommPlatform>,
     ) {
         val slugs = platforms.associate { it.id to it.slug }
-        for ((path, record) in records.read().games) {
+        val known = records.read()
+        for ((path, record) in known.games) {
             val rom =
                 slugs[record.platformId]?.let { slug ->
                     current.onPlatform(slug).firstOrNull {
@@ -140,10 +146,9 @@ class GameUploader(
                 val folder = File(path).parentFile
                 val left =
                     record.rest.dropWhile {
-                        upload(
-                            path,
-                            GameUpload(record.platformId, File(folder, it), romId = rom.id),
-                        )
+                        val track = File(folder, it)
+                        known.failed[path]?.stands(track) != true &&
+                            upload(path, GameUpload(record.platformId, track, romId = rom.id))
                     }
                 records.update { all ->
                     all.copy(
@@ -159,23 +164,39 @@ class GameUploader(
         path: String,
         upload: GameUpload,
     ): Boolean {
+        // Sent anyway, a file that's gone would arrive empty.
+        if (!upload.file.isFile) return note(path, upload.file, "${upload.file.name} is gone", again = true)
         uploading(path)
         return try {
             uploads.uploadGame(upload) {}
+            records.update { it.copy(failed = it.failed - path) }
             true
-        } catch (_: RommException) {
-            // Tried again on the next run.
-            false
+        } catch (e: RommException.Unauthorized) {
+            throw e
+        } catch (e: RommException) {
+            note(path, upload.file, e.message.orEmpty(), e.retryable)
         } catch (_: IOException) {
-            // A file that can't be read now is tried again on the next run.
-            false
+            note(path, upload.file, "SaveHalla couldn't read ${upload.file.name}", again = true)
         } finally {
             uploading(null)
         }
     }
 
+    /** Keeps why the game at [path] didn't go up; false, as it didn't. */
+    private fun note(
+        path: String,
+        file: File,
+        reason: String,
+        again: Boolean,
+    ): Boolean {
+        val failure = UploadFailure(reason, file.name, file.length(), file.lastModified(), again)
+        records.update { it.copy(failed = it.failed + (path to failure)) }
+        return false
+    }
+
     private companion object {
         /** Runs started together, such as the twice-daily one and one asked for, would send the same games. */
         val oneRun = Mutex()
+        const val MISSING_TRACK = "A track its disc sheet names is missing"
     }
 }

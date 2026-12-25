@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -124,8 +125,13 @@ class SaveRootSourceTest {
     }
 
     @Test
-    fun aLinkToAnotherProviderNamesNoRoot() {
+    fun aLinkSaveHallaCantFollowThrows() {
         val source = SaveRootSource("p.xml", SourceFormat.PREFS_XML, "root", subfolder = "config")
-        assertNull(source.rootFrom("<map><string name=\"root\">content://com.example.cloud/tree/x</string></map>"))
+        val prefs = { value: String -> "<map><string name=\"root\">$value</string></map>" }
+        listOf("content://com.example.cloud/tree/x", "saf://t%").forEach {
+            val error = assertFailsWith<IOException> { source.rootFrom(prefs(it), "/base") }
+            assertEquals("The emulator's settings name a folder SaveHalla can't reach: $it", error.message)
+        }
+        assertNull(source.rootFrom(prefs("relative")))
     }
 }

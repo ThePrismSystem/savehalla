@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
 import io.github.theprismsystem.savehalla.core.sync.Conflict
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -34,9 +35,29 @@ data class SyncRecords(
     val ownSync: Set<String> = emptySet(),
     /** Games a per-core emulator has no core for yet. */
     val noCore: Set<GameKey> = emptySet(),
+    /** Games whose saves can't be backed up, and why. */
+    val leftOut: Map<GameKey, LeftOut> = emptyMap(),
+    /** The save root a run found in place of the one in [saveRoots] when no setting named it; the next run uses it. */
+    val movedRoots: Map<String, String> = emptyMap(),
     /** Why each emulator package's last run stopped early; a run that finishes clears it. */
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
 )
+
+/** Why SaveHalla can't back up a game that is in RomM. */
+@Serializable
+enum class LeftOut {
+    /** Its ID can't be read from the file, so none of the saves can be told to be its. */
+    @SerialName("NO_ID")
+    NO_ID,
+
+    /** RetroArch's history can't be read, and no playlist names the game's core. */
+    @SerialName("HISTORY_UNREADABLE")
+    HISTORY_UNREADABLE,
+
+    /** The core's info file, which names its save folder, is missing or unreadable. */
+    @SerialName("NO_CORE_INFO")
+    NO_CORE_INFO,
+}
 
 /** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */
 @Serializable
@@ -68,7 +89,9 @@ data class GameRecord(
     val uploadedAtMs: Long? = null,
     /** The states as last synced, by their file's path below the save root. */
     val states: Map<String, StateRecord> = emptyMap(),
+    /** Where earlier versions kept one error for save and states alike; only read, by [upgraded]. */
     val lastError: String? = null,
+    val errors: GameErrors = GameErrors(),
     /** The emulator package that last backed the game up. */
     val pkg: String? = null,
     /** The version of the emulator that made the save last uploaded. */
@@ -96,7 +119,33 @@ data class GameRecord(
     val putBackHere: Boolean = false,
     /** Sigil's state still names the save before this one, so it would take this one for a change of the player's. */
     val sigilBehind: Boolean = false,
-)
+) {
+    /** What to tell the player of [errors]. */
+    val problem: String? get() = errors.all.firstOrNull()
+
+    /** When a save or state last went to RomM or came from it, so when RomM's copy is known to be from. */
+    val inRommAtMs: Long? get() = listOfNotNull(uploadedAtMs, pulledAtMs).maxOrNull()
+}
+
+/** Why each part of a game last failed to sync, until that part syncs: [states] by the file's path below the root. */
+@Serializable
+data class GameErrors(
+    val save: String? = null,
+    val pull: String? = null,
+    val states: Map<String, String> = emptyMap(),
+) {
+    val all: List<String> get() = listOfNotNull(save, pull) + states.values
+
+    /** These once the save on the device and RomM's are the same, however that came about. */
+    fun saveSynced() = copy(save = null, pull = null)
+
+    fun stateSynced(path: String) = copy(states = states - path)
+
+    fun stateFailed(
+        path: String,
+        message: String,
+    ) = copy(states = states + (path to message))
+}
 
 /** A state file with the hash [sha256] when last synced, and RomM's [version] of it. [slot] is for showing. */
 @Serializable
@@ -116,8 +165,13 @@ fun SyncRecords.game(
 fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == romId }
 
 /** The games, by path, a per-core emulator has no core for and no other package has synced. */
-fun SyncRecords.withoutCore(): Set<String> =
-    noCore.filter { key -> games.keys.none { it.path == key.path && it.pkg != key.pkg } }.map { it.path }.toSet()
+fun SyncRecords.withoutCore(): Set<String> = noCore.filter(::onlyThere).map { it.path }.toSet()
+
+/** The games, by path, of the [watched] packages whose saves can't be backed up, unless another package syncs them. */
+fun SyncRecords.leftOutOf(watched: Set<String>): Map<String, LeftOut> =
+    leftOut.filterKeys { it.pkg in watched && onlyThere(it) }.mapKeys { it.key.path }
+
+private fun SyncRecords.onlyThere(key: GameKey) = games.keys.none { it.path == key.path && it.pkg != key.pkg }
 
 /** [pkg]'s records by game path. */
 fun SyncRecords.forPackage(pkg: String): Map<String, GameRecord> =

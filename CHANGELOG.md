@@ -63,6 +63,27 @@ All notable changes to SaveHalla are documented in this file. The format follows
   picked is gone, and stops asking once the question is settled.
 - A game that two emulators play shows each one's own status, and "Upload now" uploads from the one
   you chose.
+- "Every save is in RomM" no longer shows while a sync waits for a connection, as after playing
+  offline, or while some games can't be backed up. The Status screen says how many are left out and
+  the Games screen says why, such as a game file whose ID SaveHalla can't read.
+- An emulator whose save folder SaveHalla can't find or reach is reported on the Status screen.
+  Before, its sync ended as if there was nothing to back up.
+- When an emulator's settings file is damaged or names a folder SaveHalla can't reach, the sync stops
+  and says so. Before, it used the emulator's default folder.
+- Save files that are found but can't be backed up are reported on the game.
+- A save state that syncs no longer hides an error about the game's save, or the other way around.
+- A game file that couldn't be read or told apart is looked at again at the next scan, and after an
+  update. A folder that can't be read for a moment no longer drops its games from the list.
+- When a game can't be uploaded, the Games screen says why. A disc track that has gone missing is no
+  longer sent as an empty file.
+- An upload whose answer from RomM can't be read is no longer taken for done when RomM only has the
+  save from before it.
+- The RomM time on the Status screen counts downloads too. It said "No copy" for a save that had only
+  ever come from RomM.
+- If the helper can't change which emulators it watches or whether it starts at boot, a notification
+  says so.
+- "Both saves changed" says what happens to the copy you don't keep. For a save state, keeping this
+  device's replaces the one in RomM for good.
 
 ### Security
 

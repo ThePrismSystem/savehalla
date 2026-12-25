@@ -76,7 +76,7 @@ fun ConflictScreen(
             }
             Choices(listOf(keepRomm, keepDevice, later), onAnswer, onLater)
             Text(
-                stringResource(R.string.conflict_note),
+                stringResource(if (state.slot == null) R.string.conflict_note else R.string.conflict_state_note),
                 Modifier.padding(top = 16.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = Tokens.TextSecondary,

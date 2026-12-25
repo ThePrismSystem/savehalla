@@ -10,7 +10,7 @@ data class StatusInput(
     val signedOut: Boolean,
     /** Names of what is uploading now. */
     val uploading: List<String>,
-    /** Uploads waiting for RomM to be reachable again. */
+    /** Syncs waiting for a connection to RomM. */
     val waiting: Int,
     val needsAnswer: Int,
     val anythingUploaded: Boolean,
@@ -18,6 +18,8 @@ data class StatusInput(
     val failing: Int,
     /** Whether the app may read shared storage, where many emulators keep their saves. */
     val filesAccess: Boolean,
+    /** Games in RomM whose saves can't be backed up. */
+    val leftOut: Int = 0,
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -55,6 +57,11 @@ sealed interface Summary {
         val count: Int,
     ) : Summary
 
+    /** Everything that can be is in RomM, but the saves of [count] games can't be backed up. */
+    data class LeftOut(
+        val count: Int,
+    ) : Summary
+
     data object HelperStopped : Summary
 
     data object NoFilesAccess : Summary
@@ -85,7 +92,7 @@ object StatusModel {
         records: SyncRecords,
         watched: Set<String>,
     ): Int =
-        records.games.count { (key, record) -> record.lastError != null && key.pkg in watched } +
+        records.games.count { (key, record) -> record.problem != null && key.pkg in watched } +
             records.emulatorErrors.keys.count { it in watched }
 
     /** Why each watched emulator's last run stopped, by package. */
@@ -103,6 +110,7 @@ object StatusModel {
             input.failing > 0 -> Summary.Failing(input.failing)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
+            input.leftOut > 0 -> Summary.LeftOut(input.leftOut)
             !input.anythingUploaded -> Summary.Empty
             else -> Summary.AllInRomm
         }

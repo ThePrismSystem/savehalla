@@ -6,8 +6,10 @@ import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class MelonPlannerTest {
@@ -114,18 +116,18 @@ class MelonPlannerTest {
     }
 
     @Test
-    fun aFolderSaveHallaCantReachSyncsNothing() {
+    fun aFolderSaveHallaCantReachThrows() {
         val settings =
             prefs(
                 """<boolean name="use_rom_dir" value="false" />""",
                 """<set name="sram_dir"><string>content://com.example.cloud/tree/saves</string></set>""",
             )
-        assertEquals(emptyList(), plan(settings))
+        assertFailsWith<IOException> { plan(settings) }
     }
 
     @Test
-    fun damagedSettingsKeepSavesBesideTheGame() {
-        assertEquals(2, plan("<map").size)
+    fun damagedSettingsThrow() {
+        assertFailsWith<IOException> { plan("<map") }
     }
 
     @Test

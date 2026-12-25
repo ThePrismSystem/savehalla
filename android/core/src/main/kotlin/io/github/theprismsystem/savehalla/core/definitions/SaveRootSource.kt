@@ -59,13 +59,16 @@ data class SaveRootSource(
         require(key != null || format == SourceFormat.TEXT) { "A $format source needs a key" }
     }
 
-    /** The save root as a path: the folder [text] names, below [base] when it's relative, and [subfolder] under it. */
+    /**
+     * The save root as a path: the folder [text] names, below [base] when it's relative, and [subfolder] under
+     * it. A link SaveHalla can't follow throws.
+     */
     fun rootFrom(
         text: String,
         base: String? = null,
     ): String? {
         val folder =
-            read(text)?.let { DocumentTree.toPath(it) ?: base?.let { dir -> "$dir/${it.removePrefix("./")}" } }
+            read(text)?.let { DocumentTree.settingPath(it) ?: base?.let { dir -> "$dir/${it.removePrefix("./")}" } }
                 ?: return null
         return if (subfolder == null) folder else "$folder/$subfolder"
     }

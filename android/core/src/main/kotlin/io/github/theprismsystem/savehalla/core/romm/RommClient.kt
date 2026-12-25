@@ -94,13 +94,14 @@ class RommClient(
         return try {
             api.post(url.build(), body, SaveDto.serializer()).toSave()
         } catch (e: RommException.Http) {
-            // RomM took the upload but its answer didn't arrive readable: the newest save this device
-            // made in the slot is it, and uploading again would only add a copy.
+            // RomM may have taken the upload though its answer didn't arrive readable. If the newest save this
+            // device made in the slot has the same contents, uploading again would only add a copy.
             if (!e.unreadableAnswer) throw e
             sync
                 .saves(listOf(upload.romId), upload.slot, upload.deviceId)
                 .filter { it.originDeviceId == upload.deviceId }
-                .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id }) ?: throw e
+                .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id })
+                ?.takeIf { it.contentHash.equals(upload.contentHash, ignoreCase = true) } ?: throw e
         }
     }
 

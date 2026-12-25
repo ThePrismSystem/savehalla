@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 /** Records an earlier version wrote, as this one keeps them. */
-fun SyncRecords.upgraded(): SyncRecords = keyedByPackage().withPutBacksApart()
+fun SyncRecords.upgraded(): SyncRecords = keyedByPackage().withPutBacksApart().withErrorsBySource()
 
 /** Moves the put-backs alpha.2 noted on the game's own record to [SyncRecords.pendingPutBacks]. */
 private fun SyncRecords.withPutBacksApart(): SyncRecords {
@@ -12,6 +12,20 @@ private fun SyncRecords.withPutBacksApart(): SyncRecords {
         games = games.mapValues { (_, record) -> record.copy(pendingPutBack = null) },
     )
 }
+
+/** Moves the one error alpha.2 kept per game to the save's, which it most often was about. */
+private fun SyncRecords.withErrorsBySource(): SyncRecords =
+    if (games.values.none { it.lastError != null }) {
+        this
+    } else {
+        copy(
+            games =
+                games.mapValues { (_, record) ->
+                    record.lastError?.let { record.copy(lastError = null, errors = record.errors.copy(save = it)) }
+                        ?: record
+                },
+        )
+    }
 
 /**
  * Moves records kept by game path, as alpha.1 kept them, to their package's key. A record whose

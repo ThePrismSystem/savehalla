@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
@@ -77,7 +78,7 @@ class StatusRowsTest {
     fun failedRowsAreAlwaysListed() {
         val records =
             (1..25).associate { key("/g/$it.iso") to uploaded(it.toLong()) } +
-                (key("/g/1.iso") to uploaded(1).copy(lastError = "RomM answered 400"))
+                (key("/g/1.iso") to uploaded(1).copy(errors = GameErrors(save = "RomM answered 400")))
         val (_, recent) = rows(records)
         assertEquals(20, recent.size)
         assertEquals(RowKind.FAILED, recent.single { it.path == "/g/1.iso" }.kind)
@@ -102,7 +103,7 @@ class StatusRowsTest {
 
     @Test
     fun failedCarriesRetryTime() {
-        val failed = mapOf(key("/g/a.iso") to uploaded(5).copy(lastError = "RomM answered 400"))
+        val failed = mapOf(key("/g/a.iso") to uploaded(5).copy(errors = GameErrors(save = "RomM answered 400")))
         assertEquals(700L, rows(failed, activity = SyncActivity(nextCheckMs = 700L)).second.single().retryAtMs)
         val (_, waiting) =
             rows(
@@ -254,6 +255,23 @@ class StatusRowsTest {
         val (needs, _) = rows(emptyMap(), mapOf("/g/x.iso" to MatchResult.Several(listOf(rom(1), rom(2)))))
         assertEquals(StatusRow("/g/x.iso", null, "x", "", RowKind.WHICH_GAME, null, null, 2), needs.single())
         assertEquals("/g/x.iso", needs.single().key)
+    }
+
+    @Test
+    fun gamesOfAnEmulatorWhoseSyncIsQueuedWaitToo() {
+        val records =
+            mapOf(
+                key("/g/a.iso") to uploaded(5),
+                key("/g/b.iso") to uploaded(4),
+                key("/g/c.iso") to uploaded(3).copy(errors = GameErrors(save = "DAMAGED")),
+                GameKey("org.other", "/g/a.iso") to uploaded(2),
+            )
+        val activity = SyncActivity(waiting = mapOf(key("/g/b.iso") to 9L), queued = setOf(DOLPHIN))
+        val (_, recent) = rows(records, activity = activity)
+        assertEquals(
+            listOf(RowKind.QUEUED, RowKind.WAITING, RowKind.FAILED, RowKind.UPLOADED),
+            recent.map { it.kind },
+        )
     }
 
     private companion object {

@@ -128,5 +128,5 @@ private fun SyncRecords.withoutPutBack(
         pendingPutBacks = pendingPutBacks - key,
         unfinished = unfinished - key,
         sigilState = sigilState + listOfNotNull(unfinished[key]?.takeIf { error != null }?.let { it.key to it.state }),
-        games = games[key]?.let { games + (key to it.copy(lastError = error)) } ?: games,
+        games = games[key]?.let { games + (key to it.copy(errors = it.errors.copy(pull = error))) } ?: games,
     )

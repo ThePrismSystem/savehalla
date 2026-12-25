@@ -26,6 +26,9 @@ import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.packagesOf
+import io.github.theprismsystem.savehalla.work.queued
+import io.github.theprismsystem.savehalla.work.queuedPackages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,14 +100,15 @@ class StatusViewModel(
         val waitingFor = graph.waiting.read().byEmulator
         val waiting =
             sync
-                .filter { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+                .queued()
                 .flatMap { info ->
-                    SyncEmulatorWorker.packagesOf(info).mapNotNull { pkg ->
+                    packagesOf(info).mapNotNull { pkg ->
                         waitingFor[pkg]?.let { GameKey(pkg, it) to info.nextScheduleTimeMillis }
                     }
                 }.toMap()
         val inFlight = uploading.map { (pkg, path) -> GameKey(pkg, path) }.toSet()
-        val activity = SyncActivity(inFlight, waiting, periodic.firstOrNull()?.nextScheduleTimeMillis)
+        val activity =
+            SyncActivity(inFlight, waiting, periodic.firstOrNull()?.nextScheduleTimeMillis, sync.queuedPackages())
         val (needs, recent) = StatusRows.from(records, matches, activity, pending, graph::nameOf)
         val titles = recent.filter { it.kind == RowKind.UPLOADING }.map { it.title }
         return StatusUiState(
@@ -142,7 +146,7 @@ class StatusViewModel(
             romId = rom?.id,
             layout = row.pkg?.let { Versions.layoutOf(it, row.path, records, graph.definitions) },
             deviceAtMs = record?.snapshot?.values?.maxOfOrNull { it.mtimeMs },
-            rommAtMs = record?.uploadedAtMs,
+            rommAtMs = record?.inRommAtMs,
             emulatorVersion = record?.emulatorVersion,
             stateSlots = record?.stateSlots().orEmpty(),
             versions = null,

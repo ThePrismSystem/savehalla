@@ -13,6 +13,19 @@ object SaveLocator {
     private const val MIN_ID = 4
     private val CARD_EXTENSIONS = setOf("mcd", "mcr", "gme", "vmp", "ps2", "raw")
 
+    /** The folders the emulators keep saves in, below a save root that can hold installed games as well. */
+    private val SAVE_PLACE =
+        Regex(
+            """(^saves|us(e)?r/save|savedata|title/[0-9a-f]{8}/[0-9a-f]{8}/data|/00000001|Card [AB])/""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** Whether the file at [path] is where an emulator keeps saves. A memory card can be blank, so it doesn't count. */
+    fun isSaveFile(path: String): Boolean = SAVE_PLACE.containsMatchIn(path) && !isCard(path)
+
+    private fun isCard(path: String) =
+        path.substringAfterLast('/').substringAfterLast('.', "").lowercase() in CARD_EXTENSIONS
+
     /** Paths per game path. [cardIds] gives the title IDs on a card, or nothing for a file that isn't one. */
     fun locate(
         targets: List<GameTarget>,
@@ -22,9 +35,8 @@ object SaveLocator {
         val files = snapshot.files
         val cards =
             files
-                .filter {
-                    it.substringAfterLast('/').substringAfterLast('.', "").lowercase() in CARD_EXTENSIONS
-                }.associateWith(cardIds)
+                .filter(::isCard)
+                .associateWith(cardIds)
         return targets.associate { it.game.path to locateOne(it, files, cards) }
     }
 

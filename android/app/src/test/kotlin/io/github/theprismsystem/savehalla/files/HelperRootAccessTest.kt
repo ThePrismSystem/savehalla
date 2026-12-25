@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.files
 
+import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
+import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,9 @@ class HelperRootAccessTest {
             assertEquals("[Saves]", access.readText("$OWN/Config/emu.ini"))
             assertNull(access.readText("$OWN/none.ini"))
             assertNull(access.walk("$OWN/none", 2))
+
+            File(files, "huge.ini").writeBytes(ByteArray(HelperRequestHandler.MAX_TEXT + 1))
+            assertFailsWith<FileTooLarge> { access.readText("$OWN/huge.ini") }
 
             assertFailsWith<IOException> { access.exists("$OTHER/saves") }
             assertFailsWith<IOException> { access.readText("$OTHER/emu.ini") }

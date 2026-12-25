@@ -95,7 +95,7 @@ data class PerGameFolders(
             .withPrefix(keyPrefix)
             .mapNotNull { (id, value) ->
                 DocumentTree
-                    .toPath(value.trim())
+                    .settingPath(value.trim())
                     ?.trimEnd('/')
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { id to it }

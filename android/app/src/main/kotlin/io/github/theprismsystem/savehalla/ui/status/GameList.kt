@@ -193,8 +193,7 @@ internal fun rowLine(
                 row.emulator,
                 row.atMs?.let { time(it, now) }.orEmpty(),
             )
-        RowKind.UPLOADING -> stringResource(R.string.row_uploading, row.emulator)
-        RowKind.WAITING -> stringResource(R.string.row_waiting, row.emulator)
+        RowKind.UPLOADING, RowKind.WAITING, RowKind.QUEUED -> stringResource(underWay(row.kind), row.emulator)
         RowKind.FAILED -> stringResource(R.string.row_failed, row.emulator, time(row.retryAtMs ?: now, now))
         RowKind.NOT_IN_ROMM -> stringResource(R.string.row_not_in_romm, row.emulator)
         RowKind.DOWNLOADED ->
@@ -202,4 +201,11 @@ internal fun rowLine(
         RowKind.CONFLICT ->
             row.slot?.let { stringResource(R.string.row_state_conflict, row.emulator, it) }
                 ?: stringResource(R.string.row_conflict, row.emulator)
+    }
+
+private fun underWay(kind: RowKind) =
+    when (kind) {
+        RowKind.UPLOADING -> R.string.row_uploading
+        RowKind.WAITING -> R.string.row_waiting
+        else -> R.string.row_queued
     }

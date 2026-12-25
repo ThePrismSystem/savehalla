@@ -3,7 +3,9 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.CardTitles
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
@@ -147,7 +149,7 @@ class PullRunner(
             else ->
                 replace.run(pass, target, (there + replaced).distinct(), { all, _ ->
                     all.withGame(target.game.path, target.romId, pass.run.pkg) {
-                        it.copy(lastError = null, putBackHere = true)
+                        it.copy(errors = copy.restoredIn(it), putBackHere = true)
                     }
                 }) { note ->
                     copy.paths.forEach { path ->
@@ -199,7 +201,7 @@ class PullRunner(
         withDevice {
             val file = File(environment.tempDir.apply { mkdirs() }, "pull-state-${remote.id}")
             try {
-                fetch(target, pass.run.pkg) { client.downloadState(remote.id, file) }
+                fetch(target, pass.run.pkg, state.path) { client.downloadState(remote.id, file) }
                     ?: PullOutcome.Running.takeUnless { pass.proceed() }
                     ?: place(pass, StatePlace(target, state.slot, state.path, remote, seen), file)
             } finally {
@@ -224,6 +226,7 @@ class PullRunner(
     private suspend fun fetch(
         target: GameTarget,
         pkg: String,
+        state: String? = null,
         download: suspend () -> Unit,
     ): PullOutcome? =
         try {
@@ -235,10 +238,10 @@ class PullRunner(
             if (e.retryable) {
                 PullOutcome.Retry(e.message.orEmpty())
             } else {
-                records.failed(target, pkg, e.message.orEmpty())
+                records.failed(target, pkg, e.message.orEmpty(), state)
             }
         } catch (e: DownloadNotWritten) {
-            records.failed(target, pkg, e.message.orEmpty())
+            records.failed(target, pkg, e.message.orEmpty(), state)
         }
 
     private suspend fun restore(
@@ -276,14 +279,15 @@ class PullRunner(
         val run = pass.run
         val name = state.path.substringAfterLast('/')
         if (!matchesRomm(file, state.remote.contentHash)) {
-            return records.failed(state.target, run.pkg, "RomM sent something other than $name, so it wasn't written")
+            val why = "RomM sent something other than $name, so it wasn't written"
+            return records.failed(state.target, run.pkg, why, state.path)
         }
         return try {
             replaceState(pass, state, file)
         } catch (e: HelperGone) {
             throw e
         } catch (e: IOException) {
-            records.failed(state.target, run.pkg, "Couldn't write $name: ${e.message}")
+            records.failed(state.target, run.pkg, "Couldn't write $name: ${e.message}", state.path)
         }
     }
 
@@ -317,7 +321,7 @@ class PullRunner(
                     it.withState(state.path, StateRecord(state.slot, sha, state.remote.version)).copy(
                         snapshot = it.snapshot + written,
                         pulledAtMs = environment.now(),
-                        lastError = null,
+                        errors = it.errors.stateSynced(state.path),
                     )
                 }.settled(ConflictKey(GameKey(run.pkg, path), state.path))
         }
@@ -405,7 +409,7 @@ private fun restored(
     val pulled = save.pulled
     val recorded =
         all.withGame(path, save.target.romId, run.pkg) {
-            val restored = it.copy(lastError = null, putBackHere = pulled == null, sigilBehind = false)
+            val restored = it.copy(errors = it.errors.saveSynced(), putBackHere = pulled == null, sigilBehind = false)
             if (pulled == null) {
                 restored
             } else {
@@ -421,4 +425,11 @@ private fun restored(
         }
     val known = recorded.withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
     return if (pulled == null) known else known.settled(ConflictKey(GameKey(run.pkg, path)))
+}
+
+/** [record]'s errors once this copy is back in place: those about the states it holds are settled, or the save's. */
+private fun SafetyCopy.restoredIn(record: GameRecord): GameErrors {
+    val states = paths.filter { it in record.states }
+    val errors = states.fold(record.errors) { errors, path -> errors.stateSynced(path) }
+    return if (states.size == paths.size) errors else errors.saveSynced()
 }
