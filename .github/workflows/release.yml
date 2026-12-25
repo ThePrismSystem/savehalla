@@ -169,7 +169,7 @@ jobs:
       id-token: write # For the provenance's keyless signature.
       contents: write # To attach the provenance to the release.
     # The generator is referenced by its version tag, not a commit, because it checks its own ref to
-    # prove which builder made the provenance. OpenSSF Scorecard allows this one exception.
+    # prove which builder made the provenance. OpenSSF Scorecard's pinning check counts it as unpinned.
     uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0 # zizmor: ignore[unpinned-uses]
     with:
       base64-subjects: ${{ needs.release.outputs.hashes }}
