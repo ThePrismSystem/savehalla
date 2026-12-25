@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.core.sync
 
-import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.collectRequest
+import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.backup.withSigilState
+import io.github.theprismsystem.savehalla.core.backup.withState
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -17,7 +20,6 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.File
 import java.io.IOException
-import java.util.Base64
 import java.util.zip.ZipFile
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -212,19 +214,9 @@ class PullRunner(
             safetyCopy(pass, save).getOrElse { e ->
                 return failed(save.target, run.pkg, "Couldn't copy the save before replacing it: ${e.message}")
             }
-        val key = "${save.identity.platform}/${run.definition.layout}"
-        val request =
-            CollectRequest(
-                save.identity,
-                run.definition.layout,
-                save.target.contentPath,
-                run.sigilRoot,
-                run.listingFor(save.identity),
-                run.optionsFor(save.identity),
-                settings().profiles[run.pkg] ?: run.profile,
-                records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
-                run.redirectsFor(save.identity),
-            )
+        val layout = run.definition.layout
+        val state = records.read().sigilStateFor(save.identity, layout)
+        val request = run.collectRequest(save.identity, save.target.contentPath, settings().profiles, state)
         // Whatever stops a restore partway, the safety copy goes back.
         val result =
             runCatching { restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit) }
@@ -244,7 +236,7 @@ class PullRunner(
                                     pulledAtMs = environment.now(),
                                     lastError = null,
                                 )
-                            }.copy(sigilState = all.sigilState + (key to BASE64_OUT.encodeToString(result.state)))
+                            }.withSigilState(save.identity, layout, result.state)
                     } else {
                         all.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(lastError = null) }
                     }
@@ -284,11 +276,7 @@ class PullRunner(
             val sha = FileHasher.sha256(file)
             records.update { all ->
                 all.withGame(state.target.game.path, state.target.romId, run.pkg) {
-                    it.copy(
-                        stateHashes = it.stateHashes + (state.slot to sha),
-                        stateRemoteHashes =
-                            state.remote.contentHash?.let { hash -> it.stateRemoteHashes + (state.slot to hash) }
-                                ?: (it.stateRemoteHashes - state.slot),
+                    it.withState(state.slot, sha, state.remote.contentHash).copy(
                         pulledAtMs = environment.now(),
                         lastError = null,
                     )
@@ -320,8 +308,6 @@ class PullRunner(
         /** Noted on a game whose restore stopped partway, until its safety copy is back in place. */
         const val INCOMPLETE =
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
-        private val BASE64_IN: Base64.Decoder = Base64.getDecoder()
-        private val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
     }
 }
 
