@@ -70,7 +70,7 @@ class LaunchAnswerTest {
         val pulled = mutableListOf<LaunchOffer>()
         val outcomes =
             runBlocking {
-                answer.act(true, offer, listOf(null, 5L), { released }) { game ->
+                answer.act(Choice.KEEP_ROMM, offer, { released }) { game ->
                     pulled += game
                     // The helper lets the emulator run while this pull is under way.
                     released = true
@@ -88,7 +88,7 @@ class LaunchAnswerTest {
         val failed = PullOutcome.Failed("no space")
         val outcomes =
             runBlocking {
-                answer.act(true, offer, listOf(null, null), { false }) { game ->
+                answer.act(Choice.KEEP_ROMM, offer, { false }) { game ->
                     if (game == kirby) PullOutcome.SignedOut else failed
                 }
             }
@@ -103,7 +103,7 @@ class LaunchAnswerTest {
         assertEquals(
             emptyList(),
             runBlocking {
-                answer.act(false, offer, listOf(null, null), { false }) { error("no pull") }
+                answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") }
             },
         )
         val keys = offer.games.map { Conflicts.key(PKG, it.target.game.path, null) }
@@ -113,7 +113,8 @@ class LaunchAnswerTest {
     @Test
     fun unansweredOffersWaitAsConflicts() {
         // No answer in time, or no popup because the overlay isn't allowed.
-        runBlocking { answer.act(null, offer, listOf(3L, null), { false }) { error("no pull") } }
+        val changedHere = LaunchDecision.Offer(listOf(kirby.copy(hereMs = 3L), zelda))
+        runBlocking { answer.act(null, changedHere, { false }) { error("no pull") } }
         assertEquals(3L, conflictOf(kirby)?.localChangedAtMs)
         assertEquals(71, conflictOf(zelda)?.remoteId)
     }

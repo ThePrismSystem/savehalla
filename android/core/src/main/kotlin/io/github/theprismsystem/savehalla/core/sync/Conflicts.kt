@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,12 +32,24 @@ data class Conflict(
 ) {
     val key: String get() = Conflicts.key(pkg, path, slot)
 
+    /**
+     * Whether SaveHalla has seen RomM's side: a list showed it. A save upload RomM refused hasn't, until
+     * the next list fills it in.
+     */
+    val rommSideKnown: Boolean get() = remoteId != null
+
     fun withRemote(
         id: Int,
         updatedAt: String,
         device: String?,
         deviceName: String? = null,
     ) = copy(remoteId = id, remoteUpdatedAt = updatedAt, remoteDevice = device, remoteDeviceName = deviceName)
+
+    /** This conflict with RomM's side being [save]. */
+    fun withRemote(save: RommSave) = withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
+
+    /** This conflict with RomM's side being [state]; RomM doesn't name a state's device. */
+    fun withRemote(state: RommState) = withRemote(state.id, state.updatedAt, state.originDeviceId)
 }
 
 // Stored in records.json by these names: renaming a constant keeps its @SerialName.

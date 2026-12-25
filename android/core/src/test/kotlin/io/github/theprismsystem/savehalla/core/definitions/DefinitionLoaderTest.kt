@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -53,12 +54,12 @@ class DefinitionLoaderTest {
 
     @Test
     fun forPackageFindsDolphin() {
-        assertEquals("dolphin", DefinitionLoader.forPackage("org.dolphinemu.dolphinemu")?.id)
+        assertEquals("dolphin", DefinitionLoader.loadAll().forPackage("org.dolphinemu.dolphinemu")?.id)
     }
 
     @Test
     fun forPackageOfUnknownAppIsNull() {
-        assertNull(DefinitionLoader.forPackage("com.example.notanemulator"))
+        assertNull(DefinitionLoader.loadAll().forPackage("com.example.notanemulator"))
     }
 
     @Test
@@ -85,7 +86,52 @@ class DefinitionLoaderTest {
             """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
                 """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
                 """"sources":["test"]}"""
-        assertEquals("fake", DefinitionLoader.forPackage("com.example.fake", listOf(extra))?.id)
+        assertEquals("fake", DefinitionLoader.loadAll(listOf(extra)).forPackage("com.example.fake")?.id)
+    }
+
+    @Test
+    fun sourceMissingItsKeyFailsAtLoad() {
+        // Without the check, it would fail at the first sync instead, as no save root found.
+        val noKey =
+            """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +
+                """"saveRoot":[],"saveRootFrom":{"file":"{app_data}/p.xml","format":"prefs-xml"},"sources":[]}"""
+        assertFails { DefinitionLoader.loadAll(listOf(noKey)) }
+    }
+
+    @Test
+    fun gameFolderListMissingItsElementFailsAtLoad() {
+        val noElement =
+            """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +
+                """"saveRoot":[],"gameFolders":[{"file":"{app_data}/f.xml","format":"xml-list"}],"sources":[]}"""
+        assertFails { DefinitionLoader.loadAll(listOf(noElement)) }
+    }
+
+    @Test
+    fun pathsUseOnlyKnownPlaceholders() {
+        // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
+        val known = setOf("shared", "android_data", "app_data", "package", "root")
+        all.forEach { definition ->
+            val paths =
+                definition.saveRoot +
+                    listOfNotNull(
+                        definition.saveRootFrom?.file,
+                        definition.profileFrom?.file,
+                        definition.dolphinCards,
+                    ) +
+                    definition.gameFolders.map { it.file }
+            val used = paths.flatMap { path -> Regex("""\{([^}]*)\}""").findAll(path).map { it.groupValues[1] } }
+            assertTrue(known.containsAll(used), "${definition.id}: ${used - known}")
+        }
+    }
+
+    @Test
+    fun perCoreAndMelonSavesTogetherFailAtLoad() {
+        // Either alone picks how saves are found; with both, one would win without a word.
+        val melon = all.single { it.melonSaves != null }
+        assertFails { melon.copy(perCore = true) }
+        assertEquals(SaveModel.Melon(checkNotNull(melon.melonSaves)), melon.saveModel)
+        assertEquals(SaveModel.PerCore, all.first { it.perCore }.saveModel)
+        assertEquals(SaveModel.Plain, all.first { it.id == "dolphin" }.saveModel)
     }
 
     @Test

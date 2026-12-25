@@ -22,5 +22,5 @@ internal object AppOps {
         }
     }
 
-    private const val TAG = "SaveHallaHelper"
+    private const val TAG = HelperNames.LOG_TAG
 }

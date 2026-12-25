@@ -279,6 +279,16 @@ class BackupRunnerTest {
     }
 
     @Test
+    fun anUploadReplacesThePulledSavesId() {
+        val pulled =
+            GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe), mtime = 0)), slot = "autosave", pulledSaveId = 70)
+        records.write(SyncRecords(mapOf(recordKey("org.dolphinemu.dolphinemu", gshe.game.path) to pulled)))
+        collector.answer(gshe, collected(1))
+        run(plan(gshe))
+        assertNull(record(gshe)?.pulledSaveId)
+    }
+
+    @Test
     fun serverErrorAsksForRetry() {
         collector.answer(gshe, collected(1))
         romm.failSave = { RommException.Http(503, null) }

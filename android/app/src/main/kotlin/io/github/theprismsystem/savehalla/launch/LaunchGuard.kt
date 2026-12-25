@@ -4,28 +4,25 @@ import android.content.Context
 import android.provider.Settings
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.core.helper.Ack
+import io.github.theprismsystem.savehalla.core.backup.gameTitle
+import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
-import io.github.theprismsystem.savehalla.core.helper.Ok
-import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.launch.holding
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
-import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.PullPass
-import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
-import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -57,15 +54,15 @@ class LaunchGuard(
         val deviceId = settings.deviceId
         val held = Held(session, pkg, pid, atMs)
         when {
-            !settings.pullsFor(pkg) || client == null || deviceId == null -> resume(held)
-            acked(held) ->
+            !settings.pullsFor(pkg) || client == null || deviceId == null -> held.resume()
+            held.ack() ->
                 try {
                     runCatching { look(held, client, deviceId) }.onFailure { e ->
                         if (e !is Exception || e is CancellationException) throw e
                         Log.w(TAG, "The launch check of $pkg failed; letting it start: ${e.forLog()}")
                     }
                 } finally {
-                    withContext(NonCancellable) { resume(held) }
+                    withContext(NonCancellable) { held.resume() }
                 }
             // The helper already let it run.
             else -> Unit
@@ -77,7 +74,7 @@ class LaunchGuard(
         client: RommClient,
         deviceId: String,
     ) {
-        val access = RoutedRootAccess(HelperRootAccess(held.session), LocalRootAccess())
+        val access = routedAccess(held.session)
         val sync = graph.emulatorSync(client, SaveTools.collector(held.session))
         var seen: List<LaunchGlance> = emptyList()
         val check =
@@ -90,29 +87,25 @@ class LaunchGuard(
         val decision = check.check(held.pkg, deviceId)
         val glances = seen
         if (decision is LaunchDecision.Offer) {
-            val shown = ui(decision, glances)
+            val offer = decision.changedHere(glances)
+            val shown = ui(offer)
             if (overlayAllowed(held.session)) {
                 val puller = graph.pullRunner(client, held.session, held.pkg)
                 val outcomes =
-                    LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { offer ->
-                        val path = offer.target.game.path
+                    LaunchPrompt(LaunchPopup(context), graph.records).ask(held, offer, shown) { game ->
+                        val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
                         val pass =
                             glance.run.pullPass(access).let {
                                 PullPass(it.run, it.access) { held.mayWrite(System.currentTimeMillis()) }
                             }
-                        val located =
-                            glance.plan.entries[path]
-                                .orEmpty()
-                                .keys
-                                .toList()
-                        puller.pullSave(pass, offer.target, offer.remote, located, offer.conflict)
+                        puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
                     }
-                tell(outcomes, decision, shown)
+                tell(outcomes, offer, shown)
             } else {
                 // No popup to ask with: RomM's saves wait as conflicts, and the player hears of them.
-                LaunchAnswer(graph.records, held.pkg).leave(decision, shown.games.map { it.hereMs })
+                LaunchAnswer(graph.records, held.pkg).leave(offer)
                 shown.games.forEach { graph.notifier.attention(AttentionKind.NEWER_IN_ROMM, it.title) }
             }
         }
@@ -136,24 +129,33 @@ class LaunchGuard(
             }
     }
 
-    private fun ui(
-        offer: LaunchDecision.Offer,
-        glances: List<LaunchGlance>,
-    ): LaunchUi {
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+    /** Each offered game with when its save last changed on this device, as the launch glance found it. */
+    private fun LaunchDecision.Offer.changedHere(glances: List<LaunchGlance>) =
+        copy(
+            games =
+                games.map { game ->
+                    val path = game.target.game.path
+                    game.copy(
+                        hereMs =
+                            glances
+                                .holding(path)
+                                ?.plan
+                                ?.entries
+                                ?.get(path)
+                                ?.values
+                                ?.maxOfOrNull { it.mtimeMs },
+                    )
+                },
+        )
+
+    private fun ui(offer: LaunchDecision.Offer): LaunchUi {
+        val catalog = graph.catalog.read().catalog()
         return LaunchUi(
             offer.games.map { game ->
                 val path = game.target.game.path
                 LaunchGameUi(
-                    catalog.byId(game.target.romId)?.let { it.name ?: it.fsName }
-                        ?: path.substringAfterLast('/').substringBeforeLast('.'),
-                    glances
-                        .holding(path)
-                        ?.plan
-                        ?.entries
-                        ?.get(path)
-                        ?.values
-                        ?.maxOfOrNull { it.mtimeMs },
+                    gameTitle(catalog.byId(game.target.romId), path),
+                    game.hereMs,
                     RommTime.epochMs(game.remote.updatedAt),
                     game.conflict,
                 )
@@ -171,21 +173,6 @@ class LaunchGuard(
             }
         }
         return Settings.canDrawOverlays(context)
-    }
-
-    private suspend fun acked(held: Held): Boolean =
-        try {
-            held.session.call { Ack(it, held.pkg, held.pid) }.first is Ok
-        } catch (_: HelperGone) {
-            false
-        }
-
-    private suspend fun resume(held: Held) {
-        try {
-            held.session.call { Resume(it, held.pkg, held.pid) }
-        } catch (_: HelperGone) {
-            // A helper that's gone has let every process run.
-        }
     }
 
     private companion object {

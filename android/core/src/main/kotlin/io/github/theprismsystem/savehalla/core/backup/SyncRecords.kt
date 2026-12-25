@@ -69,6 +69,8 @@ data class GameRecord(
      * run writes it back first, and the game isn't planned until that works.
      */
     val pendingPutBack: String? = null,
+    /** RomM's ID for the save last pulled, kept when RomM had no hash for it and [contentHash] is null. */
+    val pulledSaveId: Int? = null,
 )
 
 /** The key of [pkg]'s record of the game at [path]. A package name has no colon, so the first one ends it. */
@@ -88,6 +90,9 @@ fun SyncRecords.game(
     pkg: String,
     path: String,
 ): GameRecord? = games[recordKey(pkg, path)]
+
+/** This record, unless it's for another RomM game: a game matched to another one starts over. */
+fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == romId }
 
 /** [pkg]'s records keyed by game path, as the planners read them. Only for reading: never write it back. */
 fun SyncRecords.forPackage(pkg: String): SyncRecords =
@@ -127,6 +132,6 @@ internal fun SyncRecords.withGame(
     change: (GameRecord) -> GameRecord,
 ): SyncRecords {
     val key = recordKey(pkg, path)
-    val current = games[key]?.takeIf { it.romId == romId } ?: GameRecord(romId)
+    val current = games[key].forRom(romId) ?: GameRecord(romId)
     return copy(games = games + (key to change(current).copy(pkg = pkg)))
 }

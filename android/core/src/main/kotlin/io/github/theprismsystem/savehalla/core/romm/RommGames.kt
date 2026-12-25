@@ -4,9 +4,6 @@ import io.github.theprismsystem.savehalla.core.upload.GameUpload
 import io.github.theprismsystem.savehalla.core.upload.GameUploads
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.builtins.ListSerializer
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.RandomAccessFile
 
@@ -17,10 +14,7 @@ import java.io.RandomAccessFile
 class RommGames internal constructor(
     private val api: RommHttp,
 ) : GameUploads {
-    override suspend fun platforms(): List<RommPlatform> =
-        api
-            .get(api.url("api/platforms").build(), ListSerializer(PlatformDto.serializer()))
-            .map { RommPlatform(it.id, it.slug, it.name) }
+    override suspend fun platforms(): List<RommPlatform> = api.platforms()
 
     override suspend fun uploadGame(
         upload: GameUpload,
@@ -34,14 +28,7 @@ class RommGames internal constructor(
                 header("x-upload-filename", upload.fileName.map { if (it in ' '..'~') it else '_' }.joinToString(""))
                 header("x-upload-total-size", size.toString())
                 header("x-upload-total-chunks", chunks.toString())
-                post(
-                    json(
-                        RommHttp.JSON.encodeToString(
-                            UploadStartDto.serializer(),
-                            UploadStartDto(upload.romId, upload.fileName),
-                        ),
-                    ),
-                )
+                post(jsonBody(UploadStartDto.serializer(), UploadStartDto(upload.romId, upload.fileName)))
             }
         val id = api.decode(api.check(start), UploadStartedDto.serializer()).uploadId
         var done = false
@@ -73,7 +60,7 @@ class RommGames internal constructor(
                 api.check(
                     api.send(api.url("api/roms/upload/$id").build()) {
                         header("x-chunk-index", index.toString())
-                        put(bytes.toRequestBody(BINARY))
+                        put(bytes.toRequestBody(BINARY_TYPE))
                     },
                 )
                 progress(from + bytes.size)
@@ -90,22 +77,16 @@ class RommGames internal constructor(
     }
 
     override suspend fun scan(platformIds: List<Int>): Boolean {
-        val body = RommHttp.JSON.encodeToString(ScanDto.serializer(), ScanDto(QUICK, platformIds))
-        val answer = api.send(api.url("api/tasks/scan").build()) { post(json(body)) }
+        val body = jsonBody(ScanDto.serializer(), ScanDto(QUICK, platformIds))
+        val answer = api.send(api.url("api/tasks/scan").build()) { post(body) }
         return when (answer.code) {
-            FORBIDDEN, CONFLICT -> false
+            RommHttp.FORBIDDEN, RommHttp.CONFLICT -> false
             else -> api.check(answer).let { true }
         }
     }
 
-    private fun json(text: String): RequestBody = text.toRequestBody(JSON_TYPE)
-
     private companion object {
         const val QUICK = "quick"
-        const val FORBIDDEN = 403
-        const val CONFLICT = 409
-        val JSON_TYPE = "application/json".toMediaType()
-        val BINARY = "application/octet-stream".toMediaType()
         val EMPTY = ByteArray(0).toRequestBody(null)
     }
 }

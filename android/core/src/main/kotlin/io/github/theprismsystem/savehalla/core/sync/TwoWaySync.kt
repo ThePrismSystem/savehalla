@@ -26,13 +26,12 @@ class TwoWay(
 )
 
 /**
- * One emulator's run as [EmulatorSync] found it: [located] are each game's save files and [plan]
- * the backup plan over [snapshot]. [rescan] walks the save root and plans again after pulls.
+ * One emulator's run as [EmulatorSync] found it: [plan] is the backup plan over [snapshot], with each
+ * game's save files. [rescan] walks the save root and plans again after pulls.
  */
 class TwoWayInput(
     val pass: PullPass,
     val targets: List<GameTarget>,
-    val located: Map<String, List<String>>,
     val plan: BackupPlan,
     val snapshot: SaveSnapshot,
     val rescan: suspend () -> Pair<SaveSnapshot, BackupPlan>,
@@ -152,9 +151,9 @@ class TwoWaySync(
                 conflicts =
                     all.conflicts.mapValues { (_, conflict) ->
                         val save = remote.saves[conflict.romId]
-                        val refused = conflict.pkg == pkg && conflict.slot == null && conflict.remoteId == null
+                        val refused = conflict.pkg == pkg && conflict.slot == null && !conflict.rommSideKnown
                         if (refused && save != null) {
-                            conflict.withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
+                            conflict.withRemote(save)
                         } else {
                             conflict
                         }

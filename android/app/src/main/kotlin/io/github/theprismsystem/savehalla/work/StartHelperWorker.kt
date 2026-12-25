@@ -8,7 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.SetBootLine
-import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.coroutineScope
@@ -28,13 +28,11 @@ class StartHelperWorker(
         coroutineScope {
             val graph = SyncGraph.get(applicationContext)
             val settings = graph.settings.read()
-            val launched = graph.launcher(this).ensureRunning(preferred = settings.starter)
-            graph.helperRunning.value = launched is LaunchResult.Running
-            launched.notice()?.let { (kind, detail) -> graph.notifier.attention(kind, null, detail) }
+            val launched = graph.startHelper(this)
             when (launched) {
                 is LaunchResult.Running -> {
                     try {
-                        launched.session.call { Watch(it, settings.watched.toList(), settings.holds) }
+                        launched.session.call { settings.watchRequest(it) }
                         // A firmware without a boot script answers NOT_FOUND, which changes nothing here.
                         if (settings.starter ==
                             StartFile.STARTER

@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.ensureHelper
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -85,7 +86,7 @@ class SyncStatusService : Service() {
     private suspend fun keepConnected() {
         while (currentCoroutineContext().isActive) {
             runCatching {
-                val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
+                val launched = graph.ensureHelper(scope)
                 if (launched is LaunchResult.Running) follow(launched.session)
             }.onFailure { e ->
                 if (e !is Exception || e is CancellationException) throw e

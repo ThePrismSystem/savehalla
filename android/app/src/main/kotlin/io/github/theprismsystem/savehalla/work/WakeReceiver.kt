@@ -54,7 +54,7 @@ class WakeReceiver : BroadcastReceiver() {
             try {
                 withTimeoutOrNull(LIMIT_MS) {
                     val graph = SyncGraph.get(context)
-                    val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
+                    val launched = graph.ensureHelper(scope)
                     if (launched is LaunchResult.Running) {
                         try {
                             LaunchGuard(context.applicationContext, graph).onHeld(launched.session, pkg, pid, atMs)
@@ -73,7 +73,7 @@ class WakeReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "SaveHalla"
 
-        // Inside the minute Android gives a background broadcast, and past the helper's hold limit.
+        // Inside the minute Android gives a background broadcast and the helper's one-minute hold.
         const val LIMIT_MS = 55_000L
     }
 }

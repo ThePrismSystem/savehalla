@@ -1,11 +1,15 @@
 package io.github.theprismsystem.savehalla.core.sync
 
-import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.collectRequest
+import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.backup.withSigilState
+import io.github.theprismsystem.savehalla.core.backup.withState
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -16,8 +20,6 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
-import java.util.Base64
 import java.util.zip.ZipFile
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -83,30 +85,8 @@ class PullRunner(
         located: List<String>,
         overwriteLocal: Boolean,
     ): PullOutcome =
-        withDevice { deviceId ->
-            val identity = target.game.identity
-            val unit = File(environment.tempDir.apply { mkdirs() }, "pull-${remote.id}.unit")
-            try {
-                when {
-                    identity == null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
-                    else ->
-                        fetch(target, pass.run.pkg) { client.downloadSave(remote.id, deviceId, unit) }
-                            ?: PullOutcome.Conflict.takeUnless { pass.proceed() }
-                            ?: restore(
-                                pass,
-                                SaveRestore(
-                                    target,
-                                    identity,
-                                    unit,
-                                    located,
-                                    overwriteLocal,
-                                    TwoWayPlanner.remoteToken(remote),
-                                ),
-                            )
-                }
-            } finally {
-                unit.delete()
-            }
+        downloadAndRestore(pass, target, remote, "pull") { identity, unit ->
+            SaveRestore(target, identity, unit, located, overwriteLocal, remote)
         }
 
     /**
@@ -120,15 +100,28 @@ class PullRunner(
         version: RommSave,
         located: List<String>,
     ): PullOutcome =
+        downloadAndRestore(pass, target, version, "version") { identity, unit ->
+            SaveRestore(target, identity, unit, located, true, null)
+        }
+
+    /** Downloads [save] to a temporary file named after [prefix], then restores it as [restoreOf] says. */
+    private suspend fun downloadAndRestore(
+        pass: PullPass,
+        target: GameTarget,
+        save: RommSave,
+        prefix: String,
+        restoreOf: (GameIdentity, File) -> SaveRestore,
+    ): PullOutcome =
         withDevice { deviceId ->
             val identity = target.game.identity
-            val unit = File(environment.tempDir.apply { mkdirs() }, "version-${version.id}.unit")
+            val unit = File(environment.tempDir.apply { mkdirs() }, "$prefix-${save.id}.unit")
             try {
                 when (identity) {
                     null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
                     else ->
-                        fetch(target, pass.run.pkg) { client.downloadSave(version.id, deviceId, unit) }
-                            ?: restore(pass, SaveRestore(target, identity, unit, located, true, null))
+                        fetch(target, pass.run.pkg) { client.downloadSave(save.id, deviceId, unit) }
+                            ?: PullOutcome.Conflict.takeUnless { pass.proceed() }
+                            ?: restore(pass, restoreOf(identity, unit))
                 }
             } finally {
                 unit.delete()
@@ -154,7 +147,7 @@ class PullRunner(
         }
 
     /**
-     * [token] is what the next sync compares with RomM's save, recorded once it's restored; an older
+     * [pulled] is RomM's save the next sync compares with, recorded once it's restored; an older
      * version has none, so the record stays as it was and the next sync uploads the save.
      */
     private class SaveRestore(
@@ -163,7 +156,7 @@ class PullRunner(
         val unit: File,
         val located: List<String>,
         val overwriteLocal: Boolean,
-        val token: String?,
+        val pulled: RommSave?,
     )
 
     private class StatePlace(
@@ -221,19 +214,9 @@ class PullRunner(
             safetyCopy(pass, save).getOrElse { e ->
                 return failed(save.target, run.pkg, "Couldn't copy the save before replacing it: ${e.message}")
             }
-        val key = "${save.identity.platform}/${run.definition.layout}"
-        val request =
-            CollectRequest(
-                save.identity,
-                run.definition.layout,
-                save.target.contentPath,
-                run.sigilRoot,
-                run.listingFor(save.identity),
-                run.optionsFor(save.identity),
-                settings().profiles[run.pkg] ?: run.profile,
-                records.read().sigilState[key]?.let { BASE64_IN.decode(it) },
-                run.redirectsFor(save.identity),
-            )
+        val layout = run.definition.layout
+        val state = records.read().sigilStateFor(save.identity, layout)
+        val request = run.collectRequest(save.identity, save.target.contentPath, settings().profiles, state)
         // Whatever stops a restore partway, the safety copy goes back.
         val result =
             runCatching { restorer.restore(RestoreRequest(request, save.overwriteLocal), save.unit) }
@@ -244,16 +227,17 @@ class PullRunner(
         return when (result) {
             is RestoreResult.Restored -> {
                 records.update { all ->
-                    if (save.token != null) {
+                    if (save.pulled != null) {
                         all
                             .withGame(save.target.game.path, save.target.romId, run.pkg) {
                                 it.copy(
-                                    contentHash = save.token,
+                                    contentHash = save.pulled.contentHash,
+                                    pulledSaveId = save.pulled.id.takeIf { save.pulled.contentHash == null },
                                     slot = Settings.SHARED_SLOT,
                                     pulledAtMs = environment.now(),
                                     lastError = null,
                                 )
-                            }.copy(sigilState = all.sigilState + (key to BASE64_OUT.encodeToString(result.state)))
+                            }.withSigilState(save.identity, layout, result.state)
                     } else {
                         all.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(lastError = null) }
                     }
@@ -290,14 +274,10 @@ class PullRunner(
                 }
             }
             pass.access.write(full, file)
-            val sha = hexDigest("SHA-256", file)
+            val sha = FileHasher.sha256(file)
             records.update { all ->
                 all.withGame(state.target.game.path, state.target.romId, run.pkg) {
-                    it.copy(
-                        stateHashes = it.stateHashes + (state.slot to sha),
-                        stateRemoteHashes =
-                            state.remote.contentHash?.let { hash -> it.stateRemoteHashes + (state.slot to hash) }
-                                ?: (it.stateRemoteHashes - state.slot),
+                    it.withState(state.slot, sha, state.remote.contentHash).copy(
                         pulledAtMs = environment.now(),
                         lastError = null,
                     )
@@ -329,8 +309,6 @@ class PullRunner(
         /** Noted on a game whose restore stopped partway, until its safety copy is back in place. */
         const val INCOMPLETE =
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
-        private val BASE64_IN: Base64.Decoder = Base64.getDecoder()
-        private val BASE64_OUT: Base64.Encoder = Base64.getEncoder()
     }
 }
 
@@ -344,22 +322,4 @@ private fun matchesRomm(
 ): Boolean =
     hash == null ||
         runCatching { ZipFile(file).close() }.isSuccess ||
-        hexDigest("MD5", file).equals(hash, ignoreCase = true)
-
-private fun hexDigest(
-    algorithm: String,
-    file: File,
-): String {
-    val digest = MessageDigest.getInstance(algorithm)
-    file.inputStream().use { input ->
-        val buffer = ByteArray(BUFFER)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            digest.update(buffer, 0, count)
-        }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
-
-private const val BUFFER = 64 * 1024
+        FileHasher.hash(file).md5.equals(hash, ignoreCase = true)

@@ -10,6 +10,10 @@ data class SaveSnapshot(
     val entries: Map<String, FileEntry>,
     val truncated: Boolean = false,
 ) {
+    /** The paths that are files, not folders, sorted. */
+    val files: List<String>
+        get() = entries.filterValues { !it.isDirectory }.keys.sorted()
+
     /** Paths added, removed, or with another size, time or kind since [other]. */
     fun changedSince(other: SaveSnapshot): Set<String> =
         (entries.keys + other.entries.keys).filterTo(LinkedHashSet()) { differs(entries[it], other.entries[it]) }

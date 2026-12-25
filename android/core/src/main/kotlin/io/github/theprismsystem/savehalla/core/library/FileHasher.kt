@@ -21,18 +21,32 @@ object FileHasher {
         val crc = CRC32()
         val md5 = MessageDigest.getInstance("MD5")
         val sha1 = MessageDigest.getInstance("SHA-1")
-        val buffer = ByteArray(BUFFER)
-        file.inputStream().use { input ->
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                crc.update(buffer, 0, count)
-                md5.update(buffer, 0, count)
-                sha1.update(buffer, 0, count)
-            }
+        file.eachChunk { buffer, count ->
+            crc.update(buffer, 0, count)
+            md5.update(buffer, 0, count)
+            sha1.update(buffer, 0, count)
         }
         return FileHashes("%08x".format(crc.value), hex(md5.digest()), hex(sha1.digest()))
     }
 
-    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+    /** [file]'s SHA-256, how SaveHalla tells whether a save on the device changed since the last sync. */
+    fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.eachChunk { buffer, count -> digest.update(buffer, 0, count) }
+        return hex(digest.digest())
+    }
+
+    /** [bytes] in lower-case hex, as SaveHalla writes every hash. */
+    fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+
+    private inline fun File.eachChunk(block: (ByteArray, Int) -> Unit) {
+        val buffer = ByteArray(BUFFER)
+        inputStream().use { input ->
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                block(buffer, count)
+            }
+        }
+    }
 }

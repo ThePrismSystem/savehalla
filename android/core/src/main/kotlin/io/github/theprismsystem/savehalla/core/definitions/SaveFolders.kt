@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.core.definitions
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import kotlinx.serialization.Serializable
-import org.w3c.dom.Element
 
 /**
  * Where the player moved saves out of the save root. [global] and [perGame] are for layouts that keep
@@ -91,15 +90,14 @@ data class PerGameFolders(
     val keyPrefix: String,
 ) {
     /** Title ID to folder, from the file's [text]. */
-    fun read(text: String): Map<String, String> {
-        val nodes = (XmlText.parse(text) ?: return emptyMap()).documentElement.childNodes
-        return (0 until nodes.length)
-            .map(nodes::item)
-            .filterIsInstance<Element>()
-            .filter { it.tagName == "string" && it.getAttribute("name").startsWith(keyPrefix) }
-            .mapNotNull { element ->
-                val folder = DocumentTree.toPath(element.textContent.trim())?.trimEnd('/')
-                folder?.takeIf { it.isNotEmpty() }?.let { element.getAttribute("name").removePrefix(keyPrefix) to it }
+    fun read(text: String): Map<String, String> =
+        PrefsXml(text)
+            .withPrefix(keyPrefix)
+            .mapNotNull { (id, value) ->
+                DocumentTree
+                    .toPath(value.trim())
+                    ?.trimEnd('/')
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { id to it }
             }.toMap()
-    }
 }

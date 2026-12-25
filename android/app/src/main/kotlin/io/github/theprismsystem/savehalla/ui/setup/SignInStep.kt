@@ -41,7 +41,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val QR_PX = 480
 
-/** The device code on screen, which the end-to-end test reads to approve the device. */
+/** The approval link on screen, which the end-to-end test reads to approve the device. */
 const val APPROVAL_LINK_TAG = "setup-approval-link"
 
 /** The address, then the code to approve in RomM, or what went wrong. */

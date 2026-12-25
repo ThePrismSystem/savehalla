@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.settings
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.helper.Watch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -10,13 +11,16 @@ data class Settings(
     val serverUrl: String? = null,
     val deviceName: String? = null,
     val deviceId: String? = null,
-    /** A random ID made at the first sign-in and kept across sign-outs, so RomM sees the same device. */
+    /**
+     * Made at the first sign-in from a hash of Android's ID for this app (random when there is none),
+     * and kept across sign-outs, so RomM sees the same device.
+     */
     val installId: String? = null,
     /** RomM stopped accepting the token; uploads wait until the player signs in again. */
     val signedOut: Boolean = false,
     val backupStarted: Boolean = false,
     val notification: NotificationMode = NotificationMode.ALWAYS,
-    /** Versions RomM keeps per slot; null turns cleanup off. */
+    /** Versions RomM keeps per slot; null leaves it to RomM's own limit. */
     val keepVersions: Int? = 10,
     val startAtBoot: Boolean = true,
     val starter: String? = null,
@@ -78,7 +82,7 @@ data class Settings(
         listOfNotNull(uploadSlot(deviceId), deviceName.takeIf { mode == SyncMode.BACKUP_ONLY })
 
     companion object {
-        /** The choices the versions setting offers; null is "Off". */
+        /** The choices the versions setting offers; null is "No limit", which leaves it to RomM. */
         val KEEP_CHOICES: List<Int?> = listOf(null, 3, 5, 10, 20, 50)
 
         /** The slot Argosy and RomM's own device sync treat as a game's current save. */
@@ -108,3 +112,6 @@ enum class SyncMode {
     @SerialName("TWO_WAY")
     TWO_WAY,
 }
+
+/** The watch that tells the helper these settings' emulators and holds. */
+fun Settings.watchRequest(id: Long): Watch = Watch(id, watched.toList(), holds)

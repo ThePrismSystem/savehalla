@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.games
 
+import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -58,8 +59,7 @@ object GameList {
             .map { game ->
                 val match = matches[game.path]
                 val rom = (match as? MatchResult.Matched)?.rom
-                val title =
-                    rom?.let { it.name ?: it.fsName } ?: game.path.substringAfterLast('/').substringBeforeLast('.')
+                val title = gameTitle(rom, game.path)
                 val platform = game.platform.orEmpty()
                 val upload = notes.uploads.noteFor(game.path).takeIf { match == MatchResult.NotInRomm }
                 val emulator = emulators[PlatformSlugs.canonical(platform)] ?: platform

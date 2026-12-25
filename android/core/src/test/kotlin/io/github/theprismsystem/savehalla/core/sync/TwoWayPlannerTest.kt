@@ -83,6 +83,25 @@ class TwoWayPlannerTest {
     }
 
     @Test
+    fun aSavePulledWithoutRommsHashIsKnownByItsId() {
+        // RomM gave no hash, so the save this device pulled is recognized by RomM's ID for it.
+        val pulled = GameRecord(1, slot = "autosave", pulledSaveId = 70)
+        assertEquals(SyncAction.NOTHING, single(decide(pulled, listOf(save(null, id = 70)))).save)
+        assertEquals(SyncAction.DOWNLOAD, single(decide(pulled, listOf(save(null, id = 71)))).save)
+    }
+
+    @Test
+    fun anAlphaOneRecordOfASavePulledWithoutAHashIsKnownByItsId() {
+        // alpha.1 kept RomM's ID in the hash field, as this text.
+        val alphaOne = record(hash = "\u0000RomM save 70")
+        assertEquals(SyncAction.NOTHING, single(decide(alphaOne, listOf(save(null, id = 70)))).save)
+        assertEquals(
+            SyncAction.UPLOAD,
+            single(decide(alphaOne, listOf(save(null, id = 70)), here = Here(changed = true))).save,
+        )
+    }
+
+    @Test
     fun changedHereIsAnUpload() {
         assertEquals(
             SyncAction.UPLOAD,

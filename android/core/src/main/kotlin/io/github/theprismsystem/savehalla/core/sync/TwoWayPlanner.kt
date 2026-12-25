@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
@@ -63,7 +64,7 @@ class TwoWayPlanner(
         remote: RemoteView,
     ): List<GameDecision> =
         targets.mapNotNull { target ->
-            val record = records.games[target.game.path]?.takeIf { it.romId == target.romId }
+            val record = records.games[target.game.path].forRom(target.romId)
             decide(target, plan, record, remote)
         }
 
@@ -78,12 +79,12 @@ class TwoWayPlanner(
         val local =
             when {
                 !hasSave -> null
-                changed -> LOCAL_CHANGE
-                else -> record?.contentHash ?: LOCAL_CHANGE
+                changed -> Token.LocalChange
+                else -> record?.saveToken() ?: Token.LocalChange
             }
         val remoteSave = remote.saves[target.romId]
-        val synced = record?.contentHash?.takeIf { record.slot == Settings.SHARED_SLOT }
-        val save = SyncDecision.decide(local, remoteSave?.let(::remoteToken), synced)
+        val synced = record?.saveToken()?.takeIf { record.slot == Settings.SHARED_SLOT }
+        val save = SyncDecision.decide(local = local, remote = remoteSave?.let(::tokenOf), synced = synced)
         val states = states(target, plan, record, remote.states[target.romId].orEmpty())
         return if (!hasSave &&
             remoteSave == null &&
@@ -121,8 +122,8 @@ class TwoWayPlanner(
             val localToken =
                 when {
                     slot !in local -> null
-                    recorded && slot !in changed -> SYNCED
-                    else -> LOCAL_CHANGE
+                    recorded && slot !in changed -> Token.Synced
+                    else -> Token.LocalChange
                 }
             val base =
                 record?.stateRemoteHashes?.get(slot)
@@ -132,24 +133,54 @@ class TwoWayPlanner(
                     if (it.contentHash != null &&
                         it.contentHash == base
                     ) {
-                        SYNCED
+                        Token.Synced
                     } else {
-                        REMOTE_CHANGE
+                        Token.RemoteChange
                     }
                 }
-            val action = SyncDecision.decide(localToken, remoteToken, SYNCED.takeIf { recorded })
+            val action =
+                SyncDecision.decide(
+                    local = localToken,
+                    remote = remoteToken,
+                    synced = Token.Synced.takeIf { recorded },
+                )
             StateDecision(slot, local[slot] ?: remote.getValue(slot).second, action, remoteState)
         }
     }
 
-    companion object {
-        /** Stand-ins that can't be a real hash: a change whose hash isn't known yet, and an unchanged side. */
-        private const val LOCAL_CHANGE = "\u0000changed here"
-        private const val REMOTE_CHANGE = "\u0000changed in RomM"
-        private const val SYNCED = "\u0000as last synced"
-        private const val REMOTE_ID = "\u0000RomM save "
+    /** What the three-way comparison compares: a known copy of a save or state, or a side's state of change. */
+    private sealed interface Token {
+        data class Hash(
+            val hash: String,
+        ) : Token
 
-        /** What stands for RomM's save in the comparison: its hash, or its ID when RomM has no hash for it. */
-        fun remoteToken(save: RommSave): String = save.contentHash ?: "$REMOTE_ID${save.id}"
+        /** RomM's save by its ID, when RomM has no hash for it. */
+        data class RommId(
+            val id: Int,
+        ) : Token
+
+        /** Changed on the device; its hash isn't known until it's collected. */
+        data object LocalChange : Token
+
+        data object RemoteChange : Token
+
+        /** As it was at the last sync. */
+        data object Synced : Token
+    }
+
+    private fun tokenOf(save: RommSave): Token = save.contentHash?.let(Token::Hash) ?: Token.RommId(save.id)
+
+    private fun GameRecord.saveToken(): Token? =
+        contentHash?.let { hash ->
+            hash
+                .removePrefix(ALPHA_ONE_ID)
+                .takeIf { hash.startsWith(ALPHA_ONE_ID) }
+                ?.toIntOrNull()
+                ?.let(Token::RommId) ?: Token.Hash(hash)
+        } ?: pulledSaveId?.let(Token::RommId)
+
+    private companion object {
+        /** How alpha.1 recorded a save pulled without RomM's hash: this text, then RomM's ID for it. */
+        const val ALPHA_ONE_ID = "\u0000RomM save "
     }
 }

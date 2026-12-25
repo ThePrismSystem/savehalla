@@ -15,6 +15,15 @@ class SaveRootSourceTest {
     }
 
     @Test
+    fun aFolderStoredAsAStringSetIsRead() {
+        // melonDS keeps folders this way; a save root stored so would otherwise read as nothing.
+        val source = SaveRootSource("prefs.xml", SourceFormat.PREFS_XML, "root")
+        // Indented as Android writes the file.
+        val prefs = "<map>\n    <set name=\"root\">\n        <string>/storage/x</string>\n    </set>\n</map>"
+        assertEquals("/storage/x", source.read(prefs))
+    }
+
+    @Test
     fun conditionOnATextPreferenceThatDiffers() {
         val source =
             SaveRootSource("prefs.xml", SourceFormat.PREFS_XML, "root", PreferenceCondition("mode", "custom"))
@@ -76,10 +85,10 @@ class SaveRootSourceTest {
     fun yamlWithoutTheKeyNamesNoRoot() = assertEquals(null, prefPath.read("backend-renderer: Vulkan\n"))
 
     @Test
-    fun gameFolderFormatsAreNotSaveRoots() {
-        assertFailsWith<IllegalStateException> { SaveRootSource("x.xml", SourceFormat.XML_LIST).read("<a/>") }
-        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.ini", SourceFormat.INI).read("[General]\n") }
-        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.yml", SourceFormat.YAML_KEY).read("a: b\n") }
+    fun gameFolderFormatsAndMissingKeysFailWhenBuilt() {
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.xml", SourceFormat.XML_LIST) }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.ini", SourceFormat.INI) }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x.yml", SourceFormat.YAML_KEY) }
     }
 
     @Test

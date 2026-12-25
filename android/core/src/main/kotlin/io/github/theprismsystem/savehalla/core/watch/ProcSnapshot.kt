@@ -5,7 +5,10 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import java.io.File
 import java.io.IOException
 
-/** The watched packages' processes as /proc shows them, for when the event log can't be read. */
+/**
+ * The watched packages' processes as /proc shows them: those already running when a package is
+ * watched, and all of them when the event log can't be read.
+ */
 object ProcSnapshot {
     /** Process ID to package, for processes whose name (before any `:`) is watched. */
     fun read(

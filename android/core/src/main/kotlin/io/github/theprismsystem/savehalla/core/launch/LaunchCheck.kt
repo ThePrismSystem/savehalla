@@ -34,11 +34,12 @@ sealed interface LaunchDecision {
     ) : LaunchDecision
 }
 
-/** RomM's newer save for a game; [conflict] when the device's save changed too. */
+/** RomM's newer save for a game; [conflict] when the device's save changed too, at [hereMs] where known. */
 data class LaunchOffer(
     val target: GameTarget,
     val remote: RommSave,
     val conflict: Boolean,
+    val hereMs: Long? = null,
 )
 
 /**

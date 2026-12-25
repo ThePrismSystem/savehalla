@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.launch
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -19,50 +20,42 @@ class LaunchAnswer(
     private val pkg: String,
 ) {
     /**
-     * What became of each pull A asked for; empty for B or no answer. [hereMs] is when each game's
-     * save last changed here, and [released] whether writing has to stop: the helper has let the
-     * emulator run, or is about to.
+     * What became of each pull A (RomM's saves) asked for; empty for B (this device's) or no answer.
+     * [released] is whether writing has to stop: the helper has let the emulator run, or is about to.
      */
     suspend fun act(
-        choice: Boolean?,
+        choice: Choice?,
         offer: LaunchDecision.Offer,
-        hereMs: List<Long?>,
         released: () -> Boolean,
         pull: suspend (LaunchOffer) -> PullOutcome,
     ): List<Pair<LaunchOffer, PullOutcome>> =
         when (choice) {
-            true ->
-                offer.games.zip(hereMs).map { (game, here) ->
+            Choice.KEEP_ROMM ->
+                offer.games.map { game ->
                     // Once the emulator runs, a pull would write under it.
                     val outcome = if (released()) PullOutcome.Conflict else pull(game)
-                    if (outcome != PullOutcome.Pulled) conflicted(game, here)
+                    if (outcome != PullOutcome.Pulled) conflicted(game)
                     game to outcome
                 }
-            false -> {
+            Choice.KEEP_DEVICE -> {
                 val keys = offer.games.map { Conflicts.key(pkg, it.target.game.path, null) }
                 records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
                 emptyList()
             }
-            null -> emptyList<Pair<LaunchOffer, PullOutcome>>().also { leave(offer, hereMs) }
+            null -> emptyList<Pair<LaunchOffer, PullOutcome>>().also { leave(offer) }
         }
 
     /** Leaves RomM's newer saves as conflicts, for when the player can't be asked or didn't answer. */
-    fun leave(
-        offer: LaunchDecision.Offer,
-        hereMs: List<Long?>,
-    ) {
-        offer.games.zip(hereMs) { game, here -> conflicted(game, here) }
+    fun leave(offer: LaunchDecision.Offer) {
+        offer.games.forEach(::conflicted)
     }
 
-    private fun conflicted(
-        game: LaunchOffer,
-        changedAtMs: Long?,
-    ) {
+    private fun conflicted(game: LaunchOffer) {
         val remote = game.remote
         val conflict =
-            Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = changedAtMs)
-                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId, remote.originDeviceName)
-        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
+            Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = game.hereMs)
+                .withRemote(remote)
+        records.update { it.withConflict(conflict) }
     }
 
     companion object {

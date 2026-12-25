@@ -3,14 +3,14 @@ package io.github.theprismsystem.savehalla.ui.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
@@ -71,7 +71,7 @@ class SettingsViewModel(
                 .catalogMs
                 .takeIf { it > 0 },
             System.currentTimeMillis(),
-            emulatorFolders = emulatorFolders(settings, graph.definitions),
+            emulatorFolders = emulatorFolders(settings, graph::nameOf),
             unreadableFolders = graph.library.read().unavailable,
         )
     }
@@ -119,13 +119,17 @@ class SettingsViewModel(
         val path = DocumentTree.toPath(link)
         folderError.value = path == null
         if (path == null) return
-        change({ it.copy(gameFolders = (it.gameFolders + path).distinct()) }) {
-            graph.times.update { it.copy(libraryMs = 0) }
+        viewModelScope.launch(Dispatchers.IO) {
+            GameFolders(graph.settings, graph.times).add(path)
+            changes.update { it + 1 }
         }
     }
 
     fun removeFolder(path: String) {
-        change({ it.copy(gameFolders = it.gameFolders - path) }) { graph.times.update { it.copy(libraryMs = 0) } }
+        viewModelScope.launch(Dispatchers.IO) {
+            GameFolders(graph.settings, graph.times).remove(path)
+            changes.update { it + 1 }
+        }
     }
 
     fun signOut() {
@@ -143,7 +147,7 @@ class SettingsViewModel(
             val launched = graph.launcher(viewModelScope).restart(settings.starter)
             if (launched is LaunchResult.Running) {
                 try {
-                    launched.session.call { Watch(it, settings.watched.toList(), settings.holds) }
+                    launched.session.call { settings.watchRequest(it) }
                 } catch (_: IOException) {
                     // The card shows the helper stopped on its next refresh.
                 } finally {
@@ -163,10 +167,8 @@ class SettingsViewModel(
 /** The folders the emulators' settings name, with the emulator's name, leaving out the player's own. */
 private fun emulatorFolders(
     settings: Settings,
-    definitions: List<EmulatorDefinition>,
-): List<Pair<String, String>> {
-    val names = definitions.flatMap { definition -> definition.packages.map { it to definition.name } }.toMap()
-    return settings.emulatorFolders
-        .flatMap { (pkg, folders) -> folders.map { it to (names[pkg] ?: pkg) } }
+    nameOf: (String) -> String,
+): List<Pair<String, String>> =
+    settings.emulatorFolders
+        .flatMap { (pkg, folders) -> folders.map { it to nameOf(pkg) } }
         .filter { (folder, _) -> folder !in settings.gameFolders }
-}

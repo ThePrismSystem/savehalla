@@ -41,8 +41,9 @@ class EmulatorFolders(
     ) {
         val folders =
             definition.gameFolders
-                .flatMap { source -> access.readText(file(source.file, pkg, root))?.let(source::read).orEmpty() }
-                .distinct()
+                .flatMap { source ->
+                    access.readText(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read).orEmpty()
+                }.distinct()
         if (folders !=
             stores.settings
                 .read()
@@ -87,14 +88,5 @@ class EmulatorFolders(
             access.copy("$path/$marker", copy)
             return scanner.installedGame(path, mtimeMs, marker, copy, pkg)
         }
-    }
-
-    companion object {
-        /** [template] resolved for [pkg], with `{root}` as the emulator's save root. */
-        fun file(
-            template: String,
-            pkg: String,
-            root: String,
-        ): String = PathTemplate.resolve(template, pkg).replace("{root}", root)
     }
 }

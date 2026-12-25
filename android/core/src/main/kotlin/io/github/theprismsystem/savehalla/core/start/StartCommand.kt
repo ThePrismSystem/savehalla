@@ -11,6 +11,8 @@ object StartCommand {
     const val MAX_LENGTH = 255
 
     private const val HELPER_MAIN = "io.github.theprismsystem.savehalla.helper.HelperMain"
+
+    private const val PROCESS_NAME = "savehalla-helper"
     private val WORD = Regex("""^[a-z]+$""")
     private val APK = Regex("""^(/data/app|/mnt/expand/[0-9a-f-]+/app)(/[A-Za-z0-9._~=+-]+)+/base\.apk$""")
 
@@ -21,9 +23,7 @@ object StartCommand {
     ): String {
         require(PackageNames.valid(appPackage)) { "$appPackage isn't a package name" }
         require(WORD.matches(starter)) { "$starter isn't a starter name" }
-        val command =
-            "CLASSPATH=\$(pm path $appPackage|head -n 1|cut -c9-) setsid app_process /system/bin " +
-                "--nice-name=savehalla-helper $HELPER_MAIN --starter $starter --version $versionCode >/dev/null 2>&1 &"
+        val command = launch("\$(pm path $appPackage|head -n 1|cut -c9-)", starter, " --version $versionCode")
         require(command.length <= MAX_LENGTH) { "The start command is ${command.length} characters, over $MAX_LENGTH" }
         return command
     }
@@ -40,9 +40,16 @@ object StartCommand {
     ): String {
         require(APK.matches(apk) && "/../" !in apk && "/./" !in apk) { "$apk isn't an installed app" }
         require(WORD.matches(starter)) { "$starter isn't a starter name" }
-        return "CLASSPATH=$apk setsid app_process /system/bin " +
-            "--nice-name=savehalla-helper $HELPER_MAIN --starter $starter >/dev/null 2>&1 &"
+        return launch(apk, starter)
     }
+
+    private fun launch(
+        classpath: String,
+        starter: String,
+        extra: String = "",
+    ): String =
+        "CLASSPATH=$classpath setsid app_process /system/bin " +
+            "--nice-name=$PROCESS_NAME $HELPER_MAIN --starter $starter$extra >/dev/null 2>&1 &"
 
     /** Whether [line] starts the helper through [starter], for any version. */
     fun startsHelper(

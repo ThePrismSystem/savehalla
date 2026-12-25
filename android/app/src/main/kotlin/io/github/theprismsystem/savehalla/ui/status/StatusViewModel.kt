@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
@@ -85,7 +86,7 @@ class StatusViewModel(
                 .byEmulator
                 .flatMap { (pkg, paths) -> paths.map { it to pkg } }
                 .toMap()
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        val catalog = graph.catalog.read().catalog()
         val library =
             graph.library
                 .read()
@@ -178,7 +179,7 @@ class StatusViewModel(
         onScreen.value = on
     }
 
-    /** Counts RomM's versions in this device's slot when a game gets focus. */
+    /** Counts RomM's versions in the slot this device uploads to when a game gets focus. */
     fun focus(row: StatusRow) {
         focusedKey.value = row.key
         val romId =

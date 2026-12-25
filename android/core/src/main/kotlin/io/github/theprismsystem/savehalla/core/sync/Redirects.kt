@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SecondaryRoot
 import java.io.IOException
@@ -52,7 +53,7 @@ suspend fun SaveRootAccess.redirectsFor(
     pkg: String,
     root: String,
 ): Redirects {
-    val file = { template: String -> EmulatorFolders.file(template, pkg, root) }
+    val file = { template: String -> PathTemplate.resolve(template, pkg, root = root) }
     val folders = definition.saveFolders
     val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
     val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }

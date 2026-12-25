@@ -2,15 +2,18 @@ package io.github.theprismsystem.savehalla.launch
 
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import kotlinx.coroutines.CompletableDeferred
@@ -42,6 +45,23 @@ class Held(
 
     fun markReleased() {
         released = true
+    }
+
+    /** Tells the helper the app is asking the player, so the hold lasts up to its limit. */
+    suspend fun ack(): Boolean =
+        try {
+            session.call { Ack(it, pkg, pid) }.first is Ok
+        } catch (_: HelperGone) {
+            false
+        }
+
+    /** Lets the process run. */
+    suspend fun resume() {
+        try {
+            session.call { Resume(it, pkg, pid) }
+        } catch (_: HelperGone) {
+            // A helper that's gone has let every held process run.
+        }
     }
 
     /** Whether a pull may start writing its save at [nowMs]: before the helper lets the emulator run. */
@@ -83,21 +103,21 @@ class LaunchPrompt(
                 LaunchAnswer(
                     records,
                     held.pkg,
-                ).act(choice, offer, shown.games.map { it.hereMs }, { !held.mayWrite(now()) }, pull)
+                ).act(choice, offer, { !held.mayWrite(now()) }, pull)
             } finally {
                 released.cancel()
                 // Whatever happened, the emulator runs: a pull that failed leaves this device's save.
-                withContext(NonCancellable) { resume(held) }
+                withContext(NonCancellable) { held.resume() }
             }
         }
 
-    /** True for A, false for B, null when no answer came in [windowMs] or the helper let the emulator run. */
+    /** The player's choice, or null when none came in [windowMs] or the helper let the emulator run. */
     private suspend fun answer(
         shown: LaunchUi,
         windowMs: Long,
         released: Deferred<HelperEvent?>,
-    ): Boolean? {
-        val answer = CompletableDeferred<Boolean>()
+    ): Choice? {
+        val answer = CompletableDeferred<Choice>()
         return try {
             withContext(Dispatchers.Main) { popup.show(shown) { answer.complete(it) } }
             withTimeoutOrNull(windowMs) {
@@ -108,14 +128,6 @@ class LaunchPrompt(
             }
         } finally {
             withContext(NonCancellable + Dispatchers.Main) { popup.dismiss() }
-        }
-    }
-
-    private suspend fun resume(held: Held) {
-        try {
-            held.session.call { Resume(it, held.pkg, held.pid) }
-        } catch (_: HelperGone) {
-            // A helper stops only after letting every held process run.
         }
     }
 

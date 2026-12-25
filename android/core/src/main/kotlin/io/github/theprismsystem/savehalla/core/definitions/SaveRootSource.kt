@@ -3,8 +3,6 @@ package io.github.theprismsystem.savehalla.core.definitions
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import org.w3c.dom.Document
-import org.w3c.dom.Element
 
 @Serializable
 enum class SourceFormat {
@@ -53,6 +51,14 @@ data class SaveRootSource(
     /** For an INI file, the section [key] is in. */
     val section: String? = null,
 ) {
+    init {
+        // A definition that can't work fails when it's loaded, not at an emulator's first sync.
+        require(format != SourceFormat.XML_LIST && format != SourceFormat.PREFS_JSON_LIST) {
+            "$format names game folders, not a save root"
+        }
+        require(key != null || format == SourceFormat.TEXT) { "A $format source needs a key" }
+    }
+
     /** The save root as a path: the folder [text] names, below [base] when it's relative, and [subfolder] under it. */
     fun rootFrom(
         text: String,
@@ -74,10 +80,9 @@ data class SaveRootSource(
             SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
                 error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
-                XmlText.parse(text)?.let { prefs ->
+                PrefsXml(text).let { prefs ->
                     prefs
-                        .preference(requireNotNull(key) { "prefs-xml needs a key" })
-                        ?.textContent
+                        .text(requireNotNull(key) { "prefs-xml needs a key" })
                         ?.takeIf { onlyIf == null || prefs.value(onlyIf.key) == onlyIf.value }
                 }
         }?.ifEmpty { null }
@@ -126,19 +131,7 @@ data class SaveRootSource(
 internal fun preferenceValue(
     text: String,
     name: String,
-): String? = XmlText.parse(text)?.value(name)
-
-private fun Document.preference(name: String): Element? {
-    val nodes = documentElement.childNodes
-    return (0 until nodes.length)
-        .map(nodes::item)
-        .filterIsInstance<Element>()
-        .firstOrNull { it.getAttribute("name") == name }
-}
-
-/** A preference of any type: a string's text, or the `value` of a number or boolean. */
-private fun Document.value(name: String): String? =
-    preference(name)?.let { if (it.tagName == "string") it.textContent else it.getAttribute("value") }
+): String? = PrefsXml(text).value(name)
 
 /** The preference [key] must hold [value]. */
 @Serializable

@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.keyedByPackage
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
@@ -151,7 +152,7 @@ class SyncGraph private constructor(
     /** A client for [url] that sends no token, for checking a server and signing in to it. */
     fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
 
-    /** The ways of starting the helper this app knows, in the order they're tried. */
+    /** The ways of starting the helper this app knows, tried in this order after the preferred one. */
     fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
 
     fun launcher(scope: CoroutineScope): HelperLauncher {
@@ -175,7 +176,7 @@ class SyncGraph private constructor(
         }
 
     /** The emulator's name in its definition, for the status line. */
-    fun nameOf(pkg: String): String = definitions.firstOrNull { pkg in it.packages }?.name ?: pkg
+    fun nameOf(pkg: String): String = definitions.forPackage(pkg)?.name ?: pkg
 
     /** What the summary sentence needs; [uploading] names the games in flight, else the running emulators. */
     fun statusInput(

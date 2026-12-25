@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.emulators
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -42,7 +43,7 @@ object InstalledEmulators {
     ): Pair<List<EmulatorRow>, List<EmulatorRow>> {
         val supported =
             installed.mapNotNull { (pkg, version) ->
-                definitions.firstOrNull { pkg in it.packages }?.let { definition ->
+                definitions.forPackage(pkg)?.let { definition ->
                     EmulatorRow(
                         definition,
                         pkg,

@@ -9,8 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Starts the helper through the root service AYN ships on the Thor ("Run a script as root"),
- * which needs no root manager. Transaction 0 takes the command and "0" (don't wait for output),
+ * Starts the helper through the root service AYN ships on the Thor, PServerBinder, which needs no
+ * root manager. Transaction 0 takes the command and "0" (don't wait for output),
  * with no interface token.
  */
 @DeviceOnly

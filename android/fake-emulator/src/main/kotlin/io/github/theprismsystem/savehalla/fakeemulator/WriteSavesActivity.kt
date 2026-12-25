@@ -5,8 +5,8 @@ import android.os.Bundle
 import java.io.File
 
 /**
- * Writes a memory card save and a save state for the test game, GSHE01, where Dolphin keeps them
- * under its Android/data folder, with new bytes each time, then closes. Like a game loading its
+ * Writes a memory card save and a save state for the test game, GSHE01, with Dolphin's layout, under
+ * this app's own Android/data folder, with new bytes each time, then closes. Like a game loading its
  * save, it first copies the save it found to loaded/, a folder SaveHalla doesn't sync. Started
  * with the [MOVED] extra, it writes them to a folder outside its files folder instead, named in
  * its settings, as an emulator with a save folder setting does.

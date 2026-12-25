@@ -18,6 +18,8 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.SaveModel
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
@@ -152,7 +154,7 @@ class EmulatorSync(
         twoWay: TwoWay? = null,
         unlessRunning: (suspend (String) -> Boolean)? = null,
     ): SyncResult {
-        val definition = definitions.firstOrNull { pkg in it.packages }
+        val definition = definitions.forPackage(pkg)
         val skip = skipReason(pkg, definition) ?: SkipReason.RUNNING.takeIf { unlessRunning?.invoke(pkg) == true }
         return if (skip != null) {
             SyncResult.Skipped(skip)
@@ -171,12 +173,12 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
     ): List<LaunchGlance> {
-        val definition = definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null }
+        val definition = definitions.forPackage(pkg)?.takeIf { skipReason(pkg, it) == null }
         val root = definition?.let { saveRoot(it, pkg, access) } ?: return emptyList()
         val redirects = access.redirectsFor(definition, pkg, root)
         val routed = redirects.over(access, root)
         val places =
-            if (definition.perCore || definition.melonSaves != null) {
+            if (definition.saveModel != SaveModel.Plain) {
                 when (val plan = corePlan(stores, definition, pkg, root, routed).second) {
                     CorePlan.SyncsItself -> emptyList()
                     is CorePlan.Groups -> plan.groups.map { Place(it.definition, it.root, it) }
@@ -201,12 +203,8 @@ class EmulatorSync(
             snapshot(root, place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
         // A save the walk missed would be overwritten without a safety copy.
         if (snapshot.truncated) return null
-        val (targets, _, plan) = scan.plan(snapshot, pkg)
-        val files =
-            snapshot.entries
-                .filterValues { !it.isDirectory }
-                .keys
-                .sorted()
+        val (targets, plan) = scan.plan(snapshot, pkg)
+        val files = snapshot.files
         // So would one on a card that can't be read.
         return LaunchGlance(place.runOf(runOf(pkg, place.definition, root, files, access)), targets, plan)
             .takeIf { cards.unreadable.isEmpty() }
@@ -226,12 +224,12 @@ class EmulatorSync(
                 .distinct()
                 .associateWith {
                     access.readText(
-                        EmulatorFolders.file(if (it.startsWith("{")) it else "{root}/$it", pkg, root),
+                        PathTemplate.resolve(if (it.startsWith("{")) it else "{root}/$it", pkg, root = root),
                     )
                 }
         val profile =
             definition.profileFrom?.let { source ->
-                access.readText(EmulatorFolders.file(source.file, pkg, root))?.let(source::read)
+                access.readText(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read)
             }
         val gameSettings =
             definition.gameSettings
@@ -258,7 +256,7 @@ class EmulatorSync(
                 .toSet()
         val ownCards =
             definition.ownCards?.let { own ->
-                access.readText(EmulatorFolders.file(own.file, pkg, root))?.let { preferenceValue(it, own.key) }
+                access.readText(PathTemplate.resolve(own.file, pkg, root = root))?.let { preferenceValue(it, own.key) }
             } == "true"
         return EmulatorRun(
             pkg,
@@ -337,7 +335,7 @@ class EmulatorSync(
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 runner.twoWay?.let { it.puller.putBacks.pending(pkg, routed) }
                 refresh(definition)
-                if (definition.perCore || definition.melonSaves != null) {
+                if (definition.saveModel != SaveModel.Plain) {
                     CoreRun(
                         definition,
                         pkg,
@@ -400,12 +398,8 @@ class EmulatorSync(
         val snapshot = QuietWaiter({ snapshot(root, folders, access) }, clock.sleep).await()
         val cards = CardReads(collector, definition.layout, root, place.redirects)
         val scan = Scan(definition, root, access, matched, group?.saveFolder, cards::ids)
-        val (targets, located, plan) = scan.plan(snapshot, pkg)
-        val files =
-            snapshot.entries
-                .filterValues { !it.isDirectory }
-                .keys
-                .sorted()
+        val (targets, plan) = scan.plan(snapshot, pkg)
+        val files = snapshot.files
         val run = place.runOf(runOf(pkg, definition, root, files, access))
         val settings = stores.settings.read()
         val deviceId = settings.signedIn?.deviceId
@@ -416,9 +410,9 @@ class EmulatorSync(
         val result =
             if (twoWay != null && deviceId != null) {
                 val input =
-                    TwoWayInput(PullPass(run, access), targets, located, plan, snapshot) {
+                    TwoWayInput(PullPass(run, access), targets, plan, snapshot) {
                         cards.forget()
-                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).third }
+                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).second }
                     }
                 TwoWaySync(stores.records, twoWay, clock.now).run(input, runner.backup, deviceId)
             } else {
@@ -493,12 +487,8 @@ class EmulatorSync(
         suspend fun plan(
             snapshot: SaveSnapshot,
             pkg: String,
-        ): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
-            val files =
-                snapshot.entries
-                    .filterValues { !it.isDirectory }
-                    .keys
-                    .sorted()
+        ): Pair<List<GameTarget>, BackupPlan> {
+            val files = snapshot.files
             // A game whose half-restored save is still waiting for its safety copy is left alone.
             val records = stores.records.read()
             val ready = matched.filter { records.game(pkg, it.game.path)?.pendingPutBack == null }
@@ -523,7 +513,7 @@ class EmulatorSync(
                 BackupPlanner {
                     access.sha256("$root/$it")
                 }.plan(definition, targets, located, snapshot, records.forPackage(pkg))
-            return Triple(targets, located, plan)
+            return targets to plan
         }
     }
 
@@ -604,10 +594,10 @@ private suspend fun corePlan(
             .read()
             .games
             .filter(definition::plays)
-    val saves = definition.melonSaves
+    val model = definition.saveModel
     val plan =
-        if (saves != null) {
-            MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(saves.file, pkg)), games)
+        if (model is SaveModel.Melon) {
+            MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(model.keys.file, pkg)), games)
         } else {
             RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
         }

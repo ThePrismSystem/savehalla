@@ -19,11 +19,7 @@ object SaveLocator {
         snapshot: SaveSnapshot,
         cardIds: (String) -> List<String>,
     ): Map<String, List<String>> {
-        val files =
-            snapshot.entries
-                .filterValues { !it.isDirectory }
-                .keys
-                .sorted()
+        val files = snapshot.files
         val cards =
             files
                 .filter {

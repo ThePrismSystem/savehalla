@@ -23,17 +23,14 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
-import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
-import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
-import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.runFailureOf
-import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SaveTools
@@ -45,7 +42,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Uploads one emulator's changed saves; enqueued when the emulator closes. */
+/** Syncs one emulator: uploads, and in two-way sync pulls; queued when it closes and whenever a sync is due. */
 @DeviceOnly
 class SyncEmulatorWorker(
     context: Context,
@@ -70,10 +67,8 @@ class SyncEmulatorWorker(
         pkg: String,
         client: RommClient,
     ): Result {
-        val launched = graph.launcher(this).ensureRunning(graph.settings.read().starter)
-        graph.helperRunning.value = launched is LaunchResult.Running
+        val launched = graph.startHelper(this)
         if (launched !is LaunchResult.Running) {
-            launched.notice()?.let { (kind, detail) -> graph.notifier.attention(kind, null, detail) }
             // No root, a refusal or a start file to run won't change by itself; the rest may next time.
             return if (launched.worthRetrying()) Result.retry() else Result.success()
         }
@@ -123,7 +118,7 @@ class SyncEmulatorWorker(
         client: RommClient,
         session: HelperSession,
     ): Pair<SyncResult, SyncRecords> {
-        val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
+        val access = routedAccess(session)
         val collector = SaveTools.collector(session)
         val environment =
             BackupEnvironment(

@@ -15,7 +15,6 @@ class HelperRequestHandler(
     private val policy: () -> PathPolicy,
     private val onHello: (Hello) -> HelloOk,
     private val onWatch: (Watch) -> Unit,
-    private val onStop: () -> Unit,
     private val files: HelperFiles,
     private val emulators: EmulatorControl,
 ) {
@@ -85,7 +84,6 @@ class HelperRequestHandler(
                 Ok(request.id).also {
                     // A process left held would stay frozen once the helper is gone.
                     emulators.releaseAll()
-                    onStop()
                 }
         }
 
@@ -148,9 +146,7 @@ class HelperRequestHandler(
 
     companion object {
         const val MAX_TEXT = 1_048_576
-        const val MAX_WALK_ENTRIES = FolderWalk.MAX_ENTRIES
 
-        /** As deep as sigil lists a save root. */
         private val NONE = ByteArray(0)
     }
 }

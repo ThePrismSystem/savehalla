@@ -308,10 +308,10 @@ class RommClientTest {
                 listOf(
                     RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee", 12, "dolphin_standalone", null),
                 ),
-                client.saves(12, "Thor"),
+                client.sync.saves(listOf(12), "Thor", "dev-9"),
             )
             val url = server.takeRequest().url
-            assertEquals("12", url.queryParameter("rom_id"))
+            assertEquals("12", url.queryParameter("rom_ids"))
             assertEquals("Thor", url.queryParameter("slot"))
         }
 
@@ -392,6 +392,23 @@ class RommClientTest {
             val into = File(dir, "missing folder/pulled.zip")
             val error = assertFailsWith<DownloadNotWritten> { client.sync.downloadSave(70, "dev-9", into) }
             assertTrue(error.message.orEmpty().startsWith("Couldn't write pulled.zip on this device"), error.message)
+        }
+
+    @Test
+    fun htmlPageInsteadOfASaveIsNotWritten() =
+        runBlocking {
+            // A sign-in page in front of RomM, sent with a 200 in place of the save.
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .addHeader("Content-Type", "text/html; charset=utf-8")
+                    .body("<html>Sign in to continue</html>")
+                    .build(),
+            )
+            val into = File(dir, "pulled.zip")
+            val error = assertFailsWith<RommException.Http> { client.sync.downloadSave(70, "dev-9", into) }
+            assertEquals("RomM answered 200: a web page in place of the file", error.message)
+            assertFalse(into.exists())
         }
 
     @Test

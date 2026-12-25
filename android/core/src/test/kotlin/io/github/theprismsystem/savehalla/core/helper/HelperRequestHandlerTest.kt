@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -27,7 +28,6 @@ class HelperRequestHandlerTest {
     private var overlayAllowed = true
     private val bootLines = mutableListOf<Boolean>()
     private var bootScript = true
-    private var stopped = false
     private val order = mutableListOf<String>()
     private val ownership = RecordingOwnership()
     private val handler =
@@ -41,10 +41,6 @@ class HelperRequestHandlerTest {
             },
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
             onWatch = { watch = it },
-            onStop = {
-                stopped = true
-                order += "stop"
-            },
             files = ownership,
             emulators =
                 object : EmulatorControl {
@@ -163,10 +159,10 @@ class HelperRequestHandlerTest {
     fun walkAtTheEntryCapFitsInAFrame() {
         val saves = File(files, "PSP/SAVEDATA").also { it.mkdirs() }
         repeat(
-            HelperRequestHandler.MAX_WALK_ENTRIES,
+            FolderWalk.MAX_ENTRIES,
         ) { File(saves, "ULUS%05d_GAME_DATA_SLOT.BIN".format(it)).createNewFile() }
         val (response, _) = handler.handle(Walk(9, "/data/data/org.pkg/files/PSP", 12))
-        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, assertIs<Entries>(response).entries.size)
+        assertEquals(FolderWalk.MAX_ENTRIES, assertIs<Entries>(response).entries.size)
         val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).encodeToByteArray()
         FrameCodec.write(ByteArrayOutputStream(), header)
     }
@@ -175,13 +171,13 @@ class HelperRequestHandlerTest {
     fun walkPastTheLimitSaysTruncated() {
         val saves = File(files, "PSP/SAVEDATA").also { it.mkdirs() }
         // With the SAVEDATA folder itself, one entry more than a walk lists.
-        repeat(HelperRequestHandler.MAX_WALK_ENTRIES) { File(saves, "S%05d.BIN".format(it)).createNewFile() }
+        repeat(FolderWalk.MAX_ENTRIES) { File(saves, "S%05d.BIN".format(it)).createNewFile() }
         val past = assertIs<Entries>(handler.handle(Walk(9, "/data/data/org.pkg/files/PSP", 12)).first)
-        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, past.entries.size)
+        assertEquals(FolderWalk.MAX_ENTRIES, past.entries.size)
         assertTrue(past.truncated)
         File(saves, "S00000.BIN").delete()
         val atTheLimit = assertIs<Entries>(handler.handle(Walk(10, "/data/data/org.pkg/files/PSP", 12)).first)
-        assertEquals(HelperRequestHandler.MAX_WALK_ENTRIES, atTheLimit.entries.size)
+        assertEquals(FolderWalk.MAX_ENTRIES, atTheLimit.entries.size)
         assertFalse(atTheLimit.truncated)
     }
 
@@ -266,7 +262,6 @@ class HelperRequestHandlerTest {
                 policy = { error("no volumes yet") },
                 onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
                 onWatch = {},
-                onStop = {},
                 files = ownership,
                 emulators = NoControl,
             )
@@ -418,15 +413,9 @@ class HelperRequestHandlerTest {
     }
 
     @Test
-    fun stopCallsOnStop() {
+    fun stopLetsHeldEmulatorsRun() {
         assertEquals(Ok(10), handler.handle(Stop(10)).first)
-        assertTrue(stopped)
-    }
-
-    @Test
-    fun stopLetsHeldEmulatorsRunFirst() {
-        handler.handle(Stop(10))
-        assertEquals(listOf("release all", "stop"), order)
+        assertEquals(listOf("release all"), order)
     }
 
     @Test
@@ -489,7 +478,6 @@ class HelperRequestHandlerTest {
         policy = policy,
         onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "external", 1_000) },
         onWatch = {},
-        onStop = {},
         files = files,
         emulators = NoControl,
     )

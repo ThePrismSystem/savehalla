@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -86,7 +87,7 @@ class SafetyCopies(
     }
 
     private fun sha256(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        FileHasher.hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
 
     companion object {
         const val KEEP_MS = 30L * 24 * 60 * 60 * 1_000

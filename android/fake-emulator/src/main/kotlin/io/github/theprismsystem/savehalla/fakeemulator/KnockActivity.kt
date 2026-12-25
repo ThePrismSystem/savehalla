@@ -22,7 +22,9 @@ class KnockActivity : Activity() {
         val socket = requireNotNull(intent.getStringExtra("socket")) { "no socket name" }
         val frame = Base64.decode(requireNotNull(intent.getStringExtra("frame")) { "no frame" }, Base64.DEFAULT)
         thread {
-            result.writeText(knock(socket, frame))
+            // Renamed into place, so a test polling for the file never reads it half written.
+            val part = File(filesDir, "knock.txt.part").apply { writeText(knock(socket, frame)) }
+            check(part.renameTo(result)) { "couldn't write ${result.name}" }
             runOnUiThread(::finish)
         }
     }

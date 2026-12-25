@@ -6,26 +6,26 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.plays
-import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.core.settings.Account
-import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
-import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.Versions
-import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.ensureHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +52,7 @@ class VersionsViewModel(
     )
 
     fun open(path: String) {
-        current.value = VersionsUiState(path.substringAfterLast('/').substringBeforeLast('.'), null)
+        current.value = VersionsUiState(stemOf(path), null)
         viewModelScope.launch(Dispatchers.IO) { load(path) }
     }
 
@@ -82,7 +82,7 @@ class VersionsViewModel(
         val found = find(path, settings.watched)
         val client = graph.romm()
         val deviceId = settings.signedIn?.deviceId
-        val title = found?.rom?.let { it.name ?: it.fsName } ?: current.value?.title.orEmpty()
+        val title = found?.rom?.title ?: current.value?.title.orEmpty()
         current.value =
             if (settings.account is Account.TokenRefused) {
                 VersionsUiState(title, emptyList(), VersionsMessage.SignIn)
@@ -91,7 +91,7 @@ class VersionsViewModel(
             } else {
                 try {
                     val saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId)
-                    val emulator = graph.definitions.firstOrNull { found.pkg in it.packages }?.name ?: found.pkg
+                    val emulator = graph.nameOf(found.pkg)
                     opened = Opened(path, found.pkg, emulator, saves)
                     VersionsUiState(title, rows(saves, deviceId))
                 } catch (_: RommException.Unauthorized) {
@@ -108,7 +108,7 @@ class VersionsViewModel(
         path: String,
         watched: Set<String>,
     ): Found? {
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        val catalog = graph.catalog.read().catalog()
         val game =
             graph.library
                 .read()
@@ -148,14 +148,14 @@ class VersionsViewModel(
         version: RommSave,
     ): VersionsMessage {
         val client = graph.romm()
-        val launched = graph.launcher(this).ensureRunning(graph.settings.read().starter)
+        val launched = graph.ensureHelper(this)
         val app = getApplication<Application>()
         return if (client == null || launched !is LaunchResult.Running) {
             VersionsMessage.Failed(app.getString(R.string.status_helper_stopped))
         } else {
             try {
                 val session = launched.session
-                val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
+                val access = routedAccess(session)
                 val sync = graph.emulatorSync(client, SaveTools.collector(session))
                 val versions =
                     Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->

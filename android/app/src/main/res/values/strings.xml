@@ -126,10 +126,10 @@
     <string name="settings_notification_always_help">Shows whether every save is in RomM.</string>
     <string name="settings_notification_when_needed_help">Stays silent unless something needs you.</string>
     <string name="settings_versions">Keep previous versions</string>
-    <string name="settings_versions_off">Off</string>
+    <string name="settings_versions_off">No limit</string>
     <string name="settings_versions_last">Last %d</string>
     <plurals name="settings_versions_help"><item quantity="other">RomM keeps the last %d saves of each game.</item></plurals>
-    <string name="settings_versions_off_help">RomM keeps only the newest save of each game.</string>
+    <string name="settings_versions_off_help">RomM keeps every save of each game, up to its own limit.</string>
     <string name="settings_start_at_boot">Start at boot</string>
     <string name="settings_start_at_boot_help">Starts the helper after every restart.</string>
     <string name="settings_game_folders">Game folders</string>

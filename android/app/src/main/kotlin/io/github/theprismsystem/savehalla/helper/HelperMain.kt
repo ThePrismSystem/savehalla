@@ -14,11 +14,12 @@ import kotlin.system.exitProcess
 /**
  * The root helper's entry point, started with app_process from the app's APK:
  * `CLASSPATH=<apk> app_process /system/bin --nice-name=savehalla-helper
- * io.github.theprismsystem.savehalla.helper.HelperMain --starter <su|thor|external> --version <versionCode>`.
+ * io.github.theprismsystem.savehalla.helper.HelperMain --starter <su|thor|script> [--version <versionCode>]`.
+ * Without `--starter` it reports `external`; without `--version`, the APK's own version code.
  */
 @DeviceOnly
 object HelperMain {
-    private const val TAG = "SaveHallaHelper"
+    private const val TAG = HelperNames.LOG_TAG
     private const val EXIT_NO_APP = 2
     private const val EXIT_TAKEN = 3
     private const val EXIT_NO_LIST = 4

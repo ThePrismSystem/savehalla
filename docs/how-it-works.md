@@ -28,11 +28,11 @@ device.
 
 ### After you close a game
 
-SaveHalla uploads what changed, then looks in RomM for saves and save states of that
-emulator's games. One that is newer in RomM, and that hasn't changed on the device
-since the last sync, is copied to the device. Before each copy SaveHalla checks that the
-emulator isn't running. If you start it again, the rest waits until it closes; a copy
-already under way finishes first. The check every 6 hours does the same.
+SaveHalla looks in RomM for saves and save states of that emulator's games, uploads what
+changed only on the device, and copies to the device what changed only in RomM. One that
+changed in both places is a conflict, described below. Before each copy SaveHalla checks
+that the emulator isn't running. If you start it again, the rest waits until it closes;
+a copy already under way finishes first. The check every 6 hours does the same.
 
 ### When you start a game
 
@@ -81,9 +81,10 @@ older versions.
 ## Older versions
 
 RomM keeps each upload as a version of the game's save, up to the number "Keep previous
-versions" allows. On the Games screen, tap a game RomM has, or press Y on it, to see
-the versions in this device's slot, newest first, with when and on which device each
-was made.
+versions" allows. With No limit, RomM keeps up to its own limit, 50 per slot unless its
+admin changed it. On the Games screen, tap a game RomM has, or press Y on it, to see the
+versions in the slot this device uploads to (its own slot in Back up only, `autosave` in
+two-way sync), newest first, with when and on which device each was made.
 
 Restore puts one back on the device. The emulator has to be closed. SaveHalla first
 copies the current save to its safety folder, as two-way sync does, then writes the
@@ -210,8 +211,8 @@ On a device with one screen, nothing changes.
 - To match games: requests for the list of systems and of games with their files.
 - For each upload: the save or save state file, the RomM game it belongs to, the
   emulator and its version, this device's ID, and for saves a slot named after the
-  device, or `autosave` in two-way sync, and the file's hash. With "Keep previous
-  versions" on, RomM deletes versions past the number you picked.
+  device, or `autosave` in two-way sync, and the file's hash. When "Keep previous
+  versions" is set to a number, RomM deletes versions past that number.
 
 - In two-way sync and for restores: requests for a game's saves and save states,
   their files, and the name of the device that made a save.

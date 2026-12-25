@@ -3,14 +3,17 @@ package io.github.theprismsystem.savehalla.core.romm
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.File
 import java.io.IOException
@@ -58,7 +61,11 @@ internal class RommHttp(
     ) {
         val failed =
             call(request(url).get().build()) { response ->
-                if (response.code in OK_CODES) {
+                // RomM sends a save or state as a file; a web page comes from something in front of it, such
+                // as a sign-in page, and would be written over the player's save.
+                if (response.code in OK_CODES && response.body.contentType()?.subtype == "html") {
+                    throw RommException.Http(response.code, "a web page in place of the file")
+                } else if (response.code in OK_CODES) {
                     copy(response.body.byteStream(), into)
                     null
                 } else {
@@ -138,6 +145,9 @@ internal class RommHttp(
                     ) {
                         try {
                             continuation.resume(response.use(read))
+                        } catch (e: RommException) {
+                            // Thrown here, it would end OkHttp's thread and leave the caller waiting.
+                            continuation.resumeWithException(e)
                         } catch (e: DownloadNotWritten) {
                             continuation.resumeWithException(e)
                         } catch (e: IOException) {
@@ -188,8 +198,8 @@ internal class RommHttp(
         private const val OK = 200
         private val OK_CODES = 200..299
         private const val UNAUTHORIZED = 401
-        private const val FORBIDDEN = 403
-        private const val CONFLICT = 409
+        const val FORBIDDEN = 403
+        const val CONFLICT = 409
     }
 }
 
@@ -198,3 +208,18 @@ class DownloadNotWritten(
     into: File,
     cause: IOException,
 ) : IOException("Couldn't write ${into.name} on this device: ${cause.message}", cause)
+
+internal val JSON_TYPE = "application/json".toMediaType()
+internal val BINARY_TYPE = "application/octet-stream".toMediaType()
+
+/** [value] as a JSON request body. */
+internal fun <T> jsonBody(
+    serializer: KSerializer<T>,
+    value: T,
+): RequestBody = RommHttp.JSON.encodeToString(serializer, value).toRequestBody(JSON_TYPE)
+
+/** RomM's systems; both clients read them the same way. */
+internal suspend fun RommHttp.platforms(): List<RommPlatform> =
+    get(url("api/platforms").build(), ListSerializer(PlatformDto.serializer())).map {
+        RommPlatform(it.id, it.slug, it.name)
+    }

@@ -20,7 +20,7 @@ object Signals {
         try {
             Os.kill(pid, signal)
         } catch (e: ErrnoException) {
-            Log.w("SaveHallaHelper", "Couldn't signal $pid: ${e.message}")
+            Log.w(HelperNames.LOG_TAG, "Couldn't signal $pid: ${e.message}")
         }
     }
 }
