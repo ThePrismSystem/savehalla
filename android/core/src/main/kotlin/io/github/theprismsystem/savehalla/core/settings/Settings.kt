@@ -16,7 +16,7 @@ data class Settings(
     val signedOut: Boolean = false,
     val backupStarted: Boolean = false,
     val notification: NotificationMode = NotificationMode.ALWAYS,
-    /** Versions RomM keeps per slot; null turns cleanup off. */
+    /** Versions RomM keeps per slot; null leaves it to RomM's own limit. */
     val keepVersions: Int? = 10,
     val startAtBoot: Boolean = true,
     val starter: String? = null,

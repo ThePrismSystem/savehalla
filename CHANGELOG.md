@@ -35,6 +35,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   RomM device ID, such as "AYN Thor (1a2b3c4d)". Two devices with the same name used to share a slot,
   and RomM's cleanup of old versions removed one device's backups as the other uploaded. Versions
   still lists backups in the old slot.
+- The Off choice of Keep previous versions is now called No limit, and its help says what it does:
+  RomM keeps every save of each game, up to its own limit. Before, the help said RomM kept only
+  the newest.
 
 ### Fixed
 

@@ -61,7 +61,7 @@ data class CatalogRom(
     val hashes: Set<String>,
 )
 
-/** A save to upload; [keep] is how many versions RomM keeps in the slot, or null to keep all. */
+/** A save to upload; [keep] is how many versions RomM keeps in the slot, or null for RomM's own limit. */
 data class SaveUpload(
     val romId: Int,
     val emulator: String,

@@ -77,7 +77,8 @@ RomM by hash and game ID, not only by file name.
 - Matching a local game to RomM: by hash first, then game ID plus region, then title.
   When more than one RomM game fits, the app asks. Another region counts as another
   game, because its saves usually do not work.
-- Previous versions: a setting turns version keeping on and sets how far back to keep.
+- Previous versions: a setting limits how many versions RomM keeps, or leaves that to RomM's own
+  limit.
 - Optional setting, off by default: upload games RomM does not have, so their saves
   have somewhere to go.
 - Proposed, not yet confirmed: shared memory cards (PS2, and Dolphin or PS1 when set up

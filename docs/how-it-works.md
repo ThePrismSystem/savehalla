@@ -81,7 +81,8 @@ older versions.
 ## Older versions
 
 RomM keeps each upload as a version of the game's save, up to the number "Keep previous
-versions" allows. On the Games screen, tap a game RomM has, or press Y on it, to see
+versions" allows. With No limit, RomM keeps up to its own limit, 50 per slot unless its admin
+changed it. On the Games screen, tap a game RomM has, or press Y on it, to see
 the versions in this device's slot, newest first, with when and on which device each
 was made.
 
