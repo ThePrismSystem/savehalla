@@ -69,6 +69,8 @@ data class GameRecord(
      * run writes it back first, and the game isn't planned until that works.
      */
     val pendingPutBack: String? = null,
+    /** RomM's ID for the save last pulled, kept when RomM had no hash for it and [contentHash] is null. */
+    val pulledSaveId: Int? = null,
 )
 
 /** The key of [pkg]'s record of the game at [path]. A package name has no colon, so the first one ends it. */

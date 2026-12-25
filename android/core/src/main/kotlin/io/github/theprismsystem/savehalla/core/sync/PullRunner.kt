@@ -86,7 +86,7 @@ class PullRunner(
         overwriteLocal: Boolean,
     ): PullOutcome =
         downloadAndRestore(pass, target, remote, "pull") { identity, unit ->
-            SaveRestore(target, identity, unit, located, overwriteLocal, TwoWayPlanner.remoteToken(remote))
+            SaveRestore(target, identity, unit, located, overwriteLocal, remote)
         }
 
     /**
@@ -147,7 +147,7 @@ class PullRunner(
         }
 
     /**
-     * [token] is what the next sync compares with RomM's save, recorded once it's restored; an older
+     * [pulled] is RomM's save the next sync compares with, recorded once it's restored; an older
      * version has none, so the record stays as it was and the next sync uploads the save.
      */
     private class SaveRestore(
@@ -156,7 +156,7 @@ class PullRunner(
         val unit: File,
         val located: List<String>,
         val overwriteLocal: Boolean,
-        val token: String?,
+        val pulled: RommSave?,
     )
 
     private class StatePlace(
@@ -227,11 +227,12 @@ class PullRunner(
         return when (result) {
             is RestoreResult.Restored -> {
                 records.update { all ->
-                    if (save.token != null) {
+                    if (save.pulled != null) {
                         all
                             .withGame(save.target.game.path, save.target.romId, run.pkg) {
                                 it.copy(
-                                    contentHash = save.token,
+                                    contentHash = save.pulled.contentHash,
+                                    pulledSaveId = save.pulled.id.takeIf { save.pulled.contentHash == null },
                                     slot = Settings.SHARED_SLOT,
                                     pulledAtMs = environment.now(),
                                     lastError = null,

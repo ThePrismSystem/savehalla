@@ -535,6 +535,7 @@ class PullRunnerTest {
             PullOutcome.Pulled,
             runBlocking { runner.pullSave(pass, gshe, unhashed, listOf(gci(gshe)), false) },
         )
-        assertEquals(TwoWayPlanner.remoteToken(unhashed), record().contentHash)
+        assertNull(record().contentHash)
+        assertEquals(unhashed.id, record().pulledSaveId)
     }
 }

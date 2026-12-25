@@ -328,6 +328,7 @@ class BackupRunner(
                             it.copy(
                                 snapshot = it.snapshot + entries,
                                 contentHash = result.contentHash,
+                                pulledSaveId = null,
                                 slot = slot,
                                 uploadedAtMs = environment.now(),
                                 lastError = null,

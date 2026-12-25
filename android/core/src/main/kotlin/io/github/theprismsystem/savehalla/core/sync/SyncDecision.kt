@@ -8,10 +8,10 @@ enum class SyncAction { NOTHING, UPLOAD, DOWNLOAD, CONFLICT }
  * sync takes the other; when both changed, the player decides.
  */
 object SyncDecision {
-    fun decide(
-        local: String?,
-        remote: String?,
-        synced: String?,
+    fun <T : Any> decide(
+        local: T?,
+        remote: T?,
+        synced: T?,
     ): SyncAction =
         when {
             local == remote -> SyncAction.NOTHING

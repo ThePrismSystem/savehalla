@@ -83,6 +83,14 @@ class TwoWayPlannerTest {
     }
 
     @Test
+    fun aSavePulledWithoutRommsHashIsKnownByItsId() {
+        // RomM gave no hash, so the save this device pulled is recognized by RomM's ID for it.
+        val pulled = GameRecord(1, slot = "autosave", pulledSaveId = 70)
+        assertEquals(SyncAction.NOTHING, single(decide(pulled, listOf(save(null, id = 70)))).save)
+        assertEquals(SyncAction.DOWNLOAD, single(decide(pulled, listOf(save(null, id = 71)))).save)
+    }
+
+    @Test
     fun changedHereIsAnUpload() {
         assertEquals(
             SyncAction.UPLOAD,
