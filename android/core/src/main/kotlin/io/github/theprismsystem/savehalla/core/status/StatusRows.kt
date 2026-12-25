@@ -2,8 +2,10 @@ package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -75,7 +77,7 @@ object StatusRows {
                 (match as? MatchResult.Several)?.let {
                     StatusRow(
                         path,
-                        stem(path),
+                        stemOf(path),
                         emulators[path].orEmpty(),
                         RowKind.WHICH_GAME,
                         null,
@@ -117,7 +119,7 @@ object StatusRows {
                         .map(::pathOfKey)
                         .toSet() - answered
             ).map { path ->
-                StatusRow(path, stem(path), emulators[path].orEmpty(), RowKind.UPLOADING, null, null)
+                StatusRow(path, stemOf(path), emulators[path].orEmpty(), RowKind.UPLOADING, null, null)
             }
         val recent =
             (known + starting).sortedWith(
@@ -173,7 +175,5 @@ object StatusRows {
     private fun title(
         path: String,
         match: MatchResult?,
-    ) = (match as? MatchResult.Matched)?.rom?.let { it.name ?: it.fsName } ?: stem(path)
-
-    private fun stem(path: String) = path.substringAfterLast('/').substringBeforeLast('.')
+    ) = gameTitle((match as? MatchResult.Matched)?.rom, path)
 }

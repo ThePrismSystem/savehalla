@@ -61,6 +61,9 @@ data class CatalogRom(
     val hashes: Set<String>,
 )
 
+/** The name SaveHalla shows for this game: RomM's name for it, else its file name. */
+val CatalogRom.title: String get() = name ?: fsName
+
 /** A save to upload; [keep] is how many versions RomM keeps in the slot, or null for RomM's own limit. */
 data class SaveUpload(
     val romId: Int,

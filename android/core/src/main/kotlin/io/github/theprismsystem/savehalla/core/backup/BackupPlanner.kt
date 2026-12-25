@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.definitions.matches
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.romm.title
 import java.io.IOException
 
 /** A local game matched to a RomM ROM; [contentPath] is the path sigil names its saves after. */
@@ -135,6 +137,12 @@ class BackupPlanner(
 
 /** A game file's name without its folder or extension. */
 fun stemOf(path: String): String = path.substringAfterLast('/').substringBeforeLast('.')
+
+/** The name SaveHalla shows for the game at [path]: [rom]'s title when it matched one, else the file's stem. */
+fun gameTitle(
+    rom: CatalogRom?,
+    path: String,
+): String = rom?.title ?: stemOf(path)
 
 /**
  * The rule and slot [fileName] holds among [target]'s states, or null when it isn't one of them.

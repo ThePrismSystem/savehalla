@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -15,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.Versions
@@ -49,7 +51,7 @@ class VersionsViewModel(
     )
 
     fun open(path: String) {
-        current.value = VersionsUiState(path.substringAfterLast('/').substringBeforeLast('.'), null)
+        current.value = VersionsUiState(stemOf(path), null)
         viewModelScope.launch(Dispatchers.IO) { load(path) }
     }
 
@@ -79,7 +81,7 @@ class VersionsViewModel(
         val found = find(path, settings.watched)
         val client = graph.romm()
         val deviceId = settings.signedIn?.deviceId
-        val title = found?.rom?.let { it.name ?: it.fsName } ?: current.value?.title.orEmpty()
+        val title = found?.rom?.title ?: current.value?.title.orEmpty()
         current.value =
             if (settings.account is Account.TokenRefused) {
                 VersionsUiState(title, emptyList(), VersionsMessage.SignIn)

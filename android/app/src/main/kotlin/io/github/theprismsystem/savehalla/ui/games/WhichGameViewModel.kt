@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ class WhichGameViewModel(
                 it.candidates.map { rom ->
                     Candidate(
                         rom.id,
-                        rom.name ?: rom.fsName,
+                        rom.title,
                         catalog.platformName(rom.platformSlug) ?: rom.platformSlug,
                         (rom.regions + listOfNotNull(rom.revision)).joinToString(", ").ifEmpty { null },
                         rom.fsName,

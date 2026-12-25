@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.Settings
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -143,8 +144,7 @@ class LaunchGuard(
             offer.games.map { game ->
                 val path = game.target.game.path
                 LaunchGameUi(
-                    catalog.byId(game.target.romId)?.let { it.name ?: it.fsName }
-                        ?: path.substringAfterLast('/').substringBeforeLast('.'),
+                    gameTitle(catalog.byId(game.target.romId), path),
                     glances
                         .holding(path)
                         ?.plan
