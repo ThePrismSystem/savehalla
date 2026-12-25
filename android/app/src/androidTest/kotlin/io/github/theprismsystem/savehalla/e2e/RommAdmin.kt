@@ -36,6 +36,15 @@ class RommAdmin(
 
     fun romId(fileName: String): Int = checkNotNull(rom(fileName)) { "RomM has no $fileName" }.getInt("id")
 
+    /** Revokes every token device [deviceId] signed in with, as a player removing its access in RomM would. */
+    fun revokeTokens(deviceId: String) {
+        val tokens = JSONArray(call("api/client-tokens"))
+        (0 until tokens.length())
+            .map { tokens.getJSONObject(it) }
+            .filter { it.optString("device_id") == deviceId }
+            .forEach { call("api/client-tokens/${it.getInt("id")}", null, "application/json", "DELETE") }
+    }
+
     /** Takes game [romId] out of RomM and its library folder. */
     fun deleteRom(romId: Int) {
         val ids = JSONArray(listOf(romId))
@@ -124,10 +133,12 @@ class RommAdmin(
         path: String,
         body: ByteArray?,
         type: String,
+        method: String? = null,
     ): String {
         val connection = URI(server.trimEnd('/') + "/" + path).toURL().openConnection() as HttpURLConnection
         try {
             connection.setRequestProperty("Authorization", auth)
+            method?.let { connection.requestMethod = it }
             if (body != null) {
                 connection.requestMethod = "POST"
                 connection.doOutput = true

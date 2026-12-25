@@ -171,6 +171,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A sync that can't reach RomM before SaveHalla has ever read RomM's games is tried again. Before,
   every game looked missing from RomM, nothing uploaded, and the save waited until the emulator
   closed again. This could happen on the first sync after setup.
+- SaveHalla signs out and tells you when RomM refuses its sign-in before any upload, as when it
+  reads RomM's games. Before, the sync just stopped.
 - The Status headline says when All files access is off, with a button to turn it back on.
 - Pulled saves are flushed to storage before they replace the old ones, so a power cut right
   after a pull can't leave an empty save.
