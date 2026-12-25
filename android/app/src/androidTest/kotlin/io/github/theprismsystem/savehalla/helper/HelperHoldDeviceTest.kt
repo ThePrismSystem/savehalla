@@ -81,9 +81,13 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
                 // Other tests' running checks add their packages to the helper's watch, so only FAKE's presence counts.
                 assertTrue(FAKE in assertIs<RunningPackages>(session.call { Running(it) }.first).packages)
-                delay(PAST_ANSWER_MS)
-                assertEquals("T", state(pid))
-                assertNull(saveSize())
+                // Held all along, and still once the helper would have let an unanswered start go.
+                val until = System.currentTimeMillis() + PAST_ANSWER_MS
+                while (System.currentTimeMillis() < until) {
+                    assertEquals("T", state(pid))
+                    assertNull(saveSize())
+                    delay(POLL_MS)
+                }
                 val released = next(EventType.RELEASED)
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)

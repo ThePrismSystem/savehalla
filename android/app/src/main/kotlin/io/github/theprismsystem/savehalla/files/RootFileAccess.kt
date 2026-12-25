@@ -48,11 +48,9 @@ class RootFileAccess(
         root: String,
         path: String,
     ): ByteArray? {
-        val size = open(root, path)?.size ?: return null
+        if (open(root, path) == null) return null
         val out = ByteArrayOutputStream()
         runBlocking { session.readChunks(join(root, path)) { out.write(it) } }
-        // Ending short of the size it had a moment ago, the file was cut or rewritten meanwhile.
-        if (out.size() < size) throw IOException("$path changed while it was read")
         return out.toByteArray()
     }
 

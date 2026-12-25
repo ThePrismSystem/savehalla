@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.work
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
-import io.github.theprismsystem.savehalla.service.AttentionKind
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

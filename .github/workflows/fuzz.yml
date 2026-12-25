@@ -1,7 +1,8 @@
 name: fuzz
 
 # ClusterFuzzLite builds the fuzz targets in core's tests (.clusterfuzzlite) and fuzzes the code a pull
-# request changes for five minutes. A crash fails the check and names the input that caused it.
+# request changes for five minutes, and every target for ten minutes once a week. A crash fails the
+# check and names the input that caused it.
 on:
   pull_request:
     paths:
@@ -10,6 +11,9 @@ on:
       - "android/core/**"
       - "android/gradle/**"
       - "android/*.kts"
+  schedule:
+    - cron: "9 5 * * 1"
+  workflow_dispatch:
 
 permissions: {}
 
@@ -30,8 +34,16 @@ jobs:
           language: jvm
           github-token: ${{ github.token }}
       - name: Fuzz what the pull request changes
+        if: github.event_name == 'pull_request'
         uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ github.token }}
           fuzz-seconds: 300
           mode: code-change
+      - name: Fuzz every target
+        if: github.event_name != 'pull_request'
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ github.token }}
+          fuzz-seconds: 600
+          mode: batch

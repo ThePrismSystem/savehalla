@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.start.StartBackoff
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.sync.forLog

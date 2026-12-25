@@ -149,8 +149,10 @@ class XboxFoldersTest {
     @Test
     fun writeErrorRefusesWithIo() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        file("UDATA/4d530064/save/game.sav", "progress")
         val synced = collect()
         val unit = File(dir, "unit.zip").copyTo(File(dir, "from-romm.zip"))
+        val written = mutableListOf<String>()
         val failing =
             object : TimedFileAccess by Folders {
                 override fun write(
@@ -158,14 +160,22 @@ class XboxFoldersTest {
                     path: String,
                     data: ByteArray,
                     mtimeMs: Long,
-                ): Boolean = throw IOException("helper gone")
+                ): Boolean {
+                    if (written.isNotEmpty()) throw IOException("helper gone")
+                    written += path
+                    return Folders.write(root, path, data, mtimeMs)
+                }
             }
+        val noted = mutableListOf<String>()
+        val request = RestoreRequest(request(synced.state), overwriteLocal = true) { noted += it }
 
-        val result =
-            XboxFolderRestorer(failing).restore(RestoreRequest(request(synced.state), overwriteLocal = true), unit)
+        val result = XboxFolderRestorer(failing).restore(request, unit)
 
         val refused = assertIs<RestoreResult.Refused>(result)
         assertEquals("helper gone", assertIs<Refusal.Io>(refused.why).problem)
+        // Every file is noted before it's written, so the safety copy knows what to undo.
+        assertEquals(1, written.size)
+        assertEquals(2, noted.size)
     }
 
     @Test

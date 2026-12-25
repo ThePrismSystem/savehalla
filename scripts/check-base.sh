@@ -40,11 +40,13 @@ check_header() {
 
 step_commits() {
   : "${PR_TITLE:?PR_TITLE must be set}" "${BASE_SHA:?BASE_SHA must be set}" "${HEAD_SHA:?HEAD_SHA must be set}"
-  local failed=0 subject
+  local failed=0 subject subjects
   check_header "$PR_TITLE" "PR title" || failed=1
+  # Read before the loop: a git that fails inside < <(...) would leave nothing to check, and pass.
+  subjects="$(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")" || return 1
   while IFS= read -r subject; do
-    check_header "$subject" "Commit subject" || failed=1
-  done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
+    [[ -z "$subject" ]] || check_header "$subject" "Commit subject" || failed=1
+  done <<<"$subjects"
   return "$failed"
 }
 

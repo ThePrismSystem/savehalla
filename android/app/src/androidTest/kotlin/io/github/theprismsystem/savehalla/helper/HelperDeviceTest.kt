@@ -35,6 +35,7 @@ import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.RootFileAccess
 import io.github.theprismsystem.savehalla.xbox.XboxFolderCollector
 import io.github.theprismsystem.savehalla.xbox.XboxFolderRestorer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -254,19 +255,20 @@ class HelperDeviceTest {
         runBlocking {
             shell("am force-stop $FAKE")
             withTimeout(TIMEOUT_MS) {
+                val launched = CompletableDeferred<Int>()
                 val started =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == FAKE && it.type == EventType.STARTED }
+                        session.events.first { it.type == EventType.STARTED && it.pid == launched.await() }
                     }
                 assertIs<Ok>(session.call { Watch(it, listOf(FAKE)) }.first)
-                shell("am start -n $FAKE/.WriteSavesActivity")
-                val pid = started.await().pid
+                val pid = launchFake().also(launched::complete)
+                started.await()
                 val died =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == FAKE && it.type == EventType.DIED }
+                        session.events.first { it.type == EventType.DIED && it.pid == pid }
                     }
                 shell("am force-stop $FAKE")
-                assertEquals(pid, died.await().pid)
+                assertEquals(FAKE, died.await().pkg)
             }
         }
 
@@ -275,13 +277,14 @@ class HelperDeviceTest {
         runBlocking {
             shell("am force-stop $FAKE")
             withTimeout(TIMEOUT_MS) {
+                val launched = CompletableDeferred<Int>()
                 val started =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        session.events.first { it.pkg == FAKE && it.type == EventType.STARTED }
+                        session.events.first { it.type == EventType.STARTED && it.pid == launched.await() }
                     }
                 assertIs<Ok>(session.call { Watch(it, listOf(FAKE)) }.first)
-                shell("am start -n $FAKE/.WriteSavesActivity")
-                val pid = started.await().pid
+                val pid = launchFake().also(launched::complete)
+                started.await()
                 val late = requireNotNull(HelperClient(context).connect(scope))
                 try {
                     late.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
@@ -298,6 +301,20 @@ class HelperDeviceTest {
             }
             Unit
         }
+
+    /** Starts the fake emulator and gives its process ID; one that was just stopped can still be around, dying. */
+    private fun launchFake(): Int {
+        val before = pidsOfFake()
+        shell("am start -W -n $FAKE/.WriteSavesActivity")
+        return (pidsOfFake() - before).single()
+    }
+
+    private fun pidsOfFake(): Set<Int> =
+        shell("pidof $FAKE")
+            .trim()
+            .split(' ')
+            .mapNotNull { it.toIntOrNull() }
+            .toSet()
 
     private fun shell(command: String): String {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)

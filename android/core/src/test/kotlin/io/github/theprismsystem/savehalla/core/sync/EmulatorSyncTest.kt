@@ -643,4 +643,21 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
                 .stateHashes,
         )
     }
+
+    @Test
+    fun aSaveThatKeepsChangingIsNeverReplaced() {
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci)
+        sync(twoWay = twoWay())
+        remoteSaves =
+            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, dolphin.layout, "dev-2"))
+        var writes = 0
+        onSleep = { write(gci, "progress".repeat(++writes)) }
+        sync(twoWay = twoWay())
+        // The wait gives up after a minute; the save differs from the last sync, so the player is asked.
+        assertTrue(writes > 1)
+        assertEquals(emptyList(), restored)
+        assertEquals("progress".repeat(writes), File(root, gci).readText())
+        assertEquals(1, records.read().conflicts.size)
+    }
 }

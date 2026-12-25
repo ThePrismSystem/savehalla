@@ -37,7 +37,6 @@ fun routedAccess(
 ): RoutedRootAccess = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess(sdCards))
 
 /** Save root reads and writes through the root helper, which can open emulators' private folders. */
-@DeviceOnly
 class HelperRootAccess(
     private val session: HelperSession,
 ) : SaveRootAccess {

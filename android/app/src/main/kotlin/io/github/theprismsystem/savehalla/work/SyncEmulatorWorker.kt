@@ -22,6 +22,8 @@ import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.status.AttentionKind
+import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.sync.EmulatorProblem
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
@@ -30,8 +32,8 @@ import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.problemOf
 import io.github.theprismsystem.savehalla.core.sync.runFailureOf
 import io.github.theprismsystem.savehalla.helper.routedAccess
-import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
+import io.github.theprismsystem.savehalla.service.attention
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +154,8 @@ class SyncEmulatorWorker(
         graph.waiting.update { it.after(pkg, result.outcome) }
         val asked = graph.pending.read()
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
-        attend(result, before, asked.firstNew(pkg, result.needsAnswer))
+        val which = asked.firstNew(pkg, result.needsAnswer)
+        graph.notifier.attention(result.attention(before, graph.records.read(), which))
         return when (val outcome = result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
             BackupOutcome.SignedOut -> {
@@ -170,42 +173,6 @@ class SyncEmulatorWorker(
             else -> Result.success()
         }
     }
-
-    /** Asks for what only the player can settle, naming the first game each time; [which] is new this run. */
-    private fun attend(
-        result: SyncResult.Ran,
-        before: SyncRecords,
-        which: String?,
-    ) {
-        val notifier = graph.notifier
-        which?.let { notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
-        newGameError(before)?.let { (path, error) ->
-            notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, error)
-        }
-        graph.records
-            .read()
-            .conflicts.values
-            .firstOrNull { it.key !in before.conflicts }
-            ?.let { notifier.attention(AttentionKind.CONFLICT, File(it.path).name) }
-        result.deferred.firstOrNull()?.let { notifier.attention(AttentionKind.NEWER_IN_ROMM, File(it).name) }
-    }
-
-    /** A game whose backup failed in this run for a reason it hadn't failed for before, with that reason. */
-    private fun newGameError(before: SyncRecords): Pair<String, String>? =
-        graph.records
-            .read()
-            .games
-            .entries
-            .firstNotNullOfOrNull { (key, record) ->
-                val known =
-                    before.games[key]
-                        ?.errors
-                        ?.all
-                        .orEmpty()
-                record.errors.all
-                    .firstOrNull { it !in known }
-                    ?.let { key.path to it }
-            }
 
     private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
 
