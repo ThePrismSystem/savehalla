@@ -1,13 +1,13 @@
 ---
 # savehalla-u46a
 title: Share the sigil state key, profile choice and state hash update between backup and pull
-status: todo
+status: completed
 type: task
 priority: low
 tags:
     - pr-7
 created_at: 2026-12-24T14:29:06Z
-updated_at: 2026-12-24T14:29:06Z
+updated_at: 2026-12-25T01:47:59Z
 parent: savehalla-bgm3
 ---
 
@@ -15,7 +15,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify A5, 
 
 ## Checklist
 
-- [ ] Do it, with tests where it changes behavior
+- [x] Do it, with tests where it changes behavior
 
 ## Review findings
 
@@ -38,3 +38,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify A5, 
 - **Why:** `TwoWayPlanner.states` compares against exactly this pair, so the two writers must agree.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+core/backup/RecordUpdates.kt holds sigilStateFor, withSigilState and GameRecord.withState; EmulatorRun.collectRequest builds every CollectRequest.

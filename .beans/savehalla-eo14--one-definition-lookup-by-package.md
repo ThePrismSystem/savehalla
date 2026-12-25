@@ -1,13 +1,13 @@
 ---
 # savehalla-eo14
 title: One definition lookup by package
-status: todo
+status: completed
 type: task
 priority: low
 tags:
     - pr-7
 created_at: 2026-12-24T14:29:06Z
-updated_at: 2026-12-24T14:29:06Z
+updated_at: 2026-12-25T01:47:59Z
 parent: savehalla-bgm3
 ---
 
@@ -15,7 +15,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify B3).
 
 ## Checklist
 
-- [ ] Do it, with tests where it changes behavior
+- [x] Do it, with tests where it changes behavior
 
 ## Review findings
 
@@ -34,3 +34,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify B3).
   - Retarget the three `DefinitionLoaderTest` assertions.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+List<EmulatorDefinition>.forPackage(pkg) is the one lookup; DefinitionLoader.forPackage is gone and SettingsViewModel takes graph::nameOf.

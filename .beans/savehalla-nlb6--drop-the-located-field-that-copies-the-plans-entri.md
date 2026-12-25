@@ -1,13 +1,13 @@
 ---
 # savehalla-nlb6
 title: Drop the located field that copies the plan's entries
-status: todo
+status: completed
 type: task
 priority: low
 tags:
     - pr-7
 created_at: 2026-12-24T14:29:06Z
-updated_at: 2026-12-24T14:29:06Z
+updated_at: 2026-12-25T01:47:59Z
 parent: savehalla-bgm3
 ---
 
@@ -15,7 +15,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify A4).
 
 ## Checklist
 
-- [ ] Do it, with tests where it changes behavior
+- [x] Do it, with tests where it changes behavior
 
 ## Review findings
 
@@ -33,3 +33,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify A4).
 - **Why:** this removes a parallel data path and a constructor parameter. Pulls, launch pulls and version restores then provably use the same file list for the safety copy.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+BackupPlan.located(path) reads a game's save files from the plan; TwoWayInput's copy is gone.

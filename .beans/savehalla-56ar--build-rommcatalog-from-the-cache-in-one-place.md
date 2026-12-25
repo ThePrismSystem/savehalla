@@ -1,13 +1,13 @@
 ---
 # savehalla-56ar
 title: Build RommCatalog from the cache in one place
-status: todo
+status: completed
 type: task
 priority: low
 tags:
     - pr-7
 created_at: 2026-12-24T14:29:06Z
-updated_at: 2026-12-24T14:29:06Z
+updated_at: 2026-12-25T01:47:59Z
 parent: savehalla-bgm3
 ---
 
@@ -15,7 +15,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify B2).
 
 ## Checklist
 
-- [ ] Do it, with tests where it changes behavior
+- [x] Do it, with tests where it changes behavior
 
 ## Review findings
 
@@ -32,3 +32,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify B2).
 - **Change:** add `fun CatalogCache.catalog() = RommCatalog(roms, platforms)` in `CatalogSync.kt` and use it at all seven sites.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+CatalogCache.catalog() builds RomM's game list from the cache in one place.

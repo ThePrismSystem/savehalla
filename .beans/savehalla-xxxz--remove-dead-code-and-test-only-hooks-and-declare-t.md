@@ -1,13 +1,13 @@
 ---
 # savehalla-xxxz
 title: Remove dead code and test-only hooks, and declare the log tag once
-status: todo
+status: completed
 type: task
 priority: low
 tags:
     - pr-7
 created_at: 2026-12-24T14:29:07Z
-updated_at: 2026-12-24T14:29:07Z
+updated_at: 2026-12-25T01:47:59Z
 parent: savehalla-bgm3
 ---
 
@@ -15,7 +15,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify C6, 
 
 ## Checklist
 
-- [ ] Do it, with tests where it changes behavior
+- [x] Do it, with tests where it changes behavior
 
 ## Review findings
 
@@ -44,3 +44,7 @@ PR 7: Docs, comments and cleanup. Found by: Simplification review (simplify C6, 
 **Log tag:** `"SaveHallaHelper"` is declared six times and inlined twice in `app/helper/*` (`HelperMain:19`, `EventFollower:99`, `AppOps:23`, `HelperServer:255,267`, `OsFileOwnership:75`, `AppWaker:46`, `Signals:23`). Make it one `HelperNames.LOG_TAG`, so `logcat -s` can't miss a file because of a typo.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+Removed unused Running imports, Tokens.FocusSlot, MAX_WALK_ENTRIES, the onStop test hook (FakeHelper calls its own after replying to a Stop) and Redact.kt; HelperNames.LOG_TAG is the helper's one log tag.

@@ -1,13 +1,13 @@
 ---
 # savehalla-1svn
 title: Name the arguments of constructors with several same-typed parameters
-status: todo
+status: completed
 type: task
 priority: low
 tags:
     - pr-7
 created_at: 2026-12-24T14:29:07Z
-updated_at: 2026-12-24T14:29:07Z
+updated_at: 2026-12-25T01:47:58Z
 parent: savehalla-bgm3
 ---
 
@@ -15,7 +15,7 @@ PR 7: Docs, comments and cleanup. Found by: Type design review (types S1).
 
 ## Checklist
 
-- [ ] Do it, with tests where it changes behavior
+- [x] Do it, with tests where it changes behavior
 
 ## Review findings
 
@@ -28,3 +28,7 @@ PR 7: Docs, comments and cleanup. Found by: Type design review (types S1).
 - `Conflict(path, romId, pkg, slot, remoteId…)` (`TwoWayStep.kt:22`): `slot` and `remoteId` are adjacent `Int?`.
 
 Paths in the findings: `P/` and `app/` mean `android/app/src/main/kotlin/io/github/theprismsystem/savehalla/`; `core/` means `android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/`.
+
+## Summary of Changes
+
+Named arguments for SaveUpload, StateUpload, StatusRow, SyncDecision.decide and TwoWayStep's Conflict; CollectRequest got its one factory (EmulatorRun.collectRequest) in u46a.
