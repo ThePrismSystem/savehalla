@@ -83,6 +83,8 @@ jobs:
     name: release-sign
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      hashes: ${{ steps.hashes.outputs.hashes }}
     permissions:
       contents: write
       # For the Sigstore signature: the workflow's GitHub identity is what Sigstore certifies.
@@ -135,6 +137,10 @@ jobs:
             exit 1
           fi
           sha256sum "savehalla-$VERSION.apk" > "savehalla-$VERSION.apk.sha256"
+      # The signed APK's checksum line, base64 encoded, as the provenance job takes it.
+      - name: Hand the APK's checksum to the provenance job
+        id: hashes
+        run: echo "hashes=$(base64 -w0 "savehalla-$VERSION.apk.sha256")" >> "$GITHUB_OUTPUT"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       # Keyless: the bundle holds the signature and a certificate for this workflow and tag, and the
       # signing is recorded in Sigstore's public log. SECURITY.md says how to check it.
@@ -151,3 +157,22 @@ jobs:
           fi
           gh release create "$TAG" "${options[@]}" \
             "savehalla-$VERSION.apk" "savehalla-$VERSION.apk.sha256" "savehalla-$VERSION.apk.sigstore.json"
+
+  # SLSA provenance for the signed APK: a signed record of the workflow, commit and tag that built
+  # it. SLSA's generator makes it in a workflow of its own, which the build can't reach, and attaches
+  # it to the release as savehalla-<version>.apk.intoto.jsonl. The README says how to check it.
+  provenance:
+    name: release-provenance
+    needs: [build, release]
+    permissions:
+      actions: read # The generator reads this run's workflow.
+      id-token: write # For the provenance's keyless signature.
+      contents: write # To attach the provenance to the release.
+    # The generator is referenced by its version tag, not a commit, because it checks its own ref to
+    # prove which builder made the provenance. OpenSSF Scorecard allows this one exception.
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0 # zizmor: ignore[unpinned-uses]
+    with:
+      base64-subjects: ${{ needs.release.outputs.hashes }}
+      provenance-name: savehalla-${{ needs.build.outputs.version }}.apk.intoto.jsonl
+      upload-assets: true
+      upload-tag-name: ${{ github.ref_name }}

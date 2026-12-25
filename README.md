@@ -104,6 +104,17 @@ cosign verify-blob savehalla-<version>.apk \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+Releases after 0.1.0-alpha.2 also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`,
+a signed record of the workflow, commit and tag that built the APK.
+[slsa-verifier](https://github.com/slsa-framework/slsa-verifier) checks it:
+
+```sh
+slsa-verifier verify-artifact savehalla-<version>.apk \
+  --provenance-path savehalla-<version>.apk.intoto.jsonl \
+  --source-uri github.com/ThePrismSystem/savehalla \
+  --source-tag v<version>
+```
+
 [Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to
 date. Add `https://github.com/ThePrismSystem/savehalla` there as an app and turn on
 Include prereleases, since every alpha is a prerelease.
