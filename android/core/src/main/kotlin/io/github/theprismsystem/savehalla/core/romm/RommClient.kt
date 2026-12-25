@@ -3,14 +3,10 @@ package io.github.theprismsystem.savehalla.core.romm
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.match.CatalogSource
 import io.github.theprismsystem.savehalla.core.signin.DeviceAuth
-import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
 /** The RomM 5.5 API calls SaveHalla makes. Every call throws [RommException] when it fails. */
@@ -39,7 +35,7 @@ class RommClient(
         scopes: List<String>,
     ): DeviceCode {
         val request = DeviceInitDto(identifier, name, CLIENT, PLATFORM, clientVersion, scopes)
-        val body = json(RommHttp.JSON.encodeToString(DeviceInitDto.serializer(), request))
+        val body = jsonBody(DeviceInitDto.serializer(), request)
         val code = api.post(api.url("api/auth/device/init").build(), body, DeviceCodeDto.serializer())
         return DeviceCode(
             code.deviceCode,
@@ -52,10 +48,7 @@ class RommClient(
     }
 
     override suspend fun pollDeviceToken(deviceCode: String): TokenPoll {
-        val body =
-            json(
-                RommHttp.JSON.encodeToString(DeviceTokenRequestDto.serializer(), DeviceTokenRequestDto(deviceCode)),
-            )
+        val body = jsonBody(DeviceTokenRequestDto.serializer(), DeviceTokenRequestDto(deviceCode))
         val answer = api.send(api.url("api/auth/device/token").build()) { post(body) }
         if (answer.code == RommHttp.BAD_REQUEST) {
             val detail = api.detailOf(answer.body)
@@ -65,10 +58,7 @@ class RommClient(
         return TokenPoll.Granted(granted.accessToken, granted.deviceId, granted.expiresAt, granted.scopes.toSet())
     }
 
-    override suspend fun platforms(): List<RommPlatform> =
-        api
-            .get(api.url("api/platforms").build(), ListSerializer(PlatformDto.serializer()))
-            .map { RommPlatform(it.id, it.slug, it.name) }
+    override suspend fun platforms(): List<RommPlatform> = api.platforms()
 
     override suspend fun roms(
         platformId: Int,
@@ -126,8 +116,6 @@ class RommClient(
         return api.post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer()).toState()
     }
 
-    private fun json(text: String): RequestBody = text.toRequestBody(JSON_TYPE)
-
     private fun multipart(
         field: String,
         fileName: String,
@@ -143,8 +131,6 @@ class RommClient(
         /** The client name RomM shows for this device. */
         private const val CLIENT = "SaveHalla"
         private const val PLATFORM = "android"
-        private val BINARY_TYPE = "application/octet-stream".toMediaType()
-        private val JSON_TYPE = "application/json".toMediaType()
         private val POLL_DETAILS =
             mapOf(
                 "authorization_pending" to TokenPoll.Pending,
