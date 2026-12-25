@@ -7,6 +7,7 @@
 [![Android checks](https://github.com/ThePrismSystem/savehalla/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/ThePrismSystem/savehalla/actions/workflows/android.yml)
 [![codecov](https://codecov.io/gh/ThePrismSystem/savehalla/graph/badge.svg?token=EJ2WKY4553)](https://codecov.io/gh/ThePrismSystem/savehalla)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ThePrismSystem/savehalla/badge)](https://scorecard.dev/viewer/?uri=github.com/ThePrismSystem/savehalla)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18691/badge)](https://www.bestpractices.dev/projects/18691)
 [![License: MIT](https://img.shields.io/github/license/ThePrismSystem/savehalla)](LICENSE)
 ![Android 11 or later](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
 ![Root required](https://img.shields.io/badge/root-required-E05D44)
