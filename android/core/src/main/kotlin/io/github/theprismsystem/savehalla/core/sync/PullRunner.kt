@@ -83,30 +83,8 @@ class PullRunner(
         located: List<String>,
         overwriteLocal: Boolean,
     ): PullOutcome =
-        withDevice { deviceId ->
-            val identity = target.game.identity
-            val unit = File(environment.tempDir.apply { mkdirs() }, "pull-${remote.id}.unit")
-            try {
-                when {
-                    identity == null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
-                    else ->
-                        fetch(target, pass.run.pkg) { client.downloadSave(remote.id, deviceId, unit) }
-                            ?: PullOutcome.Conflict.takeUnless { pass.proceed() }
-                            ?: restore(
-                                pass,
-                                SaveRestore(
-                                    target,
-                                    identity,
-                                    unit,
-                                    located,
-                                    overwriteLocal,
-                                    TwoWayPlanner.remoteToken(remote),
-                                ),
-                            )
-                }
-            } finally {
-                unit.delete()
-            }
+        downloadAndRestore(pass, target, remote, "pull") { identity, unit ->
+            SaveRestore(target, identity, unit, located, overwriteLocal, TwoWayPlanner.remoteToken(remote))
         }
 
     /**
@@ -120,15 +98,28 @@ class PullRunner(
         version: RommSave,
         located: List<String>,
     ): PullOutcome =
+        downloadAndRestore(pass, target, version, "version") { identity, unit ->
+            SaveRestore(target, identity, unit, located, true, null)
+        }
+
+    /** Downloads [save] to a temporary file named after [prefix], then restores it as [restoreOf] says. */
+    private suspend fun downloadAndRestore(
+        pass: PullPass,
+        target: GameTarget,
+        save: RommSave,
+        prefix: String,
+        restoreOf: (GameIdentity, File) -> SaveRestore,
+    ): PullOutcome =
         withDevice { deviceId ->
             val identity = target.game.identity
-            val unit = File(environment.tempDir.apply { mkdirs() }, "version-${version.id}.unit")
+            val unit = File(environment.tempDir.apply { mkdirs() }, "$prefix-${save.id}.unit")
             try {
                 when (identity) {
                     null -> failed(target, pass.run.pkg, "The game has no ID to restore it by")
                     else ->
-                        fetch(target, pass.run.pkg) { client.downloadSave(version.id, deviceId, unit) }
-                            ?: restore(pass, SaveRestore(target, identity, unit, located, true, null))
+                        fetch(target, pass.run.pkg) { client.downloadSave(save.id, deviceId, unit) }
+                            ?: PullOutcome.Conflict.takeUnless { pass.proceed() }
+                            ?: restore(pass, restoreOf(identity, unit))
                 }
             } finally {
                 unit.delete()
