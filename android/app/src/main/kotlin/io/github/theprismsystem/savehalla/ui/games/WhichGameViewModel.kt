@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +55,7 @@ class WhichGameViewModel(
 
     /** The question for [game], or null once it matches one RomM game or none. */
     private fun build(game: String): WhichGameUiState? {
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        val catalog = graph.catalog.read().catalog()
         val local =
             graph.library
                 .read()

@@ -10,7 +10,7 @@ import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -105,7 +105,7 @@ class VersionsViewModel(
         path: String,
         watched: Set<String>,
     ): Found? {
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        val catalog = graph.catalog.read().catalog()
         val game =
             graph.library
                 .read()

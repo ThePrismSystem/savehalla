@@ -7,7 +7,7 @@ import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.RowNotes
 import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,7 +38,7 @@ class GamesViewModel(
 
     private fun build(filter: GameFilter): GamesUiState {
         val library = graph.library.read()
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        val catalog = graph.catalog.read().catalog()
         val answers = graph.answers.read()
         val matcher = Matcher { it }
         // Before RomM's games are read every game would look missing from RomM, so none shows a match.

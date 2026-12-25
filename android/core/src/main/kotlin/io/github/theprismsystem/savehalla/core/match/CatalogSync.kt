@@ -27,6 +27,9 @@ data class CatalogCache(
     val wanted: Set<String> = emptySet(),
 )
 
+/** RomM's games as matching reads them. */
+fun CatalogCache.catalog(): RommCatalog = RommCatalog(roms, platforms)
+
 /** Reads RomM's games for the given platforms and keeps the last copy for when RomM can't be reached. */
 class CatalogSync(
     private val client: CatalogSource,
@@ -47,7 +50,7 @@ class CatalogSync(
         return platforms.all { PlatformSlugs.anyOf(wanted, it) }
     }
 
-    fun cached(): RommCatalog = store.read().let { RommCatalog(it.roms, it.platforms) }
+    fun cached(): RommCatalog = store.read().catalog()
 
     private suspend fun allRoms(platformId: Int): List<CatalogRom> {
         val roms = mutableListOf<CatalogRom>()

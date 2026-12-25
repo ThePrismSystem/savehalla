@@ -16,7 +16,7 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.launch.holding
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
@@ -138,7 +138,7 @@ class LaunchGuard(
         offer: LaunchDecision.Offer,
         glances: List<LaunchGlance>,
     ): LaunchUi {
-        val catalog = graph.catalog.read().let { RommCatalog(it.roms, it.platforms) }
+        val catalog = graph.catalog.read().catalog()
         return LaunchUi(
             offer.games.map { game ->
                 val path = game.target.game.path

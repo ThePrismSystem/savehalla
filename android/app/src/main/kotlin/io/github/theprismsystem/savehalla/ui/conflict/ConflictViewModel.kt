@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.ui.conflict
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -76,7 +76,7 @@ class ConflictViewModel(
         val rom =
             graph.catalog
                 .read()
-                .let { RommCatalog(it.roms, it.platforms) }
+                .catalog()
                 .byId(conflict.romId)
         return ConflictUiState(
             conflict.key,
