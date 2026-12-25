@@ -22,6 +22,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
 import io.github.theprismsystem.savehalla.core.sync.Versions
+import io.github.theprismsystem.savehalla.start.running
 import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker

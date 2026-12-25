@@ -13,6 +13,8 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import java.io.File
 import java.nio.file.Files
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -144,5 +146,35 @@ class RommGamesTest {
         runBlocking {
             answer(200, """[{"id":3,"slug":"gba","name":"Game Boy Advance"}]""")
             assertEquals(listOf(RommPlatform(3, "gba", "Game Boy Advance")), games.platforms())
+        }
+
+    @Test
+    fun aFileRommAlreadyHasCountsAsSent() =
+        runBlocking {
+            answer(400, """{"detail":"File Quest.gba already exists"}""")
+            games.uploadGame(GameUpload(7, file("Quest.gba", 4))) {}
+            answer(409, """{"detail":"The rom's folder has this file"}""")
+            games.uploadGame(GameUpload(7, file("Track 2.bin", 4), romId = 9)) {}
+            assertEquals(2, server.requestCount)
+            answer(400, """{"detail":"Platform not found"}""")
+            assertFailsWith<RommException.Http> { games.uploadGame(GameUpload(8, file("Other.gba", 4))) {} }
+            Unit
+        }
+
+    @Test
+    fun rommGetsTimeToJoinTheParts() =
+        runBlocking {
+            val hasty = OkHttpClient.Builder().readTimeout(Duration.ofMillis(200)).build()
+            answer(201, """{"upload_id":"u3"}""")
+            answer(200, """{"received":1,"total":1}""")
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(201)
+                    .headersDelay(600, TimeUnit.MILLISECONDS)
+                    .build(),
+            )
+            RommClient(server.url("/"), { "token" }, hasty).games.uploadGame(GameUpload(7, file("Big.iso", 4))) {}
+            assertEquals(3, server.requestCount)
         }
 }

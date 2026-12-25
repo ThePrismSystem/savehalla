@@ -2,13 +2,15 @@ package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.SetBootLine
 import io.github.theprismsystem.savehalla.core.helper.refusal
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.service.AttentionKind
@@ -30,18 +32,17 @@ class StartHelperWorker(
         coroutineScope {
             val graph = SyncGraph.get(applicationContext)
             val settings = graph.settings.read()
-            val launched = graph.startHelper(this)
-            when (launched) {
-                is LaunchResult.Running -> {
+            // With nothing to hold or watch any more, a helper that isn't running is as good as told.
+            val launched =
+                if (inputData.getBoolean(KEY_IF_RUNNING, false)) {
+                    graph.launcher(this).attach() ?: return@coroutineScope Result.success()
+                } else {
+                    graph.startHelper(this)
+                }
+            when {
+                launched is LaunchResult.Running -> {
                     try {
-                        val watching = launched.session.call { settings.watchRequest(it) }.first
-                        val boot =
-                            if (settings.starter == StartFile.STARTER) {
-                                launched.session.call { SetBootLine(it, settings.startAtBoot) }.first
-                            } else {
-                                null
-                            }
-                        listOfNotNull(watching, boot).firstNotNullOfOrNull { it.refusal() }?.let {
+                        tell(launched.session, settings)?.let {
                             graph.notifier.attention(AttentionKind.HELPER_REFUSED, null, it)
                         }
                     } finally {
@@ -49,25 +50,48 @@ class StartHelperWorker(
                     }
                     Result.success()
                 }
-                else -> Result.failure()
+                launched.worthRetrying() && runAttemptCount < TRIES -> Result.retry()
+                // Not a failure to WorkManager, which would drop a start queued behind this one.
+                else -> Result.success()
             }
         }
 
+    /** Tells the helper what to watch, and whether it starts at boot; why it refused, or null. */
+    private suspend fun tell(
+        session: HelperSession,
+        settings: Settings,
+    ): String? {
+        val watching = session.call { settings.watchRequest(it) }.first
+        val boot =
+            if (settings.starter == StartFile.STARTER) {
+                session.call { SetBootLine(it, settings.startAtBoot) }.first
+            } else {
+                null
+            }
+        return listOfNotNull(watching, boot).firstNotNullOfOrNull { it.refusal() }
+    }
+
     companion object {
         const val NAME = "start-helper"
+        private const val KEY_IF_RUNNING = "if-running"
+
+        /** How often a start is tried again; the next check or a tap tries after that. */
+        private const val TRIES = 5
 
         /**
          * Starts the helper and hands it the watch and hold lists. A start asked for while one runs, as
-         * after a setting change during a root prompt, runs again after it with the settings then.
+         * after a setting change during a root prompt, runs again after it with the settings then. With
+         * [ifRunning] a helper that isn't running is left alone.
          */
-        fun enqueue(context: Context) {
-            WorkManager
-                .getInstance(context)
-                .enqueueUniqueWork(
-                    NAME,
-                    ExistingWorkPolicy.APPEND_OR_REPLACE,
-                    OneTimeWorkRequestBuilder<StartHelperWorker>().build(),
-                )
+        fun enqueue(
+            context: Context,
+            ifRunning: Boolean = false,
+        ) {
+            val request =
+                OneTimeWorkRequestBuilder<StartHelperWorker>()
+                    .setInputData(workDataOf(KEY_IF_RUNNING to ifRunning))
+                    .build()
+            WorkManager.getInstance(context).join(NAME, request)
         }
     }
 }

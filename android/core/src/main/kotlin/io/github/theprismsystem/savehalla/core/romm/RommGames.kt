@@ -9,7 +9,8 @@ import java.io.RandomAccessFile
 
 /**
  * Sends RomM a game file in chunks, as `POST /api/roms/upload/start`, a `PUT` for each chunk, then
- * `complete`; an upload that fails partway is cancelled so RomM drops what it got.
+ * `complete`; an upload that fails partway is cancelled so RomM drops what it got. A file RomM already has
+ * by that name counts as sent: an earlier try got there though its answer didn't arrive.
  */
 class RommGames internal constructor(
     private val api: RommHttp,
@@ -30,16 +31,22 @@ class RommGames internal constructor(
                 header("x-upload-total-chunks", chunks.toString())
                 post(jsonBody(UploadStartDto.serializer(), UploadStartDto(upload.romId, upload.fileName)))
             }
+        if (alreadyThere(start)) return
         val id = api.decode(api.check(start), UploadStartedDto.serializer()).uploadId
         var done = false
         try {
             sendChunks(id, upload, chunks, progress)
-            api.check(api.send(api.url("api/roms/upload/$id/complete").build()) { post(EMPTY) })
+            api.check(api.send(api.url("api/roms/upload/$id/complete").build(), slow = true) { post(EMPTY) })
             done = true
         } finally {
             if (!done) withContext(NonCancellable) { cancel(id) }
         }
     }
+
+    /** RomM answers 409 for a file in a game's folder and 400 for one in a platform's. */
+    private fun alreadyThere(start: RommHttp.Answer): Boolean =
+        start.code == RommHttp.CONFLICT ||
+            (start.code == RommHttp.BAD_REQUEST && api.detailOf(start.body).orEmpty().endsWith("already exists"))
 
     /** Every chunk but the last is `ceil(size / chunks)` bytes, as RomM counts them. */
     private suspend fun sendChunks(
@@ -58,7 +65,7 @@ class RommGames internal constructor(
                 file.seek(from)
                 file.readFully(bytes)
                 api.check(
-                    api.send(api.url("api/roms/upload/$id").build()) {
+                    api.send(api.url("api/roms/upload/$id").build(), slow = true) {
                         header("x-chunk-index", index.toString())
                         put(bytes.toRequestBody(BINARY_TYPE))
                     },

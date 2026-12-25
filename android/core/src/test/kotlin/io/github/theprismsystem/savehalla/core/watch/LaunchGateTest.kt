@@ -17,7 +17,7 @@ class LaunchGateTest {
         at: Long = 0,
         hold: Set<String> = setOf(PKG),
         closed: Set<String> = emptySet(),
-    ) = gate.onEvent(HelperEvent(type, PKG, pid, at), hold, closed)
+    ) = gate.onEvent(HelperEvent(type, PKG, pid, at), hold, closed, nowMs = at)
 
     @Test
     fun releaseAllEndsEveryHold() {
@@ -103,6 +103,13 @@ class LaunchGateTest {
         assertNull(event(EventType.DIED))
         assertNull(gate.release(PKG, 1))
         assertEquals(emptyList(), gate.due(60_000))
+    }
+
+    @Test
+    fun doesNotHoldAStartReadLate() {
+        val start = HelperEvent(EventType.BOUND, PKG, 1, 1_000)
+        assertNull(gate.onEvent(start, setOf(PKG), emptySet(), nowMs = 3_001))
+        assertEquals(LaunchGate.Hold(PKG, 1, 1_000), gate.onEvent(start, setOf(PKG), emptySet(), nowMs = 3_000))
     }
 
     private companion object {

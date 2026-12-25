@@ -1,10 +1,12 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import android.content.pm.ServiceInfo
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -18,7 +20,9 @@ import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.sync.upToDate
 import io.github.theprismsystem.savehalla.core.upload.GameUploader
 import io.github.theprismsystem.savehalla.service.AttentionKind
+import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -50,9 +54,11 @@ class UploadGamesWorker(
                 catalog,
                 graph.answers::read,
                 LibraryScanner(graph.definitions, SigilGameIdentifier())::ensureHashes,
-            ) {
-                graph.uploadingGame.value =
-                    it
+            ) { path ->
+                graph.uploadingGame.value = path
+                // Android stops an ordinary job after about 10 minutes, too short for a large game. From the
+                // background it may refuse this; the upload then goes on as an ordinary job.
+                if (path != null) setForegroundAsync(foreground(File(path).name))
             }
         val games =
             graph.library
@@ -70,6 +76,13 @@ class UploadGamesWorker(
             Result.retry()
         }
     }
+
+    private fun foreground(game: String) =
+        ForegroundInfo(
+            Notifier.GAME_UPLOAD_ID,
+            graph.notifier.uploadingGame(game),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        )
 
     companion object {
         internal const val NAME = "upload-games"

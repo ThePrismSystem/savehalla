@@ -12,6 +12,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -542,6 +543,14 @@ class RommClientTest {
                 assertFalse(url.toString().trimEnd('/') in text, text)
             }
         }
+
+    /** The save may be in RomM by then; see [RommClient.uploadSave]. */
+    @Test
+    fun onlyALostAnswerMayHaveWorked() {
+        assertTrue(RommException.Unreachable(SocketTimeoutException("timeout")).mayHaveWorked)
+        assertFalse(RommException.Unreachable(IOException("refused")).mayHaveWorked)
+        assertFalse(RommException.Http(500, "broken").mayHaveWorked)
+    }
 
     private companion object {
         const val TOKEN = "rmm_secret_token_value"

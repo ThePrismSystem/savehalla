@@ -67,6 +67,7 @@ class UploadGamesViewModel(
 
     /** Closes the sign-in; the setting stays off. */
     fun close() {
+        signIn.cancel()
         asking.value = false
     }
 

@@ -141,7 +141,7 @@ class HelperServer(
         val (closed, hold) =
             synchronized(detector) {
                 val closed = detector.onEvent(event)
-                closed to gate.onEvent(event, holding, detector.closed())
+                closed to gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis())
             }
         // Only a process that really is the emulator gets paused, whatever the event says.
         val held = hold?.takeIf { owner.owns(it.pid, it.pkg) }

@@ -103,13 +103,19 @@ class SyncGraph private constructor(
         AccountRepository(
             settings,
             TokenVault(context),
-            onSignOut = { UploadGamesWorker.cancel(context) },
+            onSignOut = {
+                UploadGamesWorker.cancel(context)
+                // Or it goes on pausing the emulators it was told to hold as they start.
+                StartHelperWorker.enqueue(context, ifRunning = true)
+            },
             // Closes seen while RomM refused the token were skipped; back those emulators up now.
             onSignedIn = { now ->
                 now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it) }
                 // Signing out cancelled the twice-daily upload the switch still asks for.
                 if (now.uploadGames) UploadGamesWorker.schedule(context)
+                if (now.backupStarted) StartHelperWorker.enqueue(context)
             },
+            onRefused = { StartHelperWorker.enqueue(context, ifRunning = true) },
         ) { change ->
             WorkManager.getInstance(context).cancelAllWorkByTag(SyncEmulatorWorker.TAG)
             UploadGamesWorker.cancel(context)

@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.start
 
+import com.topjohnwu.superuser.NoShellException
 import com.topjohnwu.superuser.Shell
 import io.github.theprismsystem.savehalla.DeviceOnly
 import kotlinx.coroutines.Dispatchers
@@ -23,13 +24,28 @@ class SuStarter : Starter {
 
     override suspend fun start(command: String): StartResult =
         withContext(Dispatchers.IO) {
-            val shell = Shell.getShell()
-            if (!shell.isRoot) return@withContext StartResult.Denied
-            val result = shell.newJob().add(command).exec()
-            if (result.isSuccess) {
-                StartResult.Sent
-            } else {
-                StartResult.Failed(result.err.joinToString(" ").ifEmpty { "su exited ${result.code}" })
+            try {
+                // A shell of its own: libsu keeps its main one for good, so a refusal would stand until the app
+                // restarts, and a root shell would stay open.
+                Shell.Builder
+                    .create()
+                    .build()
+                    .use { shell -> run(shell, command) }
+            } catch (e: NoShellException) {
+                StartResult.Failed(e.message ?: "Android gave SaveHalla no shell")
             }
         }
+
+    private fun run(
+        shell: Shell,
+        command: String,
+    ): StartResult {
+        if (!shell.isRoot) return StartResult.Denied
+        val result = shell.newJob().add(command).exec()
+        return if (result.isSuccess) {
+            StartResult.Sent
+        } else {
+            StartResult.Failed(result.err.joinToString(" ").ifEmpty { "su exited ${result.code}" })
+        }
+    }
 }

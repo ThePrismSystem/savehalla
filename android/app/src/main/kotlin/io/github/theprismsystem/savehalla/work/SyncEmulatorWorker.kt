@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -109,7 +108,8 @@ class SyncEmulatorWorker(
         val failure = runFailureOf(e)
         Log.w(TAG, "Sync of $pkg stopped: ${e.forLog()}")
         graph.noteProblem(pkg, failure.message)
-        return if (failure is RunFailure.Retry) Result.retry() else Result.failure()
+        // Not a failure to WorkManager, which would drop the runs queued behind this one.
+        return if (failure is RunFailure.Retry) Result.retry() else Result.success()
     }
 
     private suspend fun sync(
@@ -150,8 +150,9 @@ class SyncEmulatorWorker(
         val (result, before) = ran
         if (result !is SyncResult.Ran) return Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
+        val asked = graph.pending.read()
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
-        attend(result, before)
+        attend(result, before, asked.firstNew(pkg, result.needsAnswer))
         return when (val outcome = result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
             BackupOutcome.SignedOut -> {
@@ -170,13 +171,14 @@ class SyncEmulatorWorker(
         }
     }
 
-    /** Asks for what only the player can settle, naming the first game each time. */
+    /** Asks for what only the player can settle, naming the first game each time; [which] is new this run. */
     private fun attend(
         result: SyncResult.Ran,
         before: SyncRecords,
+        which: String?,
     ) {
         val notifier = graph.notifier
-        result.needsAnswer.firstOrNull()?.let { notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
+        which?.let { notifier.attention(AttentionKind.WHICH_GAME, File(it).name) }
         newGameError(before)?.let { (path, error) ->
             notifier.attention(AttentionKind.UPLOAD_FAILED, File(path).name, error)
         }
@@ -230,10 +232,7 @@ class SyncEmulatorWorker(
                     .addTag(TAG)
                     .addTag(tag(pkg))
                     .build()
-            WorkManager
-                .getInstance(
-                    context,
-                ).enqueueUniqueWork("sync-$pkg", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            WorkManager.getInstance(context).join("sync-$pkg", request)
         }
     }
 }

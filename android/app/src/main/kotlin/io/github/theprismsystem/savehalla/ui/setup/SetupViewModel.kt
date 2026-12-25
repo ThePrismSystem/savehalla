@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.running
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -69,7 +70,7 @@ class SetupViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
             val next = next(settings)
-            val starters = graph.starters().filter { it.available() }.map { it.id }
+            val starters = graph.availableStarters()
             signIn.prefill(settings.serverUrl)
             local.update { it.copy(reached = next, helper = HelperUi(starters)) }
         }
@@ -104,6 +105,11 @@ class SetupViewModel(
     /** Looks again at what changed outside the app, such as files access after returning from Android's settings. */
     fun refresh() {
         changes.update { it + 1 }
+        viewModelScope.launch(Dispatchers.IO) {
+            // KernelSU shows apps its su only once the player has allowed them.
+            val starters = graph.availableStarters()
+            local.update { it.copy(helper = it.helper.copy(starters = starters)) }
+        }
     }
 
     fun startHelper(starter: String) {
@@ -169,6 +175,8 @@ class SetupViewModel(
         const val STOP_MS = 5_000L
     }
 }
+
+private suspend fun SyncGraph.availableStarters() = starters().filter { it.available() }.map { it.id }
 
 internal fun deviceName(app: Application): String =
     Global.getString(app.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL

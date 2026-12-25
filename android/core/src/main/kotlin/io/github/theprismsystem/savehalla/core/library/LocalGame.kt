@@ -38,6 +38,12 @@ data class LibraryIndex(
                 unavailable.none { game.path == it || game.path.startsWith("$it/") }
         }
 
+    /** This index with [games] in place of the ones it has at their paths. */
+    fun with(games: Collection<LocalGame>): LibraryIndex {
+        val paths = games.map { it.path }.toSet()
+        return copy(games = (this.games.filter { it.path !in paths } + games).sortedBy { it.path })
+    }
+
     /**
      * This scan with what other syncs wrote while it ran: the games installed in emulators, and
      * hashes read since for files that haven't changed.

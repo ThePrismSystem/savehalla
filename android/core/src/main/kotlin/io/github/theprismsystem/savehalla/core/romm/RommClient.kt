@@ -8,6 +8,7 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
+import java.net.SocketTimeoutException
 
 /** The RomM 5.5 API calls SaveHalla makes. Every call throws [RommException] when it fails. */
 class RommClient(
@@ -73,7 +74,7 @@ class RommClient(
                 .addQueryParameter("offset", offset.toString())
                 .addQueryParameter("limit", limit.toString())
                 .build()
-        val page = api.get(url, RomPageDto.serializer())
+        val page = api.get(url, RomPageDto.serializer(), slow = true)
         return RomPage(page.items.map { it.toCatalogRom() }, page.total)
     }
 
@@ -92,11 +93,11 @@ class RommClient(
         upload.keep?.let { url.addQueryParameter("autocleanup_limit", it.toString()) }
         val body = multipart("saveFile", upload.fileName, upload.body)
         return try {
-            api.post(url.build(), body, SaveDto.serializer()).toSave()
-        } catch (e: RommException.Http) {
-            // RomM may have taken the upload though its answer didn't arrive readable. If the newest save this
-            // device made in the slot has the same contents, uploading again would only add a copy.
-            if (!e.unreadableAnswer) throw e
+            api.post(url.build(), body, SaveDto.serializer(), slow = true).toSave()
+        } catch (e: RommException) {
+            // RomM may have taken the upload though its answer didn't arrive in time or readable. If the newest
+            // save this device made in the slot has the same contents, uploading again would only add a copy.
+            if (!e.mayHaveWorked) throw e
             sync
                 .saves(listOf(upload.romId), upload.slot, upload.deviceId)
                 .filter { it.originDeviceId == upload.deviceId }
@@ -114,7 +115,9 @@ class RommClient(
                 .addQueryParameter("emulator_version", upload.emulatorVersion)
                 .addQueryParameter("device_id", upload.deviceId)
                 .build()
-        return api.post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer()).toState()
+        return api
+            .post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer(), slow = true)
+            .toState()
     }
 
     private fun multipart(
@@ -141,3 +144,7 @@ class RommClient(
             )
     }
 }
+
+/** Whether RomM may have done what was asked, though no answer that says so arrived. */
+internal val RommException.mayHaveWorked: Boolean
+    get() = (this is RommException.Http && unreadableAnswer) || cause is SocketTimeoutException

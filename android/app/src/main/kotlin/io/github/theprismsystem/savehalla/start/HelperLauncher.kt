@@ -73,14 +73,12 @@ class HelperLauncher(
         return start(preferred)
     }
 
-    /** The running helper's greeting, without starting one; null when none of this version runs. */
-    suspend fun running(): HelloOk? {
+    /** The helper of this version that already runs, or null; it starts none. */
+    suspend fun attach(): LaunchResult.Running? {
         val session = connect() ?: return null
-        return try {
-            hello(session)
-        } finally {
-            session.close()
-        }
+        val hello = hello(session)
+        if (hello == null) session.close()
+        return hello?.let { LaunchResult.Running(session, it) }
     }
 
     /** Stops the running helper, if any, and starts a new one. */
@@ -162,3 +160,6 @@ class HelperLauncher(
         const val RETIRE_POLLS = 8
     }
 }
+
+/** The running helper's greeting, without starting one; null when none of this version runs. */
+suspend fun HelperLauncher.running(): HelloOk? = attach()?.also { it.session.close() }?.hello

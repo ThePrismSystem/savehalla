@@ -5,8 +5,11 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 
 /**
  * One value kept as JSON in [file], with a copy of the last good write as `<name>.bak`. Writes go to
@@ -28,14 +31,40 @@ class JsonFileStore<T>(
 
     private val backup = File(file.parentFile, "${file.name}.bak")
 
+    /** The value last read or written, with the file it's in, so a store asked every few seconds isn't parsed again. */
+    private var known: Pair<Stamp, T>? = null
+
+    /** Tells one version of a file from the next: each write makes a new file. */
+    private data class Stamp(
+        val key: Any?,
+        val modified: FileTime,
+        val size: Long,
+    )
+
     fun read(): T =
         synchronized(lock) {
-            when {
-                file.exists() -> decoded(file) ?: recovered()
-                // A crash while a damaged file was being replaced leaves only the backup.
-                backup.exists() -> fromBackup()
-                else -> default()
-            }
+            val kept = known
+            if (kept != null && kept.first == stamp()) kept.second else load().also(::keep)
+        }
+
+    private fun load(): T =
+        when {
+            file.exists() -> decoded(file) ?: recovered()
+            // A crash while a damaged file was being replaced leaves only the backup.
+            backup.exists() -> fromBackup()
+            else -> default()
+        }
+
+    private fun keep(value: T) {
+        known = stamp()?.let { it to value }
+    }
+
+    private fun stamp(): Stamp? =
+        try {
+            val read = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+            Stamp(read.fileKey(), read.lastModifiedTime(), read.size())
+        } catch (_: IOException) {
+            null
         }
 
     fun write(value: T) {
@@ -44,6 +73,7 @@ class JsonFileStore<T>(
             val bytes = JSON.encodeToString(serializer, value).toByteArray()
             replace(file, bytes)
             replace(backup, bytes)
+            keep(value)
         }
     }
 
