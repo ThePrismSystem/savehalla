@@ -7,16 +7,21 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class LibraryScannerTest {
     private val dir: File = Files.createTempDirectory("library").toFile()
+    private var identifierVersion = "1"
     private val calls = mutableListOf<Pair<String, String?>>()
 
     /** Knows a game by the platform its file name starts with: "ps2-..." is a PS2 game. */
     private val identifier =
         object : GameIdentifier {
+            override val version get() = identifierVersion
+
             override fun identify(
                 path: String,
                 platform: String?,
@@ -87,8 +92,10 @@ class LibraryScannerTest {
         val locked = file("gamecube-mario.iso")
         val playlist = file("psx-ff7.m3u", "disc1.cue")
         check(locked.setReadable(false) && playlist.setReadable(false)) { "These tests don't run as root" }
+        val index = scan()
         // The other games still come through; the files it can't read wait for a later scan.
-        assertEquals(listOf("gamecube-luigi.rvz"), names(scan()))
+        assertEquals(listOf("gamecube-luigi.rvz"), names(index))
+        assertEquals(setOf(locked.path, playlist.path), index.unavailable)
     }
 
     @Test
@@ -208,6 +215,64 @@ class LibraryScannerTest {
         assertEquals(emptyList(), scanner.scan(listOf(File(dir, "none")), LibraryIndex(emptyList())).games)
     }
 
+    @Test
+    fun whatCantBeReadNowKeepsItsGames() {
+        val rom = file("gamecube-mario.iso")
+        file("PS2/ps2-ico.chd")
+        val before = scan()
+        val folder = File(dir, "PS2")
+        rom.writeText("a newer dump")
+        check(rom.setReadable(false) && folder.setReadable(false)) { "These tests don't run as root" }
+        try {
+            val after = scan(before)
+            assertEquals(before.games, after.games)
+            assertEquals(setOf(rom.path, folder.path), after.unavailable)
+        } finally {
+            folder.setReadable(true)
+        }
+    }
+
+    @Test
+    fun foldersAndroidKeepsPrivateAreNoFailure() {
+        file("gamecube-luigi.rvz")
+        val data = File(dir, "Android/data").apply { mkdirs() }
+        check(data.setReadable(false)) { "These tests don't run as root" }
+        assertEquals(emptySet(), scan().unavailable)
+        data.setReadable(true)
+    }
+
+    @Test
+    fun aGameWithoutAnIdIsReadAgainAndKeepsItsHashes() {
+        val rom = file("mystery.iso")
+        val first = scan()
+        calls.clear()
+        val hashed = first.copy(games = first.games.map { it.copy(hashes = FileHashes("kept", "kept", "kept")) })
+        val again = scan(hashed).games.single()
+        assertEquals(listOf("mystery.iso", "mystery.iso"), calls.map { it.first })
+        assertEquals("kept", again.hashes?.md5)
+        rom.writeText("changed since")
+        assertEquals(FileHasher.hash(rom), scan(hashed).games.single().hashes)
+    }
+
+    @Test
+    fun aNewerIdentifierReadsEveryGameAgain() {
+        file("gamecube-luigi.rvz")
+        val first = scan()
+        identifierVersion = "2"
+        calls.clear()
+        val newer = LibraryScanner(definitions, identifier, hashLimit = LIMIT)
+        assertFalse(first.games.single().identifiedBy == newer.version)
+        assertTrue(first.isOlderThan(newer.version))
+        // Neither a game on a card that's out nor an installed one makes every sync scan again.
+        assertFalse(first.copy(unavailable = setOf(dir.path)).isOlderThan(newer.version))
+        assertFalse(first.copy(unavailable = setOf(first.games.single().path)).isOlderThan(newer.version))
+        assertFalse(LibraryIndex(first.games.map { it.copy(installedBy = "org.emu") }).isOlderThan(newer.version))
+        val second = newer.scan(listOf(dir), first)
+        assertFalse(second.isOlderThan(newer.version))
+        assertEquals(1, calls.size)
+        assertTrue(second.games.single().identifiedBy == newer.version)
+    }
+
     private companion object {
         const val LIMIT = 1024L
     }
@@ -278,6 +343,7 @@ class LibraryScannerTest {
                 null,
                 isFolder = true,
                 installedBy = "org.vita3k.emulator",
+                identifiedBy = scanner.version,
             ),
             game,
         )

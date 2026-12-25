@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -52,6 +53,8 @@ data class GamesUiState(
     val rows: List<GameRow>,
     /** The game ID read from each file, for "Matched by game ID". */
     val titleIds: Map<String, String>,
+    /** Whether RomM's games have been read; until then none is known to be missing from RomM. */
+    val rommRead: Boolean = true,
 )
 
 data class GamesActions(
@@ -84,7 +87,7 @@ fun GamesScreen(
             }
         }
         if (state.rows.isEmpty()) {
-            Empty(state.filter, actions.onAddFolder)
+            Empty(state, actions.onAddFolder)
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 state.rows.groupBy { it.group }.forEach { (group, rows) ->
@@ -120,15 +123,17 @@ private fun filterLabel(filter: GameFilter) =
 
 @Composable
 private fun Empty(
-    filter: GameFilter,
+    state: GamesUiState,
     onAddFolder: () -> Unit,
 ) {
+    val filter = state.filter
     Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val text =
             when (filter) {
                 GameFilter.ALL -> R.string.games_empty
                 GameFilter.NEEDS_ANSWER -> R.string.games_empty_needs_answer
-                GameFilter.NOT_IN_ROMM -> R.string.games_empty_not_in_romm
+                GameFilter.NOT_IN_ROMM ->
+                    if (state.rommRead) R.string.games_empty_not_in_romm else R.string.games_romm_not_read
             }
         Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = Tokens.TextSecondary)
         if (filter == GameFilter.ALL) Button(onAddFolder) { Text(stringResource(R.string.action_add_folder)) }
@@ -184,16 +189,29 @@ private fun GameItem(
     }
 }
 
-/** What stands in the way of the game's saves: RetroArch has no core for it, or it isn't in RomM yet. */
+/** What stands in the way of the game's saves, or of the game itself going to RomM. */
 @Composable
 private fun Notes(row: GameRow) {
     val text =
         when (val note = row.upload) {
             UploadNote.WaitingForScan -> stringResource(R.string.upload_waiting_for_scan, row.title)
             is UploadNote.NoPlatform -> stringResource(R.string.upload_no_platform, note.platform, row.title)
+            is UploadNote.Failed ->
+                stringResource(
+                    if (note.again) R.string.upload_failed_again else R.string.upload_failed,
+                    row.title,
+                    note.reason,
+                )
             null -> null
         }
-    val notes = listOfNotNull(stringResource(R.string.games_no_core).takeIf { row.noCore }, text)
+    val leftOut =
+        when (row.leftOut) {
+            LeftOut.NO_ID -> stringResource(R.string.games_no_id)
+            LeftOut.HISTORY_UNREADABLE -> stringResource(R.string.games_history_unreadable)
+            LeftOut.NO_CORE_INFO -> stringResource(R.string.games_no_core_info)
+            null -> null
+        }
+    val notes = listOfNotNull(leftOut, stringResource(R.string.games_no_core).takeIf { row.noCore }, text)
     notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary) }
 }
 

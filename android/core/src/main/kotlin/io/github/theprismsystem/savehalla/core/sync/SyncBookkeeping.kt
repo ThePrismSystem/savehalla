@@ -3,6 +3,8 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
@@ -72,5 +74,52 @@ internal fun SyncStores.dropQuestions(
     records.update { all ->
         val gone = all.conflicts.filterValues { it.pkg == pkg && it.path in paths }.keys
         all.copy(conflicts = all.conflicts - gone)
+    }
+}
+
+/** The games left out with [reasons], by path, in place of what was noted for [pkg] before. */
+internal fun SyncRecords.leftOutIn(
+    pkg: String,
+    reasons: Map<String, LeftOut>,
+): Map<GameKey, LeftOut> = leftOut.filterKeys { it.pkg != pkg } + reasons.mapKeys { GameKey(pkg, it.key) }
+
+/** Notes the matched games of [pkg]'s whose ID can't be read, so none of the saves can be told to be theirs. */
+internal fun SyncStores.noteWithoutId(
+    pkg: String,
+    targets: List<GameTarget>,
+) {
+    val known = records.read()
+    val now =
+        known.leftOutIn(
+            pkg,
+            targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID },
+        )
+    if (now != known.leftOut) records.update { it.copy(leftOut = now) }
+}
+
+/** Drops the errors of state files no longer in [snapshot]; one still to come from RomM is noted again. */
+internal fun SyncStores.forgetGoneStates(
+    pkg: String,
+    targets: List<GameTarget>,
+    snapshot: SaveSnapshot,
+) {
+    val keys = targets.map { GameKey(pkg, it.game.path) }.toSet()
+    val gone = { path: String -> path !in snapshot.entries }
+    if (records.read().games.none { (key, game) ->
+            key in keys &&
+                game.errors.states.keys
+                    .any(gone)
+        }
+    ) {
+        return
+    }
+    records.update { all ->
+        all.copy(
+            games =
+                all.games.mapValues { (key, game) ->
+                    if (key !in keys) return@mapValues game
+                    game.copy(errors = game.errors.copy(states = game.errors.states.filterKeys { !gone(it) }))
+                },
+        )
     }
 }

@@ -82,11 +82,11 @@ class LocalRootAccessTest {
         }
 
     @Test
-    fun textTooLargeToReadIsNull() =
+    fun textTooLargeToReadThrows() =
         runTest {
             val big = file("Config/huge.ini", "")
             big.writeBytes(ByteArray(HelperRequestHandler.MAX_TEXT + 1))
-            assertNull(access.readText(big.path))
+            assertFailsWith<FileTooLarge> { access.readText(big.path) }
         }
 
     @Test

@@ -306,3 +306,10 @@ fun missingOrThrow(response: HelperResponse): Nothing? =
 /** A failure's code and message, or the unexpected answer itself, for an error message. */
 fun HelperResponse.describe(): String =
     (this as? Failure)?.let { "${it.code}: ${it.message}" } ?: "Unexpected answer from the helper: $this"
+
+/**
+ * Why the helper didn't do what it was told, or null when it did. NOT_FOUND counts as done: there was nothing
+ * to change, as on a firmware without a boot script.
+ */
+fun HelperResponse.refusal(): String? =
+    if (this is Ok || (this is Failure && code == FailureCode.NOT_FOUND)) null else describe()

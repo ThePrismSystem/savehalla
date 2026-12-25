@@ -32,7 +32,7 @@ class FuzzTargetsTest {
     }
 
     @Test
-    fun settingsFilesOfAnyTextAreReadWithoutThrowing() {
+    fun settingsFilesOfAnyTextAreReadOrReported() {
         val known =
             listOf(
                 """<map><string name="customUserDirPath">/sdcard/Dolphin</string></map>""",

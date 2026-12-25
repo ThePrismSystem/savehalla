@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
@@ -39,7 +40,7 @@ class PutBacksTest {
             }
         records.write(
             SyncRecords(
-                games = mapOf(KEY to GameRecord(1, pkg = PKG, lastError = "stopped")),
+                games = mapOf(KEY to GameRecord(1, pkg = PKG, errors = GameErrors(pull = "stopped"))),
                 pendingPutBacks = mapOf(KEY to kept.path),
             ),
         )
@@ -68,7 +69,7 @@ class PutBacksTest {
                 .read()
                 .games
                 .getValue(KEY)
-                .lastError,
+                .problem,
         )
     }
 
@@ -150,7 +151,7 @@ class PutBacksTest {
                 .read()
                 .games
                 .getValue(KEY)
-                .lastError,
+                .problem,
         )
 
         File(waiting("a.sav"), "manifest.json").writeText("{")

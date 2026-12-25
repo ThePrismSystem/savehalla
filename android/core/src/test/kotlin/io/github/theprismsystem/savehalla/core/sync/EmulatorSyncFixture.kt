@@ -111,6 +111,8 @@ abstract class EmulatorSyncFixture {
     protected var identified = 0
     protected val identifier =
         object : GameIdentifier {
+            override val version = "1"
+
             override fun identify(
                 path: String,
                 platform: String?,
@@ -237,6 +239,9 @@ abstract class EmulatorSyncFixture {
     /** Walks list everything but say they stopped short, as past the helper's entry limit. */
     protected var truncateWalks = false
 
+    /** Folders, by path, whose own listing stops short. */
+    protected val cutFolders = mutableSetOf<String>()
+
     /** File names the helper can't read, as when one goes away between the walk and its hash. */
     protected val unreadable = mutableSetOf<String>()
     protected val access =
@@ -268,7 +273,7 @@ abstract class EmulatorSyncFixture {
                                 it.lastModified(),
                             )
                         }.toList()
-                return Walked(entries, truncateWalks)
+                return Walked(entries, truncateWalks || root in cutFolders)
             }
 
             override suspend fun copy(

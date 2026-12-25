@@ -107,6 +107,13 @@ class StatusScreenDeviceTest {
     }
 
     @Test
+    fun gamesLeftOutAreInTheHeadline() {
+        show(Summary.LeftOut(2))
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        rule.onNodeWithTag(SUMMARY_TAG).assertTextEquals(resources.getQuantityString(R.plurals.status_left_out, 2, 2))
+    }
+
+    @Test
     fun emulatorFailureShowsUnderTheHeadline() {
         show(Summary.Failing(1), failures = listOf("Dolphin: Can't find Dolphin's saves"))
         rule.onNodeWithText("Dolphin: Can't find Dolphin's saves").assertIsDisplayed()

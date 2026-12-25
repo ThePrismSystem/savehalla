@@ -17,14 +17,27 @@ data class LocalGame(
     val isFolder: Boolean = false,
     /** The emulator package whose own folder holds this game; such games are read through the helper. */
     val installedBy: String? = null,
+    /** What read [platform] and [identity], as [LibraryScanner.version] has it; null before that was kept. */
+    val identifiedBy: String? = null,
 )
 
 @Serializable
 data class LibraryIndex(
     val games: List<LocalGame>,
-    /** Game folders the last scan couldn't read; their games are kept from the scan before. */
+    /** Game folders, and folders and files in them, the last scan couldn't read; their games are kept from before. */
     val unavailable: Set<String> = emptySet(),
 ) {
+    /**
+     * Whether a scan would read games again that something older than [version] read. Installed games are read
+     * as their emulator syncs, and those in a folder that can't be read wait for it.
+     */
+    fun isOlderThan(version: String): Boolean =
+        games.any { game ->
+            game.installedBy == null &&
+                game.identifiedBy != version &&
+                unavailable.none { game.path == it || game.path.startsWith("$it/") }
+        }
+
     /**
      * This scan with what other syncs wrote while it ran: the games installed in emulators, and
      * hashes read since for files that haven't changed.

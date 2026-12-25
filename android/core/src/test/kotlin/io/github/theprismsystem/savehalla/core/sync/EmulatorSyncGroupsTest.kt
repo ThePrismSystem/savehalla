@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
@@ -300,6 +301,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         write("saves/mGBA/Quest (USA).srm", under = ra)
         raSync()
         assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
+        assertEquals(mapOf(GameKey(raPkg, game.path) to LeftOut.NO_CORE_INFO), records.read().leftOut)
         assertEquals(emptyList(), requests)
     }
 
@@ -409,5 +411,19 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         write("core-saves/mGBA/Quest (USA).srm", under = ra)
         raSync()
         assertEquals("${ra.path}/core-saves/mGBA", requests.single().saveRoot)
+    }
+
+    @Test
+    fun aHistoryThatCantBeReadIsSaid() {
+        val game = retroArchGame(history = false)
+        val key = GameKey(raPkg, game.path)
+        val history = File(raData, "content_history.lpl").apply { writeText("{cut") }
+        raSync()
+        assertEquals(mapOf(key to LeftOut.HISTORY_UNREADABLE), records.read().leftOut)
+        history.delete()
+        raSync()
+        // Never played, which playing it fixes.
+        assertEquals(emptyMap(), records.read().leftOut)
+        assertEquals(setOf(key), records.read().noCore)
     }
 }

@@ -143,4 +143,28 @@ class SaveLocatorTest {
             SaveLocator.locateByStem(listOf(GameTarget(game, 1, game.path)), snapshot, "roms"),
         )
     }
+
+    @Test
+    fun onlyWhatSitsWhereEmulatorsKeepSavesIsASaveFile() {
+        val saves =
+            listOf(
+                "nand/user/save/0000000000000000/1/0100A/save.dat",
+                "mlc01/usr/save/00050000/10101010/user/80000001/game.sav",
+                "saves/0100A/save.dat",
+                "dev_hdd0/home/00000001/savedata/BLUS31426/PARAM.SFO",
+                "PSP/SAVEDATA/ULUS10041/DATA.BIN",
+                "Wii/title/00010000/52534245/data/banner.bin",
+                "content/0000/4D530002/00000001/save",
+                "GC/USA/Card A/01-GSHE-Save.gci",
+            )
+        assertEquals(saves, saves.filter(SaveLocator::isSaveFile))
+        val others =
+            listOf(
+                "dev_hdd0/game/BLUS31426/USRDIR/data/level.pak",
+                "Wii/title/00010000/52534245/content/title.tmd",
+                "content/0000/4D530002/000B0000/update",
+                "GC/USA/Card A/MemoryCardA.USA.raw",
+            )
+        assertEquals(emptyList(), others.filter(SaveLocator::isSaveFile))
+    }
 }

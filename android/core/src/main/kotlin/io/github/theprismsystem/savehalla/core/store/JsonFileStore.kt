@@ -14,7 +14,8 @@ import java.nio.file.StandardCopyOption
  * the new one. A file that no longer parses is kept beside it as `<name>.corrupt` and the backup takes
  * its place; with no usable backup the default is used and [onReset] hears of it. A value a newer
  * version wrote, such as an enum constant this one doesn't know, falls back to that field's default.
- * [upgrade] brings a value written by an older version up to date as it is read.
+ * [upgrade] brings a value written by an older version up to date as it is read. Every field added to a
+ * stored class needs a default, or files from before it reset; StoredFilesTest reads those of each release.
  */
 class JsonFileStore<T>(
     private val file: File,
@@ -29,8 +30,12 @@ class JsonFileStore<T>(
 
     fun read(): T =
         synchronized(lock) {
-            if (!file.exists()) return default()
-            decoded(file) ?: recovered()
+            when {
+                file.exists() -> decoded(file) ?: recovered()
+                // A crash while a damaged file was being replaced leaves only the backup.
+                backup.exists() -> fromBackup()
+                else -> default()
+            }
         }
 
     fun write(value: T) {
@@ -66,6 +71,10 @@ class JsonFileStore<T>(
             File(file.parentFile, "${file.name}.corrupt").toPath(),
             StandardCopyOption.REPLACE_EXISTING,
         )
+        return fromBackup()
+    }
+
+    private fun fromBackup(): T {
         val saved = backup.takeIf { it.exists() }?.let(::decoded)
         return if (saved != null) {
             saved.also(::write)

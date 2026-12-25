@@ -55,13 +55,13 @@ suspend fun SaveRootAccess.redirectsFor(
 ): Redirects {
     val file = { template: String -> PathTemplate.resolve(template, pkg, root = root) }
     val folders = definition.saveFolders
-    val global = folders?.global?.let { source -> readText(file(source.file))?.let(source::rootFrom) }
-    val perGame = folders?.perGame?.let { source -> readText(file(source.file))?.let(source::read) }
-    val moved = folders?.moved(root) { readText(file(it)) }.orEmpty()
+    val global = folders?.global?.let { source -> readSettings(file(source.file))?.let(source::rootFrom) }
+    val perGame = folders?.perGame?.let { source -> readSettings(file(source.file))?.let(source::read) }
+    val moved = folders?.moved(root) { readSettings(file(it)) }.orEmpty()
     val seconds =
         folders?.secondaryRoots.orEmpty().mapNotNull { second ->
             second.from
-                .firstNotNullOfOrNull { source -> readText(file(source.file))?.let(source::rootFrom) }
+                .firstNotNullOfOrNull { source -> readSettings(file(source.file))?.let(source::rootFrom) }
                 ?.trimEnd('/')
                 ?.let { second to it }
         }
@@ -71,7 +71,7 @@ suspend fun SaveRootAccess.redirectsFor(
         }
     val cards =
         definition.dolphinCards
-            ?.let { readText(file(it)) }
+            ?.let { readSettings(file(it)) }
             ?.let(DolphinCards::redirects)
             .orEmpty()
     val others = cards + moved + secondary + SaveFolders.redirects(global, perGame.orEmpty()).folders

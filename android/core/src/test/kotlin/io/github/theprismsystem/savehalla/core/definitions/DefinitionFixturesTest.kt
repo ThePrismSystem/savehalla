@@ -4,8 +4,10 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -171,8 +173,8 @@ class DefinitionFixturesTest {
     }
 
     @Test
-    fun unreadablePreferencesAreNull() {
-        assertNull(requireNotNull(definition("azahar").saveRootFrom).read("not xml"))
+    fun unreadablePreferencesThrow() {
+        assertFailsWith<IOException> { requireNotNull(definition("azahar").saveRootFrom).read("not xml") }
     }
 
     @Test
@@ -185,7 +187,11 @@ class DefinitionFixturesTest {
         file: String,
     ): List<String> {
         val text = File(fixture(id), file).readText()
-        return definition(id).gameFolders.flatMap { it.read(text) }.distinct()
+        return definition(id)
+            .gameFolders
+            .filter { it.file.substringAfterLast('.') == file.substringAfterLast('.') }
+            .flatMap { it.read(text) }
+            .distinct()
     }
 
     @Test

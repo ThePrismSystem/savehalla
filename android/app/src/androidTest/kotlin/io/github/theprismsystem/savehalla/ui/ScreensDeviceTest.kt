@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +29,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameRow
@@ -131,8 +133,8 @@ class ScreensDeviceTest {
                     StartFile.PATH,
                 ),
             )
-        // A narrow screen lists the card with the settings, where it's drawn only once scrolled to.
-        if (rule.onAllNodes(steps).fetchSemanticsNodes().isEmpty()) {
+        // A narrow screen lists the card with the settings, where it can be below the edge.
+        if (!rule.onNode(steps).isDisplayed()) {
             rule.onNode(hasScrollAction()).performScrollToNode(steps)
         }
         rule.onNode(steps).assertIsDisplayed()
@@ -227,6 +229,31 @@ class ScreensDeviceTest {
             SaveHallaTheme { GamesScreen(GamesUiState(GameFilter.ALL, listOf(row), emptyMap()), GamesActions()) }
         }
         rule.onNodeWithText(text(R.string.games_no_core)).assertIsDisplayed()
+    }
+
+    @Test
+    fun gamesThatCantBeBackedUpSayWhy() {
+        val reasons =
+            mapOf(
+                LeftOut.NO_ID to R.string.games_no_id,
+                LeftOut.HISTORY_UNREADABLE to R.string.games_history_unreadable,
+                LeftOut.NO_CORE_INFO to R.string.games_no_core_info,
+            )
+        val rows =
+            reasons.keys.map {
+                GameRow("/roms/${it.name}", it.name, "Emulator", MatchResult.NotInRomm, leftOut = it)
+            }
+        rule.setContent {
+            SaveHallaTheme { GamesScreen(GamesUiState(GameFilter.ALL, rows, emptyMap()), GamesActions()) }
+        }
+        reasons.values.forEach { rule.onNodeWithText(text(it)).assertIsDisplayed() }
+    }
+
+    @Test
+    fun noGameIsSaidToBeInRommBeforeItsGamesAreRead() {
+        val unread = GamesUiState(GameFilter.NOT_IN_ROMM, emptyList(), emptyMap(), rommRead = false)
+        rule.setContent { SaveHallaTheme { GamesScreen(unread, GamesActions()) } }
+        rule.onNodeWithText(text(R.string.games_romm_not_read)).assertIsDisplayed()
     }
 
     @Test

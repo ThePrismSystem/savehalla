@@ -8,8 +8,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.SetBootLine
+import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.coroutineScope
 
@@ -32,12 +34,15 @@ class StartHelperWorker(
             when (launched) {
                 is LaunchResult.Running -> {
                     try {
-                        launched.session.call { settings.watchRequest(it) }
-                        // A firmware without a boot script answers NOT_FOUND, which changes nothing here.
-                        if (settings.starter ==
-                            StartFile.STARTER
-                        ) {
-                            launched.session.call { SetBootLine(it, settings.startAtBoot) }
+                        val watching = launched.session.call { settings.watchRequest(it) }.first
+                        val boot =
+                            if (settings.starter == StartFile.STARTER) {
+                                launched.session.call { SetBootLine(it, settings.startAtBoot) }.first
+                            } else {
+                                null
+                            }
+                        listOfNotNull(watching, boot).firstNotNullOfOrNull { it.refusal() }?.let {
+                            graph.notifier.attention(AttentionKind.HELPER_REFUSED, null, it)
                         }
                     } finally {
                         launched.session.close()

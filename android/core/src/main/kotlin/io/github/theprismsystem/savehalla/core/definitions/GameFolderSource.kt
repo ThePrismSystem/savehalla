@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.w3c.dom.Element
+import java.io.IOException
 
 /**
  * A setting of the emulator's that names the folders its games are in. [file] is a [PathTemplate],
@@ -32,7 +33,10 @@ data class GameFolderSource(
         }
     }
 
-    /** The folders [text] names, as paths; links to anything but a storage volume are left out. */
+    /**
+     * The folders [text] names, as paths; links to anything but a storage volume are left out. A file that
+     * can't be read as its format throws.
+     */
     fun read(text: String): List<String> =
         when (format) {
             SourceFormat.INI -> iniValues(text).flatMap { it.split(';') }
@@ -60,13 +64,13 @@ data class GameFolderSource(
             }.toList()
     }
 
-    /** The preference's JSON list; one that isn't a list of strings names no folders. */
+    /** The preference's JSON list. */
     private fun jsonListValues(text: String): List<String> {
         val list = SaveRootSource(file, SourceFormat.PREFS_XML, key).read(text) ?: return emptyList()
         return try {
             Json.decodeFromString<List<String>>(list)
-        } catch (_: SerializationException) {
-            emptyList()
+        } catch (e: SerializationException) {
+            throw IOException("A settings file's list of game folders can't be read", e)
         }
     }
 

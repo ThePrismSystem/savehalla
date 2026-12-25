@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.Refusal
@@ -185,7 +186,7 @@ class PullRunnerTest {
         assertEquals("romm-hash", saved.contentHash)
         assertEquals("autosave", saved.slot)
         assertEquals(NOW, saved.pulledAtMs)
-        assertNull(saved.lastError)
+        assertNull(saved.problem)
         assertEquals(Base64.getEncoder().encodeToString(byteArrayOf(9)), records.read().sigilState[SIGIL_KEY])
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
     }
@@ -251,7 +252,7 @@ class PullRunnerTest {
         assertIs<PullOutcome.Failed>(pullSave())
         assertEquals("old save", File(root, gci(gshe)).readText())
         assertEquals("mine", record().contentHash)
-        assertEquals("IO: disk full", record().lastError)
+        assertEquals("IO: disk full", record().problem)
         assertEquals("old save", File(kept().single(), gci(gshe)).readText())
     }
 
@@ -261,7 +262,7 @@ class PullRunnerTest {
         restorer.throws = IOException("the helper couldn't write")
         assertEquals(PullOutcome.Failed("IO: the helper couldn't write"), pullSave())
         assertEquals("old save", File(root, gci(gshe)).readText())
-        assertEquals("IO: the helper couldn't write", record().lastError)
+        assertEquals("IO: the helper couldn't write", record().problem)
     }
 
     @Test
@@ -280,7 +281,7 @@ class PullRunnerTest {
             runBlocking { runner.pullSave(passOver(flaky), gshe, remoteSave, listOf(gci(gshe)), false) }
         assertEquals(PullOutcome.Incomplete, outcome)
         assertEquals("half written", File(root, gci(gshe)).readText())
-        assertEquals(PullRunner.INCOMPLETE, record().lastError)
+        assertEquals(PullRunner.INCOMPLETE, record().problem)
         assertEquals(kept().single().path, pendingPutBack())
 
         runBlocking { runner.putBacks.pending(PKG, flaky) }
@@ -290,7 +291,7 @@ class PullRunnerTest {
         runBlocking { runner.putBacks.pending(PKG, flaky) }
         assertEquals("old save", File(root, gci(gshe)).readText())
         assertNull(pendingPutBack())
-        assertNull(record().lastError)
+        assertNull(record().problem)
     }
 
     @Test
@@ -312,7 +313,7 @@ class PullRunnerTest {
         runBlocking { runner.putBacks.pending(PKG, flaky) }
         assertEquals("played on", File(root, gci(gshe)).readText())
         assertNull(pendingPutBack())
-        assertNull(record().lastError)
+        assertNull(record().problem)
         assertEquals("old save", File(kept().single(), gci(gshe)).readText())
     }
 
@@ -355,7 +356,7 @@ class PullRunnerTest {
         restorer.result = RestoreResult.Refused(Refusal.Other("NO_SPACE", null))
         restorer.writes = null
         assertEquals(PullOutcome.Failed("NO_SPACE"), pullSave())
-        assertEquals("NO_SPACE", record().lastError)
+        assertEquals("NO_SPACE", record().problem)
     }
 
     @Test
@@ -364,7 +365,7 @@ class PullRunnerTest {
         assertIs<PullOutcome.Failed>(pullSave())
         assertEquals(emptyList(), restorer.requests)
         assertEquals(emptyList(), kept())
-        assertEquals("RomM answered 404: Save with ID 70 not found", record().lastError)
+        assertEquals("RomM answered 404: Save with ID 70 not found", record().problem)
     }
 
     @Test
@@ -372,7 +373,7 @@ class PullRunnerTest {
         source.fail = DownloadNotWritten(File("unit.zip"), IOException("No space left on device"))
         assertIs<PullOutcome.Failed>(pullSave())
         assertEquals(emptyList(), restorer.requests)
-        assertEquals("Couldn't write unit.zip on this device: No space left on device", record().lastError)
+        assertEquals("Couldn't write unit.zip on this device: No space left on device", record().problem)
     }
 
     @Test
@@ -413,7 +414,7 @@ class PullRunnerTest {
         assertEquals("old state", File(root, STATE).readText())
         assertEquals(emptyList(), kept())
         assertEquals(emptyMap(), record().states)
-        assertTrue("GSHE01.s01" in record().lastError.orEmpty(), record().lastError)
+        assertTrue("GSHE01.s01" in record().errors.states[STATE].orEmpty(), record().problem)
     }
 
     @Test
@@ -454,6 +455,19 @@ class PullRunnerTest {
     }
 
     @Test
+    fun aPulledStateLeavesTheSavesError() {
+        source.fail = RommException.Http(404, null)
+        pullSave()
+        pullState()
+        assertEquals(setOf(STATE), record().errors.states.keys)
+        source.fail = null
+        assertEquals(PullOutcome.Pulled, pullState())
+        assertEquals(GameErrors(pull = "RomM answered 404"), record().errors)
+        assertEquals(PullOutcome.Pulled, pullSave())
+        assertNull(record().problem)
+    }
+
+    @Test
     fun newStateNeedsNoSafetyCopy() {
         File(root, STATE).delete()
         assertEquals(PullOutcome.Pulled, pullState())
@@ -473,7 +487,7 @@ class PullRunnerTest {
         val outcome = pullState(over = passOver(broken))
         assertIs<PullOutcome.Failed>(outcome)
         assertEquals("old state", File(root, STATE).readText())
-        assertTrue(record().lastError.orEmpty().contains("read-only"))
+        assertTrue("read-only" in record().errors.states[STATE].orEmpty())
         assertEquals(emptyMap(), record().states)
     }
 
@@ -623,7 +637,7 @@ class PullRunnerTest {
         }
         assertFailsWith<HelperGone> { pullState(over = lost) }
         // The helper going away is no fault of the game's, so nothing is noted against it.
-        assertNull(records.read().game(PKG, gshe.game.path)?.lastError)
+        assertNull(records.read().game(PKG, gshe.game.path)?.problem)
     }
 
     @Test

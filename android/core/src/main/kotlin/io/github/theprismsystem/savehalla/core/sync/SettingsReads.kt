@@ -1,0 +1,99 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.files.Walked
+import java.io.IOException
+
+/** A file too large to be read as text. */
+class FileTooLarge(
+    path: String,
+) : IOException("$path is too large to be a settings file")
+
+/**
+ * The emulator's settings file at [path], or null when there is none. While Android rewrites a shared
+ * preferences file, the whole one is at `<file>.bak`, and the emulator itself goes by that one too.
+ */
+internal suspend fun SaveRootAccess.readSettings(path: String): String? {
+    val backup = "$path.bak".takeIf { "/shared_prefs/" in path } ?: return readText(path)
+    return readText(backup) ?: readText(path) ?: readText(backup)
+}
+
+/** A save root; [named] when the emulator's own settings name it. */
+internal class FoundRoot(
+    val path: String,
+    val named: Boolean,
+)
+
+/** The folder the emulator's own settings name, else the first of the definition's that exists. */
+internal suspend fun SaveRootAccess.saveRoot(
+    definition: EmulatorDefinition,
+    pkg: String,
+): FoundRoot? {
+    val named =
+        definition.saveRootFrom?.let { source ->
+            readSettings(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
+        }
+    if (named != null && !exists(named)) {
+        // A card taken out, or a folder gone: the default folder would hold other saves, or none.
+        throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")
+    }
+    if (named != null) return FoundRoot(named, named = true)
+    val found = definition.saveRoot.map { PathTemplate.resolve(it, pkg) }.filter { exists(it) }
+    // Dolphin uses its old shared folder only while its own one is empty.
+    val used = found.takeIf { definition.skipEmptyRoots }?.firstOrNull { !walk(it, 1)?.entries.isNullOrEmpty() }
+    return (used ?: found.firstOrNull())?.let { FoundRoot(it, named = false) }
+}
+
+/**
+ * Whether [found] is where [definition]'s emulator keeps saves only because its setting for that is gone since
+ * the last run. The setting may just not have been readable whole, so the first run to see it stops.
+ */
+internal fun SyncStores.isDoubtful(
+    definition: EmulatorDefinition,
+    pkg: String,
+    found: FoundRoot,
+): Boolean {
+    val known = records.read()
+    val last = known.saveRoots[pkg]
+    val moved = last != null && last != found.path && definition.saveRootFrom != null && !found.named
+    return moved && known.movedRoots[pkg] != found.path
+}
+
+/** The save root of a run, which throws when there was one and it's gone, or when it [isDoubtful]. */
+internal suspend fun SyncStores.rootOfRun(
+    definition: EmulatorDefinition,
+    pkg: String,
+    access: SaveRootAccess,
+): String? {
+    val found = access.saveRoot(definition, pkg)
+    val last = records.read().saveRoots[pkg]
+    if (found == null) {
+        // An SD card taken out, or a folder gone: say so instead of syncing as if it had no saves.
+        if (last != null) throw IOException("Can't find ${definition.name}'s saves. Last time they were in $last")
+        return null
+    }
+    if (isDoubtful(definition, pkg, found)) {
+        records.update { it.copy(movedRoots = it.movedRoots + (pkg to found.path)) }
+        throw IOException(
+            "${definition.name}'s settings no longer name $last, where its saves were. " +
+                "SaveHalla looks once more, then uses ${found.path}",
+        )
+    }
+    if (found.path == last && pkg in records.read().movedRoots) {
+        records.update { it.copy(movedRoots = it.movedRoots - pkg) }
+    }
+    return found.path
+}
+
+/** [access], noting in [cut] the folders whose listing stopped short, which can hide a setting or a game. */
+internal class WalkWatch(
+    private val access: SaveRootAccess,
+) : SaveRootAccess by access {
+    val cut = linkedSetOf<String>()
+
+    override suspend fun walk(
+        root: String,
+        maxDepth: Int,
+    ): Walked? = access.walk(root, maxDepth).also { if (it?.truncated == true) cut += root }
+}

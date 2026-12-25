@@ -81,8 +81,8 @@ Sources:
 - Save layout in sigil: `melonds`, or `libretro` when `save_file_use_srm_extension` names saves `.srm`
 - Save states: `<game file name>.ml<slot>`, backed up only when they're kept with the saves: `save_state_location` is `save_dir`, the default, or `rom_dir` while saves are beside the game too
 
-A save folder picked from a provider other than the device's own storage can't be read, so those
-games wait.
+A save folder picked from a provider other than the device's own storage can't be read, so the
+sync stops and the Status screen says why.
 
 Sources:
 
@@ -235,7 +235,8 @@ Sources:
 - Save layout in sigil: `cemu`
 - Save states: not backed up
 
-Only `.wua` files tell sigil which game they are; other Wii U files are matched by their hash or name.
+Only `.wua` files can be backed up, as only they tell sigil which game they are. Other Wii U files are
+matched to a RomM game by their hash or name, but SaveHalla can't tell which saves are theirs.
 
 Sources:
 
@@ -337,7 +338,7 @@ Sources:
 RetroArch names a game's saves and states after its file, and sorts them into a folder named after
 the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
 the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
-waits. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
+waits. The Games screen says so, or that the history or the `.info` file can't be read. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
 read as the folders they point to, and the history file is the one `content_history_path` names.
 Override files can move a game's save and state folders: `<core>.cfg`, `<content folder>.cfg` and
 `<game>.cfg` in `<config folder>/<core>/`, read in that order with the game's file winning. The

@@ -271,7 +271,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         unreadable += "GSHE01.s01"
         assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
         assertEquals(listOf("GALE01.s01"), states.map { it.fileName })
-        assertEquals("Couldn't read GSHE01.s01", records.read().game(pkg, disc.path)?.lastError)
+        assertEquals("Couldn't read GSHE01.s01", records.read().game(pkg, disc.path)?.problem)
     }
 
     @Test
@@ -281,7 +281,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         sync()
         unreadable.clear()
         assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
-        assertEquals(null, records.read().game(pkg, disc.path)?.lastError)
+        assertEquals(null, records.read().game(pkg, disc.path)?.problem)
     }
 
     @Test

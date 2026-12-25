@@ -53,8 +53,8 @@ class RetroArchHistoryTest {
     }
 
     @Test
-    fun brokenPlaylistSaysNothing() {
-        assertEquals(emptyMap(), RetroArchHistory.cores("not json"))
+    fun brokenPlaylistIsNoPlaylist() {
+        assertEquals(null, RetroArchHistory.cores("not json"))
     }
 
     @Test
@@ -95,7 +95,7 @@ class RetroArchHistoryTest {
     }
 
     @Test
-    fun playlistThatIsNotAnObjectSaysNothing() = assertEquals(emptyMap(), RetroArchHistory.cores("[1,2]"))
+    fun playlistThatIsNotAnObjectIsNoPlaylist() = assertEquals(null, RetroArchHistory.cores("[1,2]"))
 
     @Test
     fun playlistWithoutItemsSaysNothing() = assertEquals(emptyMap(), RetroArchHistory.cores("{}"))

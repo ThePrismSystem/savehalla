@@ -119,7 +119,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
             Triple(conflict.remoteId, conflict.remoteUpdatedAt, conflict.remoteDevice),
         )
         assertEquals("Odin", conflict.remoteDeviceName)
-        assertNull(record().lastError)
+        assertNull(record().problem)
     }
 
     @Test
@@ -152,7 +152,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         assertEquals(0, sync().pulled)
         // Used up, the player would be asked again with no word of why their choice didn't stick.
         assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey]?.choice)
-        assertTrue("404" in record().lastError.orEmpty())
+        assertTrue("404" in record().problem.orEmpty())
     }
 
     @Test
@@ -210,7 +210,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
             }
         assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(sync().outcome).game)
         // Not the game's fault: nothing is noted against it, and the answer waits for the retry.
-        assertNull(record().lastError)
+        assertNull(record().problem)
         assertEquals(Choice.KEEP_ROMM, records.read().answers[saveKey]?.choice)
     }
 
@@ -387,7 +387,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         assertEquals(BackupOutcome.Done(0, 0), result.outcome)
         assertEquals(0, result.pulled)
         assertEquals("my save", File(root, gci(gshe)).readText())
-        assertNotNull(record().lastError)
+        assertNotNull(record().problem)
     }
 
     @Test

@@ -237,7 +237,7 @@ class RommClientTest {
             answer(200, "<html>proxy timeout</html>")
             answer(
                 200,
-                "[" + listed(80, "dev-2", "10:05") + "," + listed(71, "dev-9", "10:04") + "," +
+                "[" + listed(80, "dev-2", "10:05") + "," + listed(71, "dev-9", "10:04", hash = "C0FFEE") + "," +
                     listed(70, "dev-9", "10:00") +
                     "]",
             )
@@ -266,12 +266,26 @@ class RommClientTest {
             assertEquals(200, error.code)
         }
 
+    @Test
+    fun anOlderSaveOfThisDeviceIsNotTakenForTheUpload() =
+        runBlocking {
+            // RomM never stored the upload: what's newest here is the save from the time before.
+            answer(200, "<html>proxy timeout</html>")
+            answer(200, "[" + listed(70, "dev-9", "10:00") + "]")
+            val body = file("unit.zip", "x")
+            assertFailsWith<RommException.Http> {
+                client.uploadSave(SaveUpload(12, "eden", "0.1", "autosave", "dev-9", "c0ffee", null, "x.zip", body))
+            }
+            assertEquals(2, server.requestCount)
+        }
+
     private fun listed(
         id: Int,
         device: String,
         at: String,
+        hash: String = "h$id",
     ) = """{"id":$id,"rom_id":12,"file_name":"x.zip","slot":"autosave","updated_at":"2026-12-22T$at:00",""" +
-        """"content_hash":"h$id","emulator":"eden","origin_device_id":"$device"}"""
+        """"content_hash":"$hash","emulator":"eden","origin_device_id":"$device"}"""
 
     @Test
     fun uploadSaveWithoutKeepTurnsCleanupOff() =

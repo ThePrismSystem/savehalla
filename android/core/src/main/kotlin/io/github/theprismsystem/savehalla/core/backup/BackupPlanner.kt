@@ -44,6 +44,12 @@ data class StateTarget(
     val entry: FileEntry,
 )
 
+/** A state file of [target]'s, at [path] below the save root, that couldn't be read. */
+data class UnreadableState(
+    val target: GameTarget,
+    val path: String,
+)
+
 /**
  * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up;
  * [stateFiles], the slot of every state file found for it, changed or not. Two-way sync adds the games
@@ -59,8 +65,8 @@ data class BackupPlan(
     val force: Set<String> = emptySet(),
     val overwrite: Set<String> = emptySet(),
     val inRomm: Set<String> = emptySet(),
-    /** Games with a state file that couldn't be read, with what to note on the game. */
-    val unreadable: Map<GameTarget, String> = emptyMap(),
+    /** State files that couldn't be read. */
+    val unreadable: List<UnreadableState> = emptyList(),
 ) {
     /** This plan without the games at [paths]. */
     fun without(paths: Set<String>): BackupPlan =
@@ -70,7 +76,7 @@ data class BackupPlan(
             entries = entries - paths,
             stateFiles = stateFiles - paths,
             force = force - paths,
-            unreadable = unreadable.filterKeys { it.game.path !in paths },
+            unreadable = unreadable.filter { it.target.game.path !in paths },
         )
 }
 
@@ -101,7 +107,7 @@ class BackupPlanner(
             }
         val collect = targets.filter { needsCollect(entries.getValue(it.game.path), current[it.game.path]) }
         val stateFiles = targets.associate { it.game.path to stateFilesOf(definition, it, now) }
-        val unreadable = mutableMapOf<GameTarget, String>()
+        val unreadable = mutableListOf<UnreadableState>()
         val states =
             targets.flatMap { target ->
                 stateFiles.getValue(target.game.path).mapNotNull { (path, slot) ->
@@ -110,7 +116,7 @@ class BackupPlanner(
                     } catch (e: HelperGone) {
                         throw e
                     } catch (_: IOException) {
-                        unreadable[target] = UNREADABLE + path.substringAfterLast('/')
+                        unreadable += UnreadableState(target, path)
                         null
                     }
                 }

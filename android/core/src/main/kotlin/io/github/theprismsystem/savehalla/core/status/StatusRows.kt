@@ -47,6 +47,9 @@ enum class RowKind {
     NOT_IN_ROMM,
     WHICH_GAME,
     CONFLICT,
+
+    /** Its emulator's sync hasn't run since the emulator closed, so what changed isn't known yet. */
+    QUEUED,
     ;
 
     /** The row asks the player something: which game it is, or which save to keep. */
@@ -54,13 +57,14 @@ enum class RowKind {
 }
 
 /**
- * What the records don't hold: games uploading now, uploads waiting for RomM with their next try,
- * and when the next periodic check runs.
+ * What the records don't hold: games uploading now, uploads waiting for RomM with their next try, the
+ * emulator packages whose sync is [queued], and when the next periodic check runs.
  */
 data class SyncActivity(
     val uploading: Set<GameKey> = emptySet(),
     val waiting: Map<GameKey, Long> = emptyMap(),
     val nextCheckMs: Long? = null,
+    val queued: Set<String> = emptySet(),
 )
 
 /** The status screen's two lists: games that need an answer, then failed games and the most recent backups. */
@@ -180,8 +184,9 @@ object StatusRows {
             when {
                 key in activity.uploading -> RowKind.UPLOADING
                 retry != null -> RowKind.WAITING
-                record.lastError != null -> RowKind.FAILED
+                record.problem != null -> RowKind.FAILED
                 match == MatchResult.NotInRomm -> RowKind.NOT_IN_ROMM
+                key.pkg in activity.queued -> RowKind.QUEUED
                 pulled != null -> RowKind.DOWNLOADED
                 else -> RowKind.UPLOADED
             }

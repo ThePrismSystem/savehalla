@@ -146,12 +146,19 @@ internal class GuardedReplace(
     }
 }
 
-/** Notes [message] as why [target]'s pull failed. */
+/** Notes [message] as why [target]'s pull failed, or that of its state at [state]. */
 internal fun JsonFileStore<SyncRecords>.failed(
     target: GameTarget,
     pkg: String,
     message: String,
+    state: String? = null,
 ): PullOutcome {
-    update { all -> all.withGame(target.game.path, target.romId, pkg) { it.copy(lastError = message) } }
+    update { all ->
+        all.withGame(target.game.path, target.romId, pkg) {
+            it.copy(
+                errors = if (state == null) it.errors.copy(pull = message) else it.errors.stateFailed(state, message),
+            )
+        }
+    }
     return PullOutcome.Failed(message)
 }

@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.helper.describe
 import io.github.theprismsystem.savehalla.core.helper.missingOrThrow
 import io.github.theprismsystem.savehalla.core.helper.readChunks
 import io.github.theprismsystem.savehalla.core.library.FileHasher
+import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
@@ -45,12 +46,11 @@ class HelperRootAccess(
             else -> missingOrThrow(response) ?: false
         }
 
-    /** Null for a missing or oversized file; throws when the helper couldn't read it. */
+    /** Null for a missing file; throws when the helper couldn't read it. */
     override suspend fun readText(path: String): String? =
         when (val response = session.call { ReadText(it, path) }.first) {
             is Text -> response.text
-            // Too large to read as text.
-            is Failure if response.code == FailureCode.BAD_REQUEST -> null
+            is Failure if response.code == FailureCode.BAD_REQUEST -> throw FileTooLarge(path)
             else -> missingOrThrow(response)
         }
 

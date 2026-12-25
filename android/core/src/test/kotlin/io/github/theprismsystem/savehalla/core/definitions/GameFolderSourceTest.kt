@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -65,11 +66,11 @@ class GameFolderSourceTest {
     }
 
     @Test
-    fun aJsonListThatIsNotAListGivesNothing() {
+    fun aJsonListThatIsNotAListThrows() {
         val source =
             GameFolderSource("{app_data}/shared_prefs/p.xml", SourceFormat.PREFS_JSON_LIST, key = "game_paths")
-        assertEquals(emptyList(), source.read("<map><string name=\"game_paths\">[not json</string></map>"))
-        assertEquals(emptyList(), source.read("<map><string name=\"game_paths\">{\"a\": 1}</string></map>"))
+        assertFailsWith<IOException> { source.read("<map><string name=\"game_paths\">[not json</string></map>") }
+        assertFailsWith<IOException> { source.read("<map><string name=\"game_paths\">{\"a\": 1}</string></map>") }
         assertEquals(emptyList(), source.read("<map></map>"))
     }
 
@@ -90,9 +91,10 @@ class GameFolderSourceTest {
     }
 
     @Test
-    fun brokenXmlGivesNothing() {
+    fun brokenXmlThrows() {
         val source = GameFolderSource("{root}/settings.xml", SourceFormat.XML_LIST, element = "GamePaths/Entry")
-        assertEquals(emptyList(), source.read("<content><GamePaths>"))
+        assertFailsWith<IOException> { source.read("<content><GamePaths>") }
+        assertEquals(emptyList(), source.read(""))
     }
 
     @Test
@@ -115,13 +117,6 @@ class GameFolderSourceTest {
         assertFailsWith<IllegalArgumentException> { GameFolderSource("a.ini", SourceFormat.INI).read("[General]\n") }
         assertFailsWith<IllegalArgumentException> { GameFolderSource("a.xml", SourceFormat.XML_LIST).read("<a/>") }
     }
-
-    @Test
-    fun xmlThatDoesntParseNamesNoFolders() =
-        assertEquals(
-            emptyList(),
-            GameFolderSource("a.xml", SourceFormat.XML_LIST, element = "Paths/Entry").read("<Paths><Entry>"),
-        )
 
     @Test
     fun aHalfOpenSectionHeaderIsAKeyLineElsewhere() =

@@ -17,7 +17,7 @@ object MelonPlanner {
     private const val SAVE_DIR = "save_dir"
     private const val ROM_DIR = "rom_dir"
 
-    /** The games grouped by save folder; none when the chosen folder is one SaveHalla can't reach. */
+    /** The games grouped by save folder; throws when the chosen folder is one SaveHalla can't reach. */
     fun plan(
         definition: EmulatorDefinition,
         settings: String?,
@@ -26,7 +26,7 @@ object MelonPlanner {
         val keys = checkNotNull(definition.melonSaves)
         val prefs = PrefsXml(settings)
         val chosen = prefs.text(keys.folderKey)?.takeUnless { prefs.flag(keys.besideGameKey, true) }
-        val shared = chosen?.let { DocumentTree.toPath(it)?.trimEnd('/') }
+        val shared = chosen?.let { DocumentTree.settingPath(it)?.trimEnd('/') }
         val layout = if (prefs.flag(keys.srmKey, false)) SRM_LAYOUT else definition.layout
         val location = (prefs.text(keys.stateLocationKey) ?: SAVE_DIR).lowercase()
         val statesWithSaves = location == SAVE_DIR || (location == ROM_DIR && chosen == null)

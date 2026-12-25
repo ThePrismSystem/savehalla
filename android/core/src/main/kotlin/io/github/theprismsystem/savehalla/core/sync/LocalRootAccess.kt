@@ -24,7 +24,9 @@ class LocalRootAccess(
 
     override suspend fun readText(path: String): String? =
         withContext(Dispatchers.IO) {
-            File(path).takeIf { present(path) && it.isFile && it.length() <= HelperRequestHandler.MAX_TEXT }?.readText()
+            val file = File(path).takeIf { present(path) && it.isFile }
+            if (file != null && file.length() > HelperRequestHandler.MAX_TEXT) throw FileTooLarge(path)
+            file?.readText()
         }
 
     override suspend fun walk(

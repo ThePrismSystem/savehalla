@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.games
 
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
@@ -19,7 +20,9 @@ data class GameRow(
     val match: MatchResult?,
     /** RetroArch has no core for it yet, so its saves wait until it's played there. */
     val noCore: Boolean = false,
-    /** For a game RomM lacks while uploads are on, why it isn't there yet. */
+    /** Why its saves can't be backed up, though the game is in RomM. */
+    val leftOut: LeftOut? = null,
+    /** While uploads are on, why the game or a part of it isn't in RomM yet. */
     val upload: UploadNote? = null,
 )
 
@@ -27,6 +30,7 @@ data class GameRow(
 data class RowNotes(
     val noCore: Set<String> = emptySet(),
     val uploads: UploadRecords = UploadRecords(),
+    val leftOut: Map<String, LeftOut> = emptyMap(),
 )
 
 object GameList {
@@ -61,9 +65,23 @@ object GameList {
                 val rom = (match as? MatchResult.Matched)?.rom
                 val title = gameTitle(rom, game.path)
                 val platform = game.platform.orEmpty()
-                val upload = notes.uploads.noteFor(game.path).takeIf { match == MatchResult.NotInRomm }
+                // A disc's tracks can still fail once RomM has the game.
+                val upload =
+                    notes.uploads
+                        .noteFor(
+                            game.path,
+                        ).takeIf { match == MatchResult.NotInRomm || it is UploadNote.Failed }
                 val emulator = emulators[PlatformSlugs.canonical(platform)] ?: platform
-                GameRow(game.path, title, emulator, match, game.path in notes.noCore, upload)
+                GameRow(
+                    game.path,
+                    title,
+                    emulator,
+                    match,
+                    // Playing it only helps when nothing else is in the way.
+                    noCore = game.path in notes.noCore && game.path !in notes.leftOut,
+                    leftOut = notes.leftOut[game.path],
+                    upload = upload,
+                )
             }.filter { row ->
                 when (filter) {
                     GameFilter.ALL -> true

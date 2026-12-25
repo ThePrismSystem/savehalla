@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
-/** An Android shared preferences file's values by name; a missing or unreadable file has none. */
+/** An Android shared preferences file's values by name: none for a missing or empty one. Text that isn't XML throws. */
 internal class PrefsXml(
     text: String?,
 ) {

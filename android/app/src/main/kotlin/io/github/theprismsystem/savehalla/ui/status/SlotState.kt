@@ -10,7 +10,7 @@ fun slotsOf(kind: RowKind): Pair<SlotState, SlotState> =
     SlotState.FILLED to
         when (kind) {
             RowKind.UPLOADED, RowKind.DOWNLOADED -> SlotState.FILLED
-            RowKind.UPLOADING, RowKind.WAITING -> SlotState.WAITING
+            RowKind.UPLOADING, RowKind.WAITING, RowKind.QUEUED -> SlotState.WAITING
             RowKind.FAILED -> SlotState.ERROR
             RowKind.NOT_IN_ROMM -> SlotState.EMPTY
             RowKind.WHICH_GAME, RowKind.CONFLICT -> SlotState.NEEDS_ANSWER

@@ -241,9 +241,25 @@ class BackupRunnerTest {
     }
 
     @Test
-    fun noSavesSkipsTheGame() {
+    fun saveFilesSigilFindsNoSaveInAreReported() {
         collector.answer(gshe, CollectResult.NoSaves)
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        val name = gci(gshe).substringAfterLast('/')
+        assertEquals("Found save files for this game but couldn't back them up: $name", record(gshe)?.problem)
+        // Noted until the files change, so it isn't asked again every sync.
+        assertEquals(setOf(gci(gshe)), record(gshe)?.snapshot?.keys)
+    }
+
+    @Test
+    fun anInstalledGamesOwnFilesAndBlankCardsAreNoSaves() {
+        val files =
+            listOf(
+                "Wii/title/00010000/52534245/content/title.tmd",
+                "memcards/GSHE_1.mcd",
+            ).associateWith(::entry)
+        collector.answer(gshe, CollectResult.NoSaves)
+        val plan = plan(gshe).copy(entries = mapOf(gshe.game.path to files))
+        assertEquals(BackupOutcome.Done(0, 0), run(plan))
         assertNull(record(gshe))
     }
 
@@ -333,7 +349,7 @@ class BackupRunnerTest {
         val refused = CollectResult.Refused(Refusal.Uncollected("MemoryCardA.USA.raw"))
         collector.answer(gshe, refused, refused)
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
-        assertEquals("UNCOLLECTED: MemoryCardA.USA.raw", record(gshe)?.lastError)
+        assertEquals("UNCOLLECTED: MemoryCardA.USA.raw", record(gshe)?.problem)
         assertEquals(emptyMap(), record(gshe)?.snapshot)
     }
 
@@ -348,7 +364,7 @@ class BackupRunnerTest {
         collector.answer(gshe, CollectResult.Refused(Refusal.Other("DAMAGED", null)))
         collector.answer(gale, collected(2))
         assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
-        assertEquals("DAMAGED", record(gshe)?.lastError)
+        assertEquals("DAMAGED", record(gshe)?.problem)
         assertEquals("org.dolphinemu.dolphinemu", record(gshe)?.pkg)
     }
 
@@ -358,9 +374,9 @@ class BackupRunnerTest {
         collector.answer(gale, collected(2))
         romm.failSave = { if (it.romId == 1) RommException.Http(400, "bad file") else null }
         assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
-        assertEquals("RomM answered 400: bad file", record(gshe)?.lastError)
+        assertEquals("RomM answered 400: bad file", record(gshe)?.problem)
         assertEquals("content2", record(gale)?.contentHash)
-        assertNull(record(gale)?.lastError)
+        assertNull(record(gale)?.problem)
     }
 
     @Test
@@ -396,13 +412,42 @@ class BackupRunnerTest {
             SyncRecords(
                 mapOf(
                     GameKey("org.dolphinemu.dolphinemu", gshe.game.path) to
-                        GameRecord(1, emptyMap(), null, null, emptyMap(), "DAMAGED"),
+                        GameRecord(1, errors = GameErrors("DAMAGED", "RomM answered 404", mapOf("a.s01" to "unread"))),
                 ),
             ),
         )
         collector.answer(gshe, collected(1))
         run(plan(gshe))
-        assertNull(record(gshe)?.lastError)
+        // What went wrong with a state is another matter.
+        assertEquals(GameErrors(states = mapOf("a.s01" to "unread")), record(gshe)?.errors)
+    }
+
+    @Test
+    fun anUnchangedSaveClearsItsError() {
+        recorded { it.copy(errors = GameErrors(save = "DAMAGED")) }
+        collector.answer(gshe, collected(1).copy(change = SaveChange.UNCHANGED))
+        run(plan(gshe))
+        assertNull(record(gshe)?.problem)
+    }
+
+    @Test
+    fun aStatesErrorStaysUntilThatStateSyncs() {
+        val states = listOf("StateSaves/GSHE01.s01", "StateSaves/GSHE01.s02")
+        recorded { it.copy(errors = GameErrors(save = "DAMAGED", states = states.associateWith { "unread" })) }
+        run(plan(states = listOf(StateTarget(gshe, 1, states[0], "sha", entry(states[0])))))
+        assertEquals(GameErrors(save = "DAMAGED", states = mapOf(states[1] to "unread")), record(gshe)?.errors)
+    }
+
+    @Test
+    fun aRefusedStateIsNotedOnThatState() {
+        val path = "StateSaves/GSHE01.s01"
+        romm.failState = { RommException.Http(400, null) }
+        run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
+        assertEquals(GameErrors(states = mapOf(path to "RomM answered 400")), record(gshe)?.errors)
+        romm.failState = { RommException.Conflict(null) }
+        run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
+        assertEquals(setOf(path), record(gshe)?.errors?.states?.keys)
+        assertNull(record(gshe)?.errors?.save)
     }
 
     @Test
@@ -461,7 +506,7 @@ class BackupRunnerTest {
         val path = "StateSaves/GSHE01.s01"
         helperGone = true
         assertFailsWith<HelperGone> { run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path))))) }
-        assertNull(record(gshe)?.lastError)
+        assertNull(record(gshe)?.problem)
     }
 
     @Test
@@ -470,7 +515,7 @@ class BackupRunnerTest {
         copyFails = true
         val outcome = run(plan(states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
         assertEquals(BackupOutcome.Done(0, 0), outcome)
-        assertEquals("Couldn't read GSHE01.s01", record(gshe)?.lastError)
+        assertEquals("Couldn't read GSHE01.s01", record(gshe)?.problem)
         assertEquals(emptyList(), romm.states)
     }
 
@@ -524,7 +569,7 @@ class BackupRunnerTest {
         collector.answer(gshe, CollectResult.Refused(Refusal.AmbiguousFiles("a.raw\nb.raw")))
         collector.answer(gale, collected(2))
         assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
-        assertEquals("SaveHalla can't tell which of these the emulator uses: a.raw, b.raw", record(gshe)?.lastError)
+        assertEquals("SaveHalla can't tell which of these the emulator uses: a.raw, b.raw", record(gshe)?.problem)
     }
 
     /** RetroArch without a playlist keeps disc 2's saves on a card of its own, under disc 1's ID. */
@@ -534,7 +579,7 @@ class BackupRunnerTest {
         collector.answer(gshe, CollectResult.NoSaves)
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
         val noted = assertNotNull(record(gshe))
-        assertEquals("The memory card found for this game only holds saves of other games: SCUS-94163", noted.lastError)
+        assertEquals("The memory card found for this game only holds saves of other games: SCUS-94163", noted.problem)
         assertEquals(setOf(gci(gshe)), noted.snapshot.keys)
     }
 

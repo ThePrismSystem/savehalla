@@ -214,7 +214,7 @@ class BackupRunner(
                         syncedSaveAt = remote.updatedAt,
                         slot = Settings.SHARED_SLOT,
                         layout = emulator.definition.layout,
-                        lastError = null,
+                        errors = it.errors.saveSynced(),
                         putBackHere = false,
                         sigilBehind = same.change == SaveChange.RESTORE_UNDONE,
                     )
@@ -227,6 +227,7 @@ class BackupRunner(
         target: GameTarget,
         pkg: String,
         local: Map<String, FileEntry>,
+        state: String? = null,
         block: suspend () -> Unit,
     ): BackupOutcome? {
         environment.uploading(target.game.path)
@@ -236,12 +237,12 @@ class BackupRunner(
         } catch (_: RommException.Unauthorized) {
             BackupOutcome.SignedOut
         } catch (e: RommException.Conflict) {
-            null.also { conflicted(target, pkg, local, e.message.orEmpty()) }
+            null.also { conflicted(target, pkg, local, e.message.orEmpty(), state) }
         } catch (e: RommException) {
             if (e.retryable) {
                 BackupOutcome.Retry(e.message.orEmpty(), target.game.path)
             } else {
-                null.also { recordError(target, pkg, e.message.orEmpty()) }
+                null.also { recordError(target, pkg, e.message.orEmpty(), state) }
             }
         } finally {
             environment.uploading(null)
@@ -254,19 +255,28 @@ class BackupRunner(
         pkg: String,
         local: Map<String, FileEntry>,
         message: String,
+        state: String?,
     ) {
-        if (settings().mode != SyncMode.TWO_WAY) return recordError(target, pkg, message)
+        if (settings().mode != SyncMode.TWO_WAY) return recordError(target, pkg, message, state)
         val conflict =
             Conflict(target.game.path, target.romId, pkg, localChangedAtMs = environment.now(), local = local)
         records.update { it.withConflict(conflict) }
     }
 
+    /** Notes why [target]'s save failed, or its state at [state]. */
     private fun recordError(
         target: GameTarget,
         pkg: String,
         message: String,
+        state: String? = null,
     ) {
-        records.update { all -> all.withGame(target.game.path, target.romId, pkg) { it.copy(lastError = message) } }
+        records.update { all ->
+            all.withGame(target.game.path, target.romId, pkg) {
+                val errors =
+                    if (state == null) it.errors.copy(save = message) else it.errors.stateFailed(state, message)
+                it.copy(errors = errors)
+            }
+        }
     }
 
     /** Copies a state file out of the save root; one that can't be read is noted on its game and skipped. */
@@ -281,7 +291,7 @@ class BackupRunner(
         } catch (e: HelperGone) {
             throw e
         } catch (_: IOException) {
-            recordError(state.target, emulator.pkg, UNREADABLE + into.name)
+            recordError(state.target, emulator.pkg, UNREADABLE + into.name, state.path)
             false
         }
 
@@ -301,7 +311,9 @@ class BackupRunner(
         suspend fun run(): BackupOutcome {
             environment.tempDir.mkdirs()
             val outcome = saves() ?: states() ?: BackupOutcome.Done(uploaded, unchanged, undone)
-            plan.unreadable.forEach { (target, message) -> recordError(target, pkg, message) }
+            plan.unreadable.forEach { state ->
+                recordError(state.target, pkg, UNREADABLE + state.path.substringAfterLast('/'), state.path)
+            }
             return outcome
         }
 
@@ -337,7 +349,7 @@ class BackupRunner(
                             unit,
                         )
                 ) {
-                    CollectResult.NoSaves -> Step.Next.also { noteOthersCard(target, identity) }
+                    CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, identity) }
                     is CollectResult.Collected ->
                         when (taken(target, result)) {
                             Taken.UPLOAD -> upload(target, result, unit, base).toStep()
@@ -371,10 +383,11 @@ class BackupRunner(
         }
 
         /**
-         * Sigil found none of the game's saves in the files found for it. When those are cards holding only
-         * other games' saves, the player hears of it, since nothing on them is backed up.
+         * Sigil found none of the game's saves in the files found for it. The player hears of it when those are
+         * cards holding only other games' saves, or files where the emulator keeps saves, since nothing in them
+         * is backed up. An installed game's own files and blank cards are no saves.
          */
-        private fun noteOthersCard(
+        private fun noteNoSaves(
             target: GameTarget,
             identity: GameIdentity,
         ) {
@@ -384,10 +397,16 @@ class BackupRunner(
                 files.keys
                     .flatMap { collector.cardIds(layout, emulator.saveRoot, redirects.real(emulator.saveRoot, it)) }
                     .distinct()
-            if (owners.isEmpty()) return
+            val missed = files.keys.filter(SaveLocator::isSaveFile)
+            val why =
+                when {
+                    owners.isNotEmpty() -> OTHERS_CARD + owners.joinToString(", ")
+                    missed.isNotEmpty() -> NOT_COLLECTED + missed.joinToString(", ") { it.substringAfterLast('/') }
+                    else -> return
+                }
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {
-                    it.copy(snapshot = it.snapshot + files, lastError = OTHERS_CARD + owners.joinToString(", "))
+                    it.copy(snapshot = it.snapshot + files, errors = it.errors.copy(save = why))
                 }
             }
         }
@@ -396,7 +415,12 @@ class BackupRunner(
             val entries = plan.entries[target.game.path].orEmpty()
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {
-                    it.copy(snapshot = it.snapshot + entries, layout = layout, putBackHere = false)
+                    it.copy(
+                        snapshot = it.snapshot + entries,
+                        layout = layout,
+                        errors = it.errors.copy(save = null),
+                        putBackHere = false,
+                    )
                 }
             }
             unchanged++
@@ -442,7 +466,7 @@ class BackupRunner(
                                 slot = slot,
                                 layout = layout,
                                 uploadedAtMs = environment.now(),
-                                lastError = null,
+                                errors = it.errors.saveSynced(),
                                 emulatorVersion = version,
                                 putBackHere = false,
                                 sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
@@ -475,7 +499,7 @@ class BackupRunner(
             val file = File(environment.tempDir, state.path.substringAfterLast('/'))
             return try {
                 if (copied(emulator, state, file)) {
-                    attempt(state.target, pkg, mapOf(state.path to state.entry)) {
+                    attempt(state.target, pkg, mapOf(state.path to state.entry), state.path) {
                         val stored =
                             client.uploadState(
                                 StateUpload(
@@ -496,7 +520,7 @@ class BackupRunner(
                                             StateRecord(state.slot, state.sha256, stored.version),
                                         ).copy(
                                             snapshot = it.snapshot + (state.path to state.entry),
-                                            lastError = it.lastError?.takeUnless { e -> e.startsWith(UNREADABLE) },
+                                            errors = it.errors.stateSynced(state.path),
                                         )
                                 }.settled(ConflictKey(GameKey(pkg, state.target.game.path), state.path))
                         }
@@ -531,5 +555,6 @@ class BackupRunner(
 
     private companion object {
         const val OTHERS_CARD = "The memory card found for this game only holds saves of other games: "
+        const val NOT_COLLECTED = "Found save files for this game but couldn't back them up: "
     }
 }

@@ -1,4 +1,5 @@
 package io.github.theprismsystem.savehalla.core.upload
+
 import io.github.theprismsystem.savehalla.core.library.FileHashes
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -18,7 +19,9 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GameUploaderTest {
@@ -245,6 +248,73 @@ class GameUploaderTest {
     fun multiDiscPlaylistIsNotUploaded() {
         run(game("Saga.m3u", "psx", text = "Saga (Disc 1).cue\n"))
         assertEquals(emptyList(), uploads.sent)
+    }
+
+    private fun noteFor(game: LocalGame) = records.read().noteFor(game.path)
+
+    @Test
+    fun aRefusedGameIsNotedAndLeftUntilItChanges() {
+        val quest = game("Quest.gba", "gba")
+        uploads.fail = RommException.Http(413, "too large")
+        run(quest)
+        assertEquals(UploadNote.Failed("RomM answered 413: too large", again = false), noteFor(quest))
+        uploads.fail = null
+        run(quest)
+        assertEquals(emptyList(), uploads.sent)
+        run(game("Quest.gba", "gba", text = "a smaller dump"))
+        assertEquals(listOf("3 Quest.gba null"), uploads.sent)
+        assertNull(noteFor(quest))
+    }
+
+    @Test
+    fun whatMayPassIsNotedAndTriedAgain() {
+        val quest = game("Quest.gba", "gba")
+        uploads.fail = IOException("gone mid-read")
+        run(quest)
+        assertEquals(UploadNote.Failed("SaveHalla couldn't read Quest.gba", again = true), noteFor(quest))
+        uploads.fail = null
+        run(quest)
+        assertEquals(listOf("3 Quest.gba null"), uploads.sent)
+    }
+
+    @Test
+    fun aRefusedSignInStopsTheRun() {
+        uploads.fail = RommException.Unauthorized()
+        assertFailsWith<RommException.Unauthorized> { run(game("A.gba", "gba"), game("B.gba", "gba")) }
+        assertEquals(emptyMap(), records.read().failed)
+    }
+
+    @Test
+    fun aSheetWithoutItsTracksSaysSo() {
+        val sheet = game("Disc.cue", "psx", text = "FILE \"Disc.bin\" BINARY\n")
+        run(sheet)
+        assertEquals(UploadNote.Failed("A track its disc sheet names is missing", again = true), noteFor(sheet))
+        assertNull(game("Set.m3u", "psx", text = "Disc.cue").also { run(it) }.let(::noteFor))
+    }
+
+    @Test
+    fun aTrackGoneSinceIsNotSentEmpty() {
+        val track = game("Disc.bin", "psx")
+        val sheet = game("Disc.cue", "psx", text = "FILE \"Disc.bin\" BINARY\n")
+        run(sheet)
+        File(track.path).delete()
+        catalog = RommCatalog(catalog.roms + rom(50, "Disc.cue", "psx"))
+        run(sheet)
+        assertEquals(listOf("5 Disc.cue null"), uploads.sent)
+        assertEquals(UploadNote.Failed("Disc.bin is gone", again = true), noteFor(sheet))
+    }
+
+    @Test
+    fun aRefusedTrackIsNotSentAgain() {
+        game("Disc.bin", "psx")
+        val sheet = game("Disc.cue", "psx", text = "FILE \"Disc.bin\" BINARY\n")
+        run(sheet)
+        catalog = RommCatalog(catalog.roms + rom(50, "Disc.cue", "psx"))
+        uploads.failFor = "Disc.bin" to RommException.Http(413, null)
+        run(sheet)
+        uploads.failFor = null
+        run(sheet)
+        assertEquals(listOf("5 Disc.cue null"), uploads.sent)
     }
 
     private companion object {

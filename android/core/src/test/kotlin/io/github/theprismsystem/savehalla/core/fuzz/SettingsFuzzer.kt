@@ -5,11 +5,12 @@ import io.github.theprismsystem.savehalla.core.definitions.PreferenceCondition
 import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
+import java.io.IOException
 
 /**
  * Jazzer's target for the emulator settings files SaveHalla reads: any text, read the ways the
- * shipped definitions read their files. A sync calls these readers without catching anything, so
- * no text may make one throw.
+ * shipped definitions read their files. A sync stops with the message of an IOException, so that is all a
+ * text may make one throw.
  */
 object SettingsFuzzer {
     private val saveRoots =
@@ -37,15 +38,25 @@ object SettingsFuzzer {
     fun fuzzerTestOneInput(input: ByteArray) {
         val text = input.decodeToString()
         saveRoots.forEach {
-            it.read(text)
-            it.rootFrom(text, "/storage/emulated/0/Android/data/org.example")
+            unlessUnreadable { it.read(text) }
+            unlessUnreadable { it.rootFrom(text, "/storage/emulated/0/Android/data/org.example") }
         }
-        gameFolders.forEach { it.read(text) }
-        PrefsXml(text).run {
-            text("game_path")
-            flag("enabled", false)
-            value("userDirectoryMode")
-            withPrefix("folder_save_")
+        gameFolders.forEach { unlessUnreadable { it.read(text) } }
+        unlessUnreadable {
+            PrefsXml(text).run {
+                text("game_path")
+                flag("enabled", false)
+                value("userDirectoryMode")
+                withPrefix("folder_save_")
+            }
+        }
+    }
+
+    private fun unlessUnreadable(read: () -> Unit) {
+        try {
+            read()
+        } catch (_: IOException) {
+            // What a sync reports and stops at.
         }
     }
 }

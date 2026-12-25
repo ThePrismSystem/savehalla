@@ -182,4 +182,36 @@ class SyncRecordsTest {
         assertEquals(listOf(1, 3), record.stateSlots())
         assertEquals(emptyList(), GameRecord(5).stateSlots())
     }
+
+    @Test
+    fun aGameIsLeftOutOnlyInWatchedPackagesAndWhenNoOtherSyncsIt() {
+        val synced = SyncRecords().withGame(path, 5, "org.b") { it }
+        val records =
+            synced.copy(
+                leftOut =
+                    mapOf(
+                        GameKey("org.a", path) to LeftOut.NO_ID,
+                        GameKey("org.a", "/g/other.gba") to LeftOut.NO_CORE_INFO,
+                        GameKey("org.gone", "/g/third.gba") to LeftOut.NO_ID,
+                    ),
+            )
+        assertEquals(mapOf("/g/other.gba" to LeftOut.NO_CORE_INFO), records.leftOutOf(setOf("org.a", "org.b")))
+    }
+
+    @Test
+    fun alphaTwosErrorBecomesTheSaves() {
+        val key = GameKey("org.a", path)
+        val old =
+            SyncRecords(mapOf(key to GameRecord(5, lastError = "DAMAGED"), GameKey("org.a", "/b") to GameRecord(6)))
+        val now = old.upgraded().games
+        assertEquals(GameRecord(5, errors = GameErrors(save = "DAMAGED")), now[key])
+        assertEquals(GameRecord(6), now[GameKey("org.a", "/b")])
+    }
+
+    @Test
+    fun rommsCopyIsAsOldAsTheLastUploadOrDownload() {
+        assertEquals(null, GameRecord(5).inRommAtMs)
+        assertEquals(7, GameRecord(5, pulledAtMs = 7).inRommAtMs)
+        assertEquals(9, GameRecord(5, uploadedAtMs = 9, pulledAtMs = 7).inRommAtMs)
+    }
 }

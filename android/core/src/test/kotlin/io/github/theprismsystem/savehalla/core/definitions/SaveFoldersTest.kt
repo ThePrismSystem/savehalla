@@ -33,8 +33,8 @@ class SaveFoldersTest {
     }
 
     @Test
-    fun aBrokenFileNamesNoFolders() {
-        assertEquals(emptyMap(), PerGameFolders("launcher.xml", "folder_save_").read("<map"))
+    fun aBrokenFileThrows() {
+        assertFailsWith<IOException> { PerGameFolders("launcher.xml", "folder_save_").read("<map") }
     }
 
     @Test
@@ -64,11 +64,11 @@ class SaveFoldersTest {
     }
 
     @Test
-    fun aKeyWithNoUsableFolderIsSkipped() {
-        val text =
-            """<map><string name="folder_save_0100A"> </string>""" +
-                """<string name="folder_save_0100B">content://com.other.provider/tree/x</string></map>"""
-        assertEquals(emptyMap(), PerGameFolders("launcher.xml", "folder_save_").read(text))
+    fun aBlankFolderIsSkippedAndOneOutOfReachThrows() {
+        val folders = PerGameFolders("launcher.xml", "folder_save_")
+        assertEquals(emptyMap(), folders.read("""<map><string name="folder_save_0100A"> </string></map>"""))
+        val cloud = """<map><string name="folder_save_0100B">content://com.other.provider/tree/x</string></map>"""
+        assertFailsWith<IOException> { folders.read(cloud) }
     }
 
     @Test

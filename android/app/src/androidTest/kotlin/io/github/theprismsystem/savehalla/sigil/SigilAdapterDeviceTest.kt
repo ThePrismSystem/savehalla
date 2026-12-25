@@ -6,8 +6,11 @@ import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import org.junit.After
@@ -15,11 +18,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Sigil on synthetic GameCube files in the app's own folder, read without root. */
@@ -186,6 +192,26 @@ class SigilAdapterDeviceTest {
         gci.writeBytes(before)
         val after = collector.collect(request(game(), restored.state), File(work, "after"))
         assertEquals(SaveChange.RESTORE_UNDONE, assertIs<CollectResult.Collected>(after).change)
+    }
+
+    @Test
+    fun aFileThatCantBeReadIsNoUnknownGame() {
+        assertFailsWith<IOException> { SigilGameIdentifier().identify("${disc.path}.gone", "gamecube") }
+        val text = File(disc.parentFile, "notes.iso").apply { writeText("not a disc") }
+        assertNull(SigilGameIdentifier().identify(text.path, "gamecube"))
+    }
+
+    /** Sigil reports a file too short for a system's format the way it reports one it can't read. */
+    @Test
+    fun aDiscOfAnotherSystemIsNoUnreadableFile() {
+        val definitions = DefinitionLoader.loadAll()
+        definitions.flatMap { it.platforms }.distinct().forEach { SigilGameIdentifier().identify(disc.path, it) }
+        val scanned =
+            LibraryScanner(
+                definitions,
+                SigilGameIdentifier(),
+            ).scan(listOf(disc.parentFile!!), LibraryIndex(emptyList()))
+        assertEquals(emptySet(), scanned.unavailable)
     }
 
     private companion object {

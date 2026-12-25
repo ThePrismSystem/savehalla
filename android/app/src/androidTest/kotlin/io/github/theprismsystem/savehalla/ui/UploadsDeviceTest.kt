@@ -119,6 +119,13 @@ class UploadsDeviceTest {
                     MatchResult.NotInRomm,
                     upload = UploadNote.NoPlatform("ps2"),
                 ),
+                GameRow(
+                    "/roms/gba/Big.gba",
+                    "Big",
+                    "mGBA",
+                    MatchResult.NotInRomm,
+                    upload = UploadNote.Failed("RomM answered 413", again = false),
+                ),
             )
         rule.setContent {
             SaveHallaTheme {
@@ -130,6 +137,8 @@ class UploadsDeviceTest {
         }
         rule.onNodeWithText(context.getString(R.string.upload_waiting_for_scan, "Quest")).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.upload_no_platform, "ps2", "Disc")).assertIsDisplayed()
+        val failed = context.getString(R.string.upload_failed, "Big", "RomM answered 413")
+        rule.onNodeWithText(failed).assertIsDisplayed()
     }
 
     @Test

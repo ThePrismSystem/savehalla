@@ -61,4 +61,11 @@ class HelperReplyTest {
         val text = "\"\n".repeat(HelperRequestHandler.MAX_TEXT / 2)
         assertIs<Text>(sent(Text(6, text)).first)
     }
+
+    @Test
+    fun aRefusedChangeSaysWhy() {
+        assertEquals(null, Ok(1).refusal())
+        assertEquals(null, Failure(1, FailureCode.NOT_FOUND, "no boot script").refusal())
+        assertEquals("IO: read-only", Failure(1, FailureCode.IO, "read-only").refusal())
+    }
 }

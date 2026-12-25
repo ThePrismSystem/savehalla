@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
@@ -104,6 +105,7 @@ class SyncStatusService : Service() {
             val detector = CloseDetector()
             val guard = LaunchGuard(this@SyncStatusService, graph)
             var told: Pair<Set<String>, List<String>>? = null
+            var refused: String? = null
             val events =
                 // Collecting before the watch goes out, which the helper answers with what's already running.
                 launch(start = CoroutineStart.UNDISPATCHED) {
@@ -122,7 +124,15 @@ class SyncStatusService : Service() {
                     while (isActive) {
                         val settings = graph.settings.read()
                         val wanted = settings.watched to settings.holds
-                        if (wanted != told && tell(session, wanted)) told = wanted
+                        if (wanted != told) {
+                            val refusal = tell(session, wanted)
+                            if (refusal == null) told = wanted
+                            // Asked again at each tick, but the player hears of it once.
+                            if (refusal != null && refusal != refused) {
+                                graph.notifier.attention(AttentionKind.HELPER_REFUSED, null, refusal)
+                            }
+                            refused = refusal
+                        }
                         queue(detector.onTick(System.currentTimeMillis()))
                         delay(TICK_MS)
                     }
@@ -137,16 +147,15 @@ class SyncStatusService : Service() {
             }
         }
 
-    /** Tells the helper the watched emulators and those it holds as they start. */
+    /** Tells the helper what to watch and what to hold as it starts. Null once it did, else why not. */
     private suspend fun tell(
         session: HelperSession,
         wanted: Pair<Set<String>, List<String>>,
-    ): Boolean =
+    ): String? =
         try {
-            session.call { Watch(it, wanted.first.toList(), wanted.second) }
-            true
-        } catch (_: HelperGone) {
-            false
+            session.call { Watch(it, wanted.first.toList(), wanted.second) }.first.refusal()
+        } catch (e: HelperGone) {
+            e.message
         }
 
     private fun queue(closed: List<String>) {
