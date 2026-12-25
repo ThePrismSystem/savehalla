@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperFileWriter
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.helper.settle
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -14,7 +15,6 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
 
 /** Save root reads and writes with plain file I/O, for folders in shared storage the app can reach itself. */
 class LocalRootAccess(
@@ -55,19 +55,7 @@ class LocalRootAccess(
         withContext(Dispatchers.IO) { File(path).copyTo(into, overwrite = true) }
     }
 
-    override suspend fun sha256(path: String): String =
-        withContext(Dispatchers.IO) {
-            val digest = MessageDigest.getInstance("SHA-256")
-            File(path).inputStream().use { input ->
-                val buffer = ByteArray(BUFFER)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    digest.update(buffer, 0, read)
-                }
-            }
-            digest.digest().joinToString("") { "%02x".format(it) }
-        }
+    override suspend fun sha256(path: String): String = withContext(Dispatchers.IO) { FileHasher.sha256(File(path)) }
 
     override suspend fun write(
         path: String,
@@ -95,7 +83,6 @@ class LocalRootAccess(
     }
 
     private companion object {
-        const val BUFFER = 1_048_576
         val PART_OPTIONS =
             setOf(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
     }

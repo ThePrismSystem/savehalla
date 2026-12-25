@@ -107,7 +107,8 @@ class RommClient(
             // RomM took the upload but its answer didn't arrive readable: the newest save this device
             // made in the slot is it, and uploading again would only add a copy.
             if (!e.unreadableAnswer) throw e
-            saves(upload.romId, upload.slot)
+            sync
+                .saves(listOf(upload.romId), upload.slot, upload.deviceId)
                 .filter { it.originDeviceId == upload.deviceId }
                 .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id }) ?: throw e
         }
@@ -123,19 +124,6 @@ class RommClient(
                 .addQueryParameter("device_id", upload.deviceId)
                 .build()
         return api.post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer()).toState()
-    }
-
-    suspend fun saves(
-        romId: Int,
-        slot: String,
-    ): List<RommSave> {
-        val url =
-            api
-                .url("api/saves")
-                .addQueryParameter("rom_id", romId.toString())
-                .addQueryParameter("slot", slot)
-                .build()
-        return api.get(url, ListSerializer(SaveDto.serializer())).map { it.toSave() }
     }
 
     private fun json(text: String): RequestBody = text.toRequestBody(JSON_TYPE)

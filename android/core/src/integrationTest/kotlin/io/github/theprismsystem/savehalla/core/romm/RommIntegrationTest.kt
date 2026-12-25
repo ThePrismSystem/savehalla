@@ -143,8 +143,8 @@ class RommIntegrationTest {
             // The two RomM keeps are the newest.
             assertEquals(
                 ids.takeLast(2).toSet(),
-                device.client
-                    .saves(rom, slot)
+                device.client.sync
+                    .saves(listOf(rom), slot, device.id)
                     .map { it.id }
                     .toSet(),
             )
@@ -158,8 +158,14 @@ class RommIntegrationTest {
             val rom = disc(first.client)
             first.client.uploadSave(save(rom, first, "first-$unique", "from the first", keep = 5))
             second.client.uploadSave(save(rom, second, "second-$unique", "from the second", keep = 5))
-            assertEquals(listOf("first-$unique"), first.client.saves(rom, "first-$unique").map { it.slot })
-            assertEquals(listOf("second-$unique"), first.client.saves(rom, "second-$unique").map { it.slot })
+            for (slot in listOf("first-$unique", "second-$unique")) {
+                assertEquals(
+                    listOf(slot),
+                    first.client.sync
+                        .saves(listOf(rom), slot, first.id)
+                        .map { it.slot },
+                )
+            }
         }
 
     @Test

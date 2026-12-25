@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -16,7 +17,6 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.zip.ZipFile
 import kotlin.coroutines.cancellation.CancellationException
@@ -290,7 +290,7 @@ class PullRunner(
                 }
             }
             pass.access.write(full, file)
-            val sha = hexDigest("SHA-256", file)
+            val sha = FileHasher.sha256(file)
             records.update { all ->
                 all.withGame(state.target.game.path, state.target.romId, run.pkg) {
                     it.copy(
@@ -344,22 +344,4 @@ private fun matchesRomm(
 ): Boolean =
     hash == null ||
         runCatching { ZipFile(file).close() }.isSuccess ||
-        hexDigest("MD5", file).equals(hash, ignoreCase = true)
-
-private fun hexDigest(
-    algorithm: String,
-    file: File,
-): String {
-    val digest = MessageDigest.getInstance(algorithm)
-    file.inputStream().use { input ->
-        val buffer = ByteArray(BUFFER)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            digest.update(buffer, 0, count)
-        }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
-
-private const val BUFFER = 64 * 1024
+        FileHasher.hash(file).md5.equals(hash, ignoreCase = true)

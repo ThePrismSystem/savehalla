@@ -308,10 +308,10 @@ class RommClientTest {
                 listOf(
                     RommSave(70, "Luigi.zip", "Thor", "2026-12-22T10:00:00", "c0ffee", 12, "dolphin_standalone", null),
                 ),
-                client.saves(12, "Thor"),
+                client.sync.saves(listOf(12), "Thor", "dev-9"),
             )
             val url = server.takeRequest().url
-            assertEquals("12", url.queryParameter("rom_id"))
+            assertEquals("12", url.queryParameter("rom_ids"))
             assertEquals("Thor", url.queryParameter("slot"))
         }
 

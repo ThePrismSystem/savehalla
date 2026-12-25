@@ -405,6 +405,14 @@ class PullRunnerTest {
     }
 
     @Test
+    fun pulledStateHashesLikeABackup() {
+        assertEquals(PullOutcome.Pulled, pullState())
+        // The next backup compares this with the file's own hash; any other format uploads the state again.
+        val onDevice = runBlocking { access.sha256(File(root, STATE).path) }
+        assertEquals(mapOf(1 to onDevice), record().stateHashes)
+    }
+
+    @Test
     fun pullsAStateIntoItsSlot() {
         assertEquals(PullOutcome.Pulled, pullState())
         assertEquals("state from RomM", File(root, STATE).readText())

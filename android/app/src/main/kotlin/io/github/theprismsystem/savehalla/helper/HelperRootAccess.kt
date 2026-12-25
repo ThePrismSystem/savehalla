@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.helper.Walk
 import io.github.theprismsystem.savehalla.core.helper.describe
 import io.github.theprismsystem.savehalla.core.helper.missingOrThrow
 import io.github.theprismsystem.savehalla.core.helper.readChunks
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import java.io.File
 import java.io.IOException
@@ -69,7 +70,7 @@ class HelperRootAccess(
     override suspend fun sha256(path: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
         session.readChunks(path) { digest.update(it) }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return FileHasher.hex(digest.digest())
     }
 
     override suspend fun write(
