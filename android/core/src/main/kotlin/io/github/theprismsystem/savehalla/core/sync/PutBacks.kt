@@ -1,8 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.packageOfKey
-import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
@@ -62,10 +61,10 @@ class PutBacks(
         access: SaveRootAccess,
     ): List<String> {
         val lost = mutableListOf<String>()
-        records.read().pendingPutBacks.filterKeys { packageOfKey(it) == pkg }.forEach { (key, path) ->
+        records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
             if (kept.whole() == null) {
-                lost += pathOfKey(key)
+                lost += key.path
                 records.update { it.withoutPutBack(key, COPY_LOST) }
             } else if (savedSince(kept, access) || (asLeft(kept, access) && write(kept, access))) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
@@ -117,12 +116,17 @@ class PutBacks(
     }
 }
 
-/** These records with nothing left to put back for the game under [key], and [error] noted on it. */
+/**
+ * These records with nothing left to put back for the game under [key]. With [error], which is noted on
+ * it, the files stay as the stopped restore left them, so sigil's word that it didn't finish counts.
+ */
 private fun SyncRecords.withoutPutBack(
-    key: String,
+    key: GameKey,
     error: String? = null,
 ): SyncRecords =
     copy(
         pendingPutBacks = pendingPutBacks - key,
+        unfinished = unfinished - key,
+        sigilState = sigilState + listOfNotNull(unfinished[key]?.takeIf { error != null }?.let { it.key to it.state }),
         games = games[key]?.let { games + (key to it.copy(lastError = error)) } ?: games,
     )

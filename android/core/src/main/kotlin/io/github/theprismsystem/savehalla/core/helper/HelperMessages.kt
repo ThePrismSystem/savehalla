@@ -10,7 +10,7 @@ import java.io.IOException
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 6
+    const val VERSION = 7
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -91,6 +91,14 @@ data class WriteFile(
 @Serializable
 @SerialName("remove")
 data class RemoveFile(
+    override val id: Long,
+    val path: String,
+) : HelperRequest
+
+/** Makes the folder [path] and those above it; one that's there already is fine. */
+@Serializable
+@SerialName("makeFolder")
+data class MakeFolder(
     override val id: Long,
     val path: String,
 ) : HelperRequest

@@ -103,6 +103,7 @@ Sources:
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
 - Memory cards are named after the game, so a game's card is found by the IDs on it
+- With no card yet, a save from RomM goes to a card named after the ROM file without its disc number, if that name has a region such as `(USA)`. Most of DuckStation's titles are written that way.
 
 Sources:
 
@@ -112,6 +113,7 @@ Sources:
 - src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings, a relative path being below the data folder
 - src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card\<n>Path, below the card folder when relative, else shared_card_\<n>.mcd
 - src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are \<serial>.ini in the game settings folder, and its [MemoryCards] Card\<n>Type and Card\<n>Path win over the global ones
+- src/core/system.cpp GetMemoryCardPathForSlot, src/core/game_database.cpp GetSaveTitle and data/resources/gamedb.yaml and discsets.yaml: a card is named after its game's saveName, or its disc set's, which has the region, such as Final Fantasy VII (USA)
 
 ## ARMSX1
 

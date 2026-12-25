@@ -20,7 +20,6 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
@@ -156,7 +155,7 @@ class SyncEmulatorWorker(
         graph.waiting.update { it.after(pkg, result.outcome) }
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
         attend(result, before)
-        return when (result.outcome) {
+        return when (val outcome = result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
             BackupOutcome.SignedOut -> {
                 graph.account.markSignedOut()
@@ -164,8 +163,8 @@ class SyncEmulatorWorker(
                 Result.success()
             }
             is BackupOutcome.NeedsProfile -> {
-                // Asked once; picking a profile queues the next run.
-                if (pkg !in before.profileChoices) {
+                // Asked once for the same profiles; picking one queues the next run.
+                if (before.profileChoices[pkg] != outcome.profiles) {
                     graph.notifier.attention(AttentionKind.NEEDS_PROFILE, graph.nameOf(pkg))
                 }
                 Result.success()
@@ -201,7 +200,7 @@ class SyncEmulatorWorker(
             .firstNotNullOfOrNull { (key, record) ->
                 record.lastError
                     ?.takeIf { it != before.games[key]?.lastError }
-                    ?.let { pathOfKey(key) to it }
+                    ?.let { key.path to it }
             }
 
     private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()

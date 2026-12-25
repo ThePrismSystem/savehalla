@@ -1,10 +1,10 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
-import io.github.theprismsystem.savehalla.core.backup.pathOfKey
-import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -15,11 +15,12 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.question
 
 /**
- * One game on the status screen. [candidates] is how many RomM games match a WHICH_GAME row; [slot]
+ * One game on the status screen, as the emulator package [pkg] plays it. [candidates] is how many RomM games match a WHICH_GAME row; [slot]
  * is the state slot of a CONFLICT row over a save state.
  */
 data class StatusRow(
     val path: String,
+    val pkg: String?,
     val title: String,
     val emulator: String,
     val kind: RowKind,
@@ -27,14 +28,14 @@ data class StatusRow(
     val retryAtMs: Long?,
     val candidates: Int = 0,
     val slot: Int? = null,
-    val id: String? = null,
+    /** The conflict a CONFLICT row asks about. */
+    val conflict: ConflictKey? = null,
 ) {
     /**
-     * What the row stands for: its conflict in [SyncRecords.conflicts] for a CONFLICT row, its record
-     * in [SyncRecords.games] for a game SaveHalla has synced, otherwise the game's path. Unique in a
-     * list, since one game file can have a record for each emulator that plays it.
+     * Tells the row from any other in a list: one game file can have a row for each emulator that plays
+     * it, and one for each save and state of it that changed on both sides.
      */
-    val key: String get() = id ?: path
+    val key: String get() = conflict?.toString() ?: pkg?.let { GameKey(it, path).toString() } ?: path
 }
 
 enum class RowKind {
@@ -57,8 +58,8 @@ enum class RowKind {
  * and when the next periodic check runs.
  */
 data class SyncActivity(
-    val uploading: Set<String> = emptySet(),
-    val waiting: Map<String, Long> = emptyMap(),
+    val uploading: Set<GameKey> = emptySet(),
+    val waiting: Map<GameKey, Long> = emptyMap(),
     val nextCheckMs: Long? = null,
 )
 
@@ -66,34 +67,30 @@ data class SyncActivity(
 object StatusRows {
     const val RECENT = 20
 
-    /** [emulators] gives the emulator name for a record key ([recordKey]) or a game path, where known. */
+    /** [asking] gives the package whose run found each game of WHICH_GAME; [nameOf] names a package's emulator. */
     fun from(
         records: SyncRecords,
         matches: Map<String, MatchResult>,
         activity: SyncActivity,
-        emulators: Map<String, String>,
+        asking: Map<String, String>,
+        nameOf: (String) -> String,
     ): Pair<List<StatusRow>, List<StatusRow>> {
-        val needs = needingAnswers(records, matches, emulators)
-        val answered = needs.map { it.path }.toSet()
+        val needs = needingAnswers(records, matches, asking, nameOf)
+        // Which RomM game a file is concerns every emulator that plays it; a conflict only its own.
+        val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
+        val conflicting = needs.mapNotNull { it.conflict?.game }.toSet()
+        val answered = { key: GameKey -> key.path in unmatched || key in conflicting }
         val known =
             records.games
-                .filterKeys { pathOfKey(it) !in answered }
-                .map { (key, record) ->
-                    val path = pathOfKey(key)
-                    recent(path, record, matches[path], activity, (emulators[key] ?: emulators[path]).orEmpty())
-                        .copy(id = key)
-                }
+                .filterKeys { !answered(it) }
+                .map { (key, record) -> recent(key, record, matches[key.path], activity, nameOf(key.pkg)) }
         val starting =
-            (
-                activity.uploading -
-                    records.games.keys
-                        .map(::pathOfKey)
-                        .toSet() - answered
-            ).map { path ->
+            activity.uploading.filter { it !in records.games && !answered(it) }.map {
                 StatusRow(
-                    path = path,
-                    title = stemOf(path),
-                    emulator = emulators[path].orEmpty(),
+                    path = it.path,
+                    pkg = it.pkg,
+                    title = stemOf(it.path),
+                    emulator = nameOf(it.pkg),
                     kind = RowKind.UPLOADING,
                     atMs = null,
                     retryAtMs = null,
@@ -113,15 +110,17 @@ object StatusRows {
     private fun needingAnswers(
         records: SyncRecords,
         matches: Map<String, MatchResult>,
-        emulators: Map<String, String>,
+        asking: Map<String, String>,
+        nameOf: (String) -> String,
     ): List<StatusRow> {
         val which =
             matches.mapNotNull { (path, match) ->
                 (match as? MatchResult.Several)?.let {
                     StatusRow(
                         path = path,
+                        pkg = asking[path],
                         title = stemOf(path),
-                        emulator = emulators[path].orEmpty(),
+                        emulator = asking[path]?.let(nameOf).orEmpty(),
                         kind = RowKind.WHICH_GAME,
                         atMs = null,
                         retryAtMs = null,
@@ -133,13 +132,14 @@ object StatusRows {
             records.conflicts.values.map {
                 StatusRow(
                     path = it.path,
+                    pkg = it.pkg,
                     title = title(it.path, matches[it.path]),
-                    emulator = emulators[it.path].orEmpty(),
+                    emulator = nameOf(it.pkg),
                     kind = RowKind.CONFLICT,
                     atMs = null,
                     retryAtMs = null,
                     slot = it.slot,
-                    id = it.key,
+                    conflict = it.key,
                 )
             }
         return (which + conflicts).sortedWith(compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.slot ?: -1 })
@@ -157,7 +157,7 @@ object StatusRows {
     ): Map<String, MatchResult> {
         val recorded =
             records.games.entries.associate { (key, record) ->
-                pathOfKey(key) to
+                key.path to
                     (catalog.byId(record.romId)?.let { MatchResult.Matched(it, MatchedBy.ID) } ?: MatchResult.NotInRomm)
             }
         val matcher = Matcher { it }
@@ -168,17 +168,17 @@ object StatusRows {
     }
 
     private fun recent(
-        path: String,
+        key: GameKey,
         record: GameRecord,
         match: MatchResult?,
         activity: SyncActivity,
         emulator: String,
     ): StatusRow {
-        val retry = activity.waiting[path]
+        val retry = activity.waiting[key]
         val pulled = record.pulledAtMs?.takeIf { it > (record.uploadedAtMs ?: Long.MIN_VALUE) }
         val kind =
             when {
-                path in activity.uploading -> RowKind.UPLOADING
+                key in activity.uploading -> RowKind.UPLOADING
                 retry != null -> RowKind.WAITING
                 record.lastError != null -> RowKind.FAILED
                 match == MatchResult.NotInRomm -> RowKind.NOT_IN_ROMM
@@ -187,8 +187,9 @@ object StatusRows {
             }
         val retryAt = if (kind == RowKind.FAILED) activity.nextCheckMs else retry
         return StatusRow(
-            path = path,
-            title = title(path, match),
+            path = key.path,
+            pkg = key.pkg,
+            title = title(key.path, match),
             emulator = emulator,
             kind = kind,
             atMs = pulled ?: record.uploadedAtMs,

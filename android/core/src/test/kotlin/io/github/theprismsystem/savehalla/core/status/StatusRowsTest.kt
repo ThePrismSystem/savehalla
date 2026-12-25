@@ -1,8 +1,8 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -20,34 +20,39 @@ class StatusRowsTest {
     private fun uploaded(
         at: Long,
         romId: Int = 1,
-    ) = GameRecord(romId, pkg = "org.dolphinemu.dolphinemu", uploadedAtMs = at)
+    ) = GameRecord(romId, pkg = DOLPHIN, uploadedAtMs = at)
 
-    private val emulators = mapOf("/g/needs.iso" to "Dolphin", "/g/a.iso" to "Dolphin")
+    private fun key(path: String) = GameKey(DOLPHIN, path)
+
+    private fun nameOf(pkg: String) = if (pkg == DOLPHIN) "Dolphin" else pkg
 
     private fun rows(
-        records: Map<String, GameRecord>,
+        records: Map<GameKey, GameRecord>,
         matches: Map<String, MatchResult> = emptyMap(),
         activity: SyncActivity = SyncActivity(),
-    ) = StatusRows.from(SyncRecords(records), matches, activity, emulators)
+    ) = StatusRows.from(SyncRecords(records), matches, activity, mapOf("/g/needs.iso" to DOLPHIN), ::nameOf)
 
     @Test
     fun needsAnswerFirst() {
         val (needs, recent) =
             rows(
-                mapOf("/g/a.iso" to uploaded(5)),
+                mapOf(key("/g/a.iso") to uploaded(5)),
                 mapOf(
                     "/g/needs.iso" to MatchResult.Several(listOf(rom(1), rom(2))),
                     "/g/a.iso" to MatchResult.Matched(rom(3), MatchedBy.HASH),
                 ),
             )
-        assertEquals(listOf(StatusRow("/g/needs.iso", "needs", "Dolphin", RowKind.WHICH_GAME, null, null, 2)), needs)
-        val row = StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.UPLOADED, 5, null, id = "/g/a.iso")
+        assertEquals(
+            listOf(StatusRow("/g/needs.iso", DOLPHIN, "needs", "Dolphin", RowKind.WHICH_GAME, null, null, 2)),
+            needs,
+        )
+        val row = StatusRow("/g/a.iso", DOLPHIN, "Game 3", "Dolphin", RowKind.UPLOADED, 5, null)
         assertEquals(listOf(row), recent)
     }
 
     @Test
     fun recentNewestFirstCappedAt20() {
-        val records = (1..25).associate { "/g/$it.iso" to uploaded(it.toLong()) }
+        val records = (1..25).associate { key("/g/$it.iso") to uploaded(it.toLong()) }
         val (_, recent) = rows(records)
         assertEquals(20, recent.size)
         assertEquals((25 downTo 6).map { "/g/$it.iso" }, recent.map { it.path })
@@ -60,8 +65,8 @@ class StatusRowsTest {
         val (_, recent) =
             rows(
                 mapOf(
-                    recordKey("io.github.lime3ds.android", "/g/a.3ds") to azahar,
-                    recordKey("io.github.azahar_rf", "/g/a.3ds") to azahar.copy(pkg = "io.github.azahar_rf"),
+                    GameKey("io.github.lime3ds.android", "/g/a.3ds") to azahar,
+                    GameKey("io.github.azahar_rf", "/g/a.3ds") to azahar.copy(pkg = "io.github.azahar_rf"),
                 ),
             )
         assertEquals(listOf("/g/a.3ds", "/g/a.3ds"), recent.map { it.path })
@@ -71,8 +76,8 @@ class StatusRowsTest {
     @Test
     fun failedRowsAreAlwaysListed() {
         val records =
-            (1..25).associate { "/g/$it.iso" to uploaded(it.toLong()) } +
-                ("/g/1.iso" to uploaded(1).copy(lastError = "RomM answered 400"))
+            (1..25).associate { key("/g/$it.iso") to uploaded(it.toLong()) } +
+                (key("/g/1.iso") to uploaded(1).copy(lastError = "RomM answered 400"))
         val (_, recent) = rows(records)
         assertEquals(20, recent.size)
         assertEquals(RowKind.FAILED, recent.single { it.path == "/g/1.iso" }.kind)
@@ -82,12 +87,12 @@ class StatusRowsTest {
     fun waitingWhenRetryPending() {
         val (_, recent) =
             rows(
-                mapOf("/g/a.iso" to uploaded(5)),
+                mapOf(key("/g/a.iso") to uploaded(5)),
                 activity =
                     SyncActivity(
                         waiting =
                             mapOf(
-                                "/g/a.iso" to 900L,
+                                key("/g/a.iso") to 900L,
                             ),
                     ),
             )
@@ -97,35 +102,35 @@ class StatusRowsTest {
 
     @Test
     fun failedCarriesRetryTime() {
-        val failed = mapOf("/g/a.iso" to uploaded(5).copy(lastError = "RomM answered 400"))
+        val failed = mapOf(key("/g/a.iso") to uploaded(5).copy(lastError = "RomM answered 400"))
         assertEquals(700L, rows(failed, activity = SyncActivity(nextCheckMs = 700L)).second.single().retryAtMs)
         val (_, waiting) =
             rows(
                 failed,
-                activity = SyncActivity(waiting = mapOf("/g/a.iso" to 300L), nextCheckMs = 700L),
+                activity = SyncActivity(waiting = mapOf(key("/g/a.iso") to 300L), nextCheckMs = 700L),
             )
         assertEquals(RowKind.WAITING, waiting.single().kind)
         val (_, plain) = rows(failed)
-        assertEquals(StatusRow("/g/a.iso", "a", "Dolphin", RowKind.FAILED, 5, null, id = "/g/a.iso"), plain.single())
+        assertEquals(StatusRow("/g/a.iso", DOLPHIN, "a", "Dolphin", RowKind.FAILED, 5, null), plain.single())
     }
 
     @Test
     fun uploadingWhileRunning() {
         val (_, recent) =
             rows(
-                mapOf("/g/a.iso" to uploaded(5), "/g/b.iso" to uploaded(9)),
-                activity = SyncActivity(uploading = setOf("/g/a.iso", "/g/new.iso")),
+                mapOf(key("/g/a.iso") to uploaded(5), key("/g/b.iso") to uploaded(9)),
+                activity = SyncActivity(uploading = setOf(key("/g/a.iso"), key("/g/new.iso"))),
             )
         assertEquals(
             listOf("/g/a.iso" to RowKind.UPLOADING, "/g/new.iso" to RowKind.UPLOADING, "/g/b.iso" to RowKind.UPLOADED),
             recent.map { it.path to it.kind },
         )
-        assertEquals("", recent[1].emulator)
+        assertEquals("Dolphin", recent[1].emulator)
     }
 
     @Test
     fun notInRommWhenNoLongerMatched() {
-        val (_, recent) = rows(mapOf("/g/a.iso" to uploaded(5)), mapOf("/g/a.iso" to MatchResult.NotInRomm))
+        val (_, recent) = rows(mapOf(key("/g/a.iso") to uploaded(5)), mapOf("/g/a.iso" to MatchResult.NotInRomm))
         assertEquals(RowKind.NOT_IN_ROMM, recent.single().kind)
     }
 
@@ -135,7 +140,13 @@ class StatusRowsTest {
         val catalog = RommCatalog(twins + rom(3))
         val waiting =
             LocalGame("/g/needs.iso", 1, 1, "gamecube", GameIdentity("gamecube", "GSHE01", "GSHE", "GSHE01", 0), null)
-        val records = SyncRecords(mapOf("/g/a.iso" to uploaded(5, romId = 3), "/g/gone.iso" to uploaded(6, romId = 9)))
+        val records =
+            SyncRecords(
+                mapOf(
+                    key("/g/a.iso") to uploaded(5, romId = 3),
+                    key("/g/gone.iso") to uploaded(6, romId = 9),
+                ),
+            )
         val matches = StatusRows.matches(records, listOf(waiting), catalog, MatchAnswers())
         assertEquals(MatchResult.Matched(rom(3), MatchedBy.ID), matches["/g/a.iso"])
         assertEquals(MatchResult.NotInRomm, matches["/g/gone.iso"])
@@ -155,7 +166,7 @@ class StatusRowsTest {
     fun gameThatNeedsAnAnswerIsNotAlsoRecent() {
         val (needs, recent) =
             rows(
-                mapOf("/g/needs.iso" to uploaded(5)),
+                mapOf(key("/g/needs.iso") to uploaded(5)),
                 mapOf(
                     "/g/needs.iso" to MatchResult.Several(listOf(rom(1), rom(2))),
                 ),
@@ -166,11 +177,11 @@ class StatusRowsTest {
 
     @Test
     fun conflictsNeedAnAnswerAndLeaveRecent() {
-        val save = Conflict("/g/a.iso", 3, "org.dolphinemu.dolphinemu")
-        val state = Conflict("/g/a.iso", 3, "org.dolphinemu.dolphinemu", slot = 2)
+        val save = Conflict("/g/a.iso", 3, DOLPHIN)
+        val state = Conflict("/g/a.iso", 3, DOLPHIN, slot = 2, statePath = "StateSaves/GSHE01.s02")
         val records =
             SyncRecords(
-                mapOf("/g/a.iso" to uploaded(5)),
+                mapOf(key("/g/a.iso") to uploaded(5)),
                 conflicts =
                     mapOf(
                         save.key to save,
@@ -182,25 +193,27 @@ class StatusRowsTest {
                 records,
                 mapOf("/g/a.iso" to MatchResult.Matched(rom(3), MatchedBy.HASH)),
                 SyncActivity(),
-                emulators,
+                emptyMap(),
+                ::nameOf,
             )
         assertEquals(
             listOf(
-                StatusRow("/g/a.iso", "Game 3", "Dolphin", RowKind.CONFLICT, null, null, id = save.key),
+                StatusRow("/g/a.iso", DOLPHIN, "Game 3", "Dolphin", RowKind.CONFLICT, null, null, conflict = save.key),
                 StatusRow(
                     "/g/a.iso",
+                    DOLPHIN,
                     "Game 3",
                     "Dolphin",
                     RowKind.CONFLICT,
                     null,
                     null,
                     slot = 2,
-                    id = state.key,
+                    conflict = state.key,
                 ),
             ),
             needs,
         )
-        assertEquals("org.dolphinemu.dolphinemu:/g/a.iso#2", needs[1].key)
+        assertEquals(2, needs.map { it.key }.toSet().size)
         assertEquals(emptyList(), recent)
     }
 
@@ -209,10 +222,41 @@ class StatusRowsTest {
         val (_, recent) =
             rows(
                 mapOf(
-                    "/g/a.iso" to uploaded(5).copy(pulledAtMs = 9),
-                    "/g/b.iso" to uploaded(8).copy(pulledAtMs = 4),
+                    key("/g/a.iso") to uploaded(5).copy(pulledAtMs = 9),
+                    key("/g/b.iso") to uploaded(8).copy(pulledAtMs = 4),
                 ),
             )
         assertEquals(listOf(RowKind.DOWNLOADED to 9L, RowKind.UPLOADED to 8L), recent.map { it.kind to it.atMs })
+    }
+
+    /** A 3DS game two emulators play: what one does with it says nothing of the other. */
+    @Test
+    fun eachEmulatorsRowTellsOfItsOwnSaves() {
+        val here = GameKey("org.a", "/g/a.3ds")
+        val there = GameKey("org.b", "/g/a.3ds")
+        val both = mapOf(here to uploaded(5), there to uploaded(6))
+        val (_, recent) =
+            rows(both, activity = SyncActivity(uploading = setOf(here), waiting = mapOf(there to 9L)))
+        assertEquals<Map<String?, RowKind>>(
+            mapOf("org.a" to RowKind.UPLOADING, "org.b" to RowKind.WAITING),
+            recent.associate { it.pkg to it.kind },
+        )
+
+        val conflict = Conflict("/g/a.3ds", 3, "org.b")
+        val records = SyncRecords(both, conflicts = mapOf(conflict.key to conflict))
+        val (needs, rest) = StatusRows.from(records, emptyMap(), SyncActivity(), emptyMap(), ::nameOf)
+        assertEquals(listOf("org.b"), needs.map { it.emulator })
+        assertEquals(listOf("org.a"), rest.map { it.pkg })
+    }
+
+    @Test
+    fun aQuestionWithoutAKnownEmulatorNamesNone() {
+        val (needs, _) = rows(emptyMap(), mapOf("/g/x.iso" to MatchResult.Several(listOf(rom(1), rom(2)))))
+        assertEquals(StatusRow("/g/x.iso", null, "x", "", RowKind.WHICH_GAME, null, null, 2), needs.single())
+        assertEquals("/g/x.iso", needs.single().key)
+    }
+
+    private companion object {
+        const val DOLPHIN = "org.dolphinemu.dolphinemu"
     }
 }

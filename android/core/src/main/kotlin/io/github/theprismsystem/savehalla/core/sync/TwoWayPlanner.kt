@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
-import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -33,7 +32,7 @@ data class RemoteView(
     }
 }
 
-/** A state slot's decision; [path] is where the slot's file is, or goes, in the save root. */
+/** A state's decision; [path] is where its file is, or goes, in the save root. */
 data class StateDecision(
     val slot: Int,
     val path: String,
@@ -53,7 +52,8 @@ data class GameDecision(
  * has, and the records of the last sync. A save hash recorded for another slot is no common base,
  * since the shared slot never had it. A save in RomM older than the last one synced, as after its
  * server was restored from a backup, is no newer save to take, so the player decides. RomM hashes
- * states itself, so a state is compared with the device's record of each side rather than across them.
+ * states itself and keeps one per file name, so a state is known by its file, and compared with the
+ * device's record of each side rather than across them.
  */
 class TwoWayPlanner(
     private val definition: EmulatorDefinition,
@@ -62,11 +62,11 @@ class TwoWayPlanner(
     fun decide(
         targets: List<GameTarget>,
         plan: BackupPlan,
-        records: SyncRecords,
+        records: Map<String, GameRecord>,
         remote: RemoteView,
     ): List<GameDecision> =
         targets.mapNotNull { target ->
-            val record = records.games[target.game.path].forRom(target.romId)
+            val record = records[target.game.path].forRom(target.romId)
             decide(target, plan, record, remote)
         }
 
@@ -110,36 +110,36 @@ class TwoWayPlanner(
         val changed =
             plan.states
                 .filter { it.target.game.path == target.game.path }
-                .map { it.slot }
+                .map { it.path }
                 .toSet()
         val remote =
             remoteStates
                 .sortedBy { it.updatedAt }
                 .mapNotNull { state ->
                     definition.stateSlot(state.fileName, target)?.let { (rule, slot) ->
-                        slot to (state to rule.pathOf(state.fileName))
+                        rule.pathOf(state.fileName) to (state to slot)
                     }
                 }.toMap()
-        return (local.keys + remote.keys).sorted().map { slot ->
-            val remoteState = remote[slot]?.first
-            val recorded = record?.stateHashes?.containsKey(slot) == true
+        return (local.keys + remote.keys).sorted().map { path ->
+            val remoteState = remote[path]?.first
+            val known = record?.states?.get(path)
             val localToken =
                 when {
-                    slot !in local -> null
-                    recorded && slot !in changed -> Token.Synced
+                    path !in local -> null
+                    known != null && path !in changed -> Token.Synced
                     else -> Token.LocalChange
                 }
             val base =
-                record?.stateRemoteHashes?.get(slot)
-                    ?: remoteState?.takeIf { recorded && it.originDeviceId == deviceId }?.version
+                known?.version
+                    ?: remoteState?.takeIf { known != null && it.originDeviceId == deviceId }?.version
             val remoteToken = remoteState?.let { if (it.version == base) Token.Synced else Token.RemoteChange }
             val action =
                 SyncDecision.decide(
                     local = localToken,
                     remote = remoteToken,
-                    synced = Token.Synced.takeIf { recorded },
+                    synced = Token.Synced.takeIf { known != null },
                 )
-            StateDecision(slot, local[slot] ?: remote.getValue(slot).second, action, remoteState)
+            StateDecision(local[path] ?: remote.getValue(path).second, path, action, remoteState)
         }
     }
 

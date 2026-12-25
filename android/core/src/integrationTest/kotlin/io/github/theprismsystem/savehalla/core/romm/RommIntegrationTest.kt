@@ -128,7 +128,7 @@ class RommIntegrationTest {
                             save(rom, device, slot, "version $it", keep = null),
                         ).id
                 }
-            val listed = Versions.list(device.client.sync, rom, listOf(slot), device.id)
+            val listed = Versions.list(device.client.sync, rom, listOf(slot), device.id, null)
             assertEquals(ids.reversed(), listed.map { it.id })
             // The newest-first order rests on reading RomM's own time format.
             assertTrue(listed.all { RommTime.epochMs(it.updatedAt) != null }, listed.map { it.updatedAt }.toString())

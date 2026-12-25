@@ -1,11 +1,19 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.SaveModel
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
 import io.github.theprismsystem.savehalla.core.launch.holding
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import java.io.IOException
@@ -26,12 +34,13 @@ sealed interface RestoreOutcome {
 
 /**
  * Puts an older save of a game back: one from RomM, or a safety copy. [glance] gives an emulator's
- * save root and games as a launch check sees them; [running] says whether the emulator is open.
+ * save root and games as a launch check sees them, and what kept it from seeing some; [running] says
+ * whether the emulator is open.
  */
 class Versions(
     private val pulls: PullRunner,
     private val access: SaveRootAccess,
-    private val glance: suspend (String) -> List<LaunchGlance>,
+    private val glance: suspend (String) -> LaunchGlances,
     private val running: suspend (String) -> Boolean,
 ) {
     /** Puts [version] in place of the save of the game at [gamePath], which [pkg] plays, while [pkg] is closed. */
@@ -41,7 +50,7 @@ class Versions(
         pkg: String,
     ): RestoreOutcome =
         whileClosed(gamePath, pkg) { pass, target, seen ->
-            pulls.restoreVersion(pass, target, version, seen.plan.located(gamePath))
+            pulls.restoreVersion(pass, target, version, seen.plan.located(target.game.path))
         }
 
     /** As [restore], from a safety [copy] of the game's save, or of one of its states. */
@@ -54,8 +63,8 @@ class Versions(
             if (copy.root != seen.run.saveRoot) return@whileClosed PullOutcome.Failed(OTHER_FOLDER)
             val isState = copy.paths.all { seen.run.definition.stateSlot(it.substringAfterLast('/'), target) != null }
             // A file other games keep saves in too, such as a memory card, stays where the copy has none of it.
-            val others = (seen.plan.entries - gamePath).values.flatMap { it.keys }.toSet()
-            val replaced = if (isState) emptyList() else seen.plan.located(gamePath) - others
+            val others = (seen.plan.entries - target.game.path).values.flatMap { it.keys }.toSet()
+            val replaced = if (isState) emptyList() else seen.plan.located(target.game.path) - others
             pulls.restoreCopy(pass, target, copy, replaced)
         }
 
@@ -68,10 +77,11 @@ class Versions(
             if (running(pkg)) {
                 RestoreOutcome.EmulatorRunning
             } else {
-                val seen = glance(pkg).holding(gamePath)
-                val target = seen?.targets?.firstOrNull { it.game.path == gamePath }
+                val glances = glance(pkg)
+                val seen = glances.seen.holding(gamePath)
+                val target = seen?.targetOf(gamePath)
                 if (seen == null || target == null) {
-                    RestoreOutcome.Failed(NOT_FOUND)
+                    RestoreOutcome.Failed(glances.problem ?: NOT_FOUND)
                 } else {
                     outcomeOf(restore(seen.run.pullPass(access) { !running(pkg) }, target, seen))
                 }
@@ -87,6 +97,7 @@ class Versions(
             PullOutcome.Incomplete -> RestoreOutcome.Incomplete
             is PullOutcome.Failed -> RestoreOutcome.Failed(pulled.reason)
             is PullOutcome.Retry -> RestoreOutcome.Failed(pulled.reason)
+            is PullOutcome.NeedsProfile -> RestoreOutcome.Failed(PICK_PROFILE)
             PullOutcome.SignedOut -> RestoreOutcome.Failed(SIGNED_OUT)
             PullOutcome.Conflict -> RestoreOutcome.Failed(CHANGED_HERE)
         }
@@ -94,21 +105,54 @@ class Versions(
     companion object {
         private const val NOT_FOUND = "The emulator doesn't list this game."
         private const val OTHER_FOLDER = "This copy is from another emulator's save folder, or from before it moved."
+        private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
         private const val SIGNED_OUT = "Sign in to RomM again."
         private const val CHANGED_HERE =
             "The save on this device changed since the last sync, so it wasn't replaced. Try again after the next sync."
 
-        /** Every save of [romId] in [slots], newest first, asked for by [deviceId]. */
+        /**
+         * Every save of [romId] in [slots] an emulator with sigil's [layout] can read, newest first, asked for
+         * by [deviceId]. Without a layout, as for a game RetroArch has yet to sync, every emulator's.
+         */
         suspend fun list(
             source: SaveSource,
             romId: Int,
             slots: List<String>,
             deviceId: String,
+            layout: String?,
         ): List<RommSave> =
             slots
                 .flatMap { source.saves(listOf(romId), it, deviceId) }
-                .filter { it.romId == romId }
+                .filter { it.romId == romId && (layout == null || it.emulator == layout) }
                 .distinctBy { it.id }
                 .sortedWith(compareByDescending<RommSave> { it.updatedAt }.thenByDescending { it.id })
+
+        /**
+         * The emulator package whose save of [game] to show and restore: the one that last synced it, else
+         * the one it's installed in, else a [watched] one that plays it.
+         */
+        fun packageFor(
+            game: LocalGame,
+            records: SyncRecords,
+            definitions: List<EmulatorDefinition>,
+            watched: Set<String>,
+        ): String? =
+            records.games
+                .filterKeys { it.path == game.path }
+                .maxByOrNull { (_, record) -> maxOf(record.uploadedAtMs ?: 0, record.pulledAtMs ?: 0) }
+                ?.key
+                ?.pkg
+                ?: game.installedBy
+                ?: definitions.filter { it.plays(game) }.flatMap { it.packages }.firstOrNull { it in watched }
+
+        /** The layout [pkg] keeps the save of the game at [path] in, where that's known without a look. */
+        fun layoutOf(
+            pkg: String,
+            path: String,
+            records: SyncRecords,
+            definitions: List<EmulatorDefinition>,
+        ): String? =
+            records.game(pkg, path)?.layout
+                ?: definitions.forPackage(pkg)?.takeIf { it.saveModel == SaveModel.Plain }?.layout
     }
 }

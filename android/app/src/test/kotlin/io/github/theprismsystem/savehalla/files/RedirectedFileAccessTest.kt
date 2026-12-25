@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.files
 
+import com.nendo.sigil.PosixFileAccess
 import com.nendo.sigil.SigilFileAccess
 import com.nendo.sigil.SigilFileEntry
 import io.github.theprismsystem.savehalla.core.sync.Redirects
@@ -10,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RedirectedFileAccessTest {
     private val dir: File = Files.createTempDirectory("redirected").toFile()
@@ -108,5 +110,14 @@ class RedirectedFileAccessTest {
     fun aPickedFolderIsListedWhenTheGlobalOneIsGone() {
         global.deleteRecursively()
         assertEquals(listOf("0100A"), access.list(root.path, "saves").orEmpty().map { it.name })
+    }
+
+    @Test
+    fun foldersAreMadeWhereTheEmulatorKeepsThem() {
+        val redirects = Redirects(mapOf("saves" to global.path))
+        assertTrue(RedirectedFileAccess(redirects) { PosixFileAccess }.makeFolder(root.path, "saves/0100B/empty"))
+        assertTrue(File(global, "0100B/empty").isDirectory)
+        // Sigil refuses the restore when it can't make a folder the save has.
+        assertFalse(RedirectedFileAccess(redirects) { Folders }.makeFolder(root.path, "saves/0100C"))
     }
 }

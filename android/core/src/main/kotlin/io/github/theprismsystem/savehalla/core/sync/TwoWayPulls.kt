@@ -47,9 +47,9 @@ internal class TwoWayPulls(
         return Pulls(pulled, deferred, stop)
     }
 
-    /** One pull: of the save, for a null [slot], or of a state. [local] are the files it was decided over. */
+    /** One pull: of the save, for a null [state], or of a state. [local] are the files it was decided over. */
     private class Pull(
-        val slot: Int?,
+        val state: StateDecision?,
         val local: Map<String, FileEntry>,
         val run: suspend () -> PullOutcome,
     )
@@ -59,7 +59,7 @@ internal class TwoWayPulls(
         val saves = input.plan.entries[step.path].orEmpty()
         val save =
             step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
-                val overwrite = step.saveAnswer == Choice.KEEP_ROMM
+                val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again
                 Pull(null, saves) {
                     twoWay.puller.pullSave(input.pass, target, remote, input.plan.located(step.path), overwrite)
                 }
@@ -68,7 +68,7 @@ internal class TwoWayPulls(
             step.states.filter { it.second == SyncAction.DOWNLOAD }.mapNotNull { (state, _) ->
                 val seen = input.snapshot.entries[state.path]
                 state.remote?.let { remote ->
-                    Pull(state.slot, input.stateEntry(state)) {
+                    Pull(state, input.stateEntry(state)) {
                         twoWay.puller.pullState(input.pass, target, state, remote, seen)
                     }
                 }
@@ -84,7 +84,7 @@ internal class TwoWayPulls(
             val pull = queue.next()
             val outcome = if (input.pass.proceed()) pull.run() else PullOutcome.Running
             stop = noted(outcome, step, pull)
-            if (outcome == PullOutcome.Pulled && pull.slot == null) afterSave(step.decision.target)
+            if (outcome == PullOutcome.Pulled && pull.state == null) afterSave(step.decision.target)
         }
         return stop
     }
@@ -97,9 +97,10 @@ internal class TwoWayPulls(
     ): BackupOutcome? =
         when (outcome) {
             PullOutcome.Pulled -> null.also { pulled++ }
-            PullOutcome.Conflict -> null.also { conflicted(step.conflict(input.pass.run.pkg, pull.slot, pull.local)) }
+            PullOutcome.Conflict -> null.also { conflicted(step.conflict(input.pass.run.pkg, pull.state, pull.local)) }
             PullOutcome.Running -> null.also { deferred += step.path }
             is PullOutcome.Failed, PullOutcome.Incomplete -> null
+            is PullOutcome.NeedsProfile -> BackupOutcome.NeedsProfile(outcome.profiles)
             PullOutcome.SignedOut -> BackupOutcome.SignedOut
             is PullOutcome.Retry -> BackupOutcome.Retry(outcome.reason, step.path)
         }

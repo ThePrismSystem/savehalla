@@ -51,7 +51,16 @@ class StatusScreenDeviceTest {
     private fun row(
         title: String,
         kind: RowKind,
-    ) = StatusRow("/g/$title.iso", title, "Dolphin", kind, now - 60_000, null, if (kind == RowKind.WHICH_GAME) 2 else 0)
+    ) = StatusRow(
+        "/g/$title.iso",
+        "org.dolphinemu.dolphinemu",
+        title,
+        "Dolphin",
+        kind,
+        now - 60_000,
+        null,
+        if (kind == RowKind.WHICH_GAME) 2 else 0,
+    )
 
     private val needs = listOf(row("Pokemon XG", RowKind.WHICH_GAME))
     private val recent = listOf(row("Luigi's Mansion", RowKind.UPLOADED), row("Crazy Taxi", RowKind.UPLOADED))

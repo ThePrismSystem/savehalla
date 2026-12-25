@@ -4,12 +4,17 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 
 /**
  * An emulator's save root at one moment, keyed by path relative to the root. [truncated] when the
- * walk stopped short, so a save may be missing from [entries].
+ * walk stopped short, so a save may be missing from [entries]. [emptyFolders] are the folders known
+ * to hold nothing, which some games keep in their saves and call a save corrupted without.
  */
 data class SaveSnapshot(
     val entries: Map<String, FileEntry>,
     val truncated: Boolean = false,
+    val emptyFolders: Set<String> = emptySet(),
 ) {
+    /** What sigil is told is in the save root: the files, and the empty folders ending in "/". */
+    val listing: List<String> get() = files + emptyFolders.sorted().map { "$it/" }
+
     /** The paths that are files, not folders, sorted. */
     val files: List<String>
         get() = entries.filterValues { !it.isDirectory }.keys.sorted()

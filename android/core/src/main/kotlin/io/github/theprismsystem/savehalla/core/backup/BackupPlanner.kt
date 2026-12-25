@@ -11,13 +11,29 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.title
 import java.io.IOException
 
-/** A local game matched to a RomM ROM; [contentPath] is the path sigil names its saves after. */
+/**
+ * A local game matched to a RomM ROM; [contentPath] is the path sigil names its saves after. For a set of
+ * discs, [game] is the first and [otherDiscs] the rest.
+ */
 data class GameTarget(
     val game: LocalGame,
     val romId: Int,
     val contentPath: String,
     val matchedBy: MatchedBy = MatchedBy.HASH,
-)
+    val otherDiscs: List<LocalGame> = emptyList(),
+) {
+    /** Every local file of the game. */
+    val paths: List<String> get() = listOf(game.path) + otherDiscs.map { it.path }
+
+    /** Each disc's ID, since a save can carry any of them; empty for a game of one file. */
+    val discIds: List<String>
+        get() =
+            if (otherDiscs.isEmpty()) {
+                emptyList()
+            } else {
+                (listOf(game) + otherDiscs).mapNotNull { it.identity?.titleId }.filter { it.isNotBlank() }.distinct()
+            }
+}
 
 /** A save state to upload; [path] is relative to the save root. */
 data class StateTarget(
@@ -30,17 +46,19 @@ data class StateTarget(
 
 /**
  * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up;
- * [stateFiles], every state file found for it by slot, changed or not. Two-way sync adds the games
- * to upload even when sigil finds them unchanged ([force]) and those that replace RomM's newer save
- * ([overwrite]), by game path.
+ * [stateFiles], the slot of every state file found for it, changed or not. Two-way sync adds the games
+ * to upload even when sigil finds them unchanged ([force]), those that replace RomM's newer save
+ * ([overwrite]), and those RomM has a save for ([inRomm]), which a restore that came undone can bring
+ * down again, by game path.
  */
 data class BackupPlan(
     val collect: List<GameTarget>,
     val states: List<StateTarget>,
     val entries: Map<String, Map<String, FileEntry>> = emptyMap(),
-    val stateFiles: Map<String, Map<Int, String>> = emptyMap(),
+    val stateFiles: Map<String, Map<String, Int>> = emptyMap(),
     val force: Set<String> = emptySet(),
     val overwrite: Set<String> = emptySet(),
+    val inRomm: Set<String> = emptySet(),
     /** Games with a state file that couldn't be read, with what to note on the game. */
     val unreadable: Map<GameTarget, String> = emptyMap(),
 ) {
@@ -65,7 +83,7 @@ class BackupPlanner(
         targets: List<GameTarget>,
         located: Map<String, List<String>>,
         now: SaveSnapshot,
-        records: SyncRecords,
+        records: Map<String, GameRecord>,
     ): BackupPlan {
         val entries =
             targets.associate { target ->
@@ -79,14 +97,14 @@ class BackupPlanner(
         val current =
             targets.associate {
                 it.game.path to
-                    records.games[it.game.path].forRom(it.romId)
+                    records[it.game.path].forRom(it.romId)
             }
         val collect = targets.filter { needsCollect(entries.getValue(it.game.path), current[it.game.path]) }
         val stateFiles = targets.associate { it.game.path to stateFilesOf(definition, it, now) }
         val unreadable = mutableMapOf<GameTarget, String>()
         val states =
             targets.flatMap { target ->
-                stateFiles.getValue(target.game.path).mapNotNull { (slot, path) ->
+                stateFiles.getValue(target.game.path).mapNotNull { (path, slot) ->
                     try {
                         stateTarget(target, slot, path, now.entries.getValue(path), current[target.game.path])
                     } catch (e: HelperGone) {
@@ -100,7 +118,7 @@ class BackupPlanner(
         // Sigil keeps its state per platform, so a save it already sent for another ROM looks unchanged.
         val rematched =
             collect
-                .filter { records.games[it.game.path]?.let { record -> record.romId != it.romId } == true }
+                .filter { records[it.game.path]?.let { record -> record.romId != it.romId } == true }
                 .map { it.game.path }
                 .toSet()
         return BackupPlan(collect, states, entries, stateFiles, force = rematched, unreadable = unreadable)
@@ -111,20 +129,24 @@ class BackupPlanner(
         record: GameRecord?,
     ): Boolean =
         entries.isNotEmpty() &&
-            (record == null || entries.any { (path, entry) -> SaveSnapshot.differs(entry, record.snapshot[path]) })
+            (
+                record == null ||
+                    record.putBackHere ||
+                    entries.any { (path, entry) -> SaveSnapshot.differs(entry, record.snapshot[path]) }
+            )
 
-    /** The game's state files in the snapshot, by slot. */
+    /** The game's state files in the snapshot, with their slots. */
     private fun stateFilesOf(
         definition: EmulatorDefinition,
         target: GameTarget,
         now: SaveSnapshot,
-    ): Map<Int, String> =
+    ): Map<String, Int> =
         now.entries
             .filter { (_, entry) -> !entry.isDirectory }
             .mapNotNull { (path, _) ->
                 definition
                     .stateSlot(path.substringAfterLast('/'), target, folder = path.substringBeforeLast('/', ""))
-                    ?.let { (_, slot) -> slot to path }
+                    ?.let { (_, slot) -> path to slot }
             }.toMap()
 
     /** A state file not touched since its last upload isn't read again. */
@@ -135,16 +157,10 @@ class BackupPlanner(
         entry: FileEntry,
         record: GameRecord?,
     ): StateTarget? {
-        val untouched =
-            record != null && slot in record.stateHashes && !SaveSnapshot.differs(entry, record.snapshot[path])
+        val known = record?.states?.get(path)
+        val untouched = known != null && !SaveSnapshot.differs(entry, record.snapshot[path])
         val sha = if (untouched) null else stateHash(path)
-        return if (sha == null ||
-            record?.stateHashes?.get(slot) == sha
-        ) {
-            null
-        } else {
-            StateTarget(target, slot, path, sha, entry)
-        }
+        return if (sha == null || known?.sha256 == sha) null else StateTarget(target, slot, path, sha, entry)
     }
 }
 
@@ -170,9 +186,16 @@ fun EmulatorDefinition.stateSlot(
     target: GameTarget,
     folder: String? = null,
 ): Pair<StateRule, Int>? {
-    val identity = target.game.identity ?: return null
-    val stem = stemOf(target.contentPath)
+    // A state is named after the disc that was in.
+    val names =
+        listOf(target.game.identity to stemOf(target.contentPath)) +
+            (if (target.otherDiscs.isEmpty()) emptyList() else listOf(target.game) + target.otherDiscs)
+                .map { (it.identity ?: target.game.identity) to stemOf(it.path) }
     return states
         .filter { folder == null || it.folder == folder }
-        .firstNotNullOfOrNull { rule -> rule.matches(fileName, identity, stem)?.let { rule to it } }
+        .firstNotNullOfOrNull { rule ->
+            names.firstNotNullOfOrNull { (identity, stem) ->
+                identity?.let { rule.matches(fileName, it, stem) }?.let { rule to it }
+            }
+        }
 }

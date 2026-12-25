@@ -10,6 +10,8 @@ extend-ignore-re = ["savehalla-[0-9a-z]{4}"]
 [default.extend-words]
 # DuckStation's save state extension.
 sav = "sav"
+# What a US game's save name starts with on a PlayStation card.
+BA = "BA"
 # Unicode's decimal digit category, as in the regex \p{Nd}.
 Nd = "Nd"
 # in-toto, the format of SLSA provenance files (.intoto.jsonl).

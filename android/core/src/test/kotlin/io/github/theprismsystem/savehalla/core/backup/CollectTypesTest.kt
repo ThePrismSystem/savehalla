@@ -11,7 +11,7 @@ class CollectTypesTest {
     private fun request(state: ByteArray?) =
         CollectRequest(game, "dolphin_standalone", "/g/x.iso", "/s", emptyList(), emptyMap(), null, state)
 
-    private fun collected(state: ByteArray) = CollectResult.Collected("a.gci", "c", "i", true, state, 3)
+    private fun collected(state: ByteArray) = CollectResult.Collected("a.gci", "c", "i", SaveChange.CHANGED, state, 3)
 
     @Test
     fun requestsCompareStateByContent() {
@@ -31,5 +31,11 @@ class CollectTypesTest {
         assertEquals(collected(byteArrayOf(4)).hashCode(), collected(byteArrayOf(4)).hashCode())
         assertNotEquals(collected(byteArrayOf(4)), collected(byteArrayOf(5)))
         assertNotEquals<Any>(collected(byteArrayOf(4)), CollectResult.NoSaves)
+    }
+
+    @Test
+    fun requestsOfOtherDiscsOrFoldersDiffer() {
+        assertNotEquals(request(null), request(null).copy(discIds = listOf("SCUS-94163")))
+        assertNotEquals(request(null), request(null).copy(redirects = mapOf("saves" to "/sd")))
     }
 }

@@ -2,13 +2,14 @@ package io.github.theprismsystem.savehalla.core.launch
 
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -44,7 +45,7 @@ class LaunchAnswerTest {
     )
 
     private fun conflictOf(game: LaunchOffer) =
-        records.read().conflicts[Conflicts.key(PKG, game.target.game.path, null)]
+        records.read().conflicts[ConflictKey(GameKey(PKG, game.target.game.path))]
 
     @AfterTest
     fun cleanUp() {
@@ -111,7 +112,7 @@ class LaunchAnswerTest {
         // Each answer stands for RomM's save as offered, so a newer one is asked about again.
         assertEquals(
             offer.games.associate {
-                Conflicts.key(PKG, it.target.game.path, null) to
+                ConflictKey(GameKey(PKG, it.target.game.path)) to
                     Answer(Choice.KEEP_DEVICE, it.local, it.remote.id, it.remote.updatedAt)
             },
             records.read().answers,

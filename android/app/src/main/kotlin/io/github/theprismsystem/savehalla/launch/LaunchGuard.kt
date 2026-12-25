@@ -87,7 +87,7 @@ class LaunchGuard(
             LaunchCheck(
                 client.sync,
                 graph.records::read,
-                { sync.glance(it, access).also { g -> seen = g } },
+                { sync.glance(it, access).seen.also { g -> seen = g } },
                 log = { Log.i(TAG, it) },
             )
         val decision = check.check(held.pkg, deviceId)

@@ -49,6 +49,8 @@ data class CollectRequest(
     val state: ByteArray?,
     /** Folders below the save root the emulator keeps elsewhere; sigil reads them where they are. */
     val redirects: Map<String, String> = emptyMap(),
+    /** For a game of several discs, the ID of each. */
+    val discIds: List<String> = emptyList(),
 ) {
     override fun equals(other: Any?): Boolean =
         other is CollectRequest &&
@@ -60,11 +62,17 @@ data class CollectRequest(
             options == other.options &&
             profile == other.profile &&
             state.contentEqualsNullable(other.state) &&
-            redirects == other.redirects
+            redirects == other.redirects &&
+            discIds == other.discIds
 
     override fun hashCode(): Int =
-        listOf(game, layout, contentPath, saveRoot, listing, options, profile, state?.contentHashCode(), redirects)
-            .hashCode()
+        listOf(game, layout, contentPath, saveRoot, listing, options, profile, redirects, discIds).hashCode() *
+            HASH_STEP +
+            state.contentHashCode()
+
+    private companion object {
+        const val HASH_STEP = 31
+    }
 }
 
 sealed interface CollectResult {
@@ -72,8 +80,7 @@ sealed interface CollectResult {
         val artifact: String,
         val contentHash: String,
         val identityHash: String,
-        /** The saves differ from the last upload's. */
-        val changed: Boolean,
+        val change: SaveChange,
         /** Store it once the upload succeeded. */
         val state: ByteArray,
         val size: Long,
@@ -83,22 +90,32 @@ sealed interface CollectResult {
                 artifact == other.artifact &&
                 contentHash == other.contentHash &&
                 identityHash == other.identityHash &&
-                changed == other.changed &&
+                change == other.change &&
                 state.contentEquals(other.state) &&
                 size == other.size
 
         override fun hashCode(): Int =
-            listOf(artifact, contentHash, identityHash, changed, state.contentHashCode(), size).hashCode()
+            listOf(artifact, contentHash, identityHash, change, state.contentHashCode(), size).hashCode()
     }
 
     data object NoSaves : CollectResult
 
-    /** Sigil wouldn't collect: [code] is its error's name, such as AMBIGUOUS or UNCOLLECTED. */
+    /** Sigil wouldn't collect. */
     data class Refused(
-        val code: String,
-        val problem: String?,
-        val profiles: List<String>,
+        val why: Refusal,
     ) : CollectResult
+}
+
+/** How the saves on the device compare with the last ones sigil synced for the game. */
+enum class SaveChange {
+    CHANGED,
+    UNCHANGED,
+
+    /**
+     * They are the ones the last restore replaced, or that restore stopped partway. Sigil wants the
+     * restore done again and nothing uploaded.
+     */
+    RESTORE_UNDONE,
 }
 
 private fun ByteArray?.contentEqualsNullable(other: ByteArray?): Boolean =

@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.snapshot
+import io.github.theprismsystem.savehalla.core.definitions.IdForm
+import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import kotlinx.coroutines.runBlocking
@@ -27,7 +29,7 @@ class BackupPlannerTest {
     private fun record(
         romId: Int,
         vararg entries: FileEntry,
-        states: Map<Int, String> = emptyMap(),
+        states: Map<String, StateRecord> = emptyMap(),
     ) = GameRecord(romId, entries.associateBy { it.path }, "hash", 5, states, null)
 
     private fun plan(
@@ -35,7 +37,7 @@ class BackupPlannerTest {
         located: Map<String, List<String>>,
         now: SaveSnapshot,
         records: Map<String, GameRecord> = emptyMap(),
-    ) = runBlocking { planner.plan(dolphin, targets, located, now, SyncRecords(records)) }
+    ) = runBlocking { planner.plan(dolphin, targets, located, now, records) }
 
     @Test
     fun stateIsFoundByItsRuleAndSlot() {
@@ -135,12 +137,13 @@ class BackupPlannerTest {
 
     @Test
     fun stateWithNewHashIsPlanned() {
+        val synced = record(1, entry(state, mtime = 1), states = mapOf(state to StateRecord(1, "old")))
         val plan =
             plan(
                 listOf(gshe),
                 emptyMap(),
                 snapshot(entry(state, mtime = 2)),
-                mapOf(gshe.game.path to record(1, entry(state, mtime = 1), states = mapOf(1 to "old"))),
+                mapOf(gshe.game.path to synced),
             )
         assertEquals(listOf(StateTarget(gshe, 1, state, "new", entry(state, mtime = 2))), plan.states)
     }
@@ -148,12 +151,13 @@ class BackupPlannerTest {
     @Test
     fun stateWithSameHashIsNot() {
         hashOf = { "old" }
+        val synced = record(1, entry(state, mtime = 1), states = mapOf(state to StateRecord(1, "old")))
         val plan =
             plan(
                 listOf(gshe),
                 emptyMap(),
                 snapshot(entry(state, mtime = 2)),
-                mapOf(gshe.game.path to record(1, entry(state, mtime = 1), states = mapOf(1 to "old"))),
+                mapOf(gshe.game.path to synced),
             )
         assertEquals(emptyList(), plan.states)
         assertEquals(listOf(state), hashed)
@@ -166,7 +170,7 @@ class BackupPlannerTest {
                 listOf(gshe),
                 emptyMap(),
                 snapshot(entry(state)),
-                mapOf(gshe.game.path to record(1, entry(state), states = mapOf(1 to "old"))),
+                mapOf(gshe.game.path to record(1, entry(state), states = mapOf(state to StateRecord(1, "old")))),
             )
         assertEquals(emptyList(), plan.states)
         assertEquals(emptyList(), hashed)
@@ -197,8 +201,28 @@ class BackupPlannerTest {
                 listOf(gshe),
                 emptyMap(),
                 snapshot(entry(state), entry("StateSaves/GSHE01.s02"), entry("StateSaves/GALE01.s01")),
-                mapOf(gshe.game.path to record(1, entry(state), states = mapOf(1 to "hash"))),
+                mapOf(gshe.game.path to record(1, entry(state), states = mapOf(state to StateRecord(1, "hash")))),
             )
-        assertEquals(mapOf(1 to state, 2 to "StateSaves/GSHE01.s02"), plan.stateFiles[gshe.game.path])
+        assertEquals(mapOf(state to 1, "StateSaves/GSHE01.s02" to 2), plan.stateFiles[gshe.game.path])
+    }
+
+    /** PCSX2 names a state after the game's version too, so a patched game has a second state in the slot. */
+    @Test
+    fun twoStatesInOneSlotAreBothBackedUp() {
+        val rule = StateRule("sstates", "^(?<id>[^ ]+) \\((?<crc>\\w+)\\)\\.(?<slot>\\d+)\\.p2s$", IdForm.TITLE_ID)
+        val files = listOf("sstates/47534845 (AAAAAAAA).01.p2s", "sstates/47534845 (BBBBBBBB).01.p2s")
+        val now = snapshot(*files.map(::entry).toTypedArray())
+        val plan =
+            runBlocking { planner.plan(dolphin.copy(states = listOf(rule)), listOf(gshe), emptyMap(), now, emptyMap()) }
+        assertEquals(files, plan.states.map { it.path })
+        assertEquals(mapOf(files[0] to 1, files[1] to 1), plan.stateFiles[gshe.game.path])
+    }
+
+    @Test
+    fun aSavePutBackByThePlayerIsCollectedThoughItsFilesLookTheSame() {
+        val restored = record(1, entry(gci(gshe))).copy(putBackHere = true)
+        val located = mapOf(gshe.game.path to listOf(gci(gshe)))
+        val records = mapOf(gshe.game.path to restored)
+        assertEquals(listOf(gshe), plan(listOf(gshe), located, snapshot(entry(gci(gshe))), records).collect)
     }
 }

@@ -36,9 +36,10 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** What the focus column shows for a game beyond its row. */
 data class FocusDetails(
-    val pkg: String?,
     val platform: String?,
     val romId: Int?,
+    /** The sigil layout of the saves its versions are counted from, where known. */
+    val layout: String?,
     val deviceAtMs: Long?,
     val rommAtMs: Long?,
     val emulatorVersion: String?,
@@ -50,6 +51,7 @@ data class StatusUiState(
     val summary: Summary,
     val needs: List<StatusRow>,
     val recent: List<StatusRow>,
+    /** By [StatusRow.key]. */
     val details: Map<String, FocusDetails>,
     val onThor: Boolean,
     val lastCheckMs: Long?,

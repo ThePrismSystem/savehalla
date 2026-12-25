@@ -1,12 +1,16 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.IOException
+import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -67,7 +71,7 @@ internal class GuardedReplace(
         write: suspend (NoteWrite) -> RestoreResult,
     ): PullOutcome {
         val copy = kept.copy
-        val key = recordKey(pass.run.pkg, target.game.path)
+        val key = GameKey(pass.run.pkg, target.game.path)
         records.update { it.copy(pendingPutBacks = it.pendingPutBacks + (key to copy.folder.path)) }
         return when (val result = written(copy, write)) {
             is RestoreResult.Restored -> {
@@ -89,7 +93,7 @@ internal class GuardedReplace(
             .getOrElse { e ->
                 // Left noted, so the next run puts the copy back.
                 if (e is CancellationException || e is Error) throw e
-                RestoreResult.Refused(RestoreResult.IO, e.message ?: e.javaClass.simpleName)
+                RestoreResult.Refused(Refusal.Io(e.message ?: e.javaClass.simpleName))
             }
 
     private suspend fun refused(
@@ -99,11 +103,13 @@ internal class GuardedReplace(
         result: RestoreResult.Refused,
     ): PullOutcome {
         val pkg = pass.run.pkg
-        val key = recordKey(pkg, target.game.path)
-        val touched = result.code == RestoreResult.IO || kept.wrote
+        val key = GameKey(pkg, target.game.path)
+        val why = result.why
+        val touched = why is Refusal.Io || kept.wrote
         if (touched && !putBacks.write(kept, pass.access)) {
             // Half restored, and the copy couldn't go back either: the next run puts it back first.
             putBacks.noteLeft(kept, pass.access)
+            noteUnfinished(pass, target, why)
             records.failed(target, pkg, PullRunner.INCOMPLETE)
             return PullOutcome.Incomplete
         }
@@ -113,13 +119,27 @@ internal class GuardedReplace(
         } else {
             untouched(kept, key)
         }
-        return records.failed(target, pkg, listOfNotNull(result.code, result.problem).joinToString(": "))
+        val failed = records.failed(target, pkg, why.message)
+        return if (why is Refusal.PickProfile) PullOutcome.NeedsProfile(why.profiles) else failed
+    }
+
+    /** Keeps sigil's word that the restore didn't finish, for when the copy from before it is lost too. */
+    private fun noteUnfinished(
+        pass: PullPass,
+        target: GameTarget,
+        why: Refusal,
+    ) {
+        val state = (why as? Refusal.Io)?.state ?: return
+        val identity = target.game.identity ?: return
+        val key = SigilStateKey.of(pass.run.pkg, identity, pass.run.definition.layout)
+        val unfinished = UnfinishedRestore(key, Base64.getEncoder().encodeToString(state))
+        records.update { it.copy(unfinished = it.unfinished + (GameKey(pass.run.pkg, target.game.path) to unfinished)) }
     }
 
     /** Nothing was written, so the copy is of no use. */
     private fun untouched(
         kept: KeptCopy,
-        key: String,
+        key: GameKey,
     ) {
         records.update { it.copy(pendingPutBacks = it.pendingPutBacks - key) }
         kept.discard()

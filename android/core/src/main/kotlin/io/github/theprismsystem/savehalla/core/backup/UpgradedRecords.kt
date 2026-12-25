@@ -15,19 +15,34 @@ private fun SyncRecords.withPutBacksApart(): SyncRecords {
 
 /**
  * Moves records kept by game path, as alpha.1 kept them, to their package's key. A record whose
- * package can't be told is dropped, so that game is synced once more.
+ * package can't be told is dropped, so that game is synced once more. So is a conflict over a state
+ * that names only its slot, as alpha.2's do: the next sync finds it again.
  */
-private fun SyncRecords.keyedByPackage(): SyncRecords {
-    if ((games.keys + conflicts.keys).none(::isPathKey)) return this
-    return copy(
+private fun SyncRecords.keyedByPackage(): SyncRecords =
+    copy(
         games =
             games.entries
                 .mapNotNull { (key, record) ->
-                    if (!isPathKey(key)) key to record else record.pkg?.let { recordKey(it, key) to record }
+                    if (key.pkg.isEmpty()) record.pkg?.let { key.copy(pkg = it) to record } else key to record
                 }.toMap(),
-        conflicts = conflicts.mapKeys { (key, conflict) -> if (isPathKey(key)) conflict.key else key },
+        conflicts = conflicts.values.filter { it.slot == null || it.statePath != null }.associateBy { it.key },
+        noCore = noCore.filter { it.pkg.isNotEmpty() }.toSet(),
     )
-}
 
-/** Game paths are absolute; package-keyed entries start with the package. */
-private fun isPathKey(key: String) = key.startsWith("/")
+/** The slots of the states synced, in order, those alpha.2 recorded included. */
+fun GameRecord.stateSlots(): List<Int> = (states.values.map { it.slot } + stateHashes.keys).distinct().sorted()
+
+/**
+ * This record with the states alpha.2 kept by slot under the files they're about, as [slotOf] reads
+ * their names. One whose file the record doesn't have is dropped, and that state is compared anew.
+ */
+fun GameRecord.withStatesByFile(slotOf: (path: String) -> Int?): GameRecord {
+    if (stateHashes.isEmpty()) return this
+    val files = snapshot.keys.mapNotNull { path -> slotOf(path)?.let { it to path } }.toMap()
+    val moved =
+        stateHashes.entries
+            .mapNotNull { (slot, sha) ->
+                files[slot]?.let { it to StateRecord(slot, sha, stateRemoteHashes[slot]) }
+            }.toMap()
+    return copy(states = moved + states, stateHashes = emptyMap(), stateRemoteHashes = emptyMap())
+}

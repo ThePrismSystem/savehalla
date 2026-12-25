@@ -6,6 +6,7 @@ import com.nendo.sigil.SigilFolderFileAccess
 import com.nendo.sigil.SigilPartFileAccess
 import com.nendo.sigil.SigilRenameFileAccess
 import com.nendo.sigil.SigilStreamFileAccess
+import io.github.theprismsystem.savehalla.core.sync.Redirects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,14 +53,18 @@ class NotingFileAccessTest {
     }
 
     @Test
-    fun helpersAccessStreamsAndNothingMore() {
+    fun helpersAccessStreamsAndMakesFolders() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val helper = FakeHelper(root, emptySet(), scope)
+        val helper = FakeHelper(root, setOf("org.pkg"), scope)
         try {
             val access = RootFileAccess(helper.session).noted()
             assertIs<SigilStreamFileAccess>(access)
             assertFalse(access is SigilRenameFileAccess)
             assertFalse(access is SigilPartFileAccess)
+            // A save's empty folders come back through the helper too.
+            File(root, "data/data/org.pkg/files").mkdirs()
+            assertTrue(assertIs<SigilFolderFileAccess>(access).makeFolder("/data/data/org.pkg/files", "empty"))
+            assertTrue(File(root, "data/data/org.pkg/files/empty").isDirectory)
         } finally {
             helper.close()
             scope.cancel()
@@ -72,5 +77,15 @@ class NotingFileAccessTest {
         assertFalse(access is SigilStreamFileAccess)
         assertTrue(access.write(root.path, "d.sav", byteArrayOf(1)))
         assertEquals(listOf("d.sav new"), noted)
+    }
+
+    @Test
+    fun movedFoldersAreNotedAndMade() {
+        val moved = File(root, "sd").apply { mkdirs() }
+        val access = RedirectedFileAccess(Redirects(mapOf("saves" to moved.path))) { PosixFileAccess }.noted()
+        assertTrue(access.write(root.path, "saves/a.sav", byteArrayOf(1)))
+        assertTrue(assertIs<SigilFolderFileAccess>(access).makeFolder(root.path, "saves/empty"))
+        assertTrue(File(moved, "empty").isDirectory)
+        assertEquals(1, noted.size)
     }
 }

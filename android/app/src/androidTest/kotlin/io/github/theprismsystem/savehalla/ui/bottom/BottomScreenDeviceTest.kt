@@ -39,7 +39,15 @@ class BottomScreenDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val now = 1_766_400_000_000L
     private val row =
-        StatusRow("/g/Luigi's Mansion.iso", "Luigi's Mansion", "Dolphin", RowKind.UPLOADED, now - 60_000, null)
+        StatusRow(
+            "/g/Luigi's Mansion.iso",
+            "org.dolphinemu.dolphinemu",
+            "Luigi's Mansion",
+            "Dolphin",
+            RowKind.UPLOADED,
+            now - 60_000,
+            null,
+        )
     private val state = StatusUiState(Summary.AllInRomm, emptyList(), listOf(row), emptyMap(), true, now, now)
     private val focused = MutableStateFlow<FocusUi?>(FocusUi(row, state))
 

@@ -62,6 +62,14 @@ internal class HelperFileWriter(
         } ?: missing
     }
 
+    fun makeFolder(request: MakeFolder): HelperResponse {
+        val policy = policy()
+        val folder = policy.check(request.path)
+        val root = policy.rootOf(folder)
+        // Every folder down to the one that would hold "." is opened, or made where it's missing.
+        return files.inFolderOf(root, File(folder, "."), makeFolder(policy.ownerless(root))) { _, _ -> Ok(request.id) }
+    }
+
     /** Removes the parts of writes that never got their last part. */
     fun abandon() {
         open.forEach { (part, root) ->

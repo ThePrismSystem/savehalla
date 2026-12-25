@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.files
 
 import com.nendo.sigil.SigilFileEntry
+import com.nendo.sigil.SigilFolderFileAccess
 import com.nendo.sigil.SigilReadable
 import com.nendo.sigil.SigilStreamFileAccess
 import io.github.theprismsystem.savehalla.core.helper.Data
@@ -11,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperWrites
 import io.github.theprismsystem.savehalla.core.helper.ListDir
+import io.github.theprismsystem.savehalla.core.helper.MakeFolder
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
@@ -31,6 +33,7 @@ import java.io.IOException
 class RootFileAccess(
     private val session: HelperSession,
 ) : SigilStreamFileAccess,
+    SigilFolderFileAccess,
     TimedFileAccess {
     override fun list(
         root: String,
@@ -70,7 +73,7 @@ class RootFileAccess(
         data: ByteArray,
     ): Boolean {
         val input = data.inputStream()
-        send(join(root, path)) { input.read(it) }
+        session.send(join(root, path)) { input.read(it) }
         return true
     }
 
@@ -81,7 +84,7 @@ class RootFileAccess(
         mtimeMs: Long,
     ): Boolean {
         val input = data.inputStream()
-        send(join(root, path), mtimeMs) { input.read(it) }
+        session.send(join(root, path), mtimeMs) { input.read(it) }
         return true
     }
 
@@ -100,7 +103,7 @@ class RootFileAccess(
         source: SigilReadable,
     ): Boolean {
         var position = 0L
-        send(join(root, path)) { buffer ->
+        session.send(join(root, path)) { buffer ->
             source.read(position, buffer, 0, buffer.size).also { if (it > 0) position += it }
         }
         return true
@@ -116,12 +119,13 @@ class RootFileAccess(
             else -> missingOrThrow(response) ?: false
         }
 
-    private fun send(
+    override fun makeFolder(
+        root: String,
         path: String,
-        mtimeMs: Long? = null,
-        read: (ByteArray) -> Int,
-    ) = runBlocking {
-        HelperWrites.send(path, read, mtimeMs) { payload, build -> session.call(payload, build = build).first }
+    ): Boolean {
+        val response = call { MakeFolder(it, join(root, path)) }.first
+        if (response !is Ok) throw IOException(response.describe())
+        return true
     }
 
     private inner class HelperReadable(
@@ -156,6 +160,15 @@ class RootFileAccess(
 
     private fun call(build: (Long) -> HelperRequest): Pair<HelperResponse, ByteArray> =
         runBlocking { session.call(build = build) }
+}
+
+/** Writes what [read] gives to [path] in parts. */
+private fun HelperSession.send(
+    path: String,
+    mtimeMs: Long? = null,
+    read: (ByteArray) -> Int,
+) = runBlocking {
+    HelperWrites.send(path, read, mtimeMs) { payload, build -> call(payload, build = build).first }
 }
 
 /** The full path of [path] in [root]. */

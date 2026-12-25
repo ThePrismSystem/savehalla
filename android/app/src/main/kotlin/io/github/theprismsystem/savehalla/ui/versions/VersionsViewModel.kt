@@ -5,12 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
-import io.github.theprismsystem.savehalla.core.backup.packageOfKey
-import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -95,6 +92,7 @@ class VersionsViewModel(
         val game: LocalGame,
         val rom: CatalogRom,
         val pkg: String,
+        val layout: String?,
     )
 
     private suspend fun load(path: String) {
@@ -111,7 +109,8 @@ class VersionsViewModel(
             message = VersionsMessage.SignIn
         } else if (found != null && client != null && deviceId != null) {
             try {
-                saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId)
+                saves =
+                    Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId, found.layout)
             } catch (_: RommException.Unauthorized) {
                 graph.account.markSignedOut()
                 message = VersionsMessage.SignIn
@@ -137,7 +136,6 @@ class VersionsViewModel(
         return CopyRow(copy.folder.name, copy.atMs, slot)
     }
 
-    /** The emulator is the one that last synced the game, else the one it's installed in, else a watched one. */
     private fun find(
         path: String,
         watched: Set<String>,
@@ -149,18 +147,13 @@ class VersionsViewModel(
                 .games
                 .firstOrNull { it.path == path } ?: return null
         val match = Matcher { g -> g }.match(game, catalog, graph.answers.read()) as? MatchResult.Matched
-        val pkg =
-            graph.records
-                .read()
-                .games.keys
-                .firstOrNull { pathOfKey(it) == path }
-                ?.let(::packageOfKey)
-                ?: game.installedBy
-                ?: graph.definitions
-                    .filter { it.plays(game) }
-                    .flatMap { it.packages }
-                    .firstOrNull { it in watched }
-        return if (match == null || pkg == null) null else Found(game, match.rom, pkg)
+        val records = graph.records.read()
+        val pkg = Versions.packageFor(game, records, graph.definitions, watched)
+        return if (match == null || pkg == null) {
+            null
+        } else {
+            Found(game, match.rom, pkg, Versions.layoutOf(pkg, path, records, graph.definitions))
+        }
     }
 
     private fun rows(

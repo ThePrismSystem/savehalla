@@ -7,6 +7,17 @@ package io.github.theprismsystem.savehalla.core.backup
 object CardTitles {
     private val CARD = Regex("""^memcards/(.+)_1\.mcd$""")
     private const val SHARED = "shared_card"
+    private val REGION = Regex("""\([^()]+\)""")
+
+    /**
+     * The content path for a game with no card yet. The titles come from DuckStation's game database, which
+     * writes them as Redump names its files, with the region, and gives the discs of a set one title. Null
+     * for a file named some other way: a card named after it would be one DuckStation never opens.
+     */
+    fun guessFor(target: GameTarget): String? {
+        val stem = stemOf(target.game.path)
+        return (DiscSets.nameWithoutDisc(stem) ?: stem).takeIf { REGION in it }?.let { "$it.cue" }
+    }
 
     /** `<title>.cue` for the card `memcards/<title>_1.mcd` holding the game's saves, or null. */
     fun contentPathFor(
@@ -14,16 +25,13 @@ object CardTitles {
         cardIds: (String) -> List<String>,
         cards: List<String>,
     ): String? {
-        val titleId =
-            target.game.identity
-                ?.titleId
-                .orEmpty()
+        val ids = target.discIds.ifEmpty { listOfNotNull(target.game.identity?.titleId) }.filter { it.isNotEmpty() }
         return cards
             .firstNotNullOfOrNull { card ->
                 CARD.matchEntire(card)?.groupValues?.get(1)?.takeIf { title ->
                     title != SHARED &&
-                        titleId.isNotEmpty() &&
-                        cardIds(card).any { it.equals(titleId, ignoreCase = true) }
+                        ids.isNotEmpty() &&
+                        cardIds(card).any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
                 }
             }?.let { "$it.cue" }
     }

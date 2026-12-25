@@ -6,6 +6,7 @@ import com.nendo.sigil.SigilFileAccess
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.files.RedirectedFileAccess
@@ -44,7 +45,7 @@ class SigilSaveCollector(
                     request.saveRoot,
                     request.listing.ifEmpty { null },
                     request.options,
-                    emptyList(),
+                    request.discIds,
                     request.state,
                     emptyList(),
                     emptyList(),
@@ -60,13 +61,17 @@ class SigilSaveCollector(
                     result.artifact,
                     result.contentHash,
                     result.identityHash,
-                    result.changed,
+                    when {
+                        result.restoreAgain -> SaveChange.RESTORE_UNDONE
+                        result.changed -> SaveChange.CHANGED
+                        else -> SaveChange.UNCHANGED
+                    },
                     result.state,
                     result.unitSize,
                 )
             }
         } catch (e: SigilException) {
-            CollectResult.Refused(SigilCodes.name(e.code), e.problem.ifEmpty { null }, e.profiles.map { it.id })
+            CollectResult.Refused(SigilCodes.refusal(e))
         }
 
     override fun cardIds(
@@ -75,8 +80,9 @@ class SigilSaveCollector(
         cardPath: String,
     ): List<String> =
         try {
+            // The emulator can keep its cards somewhere else than the save root, out of the helper's reach.
             Sigil
-                .listCard(cardPath, access(saveRoot))
+                .listCard(cardPath, access(cardPath.substringBeforeLast('/')))
                 .entries
                 .map { it.ownerId }
                 .filter { it.isNotEmpty() }

@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.xbox
 
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
@@ -23,7 +24,7 @@ class XboxFolderCollector(
             "${request.game.saveId.lowercase()}.zip",
             hash,
             XboxSaveUnit.identityHash(entries),
-            changed = request.state?.decodeToString() != hash,
+            if (request.state?.decodeToString() == hash) SaveChange.UNCHANGED else SaveChange.CHANGED,
             state = hash.encodeToByteArray(),
             size = into.length(),
         )

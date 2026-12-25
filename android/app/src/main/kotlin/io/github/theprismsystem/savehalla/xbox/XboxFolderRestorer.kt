@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.xbox
 
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
@@ -27,7 +28,7 @@ class XboxFolderRestorer(
             try {
                 XboxSaveUnit.read(unit, saveId)
             } catch (e: IOException) {
-                return RestoreResult.Refused(DAMAGED, e.message)
+                return RestoreResult.Refused(Refusal.Other(DAMAGED, e.message))
             }
         return try {
             val current = XboxDrive.entries(access, collect.saveRoot, collect.listing, saveId)
@@ -36,7 +37,7 @@ class XboxFolderRestorer(
             if (changedHere && !request.overwriteLocal) RestoreResult.Conflict else replace(request, incoming)
         } catch (e: IOException) {
             // Some files may be written already; the caller puts its safety copy back.
-            RestoreResult.Refused(RestoreResult.IO, e.message)
+            RestoreResult.Refused(Refusal.Io(e.message))
         }
     }
 

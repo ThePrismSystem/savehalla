@@ -1,8 +1,10 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -159,9 +161,28 @@ class PutBacksTest {
         assertEquals(emptyList(), pending())
     }
 
+    /** What the stopped restore left stays, so sigil has to know it for a mix and not the player's save. */
+    @Test
+    fun aLostCopyLeavesSigilsWordThatTheRestoreDidntFinish() {
+        val key = SigilStateKey(PKG, "gba", "mgba")
+        val unfinished = mapOf(KEY to UnfinishedRestore(key, "bWl4"))
+        File(root, "a.sav").writeText("old a")
+        waiting("a.sav").deleteRecursively()
+        records.update { it.copy(unfinished = unfinished) }
+        pending()
+        assertEquals(mapOf(key to "bWl4"), records.read().sigilState)
+        assertEquals(emptyMap(), records.read().unfinished)
+
+        waiting("a.sav")
+        records.update { it.copy(unfinished = unfinished) }
+        pending()
+        assertEquals(emptyMap(), records.read().sigilState)
+        assertEquals(emptyMap(), records.read().unfinished)
+    }
+
     private companion object {
         const val PKG = "org.emu"
         const val GAME = "/g/a.gba"
-        val KEY = recordKey(PKG, GAME)
+        val KEY = GameKey(PKG, GAME)
     }
 }

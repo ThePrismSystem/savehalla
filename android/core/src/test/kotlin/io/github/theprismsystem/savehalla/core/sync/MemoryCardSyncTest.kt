@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.OptionFormat
@@ -22,7 +24,7 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     fun glanceFindsAGameOnItsMemoryCard() {
         val duckstation = duckstationWithACard()
         sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
-        val seen = runBlocking { glanceSync(listOf(duckstation)).glance("com.github.stenzek.duckstation", access) }
+        val seen = runBlocking { glanceSync(listOf(duckstation)).glance("com.github.stenzek.duckstation", access).seen }
         assertEquals(
             setOf("memcards/Final Fantasy VII_1.mcd"),
             seen
@@ -248,5 +250,54 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     fun cardNamedByTitleGivesTheTitleAsContentPath() {
         sync(listOf(duckstationWithACard()), forPackage = "com.github.stenzek.duckstation")
         assertEquals("Final Fantasy VII.cue", requests.single().contentPath)
+    }
+
+    /** Disc 2 has a serial of its own, but the game saves under disc 1's. */
+    @Test
+    fun discsKeptAsSeparateFilesSyncAsOneGame() {
+        val duckstation = duckstationWithACard()
+        val station = "com.github.stenzek.duckstation"
+        val first = File(games, "Final Fantasy VII (Disc 1).chd")
+        val second = File(games, "Final Fantasy VII (Disc 2).chd").apply { writeText("ff7 disc 2") }
+        identities[second.name] = GameIdentity("psx", "SCUS-94164", "SCUS-94164", "SCUS-94164", 0)
+        roms = mutableListOf(rom(11, "SCUS-94163", platform = "psx").copy(name = "Final Fantasy VII", fsName = "ff7"))
+        stores.answers.update { it.with(first.path, 11).with(second.path, 11) }
+        val later = Conflict(second.path, 11, station)
+        records.update {
+            it.copy(
+                games = mapOf(GameKey(station, second.path) to GameRecord(11)),
+                conflicts = mapOf(later.key to later),
+            )
+        }
+        sync(listOf(duckstation), forPackage = station)
+        val request = requests.single()
+        assertEquals(listOf("SCUS-94163", "SCUS-94164"), request.discIds)
+        assertEquals("Final Fantasy VII.cue", request.contentPath)
+        // Disc 2 asked for a save of its own before, at every sync.
+        assertEquals(setOf(GameKey(station, first.path)), records.read().games.keys)
+        assertEquals(emptyMap(), records.read().conflicts)
+        val glances = runBlocking { glanceSync(listOf(duckstation)).glance(station, access) }
+        assertEquals(
+            first.path,
+            glances.seen
+                .single()
+                .targetOf(second.path)
+                ?.game
+                ?.path,
+        )
+    }
+
+    @Test
+    fun aGlanceSaysWhyItIsMissing() {
+        val duckstation = duckstationWithACard()
+        val station = "com.github.stenzek.duckstation"
+        sync(listOf(duckstation), forPackage = station)
+        damagedCards += "memcards/Final Fantasy VII_1.mcd"
+        val damaged = runBlocking { glanceSync(listOf(duckstation)).glance(station, access) }
+        assertEquals("SaveHalla can't read the memory card memcards/Final Fantasy VII_1.mcd.", damaged.problem)
+        truncateWalks = true
+        val cut = runBlocking { glanceSync(listOf(duckstation)).glance(station, access) }
+        assertEquals("SaveHalla couldn't read every file in ${File(dir, "duckstation").path}.", cut.problem)
+        assertEquals(emptyList(), cut.seen)
     }
 }

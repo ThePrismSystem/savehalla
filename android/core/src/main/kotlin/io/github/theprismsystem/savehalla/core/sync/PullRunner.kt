@@ -1,10 +1,15 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.CardTitles
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.settled
 import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.backup.withGame
@@ -41,6 +46,11 @@ sealed interface PullOutcome {
 
     /** The restore stopped partway, and the save from before it goes back only on the next run. */
     data object Incomplete : PullOutcome
+
+    /** Sigil can't tell which of the emulator's profiles the save is for; nothing was replaced. */
+    data class NeedsProfile(
+        val profiles: List<String>,
+    ) : PullOutcome
 
     data object SignedOut : PullOutcome
 
@@ -98,13 +108,12 @@ class PullRunner(
         overwriteLocal: Boolean,
     ): PullOutcome =
         downloadAndRestore(pass, target, remote) { identity, unit ->
-            SaveRestore(target, identity, unit, located, overwriteLocal, remote)
+            SaveRestore(target, identity, NamedUnit(unit, remote.fileName), located, overwriteLocal, remote)
         }
 
     /**
-     * Puts an older [version] of the game's save in place of the device's, asking nothing. Neither
-     * sigil's state nor the record learns of it, so the next sync finds the save changed and uploads
-     * it as the newest.
+     * Puts an older [version] of the game's save in place of the device's, asking nothing. The record
+     * notes that the player put it back, so the next sync uploads it as the newest.
      */
     suspend fun restoreVersion(
         pass: PullPass,
@@ -112,8 +121,12 @@ class PullRunner(
         version: RommSave,
         located: List<String>,
     ): PullOutcome =
-        downloadAndRestore(pass, target, version) { identity, unit ->
-            SaveRestore(target, identity, unit, located, true, null)
+        if (version.emulator == pass.run.definition.layout) {
+            downloadAndRestore(pass, target, version) { identity, unit ->
+                SaveRestore(target, identity, NamedUnit(unit, version.fileName), located, true, null)
+            }
+        } else {
+            PullOutcome.Failed(OTHER_EMULATOR)
         }
 
     /**
@@ -133,7 +146,9 @@ class PullRunner(
             !pass.proceed() -> PullOutcome.Running
             else ->
                 replace.run(pass, target, (there + replaced).distinct(), { all, _ ->
-                    all.withGame(target.game.path, target.romId, pass.run.pkg) { it.copy(lastError = null) }
+                    all.withGame(target.game.path, target.romId, pass.run.pkg) {
+                        it.copy(lastError = null, putBackHere = true)
+                    }
                 }) { note ->
                     copy.paths.forEach { path ->
                         note("$root/$path", path !in there)
@@ -171,7 +186,7 @@ class PullRunner(
         }
 
     /**
-     * Writes RomM's [remote] state at [path], relative to the save root, as the game's [slot], in place
+     * Writes RomM's [remote] state at [path], relative to the save root, as the game's [state], in place
      * of the file [seen] when that was decided. One that changed since answers [PullOutcome.Conflict].
      */
     suspend fun pullState(
@@ -232,14 +247,24 @@ class PullRunner(
     ): PullOutcome {
         val run = pass.run
         val layout = run.definition.layout
-        val state = records.read().sigilStateFor(save.identity, layout)
-        val collect = run.collectRequest(save.identity, save.target.contentPath, settings().profiles, state)
+        val content =
+            run.restorePath(save.target, save.identity) ?: return records.failed(save.target, run.pkg, UNNAMED_CARD)
+        val state = records.read().sigilStateFor(run.pkg, save.identity, layout)
+        val collect =
+            run.collectRequest(
+                save.target.copy(contentPath = content),
+                save.identity,
+                settings().profiles,
+                state,
+            )
         val listed = collect.listing.map { "${collect.saveRoot}/$it" }.toSet()
         return replace.run(pass, save.target, save.located, { all, done ->
             restored(all, run, save, done, environment.now())
         }) { note ->
-            val request = RestoreRequest(collect, save.overwriteLocal) { note(it, it !in listed) }
-            restorer.restore(request, save.unit)
+            val behind = records.read().game(run.pkg, save.target.game.path)?.sigilBehind == true
+            val request =
+                RestoreRequest(collect, save.overwriteLocal || behind, save.unit.name) { note(it, it !in listed) }
+            restorer.restore(request, save.unit.file)
         }
     }
 
@@ -289,12 +314,12 @@ class PullRunner(
         records.update { all ->
             all
                 .withGame(path, state.target.romId, run.pkg) {
-                    it.withState(state.slot, sha, state.remote.version).copy(
+                    it.withState(state.path, StateRecord(state.slot, sha, state.remote.version)).copy(
                         snapshot = it.snapshot + written,
                         pulledAtMs = environment.now(),
                         lastError = null,
                     )
-                }.settled(Conflicts.key(run.pkg, path, state.slot))
+                }.settled(ConflictKey(GameKey(run.pkg, path), state.path))
         }
         return PullOutcome.Pulled
     }
@@ -303,10 +328,30 @@ class PullRunner(
         /** Noted on a game whose restore stopped partway, until its safety copy is back in place. */
         const val INCOMPLETE =
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
+        private const val OTHER_EMULATOR = "Another emulator made this save, and this one can't read it."
         private const val WRONG_SAVE = "RomM sent something other than the save, so it wasn't restored"
+        private const val UNNAMED_CARD =
+            "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
+                "Save once in the game, then sync again."
         private const val COPY_GONE = "That safety copy is gone or damaged"
     }
 }
+
+/**
+ * The content path to restore [target]'s save under. An emulator that names a card after the game's title
+ * gets the title its card has, or for a game without one, the title it should; null when that can't be told.
+ */
+private fun EmulatorRun.restorePath(
+    target: GameTarget,
+    identity: GameIdentity,
+): String? {
+    val byTitle = definition.cardsNamedByTitle && optionsFor(identity)[CARD_TYPE] == PER_TITLE
+    val unnamed = byTitle && target.contentPath in target.paths
+    return if (unnamed) CardTitles.guessFor(target) else target.contentPath
+}
+
+private const val CARD_TYPE = "Card1Type"
+private const val PER_TITLE = "PerGameTitle"
 
 /**
  * Whether [unit] has the size RomM listed for [save]. A save's hash is of what's in it, which only sigil
@@ -329,14 +374,20 @@ private fun matchesRomm(
         runCatching { ZipFile(file).close() }.isSuccess ||
         FileHasher.hash(file).md5.equals(hash, ignoreCase = true)
 
+/** A downloaded save and the name RomM has for it, by which sigil tells which of a console's memories it's for. */
+private class NamedUnit(
+    val file: File,
+    val name: String,
+)
+
 /**
  * [pulled] is RomM's save the next sync compares with, recorded once it's restored; an older
- * version has none, so the record stays as it was and the next sync uploads the save.
+ * version has none, and the record says to upload it instead.
  */
 private class SaveRestore(
     val target: GameTarget,
     val identity: GameIdentity,
-    val unit: File,
+    val unit: NamedUnit,
     val located: List<String>,
     val overwriteLocal: Boolean,
     val pulled: RommSave?,
@@ -351,17 +402,23 @@ private fun restored(
     nowMs: Long,
 ): SyncRecords {
     val path = save.target.game.path
-    val pulled = save.pulled ?: return all.withGame(path, save.target.romId, run.pkg) { it.copy(lastError = null) }
-    return all
-        .withGame(path, save.target.romId, run.pkg) {
-            it.copy(
-                contentHash = pulled.contentHash,
-                pulledSaveId = pulled.id.takeIf { pulled.contentHash == null },
-                syncedSaveAt = pulled.updatedAt,
-                slot = Settings.SHARED_SLOT,
-                pulledAtMs = nowMs,
-                lastError = null,
-            )
-        }.withSigilState(save.identity, run.definition.layout, result.state)
-        .settled(Conflicts.key(run.pkg, path, null))
+    val pulled = save.pulled
+    val recorded =
+        all.withGame(path, save.target.romId, run.pkg) {
+            val restored = it.copy(lastError = null, putBackHere = pulled == null, sigilBehind = false)
+            if (pulled == null) {
+                restored
+            } else {
+                restored.copy(
+                    contentHash = pulled.contentHash,
+                    pulledSaveId = pulled.id.takeIf { pulled.contentHash == null },
+                    syncedSaveAt = pulled.updatedAt,
+                    slot = Settings.SHARED_SLOT,
+                    layout = run.definition.layout,
+                    pulledAtMs = nowMs,
+                )
+            }
+        }
+    val known = recorded.withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
+    return if (pulled == null) known else known.settled(ConflictKey(GameKey(run.pkg, path)))
 }

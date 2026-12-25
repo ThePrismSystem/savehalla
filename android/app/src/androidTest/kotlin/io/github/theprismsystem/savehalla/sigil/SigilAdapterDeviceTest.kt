@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
@@ -84,7 +85,7 @@ class SigilAdapterDeviceTest {
         // RomM's hash of a file that isn't a zip, which two-way compares with what RomM lists.
         assertEquals(FileHasher.hash(unit).md5, collected.contentHash)
         assertTrue(collected.identityHash.isNotEmpty())
-        assertTrue(collected.changed)
+        assertEquals(SaveChange.CHANGED, collected.change)
         assertEquals(unit.length(), collected.size)
     }
 
@@ -93,7 +94,7 @@ class SigilAdapterDeviceTest {
         val first = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "first")))
         val second =
             assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
-        assertEquals(false, second.changed)
+        assertEquals(SaveChange.UNCHANGED, second.change)
         assertEquals(first.identityHash, second.identityHash)
     }
 
@@ -124,7 +125,7 @@ class SigilAdapterDeviceTest {
             )
         val after =
             assertIs<CollectResult.Collected>(collector.collect(request(game(), restored.state), File(work, "after")))
-        assertEquals(false, after.changed)
+        assertEquals(SaveChange.UNCHANGED, after.change)
     }
 
     @Test
@@ -156,7 +157,7 @@ class SigilAdapterDeviceTest {
         }
         val second =
             assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
-        assertTrue(second.changed)
+        assertEquals(SaveChange.CHANGED, second.change)
         // Two-way tells the edit apart by this hash.
         assertNotEquals(first.contentHash, second.contentHash)
     }
@@ -170,6 +171,21 @@ class SigilAdapterDeviceTest {
     fun noSavesForOtherGame() {
         val other = GameIdentity("gamecube", "47414C45", "GALE", "GALE", 0)
         assertEquals(CollectResult.NoSaves, collector.collect(request(other), File(work, "unit")))
+    }
+
+    /** A core that closes after the restore can write back the save it held. */
+    @Test
+    fun theSaveARestoreReplacedIsNoChangeOfThePlayers() {
+        val theirs = File(work, "theirs")
+        assertIs<CollectResult.Collected>(collector.collect(request(game()), theirs))
+        edit()
+        val before = gci.readBytes()
+        val mine = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "mine")))
+        val restore = RestoreRequest(request(game(), mine.state), overwriteLocal = true)
+        val restored = assertIs<RestoreResult.Restored>(restorer.restore(restore, theirs))
+        gci.writeBytes(before)
+        val after = collector.collect(request(game(), restored.state), File(work, "after"))
+        assertEquals(SaveChange.RESTORE_UNDONE, assertIs<CollectResult.Collected>(after).change)
     }
 
     private companion object {

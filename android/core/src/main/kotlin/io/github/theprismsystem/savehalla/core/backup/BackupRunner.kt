@@ -19,7 +19,7 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
+import io.github.theprismsystem.savehalla.core.sync.Redirects
 import java.io.File
 import java.io.IOException
 
@@ -48,6 +48,7 @@ data class EmulatorRun(
     val pkg: String,
     val definition: EmulatorDefinition,
     val saveRoot: String,
+    /** The files there, and the empty folders, which end in "/". */
     val listing: List<String>,
     val options: Map<String, String>,
     /** The profile the emulator's own settings name, used until the player picks one. */
@@ -82,8 +83,10 @@ data class EmulatorRun(
     /**
      * [listing], as sigil sees it for [game]: each file its own settings point elsewhere is listed while that
      * file is there, and left out while it isn't, so sigil neither misses the game's card nor reads another.
+     * The empty folders are for the platforms whose saves are folders.
      */
     fun listingFor(game: GameIdentity): List<String> {
+        val listing = if (game.platform in FOLDER_SAVES) listing else listing.filterNot { it.endsWith("/") }
         val own = definition.gameMoves(gameSettings, game)
         if (own.isEmpty()) return listing
         val (present, absent) = own.entries.partition { (move, value) -> move.below(saveRoot, value) in gameFiles }
@@ -92,28 +95,37 @@ data class EmulatorRun(
     }
 }
 
-/** What sigil needs to collect or restore [identity]'s save; [profiles] are the player's picks. */
+/** The platforms whose saves sigil carries as folders, empty ones included (its docs/sync.md, "What syncs"). */
+private val FOLDER_SAVES = setOf("switch", "wiiu", "psvita", "ps3", "psp", "wii", "3ds", "xbox360")
+
+/**
+ * What sigil needs to collect or restore the save of [target], which [identity] names; [profiles] are the
+ * player's picks.
+ */
 fun EmulatorRun.collectRequest(
+    target: GameTarget,
     identity: GameIdentity,
-    contentPath: String,
     profiles: Map<String, String>,
     state: ByteArray?,
 ) = CollectRequest(
     identity,
     definition.layout,
-    contentPath,
+    target.contentPath,
     sigilRoot,
     listingFor(identity),
     optionsFor(identity),
     profiles[pkg] ?: profile,
     state,
     redirectsFor(identity),
+    target.discIds,
 )
 
 sealed interface BackupOutcome {
+    /** [undone] are the games, by path, whose restore came undone and whose save RomM can send again. */
     data class Done(
         val uploaded: Int,
         val unchanged: Int,
+        val undone: List<String> = emptyList(),
     ) : BackupOutcome
 
     /** RomM refused the token; nothing more is uploaded until the player signs in again. */
@@ -170,17 +182,17 @@ class BackupRunner(
     ): Boolean {
         val identity = target.game.identity?.takeIf { remote.contentHash != null } ?: return false
         val layout = emulator.definition.layout
-        val base = records.read().sigilStateFor(identity, layout)
+        val base = records.read().sigilStateFor(emulator.pkg, identity, layout)
         val unit = File(environment.tempDir.apply { mkdirs() }, "same-$layout-${target.romId}")
         val result =
             try {
-                val request = emulator.collectRequest(identity, target.contentPath, settings().profiles, base)
+                val request = emulator.collectRequest(target, identity, settings().profiles, base)
                 collector.collect(request, unit)
             } finally {
                 unit.delete()
             }
         val same = (result as? CollectResult.Collected)?.takeIf { it.contentHash == remote.contentHash }
-        if (same != null) recordSame(emulator, plan, target, remote, same.state)
+        if (same != null) recordSame(emulator, plan, target, remote, same)
         return same != null
     }
 
@@ -189,7 +201,7 @@ class BackupRunner(
         plan: BackupPlan,
         target: GameTarget,
         remote: RommSave,
-        state: ByteArray,
+        same: CollectResult.Collected,
     ) {
         val identity = checkNotNull(target.game.identity)
         records.update { all ->
@@ -201,9 +213,12 @@ class BackupRunner(
                         pulledSaveId = null,
                         syncedSaveAt = remote.updatedAt,
                         slot = Settings.SHARED_SLOT,
+                        layout = emulator.definition.layout,
                         lastError = null,
+                        putBackHere = false,
+                        sigilBehind = same.change == SaveChange.RESTORE_UNDONE,
                     )
-                }.withSigilState(identity, emulator.definition.layout, state)
+                }.withSigilState(emulator.pkg, identity, emulator.definition.layout, same.state)
         }
     }
 
@@ -281,10 +296,11 @@ class BackupRunner(
         private val version = environment.emulatorVersion(pkg)
         private var uploaded = 0
         private var unchanged = 0
+        private val undone = mutableListOf<String>()
 
         suspend fun run(): BackupOutcome {
             environment.tempDir.mkdirs()
-            val outcome = saves() ?: states() ?: BackupOutcome.Done(uploaded, unchanged)
+            val outcome = saves() ?: states() ?: BackupOutcome.Done(uploaded, unchanged, undone)
             plan.unreadable.forEach { (target, message) -> recordError(target, pkg, message) }
             return outcome
         }
@@ -302,7 +318,7 @@ class BackupRunner(
                         if (putBack.add(target.game.path)) {
                             queue.addLast(target)
                         } else {
-                            recordError(target, pkg, listOfNotNull(UNCOLLECTED, step.problem).joinToString(": "))
+                            recordError(target, pkg, step.why.message)
                         }
                 }
             }
@@ -311,27 +327,68 @@ class BackupRunner(
 
         private suspend fun collectOrUpload(target: GameTarget): Step {
             val identity = checkNotNull(target.game.identity)
-            val base = records.read().sigilStateFor(identity, layout)
+            val base = records.read().sigilStateFor(emulator.pkg, identity, layout)
             val unit = File(environment.tempDir, "unit-$layout-${target.romId}")
             return try {
                 when (
                     val result =
                         collector.collect(
-                            emulator.collectRequest(identity, target.contentPath, settings.profiles, base),
+                            emulator.collectRequest(target, identity, settings.profiles, base),
                             unit,
                         )
                 ) {
-                    CollectResult.NoSaves -> Step.Next
+                    CollectResult.NoSaves -> Step.Next.also { noteOthersCard(target, identity) }
                     is CollectResult.Collected ->
-                        if (result.changed || target.game.path in plan.force) {
-                            upload(target, result, unit, base).toStep()
-                        } else {
-                            keep(target)
+                        when (taken(target, result)) {
+                            Taken.UPLOAD -> upload(target, result, unit, base).toStep()
+                            Taken.KEEP -> keep(target)
+                            Taken.RESTORE_AGAIN -> Step.Next.also { undone += target.game.path }
                         }
-                    is CollectResult.Refused -> refused(target, result)
+                    is CollectResult.Refused -> refused(target, result.why)
                 }
             } finally {
                 unit.delete()
+            }
+        }
+
+        /** What to do with [target]'s save, collected as [result]. */
+        private fun taken(
+            target: GameTarget,
+            result: CollectResult.Collected,
+        ): Taken {
+            val path = target.game.path
+            val record = records.read().game(pkg, path).forRom(target.romId)
+            val putBack = record?.putBackHere == true
+            return when {
+                path in plan.force -> Taken.UPLOAD
+                // Put back over itself: RomM has it as the newest already.
+                putBack && result.contentHash == record?.contentHash -> Taken.KEEP
+                putBack || result.change == SaveChange.CHANGED -> Taken.UPLOAD
+                result.change == SaveChange.UNCHANGED -> Taken.KEEP
+                path in plan.inRomm -> Taken.RESTORE_AGAIN
+                else -> Taken.UPLOAD
+            }
+        }
+
+        /**
+         * Sigil found none of the game's saves in the files found for it. When those are cards holding only
+         * other games' saves, the player hears of it, since nothing on them is backed up.
+         */
+        private fun noteOthersCard(
+            target: GameTarget,
+            identity: GameIdentity,
+        ) {
+            val files = plan.entries[target.game.path].orEmpty()
+            val redirects = Redirects(emulator.redirectsFor(identity))
+            val owners =
+                files.keys
+                    .flatMap { collector.cardIds(layout, emulator.saveRoot, redirects.real(emulator.saveRoot, it)) }
+                    .distinct()
+            if (owners.isEmpty()) return
+            records.update { all ->
+                all.withGame(target.game.path, target.romId, pkg) {
+                    it.copy(snapshot = it.snapshot + files, lastError = OTHERS_CARD + owners.joinToString(", "))
+                }
             }
         }
 
@@ -339,10 +396,7 @@ class BackupRunner(
             val entries = plan.entries[target.game.path].orEmpty()
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {
-                    it.copy(
-                        snapshot =
-                            it.snapshot + entries,
-                    )
+                    it.copy(snapshot = it.snapshot + entries, layout = layout, putBackHere = false)
                 }
             }
             unchanged++
@@ -377,8 +431,8 @@ class BackupRunner(
                 val identity = checkNotNull(target.game.identity)
                 records.update { all ->
                     // A restore since the collect wrote a newer base for sigil; this one is older than it.
-                    val newer = all.sigilStateFor(identity, layout) contentEquals base
-                    (if (newer) all.withSigilState(identity, layout, result.state) else all)
+                    val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
+                    (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
                         .withGame(target.game.path, target.romId, pkg) {
                             it.copy(
                                 snapshot = it.snapshot + entries,
@@ -386,32 +440,28 @@ class BackupRunner(
                                 pulledSaveId = null,
                                 syncedSaveAt = stored.updatedAt,
                                 slot = slot,
+                                layout = layout,
                                 uploadedAtMs = environment.now(),
                                 lastError = null,
                                 emulatorVersion = version,
+                                putBackHere = false,
+                                sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
                             )
-                        }.settled(Conflicts.key(pkg, target.game.path, null))
+                        }.settled(ConflictKey(GameKey(pkg, target.game.path)))
                 }
                 uploaded++
             }
         }
 
-        /** AMBIGUOUS stops the run for a profile choice; UNCOLLECTED waits behind the other games once. */
+        /** A profile to pick stops the run; an uncollected card waits behind the other games once. */
         private fun refused(
             target: GameTarget,
-            result: CollectResult.Refused,
+            why: Refusal,
         ): Step =
-            when (result.code) {
-                AMBIGUOUS -> Step.Stop(BackupOutcome.NeedsProfile(result.profiles))
-                UNCOLLECTED -> Step.Uncollected(result.problem)
-                else ->
-                    Step.Next.also {
-                        recordError(
-                            target,
-                            pkg,
-                            listOfNotNull(result.code, result.problem).joinToString(": "),
-                        )
-                    }
+            when (why) {
+                is Refusal.PickProfile -> Step.Stop(BackupOutcome.NeedsProfile(why.profiles))
+                is Refusal.Uncollected -> Step.Uncollected(why)
+                else -> Step.Next.also { recordError(target, pkg, why.message) }
             }
 
         private suspend fun states(): BackupOutcome? {
@@ -440,11 +490,15 @@ class BackupRunner(
                         records.update { all ->
                             all
                                 .withGame(state.target.game.path, state.target.romId, pkg) {
-                                    it.withState(state.slot, state.sha256, stored.version).copy(
-                                        snapshot = it.snapshot + (state.path to state.entry),
-                                        lastError = it.lastError?.takeUnless { e -> e.startsWith(UNREADABLE) },
-                                    )
-                                }.settled(Conflicts.key(pkg, state.target.game.path, state.slot))
+                                    it
+                                        .withState(
+                                            state.path,
+                                            StateRecord(state.slot, state.sha256, stored.version),
+                                        ).copy(
+                                            snapshot = it.snapshot + (state.path to state.entry),
+                                            lastError = it.lastError?.takeUnless { e -> e.startsWith(UNREADABLE) },
+                                        )
+                                }.settled(ConflictKey(GameKey(pkg, state.target.game.path), state.path))
                         }
                         uploaded++
                     }
@@ -466,14 +520,16 @@ class BackupRunner(
         ) : Step
 
         data class Uncollected(
-            val problem: String?,
+            val why: Refusal,
         ) : Step
     }
+
+    /** What to do with a save sigil collected. */
+    private enum class Taken { UPLOAD, KEEP, RESTORE_AGAIN }
 
     private fun BackupOutcome?.toStep(): Step = this?.let { Step.Stop(it) } ?: Step.Next
 
     private companion object {
-        const val AMBIGUOUS = "AMBIGUOUS"
-        const val UNCOLLECTED = "UNCOLLECTED"
+        const val OTHERS_CARD = "The memory card found for this game only holds saves of other games: "
     }
 }

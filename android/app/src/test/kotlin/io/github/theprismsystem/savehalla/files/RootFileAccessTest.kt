@@ -193,6 +193,15 @@ class RootFileAccessTest {
         return out.toByteArray()
     }
 
+    @Test
+    fun makesAFolderWithTheOnesAboveIt() {
+        assertTrue(access.makeFolder(ROOT, "saves/slot/empty"))
+        assertTrue(File(files, "saves/slot/empty").isDirectory)
+        // One that's there already is fine.
+        assertTrue(access.makeFolder(ROOT, "GC/USA"))
+        assertFailsWith<IOException> { access.makeFolder(ROOT, "digits.txt/sub") }
+    }
+
     private companion object {
         const val SHRUNK = 10
         const val READ_WAIT_MS = 10_000L

@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.ui.games
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.core.backup.withoutCore
 import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.RowNotes
@@ -59,7 +60,7 @@ class GamesViewModel(
                             it
                     }
                 }.toMap()
-        val noCore = graph.records.read().noCore
+        val noCore = graph.records.read().withoutCore()
         return GamesUiState(
             filter,
             GameList.rows(library, matches, filter, names, RowNotes(noCore, graph.uploads.read())),

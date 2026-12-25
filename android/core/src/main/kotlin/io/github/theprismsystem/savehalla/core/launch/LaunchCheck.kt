@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.launch
 
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
@@ -21,11 +22,19 @@ class LaunchGlance(
     val run: EmulatorRun,
     val targets: List<GameTarget>,
     val plan: BackupPlan,
+) {
+    /** The game the file at [gamePath] is, or is a disc of. */
+    fun targetOf(gamePath: String): GameTarget? = targets.firstOrNull { gamePath in it.paths }
+}
+
+/** What a look at an emulator's save folders gave; [problem] is why some were left out. */
+class LaunchGlances(
+    val seen: List<LaunchGlance>,
+    val problem: String? = null,
 )
 
 /** The glance whose games include the one at [gamePath]. */
-fun List<LaunchGlance>.holding(gamePath: String): LaunchGlance? =
-    firstOrNull { glance -> glance.targets.any { it.game.path == gamePath } }
+fun List<LaunchGlance>.holding(gamePath: String): LaunchGlance? = firstOrNull { it.targetOf(gamePath) != null }
 
 sealed interface LaunchDecision {
     data object Resume : LaunchDecision
@@ -114,7 +123,7 @@ class LaunchCheck(
     private fun offersIn(
         seen: LaunchGlance,
         saves: List<RommSave>,
-        known: SyncRecords,
+        known: Map<String, GameRecord>,
         deviceId: String,
     ): List<LaunchOffer> {
         val definition = seen.run.definition

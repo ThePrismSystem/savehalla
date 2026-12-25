@@ -123,6 +123,17 @@ class SaveLocatorTest {
     }
 
     @Test
+    fun aLongerNameIsAnotherGames() {
+        val game = LocalGame("/roms/Quest.gba", 10, 1, "gba", null, null)
+        val files = listOf("s/Quest.v2.srm", "s/Quest.srm", "s/Quest.rtc", "s/Quest.A1.bin", "s/Quest.txt", "s/Quest.")
+        val snapshot = SaveSnapshot(files.associateWith { FileEntry(it, false, 1, 1) })
+        assertEquals(
+            mapOf(game.path to listOf("s/Quest.A1.bin", "s/Quest.rtc", "s/Quest.srm")),
+            SaveLocator.locateByStem(listOf(GameTarget(game, 1, game.path)), snapshot, "s"),
+        )
+    }
+
+    @Test
     fun aPlaylistIsLeftOutOfItsOwnSaves() {
         val game = LocalGame("/roms/Saga.m3u", 10, 1, "psx", null, null)
         val snapshot =
