@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
@@ -177,7 +178,7 @@ class EmulatorSync(
         val redirects = access.redirectsFor(definition, pkg, root)
         val routed = redirects.over(access, root)
         val places =
-            if (definition.perCore || definition.melonSaves != null) {
+            if (definition.saveModel != SaveModel.Plain) {
                 when (val plan = corePlan(stores, definition, pkg, root, routed).second) {
                     CorePlan.SyncsItself -> emptyList()
                     is CorePlan.Groups -> plan.groups.map { Place(it.definition, it.root, it) }
@@ -334,7 +335,7 @@ class EmulatorSync(
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 runner.twoWay?.let { it.puller.putBacks.pending(pkg, routed) }
                 refresh(definition)
-                if (definition.perCore || definition.melonSaves != null) {
+                if (definition.saveModel != SaveModel.Plain) {
                     CoreRun(
                         definition,
                         pkg,
@@ -593,10 +594,10 @@ private suspend fun corePlan(
             .read()
             .games
             .filter(definition::plays)
-    val saves = definition.melonSaves
+    val model = definition.saveModel
     val plan =
-        if (saves != null) {
-            MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(saves.file, pkg)), games)
+        if (model is SaveModel.Melon) {
+            MelonPlanner.plan(definition, access.readText(PathTemplate.resolve(model.keys.file, pkg)), games)
         } else {
             RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
         }

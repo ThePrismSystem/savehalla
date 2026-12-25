@@ -125,6 +125,16 @@ class DefinitionLoaderTest {
     }
 
     @Test
+    fun perCoreAndMelonSavesTogetherFailAtLoad() {
+        // Either alone picks how saves are found; with both, one would win without a word.
+        val melon = all.single { it.melonSaves != null }
+        assertFails { melon.copy(perCore = true) }
+        assertEquals(SaveModel.Melon(checkNotNull(melon.melonSaves)), melon.saveModel)
+        assertEquals(SaveModel.PerCore, all.first { it.perCore }.saveModel)
+        assertEquals(SaveModel.Plain, all.first { it.id == "dolphin" }.saveModel)
+    }
+
+    @Test
     fun unknownKeyFails() {
         val typo =
             """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +

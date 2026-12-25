@@ -56,7 +56,34 @@ data class EmulatorDefinition(
     val skipEmptyRoots: Boolean = false,
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
-)
+) {
+    init {
+        require(!(perCore && melonSaves != null)) { "$id can't both save per core and place saves as melonDS does" }
+    }
+
+    /** How the emulator lays out its saves. */
+    val saveModel: SaveModel
+        get() =
+            when {
+                melonSaves != null -> SaveModel.Melon(melonSaves)
+                perCore -> SaveModel.PerCore
+                else -> SaveModel.Plain
+            }
+}
+
+/** How an emulator lays out its saves, which decides how a sync finds them. */
+sealed interface SaveModel {
+    /** In its save root, as the definition's layout says. */
+    data object Plain : SaveModel
+
+    /** Each game's layout is the core that plays it, and its saves are named after its file, as in RetroArch. */
+    data object PerCore : SaveModel
+
+    /** Named after each game's file and placed by the emulator's settings, as melonDS Android does. */
+    data class Melon(
+        val keys: MelonSaves,
+    ) : SaveModel
+}
 
 /**
  * One of the emulator's settings that sigil takes as an option. [file] is relative to the save root, or a
