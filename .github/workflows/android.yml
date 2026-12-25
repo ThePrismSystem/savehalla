@@ -13,8 +13,8 @@ concurrency:
 
 # Every job runs one step of scripts/check-android.sh, so a local run checks
 # the same things. setup-gradle checks the wrapper jar against Gradle's
-# published checksums before anything runs; android-lint also does it as a
-# step of its own, which OpenSSF Scorecard looks for.
+# published checksums before anything runs; gradle-wrapper.yml also does it in
+# a job of its own, which OpenSSF Scorecard looks for.
 jobs:
   android-lint:
     name: android-lint
@@ -29,7 +29,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: scripts/check-android.sh lint
 
