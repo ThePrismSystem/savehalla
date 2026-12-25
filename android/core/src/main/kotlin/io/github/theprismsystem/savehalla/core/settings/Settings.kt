@@ -82,7 +82,7 @@ data class Settings(
         listOfNotNull(uploadSlot(deviceId), deviceName.takeIf { mode == SyncMode.BACKUP_ONLY })
 
     companion object {
-        /** The choices the versions setting offers; null is "Off". */
+        /** The choices the versions setting offers; null is "No limit", which leaves it to RomM. */
         val KEEP_CHOICES: List<Int?> = listOf(null, 3, 5, 10, 20, 50)
 
         /** The slot Argosy and RomM's own device sync treat as a game's current save. */

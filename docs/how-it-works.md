@@ -211,8 +211,8 @@ On a device with one screen, nothing changes.
 - To match games: requests for the list of systems and of games with their files.
 - For each upload: the save or save state file, the RomM game it belongs to, the
   emulator and its version, this device's ID, and for saves a slot named after the
-  device, or `autosave` in two-way sync, and the file's hash. With "Keep previous
-  versions" on, RomM deletes versions past the number you picked.
+  device, or `autosave` in two-way sync, and the file's hash. When "Keep previous
+  versions" is set to a number, RomM deletes versions past that number.
 
 - In two-way sync and for restores: requests for a game's saves and save states,
   their files, and the name of the device that made a save.
