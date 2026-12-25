@@ -85,6 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # For the Sigstore signature: the workflow's GitHub identity is what Sigstore certifies.
+      id-token: write
     env:
       TAG: ${{ github.ref_name }}
       VERSION: ${{ needs.build.outputs.version }}
@@ -133,6 +135,11 @@ jobs:
             exit 1
           fi
           sha256sum "savehalla-$VERSION.apk" > "savehalla-$VERSION.apk.sha256"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Keyless: the bundle holds the signature and a certificate for this workflow and tag, and the
+      # signing is recorded in Sigstore's public log. SECURITY.md says how to check it.
+      - name: Sign the APK with Sigstore
+        run: cosign sign-blob --yes --bundle "savehalla-$VERSION.apk.sigstore.json" "savehalla-$VERSION.apk"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -142,4 +149,5 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then
             options+=(--prerelease)
           fi
-          gh release create "$TAG" "${options[@]}" "savehalla-$VERSION.apk" "savehalla-$VERSION.apk.sha256"
+          gh release create "$TAG" "${options[@]}" \
+            "savehalla-$VERSION.apk" "savehalla-$VERSION.apk.sha256" "savehalla-$VERSION.apk.sigstore.json"

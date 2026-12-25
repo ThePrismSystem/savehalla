@@ -28,6 +28,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A pulled save that can't be given the emulator's owner, label or file time now fails and leaves
   the old save in place. Before, the failure was only logged, and the emulator could be left with
   a save it couldn't open. SD cards, which keep no owners, still take the save.
+- Release APKs also carry a Sigstore signature, `savehalla-<version>.apk.sigstore.json`, which
+  shows the APK came from this repository's release workflow. The README says how to check it.
 - The build uses fixed versions of libraries its tools bring in that had published advisories,
   among them Logback, Guava and Bouncy Castle. None of them was ever in the APK.
 - The helper's message reader and the readers of emulator settings files are fuzzed on every

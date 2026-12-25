@@ -1,0 +1,58 @@
+name: sign-release
+
+# Adds a Sigstore signature to a release published before release.yml signed its APKs, such as
+# v0.1.0-alpha.1. The APK is checked against the release's checksum and SaveHalla's certificate first,
+# so only the APK the release already holds gets signed.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.1.0-alpha.1
+        required: true
+
+permissions: {}
+
+jobs:
+  sign:
+    name: sign-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: android/release-certificate.sha256
+          sparse-checkout-cone-mode: false
+      - name: Download the release's APK and checksum
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG isn't a release tag."
+            exit 1
+          fi
+          gh release download "$TAG" --pattern 'savehalla-*.apk' --pattern 'savehalla-*.apk.sha256'
+          sha256sum --check savehalla-*.apk.sha256
+      - name: Check it was signed with SaveHalla's key
+        run: |
+          expected="$(cat android/release-certificate.sha256)"
+          newest="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)"
+          for apk in savehalla-*.apk; do
+            certificates="$("$ANDROID_HOME/build-tools/$newest/apksigner" verify --print-certs "$apk")"
+            actual="$(grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' <<< "$certificates" | grep -oE '[0-9a-f]{64}$' | sort -u)"
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$apk's certificate is $actual, not the one in android/release-certificate.sha256."
+              exit 1
+            fi
+          done
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the APK with Sigstore and attach the signature
+        run: |
+          for apk in savehalla-*.apk; do
+            cosign sign-blob --yes --bundle "$apk.sigstore.json" "$apk"
+          done
+          gh release upload "$TAG" savehalla-*.apk.sigstore.json
