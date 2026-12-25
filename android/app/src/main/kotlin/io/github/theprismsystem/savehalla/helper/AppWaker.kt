@@ -11,7 +11,7 @@ import java.io.IOException
  */
 @DeviceOnly
 object AppWaker {
-    private const val TAG = "SaveHallaHelper"
+    private const val TAG = HelperNames.LOG_TAG
 
     fun wake(pkg: String) = broadcast(pkg, HelperNames.WAKE_ACTION, emptyList())
 

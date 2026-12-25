@@ -102,7 +102,7 @@ class EventFollower(
     private companion object {
         /** By full path: the helper runs as root and shouldn't depend on its PATH. */
         const val LOGCAT = "/system/bin/logcat"
-        const val TAG = "SaveHallaHelper"
+        const val TAG = HelperNames.LOG_TAG
         const val NANOS_PER_MS = 1_000_000L
         const val RETRY_MS = 2_000L
         const val POLL_MS = 2_000L

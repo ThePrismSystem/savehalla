@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.helper.PathFolders
 import io.github.theprismsystem.savehalla.core.helper.PathPolicy
 import io.github.theprismsystem.savehalla.core.helper.PinnedFolders
 import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.helper.Volume
 import kotlinx.coroutines.CoroutineScope
 import java.io.File
@@ -32,7 +33,7 @@ class FakeHelper(
     packages: Set<String>,
     scope: CoroutineScope,
     version: Long = 1,
-    onStop: () -> Unit = {},
+    private val onStop: () -> Unit = {},
     private val protocol: Int = HelperProtocol.VERSION,
 ) {
     val reads = AtomicInteger()
@@ -49,7 +50,6 @@ class FakeHelper(
             policy = { PathPolicy(packages, listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path) },
             onHello = { HelloOk(it.id, HelperProtocol.VERSION, version, "external", 0) },
             onWatch = {},
-            onStop = onStop,
             files = KeepOwnership,
             emulators = NoEmulators,
         )
@@ -77,6 +77,8 @@ class FakeHelper(
                         }
                     val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
                     FrameCodec.write(fromHelper, header, payload)
+                    // The real helper exits once it has answered a stop.
+                    if (request is Stop) onStop()
                 }
             } catch (_: IOException) {
                 // The app side closed.

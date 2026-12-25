@@ -12,7 +12,6 @@ object Tokens {
     val Divider = Color(0xFF1C2050)
     val Outline = Color(0xFF2E3370)
     val OutlineVariant = Color(0xFF262B66)
-    val FocusSlot = Color(0xFF3A3F80)
     val EmptySlot = Color(0xFF6A6FA8)
     val Text = Color(0xFFE8EAFF)
     val TextSecondary = Color(0xFFA9ADD6)

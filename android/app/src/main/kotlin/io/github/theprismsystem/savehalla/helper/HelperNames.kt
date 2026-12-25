@@ -12,6 +12,9 @@ object HelperNames {
     const val WAKE_RECEIVER = "io.github.theprismsystem.savehalla.work.WakeReceiver"
     const val PROCESS_NAME = "savehalla-helper"
 
+    /** The helper's log tag, for `logcat -s`. */
+    const val LOG_TAG = "SaveHallaHelper"
+
     /** The abstract socket the helper listens on; debug and release builds each get their own. */
     fun socket(appPackage: String): String = "$appPackage.helper"
 }

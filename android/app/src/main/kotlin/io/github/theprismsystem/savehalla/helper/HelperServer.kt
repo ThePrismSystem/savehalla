@@ -216,7 +216,6 @@ class HelperServer(
                     holding = request.hold.toSet()
                     watch(watched)
                 },
-                onStop = {},
                 files = OsHelperFiles(),
                 emulators = emulators,
             )
@@ -284,7 +283,7 @@ class HelperServer(
     private fun sdCards(): List<String> = File("/mnt/media_rw").list().orEmpty().sorted()
 
     private companion object {
-        const val TAG = "SaveHallaHelper"
+        const val TAG = HelperNames.LOG_TAG
         const val TICK_MS = 5_000L
         const val HOLD_TICK_MS = 250L
 
@@ -296,7 +295,7 @@ class HelperServer(
 /** The boot script's line that starts this helper; the helper's class path is its APK. */
 @DeviceOnly
 private object BootLine {
-    private const val TAG = "SaveHallaHelper"
+    private const val TAG = HelperNames.LOG_TAG
 
     /** The script AYN's firmware runs as root at boot. */
     private const val SCRIPT = "/data/boot_start.sh"

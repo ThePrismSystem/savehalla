@@ -19,7 +19,7 @@ import kotlin.system.exitProcess
  */
 @DeviceOnly
 object HelperMain {
-    private const val TAG = "SaveHallaHelper"
+    private const val TAG = HelperNames.LOG_TAG
     private const val EXIT_NO_APP = 2
     private const val EXIT_TAKEN = 3
     private const val EXIT_NO_LIST = 4
