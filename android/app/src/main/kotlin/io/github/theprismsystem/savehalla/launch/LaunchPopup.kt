@@ -14,6 +14,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.launch.LaunchPopupContent
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
@@ -38,7 +39,7 @@ class LaunchPopup(
 
     fun show(
         ui: LaunchUi,
-        onAnswer: (Boolean) -> Unit,
+        onAnswer: (Choice) -> Unit,
     ) {
         dismiss()
         val owner = Owner().apply { start() }
@@ -87,13 +88,13 @@ class LaunchPopup(
     @DeviceOnly
     private class Keys(
         context: Context,
-        private val onAnswer: (Boolean) -> Unit,
+        private val onAnswer: (Choice) -> Unit,
     ) : FrameLayout(context) {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             val answer =
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_BUTTON_A -> true
-                    KeyEvent.KEYCODE_BUTTON_B -> false
+                    KeyEvent.KEYCODE_BUTTON_A -> Choice.KEEP_ROMM
+                    KeyEvent.KEYCODE_BUTTON_B -> Choice.KEEP_DEVICE
                     else -> null
                 }
             if (answer != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) onAnswer(answer)

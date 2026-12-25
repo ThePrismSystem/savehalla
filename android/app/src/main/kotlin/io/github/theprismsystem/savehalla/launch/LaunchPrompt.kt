@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import kotlinx.coroutines.CompletableDeferred
@@ -102,7 +103,7 @@ class LaunchPrompt(
                 LaunchAnswer(
                     records,
                     held.pkg,
-                ).act(choice, offer, shown.games.map { it.hereMs }, { !held.mayWrite(now()) }, pull)
+                ).act(choice, offer, { !held.mayWrite(now()) }, pull)
             } finally {
                 released.cancel()
                 // Whatever happened, the emulator runs: a pull that failed leaves this device's save.
@@ -110,13 +111,13 @@ class LaunchPrompt(
             }
         }
 
-    /** True for A, false for B, null when no answer came in [windowMs] or the helper let the emulator run. */
+    /** The player's choice, or null when none came in [windowMs] or the helper let the emulator run. */
     private suspend fun answer(
         shown: LaunchUi,
         windowMs: Long,
         released: Deferred<HelperEvent?>,
-    ): Boolean? {
-        val answer = CompletableDeferred<Boolean>()
+    ): Choice? {
+        val answer = CompletableDeferred<Choice>()
         return try {
             withContext(Dispatchers.Main) { popup.show(shown) { answer.complete(it) } }
             withTimeoutOrNull(windowMs) {

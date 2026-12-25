@@ -87,24 +87,25 @@ class LaunchGuard(
         val decision = check.check(held.pkg, deviceId)
         val glances = seen
         if (decision is LaunchDecision.Offer) {
-            val shown = ui(decision, glances)
+            val offer = decision.changedHere(glances)
+            val shown = ui(offer)
             if (overlayAllowed(held.session)) {
                 val puller = graph.pullRunner(client, held.session, held.pkg)
                 val outcomes =
-                    LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { offer ->
-                        val path = offer.target.game.path
+                    LaunchPrompt(LaunchPopup(context), graph.records).ask(held, offer, shown) { game ->
+                        val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
                         val pass =
                             glance.run.pullPass(access).let {
                                 PullPass(it.run, it.access) { held.mayWrite(System.currentTimeMillis()) }
                             }
-                        puller.pullSave(pass, offer.target, offer.remote, glance.plan.located(path), offer.conflict)
+                        puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
                     }
-                tell(outcomes, decision, shown)
+                tell(outcomes, offer, shown)
             } else {
                 // No popup to ask with: RomM's saves wait as conflicts, and the player hears of them.
-                LaunchAnswer(graph.records, held.pkg).leave(decision, shown.games.map { it.hereMs })
+                LaunchAnswer(graph.records, held.pkg).leave(offer)
                 shown.games.forEach { graph.notifier.attention(AttentionKind.NEWER_IN_ROMM, it.title) }
             }
         }
@@ -128,23 +129,33 @@ class LaunchGuard(
             }
     }
 
-    private fun ui(
-        offer: LaunchDecision.Offer,
-        glances: List<LaunchGlance>,
-    ): LaunchUi {
+    /** Each offered game with when its save last changed on this device, as the launch glance found it. */
+    private fun LaunchDecision.Offer.changedHere(glances: List<LaunchGlance>) =
+        copy(
+            games =
+                games.map { game ->
+                    val path = game.target.game.path
+                    game.copy(
+                        hereMs =
+                            glances
+                                .holding(path)
+                                ?.plan
+                                ?.entries
+                                ?.get(path)
+                                ?.values
+                                ?.maxOfOrNull { it.mtimeMs },
+                    )
+                },
+        )
+
+    private fun ui(offer: LaunchDecision.Offer): LaunchUi {
         val catalog = graph.catalog.read().catalog()
         return LaunchUi(
             offer.games.map { game ->
                 val path = game.target.game.path
                 LaunchGameUi(
                     gameTitle(catalog.byId(game.target.romId), path),
-                    glances
-                        .holding(path)
-                        ?.plan
-                        ?.entries
-                        ?.get(path)
-                        ?.values
-                        ?.maxOfOrNull { it.mtimeMs },
+                    game.hereMs,
                     RommTime.epochMs(game.remote.updatedAt),
                     game.conflict,
                 )

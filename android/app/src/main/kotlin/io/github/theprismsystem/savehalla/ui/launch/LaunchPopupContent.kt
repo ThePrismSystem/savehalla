@@ -23,6 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
 import io.github.theprismsystem.savehalla.ui.status.SlotCard
@@ -45,7 +46,7 @@ data class LaunchUi(
 fun LaunchPopupContent(
     ui: LaunchUi,
     now: Long,
-    onAnswer: (Boolean) -> Unit,
+    onAnswer: (Choice) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val useRomm = stringResource(R.string.launch_use_romm)
@@ -65,8 +66,8 @@ fun LaunchPopupContent(
                 )
                 ui.games.forEach { Game(it, now) }
                 Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button({ onAnswer(true) }) { Text(useRomm) }
-                    OutlinedButton({ onAnswer(false) }, border = BorderStroke(1.dp, Tokens.Primary)) {
+                    Button({ onAnswer(Choice.KEEP_ROMM) }) { Text(useRomm) }
+                    OutlinedButton({ onAnswer(Choice.KEEP_DEVICE) }, border = BorderStroke(1.dp, Tokens.Primary)) {
                         Text(keepHere, color = Tokens.LinkPressed)
                     }
                 }
