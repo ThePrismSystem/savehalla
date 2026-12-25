@@ -34,4 +34,4 @@ Paths in the findings: `P/`, `A/` and `app/` mean `android/app/src/main/kotlin/i
 
 ## Summary of Changes
 
-device-test.sh installs the minified release build signed with the debug key, starts its helper, opens the app with settings in place and waits until it's connected to the helper. Releases carry R8's mapping file.
+device-test.sh installs the minified release build signed with a key made for the run, starts its helper, opens the app with settings in place and waits until it's connected to the helper. Releases carry R8's mapping file.

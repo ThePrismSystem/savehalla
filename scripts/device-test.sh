@@ -103,11 +103,15 @@ release_connected() {
 # before a release.
 smoke_release() {
   gradle assembleRelease
-  local tools signed files owner
+  local tools signed key files owner
   tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)"
   signed="$ANDROID_DIR/app/build/outputs/apk/release/app-release-smoke.apk"
   "$tools/zipalign" -f -P 16 4 "$ANDROID_DIR/app/build/outputs/apk/release/app-release-unsigned.apk" "$signed"
-  "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android "$signed"
+  # A key made for this run and thrown away with the build folder.
+  key="$ANDROID_DIR/app/build/smoke.keystore"
+  rm -f "$key"
+  keytool -genkeypair -keystore "$key" -storepass android -alias smoke -dname CN=smoke -keyalg RSA -validity 2
+  "$tools/apksigner" sign --ks "$key" --ks-pass pass:android "$signed"
   # Over a real release this fails, as its key is another, so what's removed afterwards is only this.
   "$ADB" install -r "$signed"
   trap 'stop_helper; "$ADB" uninstall "$RELEASE_PKG" >/dev/null' EXIT
