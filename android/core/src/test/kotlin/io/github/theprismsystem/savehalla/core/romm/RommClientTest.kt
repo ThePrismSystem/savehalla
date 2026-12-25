@@ -395,6 +395,23 @@ class RommClientTest {
         }
 
     @Test
+    fun htmlPageInsteadOfASaveIsNotWritten() =
+        runBlocking {
+            // A sign-in page in front of RomM, sent with a 200 in place of the save.
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .addHeader("Content-Type", "text/html; charset=utf-8")
+                    .body("<html>Sign in to continue</html>")
+                    .build(),
+            )
+            val into = File(dir, "pulled.zip")
+            val error = assertFailsWith<RommException.Http> { client.sync.downloadSave(70, "dev-9", into) }
+            assertEquals("RomM answered 200: a web page in place of the file", error.message)
+            assertFalse(into.exists())
+        }
+
+    @Test
     fun downloadUnauthorizedThrows() =
         runBlocking {
             answer(401, """{"detail":"Invalid token"}""")

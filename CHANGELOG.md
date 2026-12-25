@@ -43,6 +43,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 - A save folder that an emulator's settings keep in a set of folders is read. Android writes these
   files indented, and the indenting ended up in the folder's path, so SaveHalla found no saves.
+- A web page sent in place of a save, as a sign-in page in front of RomM can send, is no longer
+  written over the game's save. The game shows an error, and the next sync tries again.
 - ARMSX1 memory cards are found in the data folder you picked in its setup, such as one on an SD
   card.
 - A folder picked under Documents in Android's file picker is read as the Documents folder it is.

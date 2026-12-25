@@ -61,7 +61,11 @@ internal class RommHttp(
     ) {
         val failed =
             call(request(url).get().build()) { response ->
-                if (response.code in OK_CODES) {
+                // RomM sends a save or state as a file; a web page comes from something in front of it, such
+                // as a sign-in page, and would be written over the player's save.
+                if (response.code in OK_CODES && response.body.contentType()?.subtype == "html") {
+                    throw RommException.Http(response.code, "a web page in place of the file")
+                } else if (response.code in OK_CODES) {
                     copy(response.body.byteStream(), into)
                     null
                 } else {
@@ -141,6 +145,9 @@ internal class RommHttp(
                     ) {
                         try {
                             continuation.resume(response.use(read))
+                        } catch (e: RommException) {
+                            // Thrown here, it would end OkHttp's thread and leave the caller waiting.
+                            continuation.resumeWithException(e)
                         } catch (e: DownloadNotWritten) {
                             continuation.resumeWithException(e)
                         } catch (e: IOException) {
