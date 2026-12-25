@@ -324,8 +324,13 @@ class EndToEnd(
         // A sync left retrying by one test would otherwise run inside the next. Other tests' work,
         // such as the wake test's, stays.
         val work = WorkManager.getInstance(app)
-        work.cancelAllWorkByTag(SyncEmulatorWorker.tag(STAND_IN_PACKAGE)).result.get()
+        val syncs = SyncEmulatorWorker.tag(STAND_IN_PACKAGE)
+        work.cancelAllWorkByTag(syncs).result.get()
         UploadGamesWorker.cancel(app)
+        // A cancelled run that's mid-upload can still write its records; let it end first.
+        await("the stand-in's sync to stop") {
+            work.getWorkInfosByTag(syncs).get().none { it.state == WorkInfo.State.RUNNING }
+        }
         helperStartsBefore =
             work
                 .getWorkInfosForUniqueWork(StartHelperWorker.NAME)

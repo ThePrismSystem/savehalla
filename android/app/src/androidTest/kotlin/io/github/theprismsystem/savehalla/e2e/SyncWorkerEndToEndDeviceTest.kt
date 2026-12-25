@@ -34,6 +34,7 @@ class SyncWorkerEndToEndDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             val romm = e2e.admin()
             e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
+            val before = runs().map { it.id }.toSet()
             // Setup doesn't read RomM's games, so this run has no copy of them to match against.
             offline { e2e.playOnce() }
 
@@ -42,7 +43,10 @@ class SyncWorkerEndToEndDeviceTest {
                     .read()
                     .let { it.uploadSlot(checkNotNull(it.deviceId)) }
             e2e.uploaded(romm, romm.romId(DISC), slot)
-            e2e.await("the retry to succeed") { runs().any { it.state == WorkInfo.State.SUCCEEDED } }
+            // This test's run, done on a later attempt.
+            e2e.await("the retry to succeed") {
+                runs().any { it.id !in before && it.state == WorkInfo.State.SUCCEEDED && it.runAttemptCount > 0 }
+            }
         }
     }
 

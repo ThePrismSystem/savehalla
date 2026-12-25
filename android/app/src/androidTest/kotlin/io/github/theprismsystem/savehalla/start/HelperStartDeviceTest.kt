@@ -16,8 +16,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Starting the helper through the app. These replace the helper scripts/device-test.sh starts
@@ -71,7 +71,8 @@ class HelperStartDeviceTest {
             assertNull(launcher.running(), "an old helper counted as this version's")
 
             startFromTheStartFile(launcher)
-            assertNotEquals(old, shell("pidof $PROCESS").trim(), "the old helper still runs")
+            val running = shell("pidof $PROCESS").trim().split(' ')
+            assertTrue(old !in running, "the old helper still runs: $running")
         }
 
     /** Stops any helper and waits for its socket to go. */

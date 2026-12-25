@@ -293,6 +293,24 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun pendingPutBackGoesBackWhenRommsGamesCantBeRead() {
+        write(gci, "before the restore")
+        val kept =
+            runBlocking {
+                SafetyCopies(File(dir, "safety"), { now }).keep(disc.path, root.path, listOf(gci)) { path, into ->
+                    File(path).copyTo(into)
+                }
+            }
+        write(gci, "half written")
+        records.update {
+            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = kept?.path, lastError = "x") }
+        }
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        assertFailsWith<RommException.Unreachable> { sync(twoWay = twoWay()) }
+        assertEquals("before the restore", File(root, gci).readText())
+    }
+
+    @Test
     fun gameWaitingForItsPutBackIsNotUploaded() {
         write(gci, "half written")
         records.update {
@@ -536,6 +554,24 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         write(gci)
         assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
         assertEquals(10 * DAY, stores.times.read().catalogMs)
+    }
+
+    @Test
+    fun aNewlyWatchedEmulatorRommCantListForLeavesTheOthersSyncing() {
+        sync()
+        val newcomer = dolphin.copy(id = "ppsspp", packages = listOf("org.ppsspp.ppsspp"), platforms = listOf("psp"))
+        settings.update { it.copy(watched = setOf(pkg, "org.ppsspp.ppsspp")) }
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        write(gci)
+        // Dolphin's games are in the copy, so only the newcomer's own run has to wait for RomM.
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(dolphin, newcomer)))
+    }
+
+    @Test
+    fun rommRefusingTheTokenBeforeAnyUploadSignsOut() {
+        catalogFailure = RommException.Unauthorized()
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.SignedOut, emptyList()), sync())
     }
 
     @Test

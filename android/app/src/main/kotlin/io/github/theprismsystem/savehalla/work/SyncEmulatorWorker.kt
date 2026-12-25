@@ -7,7 +7,6 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
-import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
@@ -27,7 +26,6 @@ import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
-import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
@@ -114,8 +112,6 @@ class SyncEmulatorWorker(
         pkg: String,
         e: Throwable,
     ): Result {
-        // RomM refused the token before any upload could, as when reading its games.
-        if (e is RommException.Unauthorized) return graph.signedOut()
         val failure = runFailureOf(e)
         Log.w(TAG, "Sync of $pkg stopped: ${e.forLog()}")
         graph.noteProblem(pkg, failure.message)
@@ -159,7 +155,11 @@ class SyncEmulatorWorker(
         attend(result, before)
         return when (result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
-            BackupOutcome.SignedOut -> graph.signedOut()
+            BackupOutcome.SignedOut -> {
+                graph.account.markSignedOut()
+                graph.notifier.attention(AttentionKind.SIGNED_OUT, null)
+                Result.success()
+            }
             is BackupOutcome.NeedsProfile -> {
                 // Asked once; picking a profile queues the next run.
                 if (pkg !in before.profileChoices) {
@@ -250,11 +250,4 @@ private fun SyncGraph.noteProblem(
         noted
     }
     if (isNew) notifier.attention(AttentionKind.SYNC_FAILED, nameOf(pkg), message)
-}
-
-/** Marks this device signed out and tells the player; the run has nothing more to do. */
-private fun SyncGraph.signedOut(): ListenableWorker.Result {
-    account.markSignedOut()
-    notifier.attention(AttentionKind.SIGNED_OUT, null)
-    return ListenableWorker.Result.success()
 }

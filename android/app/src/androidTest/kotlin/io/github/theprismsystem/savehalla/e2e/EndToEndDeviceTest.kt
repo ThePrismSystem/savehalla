@@ -51,7 +51,7 @@ class EndToEndDeviceTest {
             val romm = e2e.admin()
             e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
             // The stand-in's settings, which only the helper can read, name a folder outside its
-            // files folder; its usual folder doesn't exist, so a missed setting uploads nothing.
+            // files folder; its usual folder holds no saves, so a missed setting uploads nothing.
             e2e.playOnce(moved = true)
 
             val slot =
