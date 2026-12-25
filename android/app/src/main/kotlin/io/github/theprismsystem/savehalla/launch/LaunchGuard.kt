@@ -6,12 +6,9 @@ import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.located
-import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
-import io.github.theprismsystem.savehalla.core.helper.Ok
-import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -57,15 +54,15 @@ class LaunchGuard(
         val deviceId = settings.deviceId
         val held = Held(session, pkg, pid, atMs)
         when {
-            !settings.pullsFor(pkg) || client == null || deviceId == null -> resume(held)
-            acked(held) ->
+            !settings.pullsFor(pkg) || client == null || deviceId == null -> held.resume()
+            held.ack() ->
                 try {
                     runCatching { look(held, client, deviceId) }.onFailure { e ->
                         if (e !is Exception || e is CancellationException) throw e
                         Log.w(TAG, "The launch check of $pkg failed; letting it start: ${e.forLog()}")
                     }
                 } finally {
-                    withContext(NonCancellable) { resume(held) }
+                    withContext(NonCancellable) { held.resume() }
                 }
             // The helper already let it run.
             else -> Unit
@@ -165,21 +162,6 @@ class LaunchGuard(
             }
         }
         return Settings.canDrawOverlays(context)
-    }
-
-    private suspend fun acked(held: Held): Boolean =
-        try {
-            held.session.call { Ack(it, held.pkg, held.pid) }.first is Ok
-        } catch (_: HelperGone) {
-            false
-        }
-
-    private suspend fun resume(held: Held) {
-        try {
-            held.session.call { Resume(it, held.pkg, held.pid) }
-        } catch (_: HelperGone) {
-            // A helper that's gone has let every process run.
-        }
     }
 
     private companion object {

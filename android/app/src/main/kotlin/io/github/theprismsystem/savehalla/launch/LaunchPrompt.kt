@@ -2,10 +2,12 @@ package io.github.theprismsystem.savehalla.launch
 
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -42,6 +44,23 @@ class Held(
 
     fun markReleased() {
         released = true
+    }
+
+    /** Tells the helper the app is asking the player, so the hold lasts up to its limit. */
+    suspend fun ack(): Boolean =
+        try {
+            session.call { Ack(it, pkg, pid) }.first is Ok
+        } catch (_: HelperGone) {
+            false
+        }
+
+    /** Lets the process run. */
+    suspend fun resume() {
+        try {
+            session.call { Resume(it, pkg, pid) }
+        } catch (_: HelperGone) {
+            // A helper that's gone has let every held process run.
+        }
     }
 
     /** Whether a pull may start writing its save at [nowMs]: before the helper lets the emulator run. */
@@ -87,7 +106,7 @@ class LaunchPrompt(
             } finally {
                 released.cancel()
                 // Whatever happened, the emulator runs: a pull that failed leaves this device's save.
-                withContext(NonCancellable) { resume(held) }
+                withContext(NonCancellable) { held.resume() }
             }
         }
 
@@ -108,14 +127,6 @@ class LaunchPrompt(
             }
         } finally {
             withContext(NonCancellable + Dispatchers.Main) { popup.dismiss() }
-        }
-    }
-
-    private suspend fun resume(held: Held) {
-        try {
-            held.session.call { Resume(it, held.pkg, held.pid) }
-        } catch (_: HelperGone) {
-            // A helper stops only after letting every held process run.
         }
     }
 
