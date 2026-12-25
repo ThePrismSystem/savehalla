@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-24
+
 ### Added
 
 - RetroArch and WatermelonDS games get the launch check, and their older versions can be put back
@@ -242,5 +244,6 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.1...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.2...HEAD
+[0.1.0-alpha.2]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/ThePrismSystem/savehalla/releases/tag/v0.1.0-alpha.1
