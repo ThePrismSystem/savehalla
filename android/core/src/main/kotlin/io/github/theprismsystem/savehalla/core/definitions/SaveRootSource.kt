@@ -51,6 +51,14 @@ data class SaveRootSource(
     /** For an INI file, the section [key] is in. */
     val section: String? = null,
 ) {
+    init {
+        // A definition that can't work fails when it's loaded, not at an emulator's first sync.
+        require(format != SourceFormat.XML_LIST && format != SourceFormat.PREFS_JSON_LIST) {
+            "$format names game folders, not a save root"
+        }
+        require(key != null || format == SourceFormat.TEXT) { "A $format source needs a key" }
+    }
+
     /** The save root as a path: the folder [text] names, below [base] when it's relative, and [subfolder] under it. */
     fun rootFrom(
         text: String,

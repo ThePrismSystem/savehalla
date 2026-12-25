@@ -22,6 +22,16 @@ data class GameFolderSource(
     val element: String? = null,
     val key: String? = null,
 ) {
+    init {
+        when (format) {
+            SourceFormat.INI -> requireNotNull(keyPattern) { "An INI source needs a key pattern" }
+            SourceFormat.XML_LIST -> requireNotNull(element) { "An xml-list source needs an element" }
+            SourceFormat.PREFS_JSON_LIST -> requireNotNull(key) { "A prefs-json-list source needs a key" }
+            // The other formats read as a save root does, which checks its own fields.
+            else -> SaveRootSource(file, format, key)
+        }
+    }
+
     /** The folders [text] names, as paths; links to anything but a storage volume are left out. */
     fun read(text: String): List<String> =
         when (format) {
