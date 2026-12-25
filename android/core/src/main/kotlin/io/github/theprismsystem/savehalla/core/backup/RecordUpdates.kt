@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import java.util.Base64
 
 /** Sigil's state for [identity]'s platform in [layout], as sigil last left it. */
@@ -38,3 +39,6 @@ fun GameRecord.withState(
         stateHashes = stateHashes + (slot to sha),
         stateRemoteHashes = remoteHash?.let { stateRemoteHashes + (slot to it) } ?: (stateRemoteHashes - slot),
     )
+
+/** These records with [conflict] waiting for the player, in place of any earlier one for the same save. */
+fun SyncRecords.withConflict(conflict: Conflict): SyncRecords = copy(conflicts = conflicts + (conflict.key to conflict))

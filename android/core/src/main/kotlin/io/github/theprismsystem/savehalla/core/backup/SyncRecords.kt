@@ -89,9 +89,6 @@ fun SyncRecords.game(
     path: String,
 ): GameRecord? = games[recordKey(pkg, path)]
 
-/** These records with [conflict] waiting for the player, in place of any earlier one for the same save. */
-fun SyncRecords.withConflict(conflict: Conflict): SyncRecords = copy(conflicts = conflicts + (conflict.key to conflict))
-
 /** This record, unless it's for another RomM game: a game matched to another one starts over. */
 fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == romId }
 
