@@ -104,12 +104,13 @@ main() {
   fi
 
   # am instrument, not connectedDebugAndroidTest: that task reinstalls the app and removes it
-  # afterwards, which takes the APK away from the running helper. The script starter test
-  # replaces the helper the other tests share with one it starts itself, so it runs last,
-  # in a pass of its own.
-  local starter_test="io.github.theprismsystem.savehalla.start.ScriptStarterDeviceTest"
-  instrument -e notClass "$starter_test" -e wakePackage "$wake_pkg" "${server[@]}"
-  instrument -e class "$starter_test"
+  # afterwards, which takes the APK away from the running helper. The helper start tests
+  # replace the helper the other tests share with ones they start themselves, so they run
+  # last, in a pass of their own.
+  local start_tests="io.github.theprismsystem.savehalla.start.ScriptStarterDeviceTest"
+  start_tests+=",io.github.theprismsystem.savehalla.start.HelperStartDeviceTest"
+  instrument -e notClass "$start_tests" -e wakePackage "$wake_pkg" "${server[@]}"
+  instrument -e class "$start_tests"
 
   local code=0
   "$ADB" shell "su 2000 sh -c 'CLASSPATH=$apk app_process /system/bin $PROBE'" || code=$?

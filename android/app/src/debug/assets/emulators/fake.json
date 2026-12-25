@@ -16,6 +16,11 @@
   "saveRoot": [
     "{android_data}/files"
   ],
+  "saveRootFrom": {
+    "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+    "format": "prefs-xml",
+    "key": "SAVE_FOLDER"
+  },
   "states": [
     {
       "folder": "StateSaves",
@@ -24,6 +29,6 @@
     }
   ],
   "sources": [
-    "android/fake-emulator: the end-to-end test's stand-in writes Dolphin's paths under its own Android/data folder"
+    "android/fake-emulator: the end-to-end test's stand-in writes Dolphin's paths under its own Android/data folder, or in a folder its settings name"
   ]
 }

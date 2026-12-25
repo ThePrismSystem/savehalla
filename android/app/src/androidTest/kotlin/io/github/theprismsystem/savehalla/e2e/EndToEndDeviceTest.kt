@@ -46,6 +46,24 @@ class EndToEndDeviceTest {
     }
 
     @Test
+    fun aSaveFolderTheEmulatorsSettingsNameIsSynced() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val romm = e2e.admin()
+            e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
+            // The stand-in's settings, which only the helper can read, name a folder outside its
+            // files folder; its usual folder doesn't exist, so a missed setting uploads nothing.
+            e2e.playOnce(moved = true)
+
+            val slot =
+                e2e.graph.settings
+                    .read()
+                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val (save, state) = e2e.uploaded(romm, romm.romId(DISC), slot)
+            e2e.assertRommHolds(romm, save, state, MOVED)
+        }
+    }
+
+    @Test
     fun restoringAnOlderVersionSendsItToRomm() {
         ActivityScenario.launch(MainActivity::class.java).use {
             val romm = e2e.admin()

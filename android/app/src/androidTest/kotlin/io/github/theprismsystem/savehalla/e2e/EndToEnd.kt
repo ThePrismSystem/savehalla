@@ -60,6 +60,9 @@ internal const val SAVE_NAME = "01-GSHE-SaveHalla.gci"
 internal const val SAVE = "$FILES/GC/USA/Card A/$SAVE_NAME"
 internal const val LOADED = "$FILES/loaded/$SAVE_NAME"
 internal const val STATE_FILE = "$FILES/StateSaves/$STATE"
+
+/** Where the stand-in moves its saves when started with its "moved" extra, outside its files folder. */
+internal const val MOVED = "/storage/emulated/0/Android/data/$STAND_IN_PACKAGE/cache/moved"
 internal const val UPLOAD_TIMEOUT_MS = 60_000L
 private const val TIMEOUT_MS = 30_000L
 private const val POLL_MS = 500L
@@ -205,9 +208,9 @@ class EndToEnd(
         assertEquals(mode, graph.settings.read().mode)
     }
 
-    /** Starts the stand-in, which writes a new save and state, then closes itself. */
-    fun startStandIn() {
-        shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity")
+    /** Starts the stand-in, which writes a new save and state, then closes itself; [moved] moves them to [MOVED]. */
+    fun startStandIn(moved: Boolean = false) {
+        shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity --ez moved $moved")
     }
 
     /** Closes the stand-in as a player leaving it would, so SaveHalla syncs it. */
@@ -217,22 +220,24 @@ class EndToEnd(
 
     /**
      * Starts the stand-in, waits for its new save and state, running [check] each time it looks,
-     * then runs [beforeClose] and closes it; returns the save.
+     * then runs [beforeClose] and closes it; returns the save. With [moved], it saves in [MOVED].
      */
     fun playOnce(
+        moved: Boolean = false,
         check: () -> Unit = {},
         beforeClose: () -> Unit = {},
     ): ByteArray {
-        val save = read(SAVE)
-        val state = read(STATE_FILE)
-        startStandIn()
+        val root = if (moved) MOVED else FILES
+        val save = read(saveIn(root))
+        val state = read(stateIn(root))
+        startStandIn(moved)
         await("the stand-in's new save and state") {
             check()
-            read(SAVE)?.contentEquals(save) == false && read(STATE_FILE)?.contentEquals(state) == false
+            read(saveIn(root))?.contentEquals(save) == false && read(stateIn(root))?.contentEquals(state) == false
         }
         beforeClose()
         closeStandIn()
-        return checkNotNull(read(SAVE))
+        return checkNotNull(read(saveIn(root)))
     }
 
     fun popupHasFocus(): Boolean = shell("dumpsys window").lines().any { "mCurrentFocus" in it && POPUP in it }
@@ -290,15 +295,20 @@ class EndToEnd(
         return saves.single() to states.single()
     }
 
-    /** RomM's [save] and [state] hold the bytes the stand-in wrote. */
+    /** RomM's [save] and [state] hold the bytes the stand-in wrote under [root]. */
     fun assertRommHolds(
         romm: RommAdmin,
         save: JSONObject,
         state: JSONObject,
+        root: String = FILES,
     ) {
-        assertContentEquals(read(SAVE)?.let(::data), data(romm.content(save.getInt("id"))))
-        assertContentEquals(read(STATE_FILE), romm.stateContent(state.getInt("id")))
+        assertContentEquals(read(saveIn(root))?.let(::data), data(romm.content(save.getInt("id"))))
+        assertContentEquals(read(stateIn(root)), romm.stateContent(state.getInt("id")))
     }
+
+    private fun saveIn(root: String) = "$root/GC/USA/Card A/$SAVE_NAME"
+
+    private fun stateIn(root: String) = "$root/StateSaves/$STATE"
 
     private fun continueWhenReady() {
         val button = hasText(text(R.string.action_continue)) and hasClickAction() and isEnabled()
@@ -320,8 +330,9 @@ class EndToEnd(
         graph.uploads.write(UploadRecords())
         folder.deleteRecursively()
         File(app.filesDir, "safety").deleteRecursively()
-        closeStandIn()
-        shell("rm -rf $FILES")
+        // Its settings too, which a test may have pointed at another save folder.
+        shell("pm clear $STAND_IN_PACKAGE")
+        shell("rm -rf /storage/emulated/0/Android/data/$STAND_IN_PACKAGE")
     }
 
     private fun helperWatching(): Boolean {
