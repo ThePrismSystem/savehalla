@@ -16,11 +16,9 @@ import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Account
-import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
-import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.Versions
-import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
@@ -154,7 +152,7 @@ class VersionsViewModel(
         } else {
             try {
                 val session = launched.session
-                val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
+                val access = routedAccess(session)
                 val sync = graph.emulatorSync(client, SaveTools.collector(session))
                 val versions =
                     Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->

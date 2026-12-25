@@ -18,10 +18,20 @@ import io.github.theprismsystem.savehalla.core.helper.describe
 import io.github.theprismsystem.savehalla.core.helper.missingOrThrow
 import io.github.theprismsystem.savehalla.core.helper.readChunks
 import io.github.theprismsystem.savehalla.core.library.FileHasher
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+
+/**
+ * How sync, the launch check and restores all reach save roots: through the helper, or directly
+ * where the app can.
+ */
+@DeviceOnly
+fun routedAccess(session: HelperSession): RoutedRootAccess =
+    RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
 
 /** Save root reads and writes through the root helper, which can open emulators' private folders. */
 @DeviceOnly

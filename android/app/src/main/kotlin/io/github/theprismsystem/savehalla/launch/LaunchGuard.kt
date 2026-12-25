@@ -19,13 +19,11 @@ import io.github.theprismsystem.savehalla.core.launch.holding
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
-import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.PullPass
-import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
-import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -77,7 +75,7 @@ class LaunchGuard(
         client: RommClient,
         deviceId: String,
     ) {
-        val access = RoutedRootAccess(HelperRootAccess(held.session), LocalRootAccess())
+        val access = routedAccess(held.session)
         val sync = graph.emulatorSync(client, SaveTools.collector(held.session))
         var seen: List<LaunchGlance> = emptyList()
         val check =

@@ -25,14 +25,12 @@ import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
-import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
-import io.github.theprismsystem.savehalla.core.sync.RoutedRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.runFailureOf
-import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SaveTools
@@ -122,7 +120,7 @@ class SyncEmulatorWorker(
         client: RommClient,
         session: HelperSession,
     ): Pair<SyncResult, SyncRecords> {
-        val access = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
+        val access = routedAccess(session)
         val collector = SaveTools.collector(session)
         val environment =
             BackupEnvironment(
