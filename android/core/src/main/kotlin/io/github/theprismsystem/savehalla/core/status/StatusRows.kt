@@ -72,37 +72,7 @@ object StatusRows {
         activity: SyncActivity,
         emulators: Map<String, String>,
     ): Pair<List<StatusRow>, List<StatusRow>> {
-        val which =
-            matches.mapNotNull { (path, match) ->
-                (match as? MatchResult.Several)?.let {
-                    StatusRow(
-                        path = path,
-                        title = stemOf(path),
-                        emulator = emulators[path].orEmpty(),
-                        kind = RowKind.WHICH_GAME,
-                        atMs = null,
-                        retryAtMs = null,
-                        candidates = it.candidates.size,
-                    )
-                }
-            }
-        val conflicts =
-            records.conflicts.values.map {
-                StatusRow(
-                    path = it.path,
-                    title = title(it.path, matches[it.path]),
-                    emulator = emulators[it.path].orEmpty(),
-                    kind = RowKind.CONFLICT,
-                    atMs = null,
-                    retryAtMs = null,
-                    slot = it.slot,
-                    id = it.key,
-                )
-            }
-        val needs =
-            (which + conflicts).sortedWith(
-                compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.slot ?: -1 },
-            )
+        val needs = needingAnswers(records, matches, emulators)
         val answered = needs.map { it.path }.toSet()
         val known =
             records.games
@@ -136,6 +106,42 @@ object StatusRows {
         val failed = recent.count { it.kind == RowKind.FAILED }
         val newest = recent.filter { it.kind != RowKind.FAILED }.take((RECENT - failed).coerceAtLeast(0)).toSet()
         return needs to recent.filter { it.kind == RowKind.FAILED || it in newest }
+    }
+
+    /** Games whose files could be several of RomM's, and saves or states that changed on both sides. */
+    private fun needingAnswers(
+        records: SyncRecords,
+        matches: Map<String, MatchResult>,
+        emulators: Map<String, String>,
+    ): List<StatusRow> {
+        val which =
+            matches.mapNotNull { (path, match) ->
+                (match as? MatchResult.Several)?.let {
+                    StatusRow(
+                        path = path,
+                        title = stemOf(path),
+                        emulator = emulators[path].orEmpty(),
+                        kind = RowKind.WHICH_GAME,
+                        atMs = null,
+                        retryAtMs = null,
+                        candidates = it.candidates.size,
+                    )
+                }
+            }
+        val conflicts =
+            records.conflicts.values.map {
+                StatusRow(
+                    path = it.path,
+                    title = title(it.path, matches[it.path]),
+                    emulator = emulators[it.path].orEmpty(),
+                    kind = RowKind.CONFLICT,
+                    atMs = null,
+                    retryAtMs = null,
+                    slot = it.slot,
+                    id = it.key,
+                )
+            }
+        return (which + conflicts).sortedWith(compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.slot ?: -1 })
     }
 
     /**
