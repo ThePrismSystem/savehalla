@@ -4,8 +4,8 @@ buildscript {
     // old one is never downloaded. None of them ships in the APK.
     val patchedLibraries =
         listOf(
-            "ch.qos.logback:logback-classic:1.5.38",
-            "ch.qos.logback:logback-core:1.5.38",
+            "ch.qos.logback:logback-classic:1.6.10",
+            "ch.qos.logback:logback-core:1.6.10",
             "com.google.guava:guava:33.8.0-jre",
             "org.apache.commons:commons-lang3:3.22.0",
             "org.apache.httpcomponents:httpclient:4.5.14",
