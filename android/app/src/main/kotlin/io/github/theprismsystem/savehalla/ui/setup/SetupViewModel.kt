@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.setup.SetupState
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
@@ -125,16 +126,14 @@ class SetupViewModel(
         local.update { it.copy(folderError = path == null) }
         if (path == null) return
         viewModelScope.launch(Dispatchers.IO) {
-            graph.settings.update { it.copy(gameFolders = (it.gameFolders + path).distinct()) }
-            graph.times.update { it.copy(libraryMs = 0) }
+            GameFolders(graph.settings, graph.times).add(path)
             refresh()
         }
     }
 
     fun removeFolder(path: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            graph.settings.update { it.copy(gameFolders = it.gameFolders - path) }
-            graph.times.update { it.copy(libraryMs = 0) }
+            GameFolders(graph.settings, graph.times).remove(path)
             refresh()
         }
     }

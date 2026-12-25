@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
+import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
@@ -118,13 +119,17 @@ class SettingsViewModel(
         val path = DocumentTree.toPath(link)
         folderError.value = path == null
         if (path == null) return
-        change({ it.copy(gameFolders = (it.gameFolders + path).distinct()) }) {
-            graph.times.update { it.copy(libraryMs = 0) }
+        viewModelScope.launch(Dispatchers.IO) {
+            GameFolders(graph.settings, graph.times).add(path)
+            changes.update { it + 1 }
         }
     }
 
     fun removeFolder(path: String) {
-        change({ it.copy(gameFolders = it.gameFolders - path) }) { graph.times.update { it.copy(libraryMs = 0) } }
+        viewModelScope.launch(Dispatchers.IO) {
+            GameFolders(graph.settings, graph.times).remove(path)
+            changes.update { it + 1 }
+        }
     }
 
     fun signOut() {
