@@ -91,6 +91,17 @@ class TwoWayPlannerTest {
     }
 
     @Test
+    fun anAlphaOneRecordOfASavePulledWithoutAHashIsKnownByItsId() {
+        // alpha.1 kept RomM's ID in the hash field, as this text.
+        val alphaOne = record(hash = "\u0000RomM save 70")
+        assertEquals(SyncAction.NOTHING, single(decide(alphaOne, listOf(save(null, id = 70)))).save)
+        assertEquals(
+            SyncAction.UPLOAD,
+            single(decide(alphaOne, listOf(save(null, id = 70)), here = Here(changed = true))).save,
+        )
+    }
+
+    @Test
     fun changedHereIsAnUpload() {
         assertEquals(
             SyncAction.UPLOAD,

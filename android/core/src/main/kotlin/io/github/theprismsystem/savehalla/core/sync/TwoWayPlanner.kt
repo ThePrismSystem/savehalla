@@ -170,5 +170,17 @@ class TwoWayPlanner(
 
     private fun tokenOf(save: RommSave): Token = save.contentHash?.let(Token::Hash) ?: Token.RommId(save.id)
 
-    private fun GameRecord.saveToken(): Token? = contentHash?.let(Token::Hash) ?: pulledSaveId?.let(Token::RommId)
+    private fun GameRecord.saveToken(): Token? =
+        contentHash?.let { hash ->
+            hash
+                .removePrefix(ALPHA_ONE_ID)
+                .takeIf { hash.startsWith(ALPHA_ONE_ID) }
+                ?.toIntOrNull()
+                ?.let(Token::RommId) ?: Token.Hash(hash)
+        } ?: pulledSaveId?.let(Token::RommId)
+
+    private companion object {
+        /** How alpha.1 recorded a save pulled without RomM's hash: this text, then RomM's ID for it. */
+        const val ALPHA_ONE_ID = "\u0000RomM save "
+    }
 }
