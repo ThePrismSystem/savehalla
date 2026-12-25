@@ -30,6 +30,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   a save it couldn't open. SD cards, which keep no owners, still take the save.
 - The build uses fixed versions of libraries its tools bring in that had published advisories,
   among them Logback, Guava and Bouncy Castle. None of them was ever in the APK.
+- The helper's message reader and the readers of emulator settings files are fuzzed on every
+  pull request that changes them.
 
 ### Changed
 
