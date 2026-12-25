@@ -10,7 +10,6 @@ object HelperNames {
     /** When the hold began, in the device's milliseconds. */
     const val WAKE_AT_EXTRA = "at"
     const val WAKE_RECEIVER = "io.github.theprismsystem.savehalla.work.WakeReceiver"
-    const val PROCESS_NAME = "savehalla-helper"
 
     /** The helper's log tag, for `logcat -s`. */
     const val LOG_TAG = "SaveHallaHelper"
