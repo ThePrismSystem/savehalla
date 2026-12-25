@@ -40,9 +40,7 @@ object DefinitionLoader {
 
     fun loadAll(extra: List<String> = emptyList()): List<EmulatorDefinition> =
         builtIn + extra.map { json.decodeFromString<EmulatorDefinition>(it) }
-
-    fun forPackage(
-        pkg: String,
-        extra: List<String> = emptyList(),
-    ): EmulatorDefinition? = loadAll(extra).firstOrNull { pkg in it.packages }
 }
+
+/** The definition that names [pkg] among its packages. */
+fun List<EmulatorDefinition>.forPackage(pkg: String): EmulatorDefinition? = firstOrNull { pkg in it.packages }

@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
@@ -152,7 +153,7 @@ class EmulatorSync(
         twoWay: TwoWay? = null,
         unlessRunning: (suspend (String) -> Boolean)? = null,
     ): SyncResult {
-        val definition = definitions.firstOrNull { pkg in it.packages }
+        val definition = definitions.forPackage(pkg)
         val skip = skipReason(pkg, definition) ?: SkipReason.RUNNING.takeIf { unlessRunning?.invoke(pkg) == true }
         return if (skip != null) {
             SyncResult.Skipped(skip)
@@ -171,7 +172,7 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
     ): List<LaunchGlance> {
-        val definition = definitions.firstOrNull { pkg in it.packages }?.takeIf { skipReason(pkg, it) == null }
+        val definition = definitions.forPackage(pkg)?.takeIf { skipReason(pkg, it) == null }
         val root = definition?.let { saveRoot(it, pkg, access) } ?: return emptyList()
         val redirects = access.redirectsFor(definition, pkg, root)
         val routed = redirects.over(access, root)

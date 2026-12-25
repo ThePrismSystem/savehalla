@@ -88,7 +88,7 @@ class VersionsViewModel(
             } else {
                 try {
                     val saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId)
-                    val emulator = graph.definitions.firstOrNull { found.pkg in it.packages }?.name ?: found.pkg
+                    val emulator = graph.nameOf(found.pkg)
                     opened = Opened(path, found.pkg, emulator, saves)
                     VersionsUiState(title, rows(saves, deviceId))
                 } catch (_: RommException.Unauthorized) {

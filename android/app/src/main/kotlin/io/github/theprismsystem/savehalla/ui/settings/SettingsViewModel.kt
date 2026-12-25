@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.ui.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
@@ -71,7 +70,7 @@ class SettingsViewModel(
                 .catalogMs
                 .takeIf { it > 0 },
             System.currentTimeMillis(),
-            emulatorFolders = emulatorFolders(settings, graph.definitions),
+            emulatorFolders = emulatorFolders(settings, graph::nameOf),
             unreadableFolders = graph.library.read().unavailable,
         )
     }
@@ -163,10 +162,8 @@ class SettingsViewModel(
 /** The folders the emulators' settings name, with the emulator's name, leaving out the player's own. */
 private fun emulatorFolders(
     settings: Settings,
-    definitions: List<EmulatorDefinition>,
-): List<Pair<String, String>> {
-    val names = definitions.flatMap { definition -> definition.packages.map { it to definition.name } }.toMap()
-    return settings.emulatorFolders
-        .flatMap { (pkg, folders) -> folders.map { it to (names[pkg] ?: pkg) } }
+    nameOf: (String) -> String,
+): List<Pair<String, String>> =
+    settings.emulatorFolders
+        .flatMap { (pkg, folders) -> folders.map { it to nameOf(pkg) } }
         .filter { (folder, _) -> folder !in settings.gameFolders }
-}

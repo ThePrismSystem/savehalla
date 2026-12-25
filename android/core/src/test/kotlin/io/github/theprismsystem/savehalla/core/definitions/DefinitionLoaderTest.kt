@@ -53,12 +53,12 @@ class DefinitionLoaderTest {
 
     @Test
     fun forPackageFindsDolphin() {
-        assertEquals("dolphin", DefinitionLoader.forPackage("org.dolphinemu.dolphinemu")?.id)
+        assertEquals("dolphin", DefinitionLoader.loadAll().forPackage("org.dolphinemu.dolphinemu")?.id)
     }
 
     @Test
     fun forPackageOfUnknownAppIsNull() {
-        assertNull(DefinitionLoader.forPackage("com.example.notanemulator"))
+        assertNull(DefinitionLoader.loadAll().forPackage("com.example.notanemulator"))
     }
 
     @Test
@@ -85,7 +85,7 @@ class DefinitionLoaderTest {
             """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
                 """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
                 """"sources":["test"]}"""
-        assertEquals("fake", DefinitionLoader.forPackage("com.example.fake", listOf(extra))?.id)
+        assertEquals("fake", DefinitionLoader.loadAll(listOf(extra)).forPackage("com.example.fake")?.id)
     }
 
     @Test
