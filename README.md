@@ -93,6 +93,17 @@ e358c2ebd313db3a20d23e8dea112aaf20d5ac2a2726ea55fcc222a48109727c
 `apksigner verify --print-certs savehalla-<version>.apk` shows it, and apps such as
 AppVerifier can check it for you.
 
+Each release also has a Sigstore signature, `savehalla-<version>.apk.sigstore.json`, made by
+this repository's release workflow. [cosign](https://github.com/sigstore/cosign) checks that
+the APK came from there:
+
+```sh
+cosign verify-blob savehalla-<version>.apk \
+  --bundle savehalla-<version>.apk.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/ThePrismSystem/savehalla/\.github/workflows/(release|sign-release)\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 [Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to
 date. Add `https://github.com/ThePrismSystem/savehalla` there as an app and turn on
 Include prereleases, since every alpha is a prerelease.
