@@ -10,8 +10,33 @@ on:
 permissions: {}
 
 jobs:
+  # Scorecard accepts gradle-wrapper.jar only once gradle-wrapper.yml has passed on the commit it
+  # scores, and both workflows start when a commit lands. This waits up to five minutes for that run.
+  # It's a job of its own because the Scorecard job may only use Scorecard's approved actions.
+  wrapper:
+    name: wait for gradle-wrapper
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for gradle-wrapper.yml to finish on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for _ in $(seq 1 60); do
+            status="$(gh run list --workflow gradle-wrapper.yml --commit "$SHA" --json status --jq '.[0].status // ""')"
+            if [ "$status" = completed ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::gradle-wrapper.yml didn't finish on $SHA within five minutes."
+
   analysis:
     name: scorecard
+    needs: wrapper
     runs-on: ubuntu-latest
     permissions:
       contents: read
