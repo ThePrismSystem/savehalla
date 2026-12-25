@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * Needs the helper scripts/device-test.sh starts as root. Running the start file's line with su
@@ -71,6 +72,9 @@ class ScriptStarterDeviceTest {
 
             shell("su 0 sh ${file.path}")
             assertEquals(StartFile.STARTER, awaitHelper(launcher)?.starter, "the start file didn't start the helper")
+            // Left there, it could be changed and picked again.
+            (launcher.ensureRunning(null) as LaunchResult.Running).session.close()
+            assertFalse(file.exists())
         }
 
     @Test

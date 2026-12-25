@@ -18,7 +18,7 @@ import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.backup.withState
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
@@ -284,7 +284,7 @@ class PullRunner(
         }
         return try {
             replaceState(pass, state, file)
-        } catch (e: HelperGone) {
+        } catch (e: HelperUnavailable) {
             throw e
         } catch (e: IOException) {
             records.failed(state.target, run.pkg, "Couldn't write $name: ${e.message}", state.path)

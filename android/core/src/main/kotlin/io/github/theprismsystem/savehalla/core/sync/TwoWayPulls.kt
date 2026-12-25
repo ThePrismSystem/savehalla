@@ -6,7 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** [pulled] counts the saves and states that came down; [stop] ends the run. */
@@ -38,7 +38,7 @@ internal class TwoWayPulls(
             stop =
                 try {
                     pullGame(step)
-                } catch (e: HelperGone) {
+                } catch (e: HelperUnavailable) {
                     // No fault of the game's: the whole run goes again once the helper is back.
                     BackupOutcome.Retry(e.message.orEmpty(), step.path)
                 }

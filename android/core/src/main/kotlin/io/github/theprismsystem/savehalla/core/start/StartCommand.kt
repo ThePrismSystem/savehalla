@@ -23,7 +23,10 @@ object StartCommand {
     ): String {
         require(PackageNames.valid(appPackage)) { "$appPackage isn't a package name" }
         require(WORD.matches(starter)) { "$starter isn't a starter name" }
-        val command = launch("\$(pm path $appPackage|head -n 1|cut -c9-)", starter, " --version $versionCode")
+        // The path first: a shell with another app's folder on its path would find that app's pm.
+        val command =
+            "PATH=/system/bin;" +
+                launch("\$(pm path $appPackage|head -n1|cut -c9-)", starter, " --version $versionCode")
         require(command.length <= MAX_LENGTH) { "The start command is ${command.length} characters, over $MAX_LENGTH" }
         return command
     }
@@ -40,15 +43,16 @@ object StartCommand {
     ): String {
         require(APK.matches(apk) && "/../" !in apk && "/./" !in apk) { "$apk isn't an installed app" }
         require(WORD.matches(starter)) { "$starter isn't a starter name" }
-        return launch(apk, starter)
+        return launch(apk, starter, bin = "/system/bin/")
     }
 
     private fun launch(
         classpath: String,
         starter: String,
         extra: String = "",
+        bin: String = "",
     ): String =
-        "CLASSPATH=$classpath setsid app_process /system/bin " +
+        "CLASSPATH=$classpath ${bin}setsid ${bin}app_process / " +
             "--nice-name=$PROCESS_NAME $HELPER_MAIN --starter $starter$extra >/dev/null 2>&1 &"
 
     /** Whether [line] starts the helper through [starter], for any version. */

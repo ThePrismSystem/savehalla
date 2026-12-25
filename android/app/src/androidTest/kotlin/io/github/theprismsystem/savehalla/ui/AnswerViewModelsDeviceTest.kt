@@ -126,7 +126,8 @@ class AnswerViewModelsDeviceTest {
                 delay(POLL_MS)
             }
         }
-        assertNull(graph.pending.read().emulatorOf(game))
+        // The question goes after the answer is stored.
+        withTimeout(WAIT_MS) { while (graph.pending.read().emulatorOf(game) != null) delay(POLL_MS) }
         waitForSync()
     }
 

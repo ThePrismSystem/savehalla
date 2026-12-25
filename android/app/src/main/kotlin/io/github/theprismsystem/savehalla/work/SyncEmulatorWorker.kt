@@ -69,7 +69,7 @@ class SyncEmulatorWorker(
         pkg: String,
         client: RommClient,
     ): Result {
-        val launched = graph.startHelper(this)
+        val launched = graph.startHelper(this, pkg)
         if (launched !is LaunchResult.Running) {
             // No root, a refusal or a start file to run won't change by itself; the rest may next time.
             return if (launched.worthRetrying()) Result.retry() else Result.success()

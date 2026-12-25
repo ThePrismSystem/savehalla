@@ -4,7 +4,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.definitions.matches
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
@@ -113,7 +113,7 @@ class BackupPlanner(
                 stateFiles.getValue(target.game.path).mapNotNull { (path, slot) ->
                     try {
                         stateTarget(target, slot, path, now.entries.getValue(path), current[target.game.path])
-                    } catch (e: HelperGone) {
+                    } catch (e: HelperUnavailable) {
                         throw e
                     } catch (_: IOException) {
                         unreadable += UnreadableState(target, path)

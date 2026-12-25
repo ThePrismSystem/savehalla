@@ -29,6 +29,7 @@ import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
@@ -361,7 +362,7 @@ class EmulatorSync(
                     }
                 if (lost.isEmpty() || result !is SyncResult.Ran) result else result.telling(lostCopiesNote(lost))
             }
-        } catch (_: HelperGone) {
+        } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.
             SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
         } catch (_: RommException.Unauthorized) {

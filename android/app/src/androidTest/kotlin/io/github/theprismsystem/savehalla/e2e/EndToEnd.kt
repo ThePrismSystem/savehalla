@@ -250,8 +250,8 @@ class EndToEnd(
     fun read(path: String): ByteArray? =
         runBlocking {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            // Through the launcher, whose hello tells the helper the watched emulators' folders.
-            val launched = graph.launcher(scope).ensureRunning(graph.settings.read().starter)
+            // The helper opens only the folders of the package a session names.
+            val launched = graph.launcher(scope, STAND_IN_PACKAGE).ensureRunning(graph.settings.read().starter)
             val session = checkNotNull((launched as? LaunchResult.Running)?.session) { "the helper isn't running" }
             try {
                 val into = File(app.cacheDir, "e2e-read")

@@ -5,8 +5,8 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
@@ -51,7 +51,7 @@ class Held(
     suspend fun ack(): Boolean =
         try {
             session.call { Ack(it, pkg, pid) }.first is Ok
-        } catch (_: HelperGone) {
+        } catch (_: HelperUnavailable) {
             false
         }
 
@@ -59,7 +59,7 @@ class Held(
     suspend fun resume() {
         try {
             session.call { Resume(it, pkg, pid) }
-        } catch (_: HelperGone) {
+        } catch (_: HelperUnavailable) {
             // A helper that's gone has let every held process run.
         }
     }

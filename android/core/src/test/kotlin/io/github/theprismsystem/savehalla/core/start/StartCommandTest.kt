@@ -9,8 +9,8 @@ class StartCommandTest {
     @Test
     fun buildsCommand() {
         assertEquals(
-            "CLASSPATH=\$(pm path io.github.theprismsystem.savehalla|head -n 1|cut -c9-) " +
-                "setsid app_process /system/bin " +
+            "PATH=/system/bin;CLASSPATH=\$(pm path io.github.theprismsystem.savehalla|head -n1|cut -c9-) " +
+                "setsid app_process / " +
                 "--nice-name=savehalla-helper io.github.theprismsystem.savehalla.helper.HelperMain " +
                 "--starter thor --version 7 >/dev/null 2>&1 &",
             StartCommand.build("io.github.theprismsystem.savehalla", "thor", 7),
@@ -44,7 +44,7 @@ class StartCommandTest {
     fun bootLineNamesTheApkItselfAndNoVersion() {
         val apk = "/data/app/~~Ab-c_9==/io.github.theprismsystem.savehalla-Xy_Z1==/base.apk"
         assertEquals(
-            "CLASSPATH=$apk setsid app_process /system/bin " +
+            "CLASSPATH=$apk /system/bin/setsid /system/bin/app_process / " +
                 "--nice-name=savehalla-helper io.github.theprismsystem.savehalla.helper.HelperMain " +
                 "--starter script >/dev/null 2>&1 &",
             StartCommand.bootLine(apk, "script"),

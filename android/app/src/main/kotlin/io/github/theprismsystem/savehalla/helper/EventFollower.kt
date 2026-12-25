@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.watch.EventLogParser
+import io.github.theprismsystem.savehalla.core.watch.LogLines
 import io.github.theprismsystem.savehalla.core.watch.ProcSnapshot
 import io.github.theprismsystem.savehalla.core.watch.ProcessCheck
 import java.io.File
@@ -20,7 +21,7 @@ import kotlin.concurrent.thread
 @DeviceOnly
 class EventFollower(
     private val onEvent: (HelperEvent) -> Unit,
-    processes: ProcessCheck,
+    private val processes: ProcessCheck,
     private val proc: File = File("/proc"),
 ) {
     private val parser = EventLogParser(processes)
@@ -55,10 +56,10 @@ class EventFollower(
             try {
                 val process =
                     ProcessBuilder(LOGCAT, "-b", "events", "-T", "1", "-v", "threadtime", "-v", "epoch").start()
-                process.inputStream.bufferedReader().forEachLine { line ->
+                LogLines.read(process.inputStream.reader()) { line ->
                     logWorks = true
                     val event = synchronized(parser) { parser.parse(line, watched) }
-                    if (event != null) deliver(event)
+                    if (event != null && !isAlive(event)) deliver(event)
                 }
                 process.waitFor()
             } catch (e: IOException) {
@@ -72,6 +73,10 @@ class EventFollower(
             watch(watched)
         }
     }
+
+    /** Whether [event] says a known process died that still runs; [checkKnownProcesses] sees its real end. */
+    private fun isAlive(event: HelperEvent) =
+        event.type == EventType.DIED && running.containsKey(event.pid) && processes.owns(event.pid, event.pkg)
 
     private fun pollProc() {
         while (true) {

@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.helper.AppPresence
 import io.github.theprismsystem.savehalla.core.helper.PackagesList
 import java.io.File
 import java.io.IOException
@@ -13,7 +14,7 @@ import kotlin.system.exitProcess
 
 /**
  * The root helper's entry point, started with app_process from the app's APK:
- * `CLASSPATH=<apk> app_process /system/bin --nice-name=savehalla-helper
+ * `CLASSPATH=<apk> app_process / --nice-name=savehalla-helper
  * io.github.theprismsystem.savehalla.helper.HelperMain --starter <su|thor|script> [--version <versionCode>]`.
  * Without `--starter` it reports `external`; without `--version`, the APK's own version code.
  */
@@ -30,7 +31,7 @@ object HelperMain {
         val starter = option(args, "--starter") ?: "external"
         val version = option(args, "--version")?.toLongOrNull() ?: BuildConfig.VERSION_CODE.toLong()
         val appUid =
-            when (val lookup = PackagesList.lookUp(File(PackagesList.PATH), BuildConfig.APPLICATION_ID)) {
+            when (val lookup = lookUp()) {
                 is PackagesList.Lookup.Found -> lookup.uid
                 PackagesList.Lookup.NotInstalled -> {
                     Log.e(TAG, "${BuildConfig.APPLICATION_ID} isn't installed")
@@ -51,7 +52,7 @@ object HelperMain {
         Log.i(TAG, "Helper $version started by $starter, serving UID $appUid")
         val known =
             DefinitionLoader.loadAll(ownDefinitions()).flatMap { it.packages }.toSet() + BuildConfig.APPLICATION_ID
-        val server = HelperServer(socket, appUid, starter, version, known)
+        val server = HelperServer(socket, AppPresence(appUid, ::lookUp), starter, version, known)
         val crash = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             // A held emulator would stay frozen once the helper is gone.
@@ -61,6 +62,8 @@ object HelperMain {
         server.run()
         exitProcess(0)
     }
+
+    private fun lookUp() = PackagesList.lookUp(File(PackagesList.PATH), BuildConfig.APPLICATION_ID)
 
     /**
      * The extra definitions in this APK's assets/emulators, which the app reads too; the helper runs

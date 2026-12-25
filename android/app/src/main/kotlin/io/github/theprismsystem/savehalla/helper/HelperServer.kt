@@ -2,8 +2,11 @@ package io.github.theprismsystem.savehalla.helper
 
 import android.net.LocalServerSocket
 import android.net.LocalSocket
+import android.os.Process
+import android.system.Os
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.AppPresence
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.EventPush
 import io.github.theprismsystem.savehalla.core.helper.EventType
@@ -38,15 +41,16 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
- * Serves the app's connections: one thread each, only for the app's UID. Emulator events go to
- * every client watching that package. When no connected client watches an emulator that closes,
- * the helper wakes the app so it can back up. An emulator the app asked to hold is paused as it
- * starts, before anyone is told, and resumed when the app answers or the [LaunchGate] says so.
+ * Serves the app's connections: one thread each, only for the app's UID, and ends once the app is
+ * uninstalled. Emulator events go to every client watching that package. When no connected client
+ * watches an emulator that closes, the helper wakes the app so it can back up. An emulator the app
+ * asked to hold is paused as it starts, before anyone is told, and resumed when the app answers or
+ * the [LaunchGate] says so.
  */
 @DeviceOnly
 class HelperServer(
     private val server: LocalServerSocket,
-    private val appUid: Int,
+    private val app: AppPresence,
     private val starter: String,
     private val versionCode: Long,
     /** The packages the app may name: its emulator definitions' and its own. */
@@ -115,6 +119,12 @@ class HelperServer(
                 synchronized(detector) { gate.due(System.currentTimeMillis()) }.forEach(::release)
             }
         }
+        thread(isDaemon = true, name = "app-check") {
+            while (app.uid() != null) Thread.sleep(APP_CHECK_MS)
+            Log.i(TAG, "SaveHalla was uninstalled")
+            releaseAll()
+            exitProcess(0)
+        }
         while (true) accept()
     }
 
@@ -127,7 +137,7 @@ class HelperServer(
                 return
             }
         val uid = socket.peerCredentials.uid
-        if (!accepts(uid, appUid)) {
+        if (app.uid()?.let { accepts(uid, it) } != true) {
             Log.w(TAG, "Refused a connection from UID $uid")
             socket.close()
             return
@@ -286,6 +296,7 @@ class HelperServer(
         const val TAG = HelperNames.LOG_TAG
         const val TICK_MS = 5_000L
         const val HOLD_TICK_MS = 250L
+        const val APP_CHECK_MS = 60_000L
 
         /** An empty payload. */
         val NONE = ByteArray(0)
@@ -300,6 +311,9 @@ private object BootLine {
     /** The script AYN's firmware runs as root at boot. */
     private const val SCRIPT = "/data/boot_start.sh"
 
+    /** Root and Android itself. */
+    private val SYSTEM_UIDS = setOf(0, Process.SYSTEM_UID)
+
     fun set(enabled: Boolean) = script().set(line(), enabled)
 
     /** Points the line at this APK when the helper starts from the script, as it does after an update. */
@@ -313,7 +327,7 @@ private object BootLine {
         }
     }
 
-    private fun script() = BootScript(File(SCRIPT), OsFileOwnership())
+    private fun script() = BootScript(File(SCRIPT), OsFileOwnership()) { Os.lstat(it.path).st_uid in SYSTEM_UIDS }
 
     private fun line() = StartCommand.bootLine(System.getProperty("java.class.path").orEmpty(), StartFile.STARTER)
 }

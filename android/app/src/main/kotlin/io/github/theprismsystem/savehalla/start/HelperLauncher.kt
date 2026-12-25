@@ -31,6 +31,11 @@ sealed interface LaunchResult {
         val starter: String,
     ) : LaunchResult
 
+    /** [app] listens at the helper's name, so no helper can. */
+    data class NameTaken(
+        val app: String,
+    ) : LaunchResult
+
     /**
      * Nothing here can start the helper by itself, so the player runs the start file at [path]
      * from the firmware's menu.
@@ -39,6 +44,12 @@ sealed interface LaunchResult {
         val path: String,
     ) : LaunchResult
 }
+
+/** How the launcher reaches a helper; after a [connect] found none, [inTheWay] is the app that has its name. */
+class Connection(
+    val connect: suspend () -> HelperSession?,
+    val inTheWay: () -> String? = { null },
+)
 
 /** The clock and the wait the launcher polls with; tests pass their own. */
 class Timing(
@@ -57,25 +68,29 @@ class Timing(
  */
 class HelperLauncher(
     private val starters: List<Starter>,
-    private val connect: suspend () -> HelperSession?,
+    private val connection: Connection,
     private val appVersionCode: Long,
     private val packages: () -> List<String>,
     private val command: (starter: String) -> String,
     private val timing: Timing = Timing.REAL,
 ) {
     suspend fun ensureRunning(preferred: String?): LaunchResult {
-        val current = connect()
-        if (current != null) {
-            val hello = hello(current)
-            if (hello != null) return LaunchResult.Running(current, hello)
-            retire(current)
-        }
-        return start(preferred)
+        val current = connection.connect()
+        val hello = current?.let { hello(it) }
+        val launched =
+            if (current != null && hello != null) {
+                LaunchResult.Running(current, hello)
+            } else {
+                current?.let { retire(it) }
+                connection.inTheWay()?.let { LaunchResult.NameTaken(it) } ?: start(preferred)
+            }
+        if (launched is LaunchResult.Running) starters.forEach { it.started() }
+        return launched
     }
 
     /** The helper of this version that already runs, or null; it starts none. */
     suspend fun attach(): LaunchResult.Running? {
-        val session = connect() ?: return null
+        val session = connection.connect() ?: return null
         val hello = hello(session)
         if (hello == null) session.close()
         return hello?.let { LaunchResult.Running(session, it) }
@@ -83,7 +98,7 @@ class HelperLauncher(
 
     /** Stops the running helper, if any, and starts a new one. */
     suspend fun restart(preferred: String?): LaunchResult {
-        connect()?.let { retire(it) }
+        connection.connect()?.let { retire(it) }
         return start(preferred)
     }
 
@@ -115,7 +130,7 @@ class HelperLauncher(
         val deadline = timing.now() + WAIT_MS
         while (timing.now() < deadline) {
             timing.sleep(POLL_MS)
-            val session = connect() ?: continue
+            val session = connection.connect() ?: continue
             hello(session)?.let { return LaunchResult.Running(session, it) }
             session.close()
         }
@@ -142,7 +157,7 @@ class HelperLauncher(
         }
         session.close()
         repeat(RETIRE_POLLS) {
-            val still = connect() ?: return
+            val still = connection.connect() ?: return
             still.close()
             timing.sleep(POLL_MS)
         }

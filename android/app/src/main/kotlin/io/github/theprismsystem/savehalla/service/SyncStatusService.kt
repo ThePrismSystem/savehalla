@@ -13,8 +13,8 @@ import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.EventType
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
@@ -164,7 +164,7 @@ class SyncStatusService : Service() {
     ): String? =
         try {
             session.call { Watch(it, wanted.first.toList(), wanted.second) }.first.refusal()
-        } catch (e: HelperGone) {
+        } catch (e: HelperUnavailable) {
             e.message
         }
 

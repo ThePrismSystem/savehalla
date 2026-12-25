@@ -26,6 +26,8 @@ class HelperLauncherTest {
     /** The version of the helper listening now, or null when none is. */
     private var running: Long? = null
 
+    private var inTheWay: String? = null
+
     /** The protocol the helper listening now speaks. */
     private var protocol = HelperProtocol.VERSION
 
@@ -38,7 +40,13 @@ class HelperLauncherTest {
     ) : Starter {
         val commands = mutableListOf<String>()
 
+        var cleanedUp = 0
+
         override suspend fun available() = isAvailable
+
+        override suspend fun started() {
+            cleanedUp++
+        }
 
         override suspend fun start(command: String): StartResult {
             commands += command
@@ -66,7 +74,7 @@ class HelperLauncherTest {
     private fun launcher(vararg starters: Starter) =
         HelperLauncher(
             starters = starters.toList(),
-            connect = { connect() },
+            connection = Connection({ connect() }) { inTheWay },
             appVersionCode = APP_VERSION,
             packages = { listOf("org.dolphinemu.dolphinemu") },
             command = { "start with $it" },
@@ -266,6 +274,26 @@ class HelperLauncherTest {
             assertEquals(null, launcher(thor).attach())
             assertEquals(emptyList(), thor.commands)
             assertEquals(0, stops)
+        }
+
+    @Test
+    fun anAppWithTheHelpersNameIsNamed() =
+        runBlocking {
+            inTheWay = "org.squatter"
+            val thor = FakeStarter("thor")
+            assertEquals(LaunchResult.NameTaken("org.squatter"), launcher(thor).ensureRunning(null))
+            assertEquals(emptyList(), thor.commands)
+        }
+
+    @Test
+    fun startersCleanUpOnceTheHelperRuns() =
+        runBlocking {
+            val silent = FakeStarter("thor", startsVersion = null)
+            launcher(silent).ensureRunning(null)
+            assertEquals(0, silent.cleanedUp)
+            running = APP_VERSION
+            launcher(silent).ensureRunning(null)
+            assertEquals(1, silent.cleanedUp)
         }
 
     private companion object {

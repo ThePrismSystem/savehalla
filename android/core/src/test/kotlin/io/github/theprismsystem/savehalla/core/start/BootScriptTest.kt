@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +21,8 @@ class BootScriptTest {
             StartFile.STARTER,
         )
     private val ownership = Ownership()
-    private val boot = BootScript(file, ownership)
+    private var trusted = true
+    private val boot = BootScript(file, ownership) { trusted }
 
     /** Records which file each replacement copies its owner, mode and label from; can fail like a full disk. */
     private class Ownership : FileOwnership {
@@ -133,4 +135,20 @@ class BootScriptTest {
 
     @Test
     fun refreshWithoutABootScriptDoesNothing() = assertFalse(boot.refresh(line))
+
+    @Test
+    fun anAppsScriptIsLeftAlone() {
+        file.writeText("echo hello\n")
+        trusted = false
+        assertFailsWith<IOException> { boot.set(line, enabled = true) }
+        assertEquals("echo hello\n", file.readText())
+    }
+
+    @Test
+    fun onlyItsOwnerCanWriteTheNewScript() {
+        file.writeText("echo hello\n")
+        assertTrue(boot.set(line, enabled = true))
+        val others = setOf(PosixFilePermission.GROUP_WRITE, PosixFilePermission.OTHERS_WRITE)
+        assertEquals(emptySet(), Files.getPosixFilePermissions(file.toPath()) intersect others)
+    }
 }

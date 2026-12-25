@@ -169,7 +169,7 @@
     <string name="root_thor">Thor root service</string>
     <string name="root_su">Root manager (su)</string>
     <string name="starter_script">Run script as Root</string>
-    <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. SaveHalla continues once the helper starts. If there\'s no such setting, this device needs Magisk, KernelSU or APatch first.</string>
+    <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. Do it right away: until then another app could change the file, which runs as root. SaveHalla deletes it once the helper starts. If there\'s no such setting, this device needs Magisk, KernelSU or APatch first.</string>
     <string name="helper_start_script">The helper isn\'t running, so closed games aren\'t uploaded. To start it, choose Run script as Root in your handheld\'s settings and pick %1$s.</string>
     <string name="action_restart_helper">Restart helper</string>
     <string name="settings_uploads_today">Uploads today</string>
@@ -207,6 +207,7 @@
     <string name="helper_denied">Root access was denied. Allow SaveHalla in your root manager, then try again.</string>
     <string name="helper_no_reply">The helper didn\'t answer within 10 seconds.</string>
     <string name="helper_failed">The helper couldn\'t start: %s</string>
+    <string name="helper_name_taken">Another app (%s) uses the name the helper needs, so the helper can\'t start. Close or uninstall that app, then try again.</string>
     <string name="setup_games_title">Your games</string>
     <string name="setup_games_access">SaveHalla reads your game files to tell which RomM game each one is. It never changes them.</string>
     <string name="action_allow_files">Allow access to files</string>
