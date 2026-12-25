@@ -7,23 +7,36 @@ import java.util.TreeMap
  * it, as in Dolphin and PCSX2. Keys before any section go in the section named "".
  */
 object IniFile {
-    fun parse(text: String): Map<String, Map<String, String>> {
-        val sections = anyCase<MutableMap<String, String>>()
-        var current = ""
+    /** A `key = value` line, the value as written, and the section it's in; null before any. */
+    class Entry(
+        val section: String?,
+        val key: String,
+        val value: String,
+    ) {
+        fun isIn(section: String?) = this.section.equals(section, ignoreCase = true)
+    }
+
+    /** Every setting in the order of the file, repeated keys included. */
+    fun entries(text: String): List<Entry> {
+        val entries = mutableListOf<Entry>()
+        var section: String? = null
         for (raw in text.lineSequence()) {
             val line = raw.trim()
             when {
-                line.isEmpty() || line.startsWith(";") || line.startsWith("#") -> Unit
-                line.startsWith("[") && line.endsWith("]") -> {
-                    current = line.substring(1, line.length - 1).trim()
-                    sections.getOrPut(current) { anyCase() }
-                }
-                '=' in line -> {
-                    val key = line.substringBefore('=').trim()
-                    sections.getOrPut(current) { anyCase() }[key] =
-                        line.substringAfter('=').trim().removeSurrounding("\"")
-                }
+                line.startsWith(";") || line.startsWith("#") -> Unit
+                line.startsWith("[") && line.endsWith("]") -> section = line.substring(1, line.length - 1).trim()
+                '=' in line ->
+                    entries += Entry(section, line.substringBefore('=').trim(), line.substringAfter('=').trim())
             }
+        }
+        return entries
+    }
+
+    /** The settings by section, the last of a repeated key winning. */
+    fun parse(text: String): Map<String, Map<String, String>> {
+        val sections = anyCase<MutableMap<String, String>>()
+        entries(text).forEach {
+            sections.getOrPut(it.section.orEmpty()) { anyCase() }[it.key] = it.value.removeSurrounding("\"")
         }
         return sections
     }

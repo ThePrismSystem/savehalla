@@ -23,10 +23,8 @@ class XboxFolderCollector(
         return CollectResult.Collected(
             "${request.game.saveId.lowercase()}.zip",
             hash,
-            XboxSaveUnit.identityHash(entries),
             if (request.state?.decodeToString() == hash) SaveChange.UNCHANGED else SaveChange.CHANGED,
-            state = hash.encodeToByteArray(),
-            size = into.length(),
+            hash.encodeToByteArray(),
         )
     }
 
@@ -37,11 +35,6 @@ class XboxFolderCollector(
     ): List<String> = emptyList()
 
     override fun subdirs(layout: String): List<String> = XboxSaveUnit.AREAS
-
-    override fun profiles(
-        layout: String,
-        saveRoot: String,
-    ): List<String> = emptyList()
 }
 
 /** The game's files on the drive, read with their times. */

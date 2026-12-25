@@ -182,7 +182,7 @@ abstract class EmulatorSyncFixture {
                 requests += request
                 into.writeText("unit")
                 return answer
-                    ?: CollectResult.Collected("save.gci", "content", "identity", SaveChange.CHANGED, byteArrayOf(1), 4)
+                    ?: CollectResult.Collected("save.gci", "content", SaveChange.CHANGED, byteArrayOf(1))
             }
 
             override fun cardIds(
@@ -195,11 +195,6 @@ abstract class EmulatorSyncFixture {
                 if (path in damagedCards) throw UnreadableCard("DAMAGED")
                 return cardOwner?.let(::listOf) ?: cards[path].orEmpty()
             }
-
-            override fun profiles(
-                layout: String,
-                saveRoot: String,
-            ) = emptyList<String>()
 
             override fun subdirs(layout: String) =
                 when (layout) {
@@ -368,7 +363,7 @@ abstract class EmulatorSyncFixture {
                 val file = File(collect.redirects[path] ?: "${collect.saveRoot}/$path")
                 request.note(file.path)
                 file.apply { parentFile.mkdirs() }.writeText("restored")
-                return RestoreResult.Restored("pulled", byteArrayOf(3))
+                return RestoreResult.Restored(byteArrayOf(3))
             }
         }
 

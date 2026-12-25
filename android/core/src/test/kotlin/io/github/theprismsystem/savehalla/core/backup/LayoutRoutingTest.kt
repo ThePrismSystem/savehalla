@@ -27,11 +27,6 @@ class LayoutRoutingTest {
 
         override fun subdirs(layout: String) = listOf(name)
 
-        override fun profiles(
-            layout: String,
-            saveRoot: String,
-        ) = listOf(name)
-
         override fun restore(
             request: RestoreRequest,
             unit: File,
@@ -63,7 +58,6 @@ class LayoutRoutingTest {
         )
         assertEquals(listOf("hakux"), collector.subdirs("hakux"))
         assertEquals(listOf("hakux"), collector.cardIds("hakux", "/drive", "/drive/x"))
-        assertEquals(listOf("hakux"), collector.profiles("hakux", "/drive"))
         assertEquals(
             RestoreResult.Refused(Refusal.Other("hakux", null)),
             restorer.restore(RestoreRequest(request("hakux"), false), File("x")),

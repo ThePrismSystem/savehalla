@@ -114,7 +114,7 @@ Sources:
 - Moved saves: `[MemoryCards] Directory` in `settings.ini` moves the cards and `[Folders] SaveStates` the states, a relative path being below the save folder. `[MemoryCards] Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
 - Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `[Folders] GameSettings` can move. A game's own `Card1Path` or `Card2Path` names the shared card it uses.
 - Save layout in sigil: `duckstation`
-- Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`
+- Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`. The resume state, `<serial>_resume.sav`, isn't backed up.
 - Memory cards are named after the game, so a game's card is found by the IDs on it
 - With no card yet, a save from RomM goes to a card named after the ROM file without its disc number, if that name has a region such as `(USA)`. Most of DuckStation's titles are written that way.
 
@@ -153,7 +153,7 @@ Sources:
 - Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move
 - Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`. A card picked for one game in ARMSX2 is read from its `config.game.<serial>` preference, which ARMSX2 copies to the INI file at the game's next launch.
 - Save layout in sigil: `pcsx2_standalone`
-- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`
+- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. The resume state, `<serial> (<CRC>).resume.p2s`, isn't backed up.
 
 Sources:
 

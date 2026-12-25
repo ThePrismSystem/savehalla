@@ -244,7 +244,6 @@ class XboxFoldersTest {
     fun theDriveHasTwoSaveFoldersAndNoCardsOrProfiles() {
         assertEquals(listOf("UDATA", "TDATA"), collector.subdirs(XboxSaveUnit.LAYOUT))
         assertEquals(emptyList(), collector.cardIds(XboxSaveUnit.LAYOUT, drive.path, drive.path))
-        assertEquals(emptyList(), collector.profiles(XboxSaveUnit.LAYOUT, drive.path))
     }
 
     @Test

@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.store
 
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
@@ -88,9 +87,8 @@ class JsonFileStore<T>(
     private fun decoded(from: File): T? =
         try {
             upgrade(JSON.decodeFromString(serializer, from.readText()))
-        } catch (_: SerializationException) {
-            null
         } catch (_: IllegalArgumentException) {
+            // Also a SerializationException, which extends it.
             null
         }
 

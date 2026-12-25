@@ -64,6 +64,8 @@ data class SaveRootSource(
         require(folder == null || (format == SourceFormat.PREFS_XML && onlyIf != null)) {
             "A fixed folder needs the preference it stands for"
         }
+        require(onlyIf == null || format == SourceFormat.PREFS_XML) { "A $format source has no preferences to check" }
+        require(section == null || format in SECTIONED) { "A $format source has no section" }
     }
 
     /**
@@ -105,23 +107,10 @@ data class SaveRootSource(
     /** [key]'s value in [section], as written. */
     private fun iniValue(text: String): String? {
         val name = requireNotNull(key) { "An INI save root needs a key" }
-        var current: String? = null
-        return text
-            .lineSequence()
-            .map { it.trim() }
-            .firstNotNullOfOrNull { line ->
-                when {
-                    line.startsWith("[") && line.endsWith("]") -> {
-                        current = line.substring(1, line.length - 1).trim()
-                        null
-                    }
-                    current.equals(section, ignoreCase = true) &&
-                        '=' in line &&
-                        line.substringBefore('=').trim().equals(name, ignoreCase = true) ->
-                        line.substringAfter('=').trim()
-                    else -> null
-                }
-            }
+        return IniFile
+            .entries(text)
+            .firstOrNull { it.isIn(section) && it.key.equals(name, ignoreCase = true) }
+            ?.value
     }
 
     /** A TOML string in double or single quotes, without a comment after it, which XenDroid's default config has. */
@@ -141,6 +130,11 @@ data class SaveRootSource(
             ?.removeSurrounding("\"")
             ?.removeSurrounding("'")
             ?.trimEnd('/')
+    }
+
+    internal companion object {
+        /** The formats whose keys sit in sections. */
+        val SECTIONED = setOf(SourceFormat.INI, SourceFormat.TOML)
     }
 }
 

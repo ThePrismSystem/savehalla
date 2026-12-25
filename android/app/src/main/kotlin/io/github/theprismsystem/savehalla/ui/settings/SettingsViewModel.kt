@@ -14,15 +14,14 @@ import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -41,7 +40,7 @@ class SettingsViewModel(
     private val graph = SyncGraph.get(app)
     private val changes = MutableStateFlow(0)
     private val folderError = MutableStateFlow(false)
-    private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+    private val ticks = tickEvery(TICK_MS)
 
     val state: StateFlow<SettingsUiState?> =
         combine(ticks, changes, folderError) { _, _, error -> build().copy(folderError = error) }

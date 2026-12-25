@@ -214,4 +214,23 @@ class SyncRecordsTest {
         assertEquals(7, GameRecord(5, pulledAtMs = 7).inRommAtMs)
         assertEquals(9, GameRecord(5, uploadedAtMs = 9, pulledAtMs = 7).inRommAtMs)
     }
+
+    @Test
+    fun theRommIdAlphaOneKeptAsAHashMovesToItsOwnPlace() {
+        val key = GameKey("org.a", path)
+        val old = SyncRecords(games = mapOf(key to GameRecord(5, contentHash = "\u0000RomM save 70", pkg = "org.a")))
+        val now = old.upgraded()
+        assertEquals(SyncedBase.RommId(70), now.games.getValue(key).base)
+        assertEquals(now, now.upgraded())
+        val hashed = SyncRecords(games = mapOf(key to GameRecord(5, contentHash = "abc", pkg = "org.a")))
+        assertEquals(
+            SyncedBase.Hash("abc"),
+            hashed
+                .upgraded()
+                .games
+                .getValue(key)
+                .base,
+        )
+        assertEquals(null, GameRecord(5).base)
+    }
 }

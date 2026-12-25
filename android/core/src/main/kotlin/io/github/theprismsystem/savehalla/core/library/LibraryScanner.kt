@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.library
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.upload.DiscFiles
 import java.io.File
 import java.io.IOException
 
@@ -201,23 +202,12 @@ private fun isUnchanged(
 /** Folders in `Android` that Android lets no other app list. */
 private fun isPrivate(dir: File) = dir.parentFile?.name == "Android" && dir.name in setOf("data", "obb")
 
-private val CUE_FILE = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
-
-/** The files a playlist or cue sheet names, and the tracks of the cue sheets a playlist names. */
+/** The files a playlist, cue sheet or gdi names, and the tracks of the sheets a playlist names. */
 private fun referencedBy(file: File): List<String> =
-    when (file.extension.lowercase()) {
-        "m3u" -> {
-            val entries = file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-            val listed = entries.map { File(file.parentFile, it) }
-            listed.map { it.canonicalPath } +
-                listed.filter { it.extension.lowercase() == "cue" && it.isFile }.flatMap { tracks(it) }
-        }
-        "cue" -> tracks(file)
-        else -> emptyList()
+    if (file.extension.equals("m3u", ignoreCase = true)) {
+        val entries = file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        val listed = entries.map { File(file.parentFile, it) }
+        (listed + listed.filter { it.isFile }.flatMap(DiscFiles::tracks)).map { it.canonicalPath }
+    } else {
+        DiscFiles.tracks(file).map { it.canonicalPath }
     }
-
-private fun tracks(cue: File): List<String> =
-    cue
-        .readLines()
-        .mapNotNull { CUE_FILE.find(it)?.groupValues?.get(1) }
-        .map { File(cue.parentFile, it).canonicalPath }

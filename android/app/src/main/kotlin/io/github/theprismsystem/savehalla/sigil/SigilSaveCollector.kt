@@ -60,14 +60,12 @@ class SigilSaveCollector(
                 CollectResult.Collected(
                     result.artifact,
                     result.contentHash,
-                    result.identityHash,
                     when {
                         result.restoreAgain -> SaveChange.RESTORE_UNDONE
                         result.changed -> SaveChange.CHANGED
                         else -> SaveChange.UNCHANGED
                     },
                     result.state,
-                    result.unitSize,
                 )
             }
         } catch (e: SigilException) {
@@ -95,16 +93,6 @@ class SigilSaveCollector(
             } else {
                 throw SigilCodes.cardFailure(File(cardPath).name, e.code).apply { initCause(e) }
             }
-        }
-
-    override fun profiles(
-        layout: String,
-        saveRoot: String,
-    ): List<String> =
-        try {
-            Sigil.listProfiles(layout, saveRoot, access(saveRoot)).map { it.id }
-        } catch (e: SigilException) {
-            if (e.code == SigilException.UNSUPPORTED_FORMAT) emptyList() else throw e
         }
 
     override fun subdirs(layout: String): List<String> = Sigil.layoutSubdirs(layout)

@@ -134,7 +134,7 @@
     <!-- Settings -->
     <string name="settings_mode">Sync mode</string>
     <string name="mode_backup">Back up only</string>
-    <string name="mode_backup_detail">Saves go to RomM. Nothing on this device is replaced.</string>
+    <string name="mode_backup_detail">Saves go to RomM. A save on this device changes only when you restore an older one.</string>
     <string name="mode_two_way">Two-way sync</string>
     <string name="mode_two_way_detail">Saves go to RomM, and newer saves in RomM come back to this device. Games wait a moment at start while SaveHalla checks.</string>
     <string name="settings_notification">Notification</string>
@@ -216,7 +216,7 @@
     <string name="setup_emulators_title">Pick emulators</string>
     <string name="setup_emulators_body">SaveHalla uploads saves from the emulators you turn on here.</string>
     <string name="setup_start_title">Start backing up</string>
-    <string name="setup_start_body">When you close a game, SaveHalla uploads the saves and save states that changed.</string>
+    <string name="setup_start_body">When you close a game, SaveHalla uploads the saves that changed, and for some emulators the save states too.</string>
     <string name="setup_mode_title">How should SaveHalla sync?</string>
     <string name="action_start_backing_up">Start backing up</string>
 

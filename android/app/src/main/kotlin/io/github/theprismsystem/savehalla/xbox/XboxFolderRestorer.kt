@@ -58,8 +58,7 @@ class XboxFolderRestorer(
                     path
                 }.toSet()
         local.filter { it !in written }.forEach { access.remove(collect.saveRoot, it) }
-        val hash = XboxSaveUnit.contentHash(incoming)
-        return RestoreResult.Restored(hash, hash.encodeToByteArray())
+        return RestoreResult.Restored(XboxSaveUnit.contentHash(incoming).encodeToByteArray())
     }
 
     /** A member's area and id, compared without case. */

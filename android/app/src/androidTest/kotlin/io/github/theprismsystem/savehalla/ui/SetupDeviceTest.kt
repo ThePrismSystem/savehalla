@@ -121,7 +121,7 @@ class SetupDeviceTest {
 
     @Test
     fun codeAndQrShown() {
-        val code = DeviceCode("device-1", "WXYZ-1234", "/pair", "/pair?code=WXYZ-1234", expiresIn = 600, interval = 5)
+        val code = DeviceCode("device-1", "WXYZ-1234", "/pair?code=WXYZ-1234", expiresIn = 600, interval = 5)
         show(state(SetupStep.SIGN_IN, SignInUi.Code(code, "https://romm.example/pair?code=WXYZ-1234")))
         // RomM's page takes the code from the link and has no box to type it in.
         rule.onNodeWithText("WXYZ-1234").assertDoesNotExist()

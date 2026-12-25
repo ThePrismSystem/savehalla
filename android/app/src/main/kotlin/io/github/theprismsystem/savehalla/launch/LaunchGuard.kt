@@ -22,11 +22,10 @@ import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
-import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.attention
-import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
+import io.github.theprismsystem.savehalla.work.EmulatorTools
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -94,14 +93,18 @@ class LaunchGuard(
         client: RommClient,
         deviceId: String,
     ) {
-        val access = routedAccess(files, graph.sdCards)
-        val sync = graph.emulatorSync(client, SaveTools.collector(files))
+        val tools = EmulatorTools(graph, client, files, held.pkg)
         var seen: List<LaunchGlance> = emptyList()
         val check =
             LaunchCheck(
                 client.sync,
                 graph.records::read,
-                { sync.glance(it, access).seen.also { g -> seen = g } },
+                {
+                    tools.sync
+                        .glance(it, tools.access)
+                        .seen
+                        .also { g -> seen = g }
+                },
                 log = { Log.i(TAG, it) },
             )
         val decision = check.check(held.pkg, deviceId)
@@ -109,14 +112,13 @@ class LaunchGuard(
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision)
             if (overlayAllowed(held.session)) {
-                val puller = graph.pullRunner(client, files, held.pkg)
                 val outcomes =
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { game ->
                         val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
-                        val pass = glance.run.pullPass(access) { held.mayWrite(System.currentTimeMillis()) }
-                        puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
+                        val pass = glance.run.pullPass(tools.access) { held.mayWrite(System.currentTimeMillis()) }
+                        tools.puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
                     }
                 if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
                 val told = outcomes.attention { shown.games.getOrNull(decision.games.indexOf(it))?.title }

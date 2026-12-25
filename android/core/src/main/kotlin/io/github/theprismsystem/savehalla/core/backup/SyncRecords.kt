@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -126,6 +127,42 @@ data class GameRecord(
     /** When a save or state last went to RomM or came from it, so when RomM's copy is known to be from. */
     val inRommAtMs: Long? get() = listOfNotNull(uploadedAtMs, pulledAtMs).maxOrNull()
 }
+
+/** The save the device and RomM last had in common: by its hash, or by RomM's ID when RomM had no hash for it. */
+sealed interface SyncedBase {
+    data class Hash(
+        val hash: String,
+    ) : SyncedBase
+
+    data class RommId(
+        val id: Int,
+    ) : SyncedBase
+
+    companion object {
+        fun of(save: RommSave): SyncedBase = save.contentHash?.let(::Hash) ?: RommId(save.id)
+    }
+}
+
+/** The save last synced, with whichever slot; null when none was. */
+val GameRecord.base: SyncedBase?
+    get() = contentHash?.let { SyncedBase.Hash(it) } ?: pulledSaveId?.let { SyncedBase.RommId(it) }
+
+/**
+ * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt], are
+ * the same. The only way these fields change, so they always tell of one save.
+ */
+fun GameRecord.syncedWith(
+    base: SyncedBase,
+    slot: String,
+    updatedAt: String?,
+): GameRecord =
+    copy(
+        contentHash = (base as? SyncedBase.Hash)?.hash,
+        pulledSaveId = (base as? SyncedBase.RommId)?.id,
+        slot = slot,
+        syncedSaveAt = updatedAt,
+        errors = errors.saveSynced(),
+    )
 
 /** Why each part of a game last failed to sync, until that part syncs: [states] by the file's path below the root. */
 @Serializable

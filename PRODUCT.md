@@ -85,8 +85,9 @@ RomM by hash and game ID, not only by file name.
 - Shared memory cards (PS2, and Dolphin or PS1 when set up that way) are split per game
   for upload and written back into the card on pull.
 - A save that two-way sync replaces is kept in a local folder for 30 days.
-- Saves are stored in RomM the same way Argosy stores them, so Argosy on another device
-  can use them.
+- Saves are stored in RomM the same way Argosy stores them. With two-way sync on, they go in
+  the slot Argosy uses, so Argosy on another device can use them. Back up only uses a slot of
+  the device's own, and hakuX saves have a tag of SaveHalla's own; Argosy doesn't look for either.
 - Terms: "RomM" is the player's self-hosted game library server. "Regular emulator"
   means the normal app, not the RomM streaming fork. "Save" is the in-game save;
   "state" is a save state.

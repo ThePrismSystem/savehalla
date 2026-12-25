@@ -22,7 +22,12 @@ data class StateRule(
     val folder: String,
     val pattern: String,
     val id: IdForm,
-)
+) {
+    init {
+        Regex(pattern)
+        require("(?<id>" in pattern && "(?<slot>" in pattern) { "A state pattern needs the groups id and slot" }
+    }
+}
 
 /**
  * The slot [fileName] holds for [game], or null when it isn't one of the game's states. [stem] is the

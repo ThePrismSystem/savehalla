@@ -29,9 +29,15 @@ data class GameFolderSource(
             SourceFormat.XML_LIST -> requireNotNull(element) { "An xml-list source needs an element" }
             SourceFormat.PREFS_JSON_LIST -> requireNotNull(key) { "A prefs-json-list source needs a key" }
             // The other formats read as a save root does, which checks its own fields.
-            else -> SaveRootSource(file, format, key)
+            else -> asSaveRoot()
         }
+        // A field the format doesn't read would leave the definition's author thinking it works.
+        require(keyPattern == null || format == SourceFormat.INI) { "A $format source has no key pattern" }
+        require(element == null || format == SourceFormat.XML_LIST) { "A $format source has no element" }
+        require(section == null || format in SaveRootSource.SECTIONED) { "A $format source has no section" }
     }
+
+    private fun asSaveRoot() = SaveRootSource(file, format, key, section = section)
 
     /**
      * The folders [text] names, as paths; links to anything but a storage volume are left out. A file that
@@ -42,26 +48,15 @@ data class GameFolderSource(
             SourceFormat.INI -> iniValues(text).flatMap { it.trim().removeSurrounding("\"").split(';') }
             SourceFormat.XML_LIST -> xmlValues(text)
             SourceFormat.PREFS_JSON_LIST -> jsonListValues(text)
-            else -> listOfNotNull(SaveRootSource(file, format, key).read(text))
+            else -> listOfNotNull(asSaveRoot().read(text))
         }.map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { DocumentTree.toPath(it) }
 
     private fun iniValues(text: String): List<String> {
         val pattern = Regex(requireNotNull(keyPattern) { "An INI source needs a key pattern" }, RegexOption.IGNORE_CASE)
-        var current: String? = null
-        return text
-            .lineSequence()
-            .map { it.trim() }
-            .mapNotNull { line ->
-                when {
-                    line.startsWith("[") && line.endsWith("]") -> {
-                        current = line.substring(1, line.length - 1).trim()
-                        null
-                    }
-                    !current.equals(section, ignoreCase = true) || '=' !in line -> null
-                    pattern.matches(line.substringBefore('=').trim()) -> line.substringAfter('=')
-                    else -> null
-                }
-            }.toList()
+        return IniFile
+            .entries(text)
+            .filter { it.isIn(section) && pattern.matches(it.key) }
+            .map { it.value }
     }
 
     /** The preference's JSON list. */

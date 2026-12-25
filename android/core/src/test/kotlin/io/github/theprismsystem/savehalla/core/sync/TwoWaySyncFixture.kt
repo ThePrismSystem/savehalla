@@ -62,16 +62,14 @@ abstract class TwoWaySyncFixture {
         CollectResult.Collected(
             "save.gci",
             "local-hash",
-            "identity",
             SaveChange.CHANGED,
             byteArrayOf(1),
-            4,
         )
     protected val uploads = mutableListOf<SaveUpload>()
     protected val stateUploads = mutableListOf<StateUpload>()
     protected var refuseUpload: RommException? = null
     protected val restores = mutableListOf<RestoreRequest>()
-    protected var restoreResult: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(2))
+    protected var restoreResult: RestoreResult = RestoreResult.Restored(byteArrayOf(2))
     protected val source = FakeSource()
 
     /** Run while a backup collects, or after a restore, as another sync or the player would. */
@@ -93,11 +91,6 @@ abstract class TwoWaySyncFixture {
                 layout: String,
                 saveRoot: String,
                 cardPath: String,
-            ) = emptyList<String>()
-
-            override fun profiles(
-                layout: String,
-                saveRoot: String,
             ) = emptyList<String>()
 
             override fun subdirs(layout: String) = listOf("GC")

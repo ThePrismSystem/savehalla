@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ApprovalLinkTest {
-    private fun code(complete: String) = DeviceCode("device-1", "WXYZ-1234", "/pair/device", complete, 600, 5)
+    private fun code(complete: String) = DeviceCode("device-1", "WXYZ-1234", complete, 600, 5)
 
     @Test
     fun theLinkCarriesTheCode() {

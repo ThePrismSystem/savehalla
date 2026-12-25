@@ -12,7 +12,7 @@ import java.util.zip.ZipOutputStream
  * Sigil's Xbox unit (docs/platforms/xbox.md) built from a drive kept as folders, as hakuX keeps its
  * E: drive; sigil 2.0.0 reads Xbox saves only from a disk image. The unit is a zip of the game's
  * `UDATA/<save id>/` and `TDATA/<save id>/` files, each with its time on the drive, hashed as RomM
- * hashes a zip (assets_handler `hash_zip_contents` and `zip_identity_hash`).
+ * hashes a zip (assets_handler `hash_zip_contents`).
  */
 object XboxSaveUnit {
     /** SaveHalla's own layout name for such a drive; it is also the emulator's tag in RomM. */
@@ -46,9 +46,6 @@ object XboxSaveUnit {
     }
 
     fun contentHash(entries: List<Entry>): String = combined(entries)
-
-    /** No Xbox file is a clock, so this is [contentHash], except that a single file is its own hash. */
-    fun identityHash(entries: List<Entry>): String = if (entries.size == 1) md5(entries[0].bytes) else combined(entries)
 
     fun write(
         entries: List<Entry>,

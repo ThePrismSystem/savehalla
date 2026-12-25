@@ -32,13 +32,13 @@ class ProcSnapshotTest {
         process("300", null)
         process("400", "")
         process("self", "org.dolphinemu.dolphinemu\u0000")
-        val running = ProcSnapshot.read(proc, setOf("org.dolphinemu.dolphinemu"))
+        val running = ProcSnapshot.read(ProcSnapshot.names(proc), setOf("org.dolphinemu.dolphinemu"))
         assertEquals(mapOf(100 to "org.dolphinemu.dolphinemu", 101 to "org.dolphinemu.dolphinemu"), running)
     }
 
     @Test
     fun missingProcIsEmpty() {
-        assertEquals(emptyMap(), ProcSnapshot.read(File(proc, "none"), setOf("x")))
+        assertEquals(emptyMap(), ProcSnapshot.names(File(proc, "none")))
     }
 
     @Test
@@ -55,7 +55,7 @@ class ProcSnapshotTest {
         process("self", "org.dolphinemu.dolphinemu\u0000")
         assertEquals(
             mapOf("org.dolphinemu.dolphinemu" to 101),
-            ProcSnapshot.mains(proc, setOf("org.dolphinemu.dolphinemu")),
+            ProcSnapshot.mains(ProcSnapshot.names(proc), setOf("org.dolphinemu.dolphinemu")),
         )
     }
 }

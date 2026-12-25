@@ -290,6 +290,20 @@ class LibraryScannerTest {
         assertEquals(0, saves)
     }
 
+    @Test
+    fun tracksWithoutQuotesAndThoseOfAPlaylistsSheetsAreNotGames() {
+        file("A/a.cue", "FILE a1.bin BINARY\n  TRACK 01 MODE2/2352\n")
+        file("A/a1.bin")
+        file("B/b.gdi", "2\n1 0 4 2352 b1.bin 0\n2 600 0 2352 \"b 2.bin\" 0\n")
+        file("B/b1.bin")
+        file("B/b 2.bin")
+        file("B/b.m3u", "b.gdi\n")
+        file("C/c.m3u", "c.cue\n")
+        file("C/c.cue", "FILE c1.bin BINARY\n")
+        file("C/c1.bin")
+        assertEquals(emptyList(), names(scan()).filter { it.endsWith(".bin") || it == "c.cue" })
+    }
+
     private companion object {
         const val LIMIT = 1024L
     }

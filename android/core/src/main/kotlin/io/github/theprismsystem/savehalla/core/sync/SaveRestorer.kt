@@ -27,7 +27,6 @@ data class RestoreRequest(
 sealed interface RestoreResult {
     /** [state] is sigil's to store, as after a collect. */
     class Restored(
-        val contentHash: String,
         val state: ByteArray,
     ) : RestoreResult
 

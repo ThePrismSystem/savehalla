@@ -3,6 +3,8 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -82,11 +84,19 @@ class TwoWayPlanner(
             when {
                 !hasSave -> null
                 changed -> Token.LocalChange
-                else -> record?.saveToken() ?: Token.LocalChange
+                else -> record?.base?.let(Token::Known) ?: Token.LocalChange
             }
         val remoteSave = remote.saves[target.romId]
-        val synced = record?.saveToken()?.takeIf { record.slot == Settings.SHARED_SLOT }
-        val decided = SyncDecision.decide(local = local, remote = remoteSave?.let(::tokenOf), synced = synced)
+        val synced = record?.base?.let(Token::Known)?.takeIf { record.slot == Settings.SHARED_SLOT }
+        val decided =
+            SyncDecision.decide(
+                local = local,
+                remote =
+                    remoteSave?.let {
+                        Token.Known(SyncedBase.of(it))
+                    },
+                synced = synced,
+            )
         val wentBack = hasSave && remoteSave != null && record?.syncedSaveAt.isAfter(remoteSave.updatedAt)
         val save = if (decided == SyncAction.DOWNLOAD && wentBack) SyncAction.CONFLICT else decided
         val states = states(target, plan, record, remote.states[target.romId].orEmpty())
@@ -145,13 +155,8 @@ class TwoWayPlanner(
 
     /** What the three-way comparison compares: a known copy of a save or state, or a side's state of change. */
     private sealed interface Token {
-        data class Hash(
-            val hash: String,
-        ) : Token
-
-        /** RomM's save by its ID, when RomM has no hash for it. */
-        data class RommId(
-            val id: Int,
+        data class Known(
+            val base: SyncedBase,
         ) : Token
 
         /** Changed on the device; its hash isn't known until it's collected. */
@@ -163,26 +168,10 @@ class TwoWayPlanner(
         data object Synced : Token
     }
 
-    private fun tokenOf(save: RommSave): Token = save.contentHash?.let(Token::Hash) ?: Token.RommId(save.id)
-
-    private fun GameRecord.saveToken(): Token? =
-        contentHash?.let { hash ->
-            hash
-                .removePrefix(ALPHA_ONE_ID)
-                .takeIf { hash.startsWith(ALPHA_ONE_ID) }
-                ?.toIntOrNull()
-                ?.let(Token::RommId) ?: Token.Hash(hash)
-        } ?: pulledSaveId?.let(Token::RommId)
-
     /** Whether this RomM time is later than [other]; not when either can't be read. */
     private fun String?.isAfter(other: String): Boolean {
         val mine = this?.let(RommTime::epochMs)
         val theirs = RommTime.epochMs(other)
         return mine != null && theirs != null && mine > theirs
-    }
-
-    private companion object {
-        /** How alpha.1 recorded a save pulled without RomM's hash: this text, then RomM's ID for it. */
-        const val ALPHA_ONE_ID = "\u0000RomM save "
     }
 }

@@ -10,33 +10,27 @@ import java.io.IOException
  * watched, and all of them when the event log can't be read.
  */
 object ProcSnapshot {
-    /** Process ID to package, for processes whose name (before any `:`) is watched. */
-    fun read(
-        procRoot: File,
-        watched: Set<String>,
-    ): Map<Int, String> =
+    /** Every process's name by its ID: a package, and for its other processes `:` and a name of their own. */
+    fun names(procRoot: File): Map<Int, String> =
         procRoot
             .listFiles()
             .orEmpty()
             .mapNotNull { dir ->
                 val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
-                val name = cmdline(dir)?.substringBefore('\u0000')?.substringBefore(':')
-                if (name != null && name in watched) pid to name else null
+                cmdline(dir)?.substringBefore('\u0000')?.let { pid to it }
             }.toMap()
 
-    /** Package to the process ID of its main process, the one named just like the package. */
-    fun mains(
-        procRoot: File,
+    /** Process ID to package, for the processes in [names] of the [watched] packages. */
+    fun read(
+        names: Map<Int, String>,
         watched: Set<String>,
-    ): Map<String, Int> =
-        procRoot
-            .listFiles()
-            .orEmpty()
-            .mapNotNull { dir ->
-                val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
-                val name = cmdline(dir)?.substringBefore('\u0000')
-                if (name != null && name in watched) name to pid else null
-            }.toMap()
+    ): Map<Int, String> = names.mapValues { it.value.substringBefore(':') }.filterValues { it in watched }
+
+    /** Package to the process ID of its main process, the one in [names] named just like the package. */
+    fun mains(
+        names: Map<Int, String>,
+        watched: Set<String>,
+    ): Map<String, Int> = names.filterValues { it in watched }.map { (pid, name) -> name to pid }.toMap()
 
     /** Deaths, then starts, between two snapshots, in process ID order. */
     fun diff(

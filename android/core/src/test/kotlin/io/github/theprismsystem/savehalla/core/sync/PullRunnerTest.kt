@@ -118,7 +118,7 @@ class PullRunnerTest {
     }
 
     private inner class FakeRestorer : SaveRestorer {
-        var result: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(9))
+        var result: RestoreResult = RestoreResult.Restored(byteArrayOf(9))
         var writes: String? = "restored save"
         var writesTo = gci(gshe)
         var throws: Exception? = null

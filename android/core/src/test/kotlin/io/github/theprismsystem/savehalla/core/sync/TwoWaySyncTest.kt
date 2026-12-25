@@ -248,7 +248,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     fun unchangedSaveMissingFromRommIsUploaded() {
         synced(hash = "local-hash", slot = "Thor")
         collected =
-            CollectResult.Collected("save.gci", "local-hash", "identity", SaveChange.UNCHANGED, byteArrayOf(1), 4)
+            CollectResult.Collected("save.gci", "local-hash", SaveChange.UNCHANGED, byteArrayOf(1))
         assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
         assertEquals("autosave", uploads.single().slot)
     }
@@ -525,7 +525,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         assertEquals(emptyList(), uploads)
         assertEquals("local-hash", record().contentHash)
         changeHere()
-        collected = CollectResult.Collected("save.gci", "newer-hash", "identity", SaveChange.CHANGED, byteArrayOf(1), 4)
+        collected = CollectResult.Collected("save.gci", "newer-hash", SaveChange.CHANGED, byteArrayOf(1))
         assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
     }
 
@@ -545,7 +545,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     fun aRestoreThatCameUndoneIsDoneAgain() {
         synced()
         changeHere()
-        collected = CollectResult.Collected("save.gci", "old", "identity", SaveChange.RESTORE_UNDONE, byteArrayOf(1), 4)
+        collected = CollectResult.Collected("save.gci", "old", SaveChange.RESTORE_UNDONE, byteArrayOf(1))
         source.saves = listOf(remote("synced"))
         val result = sync()
         assertEquals(1, result.pulled)
@@ -558,7 +558,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     fun aRestoreThatCameUndoneGoesUpWhenRommLostItsSave() {
         synced()
         changeHere()
-        collected = CollectResult.Collected("save.gci", "old", "identity", SaveChange.RESTORE_UNDONE, byteArrayOf(1), 4)
+        collected = CollectResult.Collected("save.gci", "old", SaveChange.RESTORE_UNDONE, byteArrayOf(1))
         assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
         assertTrue(record().sigilBehind)
     }

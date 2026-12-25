@@ -10,10 +10,12 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.settled
 import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
+import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.backup.withState
@@ -157,7 +159,7 @@ class PullRunner(
                         pass.access.write("$root/$path", File(copy.folder, path))
                     }
                     (replaced - copy.paths.toSet()).forEach { pass.access.remove("$root/$it") }
-                    RestoreResult.Restored("", ByteArray(0))
+                    RestoreResult.Restored(ByteArray(0))
                 }
         }
     }
@@ -413,11 +415,7 @@ private fun restored(
             if (pulled == null) {
                 restored
             } else {
-                restored.copy(
-                    contentHash = pulled.contentHash,
-                    pulledSaveId = pulled.id.takeIf { pulled.contentHash == null },
-                    syncedSaveAt = pulled.updatedAt,
-                    slot = Settings.SHARED_SLOT,
+                restored.syncedWith(SyncedBase.of(pulled), Settings.SHARED_SLOT, pulled.updatedAt).copy(
                     layout = run.definition.layout,
                     pulledAtMs = nowMs,
                 )

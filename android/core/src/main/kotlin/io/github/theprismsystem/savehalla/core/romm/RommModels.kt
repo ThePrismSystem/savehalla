@@ -11,7 +11,6 @@ data class Heartbeat(
 data class DeviceCode(
     val deviceCode: String,
     val userCode: String,
-    val verificationPath: String,
     val verificationPathComplete: String,
     val expiresIn: Int,
     val interval: Int,

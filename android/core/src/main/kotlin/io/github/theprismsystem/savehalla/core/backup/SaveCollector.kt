@@ -28,12 +28,6 @@ interface SaveCollector {
 
     /** The folders under the save root the emulator writes saves into, relative to the root. */
     fun subdirs(layout: String): List<String>
-
-    /** The emulator's user profiles, for layouts that have them; empty otherwise. */
-    fun profiles(
-        layout: String,
-        saveRoot: String,
-    ): List<String>
 }
 
 /** [listing] is the save root's files, relative to it; empty lets sigil list the root itself. */
@@ -79,23 +73,18 @@ sealed interface CollectResult {
     data class Collected(
         val artifact: String,
         val contentHash: String,
-        val identityHash: String,
         val change: SaveChange,
         /** Store it once the upload succeeded. */
         val state: ByteArray,
-        val size: Long,
     ) : CollectResult {
         override fun equals(other: Any?): Boolean =
             other is Collected &&
                 artifact == other.artifact &&
                 contentHash == other.contentHash &&
-                identityHash == other.identityHash &&
                 change == other.change &&
-                state.contentEquals(other.state) &&
-                size == other.size
+                state.contentEquals(other.state)
 
-        override fun hashCode(): Int =
-            listOf(artifact, contentHash, identityHash, change, state.contentHashCode(), size).hashCode()
+        override fun hashCode(): Int = listOf(artifact, contentHash, change, state.contentHashCode()).hashCode()
     }
 
     data object NoSaves : CollectResult

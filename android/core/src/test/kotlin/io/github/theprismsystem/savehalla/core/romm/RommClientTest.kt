@@ -87,7 +87,7 @@ class RommClientTest {
                     """"verification_path_complete":"/pair?code=ABCD-EFGH","expires_in":600,"interval":5}""",
             )
             val code = client.startDeviceSignIn("id-1", "Thor", "0.1.0", SignInScopes.of(uploadGames = false))
-            assertEquals(DeviceCode("dc", "ABCD-EFGH", "/pair", "/pair?code=ABCD-EFGH", 600, 5), code)
+            assertEquals(DeviceCode("dc", "ABCD-EFGH", "/pair?code=ABCD-EFGH", 600, 5), code)
             val request = server.takeRequest()
             assertEquals("/api/auth/device/init", request.url.encodedPath)
             val body = Json.parseToJsonElement(requireNotNull(request.body).utf8()).jsonObject
