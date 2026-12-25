@@ -47,7 +47,8 @@ class UploadGamesViewModelDeviceTest {
             val model = UploadGamesViewModel(app)
             model.turn(true)
             withTimeout(WAIT_MS) { while (!graph.settings.read().uploadGames) delay(POLL_MS) }
-            assertTrue(uploads().any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING })
+            // The setting is written before the work is scheduled, so seeing it on doesn't mean the work is there yet.
+            withTimeout(WAIT_MS) { while (uploads().none { it.state.isScheduled }) delay(POLL_MS) }
             model.turn(false)
             withTimeout(WAIT_MS) { while (graph.settings.read().uploadGames) delay(POLL_MS) }
             withTimeout(WAIT_MS) { while (uploads().any { !it.state.isFinished }) delay(POLL_MS) }
@@ -55,6 +56,8 @@ class UploadGamesViewModelDeviceTest {
         }
 
     private fun uploads() = work.getWorkInfosForUniqueWork(UploadGamesWorker.NAME).get()
+
+    private val WorkInfo.State.isScheduled get() = this == WorkInfo.State.ENQUEUED || this == WorkInfo.State.RUNNING
 
     private companion object {
         const val WAIT_MS = 10_000L
