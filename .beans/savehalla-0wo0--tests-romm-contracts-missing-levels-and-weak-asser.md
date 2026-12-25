@@ -1,11 +1,11 @@
 ---
 # savehalla-0wo0
 title: 'Tests: RomM contracts, missing levels and weak assertions'
-status: todo
+status: completed
 type: epic
 priority: high
 created_at: 2026-12-24T14:29:02Z
-updated_at: 2026-12-24T14:29:02Z
+updated_at: 2026-12-25T00:39:40Z
 parent: savehalla-u9d5
 ---
 
