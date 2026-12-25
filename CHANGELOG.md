@@ -41,6 +41,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A save folder that an emulator's settings keep in a set of folders is read. Android writes these
+  files indented, and the indenting ended up in the folder's path, so SaveHalla found no saves.
 - ARMSX1 memory cards are found in the data folder you picked in its setup, such as one on an SD
   card.
 - A folder picked under Documents in Android's file picker is read as the Documents folder it is.
