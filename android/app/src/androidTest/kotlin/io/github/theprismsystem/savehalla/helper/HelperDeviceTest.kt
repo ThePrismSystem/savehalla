@@ -171,6 +171,21 @@ class HelperDeviceTest {
         }
 
     @Test
+    fun aSavesEmptyFolderIsMadeInAnotherAppsFolder() =
+        runBlocking {
+            val files = "/data/data/$FAKE/files"
+            val folder = "round-trip-${System.nanoTime()}"
+            val access = RootFileAccess(session)
+            assertTrue(access.makeFolder(files, "$folder/empty"))
+            assertEquals(listOf("empty" to true), access.list(files, folder)?.map { it.name to it.isDirectory })
+            // The emulator couldn't write to a folder root owned.
+            val like = shell("stat -c %u:%g $files").trim()
+            assertEquals(like, shell("stat -c %u:%g $files/$folder/empty").trim())
+            shell("rm -r $files/$folder")
+            Unit
+        }
+
+    @Test
     fun anXboxDriveKeepsItsTimesThroughTheHelper() =
         runBlocking {
             val drive = File(context.filesDir, "hakux/Partition1").also { it.deleteRecursively() }
@@ -284,9 +299,9 @@ class HelperDeviceTest {
             Unit
         }
 
-    private fun shell(command: String) {
+    private fun shell(command: String): String {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }.decodeToString()
     }
 
     private companion object {

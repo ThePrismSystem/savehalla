@@ -8,14 +8,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.packageOfKey
-import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.stateSlots
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
@@ -43,7 +44,7 @@ class StatusViewModel(
 ) : AndroidViewModel(app) {
     private val graph = SyncGraph.get(app)
     private val work = WorkManager.getInstance(app)
-    private val versions = MutableStateFlow<Map<Int, Int>>(emptyMap())
+    private val versions = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val ticks = flow { while (true) emit(System.currentTimeMillis()).also { delay(TICK_MS) } }
     private val focusedKey = MutableStateFlow<String?>(null)
     private val onScreen = MutableStateFlow(false)
@@ -67,7 +68,7 @@ class StatusViewModel(
             graph.helperRunning,
         ) { now, sync, periodic, uploading, _ -> build(now, sync, periodic, uploading) }
             .combine(versions) { state, counts ->
-                state.copy(details = state.details.mapValues { (_, d) -> d.copy(versions = d.romId?.let(counts::get)) })
+                state.copy(details = state.details.mapValues { (key, d) -> d.copy(versions = counts[key]) })
             }.combine(graph.uploadingGame) { state, path ->
                 state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
             }.flowOn(Dispatchers.IO)
@@ -93,32 +94,24 @@ class StatusViewModel(
                 .games
                 .associateBy { it.path }
         val matches = StatusRows.matches(records, pending.keys.mapNotNull(library::get), catalog, graph.answers.read())
-        val pkgs =
-            records.games.keys.associate { pathOfKey(it) to packageOfKey(it) } + pending +
-                uploading.entries.associate { (pkg, path) -> path to pkg }
         val waitingFor = graph.waiting.read().byEmulator
         val waiting =
             sync
                 .filter { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
                 .flatMap { info ->
                     SyncEmulatorWorker.packagesOf(info).mapNotNull { pkg ->
-                        waitingFor[pkg]?.let {
-                            it to
-                                info.nextScheduleTimeMillis
-                        }
+                        waitingFor[pkg]?.let { GameKey(pkg, it) to info.nextScheduleTimeMillis }
                     }
                 }.toMap()
-        val activity = SyncActivity(uploading.values.toSet(), waiting, periodic.firstOrNull()?.nextScheduleTimeMillis)
-        val names =
-            pkgs.mapValues { graph.nameOf(it.value) } +
-                records.games.keys.associateWith { graph.nameOf(packageOfKey(it)) }
-        val (needs, recent) = StatusRows.from(records, matches, activity, names)
-        val titles = recent.filter { it.path in activity.uploading }.map { it.title }
+        val inFlight = uploading.map { (pkg, path) -> GameKey(pkg, path) }.toSet()
+        val activity = SyncActivity(inFlight, waiting, periodic.firstOrNull()?.nextScheduleTimeMillis)
+        val (needs, recent) = StatusRows.from(records, matches, activity, pending, graph::nameOf)
+        val titles = recent.filter { it.kind == RowKind.UPLOADING }.map { it.title }
         return StatusUiState(
             summary = StatusModel.summary(graph.statusInput(sync, titles)),
             needs = needs,
             recent = recent,
-            details = details(pkgs, records, catalog, matches),
+            details = (needs + recent).associate { it.key to details(it, records, catalog, matches) },
             onThor = Build.MODEL.contains(THOR, ignoreCase = true),
             lastCheckMs =
                 graph.times
@@ -135,32 +128,26 @@ class StatusViewModel(
     }
 
     private fun details(
-        pkgs: Map<String, String>,
+        row: StatusRow,
         records: SyncRecords,
         catalog: RommCatalog,
         matches: Map<String, MatchResult>,
-    ): Map<String, FocusDetails> =
-        pkgs.mapValues { (path, pkg) ->
-            val record = records.game(pkg, path)
-            val rom = record?.let { catalog.byId(it.romId) }
-            // A game waiting for an answer has no RomM game yet; its candidates share its platform.
-            val slug = (rom ?: (matches[path] as? MatchResult.Several)?.candidates?.firstOrNull())?.platformSlug
-            FocusDetails(
-                pkg = pkg,
-                platform = slug?.let { catalog.platformName(it) ?: it },
-                romId = rom?.id,
-                deviceAtMs = record?.snapshot?.values?.maxOfOrNull { it.mtimeMs },
-                rommAtMs = record?.uploadedAtMs,
-                emulatorVersion = record?.emulatorVersion,
-                stateSlots =
-                    record
-                        ?.stateHashes
-                        ?.keys
-                        ?.toList()
-                        .orEmpty(),
-                versions = null,
-            )
-        }
+    ): FocusDetails {
+        val record = row.pkg?.let { records.game(it, row.path) }
+        val rom = record?.let { catalog.byId(it.romId) }
+        // A game waiting for an answer has no RomM game yet; its candidates share its platform.
+        val slug = (rom ?: (matches[row.path] as? MatchResult.Several)?.candidates?.firstOrNull())?.platformSlug
+        return FocusDetails(
+            platform = slug?.let { catalog.platformName(it) ?: it },
+            romId = rom?.id,
+            layout = row.pkg?.let { Versions.layoutOf(it, row.path, records, graph.definitions) },
+            deviceAtMs = record?.snapshot?.values?.maxOfOrNull { it.mtimeMs },
+            rommAtMs = record?.uploadedAtMs,
+            emulatorVersion = record?.emulatorVersion,
+            stateSlots = record?.stateSlots().orEmpty(),
+            versions = null,
+        )
+    }
 
     /**
      * The game the Status screen has focused while it's on screen: the one picked last, or the
@@ -182,18 +169,23 @@ class StatusViewModel(
     /** Counts RomM's versions in the slot this device uploads to when a game gets focus. */
     fun focus(row: StatusRow) {
         focusedKey.value = row.key
-        val romId =
-            state.value
-                ?.details
-                ?.get(row.path)
-                ?.romId ?: return
+        val details = state.value?.details?.get(row.key)
+        val romId = details?.romId ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val client = graph.romm() ?: return@launch
             val settings = graph.settings.read()
             val deviceId = settings.signedIn?.deviceId ?: return@launch
             try {
-                val count = Versions.list(client.sync, romId, settings.versionSlots(deviceId), deviceId).size
-                versions.update { it + (romId to count) }
+                val count =
+                    Versions
+                        .list(
+                            client.sync,
+                            romId,
+                            settings.versionSlots(deviceId),
+                            deviceId,
+                            details.layout,
+                        ).size
+                versions.update { it + (row.key to count) }
             } catch (_: RommException) {
                 // The count waits for the next focus.
             }
@@ -201,11 +193,7 @@ class StatusViewModel(
     }
 
     fun uploadNow(row: StatusRow) {
-        state.value
-            ?.details
-            ?.get(row.path)
-            ?.pkg
-            ?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
+        row.pkg?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
     }
 
     fun startHelper() = StartHelperWorker.enqueue(getApplication())

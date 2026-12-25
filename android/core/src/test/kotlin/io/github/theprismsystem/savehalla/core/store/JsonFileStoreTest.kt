@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.store
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -91,7 +92,7 @@ class JsonFileStoreTest {
             """.trimIndent(),
         )
         val read = JsonFileStore(records, SyncRecords.serializer()) { SyncRecords() }.read()
-        assertEquals(mapOf("a:/g/one.iso" to Answer(Choice.KEEP_ROMM, remoteId = 70)), read.answers)
+        assertEquals(mapOf(ConflictKey.parse("a:/g/one.iso") to Answer(Choice.KEEP_ROMM, remoteId = 70)), read.answers)
         assertEquals(setOf("a"), read.ownSync)
     }
 

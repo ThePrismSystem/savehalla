@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -10,7 +12,8 @@ import kotlin.test.assertTrue
 
 class ConflictsTest {
     private val save = Conflict("/g/gshe.iso", 1, "org.dolphinemu.dolphinemu")
-    private val state = Conflict("/g/gshe.iso", 1, "org.dolphinemu.dolphinemu", slot = 2)
+    private val state =
+        Conflict("/g/gshe.iso", 1, "org.dolphinemu.dolphinemu", slot = 2, statePath = "StateSaves/GSHE01.s02")
     private val records = SyncRecords(conflicts = mapOf(save.key to save, state.key to state))
 
     @Test
@@ -27,8 +30,11 @@ class ConflictsTest {
 
     @Test
     fun keyOfAStateNamesItsSlot() {
-        assertEquals("org.dolphinemu.dolphinemu:/g/gshe.iso", save.key)
-        assertEquals("org.dolphinemu.dolphinemu:/g/gshe.iso#2", state.key)
+        assertEquals("org.dolphinemu.dolphinemu:/g/gshe.iso", save.key.toString())
+        assertEquals(
+            ConflictKey(GameKey("org.dolphinemu.dolphinemu", "/g/gshe.iso"), "StateSaves/GSHE01.s02"),
+            state.key,
+        )
     }
 
     @Test
@@ -63,6 +69,6 @@ class ConflictsTest {
 
     @Test
     fun answerForAnUnknownConflictChangesNothing() {
-        assertEquals(records, Conflicts.answer(records, "/g/other.iso", Choice.KEEP_DEVICE))
+        assertEquals(records, Conflicts.answer(records, ConflictKey.parse("/g/other.iso"), Choice.KEEP_DEVICE))
     }
 }

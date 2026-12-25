@@ -1,13 +1,19 @@
 package io.github.theprismsystem.savehalla.core.sync
+
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -22,6 +28,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class VersionsTest {
     private val dir: File = Files.createTempDirectory("versions").toFile()
@@ -34,6 +42,7 @@ class VersionsTest {
     private val restorer = Restorer()
     private var running = false
     private var helperGone = false
+    private var problem: String? = null
     private var unreachable: RommException? = null
     private val runner =
         PullRunner(source, restorer, records, {
@@ -58,9 +67,9 @@ class VersionsTest {
             if (it ==
                 PKG
             ) {
-                listOf(glance)
+                LaunchGlances(listOf(glance))
             } else {
-                emptyList()
+                LaunchGlances(emptyList(), problem)
             }
         }) { if (helperGone) throw HelperGone() else running }
 
@@ -136,7 +145,7 @@ class VersionsTest {
             )
         assertEquals(
             listOf(3, 2, 1),
-            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT), "dev-1") }.map { it.id },
+            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT), "dev-1", LAYOUT) }.map { it.id },
         )
         assertEquals(listOf(listOf(1) to Settings.SHARED_SLOT), source.asked)
     }
@@ -153,7 +162,7 @@ class VersionsTest {
                 save(2, "2026-12-22T10:00:00", slot = "Thor (01234567)"),
                 save(3, "2026-12-21T10:00:00", slot = "Other Thor"),
             )
-        assertEquals(listOf(2, 1), runBlocking { Versions.list(source, 1, slots, "dev-1") }.map { it.id })
+        assertEquals(listOf(2, 1), runBlocking { Versions.list(source, 1, slots, "dev-1", null) }.map { it.id })
         // Two-way and nameless devices had no other slot.
         assertEquals(listOf("autosave"), settings.copy(mode = SyncMode.TWO_WAY).versionSlots("0123456789abcdef"))
         assertEquals(listOf("0123456789abcdef"), Settings().versionSlots("0123456789abcdef"))
@@ -208,7 +217,7 @@ class VersionsTest {
             }
         assertEquals(
             RestoreOutcome.Incomplete,
-            restoreCopy(Versions(runner, broken, { listOf(glance) }) { false }),
+            restoreCopy(Versions(runner, broken, { LaunchGlances(listOf(glance)) }) { false }),
         )
     }
 
@@ -231,7 +240,7 @@ class VersionsTest {
 
     @Test
     fun failedRestorePutsTheSafetyCopyBack() {
-        restorer.result = RestoreResult.Refused(RestoreResult.IO, "disk full")
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
         assertEquals(
             RestoreOutcome.Failed("IO: disk full"),
             runBlocking {
@@ -277,6 +286,72 @@ class VersionsTest {
         assertEquals("old save", File(root, gci(gshe)).readText())
     }
 
+    @Test
+    fun onlyVersionsTheEmulatorCanReadAreListed() {
+        source.listed =
+            listOf(save(1, "2026-12-20T10:00:00"), save(2, "2026-12-21T10:00:00").copy(emulator = "gambatte"))
+
+        fun listed(layout: String?) =
+            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT), "dev-1", layout) }.map { it.id }
+        assertEquals(listOf(1), listed(LAYOUT))
+        assertEquals(listOf(2), listed("gambatte"))
+        assertEquals(listOf(2, 1), listed(null))
+    }
+
+    @Test
+    fun aFolderThatCouldntBeReadIsWhyTheGameIsMissing() {
+        problem = "SaveHalla can't read the memory card a.raw."
+        val outcome = runBlocking { versions.restore(gshe.game.path, save(2, "x"), "org.other") }
+        assertEquals(RestoreOutcome.Failed("SaveHalla can't read the memory card a.raw."), outcome)
+    }
+
+    @Test
+    fun theEmulatorThatSyncedTheGameLastIsTheOneShown() {
+        val game = gshe.game
+        val here = GameRecord(1, uploadedAtMs = 5)
+        val there = GameRecord(1, uploadedAtMs = 2, pulledAtMs = 9)
+
+        fun packageFor(
+            records: SyncRecords,
+            of: LocalGame = game,
+        ) = Versions.packageFor(of, records, listOf(dolphin), setOf(PKG))
+        val both = SyncRecords(mapOf(GameKey("org.a", game.path) to here, GameKey("org.b", game.path) to there))
+        assertEquals("org.b", packageFor(both))
+        assertEquals("org.in", packageFor(SyncRecords(), game.copy(installedBy = "org.in")))
+        assertEquals(PKG, packageFor(SyncRecords()))
+        assertNull(Versions.packageFor(game, SyncRecords(), listOf(dolphin), emptySet()))
+    }
+
+    @Test
+    fun theLayoutIsTheOneTheGameLastSyncedIn() {
+        val ra = dolphin.copy(packages = listOf("org.ra"), perCore = true)
+        val key = GameKey("org.ra", "/g/a.gba")
+        val synced = SyncRecords(mapOf(key to GameRecord(1, layout = "mgba")))
+
+        fun layout(
+            pkg: String,
+            records: SyncRecords = SyncRecords(),
+        ) = Versions.layoutOf(pkg, "/g/a.gba", records, listOf(dolphin, ra))
+        assertEquals("mgba", layout("org.ra", synced))
+        // Which core plays a game RetroArch hasn't synced takes a look at its folders.
+        assertNull(layout("org.ra"))
+        assertEquals(LAYOUT, layout(PKG))
+        assertNull(layout("org.unknown"))
+    }
+
+    @Test
+    fun aProfileToPickIsWhyNothingWasRestored() {
+        restorer.result = RestoreResult.Refused(Refusal.PickProfile(listOf("1", "2")))
+        val outcome = runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) }
+        assertTrue("profile" in assertIs<RestoreOutcome.Failed>(outcome).message)
+    }
+
+    @Test
+    fun aGameSyncedButNeverUploadedStillNamesItsEmulator() {
+        val records = SyncRecords(mapOf(GameKey("org.a", gshe.game.path) to GameRecord(1)))
+        assertEquals("org.a", Versions.packageFor(gshe.game, records, emptyList(), emptySet()))
+    }
+
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
         const val LAYOUT = "dolphin_standalone"
@@ -293,7 +368,8 @@ class VersionsTest {
 
     @Test
     fun anIoErrorWithoutAMessageSaysTheHelperStoppedAnswering() {
-        val quiet = Versions(runner, LocalRootAccess(), { listOf(glance) }) { throw java.io.IOException() }
+        val quiet =
+            Versions(runner, LocalRootAccess(), { LaunchGlances(listOf(glance)) }) { throw java.io.IOException() }
         assertEquals(
             RestoreOutcome.Failed(HelperGone.MESSAGE),
             runBlocking { quiet.restore(gshe.game.path, save(2, "x"), PKG) },

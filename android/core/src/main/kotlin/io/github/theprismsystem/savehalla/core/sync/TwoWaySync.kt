@@ -104,9 +104,7 @@ class TwoWaySync(
             TwoWayPlanner(input.pass.run.definition, deviceId)
                 .decide(input.targets, input.plan, known.forPackage(pkg), remote)
                 .map { decision ->
-                    val byState = decision.states.associateBy { it.slot }
-                    TwoWayStep.of(decision, known.answers, pkg) { slot ->
-                        val state = byState[slot]
+                    TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
                 }.map { withoutSame(input, runner, it) }
@@ -116,7 +114,7 @@ class TwoWaySync(
         refusedFromRomm(pkg, remote)
         val pulls =
             if (outcome is BackupOutcome.Done) {
-                TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps)
+                TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps.restoring(outcome.undone))
             } else {
                 Pulls(stop = outcome)
             }
@@ -181,7 +179,7 @@ class TwoWaySync(
                         }
                     save +
                         step.states.filter { it.second == SyncAction.CONFLICT }.map { (state, _) ->
-                            step.conflict(pkg, state.slot, input.stateEntry(state))
+                            step.conflict(pkg, state, input.stateEntry(state))
                         }
                 }.associateBy { it.key }
         val stale = steps.flatMap { it.stale }.toSet()
@@ -203,7 +201,7 @@ class TwoWaySync(
                 conflicts =
                     all.conflicts.mapValues { (_, conflict) ->
                         val save = remote.saves[conflict.romId]
-                        val refused = conflict.pkg == pkg && conflict.slot == null && !conflict.rommSideKnown
+                        val refused = conflict.pkg == pkg && conflict.statePath == null && !conflict.rommSideKnown
                         if (refused && save != null) {
                             conflict.withRemote(save)
                         } else {
@@ -237,6 +235,7 @@ class TwoWaySync(
             // Also the plan's own: a save matched to another ROM, which sigil sees as unchanged.
             force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force || it in kept }.toSet(),
             overwrite = kept,
+            inRomm = steps.filter { it.decision.remoteSave != null }.map { it.path }.toSet(),
         )
     }
 
@@ -246,13 +245,14 @@ class TwoWaySync(
         target: GameTarget,
         state: StateDecision,
     ): StateTarget? {
-        val planned = input.plan.states.firstOrNull { it.target.game.path == target.game.path && it.slot == state.slot }
+        val planned = input.plan.states.firstOrNull { it.target.game.path == target.game.path && it.path == state.path }
         val sha =
             records
                 .read()
                 .game(input.pass.run.pkg, target.game.path)
-                ?.stateHashes
-                ?.get(state.slot)
+                ?.states
+                ?.get(state.path)
+                ?.sha256
         val entry = input.snapshot.entries[state.path]
         val unchanged =
             if (sha != null && entry != null) StateTarget(target, state.slot, state.path, sha, entry) else null
@@ -283,6 +283,10 @@ class TwoWaySync(
         }
     }
 }
+
+/** These steps, with the save of each game in [undone] coming down again. */
+private fun List<TwoWayStep>.restoring(undone: List<String>): List<TwoWayStep> =
+    map { if (it.path in undone) it.copy(save = SyncAction.DOWNLOAD, again = true) else it }
 
 /** Why a run backed up only: RomM answered, but wouldn't list its saves. */
 private fun fallbackOf(e: RommException) =

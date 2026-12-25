@@ -6,8 +6,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
-import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -38,9 +38,8 @@ class TwoWayPlannerTest {
     private fun record(
         hash: String? = "synced",
         slot: String? = "autosave",
-        stateHashes: Map<Int, String> = emptyMap(),
-        stateRemote: Map<Int, String> = emptyMap(),
-    ) = GameRecord(1, contentHash = hash, slot = slot, stateHashes = stateHashes, stateRemoteHashes = stateRemote)
+        states: Map<String, StateRecord> = emptyMap(),
+    ) = GameRecord(1, contentHash = hash, slot = slot, states = states)
 
     private fun decide(
         record: GameRecord? = record(),
@@ -55,7 +54,7 @@ class TwoWayPlannerTest {
                 here.entries,
                 mapOf(gshe.game.path to here.stateFiles),
             )
-        val records = SyncRecords(listOfNotNull(record?.let { gshe.game.path to it }).toMap())
+        val records = listOfNotNull(record?.let { gshe.game.path to it }).toMap()
         return planner.decide(listOf(gshe), plan, records, RemoteView.of(saves, states, LAYOUT))
     }
 
@@ -65,7 +64,7 @@ class TwoWayPlannerTest {
         val entries: Map<String, Map<String, FileEntry>> =
             mapOf(gshe.game.path to mapOf(gci(gshe) to entry(gci(gshe)))),
         val changedStates: List<StateTarget> = emptyList(),
-        val stateFiles: Map<Int, String> = emptyMap(),
+        val stateFiles: Map<String, Int> = emptyMap(),
     )
 
     private fun single(decisions: List<GameDecision>): GameDecision = decisions.single()
@@ -161,7 +160,13 @@ class TwoWayPlannerTest {
         val decision =
             single(
                 decide(
-                    record(stateHashes = mapOf(1 to "sha1", 2 to "sha2"), stateRemote = mapOf(1 to "r1", 2 to "r2")),
+                    record(
+                        states =
+                            mapOf(
+                                path(1) to StateRecord(1, "sha1", "r1"),
+                                path(2) to StateRecord(2, "sha2", "r2"),
+                            ),
+                    ),
                     saves = listOf(save("synced")),
                     states =
                         listOf(
@@ -172,7 +177,7 @@ class TwoWayPlannerTest {
                     here =
                         Here(
                             changedStates = listOf(changedState(2)),
-                            stateFiles = mapOf(1 to path(1), 2 to path(2)),
+                            stateFiles = mapOf(path(1) to 1, path(2) to 2),
                         ),
                 ),
             )
@@ -199,15 +204,15 @@ class TwoWayPlannerTest {
                 emptyList(),
                 emptyList(),
                 mapOf(quest.game.path to mapOf(gci(gshe) to entry(gci(gshe)))),
-                mapOf(quest.game.path to mapOf(1 to here)),
+                mapOf(quest.game.path to mapOf(here to 1)),
             )
-        val synced = record(stateHashes = mapOf(1 to "sha1"), stateRemote = mapOf(1 to "r1"))
+        val synced = record(states = mapOf(here to StateRecord(1, "sha1", "r1")))
         val decision =
             planner
                 .decide(
                     listOf(quest),
                     plan,
-                    SyncRecords(mapOf(quest.game.path to synced)),
+                    mapOf(quest.game.path to synced),
                     RemoteView.of(
                         listOf(save("synced")),
                         listOf(theirs, state("Other Game.state2", "r2", id = 6)),
@@ -222,9 +227,9 @@ class TwoWayPlannerTest {
         val decision =
             single(
                 decide(
-                    record(stateHashes = mapOf(1 to "sha1"), stateRemote = mapOf(1 to "r1")),
+                    record(states = mapOf(path(1) to StateRecord(1, "sha1", "r1"))),
                     states = listOf(state("GSHE01.s01", "r1-new")),
-                    here = Here(changedStates = listOf(changedState(1)), stateFiles = mapOf(1 to path(1))),
+                    here = Here(changedStates = listOf(changedState(1)), stateFiles = mapOf(path(1) to 1)),
                 ),
             )
         assertEquals(SyncAction.CONFLICT, decision.states.single().action)
@@ -244,10 +249,10 @@ class TwoWayPlannerTest {
 
     @Test
     fun stateThisDeviceUploadedBeforeIsItsBase() {
-        val backedUp = record(stateHashes = mapOf(1 to "sha1"))
+        val backedUp = record(states = mapOf(path(1) to StateRecord(1, "sha1")))
         val ours = state("GSHE01.s01", "r1", origin = DEVICE)
         val theirs = state("GSHE01.s01", "r1", origin = "other")
-        val files = mapOf(1 to path(1))
+        val files = mapOf(path(1) to 1)
         assertEquals(
             SyncAction.NOTHING,
             single(decide(backedUp, states = listOf(ours), here = Here(stateFiles = files))).states.single().action,
@@ -265,10 +270,31 @@ class TwoWayPlannerTest {
                 decide(
                     record(),
                     states = listOf(state("GSHE01.s01", "r1")),
-                    here = Here(changedStates = listOf(changedState(1)), stateFiles = mapOf(1 to path(1))),
+                    here = Here(changedStates = listOf(changedState(1)), stateFiles = mapOf(path(1) to 1)),
                 ),
             )
         assertEquals(SyncAction.CONFLICT, decision.states.single().action)
+    }
+
+    /** RomM's state is of another version of the game, so it goes beside this one, not over it. */
+    @Test
+    fun aStateOfAnotherVersionInTheSameSlotIsItsOwn() {
+        val rule = StateRule("sstates", "^(?<id>[^ ]+) \\((?<crc>\\w+)\\)\\.(?<slot>\\d+)\\.p2s$", IdForm.TITLE_ID)
+        val here = "sstates/47534845 (AAAAAAAA).01.p2s"
+        val there = "47534845 (BBBBBBBB).01.p2s"
+        val plan =
+            BackupPlan(
+                emptyList(),
+                listOf(StateTarget(gshe, 1, here, "sha", entry(here))),
+                stateFiles = mapOf(gshe.game.path to mapOf(here to 1)),
+            )
+        val decided =
+            TwoWayPlanner(dolphin.copy(states = listOf(rule)), DEVICE)
+                .decide(listOf(gshe), plan, emptyMap(), RemoteView.of(emptyList(), listOf(state(there, "r1")), LAYOUT))
+        assertEquals(
+            listOf(here to SyncAction.UPLOAD, "sstates/$there" to SyncAction.DOWNLOAD),
+            decided.single().states.map { it.path to it.action },
+        )
     }
 
     private companion object {

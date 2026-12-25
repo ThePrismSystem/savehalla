@@ -23,7 +23,7 @@ internal object OneFilePerRom {
         files: (GameTarget) -> Set<String>,
     ): Settled {
         val rest = targets.groupBy { it.romId }.values.flatMap { group -> group - keptOf(group, files).toSet() }
-        return Settled(rest.map { it.game.path }.toSet(), rest.filter { files(it).isNotEmpty() }.map { it.game.path })
+        return Settled(rest.flatMap { it.paths }.toSet(), rest.filter { files(it).isNotEmpty() }.map { it.game.path })
     }
 
     private fun keptOf(

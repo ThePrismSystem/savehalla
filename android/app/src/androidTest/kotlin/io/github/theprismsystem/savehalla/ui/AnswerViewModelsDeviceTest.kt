@@ -58,7 +58,16 @@ class AnswerViewModelsDeviceTest {
         runBlocking<Unit> {
             // A state's conflict is kept under its game's path and slot.
             val conflict =
-                Conflict(game, ROM, pkg, slot = 1, remoteId = 70, remoteDevice = "dev-2", remoteDeviceName = "Odin")
+                Conflict(
+                    game,
+                    ROM,
+                    pkg,
+                    slot = 1,
+                    statePath = "states/a.s01",
+                    remoteId = 70,
+                    remoteDevice = "dev-2",
+                    remoteDeviceName = "Odin",
+                )
             graph.records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
             val model = ConflictViewModel(app)
             model.open(conflict.key)

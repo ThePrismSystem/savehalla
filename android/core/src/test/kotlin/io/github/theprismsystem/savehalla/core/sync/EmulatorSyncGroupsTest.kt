@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
@@ -137,7 +138,13 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         pkg: String,
     ): LaunchDecision {
         val sync = glanceSync(definitions)
-        return runBlocking { LaunchCheck(saveSource, records::read, { sync.glance(it, access) }).check(pkg, "dev-1") }
+        return runBlocking {
+            LaunchCheck(
+                saveSource,
+                records::read,
+                { sync.glance(it, access).seen },
+            ).check(pkg, "dev-1")
+        }
     }
 
     /** Whether a safety copy of [name] was kept before the restore. */
@@ -200,7 +207,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(emptyList(), saves)
         assertEquals(
             emptyList(),
-            runBlocking { glanceSync(listOf(dolphin, retroarch)).glance(raPkg, access) }.flatMap { it.targets },
+            runBlocking { glanceSync(listOf(dolphin, retroarch)).glance(raPkg, access).seen }.flatMap { it.targets },
         )
         stores.answers.update { it.insteadOfOthers(copy.path, 9) }
         raSync()
@@ -273,7 +280,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         val game = retroArchGame(history = false)
         write("saves/mGBA/Quest (USA).srm", under = ra)
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), raSync())
-        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
         assertEquals(emptyList(), requests)
     }
 
@@ -283,7 +290,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         File(ra, "retroarch.cfg").delete()
         write("saves/mGBA/Quest (USA).srm", under = ra)
         raSync()
-        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
     }
 
     @Test
@@ -292,7 +299,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         File(raData, "info/mgba_libretro.info").delete()
         write("saves/mGBA/Quest (USA).srm", under = ra)
         raSync()
-        assertEquals(setOf(game.path), records.read().noCore)
+        assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
         assertEquals(emptyList(), requests)
     }
 

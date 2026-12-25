@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 
 /**
@@ -11,16 +13,18 @@ internal data class TwoWayStep(
     val save: SyncAction,
     val saveAnswer: Choice?,
     val states: List<Pair<StateDecision, SyncAction>>,
-    val stale: List<String>,
+    val stale: List<ConflictKey>,
+    /** RomM's save replaces the device's even where sigil sees a change: the restore of it came undone. */
+    val again: Boolean = false,
 ) {
     val path: String get() = decision.target.game.path
 
     fun pulls(): Boolean = save == SyncAction.DOWNLOAD || states.any { it.second == SyncAction.DOWNLOAD }
 
-    /** The conflict over the save, or over the state in [slot], with [local] here and what RomM has for it. */
+    /** The conflict over the save, or over [state], with [local] here and what RomM has for it. */
     fun conflict(
         pkg: String,
-        slot: Int?,
+        state: StateDecision?,
         local: Map<String, FileEntry>,
     ): Conflict {
         val target = decision.target
@@ -29,46 +33,41 @@ internal data class TwoWayStep(
                 path = target.game.path,
                 romId = target.romId,
                 pkg = pkg,
-                slot = slot,
+                slot = state?.slot,
+                statePath = state?.path,
                 localChangedAtMs = local.values.maxOfOrNull { it.mtimeMs },
                 local = local,
             )
-        return if (slot == null) {
-            decision.remoteSave?.let(base::withRemote)
-        } else {
-            states
-                .firstOrNull { it.first.slot == slot }
-                ?.first
-                ?.remote
-                ?.let(base::withRemote)
-        } ?: base
+        val known =
+            if (state == null) decision.remoteSave?.let(base::withRemote) else state.remote?.let(base::withRemote)
+        return known ?: base
     }
 
     companion object {
-        /** [files] gives the device's files of the save, for null, or of a state slot. */
+        /** [files] gives the device's files of the save, for null, or of a state. */
         fun of(
             decision: GameDecision,
-            answers: Map<String, Answer>,
+            answers: Map<ConflictKey, Answer>,
             pkg: String,
-            files: (Int?) -> Map<String, FileEntry>,
+            files: (StateDecision?) -> Map<String, FileEntry>,
         ): TwoWayStep {
-            val stale = mutableListOf<String>()
+            val stale = mutableListOf<ConflictKey>()
 
             fun standing(
-                slot: Int?,
+                state: StateDecision?,
                 id: Int?,
                 updatedAt: String?,
             ): Choice? {
-                val key = Conflicts.key(pkg, decision.target.game.path, slot)
+                val key = ConflictKey(GameKey(pkg, decision.target.game.path), state?.path)
                 val answer = answers[key] ?: return null
-                val holds = answer.holdsFor(files(slot), id, updatedAt)
+                val holds = answer.holdsFor(files(state), id, updatedAt)
                 if (!holds) stale += key
                 return answer.choice.takeIf { holds }
             }
             val saveAnswer = standing(null, decision.remoteSave?.id, decision.remoteSave?.updatedAt)
             val states =
                 decision.states.map { state ->
-                    state to resolve(state.action, standing(state.slot, state.remote?.id, state.remote?.updatedAt))
+                    state to resolve(state.action, standing(state, state.remote?.id, state.remote?.updatedAt))
                 }
             return TwoWayStep(decision, resolve(decision.save, saveAnswer), saveAnswer, states, stale)
         }

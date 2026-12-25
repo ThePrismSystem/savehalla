@@ -158,7 +158,7 @@ private fun ask(
 ) {
     when (row.kind) {
         RowKind.WHICH_GAME -> asks.which.open(row.path)
-        RowKind.CONFLICT -> asks.conflict.open(row.key)
+        RowKind.CONFLICT -> row.conflict?.let(asks.conflict::open)
         else -> Unit
     }
 }

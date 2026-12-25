@@ -1,12 +1,13 @@
 package io.github.theprismsystem.savehalla.core.launch
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 
@@ -41,7 +42,7 @@ class LaunchAnswer(
             Choice.KEEP_DEVICE -> {
                 val answers =
                     offer.games.associate { game ->
-                        Conflicts.key(pkg, game.target.game.path, null) to
+                        ConflictKey(GameKey(pkg, game.target.game.path)) to
                             Answer(Choice.KEEP_DEVICE, game.local, game.remote.id, game.remote.updatedAt)
                     }
                 records.update { it.copy(conflicts = it.conflicts - answers.keys, answers = it.answers + answers) }

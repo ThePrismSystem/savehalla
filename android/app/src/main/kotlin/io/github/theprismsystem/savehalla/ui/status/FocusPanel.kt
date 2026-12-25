@@ -31,7 +31,7 @@ internal fun FocusPanel(
     actions: StatusActions,
     modifier: Modifier,
 ) {
-    val details = state.details[row.path]
+    val details = state.details[row.key]
     Surface(
         modifier,
         shape = RoundedCornerShape(12.dp),

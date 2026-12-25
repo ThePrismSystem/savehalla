@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
@@ -69,7 +68,7 @@ sealed interface Summary {
 object StatusModel {
     /**
      * Games that match several RomM games, saves that changed on both sides, and watched emulators
-     * with several profiles where the player hasn't picked one.
+     * with several profiles where the player hasn't picked one, or picked one that's gone.
      */
     fun needsAnswer(
         pending: PendingAnswers,
@@ -77,14 +76,16 @@ object StatusModel {
         settings: Settings = Settings(),
     ): Int =
         pending.count + records.conflicts.size +
-            records.profileChoices.keys.count { it in settings.watched && it !in settings.profiles }
+            records.profileChoices.count { (pkg, choices) ->
+                pkg in settings.watched && settings.profiles[pkg] !in choices
+            }
 
     /** Games whose last backup failed, and emulators whose last run stopped early. */
     fun failing(
         records: SyncRecords,
         watched: Set<String>,
     ): Int =
-        records.games.count { (key, record) -> record.lastError != null && packageOfKey(key) in watched } +
+        records.games.count { (key, record) -> record.lastError != null && key.pkg in watched } +
             records.emulatorErrors.keys.count { it in watched }
 
     /** Why each watched emulator's last run stopped, by package. */

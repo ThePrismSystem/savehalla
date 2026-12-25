@@ -1,8 +1,9 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -16,7 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
- * A save, or a state when [slot] is set, that changed on the device and in RomM since they last
+ * A save, or a state when [statePath] is set, that changed on the device and in RomM since they last
  * matched. What RomM has is as the last list showed it; a refused upload knows nothing of it.
  */
 @Serializable
@@ -24,6 +25,7 @@ data class Conflict(
     val path: String,
     val romId: Int,
     val pkg: String,
+    /** The state's slot, for showing; [statePath] says which state it is. */
     val slot: Int? = null,
     val remoteId: Int? = null,
     val remoteUpdatedAt: String? = null,
@@ -33,8 +35,10 @@ data class Conflict(
     val remoteDeviceName: String? = null,
     /** The device's files as they were when the conflict was found, by path below the save root. */
     val local: Map<String, FileEntry> = emptyMap(),
+    /** The state's file below the save root, or null for a save. */
+    val statePath: String? = null,
 ) {
-    val key: String get() = Conflicts.key(pkg, path, slot)
+    val key: ConflictKey get() = ConflictKey(GameKey(pkg, path), statePath)
 
     /**
      * Whether SaveHalla has seen RomM's side: a list showed it. A save upload RomM refused hasn't, until
@@ -94,17 +98,10 @@ data class Answer(
 }
 
 object Conflicts {
-    /** [pkg]'s conflict over the game at [path]: its save, or the state in [slot]. */
-    fun key(
-        pkg: String,
-        path: String,
-        slot: Int?,
-    ): String = recordKey(pkg, path).let { if (slot == null) it else "$it#$slot" }
-
     /** Stores the player's [choice] for the next sync and takes the conflict off the list. */
     fun answer(
         records: SyncRecords,
-        key: String,
+        key: ConflictKey,
         choice: Choice,
     ): SyncRecords {
         val conflict = records.conflicts[key] ?: return records
@@ -118,8 +115,8 @@ object Conflicts {
  * and its game is asked about again: a choice a newer version added, or a bare choice as alpha.2
  * stored it, which doesn't say what save it was about.
  */
-object AnswersSerializer : JsonTransformingSerializer<Map<String, Answer>>(
-    MapSerializer(String.serializer(), Answer.serializer()),
+object AnswersSerializer : JsonTransformingSerializer<Map<ConflictKey, Answer>>(
+    MapSerializer(ConflictKey.AsText, Answer.serializer()),
 ) {
     private val names = Choice.entries.map { Choice.serializer().descriptor.getElementName(it.ordinal) }
 

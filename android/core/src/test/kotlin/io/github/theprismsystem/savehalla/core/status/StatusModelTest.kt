@@ -1,9 +1,9 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
@@ -69,8 +69,8 @@ class StatusModelTest {
         val records =
             SyncRecords(
                 mapOf(
-                    recordKey("org.emu", "/g/a") to GameRecord(1, pkg = "org.emu", lastError = "RomM answered 400"),
-                    recordKey("org.emu", "/g/b") to GameRecord(2, pkg = "org.emu"),
+                    GameKey("org.emu", "/g/a") to GameRecord(1, pkg = "org.emu", lastError = "RomM answered 400"),
+                    GameKey("org.emu", "/g/b") to GameRecord(2, pkg = "org.emu"),
                 ),
                 emulatorErrors = mapOf("org.emu" to EmulatorError("disk full", 1)),
             )
@@ -82,7 +82,7 @@ class StatusModelTest {
         val records =
             SyncRecords(
                 mapOf(
-                    recordKey("org.gone", "/g/a") to GameRecord(1, pkg = "org.gone", lastError = "RomM answered 400"),
+                    GameKey("org.gone", "/g/a") to GameRecord(1, pkg = "org.gone", lastError = "RomM answered 400"),
                 ),
                 emulatorErrors =
                     mapOf(
@@ -157,5 +157,16 @@ class StatusModelTest {
         val records = SyncRecords(conflicts = mapOf(conflict.key to conflict))
         assertEquals(2, StatusModel.needsAnswer(pending, records))
         assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords()))
+    }
+
+    @Test
+    fun aPickedProfileThatsGoneIsAskedAboutAgain() {
+        val records = SyncRecords(profileChoices = mapOf("dev.eden" to listOf("user1", "user2")))
+        val watched = Settings(watched = setOf("dev.eden"))
+        assertEquals(1, StatusModel.needsAnswer(PendingAnswers(), records, watched))
+        val picked = watched.copy(profiles = mapOf("dev.eden" to "user1"))
+        assertEquals(0, StatusModel.needsAnswer(PendingAnswers(), records, picked))
+        val gone = watched.copy(profiles = mapOf("dev.eden" to "user9"))
+        assertEquals(1, StatusModel.needsAnswer(PendingAnswers(), records, gone))
     }
 }

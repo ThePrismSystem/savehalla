@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.ui.conflict
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
  * device; [rommMs] and [rommDevice], when and where RomM's copy was saved, where known.
  */
 data class ConflictUiState(
-    val key: String,
+    val key: ConflictKey,
     val title: String,
     val slot: Int?,
     val hereMs: Long?,
@@ -39,7 +40,7 @@ class ConflictViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
     private val graph = SyncGraph.get(app)
-    private val key = MutableStateFlow<String?>(null)
+    private val key = MutableStateFlow<ConflictKey?>(null)
 
     /** The choice as the records have it. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,7 +51,7 @@ class ConflictViewModel(
             }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun open(conflict: String) {
+    fun open(conflict: ConflictKey) {
         key.value = conflict
     }
 

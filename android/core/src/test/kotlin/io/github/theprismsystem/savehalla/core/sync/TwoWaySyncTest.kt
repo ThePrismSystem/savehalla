@@ -1,41 +1,23 @@
 package io.github.theprismsystem.savehalla.core.sync
 
-import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
-import io.github.theprismsystem.savehalla.core.backup.BackupPlan
-import io.github.theprismsystem.savehalla.core.backup.BackupPlanner
-import io.github.theprismsystem.savehalla.core.backup.BackupRunner
-import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
-import io.github.theprismsystem.savehalla.core.backup.GameRecord
-import io.github.theprismsystem.savehalla.core.backup.SaveCollector
-import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
-import io.github.theprismsystem.savehalla.core.backup.SaveUploader
-import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.withGame
-import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
-import io.github.theprismsystem.savehalla.core.romm.SaveSource
-import io.github.theprismsystem.savehalla.core.romm.SaveUpload
-import io.github.theprismsystem.savehalla.core.romm.StateUpload
-import io.github.theprismsystem.savehalla.core.settings.Settings
-import io.github.theprismsystem.savehalla.core.settings.SyncMode
-import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
 import java.util.Base64
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,263 +26,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class TwoWaySyncTest {
-    private val dir: File = Files.createTempDirectory("twoway").toFile()
-    private val root = File(dir, "root").also { it.mkdirs() }
-    private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
-    private val settings =
-        JsonFileStore(File(dir, "settings.json"), Settings.serializer()) {
-            Settings(
-                deviceName = "Thor",
-                serverUrl = "https://romm.example",
-                deviceId = DEVICE,
-                backupStarted = true,
-                watched = setOf(PKG),
-                mode = SyncMode.TWO_WAY,
-            )
-        }
-    private val access = LocalRootAccess()
-
-    /** What pulls write through; a test swaps it to lose the helper mid-pull. */
-    private var pullAccess: SaveRootAccess = access
-    private var running = emptySet<String>()
-    private var collected: CollectResult =
-        CollectResult.Collected(
-            "save.gci",
-            "local-hash",
-            "identity",
-            true,
-            byteArrayOf(1),
-            4,
-        )
-    private val uploads = mutableListOf<SaveUpload>()
-    private val stateUploads = mutableListOf<StateUpload>()
-    private var refuseUpload: RommException? = null
-    private val restores = mutableListOf<RestoreRequest>()
-    private var restoreResult: RestoreResult = RestoreResult.Restored("restored-hash", byteArrayOf(2))
-    private val source = FakeSource()
-
-    /** Run while a backup collects, or after a restore, as another sync or the player would. */
-    private var duringCollect: () -> Unit = {}
-    private var afterRestore: () -> Unit = {}
-
-    private val collector =
-        object : SaveCollector {
-            override fun collect(
-                request: CollectRequest,
-                into: File,
-            ): CollectResult {
-                into.writeText("unit")
-                duringCollect()
-                return collected
-            }
-
-            override fun cardIds(
-                layout: String,
-                saveRoot: String,
-                cardPath: String,
-            ) = emptyList<String>()
-
-            override fun profiles(
-                layout: String,
-                saveRoot: String,
-            ) = emptyList<String>()
-
-            override fun subdirs(layout: String) = listOf("GC")
-        }
-
-    private val uploader =
-        object : SaveUploader {
-            override suspend fun uploadSave(upload: SaveUpload): RommSave {
-                refuseUpload?.let { throw it }
-                uploads += upload
-                return RommSave(
-                    80,
-                    upload.fileName,
-                    upload.slot,
-                    "now",
-                    upload.contentHash,
-                    upload.romId,
-                    upload.emulator,
-                    DEVICE,
-                )
-            }
-
-            override suspend fun uploadState(upload: StateUpload): RommState {
-                stateUploads += upload
-                return RommState(
-                    9,
-                    upload.fileName,
-                    "now",
-                    upload.romId,
-                    "romm-${upload.fileName}",
-                    upload.emulator,
-                    DEVICE,
-                )
-            }
-        }
-
-    private val restorer =
-        object : SaveRestorer {
-            override fun restore(
-                request: RestoreRequest,
-                unit: File,
-            ): RestoreResult {
-                restores += request
-                if (restoreResult is RestoreResult.Restored) File(root, gci(gshe)).writeText("restored save")
-                afterRestore()
-                return restoreResult
-            }
-        }
-
-    private inner class FakeSource : SaveSource {
-        var saves = listOf<RommSave>()
-        var states = listOf<RommState>()
-        var fail: RommException? = null
-        var downloadFail: RommException? = null
-        var stateDownloadFail: RommException? = null
-        var listings = 0
-
-        /** Run once a save or state has come down, before anything is written. */
-        var duringDownload: () -> Unit = {}
-        var duringStateDownload: () -> Unit = {}
-
-        override suspend fun saves(
-            romIds: List<Int>,
-            slot: String,
-            deviceId: String,
-        ): List<RommSave> {
-            listings++
-            fail?.let { throw it }
-            return saves.filter { it.romId in romIds && it.slot == slot }
-        }
-
-        override suspend fun states(romIds: List<Int>) = states.filter { it.romId in romIds }
-
-        override suspend fun downloadSave(
-            id: Int,
-            deviceId: String,
-            into: File,
-        ) {
-            downloadFail?.let { throw it }
-            into.writeText("unit $id")
-            duringDownload()
-        }
-
-        override suspend fun downloadState(
-            id: Int,
-            into: File,
-        ) {
-            stateDownloadFail?.let { throw it }
-            into.writeText("state $id")
-            duringStateDownload()
-        }
-    }
-
-    private val puller =
-        PullRunner(
-            source,
-            restorer,
-            records,
-            settings::read,
-            PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "pull")),
-        )
-    private val twoWay = TwoWaySync(records, TwoWay(source, puller) { it in running })
-    private val runner =
-        BackupRunner(
-            collector,
-            uploader,
-            records,
-            settings::read,
-            BackupEnvironment(File(dir, "tmp"), { "5.0" }, { NOW }) { path, into -> access.copy(path, into) },
-        )
-
-    init {
-        write(gci(gshe), "my save")
-    }
-
-    @AfterTest
-    fun cleanUp() {
-        dir.deleteRecursively()
-    }
-
-    private fun write(
-        path: String,
-        text: String,
-    ) = File(root, path).also { it.parentFile.mkdirs() }.writeText(text)
-
-    private suspend fun scan(
-        from: File = root,
-        pkg: String = PKG,
-    ): Pair<SaveSnapshot, BackupPlan> {
-        val snapshot =
-            SaveSnapshot(
-                from
-                    .walkTopDown()
-                    .filter { it.isFile }
-                    .map {
-                        FileEntry(
-                            it.relativeTo(from).invariantSeparatorsPath,
-                            false,
-                            it.length(),
-                            it.lastModified(),
-                        )
-                    }.associateBy { it.path },
-            )
-        val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
-        val plan =
-            BackupPlanner {
-                access.sha256("${from.path}/$it")
-            }.plan(dolphin, listOf(gshe), located, snapshot, records.read().forPackage(pkg))
-        return snapshot to plan
-    }
-
-    private fun sync(
-        from: File = root,
-        pkg: String = PKG,
-    ): TwoWayResult =
-        runBlocking {
-            val (snapshot, plan) = scan(from, pkg)
-            val run = EmulatorRun(pkg, dolphin, from.path, snapshot.entries.keys.sorted(), emptyMap())
-            val pass = PullPass(run, pullAccess) { pkg !in running }
-            twoWay.run(
-                TwoWayInput(pass, listOf(gshe), plan, snapshot) { scan(from, pkg) },
-                runner,
-                DEVICE,
-            )
-        }
-
-    /** A record of the save in [from] as it is on disk now, synced to [slot] with [hash] by [pkg]. */
-    private fun synced(
-        hash: String = "synced",
-        slot: String = "autosave",
-        from: File = root,
-        pkg: String = PKG,
-    ) = runBlocking {
-        val (snapshot, _) = scan(from, pkg)
-        records.update {
-            it.withGame(gshe.game.path, 1, pkg) { _ ->
-                GameRecord(1, snapshot.entries, hash, 1, pkg = pkg, slot = slot)
-            }
-        }
-    }
-
-    private fun changeHere() {
-        File(
-            root,
-            gci(gshe),
-        ).also { it.writeText("my newer save") }.setLastModified(System.currentTimeMillis() + 60_000)
-    }
-
-    private fun remote(
-        hash: String,
-        id: Int = 70,
-    ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2", "Odin")
-
-    private fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
-
-    private val saveKey = Conflicts.key(PKG, gshe.game.path, null)
-
+class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun twoPackagesOfOneGameKeepTheirOwnRecords() {
         val other = File(dir, "other")
@@ -497,7 +223,7 @@ class TwoWaySyncTest {
         write("StateSaves/GSHE01.s01", "my newer state")
         source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
         sync()
-        val key = Conflicts.key(PKG, gshe.game.path, 1)
+        val key = ConflictKey(GameKey(PKG, gshe.game.path), "StateSaves/GSHE01.s01")
         records.update { Conflicts.answer(it, key, Choice.KEEP_ROMM) }
         assertEquals(1, sync().pulled)
         assertEquals("state 7", File(root, "StateSaves/GSHE01.s01").readText())
@@ -521,7 +247,8 @@ class TwoWaySyncTest {
     @Test
     fun unchangedSaveMissingFromRommIsUploaded() {
         synced(hash = "local-hash", slot = "Thor")
-        collected = CollectResult.Collected("save.gci", "local-hash", "identity", false, byteArrayOf(1), 4)
+        collected =
+            CollectResult.Collected("save.gci", "local-hash", "identity", SaveChange.UNCHANGED, byteArrayOf(1), 4)
         assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
         assertEquals("autosave", uploads.single().slot)
     }
@@ -547,7 +274,10 @@ class TwoWaySyncTest {
         assertEquals("GSHE01.s01", stateUploads.single().fileName)
         assertEquals("state 6", File(root, "StateSaves/GSHE01.s02").readText())
         assertEquals(1, result.pulled)
-        assertEquals(mapOf(1 to "romm-GSHE01.s01", 2 to fakeStateHash(6)), record().stateRemoteHashes)
+        assertEquals(
+            mapOf(1 to "romm-GSHE01.s01", 2 to fakeStateHash(6)),
+            record().states.values.associate { it.slot to it.version },
+        )
     }
 
     @Test
@@ -609,7 +339,8 @@ class TwoWaySyncTest {
         write("StateSaves/GSHE01.s01", "my newer state")
         source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
         sync()
-        val conflict = assertNotNull(records.read().conflicts[Conflicts.key(PKG, gshe.game.path, 1)])
+        val conflict =
+            assertNotNull(records.read().conflicts[ConflictKey(GameKey(PKG, gshe.game.path), "StateSaves/GSHE01.s01")])
         assertEquals(7, conflict.remoteId)
         assertEquals("dev-2", conflict.remoteDevice)
         assertEquals("my newer state", File(root, "StateSaves/GSHE01.s01").readText())
@@ -772,7 +503,7 @@ class TwoWaySyncTest {
         source.duringStateDownload = { write("StateSaves/GSHE01.s01", "made meanwhile") }
         assertEquals(0, sync().pulled)
         assertEquals("made meanwhile", File(root, "StateSaves/GSHE01.s01").readText())
-        assertTrue(Conflicts.key(PKG, gshe.game.path, 1) in records.read().conflicts)
+        assertTrue(ConflictKey(GameKey(PKG, gshe.game.path), "StateSaves/GSHE01.s01") in records.read().conflicts)
     }
 
     @Test
@@ -794,7 +525,7 @@ class TwoWaySyncTest {
         assertEquals(emptyList(), uploads)
         assertEquals("local-hash", record().contentHash)
         changeHere()
-        collected = CollectResult.Collected("save.gci", "newer-hash", "identity", true, byteArrayOf(1), 4)
+        collected = CollectResult.Collected("save.gci", "newer-hash", "identity", SaveChange.CHANGED, byteArrayOf(1), 4)
         assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
     }
 
@@ -809,11 +540,34 @@ class TwoWaySyncTest {
         assertEquals(1, sync().pulled)
     }
 
-    private companion object {
-        const val PKG = "org.dolphinemu.dolphinemu"
-        const val OTHER = "com.joeyos.dolphinemu"
-        const val LAYOUT = "dolphin_standalone"
-        const val DEVICE = "dev-1"
-        const val NOW = 5_000L
+    /** A core that closes after the restore writes the save it held back over it. */
+    @Test
+    fun aRestoreThatCameUndoneIsDoneAgain() {
+        synced()
+        changeHere()
+        collected = CollectResult.Collected("save.gci", "old", "identity", SaveChange.RESTORE_UNDONE, byteArrayOf(1), 4)
+        source.saves = listOf(remote("synced"))
+        val result = sync()
+        assertEquals(1, result.pulled)
+        assertEquals(emptyList(), uploads)
+        assertTrue(restores.single().overwriteLocal)
+        assertEquals("restored save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun aRestoreThatCameUndoneGoesUpWhenRommLostItsSave() {
+        synced()
+        changeHere()
+        collected = CollectResult.Collected("save.gci", "old", "identity", SaveChange.RESTORE_UNDONE, byteArrayOf(1), 4)
+        assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
+        assertTrue(record().sigilBehind)
+    }
+
+    @Test
+    fun aPullThatNeedsAProfileAsksForIt() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        restoreResult = RestoreResult.Refused(Refusal.PickProfile(listOf("1", "2")))
+        assertEquals(BackupOutcome.NeedsProfile(listOf("1", "2")), sync().outcome)
     }
 }

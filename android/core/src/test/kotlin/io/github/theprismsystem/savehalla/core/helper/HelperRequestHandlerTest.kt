@@ -696,6 +696,33 @@ class HelperRequestHandlerTest {
     }
 
     @Test
+    fun aFolderIsMadeWithTheFoldersAboveIt() {
+        val response = handler.handle(MakeFolder(5, "/data/data/org.pkg/files/data/replay_")).first
+        assertIs<Ok>(response)
+        assertTrue(File(files, "data/replay_").isDirectory)
+        assertEquals(emptyList(), File(files, "data/replay_").list().orEmpty().toList())
+    }
+
+    @Test
+    fun aFolderThatIsThereAlreadyIsFine() {
+        assertIs<Ok>(handler.handle(MakeFolder(5, "/data/data/org.pkg/files/GC")).first)
+        assertTrue(File(files, "GC").isDirectory)
+    }
+
+    @Test
+    fun aFolderIsNotMadeInPlaceOfAFile() {
+        val response = handler.handle(MakeFolder(5, "/data/data/org.pkg/files/digits.txt")).first
+        assertEquals(FailureCode.IO, assertIs<Failure>(response).code)
+        assertEquals("0123456789", File(files, "digits.txt").readText())
+    }
+
+    @Test
+    fun aFolderOutsideTheAllowedOnesIsRefused() {
+        val response = handler.handle(MakeFolder(5, "/data/data/org.other/files/x")).first
+        assertEquals(FailureCode.REJECTED_PATH, assertIs<Failure>(response).code)
+    }
+
+    @Test
     fun removeOfAFolderIsRefused() {
         val (response, _) = handler.handle(RemoveFile(4, "/data/data/org.pkg/files/GC"))
         assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(response).code)

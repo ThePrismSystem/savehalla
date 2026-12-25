@@ -89,8 +89,11 @@ sync, SaveHalla may ask again.
 RomM keeps one line of saves per game. When two files on the device match the same RomM
 game, such as a game and a hack of it, SaveHalla syncs the surest match: your own answer
 first, then the file's hash, its game ID and its name. If two match equally well and
-both have saves, neither syncs until you pick one on the Status screen. Discs that share
-their saves all sync.
+both have saves, neither syncs until you pick one on the Status screen.
+
+Discs of one game kept as separate files, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`,
+sync as one game. If each disc has a save file of its own, as in RetroArch without a playlist,
+the one written last syncs.
 
 ## Older versions
 
@@ -98,7 +101,8 @@ RomM keeps each upload as a version of the game's save, up to the number "Keep p
 versions" allows. With No limit, RomM keeps up to its own limit, 50 per slot unless its
 admin changed it. On the Games screen, tap a game RomM has, or press Y on it, to see the
 versions in the slot this device uploads to (its own slot in Back up only, `autosave` in
-two-way sync), newest first, with when and on which device each was made.
+two-way sync), newest first, with when and on which device each was made. If two emulators
+play the game, the list has the saves of the one that synced it last.
 
 Restore puts one back on the device. The emulator has to be closed. SaveHalla first
 copies the current save to its safety folder, as two-way sync does, then writes the

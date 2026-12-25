@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.files
 
 import com.nendo.sigil.SigilFileAccess
 import com.nendo.sigil.SigilFileEntry
+import com.nendo.sigil.SigilFolderFileAccess
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 
 /**
@@ -11,7 +12,7 @@ import io.github.theprismsystem.savehalla.core.sync.Redirects
 class RedirectedFileAccess(
     private val redirects: Redirects,
     private val pick: (String) -> SigilFileAccess,
-) : SigilFileAccess {
+) : SigilFolderFileAccess {
     private fun <T> at(
         root: String,
         path: String,
@@ -49,4 +50,9 @@ class RedirectedFileAccess(
         root: String,
         path: String,
     ): Boolean = at(root, path) { r, p -> remove(r, p) }
+
+    override fun makeFolder(
+        root: String,
+        path: String,
+    ): Boolean = at(root, path) { r, p -> (this as? SigilFolderFileAccess)?.makeFolder(r, p) ?: false }
 }

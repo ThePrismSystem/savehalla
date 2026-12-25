@@ -5,6 +5,8 @@ import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.Ack
@@ -27,7 +29,6 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Choice
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -65,7 +66,7 @@ class LaunchPopupDeviceTest {
     private lateinit var popup: LaunchPopup
 
     private val path = "/g/gshe.iso"
-    private val key = Conflicts.key(FAKE, path, null)
+    private val key = ConflictKey(GameKey(FAKE, path))
     private val target =
         GameTarget(
             LocalGame(path, 10, 1, "gamecube", GameIdentity("gamecube", "47534845", "GSHE", "GSHE", 0), null),

@@ -123,6 +123,15 @@ class SharedCardDeviceTest {
         assertContentEquals(edited, card.readBytes())
     }
 
+    /** The cards can be on the SD card while the emulator's folder is one only the helper reads. */
+    @Test
+    fun aCardMovedOutOfTheSaveRootIsReadWhereItIs() {
+        val asked = mutableListOf<String>()
+        val routed = SigilSaveCollector { path -> PosixFileAccess.also { asked += path } }
+        assertEquals(2, routed.cardIds(LAYOUT, "/data/user/0/org.dolphinemu.dolphinemu/files", card.path).size)
+        assertEquals(listOf(card.parent), asked)
+    }
+
     private companion object {
         const val LAYOUT = "dolphin_standalone"
         const val CARD = "GC/MemoryCardA.USA.59.raw"

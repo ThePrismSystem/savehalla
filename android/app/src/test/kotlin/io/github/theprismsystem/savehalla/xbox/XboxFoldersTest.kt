@@ -3,6 +3,8 @@ package io.github.theprismsystem.savehalla.xbox
 import com.nendo.sigil.SigilFileEntry
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
@@ -124,7 +126,7 @@ class XboxFoldersTest {
     fun savesUnchangedSinceTheLastUploadAreNotChanged() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         val first = collect()
-        assertFalse(collect(first.state).changed)
+        assertEquals(SaveChange.UNCHANGED, collect(first.state).change)
     }
 
     @Test
@@ -162,7 +164,8 @@ class XboxFoldersTest {
         val result =
             XboxFolderRestorer(failing).restore(RestoreRequest(request(synced.state), overwriteLocal = true), unit)
 
-        assertEquals(RestoreResult.Refused(RestoreResult.IO, "helper gone"), result)
+        val refused = assertIs<RestoreResult.Refused>(result)
+        assertEquals("helper gone", assertIs<Refusal.Io>(refused.why).problem)
     }
 
     @Test

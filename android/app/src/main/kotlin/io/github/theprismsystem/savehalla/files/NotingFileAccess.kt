@@ -16,7 +16,8 @@ import com.nendo.sigil.SigilStreamFileAccess
 fun SigilFileAccess.noting(note: (String) -> Unit): SigilFileAccess =
     when (this) {
         is PosixFileAccess -> NotingPosixAccess(note)
-        is SigilStreamFileAccess -> NotingStreamAccess(this, note)
+        is RootFileAccess -> NotingRootAccess(this, note)
+        is RedirectedFileAccess -> NotingRedirectedAccess(this, note)
         else -> NotingAccess(this, note)
     }
 
@@ -57,6 +58,28 @@ private open class NotingStreamAccess(
         noteWrite(root, path)
         return access.writeFrom(root, path, source)
     }
+}
+
+private class NotingRootAccess(
+    private val access: RootFileAccess,
+    note: (String) -> Unit,
+) : NotingStreamAccess(access, note),
+    SigilFolderFileAccess {
+    override fun makeFolder(
+        root: String,
+        path: String,
+    ): Boolean = access.makeFolder(root, path)
+}
+
+private class NotingRedirectedAccess(
+    private val access: RedirectedFileAccess,
+    note: (String) -> Unit,
+) : NotingAccess(access, note),
+    SigilFolderFileAccess {
+    override fun makeFolder(
+        root: String,
+        path: String,
+    ): Boolean = access.makeFolder(root, path)
 }
 
 private class NotingPosixAccess(

@@ -1,0 +1,73 @@
+package io.github.theprismsystem.savehalla.core.backup
+
+/** Why sigil wouldn't collect or restore a save. */
+sealed interface Refusal {
+    /** What to note on the game. */
+    val message: String
+
+    /** The emulator keeps saves for each of [profiles], and the player hasn't said which are theirs. */
+    data class PickProfile(
+        val profiles: List<String>,
+    ) : Refusal {
+        init {
+            require(profiles.size > 1) { "One profile needs no picking" }
+        }
+
+        override val message get() = "Pick which profile's saves to sync"
+    }
+
+    /** More than one file or folder could hold the save, and the emulator's settings don't say which. */
+    data class AmbiguousFiles(
+        val problem: String?,
+    ) : Refusal {
+        override val message get() =
+            "SaveHalla can't tell which of these the emulator uses: ${problem.orEmpty().lines().joinToString(", ")}"
+    }
+
+    /** A shared card or volume changed since sigil last read it, so another game's saves go first. */
+    data class Uncollected(
+        val problem: String?,
+    ) : Refusal {
+        override val message get() = named("UNCOLLECTED", problem)
+    }
+
+    /**
+     * Reading or writing failed. Some files of a restore may be written; [state] is then sigil's note
+     * that the restore didn't finish.
+     */
+    class Io(
+        val problem: String?,
+        val state: ByteArray? = null,
+    ) : Refusal {
+        override val message get() = named("IO", problem)
+    }
+
+    /** [code] is the name of any other of sigil's errors. */
+    data class Other(
+        val code: String,
+        val problem: String?,
+    ) : Refusal {
+        override val message get() = named(code, problem)
+    }
+
+    companion object {
+        /** The refusal for sigil's error [code], by name. */
+        fun of(
+            code: String,
+            problem: String? = null,
+            profiles: List<String> = emptyList(),
+            state: ByteArray? = null,
+        ): Refusal =
+            when (code) {
+                "AMBIGUOUS" -> if (profiles.size > 1) PickProfile(profiles) else AmbiguousFiles(problem)
+                "UNCOLLECTED" -> Uncollected(problem)
+                "IO" -> Io(problem, state)
+                else -> Other(code, problem)
+            }
+
+        private fun named(
+            code: String,
+            problem: String?,
+        ) = listOfNotNull(code, problem).joinToString(": ")
+    }
+}

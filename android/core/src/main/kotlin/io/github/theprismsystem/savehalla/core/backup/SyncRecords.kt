@@ -7,34 +7,42 @@ import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.Serializable
 
 /**
- * What was last backed up, per emulator package and local game path ([recordKey]), and sigil's state
- * per `<platform>/<layout>` in base64.
+ * What was last backed up, per emulator package and local game path, and sigil's state in base64.
  */
 @Serializable
 data class SyncRecords(
-    val games: Map<String, GameRecord> = emptyMap(),
-    val sigilState: Map<String, String> = emptyMap(),
+    val games: Map<GameKey, GameRecord> = emptyMap(),
+    val sigilState: Map<SigilStateKey, String> = emptyMap(),
     /** The save root each emulator package's last run found. */
     val saveRoots: Map<String, String> = emptyMap(),
     /** The profiles an emulator package keeps saves for, when sigil asked which one to read. */
     val profileChoices: Map<String, List<String>> = emptyMap(),
     /** Saves and states that changed on both sides, by [Conflict.key]. */
-    val conflicts: Map<String, Conflict> = emptyMap(),
+    val conflicts: Map<ConflictKey, Conflict> = emptyMap(),
     /** The player's answers to conflicts, by [Conflict.key], for the next sync to act on. */
     @Serializable(with = AnswersSerializer::class)
-    val answers: Map<String, Answer> = emptyMap(),
+    val answers: Map<ConflictKey, Answer> = emptyMap(),
     /**
-     * The safety copies of restores that haven't finished, by [recordKey]: noted before a restore
+     * The safety copies of restores that haven't finished: noted before a restore
      * writes anything, so one that is cut off is put back by the next run. The game isn't planned
      * until then. They are about this device's files, so they outlive a change of server.
      */
-    val pendingPutBacks: Map<String, String> = emptyMap(),
+    val pendingPutBacks: Map<GameKey, String> = emptyMap(),
+    /** What sigil said of those restores, for the saves they left when their safety copy is lost. */
+    val unfinished: Map<GameKey, UnfinishedRestore> = emptyMap(),
     /** Packages whose own sync sends saves and states to this RomM server, so SaveHalla leaves them alone. */
     val ownSync: Set<String> = emptySet(),
-    /** Games a per-core emulator has no core for yet, by path. */
-    val noCore: Set<String> = emptySet(),
+    /** Games a per-core emulator has no core for yet. */
+    val noCore: Set<GameKey> = emptySet(),
     /** Why each emulator package's last run stopped early; a run that finishes clears it. */
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
+)
+
+/** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */
+@Serializable
+data class UnfinishedRestore(
+    val key: SigilStateKey,
+    val state: String,
 )
 
 /** What stopped an emulator's last sync run, and when. */
@@ -58,7 +66,8 @@ data class GameRecord(
     val snapshot: Map<String, FileEntry> = emptyMap(),
     val contentHash: String? = null,
     val uploadedAtMs: Long? = null,
-    val stateHashes: Map<Int, String> = emptyMap(),
+    /** The states as last synced, by their file's path below the save root. */
+    val states: Map<String, StateRecord> = emptyMap(),
     val lastError: String? = null,
     /** The emulator package that last backed the game up. */
     val pkg: String? = null,
@@ -66,7 +75,11 @@ data class GameRecord(
     val emulatorVersion: String? = null,
     /** The RomM slot [contentHash] was last synced with. */
     val slot: String? = null,
-    /** RomM's own hash of each state slot as it was when last synced. */
+    /** The sigil layout the save was last synced in: for RetroArch, that of the core that plays the game. */
+    val layout: String? = null,
+    /** Where alpha.2 kept [states], by slot; only read, by [withStatesByFile]. */
+    val stateHashes: Map<Int, String> = emptyMap(),
+    /** RomM's own hash of each of [stateHashes]. */
     val stateRemoteHashes: Map<Int, String> = emptyMap(),
     /** When a save or state last came down from RomM. */
     val pulledAtMs: Long? = null,
@@ -76,32 +89,39 @@ data class GameRecord(
     val pulledSaveId: Int? = null,
     /** RomM's own time for the save last synced. An older one in RomM later on is no newer save to pull. */
     val syncedSaveAt: String? = null,
+    /**
+     * The player put an older save back. Sigil then finds the save its last restore replaced and wants
+     * that restore again, but this one is to go up.
+     */
+    val putBackHere: Boolean = false,
+    /** Sigil's state still names the save before this one, so it would take this one for a change of the player's. */
+    val sigilBehind: Boolean = false,
 )
 
-/** The key of [pkg]'s record of the game at [path]. A package name has no colon, so the first one ends it. */
-fun recordKey(
-    pkg: String,
-    path: String,
-): String = "$pkg:$path"
-
-/** The game path in a record key. */
-fun pathOfKey(key: String): String = key.substringAfter(':')
-
-/** The package in a record key. */
-fun packageOfKey(key: String): String = key.substringBefore(':')
+/** A state file with the hash [sha256] when last synced, and RomM's [version] of it. [slot] is for showing. */
+@Serializable
+data class StateRecord(
+    val slot: Int,
+    val sha256: String,
+    val version: String? = null,
+)
 
 /** [pkg]'s record of the game at [path]. */
 fun SyncRecords.game(
     pkg: String,
     path: String,
-): GameRecord? = games[recordKey(pkg, path)]
+): GameRecord? = games[GameKey(pkg, path)]
 
 /** This record, unless it's for another RomM game: a game matched to another one starts over. */
 fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == romId }
 
-/** [pkg]'s records keyed by game path, as the planners read them. Only for reading: never write it back. */
-fun SyncRecords.forPackage(pkg: String): SyncRecords =
-    copy(games = games.filterKeys { packageOfKey(it) == pkg }.mapKeys { pathOfKey(it.key) })
+/** The games, by path, a per-core emulator has no core for and no other package has synced. */
+fun SyncRecords.withoutCore(): Set<String> =
+    noCore.filter { key -> games.keys.none { it.path == key.path && it.pkg != key.pkg } }.map { it.path }.toSet()
+
+/** [pkg]'s records by game path. */
+fun SyncRecords.forPackage(pkg: String): Map<String, GameRecord> =
+    games.filterKeys { it.pkg == pkg }.mapKeys { it.key.path }
 
 /** Changes [pkg]'s record of the game; a game now matched to another ROM starts a fresh one. */
 internal fun SyncRecords.withGame(
@@ -110,7 +130,7 @@ internal fun SyncRecords.withGame(
     pkg: String,
     change: (GameRecord) -> GameRecord,
 ): SyncRecords {
-    val key = recordKey(pkg, path)
+    val key = GameKey(pkg, path)
     val current = games[key].forRom(romId) ?: GameRecord(romId)
     return copy(games = games + (key to change(current).copy(pkg = pkg)))
 }

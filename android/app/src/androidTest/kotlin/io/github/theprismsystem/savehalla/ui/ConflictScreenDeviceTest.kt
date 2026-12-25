@@ -22,11 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.sync.Choice
-import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.ui.conflict.CONFLICT_TAG
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictUiState
@@ -53,7 +54,7 @@ class ConflictScreenDeviceTest {
     private fun show(
         state: ConflictUiState =
             ConflictUiState(
-                "/g/kirby.iso",
+                KIRBY,
                 "Kirby Air Ride",
                 null,
                 now - 60_000,
@@ -88,7 +89,16 @@ class ConflictScreenDeviceTest {
 
     @Test
     fun stateConflictNamesItsSlot() {
-        show(ConflictUiState("/g/kirby.iso#2", "Kirby Air Ride", 2, now - 60_000, now - 120_000, null))
+        show(
+            ConflictUiState(
+                KIRBY.copy(statePath = "StateSaves/GKYE01.s02"),
+                "Kirby Air Ride",
+                2,
+                now - 60_000,
+                now - 120_000,
+                null,
+            ),
+        )
         rule.onNodeWithText(context.getString(R.string.conflict_state_body, "Kirby Air Ride", 2)).assertIsDisplayed()
     }
 
@@ -152,7 +162,7 @@ class ConflictScreenDeviceTest {
     @Test
     fun conflictRowOpensTheChoice() {
         val opened = mutableListOf<StatusRow>()
-        val row = StatusRow("/g/kirby.iso", "Kirby Air Ride", "Dolphin", RowKind.CONFLICT, null, null)
+        val row = StatusRow("/g/kirby.iso", DOLPHIN, "Kirby Air Ride", "Dolphin", RowKind.CONFLICT, null, null)
         rule.setContent {
             SaveHallaTheme {
                 StatusScreen(
@@ -170,14 +180,15 @@ class ConflictScreenDeviceTest {
         val save =
             StatusRow(
                 "/g/kirby.iso",
+                DOLPHIN,
                 "Kirby Air Ride",
                 "Dolphin",
                 RowKind.CONFLICT,
                 null,
                 null,
-                id = Conflicts.key(DOLPHIN, "/g/kirby.iso", null),
+                conflict = KIRBY,
             )
-        val state = save.copy(slot = 3, id = Conflicts.key(DOLPHIN, "/g/kirby.iso", 3))
+        val state = save.copy(slot = 3, conflict = KIRBY.copy(statePath = "StateSaves/GKYE01.s03"))
         rule.setContent {
             SaveHallaTheme {
                 StatusScreen(
@@ -200,6 +211,7 @@ class ConflictScreenDeviceTest {
 
     private companion object {
         const val DOLPHIN = "org.dolphinemu.dolphinemu"
+        val KIRBY = ConflictKey(GameKey(DOLPHIN, "/g/kirby.iso"))
         const val HELD_MS = 2_000L
         val PHONE_WIDTH = 360.dp
         val MIN_TARGET = 48.dp

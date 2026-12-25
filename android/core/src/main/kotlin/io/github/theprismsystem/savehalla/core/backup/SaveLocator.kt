@@ -29,6 +29,17 @@ object SaveLocator {
     }
 
     /**
+     * What follows the game's name in the saves RetroArch's cores and melonDS keep: an extension, with a
+     * card's number or a VMU's port before it. Anything longer is another game's name.
+     */
+    private val STEM_SAVE =
+        Regex(
+            """(\d+\.|[A-D][12]\.)?""" +
+                "(srm|sav|rtc|brm|bkr|bcr|smpc|ram|mcr|mcd|ps2|bin|dsv|psr|eep|eeprom|sra|fla|flash|mpk|nv|ups|ips)",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /**
      * Saves named after the game's file, as RetroArch keeps them, directly in [folder]. When that's
      * the game's own folder, the game file and a disc sheet's tracks aren't saves.
      */
@@ -49,9 +60,29 @@ object SaveLocator {
                 files
                     .filter {
                         val name = it.substringAfterLast('/')
-                        name.startsWith(prefix) && name !in game
+                        name.startsWith(prefix) && STEM_SAVE.matches(name.removePrefix(prefix)) && name !in game
                     }.sorted()
         }
+    }
+
+    /**
+     * [target] with its saves named after the disc last played, for a set whose discs each have a save file
+     * in [folder]; the first disc when none has.
+     */
+    fun byPlayedDisc(
+        target: GameTarget,
+        snapshot: SaveSnapshot,
+        folder: String,
+    ): GameTarget {
+        if (target.otherDiscs.isEmpty()) return target
+        val last =
+            target.paths.map { target.copy(contentPath = it) }.maxByOrNull { disc ->
+                locateByStem(listOf(disc), snapshot, folder)
+                    .values
+                    .flatten()
+                    .maxOfOrNull { snapshot.entries.getValue(it).mtimeMs } ?: 0L
+            }
+        return last ?: target
     }
 
     private fun gameFileNames(contentPath: String): Set<String> {
@@ -64,8 +95,12 @@ object SaveLocator {
         files: List<String>,
         cards: Map<String, List<String>>,
     ): List<String> {
-        val identity = target.game.identity ?: return emptyList()
-        val ids = listOf(identity.saveId, identity.titleId).filter { it.length >= MIN_ID }.distinct()
+        val ids =
+            (listOf(target.game) + target.otherDiscs)
+                .mapNotNull { it.identity }
+                .flatMap { listOf(it.saveId, it.titleId) }
+                .filter { it.length >= MIN_ID }
+                .distinct()
         return files.filter { path ->
             ids.any { path.contains(it, ignoreCase = true) } ||
                 cards[path].orEmpty().any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }

@@ -18,6 +18,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
   Before, one file's save could replace the other's.
 - If RomM's newest save is older than the one a device last synced, as after RomM is restored from
   a backup, SaveHalla asks which to keep. Before, it copied the older save to the device.
+- The discs of a game kept as separate files, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`,
+  sync as one game. Before, the later discs' saves were left out, and DuckStation asked about disc 2
+  at every launch.
+- The Versions screen lists only the saves the game's emulator can read. Before, saves of the same
+  game from another emulator were listed too, and could be restored into the wrong one.
 
 ### Fixed
 
@@ -39,6 +44,25 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - Safety copies made while the device's clock was wrong are no longer deleted once it's set.
 - A restore that stopped partway now says the save is damaged until the next sync, and starts that
   sync. Before, the message said the save was unchanged.
+- Restoring the save that a sync had replaced now uploads it, so your other devices get it. Before,
+  the screen said it was restored, but RomM kept the other one.
+- hakuX no longer asks "Both saves changed" about a game you haven't played since the last sync, and
+  two emulators for the same system no longer do that to each other's games.
+- Save states with the same slot number but made by different versions of a game or emulator are all
+  backed up, and one no longer replaces another.
+- Empty folders in a save are backed up and restored. Mario Kart 7 calls its save corrupted without
+  them.
+- A save kept on a Sega CD or Saturn backup cartridge, or on a second Dreamcast memory unit, goes
+  back where it was. Before, it went to the console's own memory.
+- A game's first PlayStation save from RomM gets the card name DuckStation looks for. If SaveHalla
+  can't tell the name, it asks you to save once in the game first.
+- Memory cards moved to shared storage can be read while the emulator's own folder is in
+  `Android/data`. Before, that emulator didn't sync.
+- `Game.v2.srm` no longer counts as a save of `Game.gba`.
+- SaveHalla asks for a profile only when the emulator has more than one, asks again if the one you
+  picked is gone, and stops asking once the question is settled.
+- A game that two emulators play shows each one's own status, and "Upload now" uploads from the one
+  you chose.
 
 ### Security
 

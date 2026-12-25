@@ -3,11 +3,16 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
+import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.recordKey
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
@@ -67,9 +72,9 @@ class PullRunnerTest {
         records.write(
             SyncRecords(
                 mapOf(
-                    recordKey(PKG, gshe.game.path) to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG),
+                    GameKey(PKG, gshe.game.path) to GameRecord(1, contentHash = "mine", slot = "autosave", pkg = PKG),
                 ),
-                sigilState = mapOf("gamecube/$LAYOUT" to Base64.getEncoder().encodeToString(byteArrayOf(4))),
+                sigilState = mapOf(SIGIL_KEY to Base64.getEncoder().encodeToString(byteArrayOf(4))),
             ),
         )
     }
@@ -156,7 +161,7 @@ class PullRunnerTest {
 
     private fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 
-    private fun pendingPutBack() = records.read().pendingPutBacks[recordKey(PKG, gshe.game.path)]
+    private fun pendingPutBack() = records.read().pendingPutBacks[GameKey(PKG, gshe.game.path)]
 
     private fun kept(): List<File> = safetyDir.listFiles().orEmpty().toList()
 
@@ -169,6 +174,7 @@ class PullRunnerTest {
         val (request, unit) = restorer.requests.single()
         assertEquals("unit from RomM", unit)
         assertEquals(false, request.overwriteLocal)
+        assertEquals("save.zip", request.unitName)
         assertEquals(LAYOUT, request.collect.layout)
         assertEquals(root.path, request.collect.saveRoot)
         assertEquals(listOf(gci(gshe)), request.collect.listing)
@@ -180,7 +186,7 @@ class PullRunnerTest {
         assertEquals("autosave", saved.slot)
         assertEquals(NOW, saved.pulledAtMs)
         assertNull(saved.lastError)
-        assertEquals(Base64.getEncoder().encodeToString(byteArrayOf(9)), records.read().sigilState["gamecube/$LAYOUT"])
+        assertEquals(Base64.getEncoder().encodeToString(byteArrayOf(9)), records.read().sigilState[SIGIL_KEY])
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
     }
 
@@ -220,17 +226,19 @@ class PullRunnerTest {
     }
 
     @Test
-    fun restoredVersionLeavesTheRecordSoTheNextSyncUploadsIt() {
+    fun restoredVersionIsNotedSoTheNextSyncUploadsIt() {
         restoreVersion()
+        assertTrue(record().putBackHere)
         assertEquals("mine", record().contentHash)
         assertNull(record().pulledAtMs)
-        val state = records.read().sigilState.getValue("gamecube/$LAYOUT")
-        assertEquals(listOf<Byte>(4), Base64.getDecoder().decode(state).toList())
+        val state = records.read().sigilState.getValue(SIGIL_KEY)
+        // Sigil knows this save now, so a later pull compares with it and not with the one before.
+        assertEquals(listOf<Byte>(9), Base64.getDecoder().decode(state).toList())
     }
 
     @Test
     fun failedVersionRestorePutsTheSafetyCopyBack() {
-        restorer.result = RestoreResult.Refused("IO", "disk full")
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
         restorer.writes = "half written"
         assertIs<PullOutcome.Failed>(restoreVersion())
         assertEquals("old save", File(root, gci(gshe)).readText())
@@ -238,7 +246,7 @@ class PullRunnerTest {
 
     @Test
     fun failedRestoreKeepsTheRecordAndTheSafetyCopy() {
-        restorer.result = RestoreResult.Refused("IO", "disk full")
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
         restorer.writes = "half written"
         assertIs<PullOutcome.Failed>(pullSave())
         assertEquals("old save", File(root, gci(gshe)).readText())
@@ -335,7 +343,7 @@ class PullRunnerTest {
         File(root, card).also { it.parentFile.mkdirs() }.writeText("both games")
         restorer.writesTo = card
         restorer.writes = "half written"
-        restorer.result = RestoreResult.Refused("IO", "disk full")
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
         val outcome = runBlocking { runner.pullSave(pass, gshe, remoteSave, listOf(card), false) }
         assertIs<PullOutcome.Failed>(outcome)
         assertEquals("both games", File(root, card).readText())
@@ -344,7 +352,7 @@ class PullRunnerTest {
 
     @Test
     fun refusedRestoreIsRecorded() {
-        restorer.result = RestoreResult.Refused("NO_SPACE", null)
+        restorer.result = RestoreResult.Refused(Refusal.Other("NO_SPACE", null))
         restorer.writes = null
         assertEquals(PullOutcome.Failed("NO_SPACE"), pullSave())
         assertEquals("NO_SPACE", record().lastError)
@@ -404,7 +412,7 @@ class PullRunnerTest {
         assertIs<PullOutcome.Failed>(pullState())
         assertEquals("old state", File(root, STATE).readText())
         assertEquals(emptyList(), kept())
-        assertEquals(emptyMap(), record().stateHashes)
+        assertEquals(emptyMap(), record().states)
         assertTrue("GSHE01.s01" in record().lastError.orEmpty(), record().lastError)
     }
 
@@ -433,7 +441,7 @@ class PullRunnerTest {
         assertEquals(PullOutcome.Pulled, pullState())
         // The next backup compares this with the file's own hash; any other format uploads the state again.
         val onDevice = runBlocking { access.sha256(File(root, STATE).path) }
-        assertEquals(mapOf(1 to onDevice), record().stateHashes)
+        assertEquals(onDevice, record().states[STATE]?.sha256)
     }
 
     @Test
@@ -441,8 +449,7 @@ class PullRunnerTest {
         assertEquals(PullOutcome.Pulled, pullState())
         assertEquals("state from RomM", File(root, STATE).readText())
         assertEquals("old state", File(kept().single(), STATE).readText())
-        assertEquals(mapOf(1 to sha256("state from RomM")), record().stateHashes)
-        assertEquals(mapOf(1 to md5(STATE_BODY)), record().stateRemoteHashes)
+        assertEquals(mapOf(STATE to StateRecord(1, sha256("state from RomM"), md5(STATE_BODY))), record().states)
         assertEquals(listOf("state 5"), source.downloads)
     }
 
@@ -467,7 +474,7 @@ class PullRunnerTest {
         assertIs<PullOutcome.Failed>(outcome)
         assertEquals("old state", File(root, STATE).readText())
         assertTrue(record().lastError.orEmpty().contains("read-only"))
-        assertEquals(emptyMap(), record().stateHashes)
+        assertEquals(emptyMap(), record().states)
     }
 
     @Test
@@ -504,7 +511,7 @@ class PullRunnerTest {
     fun filesTheRestoreAddedGoWithAFailedOne() {
         val added = "GC/USA/Card A/01-GSHE-Second.gci"
         restorer.adds = added
-        restorer.result = RestoreResult.Refused("IO", "disk full")
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
         assertIs<PullOutcome.Failed>(pullSave())
         assertEquals("old save", File(root, gci(gshe)).readText())
         assertFalse(File(root, added).exists())
@@ -515,7 +522,7 @@ class PullRunnerTest {
         File(root, gci(gshe)).delete()
         restorer.adds = gci(gshe)
         // Not sigil's I/O error, but files were written before it.
-        restorer.result = RestoreResult.Refused("OOM", null)
+        restorer.result = RestoreResult.Refused(Refusal.Other("OOM", null))
         val bare = PullPass(run.copy(listing = emptyList()), access) { true }
         val outcome = runBlocking { runner.pullSave(bare, gshe, remoteSave, emptyList(), false) }
         assertEquals(PullOutcome.Failed("OOM"), outcome)
@@ -534,7 +541,7 @@ class PullRunnerTest {
 
     @Test
     fun pulledSaveSettlesWhatWasAskedAboutIt() {
-        val key = Conflicts.key(PKG, gshe.game.path, null)
+        val key = ConflictKey(GameKey(PKG, gshe.game.path))
         records.update {
             it.copy(
                 conflicts = mapOf(key to Conflict(gshe.game.path, 1, PKG)),
@@ -652,7 +659,100 @@ class PullRunnerTest {
             .digest(text.toByteArray())
             .joinToString("") { "%02x".format(it) }
 
+    @Test
+    fun aPullEndsWhatAPutBackLeftToDo() {
+        records.update { all ->
+            all.copy(games = all.games.mapValues { it.value.copy(putBackHere = true, sigilBehind = true) })
+        }
+        pullSave()
+        // Sigil would call the save here changed, but the record says it's in RomM.
+        assertTrue(
+            restorer.requests
+                .single()
+                .first.overwriteLocal,
+        )
+        assertEquals(false to false, record().putBackHere to record().sigilBehind)
+    }
+
+    @Test
+    fun aProfileToPickLeavesTheSaveAndAsks() {
+        restorer.writes = null
+        restorer.result = RestoreResult.Refused(Refusal.PickProfile(listOf("1", "2")))
+        assertEquals(PullOutcome.NeedsProfile(listOf("1", "2")), pullSave())
+        assertNull(pendingPutBack())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun sigilsWordOnAStoppedRestoreIsKeptWhileItsCopyWaits() {
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full", byteArrayOf(7)))
+        val full =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw IOException("no space")
+            }
+        val outcome =
+            runBlocking { runner.pullSave(passOver(full), gshe, remoteSave, listOf(gci(gshe)), false) }
+        assertEquals(PullOutcome.Incomplete, outcome)
+        val unfinished = records.read().unfinished.getValue(GameKey(PKG, gshe.game.path))
+        assertEquals(UnfinishedRestore(SIGIL_KEY, Base64.getEncoder().encodeToString(byteArrayOf(7))), unfinished)
+    }
+
+    /** A pull into an emulator that names a card after the game's title, for [file] with no card there. */
+    private fun pullCard(
+        file: String,
+        type: String,
+    ): PullOutcome {
+        val named = run.copy(definition = dolphin.copy(cardsNamedByTitle = true), options = mapOf("Card1Type" to type))
+        val game = gshe.copy(game = gshe.game.copy(path = file), contentPath = file)
+        return runBlocking {
+            runner.pullSave(PullPass(named, access) { true }, game, remoteSave, emptyList(), false)
+        }
+    }
+
+    private fun namedAfter() =
+        restorer.requests
+            .single()
+            .first.collect.contentPath
+
+    @Test
+    fun aFirstCardIsNamedAsTheEmulatorWill() {
+        assertEquals(PullOutcome.Pulled, pullCard("/g/Lunar (USA) (Disc 1).chd", "PerGameTitle"))
+        assertEquals("Lunar (USA).cue", namedAfter())
+    }
+
+    @Test
+    fun aCardNamedAfterTheFileKeepsTheFilesName() {
+        assertEquals(PullOutcome.Pulled, pullCard("/g/lunar.chd", "PerGameFileTitle"))
+        assertEquals("/g/lunar.chd", namedAfter())
+    }
+
+    @Test
+    fun aFirstCardWhoseTitleCantBeToldIsNotMade() {
+        val outcome = assertIs<PullOutcome.Failed>(pullCard("/g/lunar.chd", "PerGameTitle"))
+        assertTrue("Save once in the game" in outcome.reason, outcome.reason)
+        assertEquals(emptyList(), restorer.requests)
+    }
+
+    @Test
+    fun anotherEmulatorsVersionIsNotRestored() {
+        val theirs = remoteSave.copy(emulator = "gambatte")
+        val outcome = runBlocking { runner.restoreVersion(pass, gshe, theirs, listOf(gci(gshe))) }
+        assertEquals(PullOutcome.Failed("Another emulator made this save, and this one can't read it."), outcome)
+        assertEquals(emptyList(), source.downloads)
+    }
+
+    @Test
+    fun aStoppedRestoreSigilSaysNothingOfLeavesNoNote() {
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
+        pullSave()
+        assertEquals(emptyMap(), records.read().unfinished)
+    }
+
     private companion object {
+        val SIGIL_KEY = SigilStateKey(PKG, "gamecube", LAYOUT)
         const val PKG = "org.dolphinemu.dolphinemu"
         const val LAYOUT = "dolphin_standalone"
         const val STATE = "StateSaves/GSHE01.s01"

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
@@ -31,8 +32,8 @@ class SyncRecordsTest {
                 .withGame(path, 5, "org.a") { it.copy(contentHash = "a") }
                 .withGame(path, 5, "org.b") { it.copy(contentHash = "b") }
                 .withGame("/sdcard/roms/c.gba", 6, "org.b") { it }
-        assertEquals(mapOf(path to "a"), records.forPackage("org.a").games.mapValues { it.value.contentHash })
-        assertEquals(setOf(path, "/sdcard/roms/c.gba"), records.forPackage("org.b").games.keys)
+        assertEquals(mapOf(path to "a"), records.forPackage("org.a").mapValues { it.value.contentHash })
+        assertEquals(setOf(path, "/sdcard/roms/c.gba"), records.forPackage("org.b").keys)
     }
 
     @Test
@@ -47,15 +48,23 @@ class SyncRecordsTest {
 
     @Test
     fun alphaOneRecordsMoveToPackageKeys() {
+        val save = Conflict(path, 5, "org.a")
         val state = Conflict(path, 5, "org.a", slot = 2)
         val old =
             SyncRecords(
-                games = mapOf(path to GameRecord(5, pkg = "org.a"), "/sdcard/roms/b.gba" to GameRecord(6)),
-                conflicts = mapOf("$path#2" to state),
+                games =
+                    mapOf(
+                        GameKey("", path) to GameRecord(5, pkg = "org.a"),
+                        GameKey("", "/sdcard/roms/b.gba") to GameRecord(6),
+                    ),
+                conflicts = mapOf(ConflictKey.parse(path) to save, ConflictKey.parse("$path#2") to state),
+                noCore = setOf(GameKey("", path)),
             )
         val now = old.upgraded()
-        assertEquals(mapOf("org.a:$path" to GameRecord(5, pkg = "org.a")), now.games)
-        assertEquals(mapOf("org.a:$path#2" to state), now.conflicts)
+        assertEquals(mapOf(GameKey("org.a", path) to GameRecord(5, pkg = "org.a")), now.games)
+        // The next sync finds a state's conflict again, by the state's file.
+        assertEquals(mapOf(save.key to save), now.conflicts)
+        assertEquals(emptySet(), now.noCore)
         assertEquals(now, now.upgraded())
     }
 
@@ -63,12 +72,15 @@ class SyncRecordsTest {
     fun putBacksAlphaTwoNotedOnTheGameMoveToTheirOwnPlace() {
         val old =
             SyncRecords(
-                games = mapOf("org.a:$path" to GameRecord(5, pkg = "org.a", pendingPutBack = "/safety/1-a")),
-                pendingPutBacks = mapOf("org.b:$path" to "/safety/2-b"),
+                games = mapOf(GameKey("org.a", path) to GameRecord(5, pkg = "org.a", pendingPutBack = "/safety/1-a")),
+                pendingPutBacks = mapOf(GameKey("org.b", path) to "/safety/2-b"),
             )
         val now = old.upgraded()
-        assertEquals(mapOf("org.a:$path" to "/safety/1-a", "org.b:$path" to "/safety/2-b"), now.pendingPutBacks)
-        assertEquals(GameRecord(5, pkg = "org.a"), now.games["org.a:$path"])
+        assertEquals(
+            mapOf(GameKey("org.a", path) to "/safety/1-a", GameKey("org.b", path) to "/safety/2-b"),
+            now.pendingPutBacks,
+        )
+        assertEquals(GameRecord(5, pkg = "org.a"), now.games[GameKey("org.a", path)])
     }
 
     @Test
@@ -82,12 +94,12 @@ class SyncRecordsTest {
                 SyncRecords(
                     games =
                         mapOf(
-                            path to GameRecord(5, pkg = "org.a"),
-                            "org.b:$path" to GameRecord(5, pkg = "org.b"),
-                            "/sdcard/roms/b.gba" to GameRecord(6),
+                            GameKey("", path) to GameRecord(5, pkg = "org.a"),
+                            GameKey("org.b", path) to GameRecord(5, pkg = "org.b"),
+                            GameKey("", "/sdcard/roms/b.gba") to GameRecord(6),
                         ),
-                    conflicts = mapOf(path to Conflict(path, 5, "org.a"), moved.key to moved),
-                    answers = mapOf("org.b:$path" to answer),
+                    conflicts = mapOf(ConflictKey.parse(path) to Conflict(path, 5, "org.a"), moved.key to moved),
+                    answers = mapOf(ConflictKey(GameKey("org.b", path)) to answer),
                     emulatorErrors = mapOf("org.a" to EmulatorError("disk full", 1)),
                 )
             file.writeText(Json.encodeToString(SyncRecords.serializer(), written))
@@ -97,9 +109,9 @@ class SyncRecordsTest {
                     SyncRecords.serializer(),
                     SyncRecords::upgraded,
                 ) { SyncRecords() }.read()
-            assertEquals(setOf("org.a:$path", "org.b:$path"), read.games.keys)
-            assertEquals(setOf("org.a:$path", moved.key), read.conflicts.keys)
-            assertEquals(mapOf("org.b:$path" to answer), read.answers)
+            assertEquals(setOf(GameKey("org.a", path), GameKey("org.b", path)), read.games.keys)
+            assertEquals(setOf(ConflictKey(GameKey("org.a", path)), moved.key), read.conflicts.keys)
+            assertEquals(mapOf(ConflictKey(GameKey("org.b", path)) to answer), read.answers)
             assertEquals(EmulatorError("disk full", 1), read.emulatorErrors["org.a"])
         } finally {
             dir.deleteRecursively()
@@ -113,5 +125,61 @@ class SyncRecordsTest {
                 .withGame(path, 5, "org.a") { it.copy(contentHash = "a") }
                 .withGame(path, 6, "org.a") { it }
         assertEquals(GameRecord(6, pkg = "org.a"), records.game("org.a", path))
+    }
+
+    private val zelda = GameIdentity("switch", "0100", "0100", "0100", 0)
+
+    @Test
+    fun eachPackageHasItsOwnSigilState() {
+        val records =
+            SyncRecords().withSigilState("org.a", zelda, "eden", byteArrayOf(1)).withSigilState(
+                "org.b",
+                zelda,
+                "eden",
+                byteArrayOf(2),
+            )
+        assertEquals(listOf<Byte>(1), records.sigilStateFor("org.a", zelda, "eden")?.toList())
+        assertEquals(listOf<Byte>(2), records.sigilStateFor("org.b", zelda, "eden")?.toList())
+    }
+
+    @Test
+    fun stateAlphaTwoSharedCountsForPackagesThatSyncedUntilTheyHaveTheirOwn() {
+        val shared = SyncRecords(sigilState = mapOf(SigilStateKey.parse("switch/eden") to "AQ=="))
+        assertEquals(null, shared.sigilStateFor("org.a", zelda, "eden"))
+        val synced = shared.withGame(path, 5, "org.a") { it }.withGame(path, 5, "org.b") { it }
+        val own = synced.withSigilState("org.a", zelda, "eden", byteArrayOf(2))
+        assertEquals(listOf<Byte>(2), own.sigilStateFor("org.a", zelda, "eden")?.toList())
+        assertEquals(listOf<Byte>(1), own.sigilStateFor("org.b", zelda, "eden")?.toList())
+    }
+
+    /** SaveHalla's own state for hakuX is one game's hash, so one game's can't stand for another's. */
+    @Test
+    fun hakuxGamesDontShareAState() {
+        val halo = GameIdentity("xbox", "4D530004", "4D530004", "MS-004", 0)
+        val fable = halo.copy(titleId = "4D530064", saveId = "4D530064")
+        val records =
+            SyncRecords(sigilState = mapOf(SigilStateKey.parse("xbox/hakux") to "AQ=="))
+                .withGame(path, 5, "org.a") { it }
+                .withSigilState("org.a", halo, "hakux", byteArrayOf(3))
+        assertEquals(listOf<Byte>(3), records.sigilStateFor("org.a", halo, "hakux")?.toList())
+        assertEquals(null, records.sigilStateFor("org.a", fable, "hakux"))
+    }
+
+    @Test
+    fun aGameLacksACoreOnlyWhenNoOtherRetroArchHasSyncedIt() {
+        val records =
+            SyncRecords(noCore = setOf(GameKey("org.ra", path), GameKey("org.ra", "/g/other.gba")))
+                .withGame(path, 5, "org.ra64") { it }
+                .withGame("/g/other.gba", 6, "org.ra") { it }
+        assertEquals(setOf("/g/other.gba"), records.withoutCore())
+    }
+
+    @Test
+    fun stateSlotsCountTheOnesAlphaTwoKept() {
+        val record =
+            GameRecord(5, states = mapOf("a.s03" to StateRecord(3, "x"), "b.s03" to StateRecord(3, "y")))
+                .copy(stateHashes = mapOf(1 to "z"))
+        assertEquals(listOf(1, 3), record.stateSlots())
+        assertEquals(emptyList(), GameRecord(5).stateSlots())
     }
 }

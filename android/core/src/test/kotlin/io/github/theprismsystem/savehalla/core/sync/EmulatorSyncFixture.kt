@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
@@ -140,6 +141,7 @@ abstract class EmulatorSyncFixture {
                     RommPlatform(3, "gba", "Game Boy Advance"),
                     RommPlatform(4, "nds", "Nintendo DS"),
                     RommPlatform(5, "ps2", "PlayStation 2"),
+                    RommPlatform(6, "wii", "Wii"),
                 )
             }
 
@@ -148,7 +150,7 @@ abstract class EmulatorSyncFixture {
                 offset: Int,
                 limit: Int,
             ): RomPage {
-                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba", 4 to "nds", 5 to "ps2").getValue(platformId)
+                val slug = mapOf(1 to "ngc", 2 to "psx", 3 to "gba", 4 to "nds", 5 to "ps2", 6 to "wii")[platformId]
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
         }
@@ -171,7 +173,8 @@ abstract class EmulatorSyncFixture {
             ): CollectResult {
                 requests += request
                 into.writeText("unit")
-                return answer ?: CollectResult.Collected("save.gci", "content", "identity", true, byteArrayOf(1), 4)
+                return answer
+                    ?: CollectResult.Collected("save.gci", "content", "identity", SaveChange.CHANGED, byteArrayOf(1), 4)
             }
 
             override fun cardIds(

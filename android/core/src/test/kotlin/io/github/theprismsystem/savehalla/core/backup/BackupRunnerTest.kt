@@ -24,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -47,6 +48,7 @@ class BackupRunnerTest {
     private inner class FakeCollector : SaveCollector {
         val results = mutableMapOf<String, ArrayDeque<CollectResult>>()
         val requests = mutableListOf<CollectRequest>()
+        var owners = emptyList<String>()
 
         fun answer(
             target: GameTarget,
@@ -70,7 +72,7 @@ class BackupRunnerTest {
             layout: String,
             saveRoot: String,
             cardPath: String,
-        ) = emptyList<String>()
+        ) = owners
 
         override fun profiles(
             layout: String,
@@ -150,8 +152,8 @@ class BackupRunnerTest {
 
     private fun collected(
         n: Int,
-        changed: Boolean = true,
-    ) = CollectResult.Collected("unit$n.gci", "content$n", "identity$n", changed, byteArrayOf(n.toByte()), 10)
+        change: SaveChange = SaveChange.CHANGED,
+    ) = CollectResult.Collected("unit$n.gci", "content$n", "identity$n", change, byteArrayOf(n.toByte()), 10)
 
     private fun plan(
         vararg targets: GameTarget,
@@ -229,7 +231,7 @@ class BackupRunnerTest {
 
     @Test
     fun unchangedUnitIsNotUploaded() {
-        collector.answer(gshe, collected(1, changed = false))
+        collector.answer(gshe, collected(1, SaveChange.UNCHANGED))
         assertEquals(BackupOutcome.Done(0, 1), run(plan(gshe)))
         assertEquals(emptyList(), romm.saves)
         val kept = assertNotNull(record(gshe))
@@ -254,7 +256,10 @@ class BackupRunnerTest {
         romm.failSave = { null }
         run(plan(gshe))
         assertEquals(
-            mapOf("gamecube/dolphin_standalone" to Base64.getEncoder().encodeToString(byteArrayOf(2))),
+            mapOf(
+                SigilStateKey("org.dolphinemu.dolphinemu", "gamecube", "dolphin_standalone") to
+                    Base64.getEncoder().encodeToString(byteArrayOf(2)),
+            ),
             records.read().sigilState,
         )
         collector.answer(gshe, collected(3))
@@ -265,7 +270,7 @@ class BackupRunnerTest {
     @Test
     fun failedUploadKeepsTheRecordAndAsksForRetry() {
         val before = GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe), mtime = 0)), "old", 7, emptyMap(), null)
-        records.write(SyncRecords(mapOf(recordKey("org.dolphinemu.dolphinemu", gshe.game.path) to before)))
+        records.write(SyncRecords(mapOf(GameKey("org.dolphinemu.dolphinemu", gshe.game.path) to before)))
         collector.answer(gshe, collected(1))
         collector.answer(gale, collected(2))
         romm.failSave = { RommException.Unreachable(IOException("down")) }
@@ -282,7 +287,7 @@ class BackupRunnerTest {
     fun anUploadReplacesThePulledSavesId() {
         val pulled =
             GameRecord(1, mapOf(gci(gshe) to entry(gci(gshe), mtime = 0)), slot = "autosave", pulledSaveId = 70)
-        records.write(SyncRecords(mapOf(recordKey("org.dolphinemu.dolphinemu", gshe.game.path) to pulled)))
+        records.write(SyncRecords(mapOf(GameKey("org.dolphinemu.dolphinemu", gshe.game.path) to pulled)))
         collector.answer(gshe, collected(1))
         run(plan(gshe))
         assertNull(record(gshe)?.pulledSaveId)
@@ -314,7 +319,7 @@ class BackupRunnerTest {
 
     @Test
     fun uncollectedRetriesAfterOthers() {
-        collector.answer(gshe, CollectResult.Refused("UNCOLLECTED", "MemoryCardA.USA.raw", emptyList()), collected(1))
+        collector.answer(gshe, CollectResult.Refused(Refusal.Uncollected("MemoryCardA.USA.raw")), collected(1))
         collector.answer(gale, collected(2))
         assertEquals(BackupOutcome.Done(2, 0), run(plan(gshe, gale)))
         assertEquals(
@@ -325,7 +330,7 @@ class BackupRunnerTest {
 
     @Test
     fun stillUncollectedKeepsLastError() {
-        val refused = CollectResult.Refused("UNCOLLECTED", "MemoryCardA.USA.raw", emptyList())
+        val refused = CollectResult.Refused(Refusal.Uncollected("MemoryCardA.USA.raw"))
         collector.answer(gshe, refused, refused)
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
         assertEquals("UNCOLLECTED: MemoryCardA.USA.raw", record(gshe)?.lastError)
@@ -334,13 +339,13 @@ class BackupRunnerTest {
 
     @Test
     fun ambiguousAsksForProfile() {
-        collector.answer(gshe, CollectResult.Refused("AMBIGUOUS", null, listOf("1", "2")))
+        collector.answer(gshe, CollectResult.Refused(Refusal.PickProfile(listOf("1", "2"))))
         assertEquals(BackupOutcome.NeedsProfile(listOf("1", "2")), run(plan(gshe)))
     }
 
     @Test
     fun otherRefusalRecordsAndContinues() {
-        collector.answer(gshe, CollectResult.Refused("DAMAGED", null, emptyList()))
+        collector.answer(gshe, CollectResult.Refused(Refusal.Other("DAMAGED", null)))
         collector.answer(gale, collected(2))
         assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
         assertEquals("DAMAGED", record(gshe)?.lastError)
@@ -390,7 +395,7 @@ class BackupRunnerTest {
         records.write(
             SyncRecords(
                 mapOf(
-                    recordKey("org.dolphinemu.dolphinemu", gshe.game.path) to
+                    GameKey("org.dolphinemu.dolphinemu", gshe.game.path) to
                         GameRecord(1, emptyMap(), null, null, emptyMap(), "DAMAGED"),
                 ),
             ),
@@ -436,8 +441,7 @@ class BackupRunnerTest {
         assertEquals("dev-1", upload.deviceId)
         assertEquals("state at /root/$path", romm.bodies.last())
         val saved = assertNotNull(record(gshe))
-        assertEquals(mapOf(1 to "sha"), saved.stateHashes)
-        assertEquals(mapOf(1 to "romm-GSHE01.s01"), saved.stateRemoteHashes)
+        assertEquals(StateRecord(1, "sha", "romm-GSHE01.s01"), saved.states.values.single())
         assertEquals(entry(path), saved.snapshot[path])
         assertEquals(entry(gci(gshe)), saved.snapshot[gci(gshe)])
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
@@ -468,6 +472,70 @@ class BackupRunnerTest {
         assertEquals(BackupOutcome.Done(0, 0), outcome)
         assertEquals("Couldn't read GSHE01.s01", record(gshe)?.lastError)
         assertEquals(emptyList(), romm.states)
+    }
+
+    private fun recorded(change: (GameRecord) -> GameRecord) {
+        val record = change(GameRecord(1, contentHash = "content1", slot = "Thor (dev-1)"))
+        records.write(SyncRecords(mapOf(GameKey("org.dolphinemu.dolphinemu", gshe.game.path) to record)))
+    }
+
+    @Test
+    fun aSaveThePlayerPutBackGoesUpThoughSigilWantsTheRestoreAgain() {
+        recorded { it.copy(putBackHere = true) }
+        collector.answer(gshe, collected(2, SaveChange.RESTORE_UNDONE))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe).copy(inRomm = setOf(gshe.game.path))))
+        val saved = assertNotNull(record(gshe))
+        assertFalse(saved.putBackHere)
+        // Sigil still thinks of the save before this one, so the next pull mustn't take this one for a change.
+        assertTrue(saved.sigilBehind)
+        collector.answer(gshe, collected(3))
+        run(plan(gshe))
+        assertFalse(assertNotNull(record(gshe)).sigilBehind)
+    }
+
+    @Test
+    fun aSavePutBackOverItselfIsNotSentAgain() {
+        recorded { it.copy(putBackHere = true) }
+        collector.answer(gshe, collected(1, SaveChange.UNCHANGED))
+        assertEquals(BackupOutcome.Done(0, 1), run(plan(gshe)))
+        assertFalse(assertNotNull(record(gshe)).putBackHere)
+    }
+
+    @Test
+    fun aPutBackSaveSigilKnowsAlreadyStillGoesUp() {
+        recorded { it.copy(putBackHere = true) }
+        collector.answer(gshe, collected(2, SaveChange.UNCHANGED))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe)))
+    }
+
+    @Test
+    fun aRestoreThatCameUndoneIsLeftForRommToSendAgain() {
+        collector.answer(gshe, collected(2, SaveChange.RESTORE_UNDONE))
+        val outcome = run(plan(gshe).copy(inRomm = setOf(gshe.game.path)))
+        assertEquals(BackupOutcome.Done(0, 0, listOf(gshe.game.path)), outcome)
+        assertEquals(emptyList(), romm.saves)
+        // A backup can't bring it down, so what's here goes up.
+        collector.answer(gshe, collected(2, SaveChange.RESTORE_UNDONE))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe)))
+    }
+
+    @Test
+    fun filesTheEmulatorsSettingsDontTellApartDontStopTheRun() {
+        collector.answer(gshe, CollectResult.Refused(Refusal.AmbiguousFiles("a.raw\nb.raw")))
+        collector.answer(gale, collected(2))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale)))
+        assertEquals("SaveHalla can't tell which of these the emulator uses: a.raw, b.raw", record(gshe)?.lastError)
+    }
+
+    /** RetroArch without a playlist keeps disc 2's saves on a card of its own, under disc 1's ID. */
+    @Test
+    fun aCardThatOnlyHoldsOtherGamesSavesIsReported() {
+        collector.owners = listOf("SCUS-94163")
+        collector.answer(gshe, CollectResult.NoSaves)
+        assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
+        val noted = assertNotNull(record(gshe))
+        assertEquals("The memory card found for this game only holds saves of other games: SCUS-94163", noted.lastError)
+        assertEquals(setOf(gci(gshe)), noted.snapshot.keys)
     }
 
     private companion object {

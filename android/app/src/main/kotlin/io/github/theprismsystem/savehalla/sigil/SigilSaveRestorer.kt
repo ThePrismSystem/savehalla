@@ -30,7 +30,7 @@ class SigilSaveRestorer(
                     collect.saveRoot,
                     collect.listing.ifEmpty { null },
                     collect.options,
-                    emptyList(),
+                    collect.discIds,
                     collect.state,
                     request.overwriteLocal,
                     emptyList(),
@@ -38,13 +38,15 @@ class SigilSaveRestorer(
                     false,
                     collect.profile,
                     accessFor(collect, access).noting(request.note),
+                    false,
+                    request.unitName,
                 )
             RestoreResult.Restored(result.contentHash, result.state)
         } catch (e: SigilException) {
             if (e.code == SigilException.CONFLICT) {
                 RestoreResult.Conflict
             } else {
-                RestoreResult.Refused(SigilCodes.name(e.code), e.problem.ifEmpty { null })
+                RestoreResult.Refused(SigilCodes.refusal(e))
             }
         }
     }

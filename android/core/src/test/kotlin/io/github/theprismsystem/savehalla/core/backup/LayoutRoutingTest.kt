@@ -17,7 +17,7 @@ class LayoutRoutingTest {
         override fun collect(
             request: CollectRequest,
             into: File,
-        ): CollectResult = CollectResult.Refused(name, null, emptyList())
+        ): CollectResult = CollectResult.Refused(Refusal.Other(name, null))
 
         override fun cardIds(
             layout: String,
@@ -35,7 +35,7 @@ class LayoutRoutingTest {
         override fun restore(
             request: RestoreRequest,
             unit: File,
-        ): RestoreResult = RestoreResult.Refused(name, null)
+        ): RestoreResult = RestoreResult.Refused(Refusal.Other(name, null))
     }
 
     private val sigil = Named("sigil")
@@ -57,12 +57,15 @@ class LayoutRoutingTest {
 
     @Test
     fun aLayoutSaveHallaReadsItselfGoesToItsOwnCode() {
-        assertEquals(CollectResult.Refused("hakux", null, emptyList()), collector.collect(request("hakux"), File("x")))
+        assertEquals(
+            CollectResult.Refused(Refusal.Other("hakux", null)),
+            collector.collect(request("hakux"), File("x")),
+        )
         assertEquals(listOf("hakux"), collector.subdirs("hakux"))
         assertEquals(listOf("hakux"), collector.cardIds("hakux", "/drive", "/drive/x"))
         assertEquals(listOf("hakux"), collector.profiles("hakux", "/drive"))
         assertEquals(
-            RestoreResult.Refused("hakux", null),
+            RestoreResult.Refused(Refusal.Other("hakux", null)),
             restorer.restore(RestoreRequest(request("hakux"), false), File("x")),
         )
     }
@@ -70,12 +73,12 @@ class LayoutRoutingTest {
     @Test
     fun everyOtherLayoutGoesToSigil() {
         assertEquals(
-            CollectResult.Refused("sigil", null, emptyList()),
+            CollectResult.Refused(Refusal.Other("sigil", null)),
             collector.collect(request("melonds"), File("x")),
         )
         assertEquals(listOf("sigil"), collector.subdirs("melonds"))
         assertEquals(
-            RestoreResult.Refused("sigil", null),
+            RestoreResult.Refused(Refusal.Other("sigil", null)),
             restorer.restore(RestoreRequest(request("melonds"), false), File("x")),
         )
     }
