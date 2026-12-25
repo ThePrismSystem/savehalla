@@ -168,6 +168,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - The Versions list and the conflict screen name the device a save in RomM came from. RomM doesn't
   let one device look up another, so the list showed the other device's ID and the conflict screen
   left the name out.
+- A sync that can't reach RomM before SaveHalla has ever read RomM's games is tried again. Before,
+  every game looked missing from RomM, nothing uploaded, and the save waited until the emulator
+  closed again. This could happen on the first sync after setup.
 - The Status headline says when All files access is off, with a button to turn it back on.
 - Pulled saves are flushed to storage before they replace the old ones, so a power cut right
   after a pull can't leave an empty save.
