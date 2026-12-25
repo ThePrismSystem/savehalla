@@ -181,4 +181,5 @@ class Notifier(
 }
 
 /** Shows each of [all]. */
+@DeviceOnly
 fun Notifier.attention(all: List<Attention>) = all.forEach { attention(it.kind, it.name, it.detail) }
