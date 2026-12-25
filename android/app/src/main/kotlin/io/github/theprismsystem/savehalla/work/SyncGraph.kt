@@ -45,6 +45,7 @@ import io.github.theprismsystem.savehalla.service.AttentionKind
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
+import io.github.theprismsystem.savehalla.start.Connection
 import io.github.theprismsystem.savehalla.start.HelperLauncher
 import io.github.theprismsystem.savehalla.start.ScriptStarter
 import io.github.theprismsystem.savehalla.start.Starter
@@ -174,13 +175,20 @@ class SyncGraph private constructor(
     /** The ways of starting the helper this app knows, tried in this order after the preferred one. */
     fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
 
-    fun launcher(scope: CoroutineScope): HelperLauncher {
+    /**
+     * Starts and connects to the helper. A session made here reaches the folders of [pkg] alone, or of no
+     * emulator without it, so one emulator's settings and links can't lead a sync into another's folder.
+     */
+    fun launcher(
+        scope: CoroutineScope,
+        pkg: String? = null,
+    ): HelperLauncher {
         val version = BuildConfig.VERSION_CODE.toLong()
         return HelperLauncher(
             starters = starters(),
-            connect = { helperClient.connect(scope) },
+            connection = Connection({ helperClient.connect(scope) }, helperClient::inTheWay),
             appVersionCode = version,
-            packages = { definitions.flatMap { it.packages } },
+            packages = { listOfNotNull(pkg) },
             command = { StartCommand.build(packageName, it, version) },
         )
     }

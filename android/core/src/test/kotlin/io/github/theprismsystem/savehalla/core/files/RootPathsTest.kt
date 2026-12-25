@@ -22,4 +22,13 @@ class RootPathsTest {
         assertFalse(RootPaths.needsRoot("/storage/1234-ABCD/Emulation/dolphin-emu"))
         assertFalse(RootPaths.needsRoot("/storage/emulated/0/PSP Games"))
     }
+
+    @Test
+    fun aPathIsJudgedByWhereItLeads() {
+        assertTrue(RootPaths.needsRoot("/storage/emulated/0/../../../data/data/io.app/files"))
+        assertTrue(RootPaths.needsRoot("//data//data/io.app"))
+        assertTrue(RootPaths.needsRoot("/proc/self/root/storage/emulated/0/Saves"))
+        assertFalse(RootPaths.needsRoot("/data/../storage/emulated/0/Saves"))
+        assertFalse(RootPaths.needsRoot("/storage/emulated/0/Android/data.bak/x"))
+    }
 }

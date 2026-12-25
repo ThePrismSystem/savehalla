@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.start.LaunchResult
 internal fun LaunchResult.notice(): Pair<AttentionKind, String?>? =
     when (this) {
         is LaunchResult.Running -> null
+        is LaunchResult.NameTaken -> AttentionKind.HELPER_NAME_TAKEN to app
         is LaunchResult.NeedsPlayer -> AttentionKind.HELPER_START_SCRIPT to path
         else -> AttentionKind.HELPER_STOPPED to null
     }

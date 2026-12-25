@@ -126,4 +126,25 @@ class PathPolicyTest {
             volumes,
         )
     }
+
+    @Test
+    fun rejectsALinkIntoAnotherAllowedPackage() {
+        val both = PathPolicy(setOf("org.pkg", "org.other"), emptyList(), root.path)
+        val theirs = File(root, "data/data/org.other/files").also { it.mkdirs() }
+        Files.createSymbolicLink(File(root, "data/data/org.pkg/files/theirs").toPath(), theirs.toPath())
+        assertFailsWith<PathRejected> { both.check("/data/data/org.pkg/files/theirs/save") }
+        assertEquals(File(theirs, "save"), both.check("/data/data/org.other/files/save"))
+        // `..` is taken as written, before any link.
+        assertEquals(File(theirs, "save"), both.check("/data/data/org.pkg/../org.other/files/save"))
+    }
+
+    @Test
+    fun followsALinkBetweenAPackagesOwnFolders() {
+        File(root, "data/user").mkdirs()
+        Files.createSymbolicLink(File(root, "data/user/0").toPath(), File(root, "data/data").toPath())
+        val linked = PathPolicy(setOf("org.pkg"), listOf(Volume("/storage/emulated/0", "/data/media/0")), root.path)
+        val shared = File(root, "data/media/0/Android/data/org.pkg/files")
+        Files.createSymbolicLink(File(root, "data/data/org.pkg/shared").toPath(), shared.toPath())
+        assertEquals(File(shared, "x"), linked.check("/data/user/0/org.pkg/shared/x"))
+    }
 }

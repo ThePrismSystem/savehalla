@@ -188,7 +188,7 @@ class VersionsViewModel(
         how: suspend Versions.() -> RestoreOutcome,
     ): VersionsMessage {
         val client = graph.romm()
-        val launched = graph.ensureHelper(this)
+        val launched = graph.ensureHelper(this, game.pkg)
         val app = getApplication<Application>()
         return if (client == null || launched !is LaunchResult.Running) {
             VersionsMessage.Failed(app.getString(R.string.status_helper_stopped))

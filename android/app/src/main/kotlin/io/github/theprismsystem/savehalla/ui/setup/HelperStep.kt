@@ -59,6 +59,7 @@ internal fun ColumnScope.HelperStep(
         LaunchResult.Denied -> Problem(stringResource(R.string.helper_denied))
         is LaunchResult.NoReply -> Problem(stringResource(R.string.helper_no_reply))
         is LaunchResult.Failed -> Problem(stringResource(R.string.helper_failed, problem.reason))
+        is LaunchResult.NameTaken -> Problem(stringResource(R.string.helper_name_taken, problem.app))
         is LaunchResult.NeedsPlayer -> Body(stringResource(R.string.setup_script_steps, problem.path))
         else -> Unit
     }

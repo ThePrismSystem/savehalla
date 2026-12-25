@@ -1,11 +1,14 @@
 package io.github.theprismsystem.savehalla.core.helper
 
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
+import io.github.theprismsystem.savehalla.core.files.attributes
+import io.github.theprismsystem.savehalla.core.files.entry
+import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
 import java.nio.ByteBuffer
-import java.nio.channels.Channels
 import java.nio.channels.FileChannel
+import java.nio.file.NoSuchFileException
 
 /**
  * Answers the app's requests, only inside the folders [policy] allows, and only about packages
@@ -101,18 +104,14 @@ class HelperRequestHandler(
 
     private fun walk(request: Walk): HelperResponse =
         files.reachFolder(policy(), request.root) { dir ->
-            FolderWalk
-                .walk(
-                    files.pathOf(dir, "."),
-                    request.maxDepth,
-                ).let { Entries(request.id, it.entries, it.truncated) }
+            FolderWalk.walk(files, dir, request.maxDepth).let { Entries(request.id, it.entries, it.truncated) }
         }
             ?: notFound(request.id, request.root)
 
     private fun list(request: ListDir): HelperResponse =
         files.reachFolder(policy(), request.path) { dir ->
             val children = files.pathOf(dir, ".").listFiles().orEmpty()
-            // A child gone since the listing, or a link to nothing, is left out.
+            // A child gone since the listing is left out, and so is a link, which could lead anywhere.
             Entries(request.id, children.sortedBy { it.name }.mapNotNull { it.entry(it.name) })
         } ?: notFound(request.id, request.path)
 
@@ -132,11 +131,8 @@ class HelperRequestHandler(
     private fun readText(request: ReadText): HelperResponse =
         files.reach(policy(), request.path) { dir, name ->
             files.openRegular(dir, name)?.use { channel ->
-                if (channel.size() > MAX_TEXT) {
-                    Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is too large to read as text")
-                } else {
-                    Text(request.id, Channels.newInputStream(channel).readBytes().decodeToString())
-                }
+                channel.readUpTo(MAX_TEXT)?.let { Text(request.id, it.decodeToString()) }
+                    ?: Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is too large to read as text")
             }
         } ?: Text(request.id, null)
 
@@ -153,7 +149,24 @@ class HelperRequestHandler(
 }
 
 private fun File.entry(name: String): FileEntry? =
-    if (exists()) FileEntry(name, isDirectory, if (isDirectory) 0 else length(), lastModified()) else null
+    try {
+        attributes().takeUnless { it.isSymbolicLink }?.entry(name)
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+/** The whole file, or null when it holds more than [limit] bytes, however much it grows while it's read. */
+private fun FileChannel.readUpTo(limit: Int): ByteArray? {
+    val bytes = ByteArrayOutputStream()
+    val buffer = ByteBuffer.allocate(BUFFER)
+    while (bytes.size() <= limit && read(buffer) >= 0) {
+        bytes.write(buffer.array(), 0, buffer.position())
+        buffer.clear()
+    }
+    return bytes.toByteArray().takeIf { it.size <= limit }
+}
+
+private const val BUFFER = 64 * 1024
 
 /**
  * [block] in the folder holding [path], reached from its allowed folder without following links,
@@ -199,7 +212,9 @@ private fun EmulatorControl.refusal(request: ControlRequest): Failure? =
     when (request) {
         is Watch -> unknown(request.id, request.packages + request.hold)
         is Running -> unknown(request.id, request.look)
-        else -> null
+        // These only end a hold the helper has, whatever package they name.
+        is Ack, is Resume -> null
+        is AllowOverlay, is SetBootLine, is Stop -> null
     }
 
 /** A refusal naming the first of [packages] this control doesn't know, or null when it knows them all. */

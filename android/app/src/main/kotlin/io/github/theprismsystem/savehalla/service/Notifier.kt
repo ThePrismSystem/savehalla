@@ -29,6 +29,7 @@ enum class AttentionKind {
     NEEDS_PROFILE,
     STORE_RESET,
     HELPER_REFUSED,
+    HELPER_NAME_TAKEN,
 }
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
@@ -81,7 +82,8 @@ class Notifier(
 
     /**
      * [game] names the game, for the kinds about one game; [detail] is what RomM answered for
-     * UPLOAD_FAILED, what the helper did for HELPER_REFUSED, and the start file's path for HELPER_START_SCRIPT.
+     * UPLOAD_FAILED, what the helper did for HELPER_REFUSED, the app
+     * for HELPER_NAME_TAKEN, and the start file's path for HELPER_START_SCRIPT.
      */
     fun attention(
         kind: AttentionKind,
@@ -118,6 +120,9 @@ class Notifier(
                 AttentionKind.STORE_RESET ->
                     string(R.string.notif_store_reset_title) to
                         context.getString(R.string.notif_store_reset_text, detail.orEmpty())
+                AttentionKind.HELPER_NAME_TAKEN ->
+                    string(R.string.notif_helper_stopped_title) to
+                        context.getString(R.string.helper_name_taken, detail.orEmpty())
                 AttentionKind.HELPER_REFUSED ->
                     string(R.string.notif_helper_refused_title) to
                         context.getString(R.string.notif_helper_refused_text, detail.orEmpty())

@@ -19,14 +19,20 @@ import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
+/** The helper couldn't answer, which says nothing about the file or game it was asked for. */
+sealed class HelperUnavailable(
+    message: String,
+    cause: Throwable? = null,
+) : IOException(message, cause)
+
 /** The helper didn't answer a call within [timeoutMs]. */
 class HelperTimeout(
     timeoutMs: Long,
-) : IOException("The helper didn't answer within $timeoutMs ms")
+) : HelperUnavailable("The helper didn't answer within $timeoutMs ms")
 
 class HelperGone(
     cause: Throwable? = null,
-) : IOException(MESSAGE, cause) {
+) : HelperUnavailable(MESSAGE, cause) {
     companion object {
         const val MESSAGE = "The helper isn't answering"
     }

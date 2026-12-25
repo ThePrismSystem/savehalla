@@ -132,6 +132,7 @@ named after the app's package.
   it reads from the socket's peer credentials. Any other app is refused.
 - The app, in turn, only talks to a helper that runs as root, and only to one of its
   own version. After an update, the app stops the old helper and starts a new one.
+  When SaveHalla is uninstalled, the helper ends within a minute.
 - The helper can list folders, read file details, read files and small text files,
   report when emulators start and close, and stop. For two-way sync and restores it
   can also write and delete files, pause an emulator as it starts and let it go on,
@@ -142,13 +143,13 @@ named after the app's package.
   beside it is deleted when SaveHalla disconnects. The new file gets the owner of the
   file it replaces, or of its folder. An Xbox save's files also get back the times they
   had when they were backed up.
-- The emulator owns the folders it writes to, so the helper never follows a symlink
-  there: it makes the new file itself, sets its owner through the open file, and
-  refuses a path that passes through a symlink below the emulator's folder.
-- It reads and writes only inside the folders of the emulator packages the app names when it
-  connects: each one's private folder and its `Android/data` folder on every storage
-  volume. It resolves symlinks and `..` before checking, so
-  a path can't lead out of those folders.
+- It reads and writes only inside the folders of the emulator package the app names when it
+  connects: its private folder and its `Android/data` folder on every storage volume. The app
+  connects anew for each emulator it syncs and names only that one.
+- It resolves symlinks and `..` before checking a path, and refuses one that leads outside the
+  emulator's folders. The emulator owns those folders and could swap a folder for a symlink after
+  the check, so the helper then opens each folder on the way without following links. It makes a
+  new file itself and sets its owner through the open file.
 - To see emulators start and close, it follows the system event log
   (`logcat -b events`) and checks `/proc` every 2 seconds.
 
@@ -162,8 +163,10 @@ SaveHalla starts the helper with what the device has:
   root.
 - The firmware's Run script as Root menu, on handhelds that have one. SaveHalla writes
   `Download/SaveHalla/start-savehalla.sh`, one line that starts the helper the same
-  way the other two do, and you pick that file in the menu. Other apps can change
-  files in `Download`, so SaveHalla writes the file again whenever its line differs.
+  way the other two do, and you pick that file in the menu. SaveHalla makes the file anew
+  each time it needs you to start the helper, and deletes it once the helper runs. Another app
+  with access to `Download` could still change the file before you pick it, and the menu runs
+  it as root, so pick it right after SaveHalla asks for it.
 
 With Start at boot on, SaveHalla starts the helper again after each restart. If it
 stops, the Status screen and the notification say so, with a button to start it.
@@ -171,8 +174,8 @@ stops, the Status screen and the notification say so, with a button to start it.
 The Run script as Root menu has no hook at boot of its own. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so with Start at boot on, the helper adds its
 start line to that file, and takes it out when you turn Start at boot off. If the helper
-isn't running then, the line stays until the helper next starts. Only root
-can write that file. The line names SaveHalla's installed APK file, which Android
+isn't running then, the line stays until the helper next starts. SaveHalla leaves the file
+alone unless root or Android itself owns it. The line names SaveHalla's installed APK file, which Android
 deletes when the app is updated or uninstalled, so the line never runs anything else
 as root. After an update, starting the helper once from the menu points the line at
 the new APK. On a handheld without the file, the notification after a restart says

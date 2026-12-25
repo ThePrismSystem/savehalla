@@ -2,7 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import java.io.File
@@ -58,7 +58,7 @@ class EmulatorFolders(
                             PathTemplate.resolve(source.file, pkg, root = root),
                         )?.let(source::read)
                         .orEmpty()
-                } catch (e: HelperGone) {
+                } catch (e: HelperUnavailable) {
                     throw e
                 } catch (_: IOException) {
                     unread = true

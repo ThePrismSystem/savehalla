@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.FileOwnership
 import io.github.theprismsystem.savehalla.core.helper.OwnerUnsupported
 import java.io.File
+import java.io.FileDescriptor
 import java.io.IOException
 
 /**
@@ -23,56 +24,64 @@ class OsFileOwnership : FileOwnership {
         model: File,
         target: File,
     ) {
-        val stat = attempt(model) { Os.lstat(model.path) }
-        apply(target, stat.st_uid, stat.st_gid, stat.st_mode and PERMISSIONS, label(model))
+        val like = looksOf(model)
+        apply(target, like, like.mode and PERMISSIONS)
     }
 
     override fun likeFolder(
         folder: File,
         target: File,
     ) {
-        val stat = attempt(folder) { Os.lstat(folder.path) }
-        val mode = if (target.isDirectory) stat.st_mode and PERMISSIONS else stat.st_mode and FILE_PERMISSIONS
-        apply(target, stat.st_uid, stat.st_gid, mode, label(folder))
+        val like = looksOf(folder)
+        apply(target, like, like.mode and if (target.isDirectory) PERMISSIONS else FILE_PERMISSIONS)
     }
 
-    /** [file]'s SELinux label, or null when it has none. */
-    private fun label(file: File): ByteArray? =
-        try {
-            Os.getxattr(file.path, LABEL)
-        } catch (e: ErrnoException) {
-            if (e.errno == OsConstants.ENODATA) null else throw failure(file, e)
+    @DeviceOnly
+    private class Looks(
+        val uid: Int,
+        val gid: Int,
+        val mode: Int,
+        val label: ByteArray?,
+    )
+
+    /** [file]'s owner, mode and label, all read from the one file opened, never a link's target. */
+    private fun looksOf(file: File): Looks =
+        opened(file) { fd, path ->
+            val stat = Os.fstat(fd)
+            val label =
+                try {
+                    Os.getxattr(path, LABEL)
+                } catch (e: ErrnoException) {
+                    if (e.errno == OsConstants.ENODATA) null else throw e
+                }
+            Looks(stat.st_uid, stat.st_gid, stat.st_mode, label)
         }
 
     private fun apply(
         target: File,
-        uid: Int,
-        gid: Int,
+        like: Looks,
         mode: Int,
-        label: ByteArray?,
-    ) {
-        val fd = attempt(target) { Os.open(target.path, OPEN_FLAGS, 0) }
-        try {
-            attempt(target) { Os.fchown(fd, uid, gid) }
-            attempt(target) { Os.fchmod(fd, mode) }
-            // There's no fsetxattr in Os; the descriptor's /proc link names the file that was opened.
-            label?.let { bytes ->
-                ParcelFileDescriptor
-                    .dup(
-                        fd,
-                    ).use { attempt(target) { Os.setxattr("/proc/self/fd/${it.fd}", LABEL, bytes, 0) } }
-            }
-        } finally {
-            Os.close(fd)
-        }
+    ) = opened(target) { fd, path ->
+        Os.fchown(fd, like.uid, like.gid)
+        Os.fchmod(fd, mode)
+        like.label?.let { Os.setxattr(path, LABEL, it, 0) }
     }
 
-    private fun <T> attempt(
+    /**
+     * [block] with [file] opened, and the path of its descriptor: Os has no fgetxattr or fsetxattr, and the
+     * descriptor's /proc link names the file that was opened.
+     */
+    private fun <T> opened(
         file: File,
-        call: () -> T,
+        block: (FileDescriptor, String) -> T,
     ): T =
         try {
-            call()
+            val fd = Os.open(file.path, OPEN_FLAGS, 0)
+            try {
+                ParcelFileDescriptor.dup(fd).use { block(fd, "/proc/self/fd/${it.fd}") }
+            } finally {
+                Os.close(fd)
+            }
         } catch (e: ErrnoException) {
             throw failure(file, e)
         }
@@ -87,7 +96,10 @@ class OsFileOwnership : FileOwnership {
 
     private companion object {
         const val LABEL = "security.selinux"
-        val OPEN_FLAGS = OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_CLOEXEC
+
+        // O_NONBLOCK keeps a pipe left at the name from stalling the open.
+        val OPEN_FLAGS =
+            OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_NONBLOCK or OsConstants.O_CLOEXEC
 
         /** Permission bits with setuid, setgid and sticky. */
         const val PERMISSIONS = 0b111_111_111_111

@@ -46,4 +46,11 @@ class LaunchNoticeTest {
             LaunchResult.NeedsPlayer("/sdcard/start.sh").notice(),
         )
     }
+
+    @Test
+    fun anAppInTheHelpersPlaceIsNamed() {
+        val taken = LaunchResult.NameTaken("org.squatter")
+        assertEquals(AttentionKind.HELPER_NAME_TAKEN to "org.squatter", taken.notice())
+        assertFalse(taken.worthRetrying())
+    }
 }

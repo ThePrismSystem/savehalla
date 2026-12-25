@@ -107,6 +107,16 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Security
 
+- While syncing an emulator, the helper reaches only that emulator's folders. Before, one emulator's
+  settings or a link in its folder could lead a sync into another supported emulator's files.
+- Another app can no longer make up entries of Android's event log that the helper believes, such as
+  an emulator closing.
+- The start file for Run script as Root is made anew each time and deleted once the helper runs, so
+  other apps have less time to change it.
+- The helper ends within a minute after SaveHalla is uninstalled.
+- A path with `..` in an emulator's settings can't point SaveHalla at its own files.
+- If another app uses the helper's name, SaveHalla says which one. Before, it said only that the helper
+  didn't answer.
 - Signing in to another RomM server stops the syncs still running for the old one first. Before, one
   could send the new server's token to the old server.
 - Releases also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`, a signed record of

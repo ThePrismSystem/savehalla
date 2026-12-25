@@ -8,6 +8,9 @@ interface Starter {
     suspend fun available(): Boolean
 
     suspend fun start(command: String): StartResult
+
+    /** Cleans up once the helper runs, whoever started it. */
+    suspend fun started() = Unit
 }
 
 sealed interface StartResult {

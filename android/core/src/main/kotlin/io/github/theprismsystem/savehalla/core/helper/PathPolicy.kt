@@ -30,24 +30,36 @@ class PathPolicy(
     private val volumes: List<Volume>,
     private val rootPrefix: String = "",
 ) {
-    private val allowed: List<File> =
+    /** An allowed folder of [pkg] by the path it's asked for with, and the [real] folder there. */
+    private class Allowed(
+        val pkg: String,
+        val named: File,
+        val real: File,
+    )
+
+    private val allowed: List<Allowed> =
         packages
             .filter(PackageNames::valid)
             .flatMap { pkg ->
-                listOf("/data/data/$pkg", "/data/user/0/$pkg") + volumes.map { "${it.backing}/Android/data/$pkg" }
-            }.map { File(rootPrefix + it).canonicalFile }
+                val folders =
+                    listOf("/data/data/$pkg", "/data/user/0/$pkg") + volumes.map { "${it.backing}/Android/data/$pkg" }
+                folders.map { File(rootPrefix + it) }.map { Allowed(pkg, it, it.canonicalFile) }
+            }
 
     /** Whether [file] (a path [check] returned) is on a volume that keeps no owners, such as an SD card. */
     fun ownerless(file: File): Boolean =
         volumes.any { volume ->
             val backing = File(rootPrefix + volume.backing).canonicalFile
-            volume.ownerless && (file == backing || file.path.startsWith(backing.path + File.separator))
+            volume.ownerless && file.isIn(backing)
         }
 
     /** The allowed folder [file] (a path [check] returned) sits in. */
-    fun rootOf(file: File): File = allowed.first { file == it || file.path.startsWith(it.path + File.separator) }
+    fun rootOf(file: File): File = allowed.map { it.real }.first { file.isIn(it) }
 
-    /** The real file behind [path], with symlinks and `..` resolved, or [PathRejected] when it is outside. */
+    /**
+     * The real file behind [path], with symlinks and `..` resolved, or [PathRejected] when it is outside, or
+     * when a link leads from one package's folder into another's.
+     */
     fun check(path: String): File {
         if (!path.startsWith("/") || '\u0000' in path) throw PathRejected(path)
         val mapped =
@@ -58,8 +70,12 @@ class PathPolicy(
                     else -> null
                 }
             } ?: path
-        val file = File(rootPrefix + mapped).canonicalFile
-        if (allowed.none { file == it || file.path.startsWith(it.path + File.separator) }) throw PathRejected(path)
+        val named = File(rootPrefix + mapped).normalize()
+        val file = named.canonicalFile
+        val owners = allowed.filter { named.isIn(it.named) || named.isIn(it.real) }.map { it.pkg }
+        if (allowed.none { it.pkg in owners && file.isIn(it.real) }) throw PathRejected(path)
         return file
     }
 }
+
+private fun File.isIn(folder: File) = this == folder || path.startsWith(folder.path + File.separator)

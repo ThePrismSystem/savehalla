@@ -7,7 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.backup.withGame
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.IOException
 import java.util.Base64
@@ -43,7 +43,7 @@ internal class GuardedReplace(
         val kept =
             try {
                 safety.open(target.game.path, pass.run.saveRoot, files) { path, into -> pass.access.copy(path, into) }
-            } catch (e: HelperGone) {
+            } catch (e: HelperUnavailable) {
                 throw e
             } catch (e: IOException) {
                 val message = "Couldn't copy the save before replacing it: ${e.message}"

@@ -7,11 +7,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
 
 /**
- * Starts the helper through the firmware's "Run script as Root" menu: writes the start file, which
- * the player then picks in that menu. Other apps can change files in Download, so the file is
- * written again whenever its text differs from the command.
+ * Starts the helper through the firmware's "Run script as Root" menu: writes the start file, which the
+ * player then picks in that menu. Any app with files access can change it there, and the menu runs it as
+ * root, so the file is made anew each time and deleted once the helper runs.
  */
 @DeviceOnly
 class ScriptStarter(
@@ -24,15 +26,18 @@ class ScriptStarter(
     override suspend fun start(command: String): StartResult =
         withContext(Dispatchers.IO) {
             val file = File(storage, StartFile.PATH)
-            val text = StartFile.text(command)
             try {
-                if (!file.isFile || file.readText() != text) {
-                    file.parentFile?.mkdirs()
-                    file.writeText(text)
-                }
+                file.parentFile?.mkdirs()
+                // Written over, a file another app made first would stay that app's.
+                Files.deleteIfExists(file.toPath())
+                Files.write(file.toPath(), StartFile.text(command).toByteArray(), StandardOpenOption.CREATE_NEW)
                 StartResult.NeedsPlayer(StartFile.PATH)
             } catch (e: IOException) {
                 StartResult.Failed(e.message ?: "Couldn't write ${StartFile.PATH}")
             }
         }
+
+    override suspend fun started() {
+        withContext(Dispatchers.IO) { File(storage, StartFile.PATH).delete() }
+    }
 }

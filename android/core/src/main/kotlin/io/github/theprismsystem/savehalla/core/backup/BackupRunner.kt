@@ -6,7 +6,7 @@ import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -288,7 +288,7 @@ class BackupRunner(
         try {
             environment.copy("${emulator.saveRoot}/${state.path}", into)
             true
-        } catch (e: HelperGone) {
+        } catch (e: HelperUnavailable) {
             throw e
         } catch (_: IOException) {
             recordError(state.target, emulator.pkg, UNREADABLE + into.name, state.path)

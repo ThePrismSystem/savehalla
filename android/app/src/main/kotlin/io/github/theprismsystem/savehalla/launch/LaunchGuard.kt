@@ -7,8 +7,8 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
-import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -28,6 +28,7 @@ import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -71,17 +72,29 @@ class LaunchGuard(
         graph.locks.aloneWithin(held.pkg, LOCK_WAIT_MS) {
             val client = graph.romm()
             val deviceId = graph.settings.read().deviceId
-            if (client != null && deviceId != null) look(held, client, deviceId)
+            if (client != null && deviceId != null) {
+                coroutineScope {
+                    // The held session serves the watch; this one reaches the emulator's folders.
+                    graph.launcher(this, held.pkg).attach()?.let { files ->
+                        try {
+                            look(held, files.session, client, deviceId)
+                        } finally {
+                            files.session.close()
+                        }
+                    }
+                }
+            }
         } ?: Log.i(TAG, "Another sync of ${held.pkg} is under way; letting it start")
     }
 
     private suspend fun look(
         held: Held,
+        files: HelperSession,
         client: RommClient,
         deviceId: String,
     ) {
-        val access = routedAccess(held.session)
-        val sync = graph.emulatorSync(client, SaveTools.collector(held.session))
+        val access = routedAccess(files)
+        val sync = graph.emulatorSync(client, SaveTools.collector(files))
         var seen: List<LaunchGlance> = emptyList()
         val check =
             LaunchCheck(
@@ -95,7 +108,7 @@ class LaunchGuard(
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision)
             if (overlayAllowed(held.session)) {
-                val puller = graph.pullRunner(client, held.session, held.pkg)
+                val puller = graph.pullRunner(client, files, held.pkg)
                 val outcomes =
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { game ->
                         val path = game.target.game.path
@@ -151,7 +164,7 @@ class LaunchGuard(
         if (!Settings.canDrawOverlays(context)) {
             try {
                 session.call { AllowOverlay(it) }
-            } catch (_: HelperGone) {
+            } catch (_: HelperUnavailable) {
                 // Without the helper there's no popup; the game starts with this device's save.
             }
         }
