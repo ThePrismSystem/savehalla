@@ -256,9 +256,8 @@ class TwoWaySyncTest {
         runBlocking {
             val (snapshot, plan) = scan(from, pkg)
             val run = EmulatorRun(pkg, dolphin, from.path, snapshot.entries.keys.sorted(), emptyMap())
-            val located = mapOf(gshe.game.path to listOf(gci(gshe)).filter { it in snapshot.entries })
             twoWay.run(
-                TwoWayInput(PullPass(run, pullAccess), listOf(gshe), located, plan, snapshot) { scan(from, pkg) },
+                TwoWayInput(PullPass(run, pullAccess), listOf(gshe), plan, snapshot) { scan(from, pkg) },
                 runner,
                 DEVICE,
             )

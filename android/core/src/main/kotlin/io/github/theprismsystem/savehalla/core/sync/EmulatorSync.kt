@@ -202,7 +202,7 @@ class EmulatorSync(
             snapshot(root, place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
         // A save the walk missed would be overwritten without a safety copy.
         if (snapshot.truncated) return null
-        val (targets, _, plan) = scan.plan(snapshot, pkg)
+        val (targets, plan) = scan.plan(snapshot, pkg)
         val files =
             snapshot.entries
                 .filterValues { !it.isDirectory }
@@ -401,7 +401,7 @@ class EmulatorSync(
         val snapshot = QuietWaiter({ snapshot(root, folders, access) }, clock.sleep).await()
         val cards = CardReads(collector, definition.layout, root, place.redirects)
         val scan = Scan(definition, root, access, matched, group?.saveFolder, cards::ids)
-        val (targets, located, plan) = scan.plan(snapshot, pkg)
+        val (targets, plan) = scan.plan(snapshot, pkg)
         val files =
             snapshot.entries
                 .filterValues { !it.isDirectory }
@@ -417,9 +417,9 @@ class EmulatorSync(
         val result =
             if (twoWay != null && deviceId != null) {
                 val input =
-                    TwoWayInput(PullPass(run, access), targets, located, plan, snapshot) {
+                    TwoWayInput(PullPass(run, access), targets, plan, snapshot) {
                         cards.forget()
-                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).third }
+                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).second }
                     }
                 TwoWaySync(stores.records, twoWay, clock.now).run(input, runner.backup, deviceId)
             } else {
@@ -494,7 +494,7 @@ class EmulatorSync(
         suspend fun plan(
             snapshot: SaveSnapshot,
             pkg: String,
-        ): Triple<List<GameTarget>, Map<String, List<String>>, BackupPlan> {
+        ): Pair<List<GameTarget>, BackupPlan> {
             val files =
                 snapshot.entries
                     .filterValues { !it.isDirectory }
@@ -524,7 +524,7 @@ class EmulatorSync(
                 BackupPlanner {
                     access.sha256("$root/$it")
                 }.plan(definition, targets, located, snapshot, records.forPackage(pkg))
-            return Triple(targets, located, plan)
+            return targets to plan
         }
     }
 

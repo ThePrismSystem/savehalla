@@ -135,6 +135,9 @@ class BackupPlanner(
     }
 }
 
+/** The save files found for the game at [path], in the order they were found. */
+fun BackupPlan.located(path: String): List<String> = entries[path].orEmpty().keys.toList()
+
 /** A game file's name without its folder or extension. */
 fun stemOf(path: String): String = path.substringAfterLast('/').substringBeforeLast('.')
 

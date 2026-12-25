@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
@@ -76,7 +77,7 @@ internal class TwoWayPulls(
             buildList<suspend () -> Pair<Int?, PullOutcome>> {
                 if (step.save == SyncAction.DOWNLOAD && remoteSave != null) {
                     add {
-                        val located = input.located[step.path].orEmpty()
+                        val located = input.plan.located(step.path)
                         val overwrite = step.saveAnswer == Choice.KEEP_ROMM
                         null to twoWay.puller.pullSave(input.pass, target, remoteSave, located, overwrite)
                     }

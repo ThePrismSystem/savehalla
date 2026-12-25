@@ -26,13 +26,12 @@ class TwoWay(
 )
 
 /**
- * One emulator's run as [EmulatorSync] found it: [located] are each game's save files and [plan]
- * the backup plan over [snapshot]. [rescan] walks the save root and plans again after pulls.
+ * One emulator's run as [EmulatorSync] found it: [plan] is the backup plan over [snapshot], with each
+ * game's save files. [rescan] walks the save root and plans again after pulls.
  */
 class TwoWayInput(
     val pass: PullPass,
     val targets: List<GameTarget>,
-    val located: Map<String, List<String>>,
     val plan: BackupPlan,
     val snapshot: SaveSnapshot,
     val rescan: suspend () -> Pair<SaveSnapshot, BackupPlan>,

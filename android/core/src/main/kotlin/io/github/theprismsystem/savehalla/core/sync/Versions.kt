@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.holding
@@ -50,12 +51,7 @@ class Versions(
             if (seen == null || target == null) {
                 PullOutcome.Failed(NOT_FOUND)
             } else {
-                val located =
-                    seen.plan.entries[gamePath]
-                        .orEmpty()
-                        .keys
-                        .toList()
-                pulls.restoreVersion(seen.run.pullPass(access), target, version, located)
+                pulls.restoreVersion(seen.run.pullPass(access), target, version, seen.plan.located(gamePath))
             }
         return when (outcome) {
             PullOutcome.Pulled -> RestoreOutcome.Restored

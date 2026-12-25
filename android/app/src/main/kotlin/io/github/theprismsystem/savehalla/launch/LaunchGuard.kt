@@ -5,6 +5,7 @@ import android.provider.Settings
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
+import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -101,12 +102,7 @@ class LaunchGuard(
                             glance.run.pullPass(access).let {
                                 PullPass(it.run, it.access) { held.mayWrite(System.currentTimeMillis()) }
                             }
-                        val located =
-                            glance.plan.entries[path]
-                                .orEmpty()
-                                .keys
-                                .toList()
-                        puller.pullSave(pass, offer.target, offer.remote, located, offer.conflict)
+                        puller.pullSave(pass, offer.target, offer.remote, glance.plan.located(path), offer.conflict)
                     }
                 tell(outcomes, decision, shown)
             } else {
