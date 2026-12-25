@@ -59,3 +59,13 @@ if (!providers.gradleProperty("savehalla.integration").isPresent) {
         }
     }
 }
+
+// One jar of the fuzz targets (src/test/kotlin/.../core/fuzz) and everything they run, which
+// .clusterfuzzlite/build.sh hands to Jazzer.
+tasks.register<Jar>("fuzzJar") {
+    archiveClassifier.set("fuzz")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.map { it.output }, sourceSets.test.map { it.output })
+    from(configurations.runtimeClasspath.map { jars -> jars.map(::zipTree) })
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "**/module-info.class")
+}

@@ -13,7 +13,10 @@ object DocumentTree {
     private const val HOME = "home"
     private const val SAF = "saf://"
 
-    /** The path for [link]; a path is returned as it is, and a link to another provider gives null. */
+    /**
+     * The path for [link]; a path is returned as it is, and a link to another provider, or one with a
+     * broken `%` escape, gives null.
+     */
     fun toPath(
         link: String,
         shared: String = PathTemplate.SHARED,
@@ -21,20 +24,27 @@ object DocumentTree {
         when {
             link.startsWith("/") -> link
             link.startsWith(SAF) -> fromSaf(link.removePrefix(SAF), shared)
-            link.startsWith(PREFIX) -> {
-                val tree = URLDecoder.decode(link.removePrefix(PREFIX).substringBefore('/'), StandardCharsets.UTF_8)
-                val volume = tree.substringBefore(':')
-                val folder = tree.substringAfter(':', "")
-                val base =
-                    when (volume) {
-                        PRIMARY -> shared
-                        HOME -> "$shared/Documents"
-                        else -> "/storage/$volume"
-                    }
-                if (folder.isEmpty()) base else "$base/$folder"
-            }
+            link.startsWith(
+                PREFIX,
+            ) -> decoded(link.removePrefix(PREFIX).substringBefore('/'))?.let { fromTree(it, shared) }
             else -> null
         }
+
+    /** The path for a decoded tree ID, such as `primary:Azahar`. */
+    private fun fromTree(
+        tree: String,
+        shared: String,
+    ): String {
+        val volume = tree.substringBefore(':')
+        val folder = tree.substringAfter(':', "")
+        val base =
+            when (volume) {
+                PRIMARY -> shared
+                HOME -> "$shared/Documents"
+                else -> "/storage/$volume"
+            }
+        return if (folder.isEmpty()) base else "$base/$folder"
+    }
 
     /**
      * RetroArch's form of a folder it reached through a document tree: the tree link with `%` and `/`
@@ -44,8 +54,16 @@ object DocumentTree {
         rest: String,
         shared: String,
     ): String? {
-        val tree = URLDecoder.decode(rest.substringBefore('/').replace("+", "%2B"), StandardCharsets.UTF_8)
+        val tree = decoded(rest.substringBefore('/').replace("+", "%2B")) ?: return null
         val under = rest.substringAfter('/', "").trimEnd('/')
         return toPath(tree, shared)?.let { if (under.isEmpty()) it else "$it/$under" }
     }
+
+    /** [text] with its `%` escapes decoded, or null when one is broken, as in a damaged settings file. */
+    private fun decoded(text: String): String? =
+        try {
+            URLDecoder.decode(text, StandardCharsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
 }

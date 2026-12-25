@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -47,13 +49,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    // The end-to-end device test copies RomM's test disc to the device.
-    sourceSets {
-        getByName("androidTest") {
-            assets.directories.add("../../test/romm/library/roms/ngc")
-        }
     }
 
     lint {
@@ -128,4 +123,49 @@ kover {
 tasks.withType<Test>().configureEach {
     inputs.file("src/main/AndroidManifest.xml")
     inputs.dir("src/main/res/xml")
+}
+
+/** Writes the GameCube disc the device tests play, from the script RomM's test library uses too. */
+abstract class TestDisc : DefaultTask() {
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @get:InputFile
+    abstract val script: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        // The end-to-end test copies the first to the device; the sigil tests read the second.
+        for (path in listOf("SaveHalla Disc (USA).iso", "sigil/games/SaveHalla Disc (USA).iso")) {
+            exec.exec {
+                commandLine(
+                    script.get().asFile.path,
+                    outputDir
+                        .file(path)
+                        .get()
+                        .asFile.path,
+                )
+            }
+        }
+    }
+}
+
+val testDisc =
+    tasks.register<TestDisc>("testDisc") {
+        script.set(layout.projectDirectory.file("../../scripts/test-disc.sh"))
+        outputDir.set(layout.buildDirectory.dir("generated/testDisc"))
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.deviceTests.values.forEach {
+            it.sources.assets?.addGeneratedSourceDirectory(
+                testDisc,
+                TestDisc::outputDir,
+            )
+        }
+    }
 }

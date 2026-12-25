@@ -21,6 +21,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "savehalla"
-include(":app")
 include(":core")
-include(":fake-emulator")
+// The fuzzing image (.clusterfuzzlite/build.sh) has no Android SDK, so it builds only :core.
+if (System.getenv("SAVEHALLA_CORE_ONLY") == null) {
+    include(":app")
+    include(":fake-emulator")
+}

@@ -33,6 +33,14 @@ class DocumentTreeTest {
     }
 
     @Test
+    fun aLinkWithABrokenEscapeNamesNoFolder() {
+        // The fuzzer's input: a settings file that says saf://t% made the read throw.
+        assertNull(DocumentTree.toPath("saf://t%"))
+        assertNull(DocumentTree.toPath("${base}primary%3"))
+        assertNull(DocumentTree.toPath("${base}primary%zzAzahar"))
+    }
+
+    @Test
     fun rootOfAVolume() {
         assertEquals("/storage/emulated/0", DocumentTree.toPath("${base}primary%3A"))
     }
