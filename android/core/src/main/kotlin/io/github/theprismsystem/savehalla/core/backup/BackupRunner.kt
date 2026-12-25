@@ -189,7 +189,7 @@ class BackupRunner(
     ) {
         if (settings().mode != SyncMode.TWO_WAY) return recordError(target, pkg, message)
         val conflict = Conflict(target.game.path, target.romId, pkg, localChangedAtMs = environment.now())
-        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
+        records.update { it.withConflict(conflict) }
     }
 
     private fun recordError(

@@ -3,11 +3,11 @@ package io.github.theprismsystem.savehalla.ui.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.service.SyncStatusService
@@ -142,7 +142,7 @@ class SettingsViewModel(
             val launched = graph.launcher(viewModelScope).restart(settings.starter)
             if (launched is LaunchResult.Running) {
                 try {
-                    launched.session.call { Watch(it, settings.watched.toList(), settings.holds) }
+                    launched.session.call { settings.watchRequest(it) }
                 } catch (_: IOException) {
                     // The card shows the helper stopped on its next refresh.
                 } finally {

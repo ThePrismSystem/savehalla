@@ -153,7 +153,7 @@ class TwoWaySync(
                         val save = remote.saves[conflict.romId]
                         val refused = conflict.pkg == pkg && conflict.slot == null && conflict.remoteId == null
                         if (refused && save != null) {
-                            conflict.withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
+                            conflict.withRemote(save)
                         } else {
                             conflict
                         }

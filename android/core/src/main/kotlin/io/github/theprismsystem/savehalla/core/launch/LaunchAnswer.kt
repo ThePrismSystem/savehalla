@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.launch
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -61,8 +62,8 @@ class LaunchAnswer(
         val remote = game.remote
         val conflict =
             Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = changedAtMs)
-                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId, remote.originDeviceName)
-        records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
+                .withRemote(remote)
+        records.update { it.withConflict(conflict) }
     }
 
     companion object {

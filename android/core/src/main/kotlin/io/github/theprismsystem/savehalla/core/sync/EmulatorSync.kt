@@ -203,11 +203,7 @@ class EmulatorSync(
         // A save the walk missed would be overwritten without a safety copy.
         if (snapshot.truncated) return null
         val (targets, plan) = scan.plan(snapshot, pkg)
-        val files =
-            snapshot.entries
-                .filterValues { !it.isDirectory }
-                .keys
-                .sorted()
+        val files = snapshot.files
         // So would one on a card that can't be read.
         return LaunchGlance(place.runOf(runOf(pkg, place.definition, root, files, access)), targets, plan)
             .takeIf { cards.unreadable.isEmpty() }
@@ -402,11 +398,7 @@ class EmulatorSync(
         val cards = CardReads(collector, definition.layout, root, place.redirects)
         val scan = Scan(definition, root, access, matched, group?.saveFolder, cards::ids)
         val (targets, plan) = scan.plan(snapshot, pkg)
-        val files =
-            snapshot.entries
-                .filterValues { !it.isDirectory }
-                .keys
-                .sorted()
+        val files = snapshot.files
         val run = place.runOf(runOf(pkg, definition, root, files, access))
         val settings = stores.settings.read()
         val deviceId = settings.signedIn?.deviceId
@@ -495,11 +487,7 @@ class EmulatorSync(
             snapshot: SaveSnapshot,
             pkg: String,
         ): Pair<List<GameTarget>, BackupPlan> {
-            val files =
-                snapshot.entries
-                    .filterValues { !it.isDirectory }
-                    .keys
-                    .sorted()
+            val files = snapshot.files
             // A game whose half-restored save is still waiting for its safety copy is left alone.
             val records = stores.records.read()
             val ready = matched.filter { records.game(pkg, it.game.path)?.pendingPutBack == null }

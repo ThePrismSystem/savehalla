@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.settings
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.helper.Watch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -111,3 +112,6 @@ enum class SyncMode {
     @SerialName("TWO_WAY")
     TWO_WAY,
 }
+
+/** The watch that tells the helper these settings' emulators and holds. */
+fun Settings.watchRequest(id: Long): Watch = Watch(id, watched.toList(), holds)
