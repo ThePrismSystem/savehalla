@@ -106,8 +106,9 @@ class RommIntegrationTest {
                 }
             // Matching by hash finds a game only when RomM's hashes are in FileHasher's form.
             for ((rom, file) in listOf(
-                disc to File(LIBRARY, "ngc/$DISC"),
-                cartridge to File(LIBRARY, "gba/$CARTRIDGE"),
+                // The library the server scans: romm-test-server.sh adds the disc to a copy of test/romm/library.
+                disc to File(env("ROMM_TEST_LIBRARY"), "roms/ngc/$DISC"),
+                cartridge to File(env("ROMM_TEST_LIBRARY"), "roms/gba/$CARTRIDGE"),
             )) {
                 val ours = FileHasher.hash(file)
                 assertTrue(rom.hashes.containsAll(listOf(ours.md5, ours.sha1)), "${rom.hashes} lacks $ours")
@@ -445,7 +446,6 @@ class RommIntegrationTest {
         const val POLLS = 10
         const val DISC = "SaveHalla Disc (USA).iso"
         const val CARTRIDGE = "SaveHalla Test (USA).gba"
-        const val LIBRARY = "../../test/romm/library/roms"
         const val SCAN_WAIT_MS = 120_000L
         const val GAME_BYTES = 150
         const val CHUNK_BYTES = 64
