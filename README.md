@@ -47,8 +47,8 @@ The screenshots show sample games on a screen the size of the AYN Thor's top scr
 
 ## What it needs
 
-- Android 11 or later with root: Magisk, KernelSU or APatch, or the root service in
-  the AYN Thor's firmware.
+- Android 11 or later with root: Magisk, KernelSU or APatch, the root service in the
+  AYN Thor's firmware, or a firmware's Run script as Root menu.
 - A RomM server, version 5.5 or later.
 
 ## Supported emulators
@@ -75,8 +75,8 @@ The screenshots show sample games on a screen the size of the AYN Thor's top scr
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast |
 
 [docs/emulators.md](docs/emulators.md) has each one's packages and where it keeps its
-saves and save states. Other emulators you have installed are listed on the Emulators
-screen as not supported yet.
+saves and save states. Other emulators from SaveHalla's catalog that you have installed are
+listed on the Emulators screen as not supported yet.
 
 ## Install
 

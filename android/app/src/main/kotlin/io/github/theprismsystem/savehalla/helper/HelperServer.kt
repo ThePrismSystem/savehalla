@@ -288,7 +288,7 @@ class HelperServer(
         const val TICK_MS = 5_000L
         const val HOLD_TICK_MS = 250L
 
-        /** The script AYN's firmware runs as root at boot. */
+        /** An empty payload. */
         val NONE = ByteArray(0)
     }
 }
@@ -297,6 +297,8 @@ class HelperServer(
 @DeviceOnly
 private object BootLine {
     private const val TAG = "SaveHallaHelper"
+
+    /** The script AYN's firmware runs as root at boot. */
     private const val SCRIPT = "/data/boot_start.sh"
 
     fun set(enabled: Boolean) = script().set(line(), enabled)

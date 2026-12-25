@@ -66,25 +66,27 @@ RomM by hash and game ID, not only by file name.
 - Two modes, chosen by the player: backup only (upload) or two-way sync (upload and
   pull). In two-way sync, when both the device and RomM changed since the last sync,
   the player chooses which to keep.
-- Launch check (two-way only): when an emulator starts, the app pauses it, checks RomM,
-  and if RomM has a newer save, a popup asks whether to pull it. Android kills an app
-  that does not finish starting within about 10 seconds, so a slow answer means the app
-  closes and restarts the emulator. Still to be confirmed on a device.
+- Launch check (two-way only): when an emulator starts, the helper pauses it before it
+  loads a save, and the app checks RomM. If RomM has a newer save, a popup asks whether
+  to pull it. Without an answer in 45 seconds the emulator goes on with the device's
+  save, and the choice waits on the Status screen.
 - Saves are uploaded as raw files. Emulators that keep a save as a folder (Switch, Wii,
   PSP, Vita, PS3) upload it as a zip, since RomM stores one file per save.
 - Emulators covered: whichever are installed, starting from muninn's catalog of 31,
   including DuckStation and ARMSX1. Each emulator is described by one data file.
-- Matching a local game to RomM: by hash first, then game ID plus region, then title.
-  When more than one RomM game fits, the app asks. Another region counts as another
+- Matching a local game to RomM: by the player's earlier answer first, then hash, then
+  game ID, then title in the same region. When more than one RomM game fits, the app
+  asks. Another region counts as another
   game, because its saves usually do not work.
 - Previous versions: a setting limits how many versions RomM keeps, or leaves that to RomM's own
   limit.
 - Optional setting, off by default: upload games RomM does not have, so their saves
   have somewhere to go.
-- Proposed, not yet confirmed: shared memory cards (PS2, and Dolphin or PS1 when set up
-  that way) are split per game for upload and written back into the card on pull; a
-  replaced local save is kept in a local folder for 30 days; saves are stored in RomM the
-  same way Argosy stores them, so Argosy on another device can use them.
+- Shared memory cards (PS2, and Dolphin or PS1 when set up that way) are split per game
+  for upload and written back into the card on pull.
+- A save that two-way sync replaces is kept in a local folder for 30 days.
+- Saves are stored in RomM the same way Argosy stores them, so Argosy on another device
+  can use them.
 - Terms: "RomM" is the player's self-hosted game library server. "Regular emulator"
   means the normal app, not the RomM streaming fork. "Save" is the in-game save;
   "state" is a save state.

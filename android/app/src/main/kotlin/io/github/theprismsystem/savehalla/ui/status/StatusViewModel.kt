@@ -178,7 +178,7 @@ class StatusViewModel(
         onScreen.value = on
     }
 
-    /** Counts RomM's versions in this device's slot when a game gets focus. */
+    /** Counts RomM's versions in the slot this device uploads to when a game gets focus. */
     fun focus(row: StatusRow) {
         focusedKey.value = row.key
         val romId =

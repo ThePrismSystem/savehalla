@@ -152,7 +152,7 @@ class RommClient(
             .build()
 
     companion object {
-        /** What SaveHalla asks for at sign-in: reading the library and writing saves. */
+        /** The client name RomM shows for this device. */
         private const val CLIENT = "SaveHalla"
         private const val PLATFORM = "android"
         private val BINARY_TYPE = "application/octet-stream".toMediaType()

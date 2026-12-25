@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Uploads one emulator's changed saves; enqueued when the emulator closes. */
+/** Syncs one emulator: uploads, and in two-way sync pulls; queued when it closes and whenever a sync is due. */
 @DeviceOnly
 class SyncEmulatorWorker(
     context: Context,

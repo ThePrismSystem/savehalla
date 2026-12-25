@@ -19,10 +19,13 @@ sealed interface HelperRequest {
     val id: Long
 }
 
-/** Requests about the helper's own work rather than files: what to watch and hold, and when to stop. */
+/**
+ * Requests about the helper's own work rather than files: what to watch and hold, answering and
+ * ending holds, the overlay, what's running, the boot line, and stopping.
+ */
 sealed interface ControlRequest : HelperRequest
 
-/** The first request on a connection; [packages] are the emulators whose folders the app may read. */
+/** The first request on a connection; [packages] are the emulators whose folders the app may read and write. */
 @Serializable
 @SerialName("hello")
 data class Hello(

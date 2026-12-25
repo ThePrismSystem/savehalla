@@ -73,7 +73,7 @@ class WakeReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "SaveHalla"
 
-        // Inside the minute Android gives a background broadcast, and past the helper's hold limit.
+        // Inside the minute Android gives a background broadcast and the helper's one-minute hold.
         const val LIMIT_MS = 55_000L
     }
 }

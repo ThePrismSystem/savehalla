@@ -151,7 +151,7 @@ class SyncGraph private constructor(
     /** A client for [url] that sends no token, for checking a server and signing in to it. */
     fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
 
-    /** The ways of starting the helper this app knows, in the order they're tried. */
+    /** The ways of starting the helper this app knows, tried in this order after the preferred one. */
     fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
 
     fun launcher(scope: CoroutineScope): HelperLauncher {

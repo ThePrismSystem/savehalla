@@ -39,7 +39,7 @@ class WhichGameViewModel(
     }
 
     /**
-     * Keeps the answer, drops the question, and runs the game's emulator again so its saves go to the
+     * Keeps the answer, drops the question, and runs the emulator's sync again so its saves go to the
      * picked game.
      */
     fun answer(romId: Int?) {

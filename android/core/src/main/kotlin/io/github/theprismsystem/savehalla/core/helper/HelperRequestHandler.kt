@@ -150,7 +150,6 @@ class HelperRequestHandler(
         const val MAX_TEXT = 1_048_576
         const val MAX_WALK_ENTRIES = FolderWalk.MAX_ENTRIES
 
-        /** As deep as sigil lists a save root. */
         private val NONE = ByteArray(0)
     }
 }

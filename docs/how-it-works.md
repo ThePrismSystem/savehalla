@@ -28,11 +28,11 @@ device.
 
 ### After you close a game
 
-SaveHalla uploads what changed, then looks in RomM for saves and save states of that
-emulator's games. One that is newer in RomM, and that hasn't changed on the device
-since the last sync, is copied to the device. Before each copy SaveHalla checks that the
-emulator isn't running. If you start it again, the rest waits until it closes; a copy
-already under way finishes first. The check every 6 hours does the same.
+SaveHalla looks in RomM for saves and save states of that emulator's games, uploads what
+changed only on the device, and copies to the device what changed only in RomM. One that
+changed in both places is a conflict, described below. Before each copy SaveHalla checks
+that the emulator isn't running. If you start it again, the rest waits until it closes;
+a copy already under way finishes first. The check every 6 hours does the same.
 
 ### When you start a game
 
@@ -81,10 +81,10 @@ older versions.
 ## Older versions
 
 RomM keeps each upload as a version of the game's save, up to the number "Keep previous
-versions" allows. With No limit, RomM keeps up to its own limit, 50 per slot unless its admin
-changed it. On the Games screen, tap a game RomM has, or press Y on it, to see
-the versions in this device's slot, newest first, with when and on which device each
-was made.
+versions" allows. With No limit, RomM keeps up to its own limit, 50 per slot unless its
+admin changed it. On the Games screen, tap a game RomM has, or press Y on it, to see the
+versions in the slot this device uploads to (its own slot in Back up only, `autosave` in
+two-way sync), newest first, with when and on which device each was made.
 
 Restore puts one back on the device. The emulator has to be closed. SaveHalla first
 copies the current save to its safety folder, as two-way sync does, then writes the
