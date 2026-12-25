@@ -88,6 +88,7 @@ class VersionsTest {
         override suspend fun saves(
             romIds: List<Int>,
             slot: String,
+            deviceId: String,
         ): List<RommSave> {
             asked += romIds to slot
             return listed.filter { it.slot == slot }
@@ -118,7 +119,8 @@ class VersionsTest {
             request: RestoreRequest,
             unit: File,
         ): RestoreResult {
-            File(root, gci(gshe)).writeText(unit.readText())
+            // As sigil does: the save on the device changes only when the restore goes through.
+            if (result is RestoreResult.Restored) File(root, gci(gshe)).writeText(unit.readText())
             return result
         }
     }
@@ -134,7 +136,7 @@ class VersionsTest {
             )
         assertEquals(
             listOf(3, 2, 1),
-            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT)) }.map { it.id },
+            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT), "dev-1") }.map { it.id },
         )
         assertEquals(listOf(listOf(1) to Settings.SHARED_SLOT), source.asked)
     }
@@ -151,7 +153,7 @@ class VersionsTest {
                 save(2, "2026-12-22T10:00:00", slot = "Thor (01234567)"),
                 save(3, "2026-12-21T10:00:00", slot = "Other Thor"),
             )
-        assertEquals(listOf(2, 1), runBlocking { Versions.list(source, 1, slots) }.map { it.id })
+        assertEquals(listOf(2, 1), runBlocking { Versions.list(source, 1, slots, "dev-1") }.map { it.id })
         // Two-way and nameless devices had no other slot.
         assertEquals(listOf("autosave"), settings.copy(mode = SyncMode.TWO_WAY).versionSlots("0123456789abcdef"))
         assertEquals(listOf("0123456789abcdef"), Settings().versionSlots("0123456789abcdef"))
@@ -231,6 +233,7 @@ class VersionsTest {
     fun saveThatChangedOnTheDeviceMeanwhileIsNotRestoredOver() {
         restorer.result = RestoreResult.Conflict
         assertIs<RestoreOutcome.Failed>(runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) })
+        assertEquals("old save", File(root, gci(gshe)).readText())
     }
 
     private companion object {

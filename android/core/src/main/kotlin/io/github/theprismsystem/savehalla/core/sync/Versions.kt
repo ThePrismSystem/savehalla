@@ -72,14 +72,15 @@ class Versions(
         private const val CHANGED_HERE =
             "The save on this device changed since the last sync, so it wasn't replaced. Try again after the next sync."
 
-        /** Every save of [romId] in [slots], newest first. */
+        /** Every save of [romId] in [slots], newest first, asked for by [deviceId]. */
         suspend fun list(
             source: SaveSource,
             romId: Int,
             slots: List<String>,
+            deviceId: String,
         ): List<RommSave> =
             slots
-                .flatMap { source.saves(listOf(romId), it) }
+                .flatMap { source.saves(listOf(romId), it, deviceId) }
                 .filter { it.romId == romId }
                 .distinctBy { it.id }
                 .sortedWith(compareByDescending<RommSave> { it.updatedAt }.thenByDescending { it.id })

@@ -17,11 +17,6 @@ internal data class SystemDto(
 )
 
 @Serializable
-internal data class DeviceDto(
-    val name: String? = null,
-)
-
-@Serializable
 internal data class DeviceInitDto(
     @SerialName("client_device_identifier") val identifier: String,
     val name: String,
@@ -51,7 +46,7 @@ internal data class DeviceTokenDto(
     @SerialName("access_token") val accessToken: String,
     @SerialName("device_id") val deviceId: String,
     @SerialName("expires_at") val expiresAt: String? = null,
-    val scopes: List<String> = emptyList(),
+    val scopes: List<String>,
 )
 
 @Serializable
@@ -118,9 +113,28 @@ internal data class SaveDto(
     @SerialName("rom_id") val romId: Int,
     val emulator: String? = null,
     @SerialName("origin_device_id") val originDeviceId: String? = null,
+    /** Each device that synced the save, listed when the request names a device. */
+    @SerialName("device_syncs") val deviceSyncs: List<DeviceSyncDto> = emptyList(),
 ) {
-    fun toSave() = RommSave(id, fileName, slot, updatedAt, contentHash, romId, emulator, originDeviceId)
+    fun toSave() =
+        RommSave(
+            id,
+            fileName,
+            slot,
+            updatedAt,
+            contentHash,
+            romId,
+            emulator,
+            originDeviceId,
+            deviceSyncs.firstOrNull { it.deviceId == originDeviceId }?.deviceName,
+        )
 }
+
+@Serializable
+internal data class DeviceSyncDto(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_name") val deviceName: String? = null,
+)
 
 @Serializable
 internal data class StateDto(

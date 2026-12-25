@@ -29,7 +29,17 @@ class LaunchAnswerTest {
     private fun save(
         id: Int,
         romId: Int,
-    ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", romId, "dolphin_standalone", "dev-2")
+    ) = RommSave(
+        id,
+        "save.zip",
+        "autosave",
+        "2026-12-23T10:00:00",
+        "theirs",
+        romId,
+        "dolphin_standalone",
+        "dev-2",
+        "Odin",
+    )
 
     private fun conflictOf(game: LaunchOffer) =
         records.read().conflicts[Conflicts.key(PKG, game.target.game.path, null)]
@@ -85,6 +95,7 @@ class LaunchAnswerTest {
         assertEquals(listOf(kirby to PullOutcome.SignedOut, zelda to failed), outcomes)
         assertEquals(70, conflictOf(kirby)?.remoteId)
         assertEquals("dev-2", conflictOf(zelda)?.remoteDevice)
+        assertEquals("Odin", conflictOf(zelda)?.remoteDeviceName)
     }
 
     @Test

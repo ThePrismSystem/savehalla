@@ -65,7 +65,7 @@ class TwoWaySync(
         deviceId: String,
     ): TwoWayResult {
         val remote =
-            runCatching { listed(input) }.getOrElse { e ->
+            runCatching { listed(input, deviceId) }.getOrElse { e ->
                 if (e !is RommException) throw e
                 return when {
                     e is RommException.Unauthorized -> TwoWayResult(BackupOutcome.SignedOut)
@@ -78,9 +78,12 @@ class TwoWaySync(
     }
 
     /** RomM's shared slot and states for the run's games. */
-    private suspend fun listed(input: TwoWayInput): RemoteView {
+    private suspend fun listed(
+        input: TwoWayInput,
+        deviceId: String,
+    ): RemoteView {
         val ids = input.targets.map { it.romId }.distinct()
-        val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT)
+        val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT, deviceId)
         return RemoteView.of(saves, twoWay.source.states(ids), input.pass.run.definition.layout)
     }
 
@@ -151,7 +154,7 @@ class TwoWaySync(
                         val save = remote.saves[conflict.romId]
                         val refused = conflict.pkg == pkg && conflict.slot == null && conflict.remoteId == null
                         if (refused && save != null) {
-                            conflict.withRemote(save.id, save.updatedAt, save.originDeviceId)
+                            conflict.withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
                         } else {
                             conflict
                         }

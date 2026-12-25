@@ -95,6 +95,8 @@ data class RommSave(
     /** The sigil layout ID the save was uploaded with. */
     val emulator: String?,
     val originDeviceId: String?,
+    /** The name of the device it came from, where RomM's list of the save's syncs gives one. */
+    val originDeviceName: String? = null,
 )
 
 /** RomM keeps one state per file name and game, and replaces it when that name is uploaded again. */

@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
@@ -17,6 +18,7 @@ import java.io.RandomAccessFile
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** Sigil on synthetic GameCube files in the app's own folder, read without root. */
@@ -78,8 +80,9 @@ class SigilAdapterDeviceTest {
     fun collectsAUnitWithHashes() {
         val unit = File(work, "unit")
         val collected = assertIs<CollectResult.Collected>(collector.collect(request(game()), unit))
-        assertTrue(collected.artifact.isNotEmpty())
-        assertTrue(collected.contentHash.isNotEmpty())
+        assertEquals("01-GSHE-SaveHalla.gci", collected.artifact)
+        // RomM's hash of a file that isn't a zip, which two-way compares with what RomM lists.
+        assertEquals(FileHasher.hash(unit).md5, collected.contentHash)
         assertTrue(collected.identityHash.isNotEmpty())
         assertTrue(collected.changed)
         assertEquals(unit.length(), collected.size)
@@ -153,6 +156,8 @@ class SigilAdapterDeviceTest {
         val second =
             assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
         assertTrue(second.changed)
+        // Two-way tells the edit apart by this hash.
+        assertNotEquals(first.contentHash, second.contentHash)
     }
 
     @Test

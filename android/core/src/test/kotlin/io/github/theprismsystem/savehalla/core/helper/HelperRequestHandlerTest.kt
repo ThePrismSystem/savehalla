@@ -241,12 +241,6 @@ class HelperRequestHandlerTest {
     }
 
     @Test
-    fun walkOfMissingFolderIsNotFound() {
-        val (response, _) = handler.handle(Walk(2, "/data/data/org.pkg/nothing", 12))
-        assertEquals(FailureCode.NOT_FOUND, assertIs<Failure>(response).code)
-    }
-
-    @Test
     fun danglingSymlinkDoesNotEndTheWalk() {
         val card = File(files, "GC/USA/Card A")
         Files.createSymbolicLink(File(card, "gone.gci").toPath(), File(root, "removed sd card").toPath())

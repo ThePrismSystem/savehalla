@@ -25,6 +25,8 @@ data class Conflict(
     val remoteUpdatedAt: String? = null,
     val remoteDevice: String? = null,
     val localChangedAtMs: Long? = null,
+    /** The name of the device RomM's copy came from, where RomM gave one. */
+    val remoteDeviceName: String? = null,
 ) {
     val key: String get() = Conflicts.key(pkg, path, slot)
 
@@ -32,7 +34,8 @@ data class Conflict(
         id: Int,
         updatedAt: String,
         device: String?,
-    ) = copy(remoteId = id, remoteUpdatedAt = updatedAt, remoteDevice = device)
+        deviceName: String? = null,
+    ) = copy(remoteId = id, remoteUpdatedAt = updatedAt, remoteDevice = device, remoteDeviceName = deviceName)
 }
 
 // Stored in records.json by these names: renaming a constant keeps its @SerialName.

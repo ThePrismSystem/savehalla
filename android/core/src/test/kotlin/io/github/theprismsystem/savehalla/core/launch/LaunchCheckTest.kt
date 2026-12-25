@@ -36,6 +36,7 @@ class LaunchCheckTest {
             override suspend fun saves(
                 romIds: List<Int>,
                 slot: String,
+                deviceId: String,
             ): List<RommSave> {
                 asked += romIds to slot
                 delay(slowMs)

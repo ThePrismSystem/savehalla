@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE_DIR="${TMPDIR:-/tmp}/savehalla-romm-itest"
 URL="http://127.0.0.1:18090"
 TEST_USER="itest"
-TEST_GAMES=2
+TEST_GAMES=3
 
 # The project's own variables only: an env file set for other stacks doesn't apply.
 compose() {
@@ -43,6 +43,11 @@ up() {
   down 2>/dev/null
   mkdir -p "$STATE_DIR"
   cp -R "$ROOT/test/romm/library" "$STATE_DIR/library"
+  # A second disc with the first one's name and game ID but other bytes, so a copy of neither
+  # matches one game by its hash and the end-to-end test has a "which game" question to answer.
+  local ngc="$STATE_DIR/library/roms/ngc"
+  cp "$ngc/SaveHalla Disc (USA).iso" "$ngc/SaveHalla Disc (USA) (Rev 1).iso"
+  printf 'rev 1' | dd of="$ngc/SaveHalla Disc (USA) (Rev 1).iso" bs=1 seek=16384 conv=notrunc 2>/dev/null
 
   local password
   password="$(openssl rand -hex 16)"

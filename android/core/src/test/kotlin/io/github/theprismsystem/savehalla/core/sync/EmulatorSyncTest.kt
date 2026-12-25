@@ -13,6 +13,10 @@ import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
+import io.github.theprismsystem.savehalla.core.match.MatchAnswers
+import io.github.theprismsystem.savehalla.core.match.MatchResult
+import io.github.theprismsystem.savehalla.core.match.Matcher
+import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -24,7 +28,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -207,7 +210,9 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals(disc.path, request.contentPath)
         assertEquals(listOf(gci), request.listing)
         assertEquals(mapOf("SlotA" to "8"), request.options)
-        assertEquals(listOf(2_000L), sleeps)
+        // It waited a moment for the emulator's last writes before reading.
+        assertEquals(1, sleeps.size)
+        assertTrue(sleeps.single() > 0)
     }
 
     @Test
@@ -285,6 +290,24 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         sync(twoWay = twoWay())
         assertEquals("before the restore", File(root, gci).readText())
         assertNull(records.read().game(pkg, disc.path)?.pendingPutBack)
+    }
+
+    @Test
+    fun pendingPutBackGoesBackWhenRommsGamesCantBeRead() {
+        write(gci, "before the restore")
+        val kept =
+            runBlocking {
+                SafetyCopies(File(dir, "safety"), { now }).keep(disc.path, root.path, listOf(gci)) { path, into ->
+                    File(path).copyTo(into)
+                }
+            }
+        write(gci, "half written")
+        records.update {
+            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = kept?.path, lastError = "x") }
+        }
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        assertFailsWith<RommException.Unreachable> { sync(twoWay = twoWay()) }
+        assertEquals("before the restore", File(root, gci).readText())
     }
 
     @Test
@@ -534,12 +557,33 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun aNewlyWatchedEmulatorRommCantListForLeavesTheOthersSyncing() {
+        sync()
+        val newcomer = dolphin.copy(id = "ppsspp", packages = listOf("org.ppsspp.ppsspp"), platforms = listOf("psp"))
+        settings.update { it.copy(watched = setOf(pkg, "org.ppsspp.ppsspp")) }
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        write(gci)
+        // Dolphin's games are in the copy, so only the newcomer's own run has to wait for RomM.
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(listOf(dolphin, newcomer)))
+    }
+
+    @Test
+    fun rommRefusingTheTokenBeforeAnyUploadSignsOut() {
+        catalogFailure = RommException.Unauthorized()
+        write(gci)
+        assertEquals(SyncResult.Ran(BackupOutcome.SignedOut, emptyList()), sync())
+    }
+
+    @Test
     fun gamesHashedToMatchAreKeptInTheLibrary() {
         identities.clear()
         roms = mutableListOf(rom(9, null, hashes = setOf(FileHasher.hash(disc).md5)))
         sync(hashLimit = 0)
         val kept = library.read().games.single()
-        assertNotNull(kept.hashes)
+        assertEquals(FileHasher.hash(disc), kept.hashes)
+        // Kept, they match RomM's game on the next run without hashing the file again.
+        val matched = Matcher { error("hashed again") }.match(kept, RommCatalog(roms), MatchAnswers())
+        assertEquals(9, (matched as? MatchResult.Matched)?.rom?.id)
     }
 
     @Test

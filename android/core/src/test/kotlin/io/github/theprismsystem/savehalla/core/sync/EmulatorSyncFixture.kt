@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentifier
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
@@ -219,7 +220,9 @@ abstract class EmulatorSyncFixture {
 
             override suspend fun uploadState(upload: StateUpload): RommState {
                 states += upload
-                return RommState(1, upload.fileName, "now", upload.romId, null, upload.emulator, null)
+                // RomM always lists a state's hash: its MD5 for a file that isn't a zip.
+                val hash = FileHasher.hash(upload.body).md5
+                return RommState(1, upload.fileName, "now", upload.romId, hash, upload.emulator, null)
             }
         }
 
@@ -302,9 +305,10 @@ abstract class EmulatorSyncFixture {
             override suspend fun saves(
                 romIds: List<Int>,
                 slot: String,
+                deviceId: String,
             ): List<RommSave> {
                 listings++
-                return remoteSaves
+                return remoteSaves.filter { it.romId in romIds && it.slot == slot }
             }
 
             override suspend fun states(romIds: List<Int>) = remoteStates.filter { it.romId in romIds }

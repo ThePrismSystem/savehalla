@@ -7,7 +7,6 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -71,7 +70,7 @@ class LibraryScannerTest {
 
     @Test
     fun findsGamesByExtension() {
-        file("GameCube/gamecube-luigi.rvz")
+        val rvz = file("GameCube/gamecube-luigi.rvz")
         file("PS2/nested/ps2-ico.chd")
         val index = scan()
         assertEquals(listOf("gamecube-luigi.rvz", "ps2-ico.chd"), names(index))
@@ -79,7 +78,7 @@ class LibraryScannerTest {
         assertEquals("gamecube", luigi.platform)
         assertEquals("gamecube", luigi.identity?.platform)
         assertEquals(4L, luigi.size)
-        assertNotNull(luigi.hashes)
+        assertEquals(FileHasher.hash(rvz), luigi.hashes)
     }
 
     @Test

@@ -272,7 +272,9 @@ class BackupRunnerTest {
         val outcome = run(plan(gshe, gale))
         assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(outcome).game)
         assertEquals(before, record(gshe))
-        assertEquals(listOf("collect /g/gshe.iso", "uploading /g/gshe.iso", "uploading null"), events)
+        // The run stops at the failure: the next game isn't collected or sent.
+        assertEquals(listOf("collect /g/gshe.iso"), events.filter { it.startsWith("collect") })
+        assertEquals(listOf("uploading /g/gshe.iso"), events.filter { it.startsWith("uploading /") })
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())
     }
 
@@ -355,11 +357,22 @@ class BackupRunnerTest {
     }
 
     @Test
-    fun conflictRecordsAndContinues() {
+    fun conflictAsksAndContinues() {
+        // RomM answers 409 only in two-way, where uploads don't overwrite.
+        settings = settings.copy(mode = SyncMode.TWO_WAY)
         collector.answer(gshe, collected(1))
         romm.failSave = { RommException.Conflict("newer") }
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
-        assertEquals("RomM has a newer save in this slot", record(gshe)?.lastError)
+        val conflict =
+            records
+                .read()
+                .conflicts.values
+                .single()
+        assertEquals(
+            Triple(gshe.game.path, gshe.romId, "org.dolphinemu.dolphinemu"),
+            Triple(conflict.path, conflict.romId, conflict.pkg),
+        )
+        assertEquals(NOW, conflict.localChangedAtMs)
     }
 
     @Test
@@ -400,16 +413,11 @@ class BackupRunnerTest {
         val outcome = run(plan(gshe, states = listOf(StateTarget(gshe, 1, path, "sha", entry(path)))))
         assertEquals(BackupOutcome.Done(2, 0), outcome)
         assertEquals(
-            listOf(
-                "collect /g/gshe.iso",
-                "uploading /g/gshe.iso",
-                "save 1",
-                "uploading null",
-                "uploading /g/gshe.iso",
-                "state GSHE01.s01",
-                "uploading null",
-            ),
-            events,
+            listOf("save 1", "state GSHE01.s01"),
+            events.filter {
+                it.startsWith("save") ||
+                    it.startsWith("state")
+            },
         )
         val upload = romm.states.single()
         assertEquals(1, upload.romId)

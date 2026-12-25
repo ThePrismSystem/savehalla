@@ -93,7 +93,7 @@ class ConflictScreenDeviceTest {
     }
 
     @Test
-    fun keepRommsStoresTheChoiceAndQueuesASync() {
+    fun keepRommsCallsBackWithTheChoice() {
         val (answers, _) = show()
         rule.onNode(hasText(text(R.string.conflict_keep_romm)) and hasClickAction()).performClick()
         rule.runOnIdle { assertEquals(listOf(Choice.KEEP_ROMM), answers) }

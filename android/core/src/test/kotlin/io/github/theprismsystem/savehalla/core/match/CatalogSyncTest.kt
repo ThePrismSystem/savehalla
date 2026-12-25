@@ -3,16 +3,19 @@ package io.github.theprismsystem.savehalla.core.match
 import io.github.theprismsystem.savehalla.core.library.FileHashes
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RomPage
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.upToDate
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class CatalogSyncTest {
     private val dir: File = Files.createTempDirectory("catalog").toFile()
@@ -26,8 +29,12 @@ class CatalogSyncTest {
     private inner class FakeRomm(
         private val counts: Map<RommPlatform, Int>,
         private val sendTotal: Boolean = true,
+        private val down: Boolean = false,
     ) : CatalogSource {
-        override suspend fun platforms() = counts.keys.toList()
+        override suspend fun platforms(): List<RommPlatform> {
+            if (down) throw RommException.Unreachable(IOException("connection refused"))
+            return counts.keys.toList()
+        }
 
         override suspend fun roms(
             platformId: Int,
@@ -72,6 +79,24 @@ class CatalogSyncTest {
             // A platform the copy wasn't read for, such as a newly watched emulator's, reads RomM the same day.
             assertEquals(5, catalogs.upToDate(setOf("gamecube", "ps2"), times, START + HOUR, DAY).size)
             assertEquals(START + HOUR, times.read().catalogMs)
+        }
+
+    @Test
+    fun rommDownKeepsTheCopyItHas() =
+        runBlocking {
+            val times = JsonFileStore(File(dir, "times.json"), RefreshTimes.serializer()) { RefreshTimes() }
+            CatalogSync(FakeRomm(mapOf(ngc to 2)), store()).upToDate(setOf("gamecube"), times, START, DAY)
+            val down = CatalogSync(FakeRomm(mapOf(ngc to 2), down = true), store())
+            assertEquals(2, down.upToDate(setOf("gamecube"), times, START + 2 * DAY, DAY).size)
+        }
+
+    @Test
+    fun rommDownWithNoCopyFailsInsteadOfFindingNoGames() =
+        runBlocking<Unit> {
+            val times = JsonFileStore(File(dir, "times.json"), RefreshTimes.serializer()) { RefreshTimes() }
+            val down = CatalogSync(FakeRomm(mapOf(ngc to 2), down = true), store())
+            // An empty copy would make every game look missing from RomM, and the run end as done.
+            assertFailsWith<RommException.Unreachable> { down.upToDate(setOf("gamecube"), times, START, DAY) }
         }
 
     @Test

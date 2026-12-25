@@ -138,14 +138,14 @@ class ScreensDeviceTest {
     }
 
     @Test
-    fun pickingACandidateStoresTheAnswer() {
+    fun pickingACandidateCallsBackWithItsId() {
         val answers = which()
         rule.onNodeWithText("Pokemon XG").performClick()
         rule.runOnIdle { assertEquals(listOf<Int?>(3), answers) }
     }
 
     @Test
-    fun notInRommStoresNull() {
+    fun notInRommCallsBackWithNull() {
         val answers = which()
         rule.onNodeWithText(text(R.string.which_not_in_romm)).performClick()
         rule.runOnIdle { assertEquals(listOf<Int?>(null), answers) }

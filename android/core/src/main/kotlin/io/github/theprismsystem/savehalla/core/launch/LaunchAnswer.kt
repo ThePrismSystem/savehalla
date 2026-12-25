@@ -61,7 +61,7 @@ class LaunchAnswer(
         val remote = game.remote
         val conflict =
             Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = changedAtMs)
-                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId)
+                .withRemote(remote.id, remote.updatedAt, remote.originDeviceId, remote.originDeviceName)
         records.update { it.copy(conflicts = it.conflicts + (conflict.key to conflict)) }
     }
 

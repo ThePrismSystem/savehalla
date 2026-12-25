@@ -39,6 +39,7 @@ import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.inFolder
 import io.github.theprismsystem.savehalla.core.retroarch.withStemIdentity
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
@@ -333,8 +334,9 @@ class EmulatorSync(
                 val redirects = access.redirectsFor(definition, pkg, root)
                 val routed = redirects.over(access, root)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, routed)
-                refresh()
+                // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 runner.twoWay?.let { it.puller.putBacks.pending(pkg, routed) }
+                refresh(definition)
                 if (definition.perCore || definition.melonSaves != null) {
                     CoreRun(
                         definition,
@@ -350,6 +352,9 @@ class EmulatorSync(
         } catch (_: HelperGone) {
             // Whatever was left goes in the next run, once the helper is back.
             SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
+        } catch (_: RommException.Unauthorized) {
+            // RomM refused the token before any upload could, as when reading its games.
+            SyncResult.Ran(BackupOutcome.SignedOut, emptyList())
         }
 
     /** The folder the emulator's own settings name, else the first of the definition's that exists. */
@@ -523,7 +528,7 @@ class EmulatorSync(
     }
 
     /** Rescans the game folders and rereads RomM's games when a day has passed; RomM failing keeps the last copy. */
-    private suspend fun refresh() {
+    private suspend fun refresh(definition: EmulatorDefinition) {
         val times = stores.times.read()
         val now = clock.now()
         val settings = stores.settings.read()
@@ -534,7 +539,14 @@ class EmulatorSync(
             // A folder that couldn't be read is scanned again next sync, not a day later.
             if (scanned.unavailable.isEmpty()) stores.times.update { it.copy(libraryMs = now) }
         }
-        catalog.upToDate(settings.watchedPlatforms(definitions), stores.times, now, DAY_MS)
+        // Another watched emulator's games missing from the copy don't stop this one's run.
+        catalog.upToDate(
+            settings.watchedPlatforms(definitions),
+            stores.times,
+            now,
+            DAY_MS,
+            needed = definition.platforms.toSet(),
+        )
     }
 
     /**

@@ -189,9 +189,9 @@ class StatusViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val client = graph.romm() ?: return@launch
             val settings = graph.settings.read()
-            val slots = settings.signedIn?.deviceId?.let(settings::versionSlots) ?: return@launch
+            val deviceId = settings.signedIn?.deviceId ?: return@launch
             try {
-                val count = Versions.list(client.sync, romId, slots).size
+                val count = Versions.list(client.sync, romId, settings.versionSlots(deviceId), deviceId).size
                 versions.update { it + (romId to count) }
             } catch (_: RommException) {
                 // The count waits for the next focus.
