@@ -64,7 +64,7 @@ class BackupPlanner(
         val current =
             targets.associate {
                 it.game.path to
-                    records.games[it.game.path]?.takeIf { record -> record.romId == it.romId }
+                    records.games[it.game.path].forRom(it.romId)
             }
         val collect = targets.filter { needsCollect(entries.getValue(it.game.path), current[it.game.path]) }
         val stateFiles = targets.associate { it.game.path to stateFilesOf(definition, it, now) }

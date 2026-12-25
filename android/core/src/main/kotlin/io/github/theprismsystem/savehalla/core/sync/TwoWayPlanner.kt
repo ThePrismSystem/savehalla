@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
@@ -63,7 +64,7 @@ class TwoWayPlanner(
         remote: RemoteView,
     ): List<GameDecision> =
         targets.mapNotNull { target ->
-            val record = records.games[target.game.path]?.takeIf { it.romId == target.romId }
+            val record = records.games[target.game.path].forRom(target.romId)
             decide(target, plan, record, remote)
         }
 

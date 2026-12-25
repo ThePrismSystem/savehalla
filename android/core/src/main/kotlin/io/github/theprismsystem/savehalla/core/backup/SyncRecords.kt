@@ -89,6 +89,9 @@ fun SyncRecords.game(
     path: String,
 ): GameRecord? = games[recordKey(pkg, path)]
 
+/** This record, unless it's for another RomM game: a game matched to another one starts over. */
+fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == romId }
+
 /** [pkg]'s records keyed by game path, as the planners read them. Only for reading: never write it back. */
 fun SyncRecords.forPackage(pkg: String): SyncRecords =
     copy(games = games.filterKeys { packageOfKey(it) == pkg }.mapKeys { pathOfKey(it.key) })
@@ -127,6 +130,6 @@ internal fun SyncRecords.withGame(
     change: (GameRecord) -> GameRecord,
 ): SyncRecords {
     val key = recordKey(pkg, path)
-    val current = games[key]?.takeIf { it.romId == romId } ?: GameRecord(romId)
+    val current = games[key].forRom(romId) ?: GameRecord(romId)
     return copy(games = games + (key to change(current).copy(pkg = pkg)))
 }
