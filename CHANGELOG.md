@@ -47,6 +47,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- A folder link with a broken `%` escape in an emulator's settings now counts as naming no folder,
+  as an unreadable setting does. Before, it made reading that emulator's settings fail.
 - A save folder that an emulator's settings keep in a set of folders is read. Android writes these
   files indented, and the indenting ended up in the folder's path, so SaveHalla found no saves.
 - A web page sent in place of a save, as a sign-in page in front of RomM can send, is no longer

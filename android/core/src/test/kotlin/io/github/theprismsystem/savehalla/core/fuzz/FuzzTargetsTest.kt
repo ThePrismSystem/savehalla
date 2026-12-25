@@ -42,6 +42,8 @@ class FuzzTargetsTest {
                 "pref-path: '/sdcard/Vita/'\n",
                 """<!DOCTYPE map [<!ENTITY a "b">]><map>&a;</map>""",
                 """<GamePaths><Entry>/sdcard/Wii U</Entry></GamePaths>""",
+                // Found by ClusterFuzzLite: a folder link with a broken escape.
+                "saf://t%\n",
             )
         (known.map(String::encodeToByteArray) + noise).forEach(SettingsFuzzer::fuzzerTestOneInput)
     }
