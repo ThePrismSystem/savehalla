@@ -50,13 +50,20 @@ data class SaveRootSource(
     val subfolder: String? = null,
     /** For an INI file, the section [key] is in. */
     val section: String? = null,
+    /** A fixed save root, a [PathTemplate], in place of a value read from the file: the one [onlyIf] stands for. */
+    val folder: String? = null,
+    /** A picked folder with this name, in any case, is used as the folder of that name in the save root. */
+    val ownFolder: String? = null,
 ) {
     init {
         // A definition that can't work fails when it's loaded, not at an emulator's first sync.
         require(format != SourceFormat.XML_LIST && format != SourceFormat.PREFS_JSON_LIST) {
             "$format names game folders, not a save root"
         }
-        require(key != null || format == SourceFormat.TEXT) { "A $format source needs a key" }
+        require(key != null || format == SourceFormat.TEXT || folder != null) { "A $format source needs a key" }
+        require(folder == null || (format == SourceFormat.PREFS_XML && onlyIf != null)) {
+            "A fixed folder needs the preference it stands for"
+        }
     }
 
     /**
@@ -70,7 +77,13 @@ data class SaveRootSource(
         val folder =
             read(text)?.let { DocumentTree.settingPath(it) ?: base?.let { dir -> "$dir/${it.removePrefix("./")}" } }
                 ?: return null
-        return if (subfolder == null) folder else "$folder/$subfolder"
+        val path = folder.trimEnd('/')
+        return when {
+            ownFolder != null && path.substringAfterLast('/').equals(ownFolder, ignoreCase = true) ->
+                path.substringBeforeLast('/')
+            subfolder == null -> folder
+            else -> "$folder/$subfolder"
+        }
     }
 
     /** The save root the file's [text] names: a path or a document tree link, or null. */
@@ -84,8 +97,7 @@ data class SaveRootSource(
                 error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
                 PrefsXml(text).let { prefs ->
-                    prefs
-                        .text(requireNotNull(key) { "prefs-xml needs a key" })
+                    (folder ?: prefs.text(requireNotNull(key) { "prefs-xml needs a key" }))
                         ?.takeIf { onlyIf == null || prefs.value(onlyIf.key) == onlyIf.value }
                 }
         }?.ifEmpty { null }
@@ -103,7 +115,9 @@ data class SaveRootSource(
                         current = line.substring(1, line.length - 1).trim()
                         null
                     }
-                    current == section && '=' in line && line.substringBefore('=').trim() == name ->
+                    current.equals(section, ignoreCase = true) &&
+                        '=' in line &&
+                        line.substringBefore('=').trim().equals(name, ignoreCase = true) ->
                         line.substringAfter('=').trim()
                     else -> null
                 }
@@ -135,6 +149,12 @@ internal fun preferenceValue(
     text: String,
     name: String,
 ): String? = PrefsXml(text).value(name)
+
+/** The string preferences in [text] whose names start with [prefix], by the rest of the name. */
+internal fun preferencesFrom(
+    text: String,
+    prefix: String,
+): Map<String, String> = PrefsXml(text).withPrefix(prefix)
 
 /** The preference [key] must hold [value]. */
 @Serializable

@@ -26,6 +26,8 @@ class LibraryScanner(
             }.groupBy({ it.first }, { it.second })
             .mapValues { (_, list) -> list.distinct() }
 
+    private val zips = ZippedGames(definitions, hashLimit)
+
     /** Marker path to the platforms whose folder games it marks. */
     private val markers: Map<String, List<String>> =
         definitions
@@ -35,7 +37,9 @@ class LibraryScanner(
             .mapValues { (_, list) -> list.distinct() }
 
     /** What identifies the games: the identifier and the platforms it's asked about. */
-    val version: String = "${identifier.version}/${Integer.toHexString((platforms to markers).toString().hashCode())}"
+    val version: String = "${identifier.version}/${Integer.toHexString(
+        listOf(platforms, markers, zips.platforms).toString().hashCode(),
+    )}"
 
     /**
      * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that is
@@ -92,7 +96,7 @@ class LibraryScanner(
         if (game.hashes != null || game.isFolder) {
             game
         } else {
-            readOrNull { game.copy(hashes = FileHasher.hash(File(game.path))) } ?: game
+            readOrNull { game.copy(hashes = zips.hash(File(game.path))) } ?: game
         }
 
     /**
@@ -111,10 +115,14 @@ class LibraryScanner(
                 if (isGame) games += dir
                 (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
-            .filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in platforms }
+            .filter { it.isFile && !it.name.startsWith(".") && isGame(it) }
             .forEach { games += it }
         return games
     }
+
+    /** Whether an emulator opens [file]; a zip counts when it holds one game. */
+    private fun isGame(file: File): Boolean =
+        file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null
 
     private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
 
@@ -151,6 +159,7 @@ class LibraryScanner(
         file: File,
         previous: LocalGame?,
     ): LocalGame {
+        zips.find(file)?.let { return zips.read(file, it, identifier, version) }
         val candidates = platforms.getValue(file.extension.lowercase())
         val (platform, identity) = identifier.firstMatch(file.path, candidates)
         val hashes =
@@ -167,32 +176,12 @@ class LibraryScanner(
         )
     }
 
-    /** The files a playlist or cue sheet names, and the tracks of the cue sheets a playlist names. */
-    private fun referencedBy(file: File): List<String> =
-        when (file.extension.lowercase()) {
-            "m3u" -> {
-                val entries = file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-                val listed = entries.map { File(file.parentFile, it) }
-                listed.map { it.canonicalPath } +
-                    listed.filter { it.extension.lowercase() == "cue" && it.isFile }.flatMap { tracks(it) }
-            }
-            "cue" -> tracks(file)
-            else -> emptyList()
-        }
-
-    private fun tracks(cue: File): List<String> =
-        cue
-            .readLines()
-            .mapNotNull { CUE_FILE.find(it)?.groupValues?.get(1) }
-            .map { File(cue.parentFile, it).canonicalPath }
-
     companion object {
         /** Larger files are hashed only when a match needs them. */
         const val DEFAULT_HASH_LIMIT = 256L shl 20
 
         /** How many games are read between two saves of the index. */
         internal const val SAVE_EVERY = 20
-        private val CUE_FILE = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
     }
 }
 
@@ -211,3 +200,24 @@ private fun isUnchanged(
 
 /** Folders in `Android` that Android lets no other app list. */
 private fun isPrivate(dir: File) = dir.parentFile?.name == "Android" && dir.name in setOf("data", "obb")
+
+private val CUE_FILE = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
+
+/** The files a playlist or cue sheet names, and the tracks of the cue sheets a playlist names. */
+private fun referencedBy(file: File): List<String> =
+    when (file.extension.lowercase()) {
+        "m3u" -> {
+            val entries = file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+            val listed = entries.map { File(file.parentFile, it) }
+            listed.map { it.canonicalPath } +
+                listed.filter { it.extension.lowercase() == "cue" && it.isFile }.flatMap { tracks(it) }
+        }
+        "cue" -> tracks(file)
+        else -> emptyList()
+    }
+
+private fun tracks(cue: File): List<String> =
+    cue
+        .readLines()
+        .mapNotNull { CUE_FILE.find(it)?.groupValues?.get(1) }
+        .map { File(cue.parentFile, it).canonicalPath }

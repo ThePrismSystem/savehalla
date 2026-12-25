@@ -42,15 +42,14 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
                     "sram_dir",
                     "save_file_use_srm_extension",
                     "save_state_location",
+                    "rom_search_dirs",
+                    File(dir, "elsewhere").path,
                 ),
         )
 
     @Test
     fun melonSavesBesideTheGameAreBackedUp() {
-        settings.update { it.copy(watched = setOf(melonPkg)) }
-        val game = File(games, "Kart (USA).nds").apply { writeText("rom") }
-        identities[game.name] = GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0)
-        roms += rom(11, "AMCE", platform = "nds")
+        melonGame()
         write("Kart (USA).sav", under = games)
         write("Kart (USA).ml1", "state", under = games)
         assertEquals(
@@ -66,7 +65,8 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
 
     private fun melonGame(prefs: String? = null): File {
         settings.update { it.copy(watched = setOf(melonPkg)) }
-        prefs?.let { melonPrefs.writeText("<map>$it</map>") }
+        val library = """<set name="rom_search_dirs"><string>${games.path}</string></set>"""
+        melonPrefs.writeText("<map>$library${prefs.orEmpty()}</map>")
         val game = File(games, "Kart (USA).nds").apply { writeText("rom") }
         identities[game.name] = GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0)
         roms += rom(11, "AMCE", platform = "nds")

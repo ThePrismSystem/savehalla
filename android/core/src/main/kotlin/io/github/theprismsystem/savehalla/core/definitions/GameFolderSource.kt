@@ -39,14 +39,14 @@ data class GameFolderSource(
      */
     fun read(text: String): List<String> =
         when (format) {
-            SourceFormat.INI -> iniValues(text).flatMap { it.split(';') }
+            SourceFormat.INI -> iniValues(text).flatMap { it.trim().removeSurrounding("\"").split(';') }
             SourceFormat.XML_LIST -> xmlValues(text)
             SourceFormat.PREFS_JSON_LIST -> jsonListValues(text)
             else -> listOfNotNull(SaveRootSource(file, format, key).read(text))
         }.map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { DocumentTree.toPath(it) }
 
     private fun iniValues(text: String): List<String> {
-        val pattern = Regex(requireNotNull(keyPattern) { "An INI source needs a key pattern" })
+        val pattern = Regex(requireNotNull(keyPattern) { "An INI source needs a key pattern" }, RegexOption.IGNORE_CASE)
         var current: String? = null
         return text
             .lineSequence()
@@ -57,7 +57,7 @@ data class GameFolderSource(
                         current = line.substring(1, line.length - 1).trim()
                         null
                     }
-                    current != section || '=' !in line -> null
+                    !current.equals(section, ignoreCase = true) || '=' !in line -> null
                     pattern.matches(line.substringBefore('=').trim()) -> line.substringAfter('=')
                     else -> null
                 }

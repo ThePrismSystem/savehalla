@@ -93,7 +93,7 @@ class LaunchGuard(
         client: RommClient,
         deviceId: String,
     ) {
-        val access = routedAccess(files)
+        val access = routedAccess(files, graph.sdCards)
         val sync = graph.emulatorSync(client, SaveTools.collector(files))
         var seen: List<LaunchGlance> = emptyList()
         val check =

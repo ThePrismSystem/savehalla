@@ -28,11 +28,13 @@ import java.security.MessageDigest
 
 /**
  * How sync, the launch check and restores all reach save roots: through the helper, or directly
- * where the app can.
+ * where the app can. [sdCards] gives the folders of the cards that are in.
  */
 @DeviceOnly
-fun routedAccess(session: HelperSession): RoutedRootAccess =
-    RoutedRootAccess(HelperRootAccess(session), LocalRootAccess())
+fun routedAccess(
+    session: HelperSession,
+    sdCards: () -> List<String>,
+): RoutedRootAccess = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess(sdCards))
 
 /** Save root reads and writes through the root helper, which can open emulators' private folders. */
 @DeviceOnly

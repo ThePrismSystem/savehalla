@@ -37,4 +37,6 @@ class RoutedRootAccess(
     ) = pick(path).write(path, from)
 
     override suspend fun remove(path: String) = pick(path).remove(path)
+
+    override suspend fun cards(): List<String> = direct.cards()
 }

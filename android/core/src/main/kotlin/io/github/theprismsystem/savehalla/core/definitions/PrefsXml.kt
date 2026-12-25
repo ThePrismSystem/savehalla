@@ -21,6 +21,12 @@ internal class PrefsXml(
         return value?.trim()?.ifEmpty { null }
     }
 
+    /** Every value of a string set. */
+    fun texts(key: String): List<String> {
+        val nodes = values[key]?.getElementsByTagName("string") ?: return emptyList()
+        return (0 until nodes.length).map { nodes.item(it).textContent.trim() }.filter { it.isNotEmpty() }
+    }
+
     fun flag(
         key: String,
         default: Boolean,

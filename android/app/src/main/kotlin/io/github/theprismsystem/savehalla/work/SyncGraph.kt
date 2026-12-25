@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
 import android.os.Environment
+import android.os.storage.StorageManager
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.BuildConfig
@@ -66,6 +67,15 @@ import java.io.File
 class SyncGraph private constructor(
     context: Context,
 ) {
+    /** The folders of the SD cards that are in, as the emulators see them. */
+    val sdCards: () -> List<String> =
+        context.getSystemService(StorageManager::class.java).let { storage ->
+            {
+                storage.storageVolumes
+                    .filter { it.isRemovable && it.state == Environment.MEDIA_MOUNTED }
+                    .mapNotNull { it.directory?.path }
+            }
+        }
     private val filesDir = context.filesDir
     private val cacheDir = context.cacheDir
     private val packageName = context.packageName

@@ -134,4 +134,29 @@ class SaveRootSourceTest {
         }
         assertNull(source.rootFrom(prefs("relative")))
     }
+
+    @Test
+    fun aFixedFolderNeedsThePreferenceItStandsFor() {
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x", SourceFormat.PREFS_XML, folder = "/a") }
+        val mode = PreferenceCondition("mode", "1")
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x", SourceFormat.INI, "k", mode, folder = "/a") }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("x", SourceFormat.INI) }
+        val source = SaveRootSource("x", SourceFormat.PREFS_XML, onlyIf = mode, folder = "/a")
+        assertEquals("/a", source.read("<map><int name=\"mode\" value=\"1\" /></map>"))
+        assertEquals(null, source.read("<map><int name=\"mode\" value=\"0\" /></map>"))
+    }
+
+    @Test
+    fun onlyAFolderOfTheGivenNameIsTheOneInside() {
+        val source = SaveRootSource("x", SourceFormat.TEXT, ownFolder = "PSP")
+        assertEquals("/sd/games", source.rootFrom("/sd/games/psp/"))
+        assertEquals("/sd/games", source.rootFrom("/sd/games"))
+        assertEquals("/sd/games/in", source.copy(subfolder = "in").rootFrom("/sd/games"))
+    }
+
+    @Test
+    fun iniNamesMatchInAnyCase() {
+        val source = SaveRootSource("x", SourceFormat.INI, "NANDRootPath", section = "General")
+        assertEquals("/nand", source.read("[Other]\nNANDRootPath = /no\n[general]\nnandrootpath = /nand\n"))
+    }
 }

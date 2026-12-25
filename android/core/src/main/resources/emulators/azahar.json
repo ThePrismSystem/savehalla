@@ -24,11 +24,18 @@
     ]
   },
   "saveRoot": [],
-  "saveRootFrom": {
-    "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-    "format": "prefs-xml",
-    "key": "CITRA_DIRECTORY"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+      "format": "prefs-xml",
+      "key": "CITRA_DIRECTORY"
+    },
+    {
+      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+      "format": "prefs-xml",
+      "key": "LIME3DS_DIRECTORY"
+    }
+  ],
   "states": [
     {
       "folder": "states",
@@ -54,6 +61,7 @@
     "src/common/common_paths.h: STATES_DIR is states",
     "argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc",
     "src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt: the game folder is the default preferences' game_path",
-    "rfandango/azahar-rf src/android/app/build.gradle.kts and src/android/app/src/main/java/org/citra/citra_emu/utils/GameFolders.kt: Azahar RF's default (vanilla) build is io.github.rfandango.azahar; it keeps every game folder as game_paths, a JSON list in the default preferences, and the first one as game_path too"
+    "rfandango/azahar-rf src/android/app/build.gradle.kts and src/android/app/src/main/java/org/citra/citra_emu/utils/GameFolders.kt: Azahar RF's default (vanilla) build is io.github.rfandango.azahar; it keeps every game folder as game_paths, a JSON list in the default preferences, and the first one as game_path too",
+    "src/android/app/src/main/java/org/citra/citra_emu/utils/CitraDirectoryUtils.kt: Lime3DS kept the user folder as LIME3DS_DIRECTORY, which Azahar takes over on an upgrade"
   ]
 }

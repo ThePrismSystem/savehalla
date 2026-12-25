@@ -15,12 +15,14 @@
       "pkg"
     ]
   },
-  "saveRootFrom": {
-    "file": "{app_data}/shared_prefs/ARMSX2.xml",
-    "format": "prefs-xml",
-    "key": "systemDir",
-    "subfolder": "config"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/shared_prefs/ARMSX2.xml",
+      "format": "prefs-xml",
+      "key": "systemDir",
+      "subfolder": "config"
+    }
+  ],
   "saveRoot": [
     "{android_data}/files/config"
   ],

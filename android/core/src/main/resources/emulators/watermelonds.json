@@ -2,7 +2,9 @@
   "id": "watermelonds",
   "name": "WatermelonDS",
   "packages": [
-    "me.magnum.melondualds"
+    "me.magnum.melondualds",
+    "me.magnum.melondualds.playstore",
+    "me.magnum.melondualds.nightly"
   ],
   "layout": "melonds",
   "platforms": [
@@ -28,13 +30,17 @@
     "besideGameKey": "use_rom_dir",
     "folderKey": "sram_dir",
     "srmKey": "save_file_use_srm_extension",
-    "stateLocationKey": "save_state_location"
+    "stateLocationKey": "save_state_location",
+    "searchDirsKey": "rom_search_dirs",
+    "elsewhere": "{android_data}/files/saves"
   },
   "sources": [
     "WatermelonDS (a melonDS Android fork) impl/SharedPreferencesSettingsRepository.kt: use_rom_dir (default true) puts saves beside the game; otherwise sram_dir, a string set holding a tree URI, is the save folder",
     "impl/emulator/SramProvider.kt: the save is the game's file name with its extension replaced by sav, or srm when save_file_use_srm_extension is on",
     "impl/SharedPreferencesSettingsRepository.kt getSaveStateDirectory: save_state_location save_dir (the default) keeps states with the saves, rom_dir beside the game, internal_dir in the app's files",
     "impl/FileSystemSaveStatesRepository.kt: states are <game file name without extension>.ml<slot>",
-    "argosy-sigil 2.0.0 docs/platforms/nds.md: layout melonds is {stem}.sav; the default (libretro) row is {stem}.srm"
+    "argosy-sigil 2.0.0 docs/platforms/nds.md: layout melonds is {stem}.sav; the default (libretro) row is {stem}.srm",
+    "app/build.gradle.kts: the Play Store and nightly builds end in .playstore and .nightly",
+    "impl/SharedPreferencesSettingsRepository.kt getSaveFileDirectory and impl/FileSystemRomsRepository.kt getRomAtUri: a game opened from a frontend that isn't in the library (the rom_search_dirs folders) has no known folder, so its saves go to getExternalFilesDir/saves"
   ]
 }

@@ -17,11 +17,13 @@
   "saveRoot": [
     "{android_data}/files/vita"
   ],
-  "saveRootFrom": {
-    "file": "{android_data}/files/config.yml",
-    "format": "yaml-key",
-    "key": "pref-path"
-  },
+  "saveRootFrom": [
+    {
+      "file": "{android_data}/files/config.yml",
+      "format": "yaml-key",
+      "key": "pref-path"
+    }
+  ],
   "folderGames": [
     "sce_sys/param.sfo"
   ],

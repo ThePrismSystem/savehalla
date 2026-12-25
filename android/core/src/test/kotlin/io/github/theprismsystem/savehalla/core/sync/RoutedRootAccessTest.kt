@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.Walked
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.test.Test
@@ -87,4 +88,12 @@ class RoutedRootAccessTest {
             assertEquals(7, local.calls.size)
             assertEquals(emptyList(), helper.calls)
         }
+
+    @Test
+    fun theAppKnowsTheSdCards() {
+        val card = LocalRootAccess({ listOf("/storage/1234-ABCD") })
+        val redirected = RedirectedRootAccess(RoutedRootAccess(helper, card), "/root", Redirects(emptyMap()))
+        assertEquals(listOf("/storage/1234-ABCD"), runBlocking { redirected.cards() })
+        assertEquals(emptyList(), runBlocking { LocalRootAccess().cards() })
+    }
 }

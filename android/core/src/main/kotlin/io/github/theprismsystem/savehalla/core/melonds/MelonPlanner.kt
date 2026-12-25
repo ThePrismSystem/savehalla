@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.melonds
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
@@ -10,7 +11,8 @@ import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 /**
  * Places each game's saves as melonDS Android does (SramProvider, getSaveFileDirectory): beside the
  * game unless a save folder is chosen, `<game>.sav` or `<game>.srm`, and states beside the saves
- * when they share a folder.
+ * when they share a folder. melonDS doesn't know the folder of a game a frontend opened from outside its
+ * library, so that game's saves are in the app's own folder.
  */
 object MelonPlanner {
     private const val SRM_LAYOUT = "libretro"
@@ -20,6 +22,7 @@ object MelonPlanner {
     /** The games grouped by save folder; throws when the chosen folder is one SaveHalla can't reach. */
     fun plan(
         definition: EmulatorDefinition,
+        pkg: String,
         settings: String?,
         games: List<LocalGame>,
     ): CorePlan.Groups {
@@ -27,6 +30,8 @@ object MelonPlanner {
         val prefs = PrefsXml(settings)
         val chosen = prefs.text(keys.folderKey)?.takeUnless { prefs.flag(keys.besideGameKey, true) }
         val shared = chosen?.let { DocumentTree.settingPath(it)?.trimEnd('/') }
+        val library = prefs.texts(keys.searchDirsKey).map { DocumentTree.toPath(it)?.trimEnd('/') }
+        val elsewhere = PathTemplate.resolve(keys.elsewhere, pkg)
         val layout = if (prefs.flag(keys.srmKey, false)) SRM_LAYOUT else definition.layout
         val location = (prefs.text(keys.stateLocationKey) ?: SAVE_DIR).lowercase()
         val statesWithSaves = location == SAVE_DIR || (location == ROM_DIR && chosen == null)
@@ -35,7 +40,7 @@ object MelonPlanner {
                 emptyList()
             } else {
                 games
-                    .groupBy({ shared ?: it.path.substringBeforeLast('/') }, { it.path })
+                    .groupBy({ shared ?: folderOf(it.path, library) ?: elsewhere }, { it.path })
                     .map { (folder, paths) ->
                         val name = folder.substringAfterLast('/')
                         val states =
@@ -58,4 +63,11 @@ object MelonPlanner {
             }
         return CorePlan.Groups(groups, emptySet())
     }
+
+    /** The game's own folder when the [library] covers it, or may: a folder there SaveHalla can't place is null. */
+    private fun folderOf(
+        game: String,
+        library: List<String?>,
+    ): String? =
+        game.substringBeforeLast('/').takeIf { library.any { folder -> folder == null || game.startsWith("$folder/") } }
 }

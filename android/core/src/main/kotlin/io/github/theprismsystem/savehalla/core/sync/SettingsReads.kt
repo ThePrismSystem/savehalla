@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.files.Walked
 import java.io.IOException
 
@@ -30,10 +31,7 @@ internal suspend fun SaveRootAccess.saveRoot(
     definition: EmulatorDefinition,
     pkg: String,
 ): FoundRoot? {
-    val named =
-        definition.saveRootFrom?.let { source ->
-            readSettings(PathTemplate.resolve(source.file, pkg))?.let(source::rootFrom)
-        }
+    val named = definition.saveRootFrom.firstNotNullOfOrNull { rootFrom(it, definition.name, pkg) }
     if (named != null && !exists(named)) {
         // A card taken out, or a folder gone: the default folder would hold other saves, or none.
         throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")
@@ -41,9 +39,30 @@ internal suspend fun SaveRootAccess.saveRoot(
     if (named != null) return FoundRoot(named, named = true)
     val found = definition.saveRoot.map { PathTemplate.resolve(it, pkg) }.filter { exists(it) }
     // Dolphin uses its old shared folder only while its own one is empty.
-    val used = found.takeIf { definition.skipEmptyRoots }?.firstOrNull { !walk(it, 1)?.entries.isNullOrEmpty() }
+    val used =
+        if (definition.skipEmptyRoots) {
+            found.firstOrNull { !walk(it, 1)?.entries.isNullOrEmpty() }
+        } else {
+            definition.saveRootHolds?.let { folder -> found.firstOrNull { exists("$it/$folder") } }
+        }
     return (used ?: found.firstOrNull())?.let { FoundRoot(it, named = false) }
 }
+
+/** The save root [source] names for the emulator [name], or null. */
+private suspend fun SaveRootAccess.rootFrom(
+    source: SaveRootSource,
+    name: String,
+    pkg: String,
+): String? {
+    val text = readSettings(PathTemplate.resolve(source.file, pkg))
+    val folder = source.folder?.takeIf { text != null && source.read(text) != null }
+    if (folder == null) return if (source.folder == null) text?.let(source::rootFrom) else null
+    val card = if (PathTemplate.SD_CARD in folder) cards().firstOrNull() ?: throw noCard(name) else ""
+    return PathTemplate.resolve(folder.replace(PathTemplate.SD_CARD, card), pkg)
+}
+
+private fun noCard(name: String) =
+    IOException("$name's settings put its saves on an SD card, and there's none in. Put it back, then sync again.")
 
 /**
  * Whether [found] is where [definition]'s emulator keeps saves only because its setting for that is gone since
@@ -56,7 +75,7 @@ internal fun SyncStores.isDoubtful(
 ): Boolean {
     val known = records.read()
     val last = known.saveRoots[pkg]
-    val moved = last != null && last != found.path && definition.saveRootFrom != null && !found.named
+    val moved = last != null && last != found.path && definition.saveRootFrom.isNotEmpty() && !found.named
     return moved && known.movedRoots[pkg] != found.path
 }
 

@@ -33,15 +33,35 @@
     "{shared}/dolphin-emu"
   ],
   "skipEmptyRoots": true,
-  "saveRootFrom": {
-    "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-    "format": "prefs-xml",
-    "key": "customUserDirPath",
-    "onlyIf": {
-      "key": "userDirectoryMode",
-      "value": "3"
+  "saveRootFrom": [
+    {
+      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+      "format": "prefs-xml",
+      "key": "customUserDirPath",
+      "onlyIf": {
+        "key": "userDirectoryMode",
+        "value": "3"
+      }
+    },
+    {
+      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+      "format": "prefs-xml",
+      "folder": "{shared}/dolphin-emu",
+      "onlyIf": {
+        "key": "userDirectoryMode",
+        "value": "1"
+      }
+    },
+    {
+      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+      "format": "prefs-xml",
+      "folder": "{sd}/dolphin-emu",
+      "onlyIf": {
+        "key": "userDirectoryMode",
+        "value": "2"
+      }
     }
-  },
+  ],
   "saveFolders": {
     "moves": [
       {
@@ -69,12 +89,14 @@
       "file": "Config/Dolphin.ini",
       "section": "Core",
       "key": "MemoryCardSize",
-      "option": "MemoryCardSize"
+      "option": "MemoryCardSize",
+      "default": "-1"
     }
   ],
   "gameSettings": {
     "folder": "GameSettings",
-    "naming": "dolphin"
+    "naming": "dolphin",
+    "shipped": "{app_data}/files/Sys/GameSettings"
   },
   "states": [
     {
@@ -104,6 +126,17 @@
     "Source/Core/Core/Config/MainSettings.cpp GetMemcardPath and GetGCIFolderPath: a custom card file gets .<region> before its extension and a custom GCI folder /<region> (JPN for Japan), replacing any region already there; the default card is GC/MemoryCardA.<USA, EUR or JAP>.raw and the default folder GC/<region>/Card A",
     "Source/Core/Core/HW/EXI/EXI_DeviceMemoryCard.cpp GetGCIFolderPath: GCIFolderAPathOverride is used as it is, before any region",
     "Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp GetGameIniFilenames: per-game settings in the user folder's GameSettings are <first letter>.ini, <first three>.ini, <ID>.ini and <ID>r<revision>.ini, loaded in that order",
-    "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the old user folder <shared>/dolphin-emu is used while getExternalFilesDir(null) is empty"
+    "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the old user folder <shared>/dolphin-emu is used while getExternalFilesDir(null) is empty",
+    "DolphinCS (JoeysRetroHandhelds/DolphinCS) DirectoryInitialization.kt getUserDirectoryPath: userDirectoryMode 1 is <shared>/dolphin-emu and 2 is dolphin-emu on the first removable volume",
+    "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the settings Dolphin ships for games are in filesDir/Sys/GameSettings, and Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp loads them before the player's",
+    "Data/Sys/GameSettings: GDQ, GWT, GWL, GST, GDX, GDK, GQ4 and GPXJ01 set [Core] MemoryCardSize; Source/Core/Core/Config/MainSettings.cpp defaults it to -1 and GetMemcardPath adds .<blocks> to a smaller card's name",
+    "Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp MapINIToRealLocation: a game's [Main.General] is the main settings' [General], so NANDRootPath there gives the game a Wii folder of its own",
+    "Source/Core/Core/Config/MainSettings.cpp: [Core] SlotB is a second memory card, GC/MemoryCardB.<region>.raw or GC/<region>/Card B"
+  ],
+  "unread": [
+    {
+      "pattern": "GC/(MemoryCardB\\..+\\.raw|[A-Z]+/Card B/.+\\.gci)",
+      "note": "Dolphin's memory card in slot B isn't backed up, only the one in slot A."
+    }
   ]
 }

@@ -26,8 +26,10 @@ data class EmulatorDefinition(
     val extensions: Map<String, List<String>>,
     /** Candidate save roots as [PathTemplate]s; the first that exists wins. */
     val saveRoot: List<String>,
-    /** A file of the emulator's that names its save root, tried before [saveRoot]. */
-    val saveRootFrom: SaveRootSource? = null,
+    /** The emulator's settings that name its save root, the first that does winning, tried before [saveRoot]. */
+    val saveRootFrom: List<SaveRootSource> = emptyList(),
+    /** A folder that tells which of [saveRoot] is in use when several exist: the first that holds it. */
+    val saveRootHolds: String? = null,
     /** The emulator's settings that move games' save folders out of the save root. */
     val saveFolders: SaveFolders? = null,
     val options: List<OptionSource> = emptyList(),
@@ -52,6 +54,12 @@ data class EmulatorDefinition(
     val gameSettings: GameSettingsFiles? = null,
     /** Memory cards of each game's own that a preference turns on, as ARMSX2 has. */
     val ownCards: OwnCards? = null,
+    /** Each game's own settings kept as a preference, which override [options] of the same format. */
+    val gamePreferences: GamePreferences? = null,
+    /** Saves the emulator can have that SaveHalla doesn't back up, and what to tell the player of them. */
+    val unread: List<UnreadSaves> = emptyList(),
+    /** Platforms whose games it opens from a zip as well. */
+    val zipped: List<String> = emptyList(),
     /** A candidate save root with nothing in it is passed over, as the emulator itself does. */
     val skipEmptyRoots: Boolean = false,
     /** Where each fact came from. */
@@ -143,6 +151,24 @@ data class OwnCards(
     val card: String,
 )
 
+/** The preference `<keyPrefix><serial>` in [file] (a [PathTemplate]) holds that game's settings as a JSON object. */
+@Serializable
+data class GamePreferences(
+    val file: String,
+    val keyPrefix: String,
+)
+
+/** Files whose path below the save root matches [pattern] aren't backed up; [note] tells the player. */
+@Serializable
+data class UnreadSaves(
+    val pattern: String,
+    val note: String,
+)
+
+/** What to tell the player about saves among [files], paths below the save root, that aren't backed up. */
+fun EmulatorDefinition.unreadNotes(files: List<String>): List<String> =
+    unread.filter { saves -> Regex(saves.pattern).let { pattern -> files.any(pattern::matches) } }.map { it.note }
+
 /**
  * Sigil's options for this emulator. [read] gives a file's text relative to the save root, or null.
  * An option whose setting is missing takes its default, or is left out when it has none.
@@ -168,6 +194,10 @@ data class MelonSaves(
     val srmKey: String,
     /** Where states go: `save_dir` (the default), `rom_dir` or `internal_dir`. */
     val stateLocationKey: String,
+    /** A string set of the folders its library covers. */
+    val searchDirsKey: String,
+    /** Where the saves of a game outside those folders go, a [PathTemplate], when they'd be beside the game. */
+    val elsewhere: String,
 )
 
 /** Whether this emulator plays [game]'s platform, aliases counted. */
@@ -193,6 +223,18 @@ fun EmulatorDefinition.gameOptions(
         }.toMap()
 }
 
+/** The options [game]'s own [preferences] change, from its serial to its JSON object. */
+fun EmulatorDefinition.preferredOptions(
+    preferences: Map<String, String>,
+    game: GameIdentity,
+): Map<String, String> {
+    val own = preferences[game.titleId] ?: return emptyMap()
+    return options
+        .filter { it.format == OptionFormat.PREFS_JSON }
+        .mapNotNull { source -> jsonField(own, source.key)?.let { source.option to it } }
+        .toMap()
+}
+
 /** [game]'s own settings files among [files], parsed, in the order the emulator layers them. */
 private fun EmulatorDefinition.ownSettings(
     files: Map<String, String>,
@@ -214,6 +256,18 @@ private fun EmulatorDefinition.ownSettings(
     return names.mapNotNull { files[it] }.map(IniFile::parse)
 }
 
+/** Whether [name] is a settings file Dolphin reads for the game with the four-character [id]. */
+fun isDolphinSettingsOf(
+    name: String,
+    id: String,
+): Boolean =
+    id.length >= PREFIX &&
+        (
+            name == "${id.take(1)}.ini" ||
+                name == "${id.take(PREFIX)}.ini" ||
+                Regex("${Regex.escape(id)}[A-Z0-9]{2}\\.ini").matches(name)
+        )
+
 /** Dolphin's per-game settings for every region of a game are named after the ID's first three characters. */
 private const val PREFIX = 3
 
@@ -226,6 +280,8 @@ data class GameSettingsFiles(
     val folder: String,
     val naming: GameSettingsNaming,
     val moves: List<GameMove> = emptyList(),
+    /** The settings the emulator ships for games, a [PathTemplate], which [folder]'s win over. */
+    val shipped: String? = null,
 )
 
 /**

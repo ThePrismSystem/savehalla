@@ -20,6 +20,10 @@ data class CoreGroup(
     val root: String,
     val saveFolder: String,
     val paths: Set<String>,
+    /** The core's options that change which files it saves to. */
+    val options: Map<String, String> = emptyMap(),
+    /** The games whose saves are named after another file, such as the one in a zip, by path. */
+    val contents: Map<String, String> = emptyMap(),
 )
 
 sealed interface CorePlan {
@@ -50,43 +54,90 @@ class RetroArchPlanner(
     ): CorePlan {
         val text = access.readText("$root/$CONFIG").orEmpty()
         val appData = PathTemplate.resolve(APP_DATA, pkg)
-        val config = RetroArchConfig.parse(text, root, appData)
+        // RetroArch's default folders are on shared storage once it may write there.
+        val shared = "${PathTemplate.SHARED}/$HOME"
+        val home = if (access.exists(shared)) shared else root
+        val parse = { own: List<String> -> RetroArchConfig.parse(listOf(text) + own, root, appData, home) }
+        val config = parse(emptyList())
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
         val (cores, historyRead) = cores(config)
         val leftOut = mutableMapOf<String, LeftOut>()
-        val libraries = HashMap<String, String?>()
-        val overrides = Overrides(config.overridesDir)
+        val libraries = Libraries(config.infoDir)
+        val files = CoreFiles(config)
         val placed =
             games.mapNotNull { game ->
-                val core = cores[game.path]
-                if (core == null) {
+                val played = cores[game.path]
+                val library = played?.let { libraries.nameOf(it.core) }
+                if (played == null) {
                     if (!historyRead) leftOut[game.path] = LeftOut.HISTORY_UNREADABLE
-                    return@mapNotNull null
-                }
-                val library =
-                    libraries.getOrPut(core) {
-                        access.readText("${config.infoDir}/${core}_libretro.info")?.let(RetroArchHistory::libraryName)
-                    }
-                if (library == null) {
+                    null
+                } else if (library == null) {
                     leftOut[game.path] = LeftOut.NO_CORE_INFO
-                    return@mapNotNull null
+                    null
+                } else {
+                    // A game opened from a zip is named after the file in it, in the zip's folder.
+                    val content =
+                        played.inside?.let { "${game.path.substringBeforeLast('/')}/${it.substringAfterLast('/')}" }
+                            ?: game.path
+                    val own = files.overrides(library, content)
+                    val used = if (own.isEmpty()) config else parse(own)
+                    Placed(game.path, content, placement(played.core, library, content, used, files))
                 }
-                val own = overrides.texts(library, game.path)
-                val used = if (own.isEmpty()) config else RetroArchConfig.parse(listOf(text) + own, root, appData)
-                game.path to
-                    Placement(
-                        core,
-                        used.saves.folderFor(game.path, library),
-                        used.states.folderFor(game.path, library),
-                    )
             }
         val groups =
-            placed.groupBy({ it.second }, { it.first }).map { (place, paths) -> place.group(definition, paths.toSet()) }
-        return CorePlan.Groups(groups, games.map { it.path }.toSet() - placed.map { it.first }.toSet(), leftOut)
+            placed.groupBy { it.place }.map { (place, them) ->
+                val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
+                place.group(definition, them.map { it.game }.toSet(), renamed)
+            }
+        return CorePlan.Groups(groups, games.map { it.path }.toSet() - placed.map { it.game }.toSet(), leftOut)
+    }
+
+    private class Placed(
+        val game: String,
+        val content: String,
+        val place: Placement,
+    )
+
+    private suspend fun placement(
+        core: String,
+        library: String,
+        content: String,
+        used: RetroArchConfig,
+        files: CoreFiles,
+    ): Placement {
+        val options = files.options(library, content, used.coreOptions)
+        val folder = used.saves.folderFor(content, library)
+        val stem = "$folder/${content.substringAfterLast('/').substringBeforeLast('.')}"
+        val older =
+            CoreSaves.mayBeOlderSaturn(core, options) && access.exists("$stem.bkr") && !access.exists("$stem.srm")
+        val saves =
+            if (CoreSaves.inSystemFolder(core, options)) {
+                "${used.systemDir ?: content.substringBeforeLast('/')}/$DREAMCAST"
+            } else {
+                folder
+            }
+        return Placement(
+            core,
+            saves,
+            used.states.folderFor(content, library),
+            if (older) options + CoreSaves.olderSaturn else options,
+        )
+    }
+
+    /** What each core calls itself, from the `.info` files in [dir], each read once. */
+    private inner class Libraries(
+        private val dir: String,
+    ) {
+        private val names = HashMap<String, String?>()
+
+        suspend fun nameOf(core: String): String? =
+            names.getOrPut(core) {
+                access.readText("$dir/${core}_libretro.info")?.let { RetroArchHistory.libraryName(core, it) }
+            }
     }
 
     /** Each game's core, and whether the history could be read; a playlist that can't be is passed over. */
-    private suspend fun cores(config: RetroArchConfig): Pair<Map<String, String>, Boolean> {
+    private suspend fun cores(config: RetroArchConfig): Pair<Map<String, PlayedWith>, Boolean> {
         val history = coresIn(config.historyFile)
         val playlists =
             access
@@ -100,7 +151,7 @@ class RetroArchPlanner(
     }
 
     /** The cores one playlist names, none for a missing one, or null when it can't be read. */
-    private suspend fun coresIn(path: String): Map<String, String>? =
+    private suspend fun coresIn(path: String): Map<String, PlayedWith>? =
         try {
             access.readText(path).let { if (it == null) emptyMap() else RetroArchHistory.cores(it) }
         } catch (_: FileTooLarge) {
@@ -108,38 +159,61 @@ class RetroArchPlanner(
         }
 
     /**
-     * RetroArch's override files in [dir]: `<core>/<core>.cfg`, `<core>/<content folder>.cfg` and
-     * `<core>/<game>.cfg`, loaded in that order (configuration.c, config_load_override). Each core's
-     * folder is listed once, and only the files in it are read.
+     * RetroArch's own files for a core, in `<core>/` in the config folder: the override files `<core>.cfg`,
+     * `<content folder>.cfg` and `<game>.cfg`, loaded in that order (configuration.c, config_load_override), and
+     * the core options in `.opt` files. Each core's folder is listed once, and only the files in it are read.
      */
-    private inner class Overrides(
-        private val dir: String,
+    private inner class CoreFiles(
+        private val config: RetroArchConfig,
     ) {
+        private val dir = config.overridesDir
         private val listed = HashMap<String, Set<String>>()
         private val read = HashMap<String, String?>()
 
-        suspend fun texts(
+        private suspend fun namesIn(library: String): Set<String> =
+            listed.getOrPut(library) {
+                access
+                    .walk("$dir/$library", 1)
+                    ?.entries
+                    .orEmpty()
+                    .filter { !it.isDirectory }
+                    .map { it.path }
+                    .toSet()
+            }
+
+        private suspend fun text(path: String): String? = read.getOrPut(path) { access.readText(path) }
+
+        private fun folderOf(content: String) = content.substringBeforeLast('/').substringAfterLast('/')
+
+        private fun gameOf(content: String) = content.substringAfterLast('/').substringBeforeLast('.')
+
+        suspend fun overrides(
             library: String,
             content: String,
         ): List<String> {
-            val names =
-                listed.getOrPut(library) {
-                    access
-                        .walk(
-                            "$dir/$library",
-                            1,
-                        )?.entries
-                        .orEmpty()
-                        .filter { !it.isDirectory }
-                        .map { it.path }
-                        .toSet()
-                }
-            val folder = content.substringBeforeLast('/').substringAfterLast('/')
-            val game = content.substringAfterLast('/').substringBeforeLast('.')
-            return listOf(library, folder, game)
+            if (!config.overrides) return emptyList()
+            val names = namesIn(library)
+            return listOf(library, folderOf(content), gameOf(content))
                 .map { "$it.cfg" }
                 .filter { it in names }
-                .mapNotNull { name -> read.getOrPut("$library/$name") { access.readText("$dir/$library/$name") } }
+                .mapNotNull { text("$dir/$library/$it") }
+        }
+
+        /**
+         * The options that move saves, from the one file RetroArch takes them from (runloop.c,
+         * runloop_init_core_options_path): the game's, its folder's, the core's or the shared one.
+         */
+        suspend fun options(
+            library: String,
+            content: String,
+            files: CoreOptionFiles,
+        ): Map<String, String> {
+            val names = namesIn(library)
+            val own =
+                (if (files.perGame) listOf(gameOf(content), folderOf(content)) else emptyList()) +
+                    (if (files.perCore) listOf(library) else emptyList())
+            val file = own.map { "$it.opt" }.firstOrNull { it in names }?.let { "$dir/$library/$it" } ?: files.shared
+            return text(file)?.let(CoreSaves::optionsIn).orEmpty()
         }
     }
 
@@ -147,11 +221,13 @@ class RetroArchPlanner(
         val core: String,
         val saves: String,
         val states: String,
+        val options: Map<String, String>,
     ) {
         /** Both folders sit below the group's root, so neither is the root itself. */
         fun group(
             definition: EmulatorDefinition,
             paths: Set<String>,
+            contents: Map<String, String>,
         ): CoreGroup {
             val shared =
                 saves
@@ -172,7 +248,7 @@ class RetroArchPlanner(
             val saveFolder = saves.removePrefix("$root/")
             val stateFolder = states.removePrefix("$root/")
             val core = definition.copy(layout = core, states = definition.states.map { it.copy(folder = stateFolder) })
-            return CoreGroup(core, root, saveFolder, paths)
+            return CoreGroup(core, root, saveFolder, paths, options, contents)
         }
     }
 
@@ -180,6 +256,8 @@ class RetroArchPlanner(
         const val CONFIG = "retroarch.cfg"
         const val PLAYLIST = ".lpl"
         const val APP_DATA = "{app_data}"
+        const val HOME = "RetroArch"
+        const val DREAMCAST = "dc"
     }
 }
 

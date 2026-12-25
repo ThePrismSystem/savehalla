@@ -101,6 +101,26 @@
     "argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm",
     "argosy-sigil 2.0.0: SNES, NES, PC Engine, Neo Geo Pocket, WonderSwan and Lynx are located but not synced, so they are left out",
     "libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree",
-    "configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/"
+    "configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/",
+    "mupen64plus-libretro-nx libretro/libretro.c retro_get_system_info: library_name is Mupen64Plus-Next, though the .info files of the gles2 and gles3 builds have a corename of their own; runloop.c sorts saves by library_name",
+    "runloop.c RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY and configuration.c system_directory: the system folder, or the content's own when that is empty or systemfiles_in_content_dir is on",
+    "flycast core/oslib/oslib.cpp getVmuPath and shell/libretro/libretro.cpp: VMUs are <system folder>/dc/vmu_save_<port>.bin unless reicast_per_content_vmus is VMU A1 or All VMUs",
+    "runloop.c runloop_init_core_options_path: core options come from one file, <game>.opt, <content folder>.opt or <core>.opt in <config folder>/<core>/, else core_options_path or retroarch-core-options.cfg beside retroarch.cfg",
+    "argosy-sigil 2.0.0 docs/platforms/psx.md, saturn.md, segacd.md and dreamcast.md: the core options that change which files a core saves to",
+    "runloop.c runloop_path_set_basename: a game in an archive names its saves after the file in it, in the archive's folder",
+    "playlist.c: an entry with no core of its own (DETECT) plays with the playlist's default_core_path",
+    "configuration.c auto_overrides_enable: off, no override file is loaded",
+    "frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in <shared>/RetroArch"
+  ],
+  "zipped": [
+    "gb",
+    "gbc",
+    "gba",
+    "n64",
+    "nds",
+    "genesis",
+    "32x",
+    "sms",
+    "gamegear"
   ]
 }
