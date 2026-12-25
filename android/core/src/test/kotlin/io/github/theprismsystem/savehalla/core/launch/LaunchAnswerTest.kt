@@ -3,8 +3,10 @@ package io.github.theprismsystem.savehalla.core.launch
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
@@ -106,16 +108,32 @@ class LaunchAnswerTest {
                 answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") }
             },
         )
-        val keys = offer.games.map { Conflicts.key(PKG, it.target.game.path, null) }
-        assertEquals(keys.associateWith { Choice.KEEP_DEVICE }, records.read().answers)
+        // Each answer stands for RomM's save as offered, so a newer one is asked about again.
+        assertEquals(
+            offer.games.associate {
+                Conflicts.key(PKG, it.target.game.path, null) to
+                    Answer(Choice.KEEP_DEVICE, it.local, it.remote.id, it.remote.updatedAt)
+            },
+            records.read().answers,
+        )
+    }
+
+    @Test
+    fun bTakesAnEarlierQuestionOffTheList() {
+        answer.leave(offer)
+        assertEquals(70, conflictOf(kirby)?.remoteId)
+        runBlocking { answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") } }
+        assertEquals(emptyMap(), records.read().conflicts)
     }
 
     @Test
     fun unansweredOffersWaitAsConflicts() {
         // No answer in time, or no popup because the overlay isn't allowed.
-        val changedHere = LaunchDecision.Offer(listOf(kirby.copy(hereMs = 3L), zelda))
+        val here = mapOf("a.gci" to FileEntry("a.gci", false, 8, 2), "b.gci" to FileEntry("b.gci", false, 8, 3))
+        val changedHere = LaunchDecision.Offer(listOf(kirby.copy(local = here), zelda))
         runBlocking { answer.act(null, changedHere, { false }) { error("no pull") } }
         assertEquals(3L, conflictOf(kirby)?.localChangedAtMs)
+        assertEquals(here, conflictOf(kirby)?.local)
         assertEquals(71, conflictOf(zelda)?.remoteId)
     }
 

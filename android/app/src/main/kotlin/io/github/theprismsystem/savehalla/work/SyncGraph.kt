@@ -3,13 +3,14 @@ package io.github.theprismsystem.savehalla.work
 import android.content.Context
 import android.os.Environment
 import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.keyedByPackage
+import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
@@ -28,6 +29,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.EmulatorLocks
 import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
 import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
@@ -50,6 +52,7 @@ import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -69,7 +72,7 @@ class SyncGraph private constructor(
     // Before the stores, which tell it when one of them had to start over.
     val notifier = Notifier(context)
     val settings = store("settings.json", Settings.serializer()) { Settings() }
-    val records = store("records.json", SyncRecords.serializer(), SyncRecords::keyedByPackage) { SyncRecords() }
+    val records = store("records.json", SyncRecords.serializer(), SyncRecords::upgraded) { SyncRecords() }
     val library = store("library.json", LibraryIndex.serializer()) { LibraryIndex(emptyList()) }
     val answers = store("answers.json", MatchAnswers.serializer()) { MatchAnswers() }
     val times = store("refresh-times.json", RefreshTimes.serializer()) { RefreshTimes() }
@@ -91,6 +94,9 @@ class SyncGraph private constructor(
      * says so, and false again once starting or reaching it fails.
      */
     val helperRunning = MutableStateFlow(false)
+
+    /** Taken by whatever reads and writes an emulator's saves, and under [GAME_UPLOADS] by the game uploads. */
+    val locks = EmulatorLocks()
     val stores = SyncStores(settings, records, library, answers, times)
     val account =
         AccountRepository(
@@ -103,22 +109,28 @@ class SyncGraph private constructor(
                 // Signing out cancelled the twice-daily upload the switch still asks for.
                 if (now.uploadGames) UploadGamesWorker.schedule(context)
             },
-        ) {
-            stores.forgetServer(catalog)
-            pending.write(PendingAnswers())
-            waiting.write(WaitingUploads())
-            uploads.write(UploadRecords())
+        ) { change ->
+            WorkManager.getInstance(context).cancelAllWorkByTag(SyncEmulatorWorker.TAG)
+            UploadGamesWorker.cancel(context)
+            // Work under way still writes the old server's IDs to the records until it stops.
+            runBlocking {
+                locks.withAllIdle {
+                    stores.forgetServer(catalog)
+                    pending.write(PendingAnswers())
+                    waiting.write(WaitingUploads())
+                    uploads.write(UploadRecords())
+                    change()
+                }
+            }
         }
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
     private val http = OkHttpClient()
 
     /** A client for the signed-in server, or null before sign-in. */
-    fun romm(): RommClient? =
-        settings
-            .read()
-            .serverUrl
-            ?.toHttpUrlOrNull()
-            ?.let { RommClient(it, account::token, http) }
+    fun romm(): RommClient? {
+        val server = settings.read().serverUrl
+        return server?.toHttpUrlOrNull()?.let { RommClient(it, { account.tokenFor(server) }, http) }
+    }
 
     /** Copies of saves kept before a pull replaces them. */
     val safety = SafetyCopies(File(filesDir, "safety"), System::currentTimeMillis)
@@ -219,6 +231,8 @@ class SyncGraph private constructor(
     )
 
     companion object {
+        /** The lock of the game uploads, which belong to no one emulator. */
+        const val GAME_UPLOADS = "game-uploads"
         private const val EXTRA_DEFINITIONS = "emulators"
 
         @Volatile

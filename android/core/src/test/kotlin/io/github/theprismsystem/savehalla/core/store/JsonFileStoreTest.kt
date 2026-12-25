@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -77,13 +78,20 @@ class JsonFileStoreTest {
 
     @Test
     fun unknownAnswerIsDroppedAndTheRestLoads() {
-        // A choice a newer version added: inside a map, the field-default fallback doesn't reach it.
+        // A choice a newer version added, and a bare one from alpha.2, which can't say what it was about.
         val records = File(dir, "records.json")
         records.writeText(
-            """{"answers":{"a:/g/one.iso":"KEEP_ROMM","a:/g/two.iso":"KEEP_BOTH"},"ownSync":["a"]}""",
+            """
+            {"answers":{
+              "a:/g/one.iso":{"choice":"KEEP_ROMM","remoteId":70},
+              "a:/g/two.iso":{"choice":"KEEP_BOTH","remoteId":71},
+              "a:/g/three.iso":{"remoteId":72},
+              "a:/g/four.iso":"KEEP_DEVICE"
+            },"ownSync":["a"]}
+            """.trimIndent(),
         )
         val read = JsonFileStore(records, SyncRecords.serializer()) { SyncRecords() }.read()
-        assertEquals(mapOf("a:/g/one.iso" to Choice.KEEP_ROMM), read.answers)
+        assertEquals(mapOf("a:/g/one.iso" to Answer(Choice.KEEP_ROMM, remoteId = 70)), read.answers)
         assertEquals(setOf("a"), read.ownSync)
     }
 

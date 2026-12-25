@@ -18,10 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +31,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** What the focus column shows for a game beyond its row. */
@@ -108,9 +105,7 @@ fun StatusScreen(
         actions.onFocusGame(row)
     }
     Column(
-        modifier.fillMaxSize().onPreviewKeyEvent { event ->
-            event.type == KeyEventType.KeyDown && faceButton(event.key, selected, actions)
-        },
+        modifier.fillMaxSize().onButtonPress { faceButton(it, selected, actions) },
     ) {
         Headline(state, actions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

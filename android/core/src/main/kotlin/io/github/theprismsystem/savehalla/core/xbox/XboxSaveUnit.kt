@@ -89,6 +89,7 @@ object XboxSaveUnit {
                         entry.lastModifiedTime.toMillis(),
                     )
                 }.sortedBy { it.name }
+                .ifEmpty { throw IOException("The save from RomM has no files in it") }
         }
 
     private fun combined(entries: List<Entry>): String =

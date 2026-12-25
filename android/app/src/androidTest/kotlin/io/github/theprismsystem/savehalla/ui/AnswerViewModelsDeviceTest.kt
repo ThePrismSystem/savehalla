@@ -65,8 +65,10 @@ class AnswerViewModelsDeviceTest {
             assertEquals("Odin", withTimeout(WAIT_MS) { model.state.first { it != null } }?.rommDevice)
             model.answer(Choice.KEEP_ROMM)
             withTimeout(WAIT_MS) {
-                while (graph.records.read().answers[conflict.key] !=
-                    Choice.KEEP_ROMM
+                while (graph.records
+                        .read()
+                        .answers[conflict.key]
+                        ?.choice != Choice.KEEP_ROMM
                 ) {
                     delay(POLL_MS)
                 }

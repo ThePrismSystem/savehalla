@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -53,3 +54,18 @@ fun Modifier.focusRow(
                 onClick { true.also { onActivate() } }
             }
         }
+
+/**
+ * Runs [act] for each fresh press of a button, before anything inside sees it. A held face button
+ * repeats, and would answer the question its own press just opened, so its repeats do nothing.
+ */
+fun Modifier.onButtonPress(act: (Key) -> Boolean): Modifier =
+    onPreviewKeyEvent { event ->
+        when {
+            event.type != KeyEventType.KeyDown -> false
+            event.nativeKeyEvent.repeatCount > 0 -> event.key in FACE_BUTTONS
+            else -> act(event.key)
+        }
+    }
+
+private val FACE_BUTTONS = setOf(Key.ButtonA, Key.ButtonB, Key.ButtonX, Key.ButtonY)

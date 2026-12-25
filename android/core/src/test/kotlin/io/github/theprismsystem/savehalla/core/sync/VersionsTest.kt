@@ -171,6 +171,47 @@ class VersionsTest {
         assertEquals("old save", File(safetyDir.listFiles().orEmpty().single(), gci(gshe)).readText())
     }
 
+    private fun restoreCopy(
+        over: Versions = versions,
+        game: String = gshe.game.path,
+    ): RestoreOutcome {
+        val copy = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).last()
+        return runBlocking { over.restoreCopy(game, copy, PKG) }
+    }
+
+    @Test
+    fun safetyCopyRestoresTheSaveFromBefore() {
+        runBlocking { versions.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
+        running = true
+        assertEquals(RestoreOutcome.EmulatorRunning, restoreCopy())
+        running = false
+        assertIs<RestoreOutcome.Failed>(restoreCopy(game = "/games/other.iso"))
+        val elsewhere = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).last().copy(root = "/other/emulator")
+        assertIs<RestoreOutcome.Failed>(runBlocking { versions.restoreCopy(gshe.game.path, elsewhere, PKG) })
+        assertEquals("version 2", File(root, gci(gshe)).readText())
+        assertEquals(RestoreOutcome.Restored, restoreCopy())
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun restoreThatCantBeUndoneYetSaysSo() {
+        runBlocking { versions.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
+        val broken =
+            object : SaveRootAccess by LocalRootAccess() {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) {
+                    File(path).writeText("half")
+                    throw java.io.IOException("no space")
+                }
+            }
+        assertEquals(
+            RestoreOutcome.Incomplete,
+            restoreCopy(Versions(runner, broken, { listOf(glance) }) { false }),
+        )
+    }
+
     @Test
     fun restoreRefusedWhileTheEmulatorRuns() {
         running = true

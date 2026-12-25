@@ -4,11 +4,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.packageOfKey
 import io.github.theprismsystem.savehalla.core.backup.pathOfKey
+import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.catalog
@@ -19,6 +23,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
+import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.sigil.SaveTools
@@ -34,7 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The open Versions screen, if any: one game's saves in RomM, and restoring one of them. */
+/** The open Versions screen, if any: one game's saves in RomM and its safety copies, and restoring one of them. */
 class VersionsViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
@@ -43,12 +48,13 @@ class VersionsViewModel(
     val state: StateFlow<VersionsUiState?> = current.asStateFlow()
     private var opened: Opened? = null
 
-    /** The game at [path], the emulator package that plays it and the saves listed for it. */
+    /** The game at [path], the emulator package that plays it, and the saves and copies listed for it. */
     private class Opened(
         val path: String,
         val pkg: String,
         val emulator: String,
         val saves: List<RommSave>,
+        val copies: List<SafetyCopy>,
     )
 
     fun open(path: String) {
@@ -64,15 +70,29 @@ class VersionsViewModel(
     fun restore(id: Int) {
         val game = opened ?: return
         val version = game.saves.firstOrNull { it.id == id } ?: return
+        restore(game) { restore(game.path, version, game.pkg) }
+    }
+
+    fun restoreCopy(id: String) {
+        val game = opened ?: return
+        val copy = game.copies.firstOrNull { it.folder.name == id } ?: return
+        restore(game) { restoreCopy(game.path, copy, game.pkg) }
+    }
+
+    private fun restore(
+        game: Opened,
+        how: suspend Versions.() -> RestoreOutcome,
+    ) {
         current.update { it?.copy(message = VersionsMessage.Working) }
         viewModelScope.launch(Dispatchers.IO) {
-            val message = restoreWithHelper(game, version)
+            val message = graph.locks.alone(game.pkg) { restoreWithHelper(game, how) }
             current.update { it?.copy(message = message) }
         }
     }
 
-    /** The RomM game the game at a path matched and the emulator package that plays it. */
+    /** A game in the library, the RomM game it matched and the emulator package that plays it. */
     private class Found(
+        val game: LocalGame,
         val rom: CatalogRom,
         val pkg: String,
     )
@@ -83,24 +103,38 @@ class VersionsViewModel(
         val client = graph.romm()
         val deviceId = settings.signedIn?.deviceId
         val title = found?.rom?.title ?: current.value?.title.orEmpty()
-        current.value =
-            if (settings.account is Account.TokenRefused) {
-                VersionsUiState(title, emptyList(), VersionsMessage.SignIn)
-            } else if (found == null || client == null || deviceId == null) {
-                VersionsUiState(title, emptyList())
-            } else {
-                try {
-                    val saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId)
-                    val emulator = graph.nameOf(found.pkg)
-                    opened = Opened(path, found.pkg, emulator, saves)
-                    VersionsUiState(title, rows(saves, deviceId))
-                } catch (_: RommException.Unauthorized) {
-                    graph.account.markSignedOut()
-                    VersionsUiState(title, emptyList(), VersionsMessage.SignIn)
-                } catch (_: RommException) {
-                    VersionsUiState(title, emptyList(), VersionsMessage.Unreachable)
-                }
+        val copies = found?.let { graph.safety.of(path) }.orEmpty()
+        val rows = found?.let { game -> copies.map { rowOf(it, game) } }.orEmpty()
+        var saves = emptyList<RommSave>()
+        var message: VersionsMessage? = null
+        if (settings.account is Account.TokenRefused) {
+            message = VersionsMessage.SignIn
+        } else if (found != null && client != null && deviceId != null) {
+            try {
+                saves = Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId)
+            } catch (_: RommException.Unauthorized) {
+                graph.account.markSignedOut()
+                message = VersionsMessage.SignIn
+            } catch (_: RommException) {
+                message = VersionsMessage.Unreachable
             }
+        }
+        opened = found?.let { Opened(path, it.pkg, graph.nameOf(it.pkg), saves, copies) }
+        current.value = VersionsUiState(title, rows(saves, deviceId), message, rows)
+    }
+
+    private fun rowOf(
+        copy: SafetyCopy,
+        of: Found,
+    ): CopyRow {
+        val target = GameTarget(of.game, of.rom.id, of.game.path)
+        val name = copy.paths.first().substringAfterLast('/')
+        val slot =
+            graph.definitions
+                .forPackage(of.pkg)
+                ?.stateSlot(name, target)
+                ?.second
+        return CopyRow(copy.folder.name, copy.atMs, slot)
     }
 
     /** The emulator is the one that last synced the game, else the one it's installed in, else a watched one. */
@@ -126,12 +160,12 @@ class VersionsViewModel(
                     .filter { it.plays(game) }
                     .flatMap { it.packages }
                     .firstOrNull { it in watched }
-        return if (match == null || pkg == null) null else Found(match.rom, pkg)
+        return if (match == null || pkg == null) null else Found(game, match.rom, pkg)
     }
 
     private fun rows(
         saves: List<RommSave>,
-        deviceId: String,
+        deviceId: String?,
     ): List<VersionRow> =
         saves.map { save ->
             val device = save.originDeviceId
@@ -145,7 +179,7 @@ class VersionsViewModel(
 
     private suspend fun CoroutineScope.restoreWithHelper(
         game: Opened,
-        version: RommSave,
+        how: suspend Versions.() -> RestoreOutcome,
     ): VersionsMessage {
         val client = graph.romm()
         val launched = graph.ensureHelper(this)
@@ -161,9 +195,12 @@ class VersionsViewModel(
                     Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->
                         session.sees(pkg)
                     }
-                when (val outcome = versions.restore(game.path, version, game.pkg)) {
+                when (val outcome = versions.how()) {
                     RestoreOutcome.Restored ->
                         VersionsMessage.Restored.also { SyncEmulatorWorker.enqueue(app, game.pkg) }
+                    // The sync puts back the save from before.
+                    RestoreOutcome.Incomplete ->
+                        VersionsMessage.Incomplete.also { SyncEmulatorWorker.enqueue(app, game.pkg) }
                     RestoreOutcome.EmulatorRunning -> VersionsMessage.Running(game.emulator)
                     is RestoreOutcome.Failed -> VersionsMessage.Failed(outcome.message)
                 }

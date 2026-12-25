@@ -158,7 +158,8 @@ class RootFileAccess(
         runBlocking { session.call(build = build) }
 }
 
-private fun join(
+/** The full path of [path] in [root]. */
+internal fun join(
     root: String,
     path: String,
 ): String = if (path.isEmpty()) root else root.trimEnd('/') + "/" + path.trimStart('/')

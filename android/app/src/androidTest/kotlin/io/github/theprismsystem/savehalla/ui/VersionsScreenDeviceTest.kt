@@ -24,6 +24,7 @@ import io.github.theprismsystem.savehalla.ui.games.GamesActions
 import io.github.theprismsystem.savehalla.ui.games.GamesScreen
 import io.github.theprismsystem.savehalla.ui.games.GamesUiState
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import io.github.theprismsystem.savehalla.ui.versions.CopyRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionsActions
 import io.github.theprismsystem.savehalla.ui.versions.VersionsMessage
@@ -73,6 +74,28 @@ class VersionsScreenDeviceTest {
     fun gameWithNoSavesInRommSaysSo() {
         rule.setContent { SaveHallaTheme { VersionsScreen(VersionsUiState("Quest", emptyList()), VersionsActions()) } }
         rule.onNodeWithText(context.getString(R.string.versions_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun safetyCopyRestoresWithoutRomm() {
+        val restored = mutableListOf<String>()
+        val state =
+            VersionsUiState(
+                "Quest",
+                emptyList(),
+                VersionsMessage.Unreachable,
+                listOf(CopyRow("save", 1_766_400_000_000L, null), CopyRow("state", 1_766_300_000_000L, 2)),
+            )
+        rule.setContent {
+            SaveHallaTheme { VersionsScreen(state, VersionsActions(onRestoreCopy = { restored += it })) }
+        }
+        rule.onNodeWithText(context.getString(R.string.versions_copies_title)).assertIsDisplayed()
+        rule.onNodeWithText("slot 2", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText(context.getString(R.string.versions_restore)).onFirst().performClick()
+        rule.onNodeWithText(context.getString(R.string.versions_confirm_copy_body)).assertIsDisplayed()
+        assertEquals(emptyList<String>(), restored)
+        rule.onNode(hasText(context.getString(R.string.versions_restore)) and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("save"), restored)
     }
 
     @Test

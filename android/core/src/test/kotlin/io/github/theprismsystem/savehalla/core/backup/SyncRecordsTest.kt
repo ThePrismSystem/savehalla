@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.json.Json
@@ -50,18 +52,23 @@ class SyncRecordsTest {
             SyncRecords(
                 games = mapOf(path to GameRecord(5, pkg = "org.a"), "/sdcard/roms/b.gba" to GameRecord(6)),
                 conflicts = mapOf("$path#2" to state),
-                answers =
-                    mapOf(
-                        path to Choice.KEEP_ROMM,
-                        "$path#2" to Choice.KEEP_DEVICE,
-                        "/sdcard/roms/gone.gba" to Choice.KEEP_ROMM,
-                    ),
             )
-        val now = old.keyedByPackage()
+        val now = old.upgraded()
         assertEquals(mapOf("org.a:$path" to GameRecord(5, pkg = "org.a")), now.games)
         assertEquals(mapOf("org.a:$path#2" to state), now.conflicts)
-        assertEquals(mapOf("org.a:$path" to Choice.KEEP_ROMM, "org.a:$path#2" to Choice.KEEP_DEVICE), now.answers)
-        assertEquals(now, now.keyedByPackage())
+        assertEquals(now, now.upgraded())
+    }
+
+    @Test
+    fun putBacksAlphaTwoNotedOnTheGameMoveToTheirOwnPlace() {
+        val old =
+            SyncRecords(
+                games = mapOf("org.a:$path" to GameRecord(5, pkg = "org.a", pendingPutBack = "/safety/1-a")),
+                pendingPutBacks = mapOf("org.b:$path" to "/safety/2-b"),
+            )
+        val now = old.upgraded()
+        assertEquals(mapOf("org.a:$path" to "/safety/1-a", "org.b:$path" to "/safety/2-b"), now.pendingPutBacks)
+        assertEquals(GameRecord(5, pkg = "org.a"), now.games["org.a:$path"])
     }
 
     @Test
@@ -70,6 +77,7 @@ class SyncRecordsTest {
         try {
             val file = File(dir, "records.json")
             val moved = Conflict(path, 5, "org.b")
+            val answer = Answer(Choice.KEEP_DEVICE, mapOf("a.srm" to FileEntry("a.srm", false, 1, 2)), 70, "2026-12-23")
             val written =
                 SyncRecords(
                     games =
@@ -79,11 +87,7 @@ class SyncRecordsTest {
                             "/sdcard/roms/b.gba" to GameRecord(6),
                         ),
                     conflicts = mapOf(path to Conflict(path, 5, "org.a"), moved.key to moved),
-                    answers =
-                        mapOf(
-                            "org.b:$path" to Choice.KEEP_DEVICE,
-                            "/sdcard/roms/b.gba" to Choice.KEEP_ROMM,
-                        ),
+                    answers = mapOf("org.b:$path" to answer),
                     emulatorErrors = mapOf("org.a" to EmulatorError("disk full", 1)),
                 )
             file.writeText(Json.encodeToString(SyncRecords.serializer(), written))
@@ -91,12 +95,11 @@ class SyncRecordsTest {
                 JsonFileStore(
                     file,
                     SyncRecords.serializer(),
-                    SyncRecords::keyedByPackage,
+                    SyncRecords::upgraded,
                 ) { SyncRecords() }.read()
             assertEquals(setOf("org.a:$path", "org.b:$path"), read.games.keys)
             assertEquals(setOf("org.a:$path", moved.key), read.conflicts.keys)
-            // A pkg-less game was dropped, and its answer with it.
-            assertEquals(mapOf("org.b:$path" to Choice.KEEP_DEVICE), read.answers)
+            assertEquals(mapOf("org.b:$path" to answer), read.answers)
             assertEquals(EmulatorError("disk full", 1), read.emulatorErrors["org.a"])
         } finally {
             dir.deleteRecursively()

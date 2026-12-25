@@ -3,7 +3,8 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
@@ -274,37 +275,32 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals(null, records.read().game(pkg, disc.path)?.lastError)
     }
 
-    @Test
-    fun pendingPutBackGoesBackBeforePlanning() {
+    /** A restore over the save that was cut off, with the copy from before it noted. Returns the copy. */
+    private fun cutOffRestore(): File {
         write(gci, "before the restore")
         val kept =
             runBlocking {
-                SafetyCopies(File(dir, "safety"), { now }).keep(disc.path, root.path, listOf(gci)) { path, into ->
-                    File(path).copyTo(into)
-                }
+                SafetyCopies(File(dir, "safety"), { now })
+                    .open(disc.path, root.path, listOf(gci)) { path, into ->
+                        File(path).copyTo(into)
+                    }.folder
             }
         write(gci, "half written")
-        records.update {
-            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = kept?.path, lastError = "x") }
-        }
+        records.update { it.copy(pendingPutBacks = mapOf(recordKey(pkg, disc.path) to kept.path)) }
+        return kept
+    }
+
+    @Test
+    fun pendingPutBackGoesBackBeforePlanning() {
+        cutOffRestore()
         sync(twoWay = twoWay())
         assertEquals("before the restore", File(root, gci).readText())
-        assertNull(records.read().game(pkg, disc.path)?.pendingPutBack)
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
     }
 
     @Test
     fun pendingPutBackGoesBackWhenRommsGamesCantBeRead() {
-        write(gci, "before the restore")
-        val kept =
-            runBlocking {
-                SafetyCopies(File(dir, "safety"), { now }).keep(disc.path, root.path, listOf(gci)) { path, into ->
-                    File(path).copyTo(into)
-                }
-            }
-        write(gci, "half written")
-        records.update {
-            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = kept?.path, lastError = "x") }
-        }
+        cutOffRestore()
         catalogFailure = RommException.Unreachable(IOException("down"))
         assertFailsWith<RommException.Unreachable> { sync(twoWay = twoWay()) }
         assertEquals("before the restore", File(root, gci).readText())
@@ -312,12 +308,92 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
 
     @Test
     fun gameWaitingForItsPutBackIsNotUploaded() {
-        write(gci, "half written")
-        records.update {
-            it.withGame(disc.path, 7, pkg) { record -> record.copy(pendingPutBack = File(dir, "gone").path) }
-        }
+        cutOffRestore()
+        // Its emulator runs, so the copy can't go back under it yet.
+        running = true
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), sync(twoWay = twoWay()))
+        assertEquals("half written", File(root, gci).readText())
         assertEquals(emptyList(), saves)
+        running = false
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(twoWay = twoWay()))
+    }
+
+    @Test
+    fun putBackSurvivesAChangeOfServer() {
+        cutOffRestore()
+        stores.forgetServer(JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
+        sync(twoWay = twoWay())
+        assertEquals("before the restore", File(root, gci).readText())
+    }
+
+    @Test
+    fun gameWhoseCopyIsGoneSyncsAgainAndSaysSo() {
+        cutOffRestore().deleteRecursively()
+        val result = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertEquals(BackupOutcome.Done(1, 0), result.outcome)
+        assertTrue("SaveHalla Disc (USA)" in result.fallback.orEmpty(), result.fallback)
+        assertNull(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback)
+    }
+
+    /** Another file that matches the disc's RomM game, both by name, with a save of its own. */
+    private fun hack(): File {
+        val file = File(games, "SaveHalla Disc (Hack) (USA).iso").apply { writeText("hack") }
+        identities[file.name] = GameIdentity("gamecube", "4748414b", "GHAK", "GHAK", 0)
+        roms = mutableListOf(rom(7, null).copy(name = "SaveHalla Disc"))
+        write("GC/USA/Card A/01-GHAK-SaveHalla.gci", "the hack's")
+        return file
+    }
+
+    @Test
+    fun onlyTheSurestOfTwoFilesOfOneRommGameSyncs() {
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci, "mine")
+        val hack = hack()
+        stores.answers.update { it.with(disc.path, 7) }
+        val result = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertEquals(BackupOutcome.Done(1, 0), result.outcome)
+        assertEquals(listOf(disc.path), requests.map { it.contentPath })
+        // The other has a save too, so the player hears that it isn't backed up.
+        assertEquals(listOf(hack.path), result.needsAnswer)
+    }
+
+    @Test
+    fun twoEqualFilesOfOneRommGameWaitForThePlayer() {
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci, "mine")
+        val hack = hack()
+        remoteSaves =
+            listOf(
+                RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
+            )
+        records.update {
+            it.withConflict(Conflict(hack.path, 7, pkg)).withConflict(Conflict("/g/else.iso", 9, pkg))
+        }
+        val result = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertEquals(setOf(disc.path, hack.path), result.needsAnswer.toSet())
+        assertEquals(emptyList(), saves)
+        assertEquals(emptyList(), restored)
+        assertEquals("mine", File(root, gci).readText())
+        assertEquals(
+            listOf("/g/else.iso"),
+            records
+                .read()
+                .conflicts.values
+                .map { it.path },
+        )
+        // Nor does the launch check offer one's save for the other.
+        assertEquals(emptyList(), runBlocking { glanceSync().glance(pkg, access) }.flatMap { it.targets })
+        stores.answers.update { it.insteadOfOthers(disc.path, 7) }
+        assertEquals(listOf(hack.path), assertIs<SyncResult.Ran>(sync()).needsAnswer)
+    }
+
+    @Test
+    fun aSecondFileWithoutSavesIsLeftOutQuietly() {
+        write(gci, "mine")
+        hack()
+        File(root, "GC/USA/Card A/01-GHAK-SaveHalla.gci").delete()
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync())
+        assertEquals(listOf(disc.path), requests.map { it.contentPath })
     }
 
     @Test

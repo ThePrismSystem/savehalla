@@ -8,10 +8,10 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.packageOfKey
-import io.github.theprismsystem.savehalla.core.backup.pathOfKey
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -35,7 +35,13 @@ class TwoWayInput(
     val plan: BackupPlan,
     val snapshot: SaveSnapshot,
     val rescan: suspend () -> Pair<SaveSnapshot, BackupPlan>,
-)
+) {
+    /** The state's file as the snapshot has it, by path; empty when it isn't on the device. */
+    fun stateEntry(state: StateDecision): Map<String, FileEntry> =
+        snapshot.entries[state.path]?.let { mapOf(state.path to it) }.orEmpty()
+
+    fun saveEntries(target: GameTarget): Map<String, FileEntry> = plan.entries[target.game.path].orEmpty()
+}
 
 /**
  * [deferred] are the games whose newer copy in RomM waits for the emulator to close; [fallback] says
@@ -51,12 +57,12 @@ data class TwoWayResult(
 /**
  * Syncs one emulator's games both ways: lists RomM's shared slot and states for them, decides each
  * with the player's answers where there are any, notes conflicts, uploads, then pulls unless the
- * emulator is running. An answer is used up once the run that acted on it finishes.
+ * emulator is running. An answer counts only for the copies it was given about, and is used up by the
+ * upload or pull that carries it out.
  */
 class TwoWaySync(
     private val records: JsonFileStore<SyncRecords>,
     private val twoWay: TwoWay,
-    private val now: () -> Long,
 ) {
     suspend fun run(
         input: TwoWayInput,
@@ -92,26 +98,72 @@ class TwoWaySync(
         deviceId: String,
         remote: RemoteView,
     ): TwoWayResult {
-        val answers = records.read().answers
+        val pkg = input.pass.run.pkg
+        val known = records.read()
         val steps =
             TwoWayPlanner(input.pass.run.definition, deviceId)
-                .decide(input.targets, input.plan, records.read().forPackage(input.pass.run.pkg), remote)
-                .map { TwoWayStep.of(it, answers, input.pass.run.pkg) }
+                .decide(input.targets, input.plan, known.forPackage(pkg), remote)
+                .map { decision ->
+                    val byState = decision.states.associateBy { it.slot }
+                    TwoWayStep.of(decision, known.answers, pkg) { slot ->
+                        val state = byState[slot]
+                        if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
+                    }
+                }.map { withoutSame(input, runner, it) }
+        noteSyncedTimes(pkg, steps)
         noteConflicts(input, steps)
         val outcome = runner.run(input.pass.run, uploads(input, steps))
-        refusedFromRomm(input.pass.run.pkg, remote)
+        refusedFromRomm(pkg, remote)
         val pulls =
             if (outcome is BackupOutcome.Done) {
-                TwoWayPulls(twoWay, records, now).pull(input, steps)
+                TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps)
             } else {
                 Pulls(stop = outcome)
             }
-        if (pulls.pulled.isNotEmpty()) refresh(input, pulls.pulled)
-        useAnswers(input.pass.run.pkg, steps, pulls)
-        return TwoWayResult(pulls.stop ?: outcome, pulls.pulled.size, pulls.deferred.distinct())
+        return TwoWayResult(pulls.stop ?: outcome, pulls.pulled, pulls.deferred.distinct())
     }
 
-    /** Replaces this emulator's conflicts for these games with the ones found now; other conflicts stay. */
+    /**
+     * [step], with nothing to ask about a save that turns out the same on both sides, as after a
+     * reinstall: until it's collected, a save without a record only looks changed.
+     */
+    private suspend fun withoutSame(
+        input: TwoWayInput,
+        runner: BackupRunner,
+        step: TwoWayStep,
+    ): TwoWayStep {
+        val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
+        val same =
+            remote != null && runner.recordIfSame(input.pass.run, input.plan, step.decision.target, remote)
+        return if (same) step.copy(save = SyncAction.NOTHING) else step
+    }
+
+    /** Records RomM's time for the saves in sync whose record has none yet, as those of alpha.2 don't. */
+    private fun noteSyncedTimes(
+        pkg: String,
+        steps: List<TwoWayStep>,
+    ) {
+        val known = records.read()
+        val untimed =
+            steps.filter { step ->
+                val record = known.game(pkg, step.path).forRom(step.decision.target.romId)
+                val inSync = step.save == SyncAction.NOTHING && step.decision.remoteSave != null
+                inSync && record != null && record.syncedSaveAt == null
+            }
+        if (untimed.isEmpty()) return
+        records.update { all ->
+            untimed.fold(all) { now, step ->
+                now.withGame(step.path, step.decision.target.romId, pkg) {
+                    it.copy(syncedSaveAt = step.decision.remoteSave?.updatedAt)
+                }
+            }
+        }
+    }
+
+    /**
+     * Replaces this emulator's conflicts for these games with the ones found now, and drops the answers
+     * that count no longer; other conflicts stay.
+     */
     private fun noteConflicts(
         input: TwoWayInput,
         steps: List<TwoWayStep>,
@@ -123,21 +175,21 @@ class TwoWaySync(
                 .flatMap { step ->
                     val save =
                         if (step.save == SyncAction.CONFLICT) {
-                            val changed =
-                                input.plan.entries[step.path]
-                                    ?.values
-                                    ?.maxOfOrNull { it.mtimeMs }
-                            listOf(step.conflict(pkg, null, changed))
+                            listOf(step.conflict(pkg, null, input.saveEntries(step.decision.target)))
                         } else {
                             emptyList()
                         }
                     save +
                         step.states.filter { it.second == SyncAction.CONFLICT }.map { (state, _) ->
-                            step.conflict(pkg, state.slot, input.snapshot.entries[state.path]?.mtimeMs)
+                            step.conflict(pkg, state.slot, input.stateEntry(state))
                         }
                 }.associateBy { it.key }
+        val stale = steps.flatMap { it.stale }.toSet()
         records.update { all ->
-            all.copy(conflicts = all.conflicts.filterValues { it.pkg != pkg || it.path !in paths } + found)
+            all.copy(
+                conflicts = all.conflicts.filterValues { it.pkg != pkg || it.path !in paths } + found,
+                answers = all.answers - stale,
+            )
         }
     }
 
@@ -178,12 +230,13 @@ class TwoWaySync(
                     .filter { it.second == SyncAction.UPLOAD }
                     .mapNotNull { (state, _) -> stateTarget(input, step.decision.target, state) }
             }
+        val kept = steps.filter { it.saveAnswer == Choice.KEEP_DEVICE }.map { it.path }.toSet()
         return input.plan.copy(
             collect = up,
             states = states,
             // Also the plan's own: a save matched to another ROM, which sigil sees as unchanged.
-            force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force }.toSet(),
-            overwrite = steps.filter { it.saveAnswer == Choice.KEEP_DEVICE }.map { it.path }.toSet(),
+            force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force || it in kept }.toSet(),
+            overwrite = kept,
         )
     }
 
@@ -207,76 +260,27 @@ class TwoWaySync(
     }
 
     /**
-     * Records the files that were pulled as they are now, so the next run sees them unchanged. The
-     * rest of each game's record stays, so a change here that didn't go up still goes up next time.
+     * Records the files of a save that was just pulled, so the next run sees them unchanged. Done right
+     * after each one: a save made while the rest comes down must not be recorded as pulled. The state
+     * files' records stay, so a change to one still goes up.
      */
-    private suspend fun refresh(
+    private suspend fun recordPulled(
         input: TwoWayInput,
-        pulled: List<PulledItem>,
-    ) {
-        val (snapshot, plan) = input.rescan()
-        val byPath = pulled.groupBy({ it.path }, { it.slot })
-        val targets = input.targets.associateBy { it.game.path }
-        records.update { all ->
-            all.copy(
-                games =
-                    all.games.mapValues { (key, record) ->
-                        val path = pathOfKey(key)
-                        val slots = byPath[path]
-                        val target = targets[path]
-                        if (packageOfKey(key) != input.pass.run.pkg || slots == null || target == null) {
-                            record
-                        } else {
-                            record.copy(snapshot = refreshed(input, record.snapshot, target, slots, snapshot to plan))
-                        }
-                    },
-            )
-        }
-    }
-
-    /** [old] with the pulled save's files ([slots] holds null) and the pulled state slots' files as they are now. */
-    private fun refreshed(
-        input: TwoWayInput,
-        old: Map<String, FileEntry>,
         target: GameTarget,
-        slots: List<Int?>,
-        now: Pair<SaveSnapshot, BackupPlan>,
-    ): Map<String, FileEntry> {
-        val (snapshot, plan) = now
-        val path = target.game.path
-        val savePulled = null in slots
-        val definition = input.pass.run.definition
-        val kept =
-            old.filterKeys { file ->
-                val slot = definition.stateSlot(file.substringAfterLast('/'), target, file.substringBeforeLast('/', ""))
-                if (slot == null) !savePulled else slot.second !in slots
-            }
-        val save = if (savePulled) plan.entries[path].orEmpty() else emptyMap()
-        val states =
-            plan.stateFiles[path]
-                .orEmpty()
-                .filterKeys { it in slots }
-                .values
-                .mapNotNull { file -> snapshot.entries[file]?.let { file to it } }
-        return kept + save + states
-    }
-
-    private fun useAnswers(
-        pkg: String,
-        steps: List<TwoWayStep>,
-        pulls: Pulls,
     ) {
-        // A pull that came down used its answer, even when the run then stopped or the rest waits:
-        // kept, it would bring RomM's copy down again over whatever the player saves next.
-        val pulled = pulls.pulled.map { Conflicts.key(pkg, it.path, it.slot) }
-        val rest =
-            if (pulls.stop == null) {
-                steps.filter { it.path !in pulls.deferred }.flatMap { it.answered } - pulls.failed.toSet()
-            } else {
-                emptyList()
+        val run = input.pass.run
+        val (_, plan) = input.rescan()
+        val files = plan.entries[target.game.path].orEmpty()
+        records.update { all ->
+            all.withGame(target.game.path, target.romId, run.pkg) { record ->
+                val states =
+                    record.snapshot.filterKeys { file ->
+                        val folder = file.substringBeforeLast('/', "")
+                        run.definition.stateSlot(file.substringAfterLast('/'), target, folder) != null
+                    }
+                record.copy(snapshot = states + files)
             }
-        val used = (pulled + rest).toSet()
-        if (used.isNotEmpty()) records.update { it.copy(answers = it.answers - used) }
+        }
     }
 }
 

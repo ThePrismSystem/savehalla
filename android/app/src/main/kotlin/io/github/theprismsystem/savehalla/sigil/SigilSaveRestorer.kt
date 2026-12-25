@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
+import io.github.theprismsystem.savehalla.files.noting
 import java.io.File
 
 /** Sigil's restore, with the arguments the collect adapter passes; [access] picks how sigil reaches each save root. */
@@ -36,7 +37,7 @@ class SigilSaveRestorer(
                     emptyList(),
                     false,
                     collect.profile,
-                    accessFor(collect, access),
+                    accessFor(collect, access).noting(request.note),
                 )
             RestoreResult.Restored(result.contentHash, result.state)
         } catch (e: SigilException) {

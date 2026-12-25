@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.files
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperFileWriter
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitOption
@@ -57,7 +58,9 @@ object FolderWalk {
                     path: Path,
                     attrs: BasicFileAttributes,
                 ): FileVisitResult {
-                    if (path == start) return FileVisitResult.CONTINUE
+                    // A part is what a write cut off by a crash left behind, never one of the emulator's files.
+                    val part = path.fileName.toString().endsWith(HelperFileWriter.PART_SUFFIX)
+                    if (path == start || part) return FileVisitResult.CONTINUE
                     val full = entries.size == MAX_ENTRIES
                     if (full) {
                         truncated = true

@@ -125,7 +125,7 @@ class LaunchPopupDeviceTest {
                 press("KEYCODE_BUTTON_B")
                 asking.await()
                 assertEquals(emptyList(), pulled)
-                assertEquals(mapOf(key to Choice.KEEP_DEVICE), records.read().answers)
+                assertEquals(mapOf(key to Choice.KEEP_DEVICE), records.read().answers.mapValues { it.value.choice })
                 while (saveSize() == null) delay(POLL_MS)
             }
         }

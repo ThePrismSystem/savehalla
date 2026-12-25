@@ -81,15 +81,22 @@ class AccountRepositoryTest {
     @Test
     fun signingInToAnotherServerClearsItsData() {
         var forgotten = 0
-        val account = AccountRepository(settings, tokens) { forgotten++ }
+        val account =
+            AccountRepository(settings, tokens) { change ->
+                // Until the change is made, the old server's work still has its token.
+                assertEquals("tok", account.tokenFor("https://a.example.net/"))
+                forgotten++
+                change()
+            }
         val signedIn = SignInResult.SignedIn("tok", "dev-1", setOf("roms.read"))
         account.signIn(signedIn, "https://a.example.net", "Thor")
         account.signIn(signedIn, "https://a.example.net/", "Thor")
         assertEquals(0, forgotten)
-        account.signOut()
-        account.signIn(signedIn, "https://b.example.net", "Thor")
+        account.signIn(signedIn.copy(token = "tok-b"), "https://b.example.net", "Thor")
         assertEquals(1, forgotten)
         assertEquals("https://b.example.net", settings.read().serverUrl)
+        assertEquals("tok-b", account.tokenFor("https://b.example.net"))
+        assertNull(account.tokenFor("https://a.example.net/"))
     }
 
     @Test

@@ -143,6 +143,15 @@ class StatusRowsTest {
     }
 
     @Test
+    fun fileThatSharesItsRommGameIsAskedAboutWithThatGame() {
+        val only = rom(1).copy(titleId = "GSHE01")
+        val waiting =
+            LocalGame("/g/two.iso", 1, 1, "gamecube", GameIdentity("gamecube", "GSHE01", "GSHE", "GSHE01", 0), null)
+        val matches = StatusRows.matches(SyncRecords(), listOf(waiting), RommCatalog(listOf(only)), MatchAnswers())
+        assertEquals(MatchResult.Several(listOf(only)), matches["/g/two.iso"])
+    }
+
+    @Test
     fun gameThatNeedsAnAnswerIsNotAlsoRecent() {
         val (needs, recent) =
             rows(

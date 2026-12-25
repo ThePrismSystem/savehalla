@@ -1,17 +1,19 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.recordKey
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * A save, or a state when [slot] is set, that changed on the device and in RomM since they last
@@ -29,6 +31,8 @@ data class Conflict(
     val localChangedAtMs: Long? = null,
     /** The name of the device RomM's copy came from, where RomM gave one. */
     val remoteDeviceName: String? = null,
+    /** The device's files as they were when the conflict was found, by path below the save root. */
+    val local: Map<String, FileEntry> = emptyMap(),
 ) {
     val key: String get() = Conflicts.key(pkg, path, slot)
 
@@ -62,6 +66,33 @@ enum class Choice {
     KEEP_DEVICE,
 }
 
+/** The player's [choice], with the device's files and RomM's copy as they were when they made it. */
+@Serializable
+data class Answer(
+    val choice: Choice,
+    val local: Map<String, FileEntry> = emptyMap(),
+    val remoteId: Int? = null,
+    val remoteUpdatedAt: String? = null,
+) {
+    /**
+     * Whether the choice still stands with [files] on the device and RomM's copy [id], from
+     * [updatedAt]. A newer copy in RomM is one the player hasn't weighed. So is a device save that
+     * changed since, unless it's the one they're keeping.
+     */
+    fun holdsFor(
+        files: Map<String, FileEntry>,
+        id: Int?,
+        updatedAt: String?,
+    ): Boolean {
+        val sameRemote = id == remoteId && updatedAt == remoteUpdatedAt
+        return sameRemote &&
+            when (choice) {
+                Choice.KEEP_DEVICE -> files.isNotEmpty()
+                Choice.KEEP_ROMM -> id != null && SaveSnapshot(files).changedSince(SaveSnapshot(local)).isEmpty()
+            }
+    }
+}
+
 object Conflicts {
     /** [pkg]'s conflict over the game at [path]: its save, or the state in [slot]. */
     fun key(
@@ -75,34 +106,26 @@ object Conflicts {
         records: SyncRecords,
         key: String,
         choice: Choice,
-    ): SyncRecords =
-        if (key !in records.conflicts) {
-            records
-        } else {
-            records.copy(conflicts = records.conflicts - key, answers = records.answers + (key to choice))
-        }
+    ): SyncRecords {
+        val conflict = records.conflicts[key] ?: return records
+        val answer = Answer(choice, conflict.local, conflict.remoteId, conflict.remoteUpdatedAt)
+        return records.copy(conflicts = records.conflicts - key, answers = records.answers + (key to answer))
+    }
 }
 
 /**
- * The answers by key, stored by the choices' serial names. A choice this version doesn't know, such
- * as one a newer version added, is left out so the rest of the records still load.
+ * The answers by key. One this version can't use is left out so the rest of the records still load,
+ * and its game is asked about again: a choice a newer version added, or a bare choice as alpha.2
+ * stored it, which doesn't say what save it was about.
  */
-object AnswersSerializer : KSerializer<Map<String, Choice>> {
-    private val raw = MapSerializer(String.serializer(), String.serializer())
-    private val names = Choice.entries.associateBy { Choice.serializer().descriptor.getElementName(it.ordinal) }
+object AnswersSerializer : JsonTransformingSerializer<Map<String, Answer>>(
+    MapSerializer(String.serializer(), Answer.serializer()),
+) {
+    private val names = Choice.entries.map { Choice.serializer().descriptor.getElementName(it.ordinal) }
 
-    override val descriptor: SerialDescriptor = raw.descriptor
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonObject) JsonObject(element.filterValues(::usable)) else element
 
-    override fun serialize(
-        encoder: Encoder,
-        value: Map<String, Choice>,
-    ) = raw.serialize(
-        encoder,
-        value.mapValues { (_, choice) ->
-            Choice.serializer().descriptor.getElementName(choice.ordinal)
-        },
-    )
-
-    override fun deserialize(decoder: Decoder): Map<String, Choice> =
-        raw.deserialize(decoder).mapNotNull { (key, name) -> names[name]?.let { key to it } }.toMap()
+    private fun usable(answer: JsonElement): Boolean =
+        ((answer as? JsonObject)?.get("choice") as? JsonPrimitive)?.content in names
 }

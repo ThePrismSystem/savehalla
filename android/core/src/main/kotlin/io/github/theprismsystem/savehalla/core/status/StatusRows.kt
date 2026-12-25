@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.question
 
 /**
  * One game on the status screen. [candidates] is how many RomM games match a WHICH_GAME row; [slot]
@@ -160,7 +161,10 @@ object StatusRows {
                     (catalog.byId(record.romId)?.let { MatchResult.Matched(it, MatchedBy.ID) } ?: MatchResult.NotInRomm)
             }
         val matcher = Matcher { it }
-        return recorded + waitingAnswer.associate { it.path to matcher.match(it, catalog, answers) }
+        return recorded +
+            waitingAnswer.associate { game ->
+                game.path to matcher.match(game, catalog, answers).let { it.question() ?: it }
+            }
     }
 
     private fun recent(

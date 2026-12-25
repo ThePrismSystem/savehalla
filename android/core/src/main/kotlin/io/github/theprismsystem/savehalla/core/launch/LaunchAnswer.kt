@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.launch
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.Conflicts
@@ -38,8 +39,12 @@ class LaunchAnswer(
                     game to outcome
                 }
             Choice.KEEP_DEVICE -> {
-                val keys = offer.games.map { Conflicts.key(pkg, it.target.game.path, null) }
-                records.update { it.copy(answers = it.answers + keys.associateWith { Choice.KEEP_DEVICE }) }
+                val answers =
+                    offer.games.associate { game ->
+                        Conflicts.key(pkg, game.target.game.path, null) to
+                            Answer(Choice.KEEP_DEVICE, game.local, game.remote.id, game.remote.updatedAt)
+                    }
+                records.update { it.copy(conflicts = it.conflicts - answers.keys, answers = it.answers + answers) }
                 emptyList()
             }
             null -> emptyList<Pair<LaunchOffer, PullOutcome>>().also { leave(offer) }
@@ -53,8 +58,13 @@ class LaunchAnswer(
     private fun conflicted(game: LaunchOffer) {
         val remote = game.remote
         val conflict =
-            Conflict(game.target.game.path, game.target.romId, pkg, localChangedAtMs = game.hereMs)
-                .withRemote(remote)
+            Conflict(
+                game.target.game.path,
+                game.target.romId,
+                pkg,
+                localChangedAtMs = game.hereMs,
+                local = game.local,
+            ).withRemote(remote)
         records.update { it.withConflict(conflict) }
     }
 

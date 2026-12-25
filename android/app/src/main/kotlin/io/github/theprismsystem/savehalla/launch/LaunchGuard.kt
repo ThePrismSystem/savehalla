@@ -19,7 +19,6 @@ import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
-import io.github.theprismsystem.savehalla.core.sync.PullPass
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.helper.routedAccess
@@ -50,14 +49,12 @@ class LaunchGuard(
         atMs: Long,
     ) {
         val settings = graph.settings.read()
-        val client = graph.romm()
-        val deviceId = settings.deviceId
         val held = Held(session, pkg, pid, atMs)
         when {
-            !settings.pullsFor(pkg) || client == null || deviceId == null -> held.resume()
+            !settings.pullsFor(pkg) || settings.deviceId == null -> held.resume()
             held.ack() ->
                 try {
-                    runCatching { look(held, client, deviceId) }.onFailure { e ->
+                    runCatching { lookAlone(held) }.onFailure { e ->
                         if (e !is Exception || e is CancellationException) throw e
                         Log.w(TAG, "The launch check of $pkg failed; letting it start: ${e.forLog()}")
                     }
@@ -67,6 +64,15 @@ class LaunchGuard(
             // The helper already let it run.
             else -> Unit
         }
+    }
+
+    /** Looks once no sync or restore works on the same saves; the emulator doesn't wait long for that. */
+    private suspend fun lookAlone(held: Held) {
+        graph.locks.aloneWithin(held.pkg, LOCK_WAIT_MS) {
+            val client = graph.romm()
+            val deviceId = graph.settings.read().deviceId
+            if (client != null && deviceId != null) look(held, client, deviceId)
+        } ?: Log.i(TAG, "Another sync of ${held.pkg} is under way; letting it start")
     }
 
     private suspend fun look(
@@ -87,25 +93,21 @@ class LaunchGuard(
         val decision = check.check(held.pkg, deviceId)
         val glances = seen
         if (decision is LaunchDecision.Offer) {
-            val offer = decision.changedHere(glances)
-            val shown = ui(offer)
+            val shown = ui(decision)
             if (overlayAllowed(held.session)) {
                 val puller = graph.pullRunner(client, held.session, held.pkg)
                 val outcomes =
-                    LaunchPrompt(LaunchPopup(context), graph.records).ask(held, offer, shown) { game ->
+                    LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { game ->
                         val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
-                        val pass =
-                            glance.run.pullPass(access).let {
-                                PullPass(it.run, it.access) { held.mayWrite(System.currentTimeMillis()) }
-                            }
+                        val pass = glance.run.pullPass(access) { held.mayWrite(System.currentTimeMillis()) }
                         puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
                     }
-                tell(outcomes, offer, shown)
+                tell(outcomes, decision, shown)
             } else {
                 // No popup to ask with: RomM's saves wait as conflicts, and the player hears of them.
-                LaunchAnswer(graph.records, held.pkg).leave(offer)
+                LaunchAnswer(graph.records, held.pkg).leave(decision)
                 shown.games.forEach { graph.notifier.attention(AttentionKind.NEWER_IN_ROMM, it.title) }
             }
         }
@@ -128,25 +130,6 @@ class LaunchGuard(
                 graph.notifier.attention(AttentionKind.CONFLICT, title)
             }
     }
-
-    /** Each offered game with when its save last changed on this device, as the launch glance found it. */
-    private fun LaunchDecision.Offer.changedHere(glances: List<LaunchGlance>) =
-        copy(
-            games =
-                games.map { game ->
-                    val path = game.target.game.path
-                    game.copy(
-                        hereMs =
-                            glances
-                                .holding(path)
-                                ?.plan
-                                ?.entries
-                                ?.get(path)
-                                ?.values
-                                ?.maxOfOrNull { it.mtimeMs },
-                    )
-                },
-        )
 
     private fun ui(offer: LaunchDecision.Offer): LaunchUi {
         val catalog = graph.catalog.read().catalog()
@@ -177,5 +160,6 @@ class LaunchGuard(
 
     private companion object {
         const val TAG = "SaveHalla"
+        const val LOCK_WAIT_MS = 5_000L
     }
 }

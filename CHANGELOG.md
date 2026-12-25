@@ -6,8 +6,44 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The Versions screen lists the safety copies SaveHalla kept of a game's saves and save states, and
+  can put one back, even while RomM can't be reached.
+
+### Changed
+
+- When two of your files match one RomM game, such as a game and a hack of it, only the surest match
+  syncs. If SaveHalla can't tell which that is, it asks you, and neither syncs until you pick.
+  Before, one file's save could replace the other's.
+- If RomM's newest save is older than the one a device last synced, as after RomM is restored from
+  a backup, SaveHalla asks which to keep. Before, it copied the older save to the device.
+
+### Fixed
+
+- An answer to "Both saves changed" now counts only for the two saves you were asked about. If
+  RomM gets another save, or you play on after choosing RomM's, SaveHalla asks again.
+- A restore cut off by a crash or a restart is undone on the next sync, and files it had added are
+  removed. Before, a half-written save could stay and be uploaded.
+- SaveHalla checks again that the emulator is closed right before it writes a save, and a sync, a
+  launch check and a restore of one emulator no longer run at the same time.
+- A save state made while a sync was running is no longer replaced by RomM's.
+- A save made while SaveHalla was still copying other games to the device is now uploaded.
+- Holding A on the Status screen no longer answers the question it opens.
+- A download that isn't the size RomM listed is refused before anything is replaced, and so is an
+  Xbox save with no files in it.
+- When the save on the device and the one in RomM are the same, the first sync no longer asks which
+  to keep.
+- A save state RomM lists without a hash is no longer downloaded on every sync.
+- A failed write no longer leaves a part file among the saves.
+- Safety copies made while the device's clock was wrong are no longer deleted once it's set.
+- A restore that stopped partway now says the save is damaged until the next sync, and starts that
+  sync. Before, the message said the save was unchanged.
+
 ### Security
 
+- Signing in to another RomM server stops the syncs still running for the old one first. Before, one
+  could send the new server's token to the old server.
 - Releases also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`, a signed record of
   the workflow, commit and tag that built the APK. The README says how to check it.
 

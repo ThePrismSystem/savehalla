@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /** RomM's saves and states made by one emulator: the newest save of each game, and every state. */
@@ -50,8 +51,9 @@ data class GameDecision(
 /**
  * Decides each game both ways from what the backup plan found changed on the device, what RomM
  * has, and the records of the last sync. A save hash recorded for another slot is no common base,
- * since the shared slot never had it. RomM hashes states itself, so a state is compared with the
- * device's record of each side rather than across them.
+ * since the shared slot never had it. A save in RomM older than the last one synced, as after its
+ * server was restored from a backup, is no newer save to take, so the player decides. RomM hashes
+ * states itself, so a state is compared with the device's record of each side rather than across them.
  */
 class TwoWayPlanner(
     private val definition: EmulatorDefinition,
@@ -84,7 +86,9 @@ class TwoWayPlanner(
             }
         val remoteSave = remote.saves[target.romId]
         val synced = record?.saveToken()?.takeIf { record.slot == Settings.SHARED_SLOT }
-        val save = SyncDecision.decide(local = local, remote = remoteSave?.let(::tokenOf), synced = synced)
+        val decided = SyncDecision.decide(local = local, remote = remoteSave?.let(::tokenOf), synced = synced)
+        val wentBack = hasSave && remoteSave != null && record?.syncedSaveAt.isAfter(remoteSave.updatedAt)
+        val save = if (decided == SyncAction.DOWNLOAD && wentBack) SyncAction.CONFLICT else decided
         val states = states(target, plan, record, remote.states[target.romId].orEmpty())
         return if (!hasSave &&
             remoteSave == null &&
@@ -127,17 +131,8 @@ class TwoWayPlanner(
                 }
             val base =
                 record?.stateRemoteHashes?.get(slot)
-                    ?: remoteState?.takeIf { recorded && it.originDeviceId == deviceId }?.contentHash
-            val remoteToken =
-                remoteState?.let {
-                    if (it.contentHash != null &&
-                        it.contentHash == base
-                    ) {
-                        Token.Synced
-                    } else {
-                        Token.RemoteChange
-                    }
-                }
+                    ?: remoteState?.takeIf { recorded && it.originDeviceId == deviceId }?.version
+            val remoteToken = remoteState?.let { if (it.version == base) Token.Synced else Token.RemoteChange }
             val action =
                 SyncDecision.decide(
                     local = localToken,
@@ -178,6 +173,13 @@ class TwoWayPlanner(
                 ?.toIntOrNull()
                 ?.let(Token::RommId) ?: Token.Hash(hash)
         } ?: pulledSaveId?.let(Token::RommId)
+
+    /** Whether this RomM time is later than [other]; not when either can't be read. */
+    private fun String?.isAfter(other: String): Boolean {
+        val mine = this?.let(RommTime::epochMs)
+        val theirs = RommTime.epochMs(other)
+        return mine != null && theirs != null && mine > theirs
+    }
 
     private companion object {
         /** How alpha.1 recorded a save pulled without RomM's hash: this text, then RomM's ID for it. */

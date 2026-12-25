@@ -34,6 +34,9 @@ changed in both places is a conflict, described below. Before each copy SaveHall
 that the emulator isn't running. If you start it again, the rest waits until it closes;
 a copy already under way finishes first. The check every 6 hours does the same.
 
+If RomM's newest save is older than the one this device last synced, as after RomM is
+restored from a backup, SaveHalla treats it as a conflict and asks.
+
 ### When you start a game
 
 The helper pauses the emulator as it starts, before it can load a save, and tells
@@ -57,8 +60,10 @@ Only saves are checked at launch. Newer save states come after you close the gam
 ### Safety copies
 
 Before SaveHalla writes a save from RomM, it copies the device's files for that save to
-its private folder. If the write fails, it puts them back. It deletes the copies after
-30 days.
+its private folder. If the write fails, it puts them back and removes any files the write
+added. If the app stops partway, the next sync does this before anything else. SaveHalla
+deletes the copies after 30 days. Until then the Versions screen lists them, and can put
+one back. Uninstalling SaveHalla or clearing its data deletes them too.
 
 ### Shared memory cards
 
@@ -76,7 +81,16 @@ notification says so. The choice shows when each save was made and on which devi
 press A to keep RomM's, B to keep this device's, or X to decide later. The same
 happens when RomM refuses an upload because another device saved to the slot first.
 The save you don't keep isn't lost: SaveHalla keeps a copy for 30 days, and RomM keeps
-older versions.
+older versions. Your answer is about those two saves: if either changes before the next
+sync, SaveHalla may ask again.
+
+### Two files of one game
+
+RomM keeps one line of saves per game. When two files on the device match the same RomM
+game, such as a game and a hack of it, SaveHalla syncs the surest match: your own answer
+first, then the file's hash, its game ID and its name. If two match equally well and
+both have saves, neither syncs until you pick one on the Status screen. Discs that share
+their saves all sync.
 
 ## Older versions
 
@@ -91,6 +105,10 @@ copies the current save to its safety folder, as two-way sync does, then writes 
 version and uploads it, so it becomes the newest save in RomM and, in two-way sync,
 reaches your other devices. A RetroArch game's version goes into its core's save folder,
 and a WatermelonDS game's goes beside the game or into the folder picked in WatermelonDS.
+
+Below RomM's versions, the screen lists the safety copies of that game on this device,
+and Restore puts one back the same way. A copy of a memory card that games share brings
+back the other games' saves on it too.
 
 ## The helper
 
@@ -225,7 +243,7 @@ It uploads game files only with "Upload games RomM doesn't have" on.
 
 - The RomM token, encrypted with a key in the Android Keystore.
 - The list of games, matches and uploads, in the app's private folder.
-- Copies of the saves two-way sync replaced, for 30 days.
+- Copies of the saves two-way sync and restores replaced, for 30 days.
 - Logs leave out the RomM address and the token.
 
 ## argosy-sigil

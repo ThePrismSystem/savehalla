@@ -52,11 +52,14 @@ class SyncEmulatorWorker(
 
     override suspend fun doWork(): Result {
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
-        val client = graph.romm()
-        return if (client == null || !graph.settings.read().backsUp(pkg)) {
-            Result.success()
-        } else {
-            withContext(Dispatchers.IO) { coroutineScope { withHelper(pkg, client) } }
+        return graph.locks.alone(pkg) {
+            // Asked for once the lock is held, as a change of server waits for it.
+            val client = graph.romm()
+            if (client == null || !graph.settings.read().backsUp(pkg)) {
+                Result.success()
+            } else {
+                withContext(Dispatchers.IO) { coroutineScope { withHelper(pkg, client) } }
+            }
         }
     }
 
@@ -130,7 +133,12 @@ class SyncEmulatorWorker(
                 access.copy(path, into)
             }
         val runner = BackupRunner(collector, client, graph.records, graph.settings::read, environment)
-        graph.safety.prune()
+        graph.safety.prune(
+            graph.records
+                .read()
+                .pendingPutBacks.values
+                .toSet(),
+        )
         val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg), session::sees)
         val sync = graph.emulatorSync(client, collector)
         val before = graph.records.read()

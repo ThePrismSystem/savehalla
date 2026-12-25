@@ -22,7 +22,7 @@ Many emulators keep their saves under `Android/data` or in their private folder,
 where other apps can't read them. SaveHalla reads them with root, through a small
 helper process that takes requests from SaveHalla only. In Back up only mode it never
 changes a save on the device. In two-way sync it writes the saves it brings from RomM,
-after keeping a copy of the files they replace.
+after keeping a copy of the files they replace, which the Versions screen can put back.
 
 > [!WARNING]
 > SaveHalla needs root, and its helper runs as root to read your emulators' save
