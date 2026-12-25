@@ -159,6 +159,8 @@ and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 
 ## Development
 
+[CONTRIBUTING.md](CONTRIBUTING.md) covers pull requests and what each change needs in tests.
+
 Every check CI runs comes from a script under `scripts/`, and each CI job runs one
 step of one script. Before pushing, run each script with `all`, starting with
 `scripts/check-base.sh all`, then `scripts/changelog.sh all`,
