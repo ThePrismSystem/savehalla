@@ -99,29 +99,15 @@ class LibraryScanner(
         pkg: String,
     ): LocalGame {
         val candidates = markers[marker].orEmpty()
-        val found =
-            candidates.firstNotNullOfOrNull { platform ->
-                identifier.identify(copy.path, platform)?.let {
-                    platform to
-                        it
-                }
-            }
-        val platform = found?.first ?: candidates.singleOrNull()
-        return LocalGame(path, 0, mtimeMs, platform, found?.second, null, isFolder = true, installedBy = pkg)
+        val (platform, identity) = identifier.firstMatch(copy.path, candidates)
+        return LocalGame(path, 0, mtimeMs, platform, identity, null, isFolder = true, installedBy = pkg)
     }
 
     private fun readFolder(folder: File): LocalGame {
         val marker = checkNotNull(marker(folder))
         val candidates = markers.getValue(marker)
-        val found =
-            candidates.firstNotNullOfOrNull { platform ->
-                identifier.identify(File(folder, marker).path, platform)?.let {
-                    platform to
-                        it
-                }
-            }
-        val platform = found?.first ?: candidates.singleOrNull()
-        return LocalGame(folder.path, 0, folder.lastModified(), platform, found?.second, null, isFolder = true)
+        val (platform, identity) = identifier.firstMatch(File(folder, marker).path, candidates)
+        return LocalGame(folder.path, 0, folder.lastModified(), platform, identity, null, isFolder = true)
     }
 
     private fun reuse(
@@ -131,16 +117,9 @@ class LibraryScanner(
 
     private fun read(file: File): LocalGame {
         val candidates = platforms.getValue(file.extension.lowercase())
-        val found =
-            candidates.firstNotNullOfOrNull { platform ->
-                identifier.identify(file.path, platform)?.let {
-                    platform to
-                        it
-                }
-            }
-        val platform = found?.first ?: candidates.singleOrNull()
+        val (platform, identity) = identifier.firstMatch(file.path, candidates)
         val hashes = if (file.length() <= hashLimit) FileHasher.hash(file) else null
-        return LocalGame(file.path, file.length(), file.lastModified(), platform, found?.second, hashes)
+        return LocalGame(file.path, file.length(), file.lastModified(), platform, identity, hashes)
     }
 
     /** The files a playlist or cue sheet names, and the tracks of the cue sheets a playlist names. */
