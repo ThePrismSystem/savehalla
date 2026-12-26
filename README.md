@@ -12,44 +12,46 @@
 ![Android 11 or later](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
 ![Root required](https://img.shields.io/badge/root-required-E05D44)
 
-SaveHalla uploads your Android emulators' saves, and for some emulators the save states, to
-[RomM](https://github.com/rommapp/romm) when you close a game, so you have a backup
-and can pick the game up on another device. You launch games the way you do now, from
-the emulator or from any launcher. With two-way sync on, SaveHalla also brings newer
-saves from RomM back to the device, and asks first when you start a game.
+SaveHalla uploads the saves of your Android emulators to [RomM](https://github.com/rommapp/romm)
+when you close a game. For some emulators, it also uploads the save states. Thus you have a backup,
+and you can continue the game on a different device. You start games the same way as before, from
+the emulator or from a launcher. With two-way sync on, SaveHalla also copies newer saves from RomM
+to the device, and asks you first when you start a game.
 
-Many emulators keep their saves under `Android/data` or in their private folder,
-where other apps can't read them. SaveHalla reads them with root, through a small
-helper process that takes requests from SaveHalla only. In Back up only mode it changes
-a save on the device only when you restore an older one. In two-way sync it writes the saves it brings from RomM,
-after keeping a copy of the files they replace, which the Versions screen can put back.
+Many emulators keep their saves in `Android/data` or in their private folder, and other apps cannot
+read those folders. SaveHalla reads them with root, through a small helper process that accepts
+requests only from SaveHalla. In Back up only mode, SaveHalla changes a save on the device only when
+you restore an older one. In two-way sync, it writes the saves from RomM to the device. Before each
+write, it keeps a copy of the files that it replaces. You can restore this copy on the Versions
+screen.
 
 > [!WARNING]
-> SaveHalla needs root, and its helper runs as root to read your emulators' save
-> files and, in two-way sync, to write them. Use it at your own risk. It comes with no
-> warranty, so keep your own copy of any save you can't afford to lose.
+> Keep your own copy of each save that you cannot lose. SaveHalla needs root, and its helper runs as
+> root to read your emulators' save files. In two-way sync, the helper also writes these files. You
+> use SaveHalla at your own risk, and it has no warranty.
 >
-> SaveHalla is an unofficial project. It isn't affiliated with or endorsed by AYN,
-> RomM, or the developers of any emulator it supports, and their names and trademarks
-> belong to their owners. Only download SaveHalla from this repository's
-> [Releases](https://github.com/ThePrismSystem/savehalla/releases) page.
+> Download SaveHalla only from the
+> [Releases](https://github.com/ThePrismSystem/savehalla/releases) page of this repository.
+> SaveHalla is an unofficial project. AYN, RomM and the developers of the supported emulators do not
+> endorse it and have no affiliation with it. Their names and trademarks belong to their owners.
 
 ## Screenshots
 
-The screenshots show sample games on a screen the size of the AYN Thor's top screen.
+The screenshots show sample games. The screen has the same size as the top screen of the AYN Thor.
 
 | Status | Games |
 |---|---|
-| ![Status screen saying every save is in RomM, with recent uploads and the selected game's copy on the device next to the one in RomM](docs/screenshots/status.png) | ![Games screen listing games by emulator, with how each was matched to a RomM game](docs/screenshots/games.png) |
+| ![Status screen. It shows that every save is in RomM, the recent uploads, and the selected game's copies on the device and in RomM](docs/screenshots/status.png) | ![Games screen. It lists the games by emulator and shows how each game matches a RomM game](docs/screenshots/games.png) |
 | Emulators | Settings |
-| ![Emulators screen listing each emulator's version, game count and save folder, with a switch to back it up](docs/screenshots/emulators.png) | ![Settings screen with the sync mode, notification, versions to keep, game folders and the helper's status](docs/screenshots/settings.png) |
+| ![Emulators screen. It lists the version, game count and save folder of each emulator, with a switch for its backup](docs/screenshots/emulators.png) | ![Settings screen with the sync mode, notification, versions to keep, game folders and the helper's status](docs/screenshots/settings.png) |
 | Both saves changed | Versions |
-| ![Question shown when a game's save changed on the device and in RomM, asking which one to keep](docs/screenshots/conflict.png) | ![A game's earlier saves in RomM, each with the device it came from and a Restore button](docs/screenshots/versions.png) |
+| ![Question about a save that changed on the device and in RomM. It asks which save to keep](docs/screenshots/conflict.png) | ![A game's earlier saves in RomM, each with the device it came from and a Restore button](docs/screenshots/versions.png) |
 
 ## What it needs
 
-- Android 11 or later with root: Magisk, KernelSU or APatch, the root service in the
-  AYN Thor's firmware, or a firmware's Run script as Root menu.
+- Android 11 or later.
+- Root, from one of these: Magisk, KernelSU, APatch, the root service in the AYN Thor's firmware, or
+  a firmware's Run script as Root menu.
 - A RomM server, version 5.5 or later.
 
 ## Supported emulators
@@ -75,28 +77,29 @@ The screenshots show sample games on a screen the size of the AYN Thor's top scr
 | WatermelonDS | Nintendo DS | Yes |
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
 
-[docs/emulators.md](docs/emulators.md) has each one's packages and where it keeps its
-saves and save states. Other emulators from SaveHalla's catalog that you have installed are
-listed on the Emulators screen as not supported yet.
+[docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its
+saves and save states. SaveHalla's catalog also contains emulators that it does not support yet. If
+you installed one of these, the Emulators screen shows it as not supported yet.
 
 ## Install
 
 Download `savehalla-<version>.apk` from the
 [Releases page](https://github.com/ThePrismSystem/savehalla/releases) and install it.
-Each release also has the APK's SHA-256, which you can check with
-`sha256sum -c savehalla-<version>.apk.sha256`. Every release is signed with the same
-certificate, whose SHA-256 is:
+
+Each release also has the SHA-256 of the APK. To check it, run
+`sha256sum -c savehalla-<version>.apk.sha256`. All releases are signed with the same certificate. The
+SHA-256 of the certificate is:
 
 ```text
 e358c2ebd313db3a20d23e8dea112aaf20d5ac2a2726ea55fcc222a48109727c
 ```
 
-`apksigner verify --print-certs savehalla-<version>.apk` shows it, and apps such as
-AppVerifier can check it for you.
+To see the certificate of an APK, run `apksigner verify --print-certs savehalla-<version>.apk`. Apps
+such as AppVerifier can also check it.
 
-Each release also has a Sigstore signature, `savehalla-<version>.apk.sigstore.json`, made by
-this repository's release workflow. [cosign](https://github.com/sigstore/cosign) checks that
-the APK came from there:
+Each release also has a Sigstore signature, `savehalla-<version>.apk.sigstore.json`. The release
+workflow of this repository makes the signature. To check that the APK came from this workflow, use
+[cosign](https://github.com/sigstore/cosign):
 
 ```sh
 cosign verify-blob savehalla-<version>.apk \
@@ -105,9 +108,9 @@ cosign verify-blob savehalla-<version>.apk \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Releases after 0.1.0-alpha.3 also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`,
-a signed record of the workflow, commit and tag that built the APK.
-[slsa-verifier](https://github.com/slsa-framework/slsa-verifier) checks it:
+Releases after 0.1.0-alpha.3 also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`. This
+is a signed record of the workflow, commit and tag that built the APK. To check it, use
+[slsa-verifier](https://github.com/slsa-framework/slsa-verifier):
 
 ```sh
 slsa-verifier verify-artifact savehalla-<version>.apk \
@@ -116,105 +119,104 @@ slsa-verifier verify-artifact savehalla-<version>.apk \
   --source-tag v<version>
 ```
 
-[Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to
-date. Add `https://github.com/ThePrismSystem/savehalla` there as an app and turn on
-Include prereleases, since every alpha is a prerelease.
+[Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to date:
 
-Then open SaveHalla and go through setup:
+1. Add `https://github.com/ThePrismSystem/savehalla` as an app in Obtainium.
+2. Turn on Include prereleases, because all alpha versions are prereleases.
 
-1. Type your RomM address. SaveHalla shows a link and a QR code to RomM's approval
-   page; open either on a phone or computer where you're signed in to RomM and
-   approve SaveHalla. The address is the only thing you type on the device.
-2. Start the root helper with whichever root your device has.
-3. Allow access to files and add the folders your games are in. SaveHalla opens
-   the game files it needs to tell which game each save is from.
-4. Turn on the emulators to back up, then start backing up.
+After you install SaveHalla, open it and do the setup:
 
-From then on, closing a game uploads the saves that changed, and the save states of the
-emulators marked Yes above. The
-Status screen shows each game's copy on the device next to the one in RomM.
+1. Type your RomM address. This is the only text that you type on the device. SaveHalla shows a link
+   and a QR code for RomM's approval page.
+2. On a phone or computer that is signed in to RomM, open the link or scan the QR code.
+3. Approve SaveHalla on that page.
+4. Start the root helper with the root method that your device has.
+5. Allow access to files.
+6. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
+   game of each save.
+7. Turn on the emulators that you want to back up.
+8. Start the backup.
+
+After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads
+the save states of the emulators with Yes in the table above. The Status screen shows each game's copy
+on the device next to its copy in RomM.
 
 ## If something goes wrong
 
-- The notification or the Status screen says the helper stopped: closed games aren't
-  uploaded until it runs again. Open SaveHalla and press Start helper on the Status
-  screen.
-- Uploads are waiting for RomM: SaveHalla keeps them and sends them once RomM can be
-  reached. If RomM opens in a browser on the same device, check that no VPN or
-  firewall app blocks SaveHalla.
-- RomM didn't accept the device's sign-in: open SaveHalla and sign in again. Saves
+- The notification or the Status screen tells you that the helper stopped. SaveHalla does not upload
+  saves until the helper runs again. Open SaveHalla and press Start helper on the Status screen.
+- Uploads wait for RomM. SaveHalla keeps the uploads and sends them when it can connect to RomM. Open
+  RomM in a browser on the same device. If RomM opens there, make sure that no VPN or firewall app
+  blocks SaveHalla.
+- RomM did not accept the sign-in of the device. Open SaveHalla and sign in again. The saves that are
   already in RomM stay there.
-- A game shows as not in RomM: its saves stay on the device until the game is in
-  RomM. Add it to RomM, or turn on Upload games RomM doesn't have in Settings.
-- An emulator is listed as not supported yet: SaveHalla doesn't know where it keeps
-  its saves. Ask for it in
+- A game shows as not in RomM. Its saves stay on the device until the game is in RomM. Add the game to
+  RomM, or turn on Upload games RomM doesn't have in Settings.
+- An emulator shows as not supported yet. SaveHalla does not know where this emulator keeps its saves.
+  Ask for the emulator in
   [Feature Requests](https://github.com/ThePrismSystem/savehalla/discussions/categories/feature-requests).
 
-For anything else, [open a bug report](https://github.com/ThePrismSystem/savehalla/issues/new/choose).
+For other problems, [open a bug report](https://github.com/ThePrismSystem/savehalla/issues/new/choose).
 The form asks for your SaveHalla version, device, root method and emulator.
 
 ## How it works
 
-[docs/how-it-works.md](docs/how-it-works.md) covers the helper, how it starts, what it
-can read and write, two-way sync, older versions, how SaveHalla tells which game a file
-is, game uploads, and what it sends to RomM. [docs/emulators.md](docs/emulators.md)
-lists the emulators and where each keeps its saves.
+[docs/how-it-works.md](docs/how-it-works.md) explains these subjects:
+
+- the helper, how it starts, and what it can read and write
+- two-way sync and older versions
+- how SaveHalla finds the game of a file
+- game uploads
+- the data that SaveHalla sends to RomM
+
+[docs/emulators.md](docs/emulators.md) lists the emulators and the folders where they keep their
+saves.
 
 ## Status
 
-SaveHalla is in alpha. All three phases of the design are built: it backs up saves
-and save states to RomM, brings newer ones back with two-way sync, restores older
-versions, and can upload games RomM doesn't have. Expect bugs, and start in Back up
-only mode, which leaves the saves on the device alone unless you restore one, until
-you've seen it work with your emulators. The design is in
+SaveHalla is an alpha version, and it can have bugs. All three phases of the design are complete.
+SaveHalla backs up saves and save states to RomM, and copies newer ones to the device with two-way
+sync. It restores older versions, and it can upload games that RomM does not have.
+
+Start in Back up only mode. This mode does not change the saves on the device unless you restore one.
+Use it until you know that SaveHalla works correctly with your emulators.
+
+The design is in
 [docs/superpowers/specs/2026-12-22-savehalla-design.md](docs/superpowers/specs/2026-12-22-savehalla-design.md)
 and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 
 ## Development
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers pull requests and what each change needs in tests.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains pull requests and the tests that each change needs.
 
-Most checks CI runs come from a script under `scripts/`, with one step per CI job. CodeQL,
-fuzzing, the link check and the Gradle wrapper's check run as actions, in CI only. Before pushing, run each script with `all`, starting with
-`scripts/check-base.sh all`, then `scripts/changelog.sh all`,
-`scripts/check-shell.sh all` and `scripts/check-android.sh all`. The Android checks need JDK 17 and the Android SDK.
+The Android checks need JDK 17 and the Android SDK. Before you push, run these scripts in this order:
 
-Every change a player would notice gets a line in [CHANGELOG.md](CHANGELOG.md) under
-[Unreleased], in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
-CI fails a pull request that changes the app without one, unless it has the
-`skip-changelog` label. Before tagging a release, move those lines under a heading for
-the new version and its date: the release workflow publishes that section as the
-release notes, and stops if it's missing.
+1. `scripts/check-base.sh all`
+2. `scripts/changelog.sh all`
+3. `scripts/check-shell.sh all`
+4. `scripts/check-android.sh all`
 
-`scripts/check-android.sh device` runs the instrumented tests on a google_apis
-emulator, with the helper started as root. When the RomM test server is up
-(`scripts/romm-test-server.sh up`), they include an end-to-end test: it goes through
-setup, opens and closes a stand-in emulator, and checks that its save and save state
-reached RomM.
+Most of the checks in CI use these scripts, with one step of a script for each CI job. CodeQL, the
+fuzz tests, the link check and the Gradle wrapper check are actions, and run only in CI.
 
-Gradle checks every dependency it downloads against the checksums in
-`android/gradle/verification-metadata.xml`. After changing a dependency, or when a build
-stops with "Dependency verification failed", run `scripts/update-verification.sh` and
-commit the file. It runs every Gradle step CI runs, including the integration tests, so
-it needs Docker.
+If a player can notice a change, add a line for it to [CHANGELOG.md](CHANGELOG.md) below [Unreleased].
+Use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. CI refuses a pull request
+that changes the app without such a line, unless the pull request has the `skip-changelog` label.
 
-## Support
+Before you tag a release, move those lines below a heading with the new version and its date. The
+release workflow publishes that section as the release notes. If the section is missing, the workflow
+stops.
 
-If SaveHalla is useful to you, you can support it on
-[Ko-fi](https://ko-fi.com/theprismsystem). The Settings screen has the same link.
+`scripts/check-android.sh device` runs the instrumented tests on a google_apis emulator, with the
+helper started as root. To include an end-to-end test, first start the RomM test server with
+`scripts/romm-test-server.sh up`. This test does the setup, then opens and closes a small test
+emulator. Then it checks that the save and the save state are in RomM.
 
-## Licenses
+Gradle checks each dependency that it downloads against the checksums in
+`android/gradle/verification-metadata.xml`. Do these steps after you change a dependency, or when a
+build stops with "Dependency verification failed":
 
-The code is under the [MIT License](LICENSE). The app includes:
-
-- argosy-sigil 2.0.0, unmodified, under the Mozilla Public License 2.0. Its license
-  and third-party notices are in
-  [android/app/src/main/assets/licenses](android/app/src/main/assets/licenses).
-- [Figtree](https://github.com/erikdkennedy/figtree), under the SIL Open Font
-  License 1.1.
-- [libsu](https://github.com/topjohnwu/libsu), under the Apache License 2.0.
-- [ZXing](https://github.com/zxing/zxing), under the Apache License 2.0.
-- [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) and the Commons
-  Codec, IO and Lang libraries it uses, under the Apache License 2.0.
-- [XZ for Java](https://tukaani.org/xz/java.html), under the BSD Zero Clause License.
-- The Ko-fi icon from [Simple Icons](https://simpleicons.org), under CC0 1.0.
+1. Make sure that Docker runs. The script runs all Gradle steps of CI, which include the integration
+   tests.
+2. Run `scripts/update-verification.sh`.
+3. Commit the changed file.
