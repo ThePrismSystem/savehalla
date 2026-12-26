@@ -6,11 +6,11 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Finds the games in the game folders. A file counts when an emulator definition opens its
- * extension; a playlist (.m3u) or cue sheet (.cue) stands for the files it names; a folder holding
- * one of a definition's `folderGames` markers is one game. Games that haven't changed since
- * [scan]'s `previous` index keep what was read from them, but one without an ID is read again each time,
- * and so is every game once [version] changes.
+ * Lists the games in the game folders, and reads one when a sync asks for it. A file counts when an emulator
+ * definition opens its extension; a playlist (.m3u) or cue sheet (.cue) stands for the files it names; a folder
+ * holding one of a definition's `folderGames` markers is one game. [scan] opens only what a list can't do
+ * without: playlists and sheets, folder games, and archives, whose game it names without unpacking it. Files that
+ * haven't changed since its `previous` index keep what was read from them.
  */
 class LibraryScanner(
     definitions: List<EmulatorDefinition>,
@@ -29,6 +29,9 @@ class LibraryScanner(
 
     private val zips = ZippedGames(definitions, hashLimit)
 
+    /** Reads the games of this scanner's lists. */
+    val reader: GameReader by lazy { GameReader(platforms, zips, identifier, version, hashLimit) }
+
     /** Marker path to the platforms whose folder games it marks. */
     private val markers: Map<String, List<String>> =
         definitions
@@ -45,7 +48,7 @@ class LibraryScanner(
     /**
      * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that is
      * out, or a file that can't be read, keeps its games from [previous] and is named in
-     * [LibraryIndex.unavailable]. [soFar] is given what the scan knows after every [SAVE_EVERY] games read, so
+     * [LibraryIndex.unavailable]. [soFar] is given what the scan knows after every [SAVE_EVERY] games listed, so
      * one that's cut short goes on from there.
      */
     fun scan(
@@ -56,7 +59,7 @@ class LibraryScanner(
         val known = previous.games.associateBy { it.path }
         val (readable, missing) = folders.partition { it.list() != null }
         val failed = missing.map { it.path }.toMutableSet()
-        val found = readable.flatMap { walk(it, failed) }.distinct()
+        val found = readable.flatMap { walk(it, failed, known) }.distinct()
         val (gameFolders, files) = found.partition { it.isDirectory }
 
         fun <T> tried(
@@ -78,7 +81,7 @@ class LibraryScanner(
             files
                 .filter { it.canonicalPath !in named }
                 .mapNotNull { file ->
-                    reuse(known[file.path], file) ?: readNow(file) { read(file, known[file.path]) }
+                    listed(known[file.path], file) ?: readNow(file) { list(file) }
                 } +
                 gameFolders.mapNotNull { folder ->
                     reuse(known[folder.path], folder) ?: readNow(folder) { readFolder(folder) }
@@ -89,16 +92,8 @@ class LibraryScanner(
                 val unread = failed.any { game.path == it || game.path.startsWith("$it/") }
                 game.path !in scanned && (game.installedBy != null || unread)
             }
-        return LibraryIndex((games + kept).sortedBy { it.path }, failed)
+        return LibraryIndex((games + kept).sortedBy { it.path }, failed, version)
     }
-
-    /** The game with its hashes, reading them now if the scan skipped them; without them if the file can't be read. */
-    fun ensureHashes(game: LocalGame): LocalGame =
-        if (game.hashes != null || game.isFolder) {
-            game
-        } else {
-            readOrNull { game.copy(hashes = zips.hash(File(game.path))) } ?: game
-        }
 
     /**
      * The game files under [folder], and the folders that are games, without what's inside those. Folders that
@@ -107,6 +102,7 @@ class LibraryScanner(
     private fun walk(
         folder: File,
         failed: MutableSet<String>,
+        known: Map<String, LocalGame>,
     ): List<File> {
         val games = mutableListOf<File>()
         folder
@@ -116,7 +112,7 @@ class LibraryScanner(
                 if (isGame) games += dir
                 (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
-            .filter { it.isFile && !it.name.startsWith(".") && isGame(it) }
+            .filter { it.isFile && !it.name.startsWith(".") && (listed(known[it.path], it) != null || isGame(it)) }
             .forEach { games += it }
         return games
     }
@@ -155,39 +151,52 @@ class LibraryScanner(
         file: File,
     ): LocalGame? = previous?.takeIf { it.identity != null && it.identifiedBy == version && isUnchanged(it, file) }
 
-    /** Reads which game [file] is; the hashes of [previous] still count when the file hasn't changed. */
-    private fun read(
-        file: File,
+    /**
+     * What [previous] has of [file], when it hasn't changed. One that was opened and gave no ID may give one now,
+     * as an encrypted game does once its keys are there, so it counts as unopened.
+     */
+    private fun listed(
         previous: LocalGame?,
-    ): LocalGame {
-        zips.find(file)?.let { return zips.read(file, it, identifier, version) }
-        val candidates = platforms.getValue(file.extension.lowercase())
-        val (platform, identity) = identifier.firstMatch(file.path, candidates)
-        val hashes =
-            previous?.takeIf { isUnchanged(it, file) }?.hashes
-                ?: if (file.length() <= hashLimit) FileHasher.hash(file) else null
-        return LocalGame(
-            file.path,
-            file.length(),
-            file.lastModified(),
-            platform,
-            identity,
-            hashes,
-            identifiedBy = version,
-        )
+        file: File,
+    ): LocalGame? =
+        previous
+            ?.takeIf { isUnchanged(it, file) && (it.platform != null || file.extension.lowercase() in platforms) }
+            ?.let { if (it.identity == null) it.copy(identifiedBy = null) else it }
+
+    /** [file] as a list has it: of the only system its extension can mean, or of none yet. */
+    private fun list(file: File): LocalGame {
+        val zipped = zips.find(file)
+        val candidates =
+            if (zipped == null) {
+                platforms.getValue(file.extension.lowercase())
+            } else {
+                zips.platforms.getValue(zipped.extension)
+            }
+        val game =
+            LocalGame(
+                file.path,
+                file.length(),
+                file.lastModified(),
+                candidates.singleOrNull(),
+                null,
+                null,
+                contentSize = zipped?.size,
+            )
+        // An archive's name doesn't say which systems its game can be of.
+        return if (zipped != null && candidates.size > 1) reader.identify(game) else game
     }
 
     companion object {
         /** Larger files are hashed only when a match needs them. */
         const val DEFAULT_HASH_LIMIT = 256L shl 20
 
-        /** How many games are read between two saves of the index. */
-        internal const val SAVE_EVERY = 20
+        /** How many files are listed between two saves of the index. */
+        internal const val SAVE_EVERY = 500
     }
 }
 
 /** [read]'s result, or null when the file couldn't be read. */
-private fun <T> readOrNull(read: () -> T): T? =
+internal fun <T> readOrNull(read: () -> T): T? =
     try {
         read()
     } catch (_: IOException) {

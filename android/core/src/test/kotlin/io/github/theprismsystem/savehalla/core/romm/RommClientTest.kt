@@ -166,7 +166,8 @@ class RommClientTest {
                 """{"items":[{"id":12,"name":"Luigi's Mansion","fs_name":"Luigi (USA).iso","platform_slug":"ngc",""" +
                     """"title_id":"475A4C45","regions":["USA"],"revision":null,"crc_hash":"ABCD1234",""" +
                     """"md5_hash":"AA","sha1_hash":null,"files":[{"crc_hash":"FFEE0011","md5_hash":"BB",""" +
-                    """"sha1_hash":"CC"}]}],"total":31,"limit":1,"offset":0,"char_index":{},"rom_id_index":[]}""",
+                    """"sha1_hash":"CC","file_size_bytes":1459978240}],"fs_size_bytes":1459978241}],""" +
+                    """"total":31,"limit":1,"offset":0,"char_index":{},"rom_id_index":[]}""",
             )
             val page = client.roms(platformId = 4, offset = 0, limit = 1)
             assertEquals(31, page.total)
@@ -181,6 +182,7 @@ class RommClientTest {
                     listOf("USA"),
                     null,
                     setOf("abcd1234", "aa", "ffee0011", "bb", "cc"),
+                    setOf(1459978240, 1459978241),
                 ),
                 rom,
             )
@@ -190,6 +192,17 @@ class RommClientTest {
             assertEquals("true", url.queryParameter("with_files"))
             assertEquals("0", url.queryParameter("offset"))
             assertEquals("1", url.queryParameter("limit"))
+        }
+
+    @Test
+    fun savedRomsAreThoseWithASharedSaveOrAState() =
+        runBlocking {
+            answer(200, """[{"id":1,"rom_id":12,"file_name":"a"},{"id":2,"rom_id":12,"file_name":"b"}]""")
+            answer(200, """[{"id":9,"rom_id":40,"file_name":"c"}]""")
+            assertEquals(setOf(12, 40), client.savedRoms())
+            val saves = server.takeRequest().url
+            assertEquals("/api/saves" to "autosave", saves.encodedPath to saves.queryParameter("slot"))
+            assertEquals("/api/states", server.takeRequest().url.encodedPath)
         }
 
     @Test

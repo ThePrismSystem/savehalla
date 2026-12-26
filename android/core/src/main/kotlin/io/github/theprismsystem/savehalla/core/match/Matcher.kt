@@ -88,9 +88,8 @@ class Matcher(
             if (platform == null || key.isEmpty()) {
                 emptyList()
             } else {
-                catalog.onPlatform(platform).filter { rom ->
-                    key in listOfNotNull(rom.name, rom.fsName).map(TitleKey::of) &&
-                        sameRegion(regions, rom) &&
+                catalog.titled(platform, key).filter { rom ->
+                    sameRegion(regions, rom) &&
                         (
                             titleId.isEmpty() ||
                                 rom.titleId.isNullOrEmpty() ||
@@ -129,7 +128,7 @@ class Matcher(
                     )
                 }.orEmpty()
         val late =
-            if (byId.size != 1 && game.hashes == null) {
+            if (byId.size != 1 && game.hashes == null && catalog.mayHold(game)) {
                 ensureHashes(game).hashes?.let { byHash(catalog.byHash(it, game.platform)) }
             } else {
                 null

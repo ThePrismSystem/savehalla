@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
-/** The library with each game's match, matched again from the stores without hashing. */
+/** The games with saves and each one's match, matched again from the stores without hashing. */
 class GamesViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
@@ -38,7 +38,8 @@ class GamesViewModel(
     }
 
     private fun build(filter: GameFilter): GamesUiState {
-        val library = graph.library.read()
+        val records = graph.records.read()
+        val games = graph.library.read().withSaves(records)
         val catalog = graph.catalog.read().catalog()
         val answers = graph.answers.read()
         val matcher = Matcher { it }
@@ -49,23 +50,22 @@ class GamesViewModel(
             ) {
                 emptyMap()
             } else {
-                library.games.associate { it.path to matcher.match(it, catalog, answers) }
+                games.associate { it.path to matcher.match(it, catalog, answers) }
             }
         val names = GameList.emulatorNames(graph.definitions, graph.settings.read().watched)
         val titleIds =
-            library.games
+            games
                 .mapNotNull { game ->
                     game.identity?.titleId?.takeIf { it.isNotEmpty() }?.let {
                         game.path to
                             it
                     }
                 }.toMap()
-        val records = graph.records.read()
         val notes =
             RowNotes(records.withoutCore(), graph.uploads.read(), records.leftOutOf(graph.settings.read().watched))
         return GamesUiState(
             filter,
-            GameList.rows(library, matches, filter, names, notes),
+            GameList.rows(games, matches, filter, names, notes),
             titleIds,
             rommRead = catalog.size > 0,
         )

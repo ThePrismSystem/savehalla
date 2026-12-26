@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.match
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RomPage
 import io.github.theprismsystem.savehalla.core.romm.RommClient
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.Serializable
@@ -16,6 +17,9 @@ interface CatalogSource {
         offset: Int,
         limit: Int,
     ): RomPage
+
+    /** The games RomM has a save or state of that syncs with every device. */
+    suspend fun savedRoms(): Set<Int>
 }
 
 @Serializable
@@ -25,10 +29,12 @@ data class CatalogCache(
     val platforms: Map<String, String> = emptyMap(),
     /** The sigil platform slugs this copy was read for. */
     val wanted: Set<String> = emptySet(),
+    /** The games RomM had a save or state of when last asked. */
+    val saved: Set<Int> = emptySet(),
 )
 
 /** RomM's games as matching reads them. */
-fun CatalogCache.catalog(): RommCatalog = RommCatalog(roms, platforms)
+fun CatalogCache.catalog(): RommCatalog = RommCatalog(roms, platforms, saved)
 
 /** Reads RomM's games for the given platforms and keeps the last copy for when RomM can't be reached. */
 class CatalogSync(
@@ -40,8 +46,20 @@ class CatalogSync(
         val wanted = client.platforms().filter { platform -> platforms.any { PlatformSlugs.same(it, platform.slug) } }
         val roms = wanted.flatMap { allRoms(it.id) }
         val names = wanted.associate { it.slug to it.name }
-        store.write(CatalogCache(roms, names, platforms))
-        return RommCatalog(roms, names)
+        store.update { CatalogCache(roms, names, platforms, it.saved) }
+        return cached()
+    }
+
+    /** Asks RomM which games have saves; one that can't say leaves the last answer standing. */
+    suspend fun refreshSaved() {
+        try {
+            val saved = client.savedRoms()
+            if (saved != store.read().saved) store.update { it.copy(saved = saved) }
+        } catch (e: RommException.Unauthorized) {
+            throw e
+        } catch (_: RommException) {
+            // The saves it named before are still worth finding.
+        }
     }
 
     /** Whether the last read was for every one of [platforms], aliases counted. */

@@ -18,6 +18,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Changed
 
+- A first sync no longer reads your whole collection. SaveHalla starts from the saves on the device
+  and in RomM, and opens only the game files it needs to match them.
+- The Games screen and the game counts show only games with a save on the device or in RomM, and
+  "Upload games RomM doesn't have" sends only those.
 - When two of your files match one RomM game, such as a game and a hack of it, only the surest match
   syncs. If SaveHalla can't tell which that is, it asks you, and neither syncs until you pick.
   Before, one file's save could replace the other's.

@@ -23,7 +23,7 @@ object SaveLocator {
     /** Whether the file at [path] is where an emulator keeps saves. A memory card can be blank, so it doesn't count. */
     fun isSaveFile(path: String): Boolean = SAVE_PLACE.containsMatchIn(path) && !isCard(path)
 
-    private fun isCard(path: String) =
+    internal fun isCard(path: String) =
         path.substringAfterLast('/').substringAfterLast('.', "").lowercase() in CARD_EXTENSIONS
 
     /** Paths per game path. [cardIds] gives the title IDs on a card, or nothing for a file that isn't one. */
@@ -44,7 +44,7 @@ object SaveLocator {
      * What follows the game's name in the saves RetroArch's cores and melonDS keep: an extension, with a
      * card's number or a VMU's port before it. Anything longer is another game's name.
      */
-    private val STEM_SAVE =
+    internal val STEM_SAVE =
         Regex(
             """(\d+\.|[A-D][12]\.)?""" +
                 "(srm|sav|rtc|brm|bkr|bcr|smpc|ram|mcr|mcd|ps2|bin|dsv|psr|eep|eeprom|sra|fla|flash|mpk|nv|ups|ips)",
@@ -55,7 +55,7 @@ object SaveLocator {
      * Files every game of a platform shares, below the folder a RetroArch core saves in. Sigil reads no IDs on
      * them, so each game's collect finds out whether it has a save there.
      */
-    private val SHARED_VOLUMES =
+    internal val SHARED_VOLUMES =
         mapOf(
             "segacd" to Regex("""scd_[EUJ]\.brm|\d+[KM]bit_cart\.brm"""),
             "dreamcast" to Regex("""vmu_save_[A-D][12]\.bin"""),
@@ -63,11 +63,11 @@ object SaveLocator {
         )
 
     /** Cards every game shares, whose saves name their game. */
-    private val SHARED_CARD =
+    internal val SHARED_CARD =
         Regex("""pcsx-card[12]\.mcd|duckstation_shared_card_[12]\.mcd|mednafen_psx_libretro_shared\.\d+\.mcr""")
 
     /** Cards and VMUs of one game's own, named after its ID in place of its file. */
-    private val ID_CARD = Regex("""(.+?)(_[12]\.mcd|\.[A-D][12]\.bin)""", RegexOption.IGNORE_CASE)
+    internal val ID_CARD = Regex("""(.+?)(_[12]\.mcd|\.[A-D][12]\.bin)""", RegexOption.IGNORE_CASE)
 
     /** Kronos keeps its files, named after the game's, in a folder of its own. */
     private val KRONOS = Regex("""kronos/saturn/(.+?)(-ext\d+[KM])?\.ram""")
@@ -110,7 +110,7 @@ object SaveLocator {
         }
     }
 
-    private const val PSP_SAVES = "PSP/SAVEDATA/"
+    internal const val PSP_SAVES = "PSP/SAVEDATA/"
 
     /** What Flycast replaces in a game's ID to name its VMU. */
     private val NOT_IN_NAMES = Regex("""[ /\\:*?|<>]""")
@@ -123,7 +123,7 @@ object SaveLocator {
         SHARED_VOLUMES[target.game.platform]?.matches(file) == true ||
             owners.orEmpty().any { owner -> idsOf(target).any { owner.equals(it, ignoreCase = true) } }
 
-    private fun idsOf(target: GameTarget): List<String> =
+    internal fun idsOf(target: GameTarget): List<String> =
         (listOf(target.game) + target.otherDiscs)
             .mapNotNull { it.identity }
             .flatMap { listOf(it.saveId, it.titleId) }

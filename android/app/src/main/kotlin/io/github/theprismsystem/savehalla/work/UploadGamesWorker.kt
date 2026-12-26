@@ -53,7 +53,7 @@ class UploadGamesWorker(
                 graph.uploads,
                 catalog,
                 graph.answers::read,
-                LibraryScanner(graph.definitions, SigilGameIdentifier())::ensureHashes,
+                LibraryScanner(graph.definitions, SigilGameIdentifier()).reader::ensureHashes,
             ) { path ->
                 graph.uploadingGame.value = path
                 // Android stops an ordinary job after about 10 minutes, too short for a large game. From the
@@ -63,7 +63,7 @@ class UploadGamesWorker(
         val games =
             graph.library
                 .read()
-                .games
+                .withSaves(graph.records.read())
                 .filter { PlatformSlugs.anyOf(platforms, it.platform) }
         return try {
             if (uploader.run(games).followUp) followUp(applicationContext)

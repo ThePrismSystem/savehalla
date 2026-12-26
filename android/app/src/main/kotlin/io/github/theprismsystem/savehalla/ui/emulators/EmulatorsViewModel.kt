@@ -46,7 +46,7 @@ class EmulatorsViewModel(
                 }.toMap()
         val facts =
             EmulatorFacts(
-                InstalledEmulators.gameCounts(graph.library.read(), graph.definitions),
+                InstalledEmulators.gameCounts(graph.library.read().withSaves(records), graph.definitions),
                 records.saveRoots,
                 records.profileChoices,
                 records.ownSync,

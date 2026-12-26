@@ -1,0 +1,87 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SaveClaim
+import io.github.theprismsystem.savehalla.core.backup.SaveClaims
+import io.github.theprismsystem.savehalla.core.backup.SaveLocator
+import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.holds
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
+import io.github.theprismsystem.savehalla.core.retroarch.withStemIdentity
+
+/** The saves in one place a run looks, and which games they can be of. */
+internal sealed class SaveArea(
+    protected val definition: EmulatorDefinition,
+    protected val snapshot: SaveSnapshot,
+    protected val cardIds: (String) -> List<String>,
+) {
+    /** The state files in the snapshot. */
+    protected val states =
+        snapshot.files.filter { path -> definition.states.any { it.holds(path, it.folder) } }
+
+    protected fun hasState(target: GameTarget): Boolean = states.any { isStateOf(it, target) }
+
+    protected fun isStateOf(
+        path: String,
+        target: GameTarget,
+    ): Boolean = definition.stateSlot(path.substringAfterLast('/'), target, path.substringBeforeLast('/', "")) != null
+
+    /** Saves named after game IDs, below the save root's [folders], or kept on memory cards. */
+    class ById(
+        definition: EmulatorDefinition,
+        snapshot: SaveSnapshot,
+        private val folders: List<String>,
+        cardIds: (String) -> List<String>,
+    ) : SaveArea(definition, snapshot, cardIds) {
+        fun claims(): Set<SaveClaim> {
+            val saves = snapshot.files.filter { path -> folders.any { path.startsWith("$it/") } }
+            val inStates = { path: String -> definition.states.any { path.startsWith("${it.folder}/") } }
+            return SaveClaims.unclaimed(saves.filterNot(inStates), cardIds) + states.map { SaveClaim(it) }
+        }
+
+        fun claimsOf(
+            game: LocalGame,
+            among: Set<SaveClaim>,
+        ): List<SaveClaim> {
+            val target = GameTarget(game, 0, game.path)
+            return among.filter { SaveClaims.isOf(it, target) || it.path in stateFiles && isStateOf(it.path, target) }
+        }
+
+        private val stateFiles = states.toSet()
+    }
+
+    /** Saves a core keeps in the folder of its [group], most of them named after the game's file. */
+    class ByName(
+        private val group: CoreGroup,
+        snapshot: SaveSnapshot,
+        cardIds: (String) -> List<String>,
+    ) : SaveArea(group.definition, snapshot, cardIds) {
+        private val files =
+            snapshot.files.filter { it.startsWith("${group.saveFolder}/") }.map {
+                it.removePrefix("${group.saveFolder}/")
+            }
+        private val names = (files + states).flatMap(SaveClaims::stemsIn).toSet()
+        private val needsIds = files.any(SaveClaims::needsId)
+        private val saves =
+            SaveSnapshot(
+                snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, group.saveFolder) } },
+            )
+
+        /** Whether [game] can have a save here, going by its name. */
+        fun mayHold(game: LocalGame): Boolean =
+            game.path in group.paths && (needsIds || stemOf(contentOf(game)) in names)
+
+        fun holds(game: LocalGame): Boolean {
+            val platform = game.platform ?: definition.platforms.first()
+            val target = GameTarget(game, 0, contentOf(game)).withStemIdentity(platform)
+            val located = SaveLocator.locateByStem(listOf(target), saves, group.saveFolder, cardIds)
+            return located.values.any { it.isNotEmpty() } || hasState(target)
+        }
+
+        private fun contentOf(game: LocalGame) = group.contents[game.path] ?: game.path
+    }
+}

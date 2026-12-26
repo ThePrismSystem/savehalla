@@ -66,15 +66,18 @@ class SetupEndToEndDeviceTest {
             // A game ID RomM has no game for, or the disc would be one of RomM's two test discs.
             val bytes = variant(e2e.disc, name).also { OTHER_GAME_ID.toByteArray().copyInto(it) }
             val game = File(e2e.folder, name).apply { writeBytes(bytes) }
-            // An emulator's sync scans the games folder once a day, as the next one does here; the
+            // An emulator's sync lists the games folder once a day, as the next one does here; the
             // upload work then sends what RomM lacks.
             e2e.graph.times.update { it.copy(libraryMs = 0) }
             e2e.playOnce()
-            e2e.await("the game in the library") {
+            // Only a game with a save is sent, so this one gets a state among the stand-in's.
+            e2e.shell("cp $STATE_FILE ${STATE_FILE.replace("GSHE01", OTHER_GAME_ID)}")
+            e2e.playOnce()
+            e2e.await("the game with a save in the library") {
                 e2e.graph.library
                     .read()
                     .games
-                    .any { it.path == game.path }
+                    .any { it.path == game.path && it.savedIn.isNotEmpty() }
             }
             UploadGamesWorker.schedule(e2e.app)
 

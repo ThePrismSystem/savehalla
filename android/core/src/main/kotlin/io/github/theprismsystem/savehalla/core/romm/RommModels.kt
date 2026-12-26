@@ -58,6 +58,8 @@ data class CatalogRom(
     val regions: List<String>,
     val revision: String?,
     val hashes: Set<String>,
+    /** The sizes of its files; none in a copy read before they were kept. */
+    val sizes: Set<Long> = emptySet(),
 )
 
 /** The name SaveHalla shows for this game: RomM's name for it, else its file name. */

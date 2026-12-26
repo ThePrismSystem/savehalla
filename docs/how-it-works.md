@@ -194,15 +194,24 @@ how to start the helper from the menu.
 
 ## Which game a file is
 
-SaveHalla scans the game folders you add, and the game folders each watched
-emulator's settings name, and matches each game with RomM. Games installed inside an
+SaveHalla starts from the saves. It lists the game folders you add, and the game folders each watched
+emulator's settings name, once a day and mostly without opening the files. When an emulator syncs, it opens the
+files it needs to find the game of each save on the device and in RomM:
+
+- RetroArch and WatermelonDS name a save after the game's file, so its name finds the game.
+- Other emulators name a save after the game's ID, or keep it on a memory card. SaveHalla reads the IDs of that
+  system's games, a small read for each, until every save has its game, and keeps what it read.
+- For a RomM save that fits none of those games, it looks for the file by title, size, ID and then hash.
+
+A renamed game whose only save is in RomM may not be found when its file has no ID and isn't the same size as
+RomM's. It's found once it has a save on the device. Games installed inside an
 emulator's own folder are read through the helper while that emulator syncs.
 
 An answer you gave earlier to "Which game is this?" always counts first. Otherwise the
 matching goes in this order:
 
 1. By file: the same hash as a file in RomM, for a game on the same system. A file over 256 MB is hashed only when its
-   game ID doesn't settle the match.
+   game ID doesn't settle the match and RomM has a file that could be it by its size.
 2. By game ID: the ID read from the game's header, such as `GSHE01` for a GameCube
    disc, against RomM's games for that system.
 3. By name: the file's name against the names of RomM's games for that system,
@@ -221,7 +230,7 @@ works without an ID.
 
 ## Games RomM doesn't have
 
-With "Upload games RomM doesn't have" on, SaveHalla sends RomM the games it lacks, so
+With "Upload games RomM doesn't have" on, SaveHalla sends RomM the games with saves that it lacks, so
 their saves can sync. Turning it on asks you to sign in again, because uploading needs
 RomM's permission to add games. It runs on Wi-Fi or another unmetered network, twice a
 day and when you turn it on.

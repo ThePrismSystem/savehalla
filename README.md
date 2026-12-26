@@ -127,7 +127,7 @@ Then open SaveHalla and go through setup:
    approve SaveHalla. The address is the only thing you type on the device.
 2. Start the root helper with whichever root your device has.
 3. Allow access to files and add the folders your games are in. SaveHalla reads the
-   game files to tell which RomM game each one is.
+   files of games that have saves to tell which RomM game each one is.
 4. Turn on the emulators to back up, then start backing up.
 
 From then on, closing a game uploads the saves that changed, and the save states of the

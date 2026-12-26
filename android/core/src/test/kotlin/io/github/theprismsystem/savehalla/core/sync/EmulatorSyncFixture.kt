@@ -111,7 +111,10 @@ abstract class EmulatorSyncFixture {
     /** Runs whenever a sync waits, as an emulator that keeps writing would. */
     protected var onSleep: () -> Unit = {}
     protected val identities = mutableMapOf(disc.name to gshe)
-    protected var identified = 0
+
+    /** The names of the files whose ID was read, in order. */
+    protected val opened = mutableListOf<String>()
+    protected val identified get() = opened.size
     protected val identifier =
         object : GameIdentifier {
             override val version = "1"
@@ -120,7 +123,7 @@ abstract class EmulatorSyncFixture {
                 path: String,
                 platform: String?,
             ): GameIdentity? {
-                identified++
+                opened += File(path).name
                 return identities[File(path).name]?.takeIf { it.platform == platform }
             }
         }
@@ -135,6 +138,7 @@ abstract class EmulatorSyncFixture {
     protected var roms = mutableListOf(rom(7, "47534845"))
     protected var platformCalls = 0
     protected var catalogFailure: RommException? = null
+    protected var savedFailure: RommException? = null
     protected val source =
         object : CatalogSource {
             override suspend fun platforms(): List<RommPlatform> {
@@ -157,6 +161,12 @@ abstract class EmulatorSyncFixture {
             ): RomPage {
                 val slug = (listOf("ngc", "psx", "gba", "nds", "ps2", "wii") + MORE_PLATFORMS)[platformId - 1]
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
+            }
+
+            override suspend fun savedRoms(): Set<Int> {
+                savedFailure?.let { throw it }
+                val saves = remoteSaves.filter { it.slot == Settings.SHARED_SLOT }.map { it.romId }
+                return (saves + remoteStates.map { it.romId }).toSet()
             }
         }
 

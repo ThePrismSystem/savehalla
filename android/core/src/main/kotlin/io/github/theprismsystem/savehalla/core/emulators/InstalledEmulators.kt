@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.core.emulators
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.plays
-import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /** An installed emulator; [definition] is null for one SaveHalla doesn't support yet. */
@@ -70,12 +70,12 @@ object InstalledEmulators {
         return supported.sortedBy { it.name.lowercase() } to unsupported.sortedBy { it.name.lowercase() }
     }
 
-    /** Games in the library for each definition, by the platforms it plays. */
+    /** How many of [games] each definition plays, by their platforms. */
     fun gameCounts(
-        index: LibraryIndex,
+        games: List<LocalGame>,
         definitions: List<EmulatorDefinition>,
     ): Map<String, Int> =
         definitions
-            .associate { definition -> definition.id to index.games.count(definition::plays) }
+            .associate { definition -> definition.id to games.count(definition::plays) }
             .filterValues { it > 0 }
 }

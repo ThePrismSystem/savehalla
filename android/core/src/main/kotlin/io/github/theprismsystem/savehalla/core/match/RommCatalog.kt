@@ -1,16 +1,22 @@
 package io.github.theprismsystem.savehalla.core.match
 
 import io.github.theprismsystem.savehalla.core.library.FileHashes
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 
 /** The games RomM has on the platforms SaveHalla backs up. */
 class RommCatalog(
     val roms: List<CatalogRom>,
     private val platformNames: Map<String, String> = emptyMap(),
+    /** The IDs of the games RomM has a save or state of. */
+    val saved: Set<Int> = emptySet(),
 ) {
     private val hashIndex: Map<String, List<CatalogRom>> =
         roms.flatMap { rom -> rom.hashes.map { it to rom } }.groupBy({ it.first }, { it.second })
     private val idIndex = roms.associateBy { it.id }
+    private val titleIndex: Map<String, List<CatalogRom>> by lazy {
+        roms.flatMap { rom -> rom.titleKeys.map { it to rom } }.groupBy({ it.first }, { it.second })
+    }
 
     val size: Int get() = roms.size
 
@@ -40,5 +46,29 @@ class RommCatalog(
     /** The ROMs on the RomM platform that is [platform] in sigil's names. */
     fun onPlatform(platform: String): List<CatalogRom> = roms.filter { PlatformSlugs.same(it.platformSlug, platform) }
 
+    /** The ROMs on [platform] called [key], a [TitleKey]. */
+    fun titled(
+        platform: String,
+        key: String,
+    ): List<CatalogRom> = titleIndex[key].orEmpty().filter { PlatformSlugs.same(it.platformSlug, platform) }
+
+    /** Whether a RomM game could be [game]'s file, going by its size alone. */
+    fun mayHold(game: LocalGame): Boolean =
+        roms.any { rom ->
+            (game.platform == null || PlatformSlugs.same(rom.platformSlug, game.platform)) &&
+                (rom.sizes.isEmpty() || rom.isArchive || rom.hasSizeOf(game))
+        }
+
     fun platformName(slug: String): String? = platformNames[slug]
 }
+
+/** RomM gives an archive's own size, though its hashes are those of the game inside. */
+val CatalogRom.isArchive: Boolean get() = fsName.substringAfterLast('.').lowercase() in ARCHIVES
+
+/** What a file of this game would be compared by, when only its name is known. */
+val CatalogRom.titleKeys: List<String>
+    get() = listOfNotNull(name, fsName).map(TitleKey::of).filter { it.isNotEmpty() }.distinct()
+
+fun CatalogRom.hasSizeOf(game: LocalGame): Boolean = game.size in sizes || game.contentSize in sizes
+
+private val ARCHIVES = setOf("zip", "7z", "rar", "tar", "gz", "bz2", "xz")

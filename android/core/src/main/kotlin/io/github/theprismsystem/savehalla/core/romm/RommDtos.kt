@@ -72,6 +72,7 @@ internal data class HashesDto(
     @SerialName("crc_hash") val crc: String? = null,
     @SerialName("md5_hash") val md5: String? = null,
     @SerialName("sha1_hash") val sha1: String? = null,
+    @SerialName("file_size_bytes") val sizeBytes: Long? = null,
 )
 
 @Serializable
@@ -87,6 +88,7 @@ internal data class RomDto(
     @SerialName("md5_hash") val md5: String? = null,
     @SerialName("sha1_hash") val sha1: String? = null,
     val files: List<HashesDto> = emptyList(),
+    @SerialName("fs_size_bytes") val sizeBytes: Long? = null,
 ) {
     fun toCatalogRom(): CatalogRom {
         val hashes = (listOf(crc, md5, sha1) + files.flatMap { listOf(it.crc, it.md5, it.sha1) }).filterNotNull()
@@ -99,6 +101,7 @@ internal data class RomDto(
             regions,
             revision,
             hashes.filter { it.isNotBlank() }.map { it.lowercase() }.toSet(),
+            (files.map { it.sizeBytes } + sizeBytes).filterNotNull().toSet(),
         )
     }
 }
@@ -166,4 +169,10 @@ internal data class UploadStartedDto(
 internal data class ScanDto(
     val type: String,
     val platforms: List<Int>,
+)
+
+/** A save or state in a list read only for which games have one. */
+@Serializable
+internal data class SavedRomDto(
+    @SerialName("rom_id") val romId: Int,
 )

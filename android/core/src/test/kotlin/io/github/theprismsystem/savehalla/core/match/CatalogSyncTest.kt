@@ -30,6 +30,7 @@ class CatalogSyncTest {
         private val counts: Map<RommPlatform, Int>,
         private val sendTotal: Boolean = true,
         private val down: Boolean = false,
+        private val saved: () -> Set<Int> = { emptySet() },
     ) : CatalogSource {
         override suspend fun platforms(): List<RommPlatform> {
             if (down) throw RommException.Unreachable(IOException("connection refused"))
@@ -47,11 +48,29 @@ class CatalogSyncTest {
             val items = (offset until minOf(offset + limit, count)).map { rom(platformId * 10_000 + it, platform.slug) }
             return RomPage(items, if (sendTotal) count else null)
         }
+
+        override suspend fun savedRoms(): Set<Int> = saved()
     }
 
     private val ngc = RommPlatform(1, "ngc", "Nintendo GameCube")
     private val ps2 = RommPlatform(2, "ps2", "PlayStation 2")
     private val snes = RommPlatform(3, "snes", "Super Nintendo")
+
+    @Test
+    fun theGamesWithSavesOutliveARefreshAndAFailure() =
+        runBlocking {
+            var saved: () -> Set<Int> = { setOf(10_000) }
+            val catalogs = CatalogSync(FakeRomm(mapOf(ngc to 2), saved = { saved() }), store())
+            catalogs.refreshSaved()
+            catalogs.refresh(setOf("gamecube"))
+            assertEquals(setOf(10_000), catalogs.cached().saved)
+            saved = { throw RommException.Unreachable(IOException("down")) }
+            catalogs.refreshSaved()
+            assertEquals(setOf(10_000), catalogs.cached().saved)
+            saved = { throw RommException.Unauthorized() }
+            assertFailsWith<RommException.Unauthorized> { catalogs.refreshSaved() }
+            Unit
+        }
 
     private companion object {
         const val START = 1_000_000L

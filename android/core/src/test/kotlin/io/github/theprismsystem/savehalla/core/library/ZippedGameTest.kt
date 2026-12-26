@@ -98,7 +98,7 @@ class ZippedGameTest {
         assertEquals(inner, game.hashes)
         val large = scan(limit = 1).single()
         assertNull(large.hashes)
-        assertEquals(inner, scanner.ensureHashes(large).hashes)
+        assertEquals(inner, scanner.reader.ensureHashes(large).hashes)
     }
 
     @Test
@@ -132,6 +132,7 @@ class ZippedGameTest {
             .also { scanner = it }
             .scan(listOf(dir), LibraryIndex(emptyList()))
             .games
+            .map(scanner.reader::open)
 
     private lateinit var scanner: LibraryScanner
 
@@ -145,6 +146,6 @@ class ZippedGameTest {
         assertEquals(inner, game.hashes)
         val large = scan(limit = 1).single()
         assertNull(large.hashes)
-        assertEquals(inner, scanner.ensureHashes(large).hashes)
+        assertEquals(inner, scanner.reader.ensureHashes(large).hashes)
     }
 }

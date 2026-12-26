@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.emulators
 
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
-import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlin.test.Test
@@ -86,11 +85,8 @@ class InstalledEmulatorsTest {
             path: String,
             platform: String?,
         ) = LocalGame(path, 1, 1, platform, null, null)
-        val index =
-            LibraryIndex(
-                listOf(game("/a.iso", "gamecube"), game("/b.rvz", "wii"), game("/c.cso", "psp"), game("/d", null)),
-            )
-        val counts = InstalledEmulators.gameCounts(index, definitions)
+        val games = listOf(game("/a.iso", "gamecube"), game("/b.rvz", "wii"), game("/c.cso", "psp"), game("/d", null))
+        val counts = InstalledEmulators.gameCounts(games, definitions)
         assertEquals(2, counts["dolphin"])
         assertEquals(1, counts["ppsspp"])
         assertEquals(null, counts["azahar"])
@@ -99,8 +95,8 @@ class InstalledEmulatorsTest {
     @Test
     fun bananaNativeCountsSwitchTwoGames() {
         // Banana Native plays switch-2; the library reads its games as switch.
-        val index = LibraryIndex(listOf(LocalGame("/s/game.nsp", 1, 1, "switch", null, null)))
-        assertEquals(1, InstalledEmulators.gameCounts(index, definitions)["banana-native"])
+        val games = listOf(LocalGame("/s/game.nsp", 1, 1, "switch", null, null))
+        assertEquals(1, InstalledEmulators.gameCounts(games, definitions)["banana-native"])
     }
 
     @Test

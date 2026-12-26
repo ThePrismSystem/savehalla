@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.romm
 
 import io.github.theprismsystem.savehalla.core.library.FileHasher
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.core.upload.GameUpload
@@ -167,6 +168,22 @@ class RommIntegrationTest {
                         .map { it.slot },
                 )
             }
+        }
+
+    @Test
+    fun savedRomsNamesGamesWithASharedSaveOrAState() =
+        runBlocking {
+            val client = shared(0).client
+            val device = shared(0)
+            val rom = disc(client)
+            // Every run shares this slot, so another device's save may be in it.
+            val upload = save(rom, device, Settings.SHARED_SLOT, "saved for $unique", keep = 5)
+            client.uploadSave(upload.copy(overwrite = true))
+            assertTrue(rom in client.savedRoms())
+            val platform = client.platforms().single { it.slug == "ngc" }
+            val listed = client.roms(platform.id, 0, PAGE).items.single { it.id == rom }
+            val sizes = listed.sizes
+            assertTrue(sizes.isNotEmpty() && sizes.all { it > 0 }, "$sizes")
         }
 
     @Test
