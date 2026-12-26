@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-26
+
 ### Added
 
 - RetroArch cartridge games in a `.zip` or `.7z` are found, matched and synced.
@@ -391,6 +393,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.2...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.3...HEAD
+[0.1.0-alpha.3]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/ThePrismSystem/savehalla/releases/tag/v0.1.0-alpha.1
