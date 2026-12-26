@@ -22,9 +22,8 @@ import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
-import io.github.theprismsystem.savehalla.helper.routedAccess
-import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.work.EmulatorTools
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.ensureHelper
@@ -195,10 +194,9 @@ class VersionsViewModel(
         } else {
             try {
                 val session = launched.session
-                val access = routedAccess(session, graph.sdCards)
-                val sync = graph.emulatorSync(client, SaveTools.collector(session))
+                val tools = EmulatorTools(graph, client, session, game.pkg)
                 val versions =
-                    Versions(graph.pullRunner(client, session, game.pkg), access, { sync.glance(it, access) }) { pkg ->
+                    Versions(tools.puller, tools.access, { tools.sync.glance(it, tools.access) }) { pkg ->
                         session.sees(pkg)
                     }
                 when (val outcome = versions.how()) {

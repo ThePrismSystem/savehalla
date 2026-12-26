@@ -122,7 +122,7 @@ class VersionsTest {
     }
 
     private inner class Restorer : SaveRestorer {
-        var result: RestoreResult = RestoreResult.Restored("restored", byteArrayOf(9))
+        var result: RestoreResult = RestoreResult.Restored(byteArrayOf(9))
 
         override fun restore(
             request: RestoreRequest,

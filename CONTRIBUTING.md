@@ -20,10 +20,11 @@ check passes.
 - A change a player would notice gets a line in [CHANGELOG.md](CHANGELOG.md) under
   Unreleased. The README's [Development](README.md#development) section explains the format.
 
-Every check CI runs comes from a script under `scripts/`, so you can run the same checks
+All but four of CI's checks come from scripts under `scripts/`, so you can run them
 before pushing: `scripts/check-base.sh all`, `scripts/changelog.sh all`,
 `scripts/check-shell.sh all` and `scripts/check-android.sh all`. The Development section
-says what each one needs.
+says what each one needs. CodeQL, fuzzing, the link check and the Gradle wrapper's check run
+only in CI.
 
 ## Tests
 

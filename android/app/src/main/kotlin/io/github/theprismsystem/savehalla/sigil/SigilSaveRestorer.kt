@@ -41,7 +41,7 @@ class SigilSaveRestorer(
                     false,
                     request.unitName,
                 )
-            RestoreResult.Restored(result.contentHash, result.state)
+            RestoreResult.Restored(result.state)
         } catch (e: SigilException) {
             if (e.code == SigilException.CONFLICT) {
                 RestoreResult.Conflict

@@ -33,6 +33,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 - A save file that gets shorter while SaveHalla copies it stops the copy, so a safety copy is never
   incomplete without a word.
+- Dreamcast discs and PlayStation cue sheets that name their tracks without quotes are listed as one
+  game, without an entry for each track.
+- The Emulators screen shows RetroArch's own folder after a sync that was cut off, instead of a core's.
 - PPSSPP: saves are found when the folder picked in PPSSPP is itself named `PSP`.
 - DolphinCS: saves are found when its folder is set to internal storage or the SD card.
 - Dolphin: a second memory card file, which Dolphin makes for games that need a small card, no longer

@@ -214,14 +214,9 @@ class BackupRunner(
         records.update { all ->
             all
                 .withGame(target.game.path, target.romId, emulator.pkg) {
-                    it.copy(
+                    it.syncedWith(SyncedBase.of(remote), Settings.SHARED_SLOT, remote.updatedAt).copy(
                         snapshot = it.snapshot + plan.entries[target.game.path].orEmpty(),
-                        contentHash = remote.contentHash,
-                        pulledSaveId = null,
-                        syncedSaveAt = remote.updatedAt,
-                        slot = Settings.SHARED_SLOT,
                         layout = emulator.definition.layout,
-                        errors = it.errors.saveSynced(),
                         putBackHere = false,
                         sigilBehind = same.change == SaveChange.RESTORE_UNDONE,
                     )
@@ -465,15 +460,10 @@ class BackupRunner(
                     val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
                     (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
                         .withGame(target.game.path, target.romId, pkg) {
-                            it.copy(
+                            it.syncedWith(SyncedBase.Hash(result.contentHash), slot, stored.updatedAt).copy(
                                 snapshot = it.snapshot + entries,
-                                contentHash = result.contentHash,
-                                pulledSaveId = null,
-                                syncedSaveAt = stored.updatedAt,
-                                slot = slot,
                                 layout = layout,
                                 uploadedAtMs = environment.now(),
-                                errors = it.errors.saveSynced(),
                                 emulatorVersion = version,
                                 putBackHere = false,
                                 sigilBehind = result.change == SaveChange.RESTORE_UNDONE,

@@ -2,7 +2,6 @@ package io.github.theprismsystem.savehalla.core.romm
 
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -109,9 +108,8 @@ internal class RommHttp(
         val detail =
             try {
                 JSON.decodeFromString(ErrorDto.serializer(), body).detail
-            } catch (_: SerializationException) {
-                null
             } catch (_: IllegalArgumentException) {
+                // Also a SerializationException, which extends it.
                 null
             }
         return when (detail) {

@@ -31,10 +31,8 @@ import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.problemOf
 import io.github.theprismsystem.savehalla.core.sync.runFailureOf
-import io.github.theprismsystem.savehalla.helper.routedAccess
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.service.attention
-import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -119,8 +117,7 @@ class SyncEmulatorWorker(
         client: RommClient,
         session: HelperSession,
     ): Pair<SyncResult, SyncRecords> {
-        val access = routedAccess(session, graph.sdCards)
-        val collector = SaveTools.collector(session)
+        val tools = EmulatorTools(graph, client, session, pkg)
         val environment =
             BackupEnvironment(
                 File(applicationContext.cacheDir, "backup/$pkg"),
@@ -128,21 +125,20 @@ class SyncEmulatorWorker(
                 System::currentTimeMillis,
                 { path -> graph.uploading.update { if (path == null) it - pkg else it + (pkg to path) } },
             ) { path, into ->
-                access.copy(path, into)
+                tools.access.copy(path, into)
             }
-        val runner = BackupRunner(collector, client, graph.records, graph.settings::read, environment)
+        val runner = BackupRunner(tools.collector, client, graph.records, graph.settings::read, environment)
         graph.safety.prune(
             graph.records
                 .read()
                 .pendingPutBacks.values
                 .toSet(),
         )
-        val twoWay = TwoWay(client.sync, graph.pullRunner(client, session, pkg), session::sees)
-        val sync = graph.emulatorSync(client, collector)
+        val twoWay = TwoWay(client.sync, tools.puller, session::sees)
         val before = graph.records.read()
         // A check, unlike a close, can find the emulator open and halfway through writing a save.
         val unlessRunning = if (inputData.getBoolean(KEY_CHECK, false)) session::sees else null
-        return sync.sync(pkg, access, runner, twoWay, unlessRunning) to before
+        return tools.sync.sync(pkg, tools.access, runner, twoWay, unlessRunning) to before
     }
 
     private fun report(

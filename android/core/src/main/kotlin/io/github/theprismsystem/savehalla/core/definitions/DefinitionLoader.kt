@@ -39,7 +39,24 @@ object DefinitionLoader {
     }
 
     fun loadAll(extra: List<String> = emptyList()): List<EmulatorDefinition> =
-        builtIn + extra.map { json.decodeFromString<EmulatorDefinition>(it) }
+        (builtIn + extra.map { json.decodeFromString<EmulatorDefinition>(it) }).also { all ->
+            requireDistinct("ID", all.map { it.id })
+            requireDistinct("package", all.flatMap { it.packages })
+        }
+
+    /** With two definitions for one package, the second would never be used. */
+    private fun requireDistinct(
+        what: String,
+        names: List<String>,
+    ) {
+        val twice =
+            names
+                .groupingBy { it }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
+        require(twice.isEmpty()) { "Two definitions have the $what ${twice.joinToString()}" }
+    }
 }
 
 /** The definition that names [pkg] among its packages. */

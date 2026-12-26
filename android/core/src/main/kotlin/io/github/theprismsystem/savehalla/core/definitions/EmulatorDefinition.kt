@@ -85,12 +85,15 @@ sealed interface SaveModel {
     data object Plain : SaveModel
 
     /** Each game's layout is the core that plays it, and its saves are named after its file, as in RetroArch. */
-    data object PerCore : SaveModel
+    data object PerCore : Grouped
 
     /** Named after each game's file and placed by the emulator's settings, as melonDS Android does. */
     data class Melon(
         val keys: MelonSaves,
-    ) : SaveModel
+    ) : Grouped
+
+    /** Games in several save folders, synced a group at a time. */
+    sealed interface Grouped : SaveModel
 }
 
 /**
@@ -247,7 +250,9 @@ private fun EmulatorDefinition.ownSettings(
                 val own = Regex("${Regex.escape(game.titleId)}_[0-9A-Fa-f]{8}\\.ini")
                 files.keys.filter { own.matches(it) }.sorted()
             }
-            else -> {
+            // Without per-game settings there are no files to name.
+            null -> emptyList()
+            GameSettingsNaming.DOLPHIN -> {
                 val id = game.saveId
                 val own = Regex("${Regex.escape(id)}[A-Z0-9]{2}\\.ini")
                 listOf("${id.take(1)}.ini", "${id.take(PREFIX)}.ini") + files.keys.filter { own.matches(it) }.sorted()

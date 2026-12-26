@@ -6,17 +6,16 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorCatalog
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorFacts
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
+import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.PackageVersions
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -29,7 +28,7 @@ class EmulatorsViewModel(
     private val graph = SyncGraph.get(app)
     private val catalogNames by lazy { EmulatorCatalog.names() }
     private val changes = MutableStateFlow(0)
-    private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+    private val ticks = tickEvery(TICK_MS)
 
     val state: StateFlow<EmulatorsUiState?> =
         combine(ticks, changes) { _, _ -> build() }

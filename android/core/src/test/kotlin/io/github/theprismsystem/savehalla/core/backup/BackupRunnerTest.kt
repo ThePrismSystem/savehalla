@@ -74,11 +74,6 @@ class BackupRunnerTest {
             cardPath: String,
         ) = owners
 
-        override fun profiles(
-            layout: String,
-            saveRoot: String,
-        ) = emptyList<String>()
-
         override fun subdirs(layout: String) = listOf("GC")
     }
 
@@ -153,7 +148,7 @@ class BackupRunnerTest {
     private fun collected(
         n: Int,
         change: SaveChange = SaveChange.CHANGED,
-    ) = CollectResult.Collected("unit$n.gci", "content$n", "identity$n", change, byteArrayOf(n.toByte()), 10)
+    ) = CollectResult.Collected("unit$n.gci", "content$n", change, byteArrayOf(n.toByte()))
 
     private fun plan(
         vararg targets: GameTarget,

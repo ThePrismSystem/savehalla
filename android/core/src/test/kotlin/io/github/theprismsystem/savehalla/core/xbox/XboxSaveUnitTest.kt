@@ -50,14 +50,12 @@ class XboxSaveUnitTest {
     @Test
     fun hashesAreRommsOwn() {
         assertEquals("6f63dba96a66e6828b509179c0ed2132", XboxSaveUnit.contentHash(entries))
-        assertEquals("6f63dba96a66e6828b509179c0ed2132", XboxSaveUnit.identityHash(entries))
     }
 
     @Test
-    fun oneFilesIdentityIsItsOwnHash() {
+    fun oneFileIsHashedLikeSeveral() {
         val one = entries.take(1)
         assertEquals("ef8f5b0290903f5c341ae1ae5a5b68b2", XboxSaveUnit.contentHash(one))
-        assertEquals("e9a23cbc455158951716b440c3d165e0", XboxSaveUnit.identityHash(one))
     }
 
     @Test

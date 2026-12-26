@@ -391,7 +391,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         saves.clear()
         // The player answers "Which game" again; sigil, keeping its state per platform, sees no change.
         stores.answers.update { it.with(disc.path, 8) }
-        answer = CollectResult.Collected("save.gci", "content", "identity", SaveChange.UNCHANGED, byteArrayOf(1), 4)
+        answer = CollectResult.Collected("save.gci", "content", SaveChange.UNCHANGED, byteArrayOf(1))
         sync(twoWay = twoWay)
         assertEquals(listOf(8), saves.map { it.romId })
     }

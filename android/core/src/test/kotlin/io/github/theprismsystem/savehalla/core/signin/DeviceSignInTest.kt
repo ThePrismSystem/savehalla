@@ -134,6 +134,6 @@ class DeviceSignInTest {
 
     private companion object {
         val SCOPES = listOf("me.read", "roms.write")
-        val CODE = DeviceCode("dc", "ABCD-EFGH", "/pair", "/pair?code=ABCD-EFGH", 600, 5)
+        val CODE = DeviceCode("dc", "ABCD-EFGH", "/pair?code=ABCD-EFGH", 600, 5)
     }
 }

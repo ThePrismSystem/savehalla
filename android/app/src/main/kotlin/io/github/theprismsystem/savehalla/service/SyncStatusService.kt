@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.refusal
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
+import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.core.start.StartBackoff
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.StatusModel
@@ -115,7 +116,7 @@ class SyncStatusService : Service() {
             graph.helperRunning.value = true
             val detector = CloseDetector()
             val guard = LaunchGuard(this@SyncStatusService, graph)
-            var told: Pair<Set<String>, List<String>>? = null
+            var told: Watch? = null
             var refused: String? = null
             val events =
                 // Collecting before the watch goes out, which the helper answers with what's already running.
@@ -134,7 +135,7 @@ class SyncStatusService : Service() {
                 launch {
                     while (isActive) {
                         val settings = graph.settings.read()
-                        val wanted = settings.watched to settings.holds
+                        val wanted = settings.watchRequest(0)
                         if (wanted != told) {
                             val refusal = tell(session, wanted)
                             if (refusal == null) told = wanted
@@ -161,10 +162,10 @@ class SyncStatusService : Service() {
     /** Tells the helper what to watch and what to hold as it starts. Null once it did, else why not. */
     private suspend fun tell(
         session: HelperSession,
-        wanted: Pair<Set<String>, List<String>>,
+        wanted: Watch,
     ): String? =
         try {
-            session.call { Watch(it, wanted.first.toList(), wanted.second) }.first.refusal()
+            session.call { wanted.copy(id = it) }.first.refusal()
         } catch (e: HelperUnavailable) {
             e.message
         }

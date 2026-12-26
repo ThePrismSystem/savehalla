@@ -41,7 +41,6 @@ class RommClient(
         return DeviceCode(
             code.deviceCode,
             code.userCode,
-            code.verificationPath,
             code.verificationPathComplete,
             code.expiresIn,
             code.interval,

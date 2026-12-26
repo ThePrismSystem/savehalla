@@ -431,4 +431,25 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(emptyMap(), records.read().leftOut)
         assertEquals(setOf(key), records.read().noCore)
     }
+
+    @Test
+    fun aRunCutOffBetweenCoresKeepsNoCoresFolderAsTheSaveRoot() {
+        val game = retroArchGame()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        var waits = 0
+        // The first core has synced when the helper goes away during the second's wait.
+        onSleep = { helperGone = ++waits == 2 }
+        val other = File(games, "Other (USA).gba").apply { writeText("rom 2") }
+        identities[other.name] = quest.copy(titleId = "AGBOTHER", saveId = "AGBOTHER")
+        roms += rom(10, "AGBOTHER", platform = "gba")
+        File(raData, "content_history.lpl").writeText(
+            """{"items":[{"path":"${game.path}","core_path":"/cores/mgba_libretro_android.so"},""" +
+                """{"path":"${other.path}","core_path":"/cores/vba_next_libretro_android.so"}]}""",
+        )
+        File(raData, "info/vba_next_libretro.info").writeText("corename = \"VBA Next\"\n")
+        write("saves/VBA Next/Other (USA).srm", under = ra)
+        raSync()
+        assertEquals(2, waits)
+        assertEquals(null, records.read().saveRoots[raPkg])
+    }
 }

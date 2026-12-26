@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 
 /**
@@ -35,7 +36,7 @@ internal data class TwoWayStep(
                 pkg = pkg,
                 slot = state?.slot,
                 statePath = state?.path,
-                localChangedAtMs = local.values.maxOfOrNull { it.mtimeMs },
+                localChangedAtMs = local.changedAtMs(),
                 local = local,
             )
         val known =

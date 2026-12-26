@@ -152,4 +152,42 @@ class DefinitionLoaderTest {
             is JsonArray -> flatMap { it.strings() }
             is JsonPrimitive -> listOfNotNull(contentOrNull)
         }
+
+    @Test
+    fun fieldsAFormatIgnoresAreRefused() {
+        val condition = PreferenceCondition("a", "b")
+        listOf(
+            { SaveRootSource("f", SourceFormat.INI, "k", onlyIf = condition) },
+            { SaveRootSource("f", SourceFormat.YAML_KEY, "k", section = "s") },
+            { GameFolderSource("f", SourceFormat.PREFS_XML, key = "k", section = "s") },
+            { GameFolderSource("f", SourceFormat.PREFS_XML, key = "k", keyPattern = "k") },
+            { GameFolderSource("f", SourceFormat.INI, keyPattern = "k", element = "e") },
+            { StateRule("states", "^(?<id>.*)$", IdForm.TITLE_ID) },
+            { StateRule("states", "^(?<id>.*)(?<slot>$", IdForm.TITLE_ID) },
+        ).forEach { definition -> assertFailsWith<IllegalArgumentException> { definition() } }
+    }
+
+    @Test
+    fun aTomlGameFolderIsReadInItsTable() {
+        val source = GameFolderSource("f", SourceFormat.TOML, section = "Storage", key = "games")
+        assertEquals(listOf("/right"), source.read("games = '/wrong'\n[Storage]\ngames = '/right'\n"))
+    }
+
+    @Test
+    fun aSecondDefinitionOfAnIdOrPackageIsRefused() {
+        fun definition(
+            id: String,
+            pkg: String,
+        ) = """{"id":"$id","name":"X","packages":["$pkg"],"layout":"x","platforms":["n64"],""" +
+            """"extensions":{"n64":["z64"]},"saveRoot":["/x"]}"""
+        assertFailsWith<IllegalArgumentException> { DefinitionLoader.loadAll(listOf(definition("dolphin", "org.x"))) }
+        val taken =
+            DefinitionLoader
+                .loadAll()
+                .first()
+                .packages
+                .first()
+        assertFailsWith<IllegalArgumentException> { DefinitionLoader.loadAll(listOf(definition("x", taken))) }
+        assertEquals("x", DefinitionLoader.loadAll(listOf(definition("x", "org.x"))).last().id)
+    }
 }

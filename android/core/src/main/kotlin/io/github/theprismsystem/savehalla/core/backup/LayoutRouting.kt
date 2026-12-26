@@ -24,11 +24,6 @@ class RoutedCollector(
     ): List<String> = pick(layout).cardIds(layout, saveRoot, cardPath)
 
     override fun subdirs(layout: String): List<String> = pick(layout).subdirs(layout)
-
-    override fun profiles(
-        layout: String,
-        saveRoot: String,
-    ): List<String> = pick(layout).profiles(layout, saveRoot)
 }
 
 /** Sigil restores every layout but those SaveHalla writes itself, in [own]. */

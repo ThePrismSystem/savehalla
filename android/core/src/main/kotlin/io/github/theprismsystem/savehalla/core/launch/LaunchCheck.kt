@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -52,7 +53,7 @@ data class LaunchOffer(
     val local: Map<String, FileEntry> = emptyMap(),
 ) {
     /** When the save on this device last changed, where there is one. */
-    val hereMs: Long? get() = local.values.maxOfOrNull { it.mtimeMs }
+    val hereMs: Long? get() = local.changedAtMs()
 }
 
 /**

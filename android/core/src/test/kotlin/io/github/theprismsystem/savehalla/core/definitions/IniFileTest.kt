@@ -33,7 +33,7 @@ class IniFileTest {
 
     @Test
     fun linesWithoutEqualsAreIgnored() {
-        assertEquals(mapOf("A" to emptyMap<String, String>()), IniFile.parse("[A]\njunk\n"))
+        assertEquals(emptyMap(), IniFile.parse("[A]\njunk\n"))
     }
 
     @Test
@@ -48,5 +48,13 @@ class IniFileTest {
         val names = listOf("G.ini", "GZL.ini", "GZLE01.ini", "GZLE01r1.ini", "GZLP01.ini", "GAL.ini")
         assertEquals(names.take(3), names.filter { isDolphinSettingsOf(it, "GZLE") })
         assertEquals(emptyList(), names.filter { isDolphinSettingsOf(it, "") })
+    }
+
+    @Test
+    fun entriesKeepRepeatsAndSkipComments() {
+        val entries = IniFile.entries("a = 1\n[S]\n; a = 2\n# a = 3\na = 4\na = \"5\"\n")
+        assertEquals(listOf(null, "S", "S"), entries.map { it.section })
+        assertEquals(listOf("1", "4", "\"5\""), entries.map { it.value })
+        assertEquals("5", IniFile.parse("[S]\na = 4\na = \"5\"\n")["s"]?.get("A"))
     }
 }

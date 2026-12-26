@@ -12,7 +12,7 @@
 ![Android 11 or later](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
 ![Root required](https://img.shields.io/badge/root-required-E05D44)
 
-SaveHalla uploads the saves and save states of your Android emulators to
+SaveHalla uploads your Android emulators' saves, and for some emulators the save states, to
 [RomM](https://github.com/rommapp/romm) when you close a game, so you have a backup
 and can pick the game up on another device. You launch games the way you do now, from
 the emulator or from any launcher. With two-way sync on, SaveHalla also brings newer
@@ -20,8 +20,8 @@ saves from RomM back to the device, and asks first when you start a game.
 
 Many emulators keep their saves under `Android/data` or in their private folder,
 where other apps can't read them. SaveHalla reads them with root, through a small
-helper process that takes requests from SaveHalla only. In Back up only mode it never
-changes a save on the device. In two-way sync it writes the saves it brings from RomM,
+helper process that takes requests from SaveHalla only. In Back up only mode it changes
+a save on the device only when you restore an older one. In two-way sync it writes the saves it brings from RomM,
 after keeping a copy of the files they replace, which the Versions screen can put back.
 
 > [!WARNING]
@@ -54,26 +54,26 @@ The screenshots show sample games on a screen the size of the AYN Thor's top scr
 
 ## Supported emulators
 
-| Emulator | Systems |
-|---|---|
-| Dolphin | GameCube, Wii |
-| Eden, including Eden Duo | Switch |
-| Azahar, including Azahar RF | 3DS |
-| DuckStation | PlayStation |
-| ARMSX1 | PlayStation |
-| NetherSX2 and ARMSX2 | PlayStation 2 |
-| PPSSPP, including PPSSPP Duo | PSP |
-| Vita3K | PS Vita |
-| aPS3e | PS3 |
-| ARMSX3 | PS3 |
-| Cemu | Wii U |
-| hakuX | Xbox |
-| XenDroid | Xbox 360 |
-| Peanuts | Switch |
-| Asterwake | Switch 2, Switch |
-| Banana Native | Switch 2 |
-| WatermelonDS | Nintendo DS |
-| RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast |
+| Emulator | Systems | Save states |
+|---|---|---|
+| Dolphin | GameCube, Wii | Yes |
+| Eden, including Eden Duo | Switch | No |
+| Azahar, including Azahar RF | 3DS | Yes |
+| DuckStation | PlayStation | Yes |
+| ARMSX1 | PlayStation | No |
+| NetherSX2 and ARMSX2 | PlayStation 2 | Yes |
+| PPSSPP, including PPSSPP Duo | PSP | Yes |
+| Vita3K | PS Vita | No |
+| aPS3e | PS3 | No |
+| ARMSX3 | PS3 | No |
+| Cemu | Wii U | No |
+| hakuX | Xbox | No |
+| XenDroid | Xbox 360 | No |
+| Peanuts | Switch | No |
+| Asterwake | Switch 2, Switch | No |
+| Banana Native | Switch 2 | No |
+| WatermelonDS | Nintendo DS | Yes |
+| RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
 
 [docs/emulators.md](docs/emulators.md) has each one's packages and where it keeps its
 saves and save states. Other emulators from SaveHalla's catalog that you have installed are
@@ -130,13 +130,14 @@ Then open SaveHalla and go through setup:
    game files to tell which RomM game each one is.
 4. Turn on the emulators to back up, then start backing up.
 
-From then on, closing a game uploads the saves and save states that changed. The
+From then on, closing a game uploads the saves that changed, and the save states of the
+emulators marked Yes above. The
 Status screen shows each game's copy on the device next to the one in RomM.
 
 ## If something goes wrong
 
 - The notification or the Status screen says the helper stopped: closed games aren't
-  uploaded until it runs again. Tap the notification, or Start helper on the Status
+  uploaded until it runs again. Open SaveHalla and press Start helper on the Status
   screen.
 - Uploads are waiting for RomM: SaveHalla keeps them and sends them once RomM can be
   reached. If RomM opens in a browser on the same device, check that no VPN or
@@ -164,8 +165,8 @@ lists the emulators and where each keeps its saves.
 SaveHalla is in alpha. All three phases of the design are built: it backs up saves
 and save states to RomM, brings newer ones back with two-way sync, restores older
 versions, and can upload games RomM doesn't have. Expect bugs, and start in Back up
-only mode, which never changes a save on the device, until you've seen it work with
-your emulators. The design is in
+only mode, which leaves the saves on the device alone unless you restore one, until
+you've seen it work with your emulators. The design is in
 [docs/superpowers/specs/2026-12-22-savehalla-design.md](docs/superpowers/specs/2026-12-22-savehalla-design.md)
 and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 
@@ -173,8 +174,8 @@ and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers pull requests and what each change needs in tests.
 
-Every check CI runs comes from a script under `scripts/`, and each CI job runs one
-step of one script. Before pushing, run each script with `all`, starting with
+Most checks CI runs come from a script under `scripts/`, with one step per CI job. CodeQL,
+fuzzing, the link check and the Gradle wrapper's check run as actions, in CI only. Before pushing, run each script with `all`, starting with
 `scripts/check-base.sh all`, then `scripts/changelog.sh all`,
 `scripts/check-shell.sh all` and `scripts/check-android.sh all`. The Android checks need JDK 17 and the Android SDK.
 

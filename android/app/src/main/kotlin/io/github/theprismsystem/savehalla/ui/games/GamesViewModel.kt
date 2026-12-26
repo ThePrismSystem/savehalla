@@ -10,14 +10,13 @@ import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.RowNotes
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
@@ -27,7 +26,7 @@ class GamesViewModel(
 ) : AndroidViewModel(app) {
     private val graph = SyncGraph.get(app)
     private val filter = MutableStateFlow(GameFilter.ALL)
-    private val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
+    private val ticks = tickEvery(TICK_MS)
 
     val state: StateFlow<GamesUiState?> =
         combine(filter, ticks) { filter, _ -> build(filter) }

@@ -41,8 +41,9 @@ class EventFollower(
     /** Starts watching [packages]; those already running are reported as started. */
     fun watch(packages: Set<String>) {
         watched = packages
-        val now = ProcSnapshot.read(proc, packages)
-        val mains = ProcSnapshot.mains(proc, packages)
+        val names = ProcSnapshot.names(proc)
+        val now = ProcSnapshot.read(names, packages)
+        val mains = ProcSnapshot.mains(names, packages)
         synchronized(parser) { parser.seed(now, mains) }
         now.forEach { (pid, pkg) ->
             if (running.putIfAbsent(pid, pkg) == null) onEvent(HelperEvent(EventType.STARTED, pkg, pid, clock()))
@@ -93,7 +94,12 @@ class EventFollower(
     }
 
     private fun readProc() {
-        ProcSnapshot.diff(HashMap(running), ProcSnapshot.read(proc, watched), clock()).forEach(::deliver)
+        ProcSnapshot
+            .diff(
+                HashMap(running),
+                ProcSnapshot.read(ProcSnapshot.names(proc), watched),
+                clock(),
+            ).forEach(::deliver)
     }
 
     private fun deliver(event: HelperEvent) {

@@ -254,11 +254,11 @@ data class FileEntry(
     val mtimeMs: Long,
 )
 
-@Serializable
 /**
  * What happened to a watched package's process. [BOUND] and [CREATED] mark a start the helper can
  * hold; [HELD] and [RELEASED] are the helper's own, when it pauses the process and lets it go.
  */
+@Serializable
 enum class EventType {
     STARTED,
     DIED,

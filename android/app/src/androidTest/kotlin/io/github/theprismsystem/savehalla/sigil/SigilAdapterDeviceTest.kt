@@ -80,7 +80,6 @@ class SigilAdapterDeviceTest {
     fun collectNamesTheGci() {
         val collected = assertIs<CollectResult.Collected>(collector.collect(request(game()), File(work, "unit")))
         assertEquals("01-GSHE-SaveHalla.gci", collected.artifact)
-        assertEquals(gci.length(), collected.size)
     }
 
     @Test
@@ -90,9 +89,7 @@ class SigilAdapterDeviceTest {
         assertEquals("01-GSHE-SaveHalla.gci", collected.artifact)
         // RomM's hash of a file that isn't a zip, which two-way compares with what RomM lists.
         assertEquals(FileHasher.hash(unit).md5, collected.contentHash)
-        assertTrue(collected.identityHash.isNotEmpty())
         assertEquals(SaveChange.CHANGED, collected.change)
-        assertEquals(unit.length(), collected.size)
     }
 
     @Test
@@ -101,7 +98,7 @@ class SigilAdapterDeviceTest {
         val second =
             assertIs<CollectResult.Collected>(collector.collect(request(game(), first.state), File(work, "second")))
         assertEquals(SaveChange.UNCHANGED, second.change)
-        assertEquals(first.identityHash, second.identityHash)
+        assertEquals(first.contentHash, second.contentHash)
     }
 
     @Test
@@ -112,11 +109,10 @@ class SigilAdapterDeviceTest {
         edit()
         val noted = mutableListOf<String>()
         val request = RestoreRequest(request(game(), first.state), overwriteLocal = true) { noted += it }
-        val restored = assertIs<RestoreResult.Restored>(restorer.restore(request, unit))
+        assertIs<RestoreResult.Restored>(restorer.restore(request, unit))
         assertContentEquals(original, gci.readBytes())
         // Told of the write, SaveHalla can undo a restore that stops partway.
         assertTrue(gci.path in noted, noted.toString())
-        assertEquals(first.contentHash, restored.contentHash)
     }
 
     @Test

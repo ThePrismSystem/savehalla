@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stateSlots
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -23,6 +24,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
@@ -31,13 +33,12 @@ import io.github.theprismsystem.savehalla.work.packagesOf
 import io.github.theprismsystem.savehalla.work.queued
 import io.github.theprismsystem.savehalla.work.queuedPackages
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,7 +50,7 @@ class StatusViewModel(
     private val graph = SyncGraph.get(app)
     private val work = WorkManager.getInstance(app)
     private val versions = MutableStateFlow<Map<String, Int>>(emptyMap())
-    private val ticks = flow { while (true) emit(System.currentTimeMillis()).also { delay(TICK_MS) } }
+    private val ticks = tickEvery(TICK_MS).map { System.currentTimeMillis() }
     private val focusedKey = MutableStateFlow<String?>(null)
     private val onScreen = MutableStateFlow(false)
 
@@ -146,7 +147,7 @@ class StatusViewModel(
             platform = slug?.let { catalog.platformName(it) ?: it },
             romId = rom?.id,
             layout = row.pkg?.let { Versions.layoutOf(it, row.path, records, graph.definitions) },
-            deviceAtMs = record?.snapshot?.values?.maxOfOrNull { it.mtimeMs },
+            deviceAtMs = record?.snapshot?.changedAtMs(),
             rommAtMs = record?.inRommAtMs,
             emulatorVersion = record?.emulatorVersion,
             stateSlots = record?.stateSlots().orEmpty(),

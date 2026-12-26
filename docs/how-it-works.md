@@ -1,8 +1,10 @@
 # How SaveHalla works
 
 SaveHalla is two programs: the app you see, and a helper that runs as root. The app
-does everything except read and write the emulators' folders, which other apps can't
-open. The helper does only that, and only for the app.
+does everything except read and write the emulators' own folders, which other apps can't
+open. The helper does only that, and only for the app. Saves in shared storage, such as
+Azahar's, WatermelonDS's or those in a folder you picked in an emulator, the app reads and
+writes itself.
 
 ## From closing a game to RomM
 
@@ -26,10 +28,14 @@ too, and the next uses the default folder, as the emulator does by then.
 ## Two-way sync
 
 You pick a mode during setup and can change it in Settings. Back up only, the default,
-sends saves to RomM and never changes them on the device. Two-way sync also brings
+sends saves to RomM and changes one on the device only when you restore an older version
+yourself. Two-way sync also brings
 newer saves from RomM back. In two-way sync every device uploads a game's save to the
 same slot in RomM, named `autosave`, where Back up only uses a slot named after the
 device.
+
+Save states have no slots or versions in RomM. In both modes, the newest upload of a state
+replaces the one before it, whichever device either came from.
 
 ### After you close a game
 
@@ -42,6 +48,9 @@ a copy already under way finishes first. The check every 6 hours does the same.
 If RomM's newest save is older than the one this device last synced, as after RomM is
 restored from a backup, SaveHalla treats it as a conflict and asks.
 
+Deleting a save doesn't sync. One deleted on the device comes back from RomM, and one
+deleted in RomM is uploaded again.
+
 ### When you start a game
 
 The helper pauses the emulator as it starts, before it can load a save, and tells
@@ -53,8 +62,9 @@ When RomM has a newer save, a popup over the emulator says so. Press A for Use R
 or B for Keep this one. The emulator goes on once you answer, or after 45 seconds
 without one. The popup closes sooner if waiting longer would leave the download less
 than 15 seconds of the helper's one-minute hold. Without an answer the emulator starts
-with the device's save, and the choice waits on the Status screen. So does a save that
-fails to come down, with a notification. The popup needs permission to draw over other
+with the device's save, and the choice waits on the Status screen until the next sync. By
+then, a save that changed only in RomM comes down without asking. A choice also waits for a save that
+failed to come down, with a notification. The popup needs permission to draw over other
 apps, which the helper turns on the first time it's needed. If Android refuses, the
 choice waits on the Status screen and a notification says RomM has a newer save.
 
@@ -169,7 +179,8 @@ SaveHalla starts the helper with what the device has:
   it as root, so pick it right after SaveHalla asks for it.
 
 With Start at boot on, SaveHalla starts the helper again after each restart. If it
-stops, the Status screen and the notification say so, with a button to start it.
+stops, the Status screen says so and has a button to start it. The notification says so too,
+and tapping it opens SaveHalla.
 
 The Run script as Root menu has no hook at boot of its own. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so with Start at boot on, the helper adds its
@@ -187,9 +198,10 @@ SaveHalla scans the game folders you add, and the game folders each watched
 emulator's settings name, and matches each game with RomM. Games installed inside an
 emulator's own folder are read through the helper while that emulator syncs.
 
-The matching goes in this order:
+An answer you gave earlier to "Which game is this?" always counts first. Otherwise the
+matching goes in this order:
 
-1. By file: the same hash as a file in RomM. A file over 256 MB is hashed only when its
+1. By file: the same hash as a file in RomM, for a game on the same system. A file over 256 MB is hashed only when its
    game ID doesn't settle the match.
 2. By game ID: the ID read from the game's header, such as `GSHE01` for a GameCube
    disc, against RomM's games for that system.
@@ -214,7 +226,8 @@ their saves can sync. Turning it on asks you to sign in again, because uploading
 RomM's permission to add games. It runs on Wi-Fi or another unmetered network, twice a
 day and when you turn it on.
 
-- It uploads only games on systems RomM already has. A game on a system RomM lacks
+- It uploads only games on the systems of the emulators you turned on, and only on systems
+  RomM already has. A game on a system RomM lacks
   shows a note on the Games screen, and SaveHalla tries again once you add the system.
 - It skips games you answered "Which game is this?" for, games kept as folders, games
   installed inside an emulator and multi-disc playlists. A cue or gdi sheet goes first,

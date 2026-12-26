@@ -14,10 +14,8 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
@@ -202,13 +200,13 @@ class EmulatorSync(
         val redirects = watch.redirectsFor(definition, pkg, root)
         val routed = redirects.over(watch, root)
         val places =
-            if (definition.saveModel != SaveModel.Plain) {
-                when (val plan = corePlan(stores, definition, pkg, root, routed)) {
-                    CorePlan.SyncsItself -> emptyList()
-                    is CorePlan.Groups -> plan.groups.map { Place(it.definition, it.root, it) }
-                }
-            } else {
-                listOf(Place(definition, root, redirects = redirects))
+            when (val model = definition.saveModel) {
+                SaveModel.Plain -> listOf(Place(definition, root, redirects = redirects))
+                is SaveModel.Grouped ->
+                    when (val plan = corePlan(stores, model, definition.at(pkg, root), routed)) {
+                        CorePlan.SyncsItself -> emptyList()
+                        is CorePlan.Groups -> plan.groups.map { Place(it.definition, it.root, it) }
+                    }
             }
         watch.cut.firstOrNull()?.let { return LaunchGlances(emptyList(), unreadFolder(it)) }
         val all = targets(definition, catalog.cached(), hash = false).first
@@ -358,10 +356,11 @@ class EmulatorSync(
                         .orEmpty()
                 refresh(definition)
                 val result =
-                    if (definition.saveModel != SaveModel.Plain) {
-                        CoreRun(definition, pkg, root, routed, runner).run(watch.cut)
-                    } else {
-                        backUp(Place(definition, root, redirects = redirects, cut = watch.cut), pkg, routed, runner)
+                    when (val model = definition.saveModel) {
+                        SaveModel.Plain ->
+                            backUp(Place(definition, root, redirects = redirects, cut = watch.cut), pkg, routed, runner)
+                        is SaveModel.Grouped ->
+                            CoreRun(model, definition.at(pkg, root), routed, runner).run(watch.cut)
                     }
                 if (lost.isEmpty() || result !is SyncResult.Ran) result else result.telling(lostCopiesNote(lost))
             }
@@ -417,9 +416,9 @@ class EmulatorSync(
             }
         val outcome = result.outcome
         stores.records.update { all ->
-            all
-                .withProfileQuestion(pkg, outcome, settings.profiles[pkg])
-                .copy(saveRoots = all.saveRoots + (pkg to root))
+            val asked = all.withProfileQuestion(pkg, outcome, settings.profiles[pkg])
+            // A core's folder isn't the emulator's; its run notes that one at the end.
+            if (group == null) asked.copy(saveRoots = asked.saveRoots + (pkg to root)) else asked
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes =
@@ -436,16 +435,19 @@ class EmulatorSync(
      * synced one group of games sharing a save folder and layout at a time.
      */
     private inner class CoreRun(
-        private val definition: EmulatorDefinition,
-        private val pkg: String,
-        private val root: String,
+        private val model: SaveModel.Grouped,
+        private val at: Installed,
         private val access: SaveRootAccess,
         private val runner: Runners,
     ) {
+        private val definition = at.definition
+        private val pkg = at.pkg
+        private val root = at.root
+
         /** [cut] holds the folders whose listing stopped short before this. */
         suspend fun run(cut: Set<String>): SyncResult {
             val watch = WalkWatch(access)
-            val plan = corePlan(stores, definition, pkg, root, watch)
+            val plan = corePlan(stores, model, at, watch)
             val short = cut + watch.cut
             stores.records.update { all ->
                 val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty()
@@ -609,112 +611,41 @@ class EmulatorSync(
     }
 }
 
-/** How a per-core or melonDS emulator groups the games of [definition]'s platforms. */
-private suspend fun corePlan(
-    stores: SyncStores,
-    definition: EmulatorDefinition,
+/** An emulator's package on this device and the save root it uses. */
+private class Installed(
+    val definition: EmulatorDefinition,
+    val pkg: String,
+    val root: String,
+)
+
+private fun EmulatorDefinition.at(
     pkg: String,
     root: String,
+) = Installed(this, pkg, root)
+
+/** How an emulator of a grouped [model] groups the games of its platforms. */
+private suspend fun corePlan(
+    stores: SyncStores,
+    model: SaveModel.Grouped,
+    at: Installed,
     access: SaveRootAccess,
 ): CorePlan {
+    val definition = at.definition
     val games =
         stores.library
             .read()
             .games
             .filter(definition::plays)
-    val model = definition.saveModel
-    return if (model is SaveModel.Melon) {
-        MelonPlanner.plan(definition, pkg, access.readSettings(PathTemplate.resolve(model.keys.file, pkg)), games)
-    } else {
-        RetroArchPlanner(access).plan(definition, pkg, root, stores.settings.read().serverUrl, games)
-    }
-}
-
-/**
- * The memory cards a run read, each once. A card that won't read until it changes, such as a damaged one,
- * counts as holding no games and goes in [unreadable], by its path below the root, with sigil's reason.
- * Each is read where it really is, since [redirects] can move a card or its folder out of the root.
- */
-private class CardReads(
-    private val collector: SaveCollector,
-    private val layout: String,
-    private val root: String,
-    private val redirects: Redirects,
-) {
-    private val read = HashMap<String, List<String>>()
-    val unreadable = sortedMapOf<String, String>()
-
-    fun ids(path: String): List<String> =
-        read.getOrPut(path) {
-            try {
-                collector.cardIds(layout, root, redirects.real(root, path))
-            } catch (e: UnreadableCard) {
-                unreadable[path] = e.reason
-                emptyList()
-            }
+    return when (model) {
+        is SaveModel.Melon -> {
+            val settings = access.readSettings(PathTemplate.resolve(model.keys.file, at.pkg))
+            MelonPlanner.plan(definition, at.pkg, settings, games)
         }
-
-    /** Reads every card again, for a plan made from a fresh walk. */
-    fun forget() {
-        read.clear()
-        unreadable.clear()
+        SaveModel.PerCore ->
+            RetroArchPlanner(access).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, games)
     }
 }
 
 /** Every save and state file [target] has in this plan. */
 private fun BackupPlan.filesOf(target: GameTarget): Set<String> =
     entries[target.game.path].orEmpty().keys + stateFiles[target.game.path].orEmpty().keys
-
-/** What to say of [games] whose restore stopped partway and whose safety copy can't be used any more. */
-private fun lostCopiesNote(games: List<String>): String =
-    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the copy kept of the " +
-        "save from before it is gone. Check that save, and restore an older version if it's damaged."
-
-/** Which memory cards held up a run;[pulls] adds that two-way sync waits. */
-private fun unreadableCardsNote(
-    cards: Map<String, String>,
-    pulls: Boolean,
-): String {
-    val named = cards.entries.joinToString(", ") { (path, reason) -> "$path ($reason)" }
-    val note = "SaveHalla can't read the memory card $named, so the saves on it aren't backed up"
-    return if (pulls) "$note, and two-way sync waits until it can read it." else "$note."
-}
-
-private fun unreadFolder(folder: String) = "SaveHalla couldn't read every file in $folder."
-
-/** Why some of [root]'s saves may be missing from a run; [pulls] adds that two-way sync waits. */
-private fun truncatedNote(
-    root: String,
-    pulls: Boolean,
-): String {
-    val note =
-        "SaveHalla couldn't read every file in $root. It reads up to 20,000 and skips any it can't open. " +
-            "Saves there may not be backed up"
-    return if (pulls) "$note, and two-way sync waits until it can read them all." else "$note."
-}
-
-/** The files directly in the root and everything under the save and state folders, relative to the root. */
-private suspend fun snapshot(
-    root: String,
-    folders: List<String>,
-    access: SaveRootAccess,
-): SaveSnapshot {
-    val top = access.walk(root, 1)
-    val below = folders.map { folder -> folder to access.walk("$root/$folder", MAX_DEPTH) }
-    val entries =
-        top?.entries.orEmpty().filter { !it.isDirectory } +
-            below.flatMap { (folder, walked) -> walked?.entries.orEmpty().map { it.copy(path = "$folder/${it.path}") } }
-    val truncated = top?.truncated == true || below.any { (_, walked) -> walked?.truncated == true }
-    val empty = below.flatMap { (folder, walked) -> walked?.emptyFolders().orEmpty().map { "$folder/$it" } }.toSet()
-    return SaveSnapshot(entries.associateBy { it.path }, truncated, empty)
-}
-
-/** The folders with nothing in them; what's in one at [MAX_DEPTH] wasn't looked at. */
-private fun Walked.emptyFolders(): List<String> {
-    val holding = entries.map { it.path.substringBeforeLast('/', "") }.toSet()
-    return entries
-        .filter { it.isDirectory && it.path !in holding && it.path.count { c -> c == '/' } < MAX_DEPTH - 1 }
-        .map { it.path }
-}
-
-private const val MAX_DEPTH = 12
