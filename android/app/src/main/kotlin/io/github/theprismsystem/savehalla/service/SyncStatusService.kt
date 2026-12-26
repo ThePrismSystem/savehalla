@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Keeps a connection to the root helper while the ongoing notification is on: sees emulators
+ * Keeps a connection to the root helper while the ongoing notification is on. It sees emulators
  * close, queues their uploads, and keeps the notification's one line up to date.
  */
 @DeviceOnly
@@ -199,7 +199,8 @@ class SyncStatusService : Service() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, SyncStatusService::class.java))
             } catch (_: IllegalStateException) {
-                // Android refuses to start it from the background; the next time the app opens starts it.
+                // Android refuses to start it from the background. The app starts it the next time
+                // it opens.
             }
         }
     }

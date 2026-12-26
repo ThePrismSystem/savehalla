@@ -40,7 +40,7 @@ class SetupSignIn(
     private val current = MutableStateFlow<SignInUi>(SignInUi.Address(""))
     val state: StateFlow<SignInUi> = current
 
-    /** The check or sign-in under way; it ends when the address changes or its screen closes. */
+    /** The check or sign-in under way. It ends when the address changes or its screen closes. */
     private var job: Job? = null
 
     fun cancel() {
@@ -65,7 +65,7 @@ class SetupSignIn(
 
     /**
      * Checks the typed address and signs in to the RomM there. One typed without a scheme is tried
-     * over https; when that gets no answer, the player is asked before http, which isn't encrypted.
+     * over https. When that gets no answer, the player is asked before http, which isn't encrypted.
      */
     fun check() {
         val typed = (current.value as? SignInUi.Address)?.text ?: return

@@ -11,13 +11,18 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 
 /**
- * One value kept as JSON in [file], with a copy of the last good write as `<name>.bak`. Writes go to
- * a temporary file that is synced and renamed over the old one, so a crash leaves the old value or
- * the new one. A file that no longer parses is kept beside it as `<name>.corrupt` and the backup takes
- * its place; with no usable backup the default is used and [onReset] hears of it. A value a newer
- * version wrote, such as an enum constant this one doesn't know, falls back to that field's default.
- * [upgrade] brings a value written by an older version up to date as it is read. Every field added to a
- * stored class needs a default, or files from before it reset; StoredFilesTest reads those of each release.
+ * One value kept as JSON in [file], with a copy of the last good write as `<name>.bak`. Writes go
+ * to a temporary file that is synced and renamed over the old one. So a crash leaves the old value
+ * or the new one.
+ *
+ * A file that no longer parses is kept beside it as `<name>.corrupt` and the backup takes its
+ * place. With no usable backup the default is used and [onReset] hears of it. A value a newer
+ * version wrote, such as an enum constant this one doesn't know, falls back to that field's
+ * default.
+ *
+ * [upgrade] brings a value written by an older version up to date as it is read. Every field added
+ * to a stored class needs a default, or files from before it reset. StoredFilesTest reads those of
+ * each release.
  */
 class JsonFileStore<T>(
     private val file: File,
@@ -76,7 +81,7 @@ class JsonFileStore<T>(
         }
     }
 
-    /** Reads, changes and writes the value with no other update in between; returns the new value. */
+    /** Reads, changes and writes the value with no other update in between. Returns the new value. */
     fun update(block: (T) -> T): T =
         synchronized(lock) {
             val next = block(read())

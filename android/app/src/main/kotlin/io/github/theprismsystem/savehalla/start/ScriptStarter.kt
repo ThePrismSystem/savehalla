@@ -11,9 +11,10 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 
 /**
- * Starts the helper through the firmware's "Run script as Root" menu: writes the start file, which the
- * player then picks in that menu. Any app with files access can change it there, and the menu runs it as
- * root, so the file is made anew each time and deleted once the helper runs.
+ * Starts the helper through the firmware's "Run script as Root" menu. It writes the start file,
+ * which the player then chooses in that menu. Any app with files access can change the file there,
+ * and the menu runs it as root. So the file is made anew each time and deleted once the helper
+ * runs.
  */
 @DeviceOnly
 class ScriptStarter(

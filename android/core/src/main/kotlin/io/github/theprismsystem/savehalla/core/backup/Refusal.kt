@@ -32,8 +32,8 @@ sealed interface Refusal {
     }
 
     /**
-     * Reading or writing failed. Some files of a restore may be written; [state] is then sigil's note
-     * that the restore didn't finish.
+     * Reading or writing failed. Some files of a restore may be written. [state] is then sigil's
+     * note that the restore didn't finish.
      */
     class Io(
         val problem: String?,

@@ -141,7 +141,7 @@ class StatusViewModel(
     ): FocusDetails {
         val record = row.pkg?.let { records.game(it, row.path) }
         val rom = record?.let { catalog.byId(it.romId) }
-        // A game waiting for an answer has no RomM game yet; its candidates share its platform.
+        // A game waiting for an answer has no RomM game yet. Its candidates share its platform.
         val slug = (rom ?: (matches[row.path] as? MatchResult.Several)?.candidates?.firstOrNull())?.platformSlug
         return FocusDetails(
             platform = slug?.let { catalog.platformName(it) ?: it },
@@ -156,8 +156,8 @@ class StatusViewModel(
     }
 
     /**
-     * The game the Status screen has focused while it's on screen: the one picked last, or the
-     * first row, as the screen picks before the player moves.
+     * The game the Status screen has focused while it's on screen. This is the one chosen last, or
+     * the first row, as the screen chooses before the player moves.
      */
     val focused: StateFlow<FocusUi?> =
         combine(state, focusedKey, onScreen) { current, key, shown ->

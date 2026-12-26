@@ -5,8 +5,9 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 
 /**
  * Decides which starting emulators the helper holds, and for how long. A cold start is held once
- * its process has attached; a warm start, an activity created in a process that had counted as
- * closed. A hold the app hasn't acknowledged ends after [answerMs]; any hold ends after [limitMs].
+ * its process has attached. A warm start is an activity created in a process that had counted as
+ * closed, and is held too. A hold the app hasn't acknowledged ends after [answerMs]. Any hold ends
+ * after [limitMs].
  */
 class LaunchGate(
     private val answerMs: Long = 3_000,
@@ -29,7 +30,7 @@ class LaunchGate(
 
     private val holds = LinkedHashMap<Int, Hold>()
 
-    /** The hold [event] starts, if any; one read late at [nowMs] starts none. A death ends its process's hold. */
+    /** The hold [event] starts, if any. One read late at [nowMs] starts none. A death ends its process's hold. */
     fun onEvent(
         event: HelperEvent,
         hold: Set<String>,
@@ -46,7 +47,7 @@ class LaunchGate(
         return Hold(event.pkg, event.pid, event.atMs).also { holds[event.pid] = it }
     }
 
-    /** Marks the hold acknowledged; false when there is no such hold. */
+    /** Marks the hold acknowledged. False when there is no such hold. */
     fun ack(
         pkg: String,
         pid: Int,

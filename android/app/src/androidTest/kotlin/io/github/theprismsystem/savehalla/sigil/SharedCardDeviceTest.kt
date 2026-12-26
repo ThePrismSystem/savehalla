@@ -21,7 +21,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 /**
- * Sigil on a synthetic Dolphin memory card that two games share: it takes one game's save off the
+ * Sigil on a synthetic Dolphin memory card that two games share. It takes one game's save off the
  * card and puts it back without touching the other game's.
  */
 @RunWith(AndroidJUnit4::class)
@@ -93,7 +93,8 @@ class SharedCardDeviceTest {
         assertEquals("01-GSHE-SaveHalla.gci", collected.artifact)
         val taken = unit.readBytes()
         assertEquals(gshe.size, taken.size)
-        // The entry's first block is where the save sat on the card; the blocks themselves are the save's.
+        // The entry's first block is where the save sat on the card. The blocks themselves are the
+        // save's.
         assertContentEquals(gshe.copyOfRange(ENTRY, gshe.size), taken.copyOfRange(ENTRY, taken.size))
     }
 

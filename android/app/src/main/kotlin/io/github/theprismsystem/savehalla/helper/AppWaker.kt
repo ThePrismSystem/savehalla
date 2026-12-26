@@ -7,9 +7,9 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /**
- * Starts the app when the helper needs it and it isn't connected: when an emulator closes, so it
- * can back up, and when one is held, so it can check RomM. `am broadcast` ends only once the app has
- * answered, up to a minute for a hold, so each runs on its own thread.
+ * Starts the app when the helper needs it and it isn't connected. That is when an emulator closes,
+ * so the app can back up, and when one is held, so it can check RomM. `am broadcast` ends only once
+ * the app has answered, up to a minute for a hold. So each runs on its own thread.
  */
 @DeviceOnly
 object AppWaker {
@@ -73,7 +73,7 @@ object AppWaker {
 }
 
 /**
- * Runs [attempt], which answers an exit code, once more when it fails; [failed] hears the code of
+ * Runs [attempt], which answers an exit code, once more when it fails. [failed] hears the code of
  * each failed run. True when a run succeeded.
  */
 internal fun runTwice(

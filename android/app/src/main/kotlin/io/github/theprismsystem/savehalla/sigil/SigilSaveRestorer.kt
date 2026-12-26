@@ -10,7 +10,10 @@ import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
 import io.github.theprismsystem.savehalla.files.noting
 import java.io.File
 
-/** Sigil's restore, with the arguments the collect adapter passes; [access] picks how sigil reaches each save root. */
+/**
+ * Sigil's restore, with the arguments the collect adapter passes. [access] chooses how sigil
+ * reaches each save root.
+ */
 @DeviceOnly
 class SigilSaveRestorer(
     private val access: (saveRoot: String) -> SigilFileAccess,

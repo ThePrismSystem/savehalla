@@ -154,7 +154,7 @@ class DefinitionFixturesTest {
         val source = definition("pcsx2").saveRootFrom.first()
         val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
         assertEquals("/storage/1234-ABCD/Android/data/com.armsx2/files", source.rootFrom(prefs))
-        // Older versions stored the picked folder as a document tree link.
+        // Older versions stored the chosen folder as a document tree link.
         val legacy =
             "<map><string name=\"systemDir\">" +
                 "content://com.android.externalstorage.documents/tree/primary%3APCSX2</string></map>"
@@ -278,7 +278,7 @@ class DefinitionFixturesTest {
         }
         assertEquals("SCUS-97199.ps2", slot(true, "Mcd001.ps2", game))
         assertEquals("SCUS-97199.ps2", slot(true, null, game))
-        // A card picked for every game, or one game, stays, as ARMSX2's withOwnCard keeps it.
+        // A card chosen for every game, or one game, stays, as ARMSX2's withOwnCard keeps it.
         assertEquals("Mine.ps2", slot(true, "Mine.ps2", game))
         assertEquals("mcd001.ps2", slot(false, "mcd001.ps2", game))
         assertEquals("mcd001.ps2", slot(true, "mcd001.ps2", game.copy(titleId = "")))
@@ -393,8 +393,8 @@ class DefinitionFixturesTest {
         strings.joinToString("", "<map>", "</map>") { (key, value) -> "<string name=\"$key\">$value</string>" }
 
     /**
-     * The folders [id]'s settings in the fixture [fixture] move, with `{android_data}/files` and `{root}` as the
-     * fixture and `/data/root` as the save root for relative paths.
+     * The folders [id]'s settings in the fixture [fixture] move. `{android_data}/files` and
+     * `{root}` are the fixture, and `/data/root` is the save root for relative paths.
      */
     private fun moved(
         id: String,
@@ -408,7 +408,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun edenReadsMovedSaveAndNandFolders() {
-        // Android's [UI] Paths keys win over [Data Storage]; an empty save folder means the NAND's.
+        // Android's [UI] Paths keys win over [Data Storage]. An empty save folder means the NAND's.
         assertEquals(
             mapOf(
                 "nand" to "/storage/1234-ABCD/Eden/nand",
@@ -430,7 +430,8 @@ class DefinitionFixturesTest {
     fun dolphinIniMovesCardsAndGciFolders() {
         assertEquals("{root}/Config/Dolphin.ini", definition("dolphin").dolphinCards)
         val ini = checkNotNull(readerFor("dolphin-moved")("Config/Dolphin.ini"))
-        // A custom card or GCI folder keeps its name and takes the game's region; GCI folders say JPN for Japan.
+        // A custom card or GCI folder keeps its name and takes the game's region. GCI folders say
+        // JPN for Japan.
         assertEquals(
             mapOf(
                 "GC/MemoryCardA.USA.raw" to "/storage/1234-ABCD/Dolphin/Cards/Mine.USA.raw",
@@ -473,7 +474,8 @@ class DefinitionFixturesTest {
     @Test
     fun duckStationGameSettingsMoveItsCards() {
         val duckstation = definition("duckstation")
-        // Relative folders are below the data folder; a relative card path is below the card folder.
+        // Relative folders are below the data folder. A relative card path is below the card
+        // folder.
         assertEquals(
             mapOf(
                 "memcards" to "/storage/1234-ABCD/PSX/cards",
@@ -501,7 +503,7 @@ class DefinitionFixturesTest {
         val duckstation = definition("duckstation")
         val ff7 = GameIdentity("psx", "SCUS-94163", "SCUS-94163", "SCUS-94163", 0)
         val folder = { relative: String -> "/data/root/$relative" }
-        // A relative card is below the card folder; an absolute one is used as it is.
+        // A relative card is below the card folder. An absolute one is used as it is.
         val files =
             mapOf(
                 "SCUS-94163.ini" to "[MemoryCards]\nCard1Type = Shared\nCard1Path = ff7.mcd\nCard2Path = /sd/two.mcd\n",

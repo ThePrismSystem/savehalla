@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The shell checks. Each job in .github/workflows/shell.yml runs one step; run
-# `all` locally before pushing.
+# The shell checks. Each job in .github/workflows/shell.yml runs one step. Run `all` locally before
+# pushing.
 
 usage() {
   cat <<USAGE

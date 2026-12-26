@@ -13,9 +13,9 @@ interface SaveRestorer {
 }
 
 /**
- * [collect] names the game and save root; [overwriteLocal] replaces saves changed since the last sync.
- * [unitName] is the unit's file name as RomM has it, which places a lone cartridge, VMU or controller
- * pak save. [note] hears the full path of each file just before the restore writes it.
+ * [collect] names the game and save root. [overwriteLocal] replaces saves changed since the last
+ * sync. [unitName] is the unit's file name as RomM has it, which places a lone cartridge, VMU or
+ * controller pak save. [note] hears the full path of each file just before the restore writes it.
  */
 data class RestoreRequest(
     val collect: CollectRequest,
@@ -30,7 +30,7 @@ sealed interface RestoreResult {
         val state: ByteArray,
     ) : RestoreResult
 
-    /** The saves on the device changed since the last sync; nothing was written. */
+    /** The saves on the device changed since the last sync. Nothing was written. */
     data object Conflict : RestoreResult
 
     /** Sigil refused. After [Refusal.Io], or once [RestoreRequest.note] has heard of a file, some may be written. */

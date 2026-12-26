@@ -77,10 +77,10 @@ data class ConflictKey(
 }
 
 /**
- * Whose saves a state of sigil's is about. It covers every game of a platform in one emulator package's
- * save folder; for hakuX, whose saves SaveHalla reads itself, it covers one game, named by [saveId].
- * Stored as `<pkg>:<platform>/<layout>`, with the save ID after another slash. Alpha.2 left the package
- * out, which reads as a key with an empty [pkg].
+ * Whose saves a state of sigil's is about. It covers every game of a platform in one emulator
+ * package's save folder. For hakuX, whose saves SaveHalla reads itself, it covers one game, named
+ * by [saveId]. Stored as `<pkg>:<platform>/<layout>`, with the save ID after another slash. Alpha.2
+ * left the package out, which reads as a key with an empty [pkg].
  */
 @Serializable(with = SigilStateKey.AsText::class)
 data class SigilStateKey(

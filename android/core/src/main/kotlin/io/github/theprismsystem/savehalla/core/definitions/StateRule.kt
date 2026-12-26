@@ -66,7 +66,7 @@ private const val HEX = 16
 private const val WII_TITLE = 16
 
 internal fun asciiOfHex(hex: String): String? {
-    // A Wii title's ID is two halves; the second is the game's.
+    // A Wii title's ID is two halves. The second is the game's.
     val own = if (hex.length == WII_TITLE) hex.takeLast(WII_TITLE / 2) else hex
     val bytes =
         own
@@ -79,8 +79,9 @@ internal fun asciiOfHex(hex: String): String? {
 }
 
 /**
- * Whether [path], relative to the save root, is a state rather than a save: any file in [folder],
- * except that where saves share it ([saveFolder], as RetroArch allows) only files named like states.
+ * Whether [path], relative to the save root, is a state rather than a save. That is any file in
+ * [folder]. Where saves share the folder ([saveFolder], as RetroArch allows), only files named like
+ * states count.
  */
 fun StateRule.holds(
     path: String,

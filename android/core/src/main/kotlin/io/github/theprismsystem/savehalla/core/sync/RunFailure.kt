@@ -5,7 +5,7 @@ import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Why an emulator's sync run stopped early. [Retry] is worth running again soon; [Stop] waits for
+ * Why an emulator's sync run stopped early. [Retry] is worth running again soon. [Stop] waits for
  * the next close or check.
  */
 sealed interface RunFailure {

@@ -37,13 +37,13 @@ import java.util.zip.ZipFile
 sealed interface PullOutcome {
     data object Pulled : PullOutcome
 
-    /** The device's save changed since the last sync; nothing was replaced. */
+    /** The device's save changed since the last sync. Nothing was replaced. */
     data object Conflict : PullOutcome
 
-    /** The emulator runs now, or is about to; nothing was replaced. */
+    /** The emulator runs now, or is about to. Nothing was replaced. */
     data object Running : PullOutcome
 
-    /** This game couldn't be pulled, and its save is as it was; its record says why. */
+    /** This game couldn't be pulled, and its save is as it was. Its record says why. */
     data class Failed(
         val reason: String,
     ) : PullOutcome
@@ -51,14 +51,14 @@ sealed interface PullOutcome {
     /** The restore stopped partway, and the save from before it goes back only on the next run. */
     data object Incomplete : PullOutcome
 
-    /** Sigil can't tell which of the emulator's profiles the save is for; nothing was replaced. */
+    /** Sigil can't tell which of the emulator's profiles the save is for. Nothing was replaced. */
     data class NeedsProfile(
         val profiles: List<String>,
     ) : PullOutcome
 
     data object SignedOut : PullOutcome
 
-    /** RomM couldn't be reached or failed; try again later. */
+    /** RomM couldn't be reached or failed. Try again later. */
     data class Retry(
         val reason: String,
     ) : PullOutcome
@@ -72,8 +72,9 @@ class PullEnvironment(
 )
 
 /**
- * One emulator's save root as a sync run found it. [proceed] is asked right before each write whether
- * the emulator is still closed or held; when it says no, the pull answers [PullOutcome.Running].
+ * One emulator's save root as a sync run found it. [proceed] is asked right before each write
+ * whether the emulator is still closed or held. When it says no, the pull answers
+ * [PullOutcome.Running].
  */
 class PullPass(
     val run: EmulatorRun,
@@ -88,10 +89,13 @@ fun EmulatorRun.pullPass(
 ): PullPass = PullPass(this, Redirects(redirects).over(access, saveRoot), proceed)
 
 /**
- * Brings a save or state down from RomM in place of the device's. The download comes first, so a
- * failed one changes nothing; then the files about to be replaced go to the safety copies; then
- * sigil, or for a state a plain write, puts RomM's copy in place. The record changes only once the
- * new files are in place, and an answer that asked for them is used up with it.
+ * Brings a save or state down from RomM in place of the device's. The order keeps the device's save
+ * safe:
+ * 1. The download comes first, so a failed one changes nothing.
+ * 2. The files about to be replaced go to the safety copies.
+ * 3. Sigil, or for a state a plain write, puts RomM's copy in place.
+ * 4. The record changes only once the new files are in place. An answer that asked for them is used
+ * up with it.
  */
 class PullRunner(
     private val client: SaveSource,
@@ -344,8 +348,9 @@ class PullRunner(
 }
 
 /**
- * The content path to restore [target]'s save under. An emulator that names a card after the game's title
- * gets the title its card has, or for a game without one, the title it should; null when that can't be told.
+ * The content path to restore [target]'s save under. For an emulator that names a card after the
+ * game's title, this has the title its card has. A game without a card gets the title it should
+ * have. Null when that can't be told.
  */
 private fun EmulatorRun.restorePath(
     target: GameTarget,
@@ -360,8 +365,8 @@ private const val CARD_TYPE = "Card1Type"
 private const val PER_TITLE = "PerGameTitle"
 
 /**
- * Whether [unit] has the size RomM listed for [save]. A save's hash is of what's in it, which only sigil
- * can tell, so the size is what shows a proxy's page or a cut-off file sent in its place.
+ * Whether [unit] has the size RomM listed for [save]. A save's hash is of what's in it, which only
+ * sigil can tell. So the size is what shows a proxy's page or a cut-off file sent in its place.
  */
 private fun isWhole(
     unit: File,
@@ -370,7 +375,7 @@ private fun isWhole(
 
 /**
  * Whether [file] is the state RomM listed. RomM hashes a state as the MD5 of its bytes, or its own
- * way when the state is a zip archive; a zip, or a state listed without a hash, isn't checked.
+ * way when the state is a zip archive. A zip, or a state listed without a hash, isn't checked.
  */
 private fun matchesRomm(
     file: File,
@@ -387,7 +392,7 @@ private class NamedUnit(
 )
 
 /**
- * [pulled] is RomM's save the next sync compares with, recorded once it's restored; an older
+ * [pulled] is RomM's save the next sync compares with, recorded once it's restored. An older
  * version has none, and the record says to upload it instead.
  */
 private class SaveRestore(

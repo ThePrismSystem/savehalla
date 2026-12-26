@@ -11,7 +11,7 @@ class GameReader internal constructor(
     val version: String,
     private val hashLimit: Long,
 ) {
-    /** [game] with its ID read, if this version hasn't yet; as it was if the file can't be read. */
+    /** [game] with its ID read, if this version hasn't yet. As it was if the file can't be read. */
     fun identify(game: LocalGame): LocalGame =
         if (game.identifiedBy == version || game.isFolder) {
             game
@@ -35,7 +35,7 @@ class GameReader internal constructor(
         return if ((read.contentSize ?: read.size) <= hashLimit) ensureHashes(read) else read
     }
 
-    /** The game with its hashes, reading them now if the scan skipped them; without them if the file can't be read. */
+    /** The game with its hashes, reading them now if the scan skipped them. Without them if the file can't be read. */
     fun ensureHashes(game: LocalGame): LocalGame =
         if (game.hashes != null || game.isFolder) {
             game

@@ -18,7 +18,7 @@ object EdenSaves {
     /** How deep the folders in [ACCOUNTS] and [DEVICES] go. */
     const val DEPTH = 3
 
-    /** The older folders the newer ones, listed in [accounts] and [devices], stand for; [saves] is `user/save`. */
+    /** The older folders the newer ones, listed in [accounts] and [devices], stand for. [saves] is `user/save`. */
     fun redirects(
         saves: String,
         accounts: Walked?,

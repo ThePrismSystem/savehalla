@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * [PinnedFolders] on open folder descriptors. Os has no openat, but a path through
  * /proc/self/fd/<n> starts at the folder that descriptor holds, wherever the folder has moved
- * since, so opening `/proc/self/fd/<n>/<name>` with O_NOFOLLOW is openat for a single name.
+ * since. So opening `/proc/self/fd/<n>/<name>` with O_NOFOLLOW is openat for a single name.
  */
 @DeviceOnly
 class ProcFolders : PinnedFolders {
@@ -68,7 +68,7 @@ class ProcFolders : PinnedFolders {
         return kept.fd
     }
 
-    /** [fd] as a descriptor that closes itself; [fd] is closed. */
+    /** [fd] as a descriptor that closes itself. [fd] is closed. */
     private fun adopt(fd: FileDescriptor): ParcelFileDescriptor =
         try {
             ParcelFileDescriptor.dup(fd)
@@ -89,7 +89,7 @@ class ProcFolders : PinnedFolders {
 
     /**
      * Opens [path] for reading without following a link at its last name. O_NONBLOCK keeps a pipe
-     * left at the name from stalling the open; it changes nothing for files and folders.
+     * left at the name from stalling the open. It changes nothing for files and folders.
      */
     private fun openNoFollow(path: String): FileDescriptor =
         try {

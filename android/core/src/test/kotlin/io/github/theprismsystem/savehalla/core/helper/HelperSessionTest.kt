@@ -203,8 +203,8 @@ class HelperSessionTest {
         }
 
     /**
-     * Like a local socket's stream on Android: closing it doesn't wake a read blocked on it; shutting
-     * the socket down does.
+     * Like a local socket's stream on Android: closing it doesn't wake a read blocked on it.
+     * Shutting the socket down does.
      */
     private class QuietStream : InputStream() {
         val reading = CountDownLatch(1)

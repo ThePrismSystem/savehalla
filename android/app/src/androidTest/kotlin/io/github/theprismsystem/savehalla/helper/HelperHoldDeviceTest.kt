@@ -41,7 +41,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Needs the helper running as root and the stand-in emulator installed; scripts/device-test.sh does both. */
+/** Needs the helper running as root and the stand-in emulator installed. scripts/device-test.sh does both. */
 @RunWith(AndroidJUnit4::class)
 class HelperHoldDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -13,7 +13,7 @@ data class MatchAnswers(
         romId: Int?,
     ) = copy(byPath = byPath + (path to romId))
 
-    /** As [with], for a file picked over others the player said were [romId] before; those are matched afresh. */
+    /** As [with], for a file chosen over others the player said were [romId] before. Those are matched afresh. */
     fun insteadOfOthers(
         path: String,
         romId: Int?,

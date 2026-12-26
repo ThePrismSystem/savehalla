@@ -15,7 +15,7 @@ class ZippedGame private constructor(
 ) {
     val extension: String = extensionOf(entry)
 
-    /** [block] with the game unpacked to a file of its own, which is deleted after; an entry over [limit] throws. */
+    /** [block] with the game unpacked to a file of its own, which is deleted after. An entry over [limit] throws. */
     fun <T> unpacked(
         limit: Long,
         block: (File) -> T,
@@ -91,7 +91,7 @@ internal class ZippedGames(
     fun hash(file: File): FileHashes =
         find(file)?.let { game -> game.unpacked(game.size) { FileHasher.hash(it) } } ?: FileHasher.hash(file)
 
-    /** [game] read from a copy of [zipped], the one in its archive; one over the hash limit isn't unpacked. */
+    /** [game] read from a copy of [zipped], the one in its archive. One over the hash limit isn't unpacked. */
     fun read(
         game: LocalGame,
         zipped: ZippedGame,

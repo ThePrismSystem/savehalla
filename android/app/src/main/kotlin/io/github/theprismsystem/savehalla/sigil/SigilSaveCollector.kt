@@ -26,7 +26,7 @@ internal fun accessFor(
         RedirectedFileAccess(Redirects(request.redirects), access)
     }
 
-/** Sigil's collect, card and profile calls; [access] picks how sigil reaches each save root. */
+/** Sigil's collect, card and profile calls. [access] chooses how sigil reaches each save root. */
 @DeviceOnly
 class SigilSaveCollector(
     private val access: (saveRoot: String) -> SigilFileAccess,

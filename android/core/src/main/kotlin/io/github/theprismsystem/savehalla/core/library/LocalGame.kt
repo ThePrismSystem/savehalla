@@ -14,11 +14,11 @@ data class LocalGame(
     val identity: GameIdentity?,
     /** Null for a file over the hash limit until a match needs them. */
     val hashes: FileHashes?,
-    /** A folder that is one game, such as an installed Vita app; it's never hashed. */
+    /** A folder that is one game, such as an installed Vita app. It's never hashed. */
     val isFolder: Boolean = false,
-    /** The emulator package whose own folder holds this game; such games are read through the helper. */
+    /** The emulator package whose own folder holds this game. Such games are read through the helper. */
     val installedBy: String? = null,
-    /** What read [platform] and [identity], as [LibraryScanner.version] has it; null for a file not opened yet. */
+    /** What read [platform] and [identity], as [LibraryScanner.version] has it. Null for a file not opened yet. */
     val identifiedBy: String? = null,
     /** The size of the game in an archive. */
     val contentSize: Long? = null,
@@ -29,7 +29,7 @@ data class LocalGame(
 @Serializable
 data class LibraryIndex(
     val games: List<LocalGame>,
-    /** Game folders, and folders and files in them, the last scan couldn't read; their games are kept from before. */
+    /** Game folders, and folders and files in them, the last scan couldn't read. Their games are kept from before. */
     val unavailable: Set<String> = emptySet(),
     /** What listed the games, as [LibraryScanner.version] has it. */
     val listedBy: String? = null,

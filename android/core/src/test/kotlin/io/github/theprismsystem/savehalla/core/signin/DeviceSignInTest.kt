@@ -60,7 +60,7 @@ class DeviceSignInTest {
     @Test
     fun oneFailedPollKeepsWaiting() =
         runBlocking {
-            // The player approved in the browser; a blip on the next poll mustn't throw that away.
+            // The player approved in the browser. A blip on the next poll mustn't throw that away.
             val down = RommException.Unreachable(IOException("wifi dropped"))
             val granted = TokenPoll.Granted("tok", "dev", null, setOf("roms.write"))
             val auth = FakeAuth(listOf(TokenPoll.Pending, TokenPoll.Pending, granted), failures = mapOf(2 to down))

@@ -12,9 +12,9 @@ import io.github.theprismsystem.savehalla.core.definitions.SecondaryRoot
 import java.io.IOException
 
 /**
- * Folders below a save root that the emulator keeps somewhere else: the relative path a layout
- * expects, such as `saves/<title id>`, to the real folder the player picked. Sigil and the backup
- * see one root, and each path is read from where the save really is.
+ * Folders below a save root that the emulator keeps somewhere else. Each maps the relative path a
+ * layout expects, such as `saves/<title id>`, to the real folder the player chose. Sigil and the
+ * backup see one root, and each path is read from where the save really is.
  */
 data class Redirects(
     val folders: Map<String, String>,
@@ -47,8 +47,9 @@ data class Redirects(
 }
 
 /**
- * The folders [definition]'s settings move out of its save root; none for most emulators. One on an SD card
- * that isn't in fails the run, as a missing save root does, so its saves aren't taken for none.
+ * The folders [definition]'s settings move out of its save root. None for most emulators. One on an
+ * SD card that isn't in fails the run, as a missing save root does, so its saves aren't taken for
+ * none.
  */
 suspend fun SaveRootAccess.redirectsFor(
     definition: EmulatorDefinition,
@@ -103,7 +104,7 @@ suspend fun SaveRootAccess.redirectsFor(
     return Redirects(others + gameFiles)
 }
 
-/** The games that still play the app's own save though the [global] folder is set; none while that one isn't there. */
+/** The games that still play the app's own save though the [global] folder is set. None while that one isn't there. */
 private suspend fun SaveRootAccess.keptInApp(
     root: String,
     global: String,
@@ -172,10 +173,10 @@ private fun volumeOf(path: String): String? {
 private val INTERNAL_VOLUMES = setOf("emulated", "self")
 
 /**
- * Files games' own settings name by an absolute path, each listed by its name below its move's folder, so the
- * scan sees them; a relative one is in that folder already. One named like a file that folder has stays
- * unlisted, as it would hide that file from every game. [folder] is where the settings files really are, and
- * [base] gives a move's folder as a real path.
+ * Files games' own settings name by an absolute path, each listed by its name below its move's
+ * folder, so the scan sees them. A relative one is in that folder already. One named like a file
+ * that folder has stays unlisted, as it would hide that file from every game. [folder] is where the
+ * settings files really are, and [base] gives a move's folder as a real path.
  */
 private suspend fun SaveRootAccess.gameMovedFiles(
     own: GameSettingsFiles,

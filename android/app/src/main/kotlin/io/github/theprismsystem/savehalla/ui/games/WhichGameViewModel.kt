@@ -41,8 +41,8 @@ class WhichGameViewModel(
     }
 
     /**
-     * Keeps the answer, drops the question, and runs the emulator's sync again so its saves go to the
-     * picked game. Picked over another file of the same game, this one takes the other's place.
+     * Keeps the answer, drops the question, and runs the emulator's sync again so its saves go to
+     * the chosen game. Chosen over another file of the same game, this one takes the other's place.
      */
     fun answer(romId: Int?) {
         val game = path.value ?: return

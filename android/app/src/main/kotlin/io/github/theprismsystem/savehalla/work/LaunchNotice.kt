@@ -4,7 +4,7 @@ import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.start.LaunchResult
 
 /**
- * What to tell the player after starting the helper, with its detail: nothing when it runs, the
+ * What to tell the player after starting the helper, with its detail. Nothing when it runs, the
  * start file to run when that's the only way, and otherwise that it isn't running.
  */
 internal fun LaunchResult.notice(): Pair<AttentionKind, String?>? =

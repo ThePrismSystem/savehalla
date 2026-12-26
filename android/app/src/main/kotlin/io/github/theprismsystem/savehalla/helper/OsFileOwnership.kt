@@ -14,8 +14,10 @@ import java.io.IOException
 /**
  * Owner, group, mode and SELinux label through the system calls, for the helper running as root.
  * The emulator owns the folders, so each change goes through the file opened without following a
- * link: one put at the file's name in the meantime fails the open instead of handing root its target.
- * A failed call throws: [OwnerUnsupported] when the volume keeps no owners or labels (EPERM,
+ * link. A link put at the file's name in the meantime then fails the open, and root never reaches
+ * its target.
+ *
+ * A failed call throws. It is [OwnerUnsupported] when the volume keeps no owners or labels (EPERM,
  * ENOTSUP), as an SD card's FAT does, and an IOException for anything else.
  */
 @DeviceOnly

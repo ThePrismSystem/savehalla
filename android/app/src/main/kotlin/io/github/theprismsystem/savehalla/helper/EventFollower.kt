@@ -38,7 +38,7 @@ class EventFollower(
         thread(isDaemon = true, name = "proc-poll") { pollProc() }
     }
 
-    /** Starts watching [packages]; those already running are reported as started. */
+    /** Starts watching [packages]. Those already running are reported as started. */
     fun watch(packages: Set<String>) {
         watched = packages
         val names = ProcSnapshot.names(proc)
@@ -75,7 +75,7 @@ class EventFollower(
         }
     }
 
-    /** Whether [event] says a known process died that still runs; [checkKnownProcesses] sees its real end. */
+    /** Whether [event] says a known process died that still runs. [checkKnownProcesses] sees its real end. */
     private fun isAlive(event: HelperEvent) =
         event.type == EventType.DIED && running.containsKey(event.pid) && processes.owns(event.pid, event.pkg)
 

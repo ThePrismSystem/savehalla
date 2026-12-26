@@ -45,13 +45,13 @@ sealed interface LaunchResult {
     ) : LaunchResult
 }
 
-/** How the launcher reaches a helper; after a [connect] found none, [inTheWay] is the app that has its name. */
+/** How the launcher reaches a helper. After a [connect] found none, [inTheWay] is the app that has its name. */
 class Connection(
     val connect: suspend () -> HelperSession?,
     val inTheWay: () -> String? = { null },
 )
 
-/** The clock and the wait the launcher polls with; tests pass their own. */
+/** The clock and the wait the launcher polls with. Tests pass their own. */
 class Timing(
     val now: () -> Long,
     val sleep: suspend (Long) -> Unit,
@@ -62,9 +62,9 @@ class Timing(
 }
 
 /**
- * Makes sure a helper of the app's own version is running: uses one that is, stops one of another
- * version, and otherwise starts one with the preferred starter, then the Thor service, then su, and
- * last writes the start file for the player to run.
+ * Makes sure a helper of the app's own version is running. It uses one that is, and stops one of
+ * another version. If none is left, it tries the preferred starter, then the Thor service, then su.
+ * Last, it writes the start file for the player to run.
  */
 class HelperLauncher(
     private val starters: List<Starter>,
@@ -88,7 +88,7 @@ class HelperLauncher(
         return launched
     }
 
-    /** The helper of this version that already runs, or null; it starts none. */
+    /** The helper of this version that already runs, or null. It starts none. */
     suspend fun attach(): LaunchResult.Running? {
         val session = connection.connect() ?: return null
         val hello = hello(session)
@@ -119,7 +119,7 @@ class HelperLauncher(
             is StartResult.NeedsPlayer -> LaunchResult.NeedsPlayer(result.path)
         }
 
-    /** [starter]'s answer; one that throws, as a firmware's service might, has failed. */
+    /** [starter]'s answer. One that throws, as a firmware's service might, has failed. */
     private suspend fun startWith(starter: Starter): StartResult =
         runCatching { starter.start(command(starter.id)) }.getOrElse { e ->
             if (e !is RuntimeException || e is CancellationException) throw e
@@ -176,5 +176,5 @@ class HelperLauncher(
     }
 }
 
-/** The running helper's greeting, without starting one; null when none of this version runs. */
+/** The running helper's greeting, without starting one. Null when none of this version runs. */
 suspend fun HelperLauncher.running(): HelloOk? = attach()?.also { it.session.close() }?.hello

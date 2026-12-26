@@ -69,11 +69,13 @@ class Held(
 }
 
 /**
- * Asks over a held emulator whether to use RomM's newer saves. A pulls them, B keeps this device's
- * for the next sync to upload; either way the emulator runs again. The popup waits [answerMs] at
- * most, and never past the point that would leave the pull too little of the helper's hold. Without
- * an answer, or if the helper lets the emulator run first, the popup closes, the emulator runs and
- * the offers wait on the status screen as conflicts, as does any pull that didn't come down.
+ * Asks over a held emulator whether to use RomM's newer saves. A pulls them. B keeps this device's
+ * for the next sync to upload. Either way the emulator runs again.
+ *
+ * The popup waits [answerMs] at most, and never so long that it leaves the pull too little of the
+ * helper's hold. Without an answer, or if the helper lets the emulator run first, the popup closes
+ * and the emulator runs. The offers then wait on the status screen as conflicts. So does any pull
+ * that didn't come down.
  */
 @DeviceOnly
 class LaunchPrompt(
@@ -82,7 +84,7 @@ class LaunchPrompt(
     private val answerMs: Long = ANSWER_MS,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** What became of each pull A asked for; empty for B or no answer. */
+    /** What became of each pull A asked for. Empty for B or no answer. */
     suspend fun ask(
         held: Held,
         offer: LaunchDecision.Offer,

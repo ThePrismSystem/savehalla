@@ -16,7 +16,7 @@ sealed interface ServerCheckResult {
         val version: String,
     ) : ServerCheckResult
 
-    /** RomM answered the sign-in, but turned it down; [reason] is what it said. */
+    /** RomM answered the sign-in, but turned it down. [reason] is what it said. */
     data class Refused(
         val reason: String,
     ) : ServerCheckResult

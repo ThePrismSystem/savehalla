@@ -7,12 +7,14 @@ import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /**
- * The signed-in RomM account: the token in [vault], the server and device in [settings]. Signing in
- * to another server than before hands the change to [onNewServer], which forgets the old server's
- * games and makes it once nothing works for that server any more; signing out calls [onSignOut], to
- * stop work that would go on calling RomM. [onRefused] hears once that RomM refused the token.
- * [onSignedIn] hears of the settings after each sign-in, so closes skipped while signed out can be
- * backed up.
+ * The signed-in RomM account: the token in [vault], the server and device in [settings].
+ *
+ * Signing in to another server than before hands the change to [onNewServer]. That forgets the old
+ * server's games, and makes the change once nothing works for that server any more. Signing out
+ * calls [onSignOut], to stop work that would go on calling RomM.
+ *
+ * [onRefused] hears once that RomM refused the token. [onSignedIn] hears of the settings after each
+ * sign-in, so closes skipped while signed out can be backed up.
  */
 class AccountRepository(
     private val settings: JsonFileStore<Settings>,
@@ -57,7 +59,7 @@ class AccountRepository(
         }
     }
 
-    /** RomM refused the token; uploads stop until the player signs in again. */
+    /** RomM refused the token. Uploads stop until the player signs in again. */
     fun markSignedOut() {
         val before = settings.read().signedOut
         settings.update { it.copy(signedOut = true) }

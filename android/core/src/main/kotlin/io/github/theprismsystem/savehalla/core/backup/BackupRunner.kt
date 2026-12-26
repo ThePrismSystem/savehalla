@@ -32,8 +32,8 @@ interface SaveUploader {
 }
 
 /**
- * What a run needs from the device: a scratch folder, the version of an emulator by package, the
- * time, and a way to copy a file from the save root into the scratch folder.
+ * What a run needs from the device: a scratch folder, the version of an emulator by package, and
+ * the time. It also needs a way to copy a file from the save root into the scratch folder.
  */
 data class BackupEnvironment(
     val tempDir: File,
@@ -52,7 +52,7 @@ data class EmulatorRun(
     /** The files there, and the empty folders, which end in "/". */
     val listing: List<String>,
     val options: Map<String, String>,
-    /** The profile the emulator's own settings name, used until the player picks one. */
+    /** The profile the emulator's own settings name, used until the player chooses one. */
     val profile: String? = null,
     /** The folder sigil reads the saves from: the save root, or a core's folder below it. */
     val sigilRoot: String = saveRoot,
@@ -88,9 +88,10 @@ data class EmulatorRun(
         redirects + definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
 
     /**
-     * [listing], as sigil sees it for [game]: each file its own settings point elsewhere is listed while that
-     * file is there, and left out while it isn't, so sigil neither misses the game's card nor reads another.
-     * The empty folders are for the platforms whose saves are folders.
+     * [listing], as sigil sees it for [game]. Each file that the game's own settings point
+     * elsewhere is listed while that file is there, and left out while it isn't. So sigil neither
+     * misses the game's card nor reads another. The empty folders are for the platforms whose saves
+     * are folders.
      */
     fun listingFor(game: GameIdentity): List<String> {
         val listing = if (game.platform in FOLDER_SAVES) listing else listing.filterNot { it.endsWith("/") }
@@ -106,8 +107,8 @@ data class EmulatorRun(
 private val FOLDER_SAVES = setOf("switch", "wiiu", "psvita", "ps3", "psp", "wii", "3ds", "xbox360")
 
 /**
- * What sigil needs to collect or restore the save of [target], which [identity] names; [profiles] are the
- * player's picks.
+ * What sigil needs to collect or restore the save of [target], which [identity] names. [profiles]
+ * are the player's choices.
  */
 fun EmulatorRun.collectRequest(
     target: GameTarget,
@@ -135,10 +136,10 @@ sealed interface BackupOutcome {
         val undone: List<String> = emptyList(),
     ) : BackupOutcome
 
-    /** RomM refused the token; nothing more is uploaded until the player signs in again. */
+    /** RomM refused the token. Nothing more is uploaded until the player signs in again. */
     data object SignedOut : BackupOutcome
 
-    /** RomM couldn't be reached or failed while uploading [game]; try the whole run again later. */
+    /** RomM couldn't be reached or failed while uploading [game]. Try the whole run again later. */
     data class Retry(
         val reason: String,
         val game: String? = null,
@@ -150,7 +151,7 @@ sealed interface BackupOutcome {
     ) : BackupOutcome
 }
 
-/** Starts the error noted on a game whose state file couldn't be read; a state upload clears it. */
+/** Starts the error noted on a game whose state file couldn't be read. A state upload clears it. */
 internal const val UNREADABLE = "Couldn't read "
 
 /**
@@ -251,7 +252,7 @@ class BackupRunner(
         }
     }
 
-    /** In two-way sync, RomM's newer save in the slot is the player's to weigh; a backup notes it. */
+    /** In two-way sync, RomM's newer save in the slot is the player's to weigh. A backup notes it. */
     private fun conflicted(
         target: GameTarget,
         pkg: String,
@@ -281,7 +282,7 @@ class BackupRunner(
         }
     }
 
-    /** Copies a state file out of the save root; one that can't be read is noted on its game and skipped. */
+    /** Copies a state file out of the save root. One that can't be read is noted on its game and skipped. */
     private suspend fun copied(
         emulator: EmulatorRun,
         state: StateTarget,
@@ -385,9 +386,10 @@ class BackupRunner(
         }
 
         /**
-         * Sigil found none of the game's saves in the files found for it. The player hears of it when those are
-         * cards holding only other games' saves, or files where the emulator keeps saves, since nothing in them
-         * is backed up. An installed game's own files and blank cards are no saves.
+         * Sigil found none of the game's saves in the files found for it, so nothing in them is
+         * backed up. The player hears of it when those are cards holding only other games' saves,
+         * or files where the emulator keeps saves. An installed game's own files and blank cards
+         * are no saves.
          */
         private fun noteNoSaves(
             target: GameTarget,
@@ -456,7 +458,8 @@ class BackupRunner(
                     )
                 val identity = checkNotNull(target.game.identity)
                 records.update { all ->
-                    // A restore since the collect wrote a newer base for sigil; this one is older than it.
+                    // A restore since the collect wrote a newer base for sigil. This one is older
+                    // than it.
                     val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
                     (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
                         .withGame(target.game.path, target.romId, pkg) {
@@ -474,7 +477,7 @@ class BackupRunner(
             }
         }
 
-        /** A profile to pick stops the run; an uncollected card waits behind the other games once. */
+        /** A profile to choose stops the run. An uncollected card waits behind the other games once. */
         private fun refused(
             target: GameTarget,
             why: Refusal,

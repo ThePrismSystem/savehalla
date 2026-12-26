@@ -13,10 +13,10 @@ import java.util.zip.ZipFile
 import kotlin.system.exitProcess
 
 /**
- * The root helper's entry point, started with app_process from the app's APK:
- * `CLASSPATH=<apk> app_process / --nice-name=savehalla-helper
- * io.github.theprismsystem.savehalla.helper.HelperMain --starter <su|thor|script> [--version <versionCode>]`.
- * Without `--starter` it reports `external`; without `--version`, the APK's own version code.
+ * The root helper's entry point, started with app_process from the app's APK: `CLASSPATH=<apk>
+ * app_process / --nice-name=savehalla-helper io.github.theprismsystem.savehalla.helper.HelperMain
+ * --starter <su|thor|script> [--version <versionCode>]`. Without `--starter` it reports `external`.
+ * Without `--version` it reports the APK's own version code.
  */
 @DeviceOnly
 object HelperMain {
@@ -66,8 +66,8 @@ object HelperMain {
     private fun lookUp() = PackagesList.lookUp(File(PackagesList.PATH), BuildConfig.APPLICATION_ID)
 
     /**
-     * The extra definitions in this APK's assets/emulators, which the app reads too; the helper runs
-     * from the same APK, named by its class path.
+     * The extra definitions in this APK's assets/emulators, which the app reads too. The helper
+     * runs from the same APK, named by its class path.
      */
     private fun ownDefinitions(): List<String> =
         runCatching {

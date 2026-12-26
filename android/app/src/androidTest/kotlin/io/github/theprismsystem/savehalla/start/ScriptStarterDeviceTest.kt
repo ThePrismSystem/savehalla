@@ -72,7 +72,7 @@ class ScriptStarterDeviceTest {
 
             shell("su 0 sh ${file.path}")
             assertEquals(StartFile.STARTER, awaitHelper(launcher)?.starter, "the start file didn't start the helper")
-            // Left there, it could be changed and picked again.
+            // Left there, it could be changed and chosen again.
             (launcher.ensureRunning(null) as LaunchResult.Running).session.close()
             assertFalse(file.exists())
         }
@@ -82,7 +82,8 @@ class ScriptStarterDeviceTest {
         runBlocking {
             val starter = ScriptStarter()
             assertEquals(StartResult.NeedsPlayer(StartFile.PATH), starter.start(command))
-            // Another user overwrites it; the shell takes commands without quoting, so this copies a file.
+            // Another user overwrites it. The shell takes commands without quoting, so this copies
+            // a file.
             shell("cp /system/etc/hosts ${file.path}")
             assertEquals(File("/system/etc/hosts").readText(), file.readText())
 

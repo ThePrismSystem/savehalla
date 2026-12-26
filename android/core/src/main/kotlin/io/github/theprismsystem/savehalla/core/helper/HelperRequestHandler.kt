@@ -169,8 +169,8 @@ private fun FileChannel.readUpTo(limit: Int): ByteArray? {
 private const val BUFFER = 64 * 1024
 
 /**
- * [block] in the folder holding [path], reached from its allowed folder without following links,
- * or null when [path] or a folder on the way is missing.
+ * [block] in the folder holding [path], reached from its allowed folder without following links.
+ * Null when [path] or a folder on the way is missing.
  */
 private fun <T : Any> HelperFiles.reach(
     policy: PathPolicy,

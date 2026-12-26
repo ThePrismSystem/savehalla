@@ -7,7 +7,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 object ServerAddress {
     private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
 
-    /** An address with a scheme is tried as it is; one without is tried with https, then http. */
+    /** An address with a scheme is tried as it is. One without is tried with https, then http. */
     fun candidates(typed: String): List<HttpUrl> {
         val text = typed.trim().trimEnd('/')
         if (text.isEmpty() || text.any { it.isWhitespace() }) return emptyList()

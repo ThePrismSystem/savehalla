@@ -6,8 +6,8 @@ import com.nendo.sigil.SigilFolderFileAccess
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 
 /**
- * Sigil's view of a save root whose [redirects] are read where they really are; [pick] gives the
- * access for each real path, the helper's or plain files, as those folders can be on either side.
+ * Sigil's view of a save root whose [redirects] are read where they really are. Those folders can
+ * be on the helper's side or among plain files, so [pick] gives the access for each real path.
  */
 class RedirectedFileAccess(
     private val redirects: Redirects,

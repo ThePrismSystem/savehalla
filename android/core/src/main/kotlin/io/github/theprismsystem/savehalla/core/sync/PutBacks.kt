@@ -12,14 +12,14 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Writes safety copies back after a restore that stopped partway: at once, or on the emulator's next
- * run, unless the player has saved over what the restore left by then.
+ * Writes safety copies back after a restore that stopped partway. This happens at once, or on the
+ * emulator's next run, unless the player has saved over what the restore left by then.
  */
 class PutBacks(
     private val safety: SafetyCopies,
     private val records: JsonFileStore<SyncRecords>,
 ) {
-    /** Writes [kept] back where it came from and removes what the restore added; false when that failed too. */
+    /** Writes [kept] back where it came from and removes what the restore added. False when that failed too. */
     internal suspend fun write(
         kept: KeptCopy,
         access: SaveRootAccess,
@@ -54,7 +54,7 @@ class PutBacks(
 
     /**
      * Writes back [pkg]'s safety copies that didn't go back when their restore stopped. Returns the
-     * paths of the games whose copy is gone or damaged; those are waited for no longer.
+     * paths of the games whose copy is gone or damaged. Those are waited for no longer.
      */
     suspend fun pending(
         pkg: String,
@@ -75,8 +75,9 @@ class PutBacks(
     }
 
     /**
-     * Keeps a copy of the files as they are when nothing says what the restore left in them, as after
-     * the app was killed: the player may have saved over them since. False when that can't be done yet.
+     * Keeps a copy of the files as they are when nothing says what the restore left in them, as
+     * after the app was killed. The player may have saved over them since. False when that can't be
+     * done yet.
      */
     private suspend fun asLeft(
         kept: KeptCopy,

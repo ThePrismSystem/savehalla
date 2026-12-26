@@ -179,8 +179,8 @@ jobs:
             "savehalla-$VERSION-mapping.txt"
 
   # The signed APK's checksum line, base64 encoded, as the provenance job takes it. GitHub drops a
-  # job output that matches one of the job's secrets, which happened to this line in the signing
-  # job, so it's made in a job without them.
+  # job output that matches one of the job's secrets. This happened to this line in the signing job,
+  # so a job without secrets makes it.
   checksum:
     name: release-checksum
     needs: [build, release]

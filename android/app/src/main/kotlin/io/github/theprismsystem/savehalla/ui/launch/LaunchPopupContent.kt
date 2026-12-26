@@ -41,7 +41,7 @@ data class LaunchUi(
     val games: List<LaunchGameUi>,
 )
 
-/** Offers RomM's newer saves over the starting emulator; the popup's window takes A and B. */
+/** Offers RomM's newer saves over the starting emulator. The popup's window takes A and B. */
 @Composable
 fun LaunchPopupContent(
     ui: LaunchUi,

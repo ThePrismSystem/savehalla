@@ -29,7 +29,7 @@ fun Modifier.bottomDivider() =
 private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 /**
- * A list row with one focus target, so the D-pad can walk every row: a tap or a confirm key runs
+ * A list row with one focus target, so the D-pad can walk every row. A tap or a confirm key runs
  * [onActivate] when there is one, and the row's text reads as one item.
  */
 fun Modifier.focusRow(

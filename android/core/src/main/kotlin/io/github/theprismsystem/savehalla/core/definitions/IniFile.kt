@@ -7,7 +7,7 @@ import java.util.TreeMap
  * it, as in Dolphin and PCSX2. Keys before any section go in the section named "".
  */
 object IniFile {
-    /** A `key = value` line, the value as written, and the section it's in; null before any. */
+    /** A `key = value` line, the value as written, and the section it's in. The section is null before any. */
     class Entry(
         val section: String?,
         val key: String,

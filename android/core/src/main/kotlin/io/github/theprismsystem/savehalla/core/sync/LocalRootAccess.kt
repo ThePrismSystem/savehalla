@@ -40,7 +40,7 @@ class LocalRootAccess(
 
     /**
      * Whether [path] is there. Without All files access, or under a folder the app can't open, Java
-     * can tell neither that it is nor that it isn't; that throws, so it never passes for missing.
+     * can tell neither that it is nor that it isn't. That throws, so it never passes for missing.
      */
     private fun present(path: String): Boolean {
         val file = File(path).toPath()

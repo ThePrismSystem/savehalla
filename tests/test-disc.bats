@@ -8,7 +8,7 @@ setup() {
 @test "writes the GameCube test disc RomM's library and the device tests share" {
   run "$script" "disc/SaveHalla Disc (USA).iso"
   [ "$status" -eq 0 ]
-  # The disc the repository held as a file; the end-to-end tests match the game by this hash.
+  # The disc the repository held as a file. The end-to-end tests match the game by this hash.
   [ "$(sha256sum "disc/SaveHalla Disc (USA).iso" | cut -c1-64)" = 7dfd34b1bacfa408555b2f82368ad34ac6af290da7d13f1b6a583d4d96ae5dc4 ]
 }
 

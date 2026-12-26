@@ -43,7 +43,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 /** Where RomM sign-in stands. */
 sealed interface SignInUi {
     /**
-     * Typing the address; [error] is why the last one didn't work. [httpOffer] is the http address
+     * Typing the address. [error] is why the last one didn't work. [httpOffer] is the http address
      * to offer when one typed without a scheme got no answer over https.
      */
     data class Address(

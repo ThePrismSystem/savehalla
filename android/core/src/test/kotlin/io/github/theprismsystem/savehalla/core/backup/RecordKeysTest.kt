@@ -44,7 +44,7 @@ class RecordKeysTest {
     @Test
     fun refusalsSayWhatToDoNext() {
         assertEquals(Refusal.PickProfile(listOf("a", "b")), Refusal.of("AMBIGUOUS", null, listOf("a", "b")))
-        // Two Dolphin cards of different sizes, or two emulator folders: no profile to pick.
+        // Two Dolphin cards of different sizes, or two emulator folders: no profile to choose.
         val files = Refusal.of("AMBIGUOUS", "MemoryCardA.USA.raw\nMemoryCardA.USA.59.raw")
         assertEquals(
             "SaveHalla can't tell which of these the emulator uses: MemoryCardA.USA.raw, MemoryCardA.USA.59.raw",

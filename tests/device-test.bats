@@ -5,8 +5,8 @@ setup() {
   source "$BATS_TEST_DIRNAME/../scripts/device-test.sh"
 }
 
-# The end of an `am instrument -r` run, with the status lines for one test that ended with
-# the given status code (0 passed, -2 failed, -4 skipped by an assumption).
+# The end of an `am instrument -r` run, with the status lines for one test that ended with the given
+# status code. The codes are 0 for passed, -2 for failed and -4 for skipped by an assumption.
 raw_run() {
   local code=$1 summary=$2
   printf '%s\n' \

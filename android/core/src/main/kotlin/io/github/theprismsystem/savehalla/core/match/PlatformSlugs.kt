@@ -1,6 +1,6 @@
 package io.github.theprismsystem.savehalla.core.match
 
-/** RomM and sigil name a few platforms differently; these count as the same. */
+/** RomM and sigil name a few platforms differently. These count as the same. */
 object PlatformSlugs {
     private val ALIASES =
         listOf(
@@ -10,7 +10,7 @@ object PlatformSlugs {
             setOf("genesis", "genesis-slash-megadrive"),
             setOf("32x", "sega32"),
             setOf("dreamcast", "dc"),
-            // Sigil reads a Switch 2 game as switch; its title ID (04...) keeps it apart.
+            // Sigil reads a Switch 2 game as switch. Its title ID (04...) keeps it apart.
             setOf("switch", "switch-2"),
         )
 
@@ -24,7 +24,7 @@ object PlatformSlugs {
         b: String,
     ): Boolean = canonical(a) == canonical(b)
 
-    /** Whether [slug] is one of [platforms], aliases counted; a null slug is none of them. */
+    /** Whether [slug] is one of [platforms], aliases counted. A null slug is none of them. */
     fun anyOf(
         platforms: Collection<String>,
         slug: String?,

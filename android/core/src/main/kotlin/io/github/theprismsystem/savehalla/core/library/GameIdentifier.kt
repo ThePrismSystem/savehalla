@@ -1,6 +1,6 @@
 package io.github.theprismsystem.savehalla.core.library
 
-/** Reads which game a file is; sigil on the device. */
+/** Reads which game a file is. On the device this is sigil. */
 interface GameIdentifier {
     /** Changes when a newer identifier may tell games this one couldn't. */
     val version: String
@@ -16,7 +16,7 @@ interface GameIdentifier {
 }
 
 /**
- * The first of [candidates] the file at [path] reads as, with the game; with none, the platform
+ * The first of [candidates] the file at [path] reads as, with the game. With none, the platform
  * when there's only one candidate.
  */
 fun GameIdentifier.firstMatch(

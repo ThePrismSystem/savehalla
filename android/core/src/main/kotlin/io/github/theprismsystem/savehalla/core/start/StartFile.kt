@@ -1,8 +1,8 @@
 package io.github.theprismsystem.savehalla.core.start
 
 /**
- * The start file for handhelds whose firmware has a "Run script as Root" menu: the player picks it
- * there, and the menu runs it one line at a time, so it holds the start command alone.
+ * The start file for devices whose firmware has a "Run script as Root" menu. The player chooses it
+ * there. The menu runs it one line at a time, so it holds the start command alone.
  */
 object StartFile {
     /** The starter id the helper reports when this file started it. */

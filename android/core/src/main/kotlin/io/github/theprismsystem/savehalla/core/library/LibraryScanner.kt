@@ -6,11 +6,14 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Lists the games in the game folders, and reads one when a sync asks for it. A file counts when an emulator
- * definition opens its extension; a playlist (.m3u) or cue sheet (.cue) stands for the files it names; a folder
- * holding one of a definition's `folderGames` markers is one game. [scan] opens only what a list can't do
- * without: playlists and sheets, folder games, and archives, whose game it names without unpacking it. Files that
- * haven't changed since its `previous` index keep what was read from them.
+ * Lists the games in the game folders, and reads one when a sync asks for it. These count as games:
+ * - a file whose extension an emulator definition opens
+ * - a playlist (.m3u) or cue sheet (.cue), which stands for the files it names
+ * - a folder holding one of a definition's `folderGames` markers
+ *
+ * [scan] opens only what a list can't do without: playlists and sheets, folder games, and archives,
+ * whose game it names without unpacking it. Files that haven't changed since its `previous` index
+ * keep what was read from them.
  */
 class LibraryScanner(
     definitions: List<EmulatorDefinition>,
@@ -46,10 +49,10 @@ class LibraryScanner(
     )}"
 
     /**
-     * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that is
-     * out, or a file that can't be read, keeps its games from [previous] and is named in
-     * [LibraryIndex.unavailable]. [soFar] is given what the scan knows after every [SAVE_EVERY] games listed, so
-     * one that's cut short goes on from there.
+     * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that
+     * is out, keeps its games from [previous]. So does a file that can't be read. Both are named in
+     * [LibraryIndex.unavailable]. [soFar] is given what the scan knows after every [SAVE_EVERY]
+     * games listed, so one that's cut short goes on from there.
      */
     fun scan(
         folders: List<File>,
@@ -117,15 +120,15 @@ class LibraryScanner(
         return games
     }
 
-    /** Whether an emulator opens [file]; a zip or 7z counts when it holds one game. */
+    /** Whether an emulator opens [file]. A zip or 7z counts when it holds one game. */
     private fun isGame(file: File): Boolean =
         file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null
 
     private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
 
     /**
-     * A game installed in an emulator's own folder at [path], identified from [copy], a copy of its
-     * [marker] the helper made, as the app can't read the emulator's folder itself.
+     * A game installed in an emulator's own folder at [path]. It is identified from [copy], a copy
+     * of its [marker] the helper made, as the app can't read the emulator's folder itself.
      */
     fun installedGame(
         path: String,
@@ -152,8 +155,8 @@ class LibraryScanner(
     ): LocalGame? = previous?.takeIf { it.identity != null && it.identifiedBy == version && isUnchanged(it, file) }
 
     /**
-     * What [previous] has of [file], when it hasn't changed. One that was opened and gave no ID may give one now,
-     * as an encrypted game does once its keys are there, so it counts as unopened.
+     * What [previous] has of [file], when it hasn't changed. One that was opened and gave no ID may
+     * give one now, as an encrypted game does once its keys are there. So it counts as unopened.
      */
     private fun listed(
         previous: LocalGame?,

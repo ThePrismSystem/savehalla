@@ -4,15 +4,14 @@ import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 
 /**
- * Reads `logcat -b events -v threadtime -v epoch` lines, which start with their time. Resume and pause
- * lines name only the activity class, which needn't start with the package, and activity creation is
- * logged by the system, so the
- * parser remembers which watched package each process ID belongs to and each package's main
- * process, from start lines and from [seed].
+ * Reads `logcat -b events -v threadtime -v epoch` lines, which start with their time. Resume and
+ * pause lines name only the activity class, which needn't start with the package, and the system
+ * logs activity creation. So the parser remembers which watched package each process ID belongs to,
+ * and each package's main process. It learns these from start lines and from [seed].
  *
  * Any app can write to the event log, under its own process ID. So process and activity-creation
- * lines count only from system_server, and an activity line from a process the parser hasn't
- * learned of counts only once [processes] says it runs as that package.
+ * lines count only from system_server. An activity line from a process the parser hasn't learned of
+ * counts only once [processes] says it runs as that package.
  */
 class EventLogParser(
     private val processes: ProcessCheck,
@@ -134,7 +133,7 @@ class EventLogParser(
     ): Boolean = component.substringBefore('/') == pkg || component.startsWith("$pkg.")
 
     private companion object {
-        /** Lines only system_server writes; one from any other process is forged. */
+        /** Lines only system_server writes. One from any other process is forged. */
         val SYSTEM_TAGS = setOf("am_proc_start", "am_proc_died", "am_kill", "am_proc_bound", "wm_create_activity")
 
         /** When the line was logged, in seconds and thousandths. */

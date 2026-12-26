@@ -41,8 +41,8 @@ data class GameFolderSource(
     private fun asSaveRoot() = SaveRootSource(file, format, key, section = section)
 
     /**
-     * The folders [text] names, as paths; links to anything but a storage volume are left out. A file that
-     * can't be read as its format throws.
+     * The folders [text] names, as paths. Links to anything but a storage volume are left out. A
+     * file that can't be read as its format throws.
      */
     fun read(text: String): List<String> =
         when (format) {

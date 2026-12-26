@@ -1,9 +1,9 @@
 name: gradle-wrapper
 
 # Checks android/gradle/wrapper/gradle-wrapper.jar against Gradle's published checksums. OpenSSF
-# Scorecard accepts the jar only when a workflow that does this has passed on main's latest commit,
-# and Scorecard runs as soon as a commit lands. This job finishes in seconds, so it is usually done
-# by then; android.yml's jobs take minutes.
+# Scorecard accepts the jar only when a workflow that does this has passed on main's latest commit.
+# Scorecard runs as soon as a commit lands. This job finishes in seconds, so it is usually done by
+# then, but android.yml's jobs take minutes.
 on:
   push:
     branches: [main]

@@ -7,7 +7,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Lets one sync, launch pull or restore of an emulator's saves run at a time: each decides from the
+ * Lets one sync, launch pull or restore of an emulator's saves run at a time. Each decides from the
  * files as it found them, so two at once would write over each other.
  */
 class EmulatorLocks {

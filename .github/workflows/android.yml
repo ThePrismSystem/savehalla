@@ -11,10 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Every job runs one step of scripts/check-android.sh, so a local run checks
-# the same things. setup-gradle checks the wrapper jar against Gradle's
-# published checksums before anything runs; gradle-wrapper.yml also does it in
-# a job of its own, which OpenSSF Scorecard looks for.
+# Every job runs one step of scripts/check-android.sh, so a local run checks the same things.
+# setup-gradle checks the wrapper jar against Gradle's published checksums before anything runs.
+# gradle-wrapper.yml also does this in a job of its own, which OpenSSF Scorecard looks for.
 jobs:
   android-lint:
     name: android-lint
@@ -72,7 +71,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: scripts/check-android.sh build
 
-  # The root helper's tests need a rooted emulator; google_apis images allow adb root. The
+  # The root helper's tests need a rooted emulator. The google_apis images allow adb root. The
   # end-to-end test also needs the RomM test server, which the emulator reaches at 10.0.2.2.
   android-device:
     name: android-device

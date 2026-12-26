@@ -9,7 +9,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
-/** [pulled] counts the saves and states that came down; [stop] ends the run. */
+/** [pulled] counts the saves and states that came down. [stop] ends the run. */
 internal class Pulls(
     val pulled: Int = 0,
     val deferred: List<String> = emptyList(),
@@ -17,9 +17,9 @@ internal class Pulls(
 )
 
 /**
- * Brings down what the steps want from RomM, unless the emulator is running; then it all waits.
- * The player can start it between pulls or during a download, so each pull asks again right before
- * it writes, and what's left waits too. [afterSave] hears of each save as soon as it's in place.
+ * Brings down what the steps want from RomM, unless the emulator is running. Then it all waits. The
+ * player can start it between pulls or during a download, so each pull asks again right before it
+ * writes. What's left then waits too. [afterSave] hears of each save as soon as it's in place.
  */
 internal class TwoWayPulls(
     private val twoWay: TwoWay,
@@ -76,7 +76,7 @@ internal class TwoWayPulls(
         return listOfNotNull(save) + states
     }
 
-    /** Pulls the game's save and states; a stop for the whole run, or null to go on. */
+    /** Pulls the game's save and states. Returns a stop for the whole run, or null to go on. */
     private suspend fun pullGame(step: TwoWayStep): BackupOutcome? {
         var stop: BackupOutcome? = null
         val queue = pullsOf(step).iterator()
@@ -89,7 +89,7 @@ internal class TwoWayPulls(
         return stop
     }
 
-    /** Notes how [step]'s [pull] went; a stop for the whole run, or null. */
+    /** Notes how [step]'s [pull] went. Returns a stop for the whole run, or null. */
     private fun noted(
         outcome: PullOutcome,
         step: TwoWayStep,

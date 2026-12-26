@@ -66,7 +66,7 @@ class RommAdmin(
         JSONObject(call("api/devices", JSONObject().put("name", name).put("allow_existing", false).toString()))
             .getString("device_id")
 
-    /** Uploads [bytes] as [deviceId]'s save of [romId] in [slot]; returns the save's ID. */
+    /** Uploads [bytes] as [deviceId]'s save of [romId] in [slot]. Returns the save's ID. */
     fun uploadSave(
         romId: Int,
         slot: String,
@@ -82,7 +82,7 @@ class RommAdmin(
 
     fun states(romId: Int): List<JSONObject> = list("api/states?rom_id=$romId")
 
-    /** Uploads [file] as [deviceId]'s save state of [romId]; returns the state's ID. */
+    /** Uploads [file] as [deviceId]'s save state of [romId]. Returns the state's ID. */
     fun uploadState(
         romId: Int,
         deviceId: String,

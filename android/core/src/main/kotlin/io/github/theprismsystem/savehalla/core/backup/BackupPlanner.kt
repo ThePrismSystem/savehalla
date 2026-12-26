@@ -12,8 +12,8 @@ import io.github.theprismsystem.savehalla.core.romm.title
 import java.io.IOException
 
 /**
- * A local game matched to a RomM ROM; [contentPath] is the path sigil names its saves after. For a set of
- * discs, [game] is the first and [otherDiscs] the rest.
+ * A local game matched to a RomM ROM. [contentPath] is the path sigil names its saves after. For a
+ * set of discs, [game] is the first and [otherDiscs] the rest.
  */
 data class GameTarget(
     val game: LocalGame,
@@ -25,7 +25,7 @@ data class GameTarget(
     /** Every local file of the game. */
     val paths: List<String> get() = listOf(game.path) + otherDiscs.map { it.path }
 
-    /** Each disc's ID, since a save can carry any of them; empty for a game of one file. */
+    /** Each disc's ID, since a save can carry any of them. Empty for a game of one file. */
     val discIds: List<String>
         get() =
             if (otherDiscs.isEmpty()) {
@@ -35,7 +35,7 @@ data class GameTarget(
             }
 }
 
-/** A save state to upload; [path] is relative to the save root. */
+/** A save state to upload. [path] is relative to the save root. */
 data class StateTarget(
     val target: GameTarget,
     val slot: Int,
@@ -51,11 +51,14 @@ data class UnreadableState(
 )
 
 /**
- * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up;
- * [stateFiles], the slot of every state file found for it, changed or not. Two-way sync adds the games
- * to upload even when sigil finds them unchanged ([force]), those that replace RomM's newer save
- * ([overwrite]), and those RomM has a save for ([inRomm]), which a restore that came undone can bring
- * down again, by game path.
+ * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up.
+ * [stateFiles] is the slot of every state file found for it, changed or not.
+ *
+ * Two-way sync adds three sets of games, by game path:
+ * - [force]: the games to upload even when sigil finds them unchanged
+ * - [overwrite]: those that replace RomM's newer save
+ * - [inRomm]: those RomM has a save for. After a restore that came undone, that save can come down
+ *   again.
  */
 data class BackupPlan(
     val collect: List<GameTarget>,
@@ -80,7 +83,7 @@ data class BackupPlan(
         )
 }
 
-/** Picks the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */
+/** Chooses the games and states that changed since the last backup. [stateHash] gives a state file's SHA-256. */
 class BackupPlanner(
     private val stateHash: suspend (String) -> String,
 ) {
@@ -184,7 +187,7 @@ fun gameTitle(
 
 /**
  * The rule and slot [fileName] holds among [target]'s states, or null when it isn't one of them.
- * [folder] narrows it to that folder's rule, for a file found on the device; a state in RomM has
+ * [folder] narrows it to that folder's rule, for a file found on the device. A state in RomM has
  * only its name.
  */
 fun EmulatorDefinition.stateSlot(

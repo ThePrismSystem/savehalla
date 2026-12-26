@@ -47,7 +47,7 @@ class HelperRootAccess(
             else -> missingOrThrow(response) ?: false
         }
 
-    /** Null for a missing file; throws when the helper couldn't read it. */
+    /** Null for a missing file. Throws when the helper couldn't read it. */
     override suspend fun readText(path: String): String? =
         when (val response = session.call { ReadText(it, path) }.first) {
             is Text -> response.text

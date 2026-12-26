@@ -2,11 +2,12 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 /**
  * Where Dolphin.ini's [Core] settings move memory card A, as redirects from the paths the
- * dolphin_standalone layout reads. Dolphin adds the game's region to a custom card file's name and a
- * custom GCI folder's path, replacing any region already there; a GCI folder override is used as it is.
+ * dolphin_standalone layout reads. Dolphin adds the game's region to a custom card file's name and
+ * a custom GCI folder's path, and replaces any region already there. A GCI folder override is used
+ * as it is.
  */
 object DolphinCards {
-    /** Dolphin's region folder and file names; a custom GCI folder names Japan's JPN. */
+    /** Dolphin's region folder and file names. A custom GCI folder names Japan's JPN. */
     private val REGIONS = mapOf("USA" to "USA", "EUR" to "EUR", "JAP" to "JPN")
 
     /** What a card smaller than 2043 blocks has in its name after the region. */

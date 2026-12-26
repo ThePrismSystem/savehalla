@@ -9,7 +9,7 @@ sealed interface MatchResult {
         val by: MatchedBy,
     ) : MatchResult
 
-    /** More than one RomM game could be this file; the player picks. */
+    /** More than one RomM game could be this file. The player chooses. */
     data class Several(
         val candidates: List<CatalogRom>,
     ) : MatchResult
@@ -18,8 +18,9 @@ sealed interface MatchResult {
 }
 
 /**
- * This result as the question a sync asks about a file: which of several RomM games it is, or, with one
- * candidate, whether it's this file rather than another whose saves count as that game's.
+ * This result as the question a sync asks about a file. With several candidates, it asks which RomM
+ * game the file is. With one candidate, it asks whether it's this file rather than another whose
+ * saves count as that game's.
  */
 fun MatchResult.question(): MatchResult.Several? =
     when (this) {

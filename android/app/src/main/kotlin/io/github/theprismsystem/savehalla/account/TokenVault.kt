@@ -50,9 +50,9 @@ class TokenVault(
     }
 
     /**
-     * The token, or null when none is stored or the file can't be opened any more: damaged, or sealed
-     * with a key the keystore no longer has or can't give back. Any other keystore failure is an
-     * [IOException], worth trying again.
+     * The token. Null when none is stored or the file can't be opened any more. It is then damaged,
+     * or sealed with a key the keystore no longer has or can't give back. Any other keystore
+     * failure is an [IOException], worth trying again.
      */
     override fun load(): String? {
         val sealed = file.takeIf { it.exists() }?.readBytes()?.let(::split) ?: return null

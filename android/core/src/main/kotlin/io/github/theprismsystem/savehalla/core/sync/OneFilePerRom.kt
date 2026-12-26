@@ -3,8 +3,9 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 
 /**
- * Which local files sync when several match one RomM game. RomM keeps one line of saves per game, so
- * two files with saves of their own, such as a game and a hack of it, would replace each other's.
+ * Which local files sync when several match one RomM game. RomM keeps one line of saves per game.
+ * So two files with saves of their own, such as a game and a hack of it, would replace each
+ * other's.
  */
 internal object OneFilePerRom {
     /** The files that don't sync, by path, and those among them with saves, which the player is asked about. */
@@ -14,9 +15,10 @@ internal object OneFilePerRom {
     )
 
     /**
-     * [files] gives the save and state files found for a game. Files that share them all, such as the
-     * discs of one game on one memory card, all sync. Otherwise the surest match does; between equals,
-     * the only one with saves; and with several of those, none until the player has picked.
+     * [files] gives the save and state files found for a game. Files that share them all, such as
+     * the discs of one game on one memory card, all sync. Otherwise the surest match does. Between
+     * equals, the only one with saves does. With several of those, none does until the player has
+     * chosen.
      */
     fun settle(
         targets: List<GameTarget>,

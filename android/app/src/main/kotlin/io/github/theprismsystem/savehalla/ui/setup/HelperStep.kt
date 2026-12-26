@@ -26,7 +26,7 @@ private fun starterAction(starter: String): Int =
         else -> R.string.action_start_su
     }
 
-/** Starts the helper with a starter this device has; the step moves on once it answers. */
+/** Starts the helper with a starter this device has. The step moves on once it answers. */
 @Composable
 internal fun ColumnScope.HelperStep(
     helper: HelperUi,

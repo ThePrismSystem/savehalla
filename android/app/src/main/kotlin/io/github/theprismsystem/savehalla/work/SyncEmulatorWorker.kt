@@ -41,7 +41,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Syncs one emulator: uploads, and in two-way sync pulls; queued when it closes and whenever a sync is due. */
+/**
+ * Syncs one emulator: uploads, and in two-way sync pulls. It is queued when the emulator closes and
+ * whenever a sync is due.
+ */
 @DeviceOnly
 class SyncEmulatorWorker(
     context: Context,
@@ -71,7 +74,8 @@ class SyncEmulatorWorker(
     ): Result {
         val launched = graph.startHelper(this, pkg)
         if (launched !is LaunchResult.Running) {
-            // No root, a refusal or a start file to run won't change by itself; the rest may next time.
+            // No root, a refusal or a start file to run won't change by itself. The rest may next
+            // time.
             return if (launched.worthRetrying()) Result.retry() else Result.success()
         }
         return try {
@@ -94,7 +98,7 @@ class SyncEmulatorWorker(
                     is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message)
                 }
                 val reported = report(pkg, ran)
-                // A helper that went away mid-run can leave games unread; run again once it's back.
+                // A helper that went away mid-run can leave games unread. Run again once it's back.
                 if (session.isGone) Result.retry() else reported
             },
             onFailure = { failed(pkg, it) },
@@ -160,7 +164,7 @@ class SyncEmulatorWorker(
                 Result.success()
             }
             is BackupOutcome.NeedsProfile -> {
-                // Asked once for the same profiles; picking one queues the next run.
+                // Asked once for the same profiles. Choosing one queues the next run.
                 if (before.profileChoices[pkg] != outcome.profiles) {
                     graph.notifier.attention(AttentionKind.NEEDS_PROFILE, graph.nameOf(pkg))
                 }

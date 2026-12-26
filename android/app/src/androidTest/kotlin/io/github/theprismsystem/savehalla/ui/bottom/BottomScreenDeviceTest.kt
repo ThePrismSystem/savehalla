@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
-/** An overlay display stands in for the Thor's bottom screen; Android lists it for presentations too. */
+/** An overlay display stands in for the Thor's bottom screen. Android lists it for presentations too. */
 @RunWith(AndroidJUnit4::class)
 class BottomScreenDeviceTest {
     @get:Rule

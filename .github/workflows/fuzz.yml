@@ -1,8 +1,8 @@
 name: fuzz
 
-# ClusterFuzzLite builds the fuzz targets in core's tests (.clusterfuzzlite) and fuzzes the code a pull
-# request changes for five minutes, and every target for ten minutes once a week. A crash fails the
-# check and names the input that caused it.
+# ClusterFuzzLite builds the fuzz targets in core's tests (.clusterfuzzlite). It fuzzes the code
+# that a pull request changes for five minutes, and every target for ten minutes once a week. A
+# crash fails the check and names the input that caused it.
 on:
   pull_request:
     paths:

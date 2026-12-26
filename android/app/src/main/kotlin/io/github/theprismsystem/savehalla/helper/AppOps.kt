@@ -8,7 +8,7 @@ import java.io.IOException
 /** App permissions only root can grant, run by the helper for its own app. */
 @DeviceOnly
 internal object AppOps {
-    /** Lets the app draw over other apps, as the launch popup needs; false when appops refused. */
+    /** Lets the app draw over other apps, as the launch popup needs. False when appops refused. */
     fun allowOverlay(): Boolean {
         val command =
             listOf("/system/bin/cmd", "appops", "set", BuildConfig.APPLICATION_ID, "SYSTEM_ALERT_WINDOW", "allow")

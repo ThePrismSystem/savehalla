@@ -16,8 +16,9 @@ internal class MatchedGames(
     private val reader: GameReader,
 ) {
     /**
-     * The matched games of [pkg]'s that have saves, and the paths of those that match several RomM games. With
-     * [hash], hashes matching needs are read and kept; without, only the stored ones count.
+     * The matched games of [pkg]'s that have saves, and the paths of those that match several RomM
+     * games. With [hash], hashes matching needs are read and kept. Without, only the stored ones
+     * count.
      */
     fun targets(
         definition: EmulatorDefinition,

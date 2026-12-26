@@ -4,8 +4,8 @@ enum class SyncAction { NOTHING, UPLOAD, DOWNLOAD, CONFLICT }
 
 /**
  * The three-way rule two-way sync decides by: the device's copy, RomM's, and the one both had at
- * the last sync. Equal copies need nothing; a side that is missing or unchanged since the last
- * sync takes the other; when both changed, the player decides.
+ * the last sync. Equal copies need nothing. A side that is missing or unchanged since the last sync
+ * takes the other. When both changed, the player decides.
  */
 object SyncDecision {
     fun <T : Any> decide(

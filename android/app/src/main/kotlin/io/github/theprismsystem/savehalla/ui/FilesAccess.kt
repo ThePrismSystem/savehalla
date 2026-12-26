@@ -15,7 +15,7 @@ internal fun openFilesAccess(context: Context) {
         try {
             context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
         } catch (_: ActivityNotFoundException) {
-            // No settings page for it on this device; the button stays.
+            // No settings page for it on this device. The button stays.
         }
     }
 }
@@ -27,6 +27,6 @@ internal fun openNotificationSettings(context: Context) {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
         )
     } catch (_: ActivityNotFoundException) {
-        // No such page on this device; the line on Status stays.
+        // No such page on this device. The line on Status stays.
     }
 }

@@ -68,7 +68,7 @@ class DiscSetsTest {
         assertEquals(listOf("memcards/ff7.mcd"), located[first.game.path])
     }
 
-    /** RetroArch without a playlist gives each disc a save file; the one written last has the player's progress. */
+    /** RetroArch without a playlist gives each disc a save file. The one written last has the player's progress. */
     @Test
     fun theDiscPlayedLastNamesTheSave() {
         val game = DiscSets.join(listOf(first, second)).single()

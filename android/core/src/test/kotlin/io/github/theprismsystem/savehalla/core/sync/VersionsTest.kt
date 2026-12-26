@@ -128,7 +128,8 @@ class VersionsTest {
             request: RestoreRequest,
             unit: File,
         ): RestoreResult {
-            // A write error leaves half a save; every other refusal comes before anything is written.
+            // A write error leaves half a save. Every other refusal comes before anything is
+            // written.
             when ((result as? RestoreResult.Refused)?.why) {
                 is Refusal.Io -> File(root, gci(gshe)).writeText("half")
                 null -> if (result is RestoreResult.Restored) File(root, gci(gshe)).writeText(unit.readText())
@@ -156,7 +157,8 @@ class VersionsTest {
 
     @Test
     fun listsTheOldSlotToo() {
-        // 0.1.0-alpha.1 backed up to the device name alone; later versions add part of the device ID.
+        // 0.1.0-alpha.1 backed up to the device name alone. Later versions add part of the device
+        // ID.
         val settings = Settings(deviceName = "Thor")
         val slots = settings.versionSlots("0123456789abcdef")
         assertEquals(listOf("Thor (01234567)", "Thor"), slots)

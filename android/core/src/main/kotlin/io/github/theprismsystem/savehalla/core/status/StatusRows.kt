@@ -15,8 +15,8 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.question
 
 /**
- * One game on the status screen, as the emulator package [pkg] plays it. [candidates] is how many RomM games match a WHICH_GAME row; [slot]
- * is the state slot of a CONFLICT row over a save state.
+ * One game on the status screen, as the emulator package [pkg] plays it. [candidates] is how many
+ * RomM games match a WHICH_GAME row. [slot] is the state slot of a CONFLICT row over a save state.
  */
 data class StatusRow(
     val path: String,
@@ -32,8 +32,8 @@ data class StatusRow(
     val conflict: ConflictKey? = null,
 ) {
     /**
-     * Tells the row from any other in a list: one game file can have a row for each emulator that plays
-     * it, and one for each save and state of it that changed on both sides.
+     * Tells the row from any other in a list. One game file can have a row for each emulator that
+     * plays it. It can also have one for each save and state of it that changed on both sides.
      */
     val key: String get() = conflict?.toString() ?: pkg?.let { GameKey(it, path).toString() } ?: path
 }
@@ -57,8 +57,11 @@ enum class RowKind {
 }
 
 /**
- * What the records don't hold: games uploading now, uploads waiting for RomM with their next try, the
- * emulator packages whose sync is [queued], and when the next periodic check runs.
+ * What the records don't hold:
+ * - games uploading now
+ * - uploads waiting for RomM with their next try
+ * - the emulator packages whose sync is [queued]
+ * - when the next periodic check runs
  */
 data class SyncActivity(
     val uploading: Set<GameKey> = emptySet(),
@@ -71,7 +74,7 @@ data class SyncActivity(
 object StatusRows {
     const val RECENT = 20
 
-    /** [asking] gives the package whose run found each game of WHICH_GAME; [nameOf] names a package's emulator. */
+    /** [asking] gives the package whose run found each game of WHICH_GAME. [nameOf] names a package's emulator. */
     fun from(
         records: SyncRecords,
         matches: Map<String, MatchResult>,
@@ -80,7 +83,8 @@ object StatusRows {
         nameOf: (String) -> String,
     ): Pair<List<StatusRow>, List<StatusRow>> {
         val needs = needingAnswers(records, matches, asking, nameOf)
-        // Which RomM game a file is concerns every emulator that plays it; a conflict only its own.
+        // Which RomM game a file is concerns every emulator that plays it. A conflict concerns only
+        // its own.
         val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
         val conflicting = needs.mapNotNull { it.conflict?.game }.toSet()
         val answered = { key: GameKey -> key.path in unmatched || key in conflicting }
@@ -104,7 +108,7 @@ object StatusRows {
             (known + starting).sortedWith(
                 compareBy<StatusRow> { it.kind != RowKind.UPLOADING }.thenByDescending { it.atMs ?: Long.MIN_VALUE },
             )
-        // A failed game stays listed however old it is; the rest fill the list up to RECENT.
+        // A failed game stays listed however old it is. The rest fill the list up to RECENT.
         val failed = recent.count { it.kind == RowKind.FAILED }
         val newest = recent.filter { it.kind != RowKind.FAILED }.take((RECENT - failed).coerceAtLeast(0)).toSet()
         return needs to recent.filter { it.kind == RowKind.FAILED || it in newest }
@@ -150,8 +154,8 @@ object StatusRows {
     }
 
     /**
-     * Matches for the status screen: a recorded game is its RomM game, or not in RomM once RomM has
-     * dropped it; a game waiting for an answer is matched again without hashing.
+     * Matches for the status screen. A recorded game is its RomM game, or not in RomM once RomM has
+     * dropped it. A game waiting for an answer is matched again without hashing.
      */
     fun matches(
         records: SyncRecords,

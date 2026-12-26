@@ -48,7 +48,7 @@ internal fun FocusPanel(
                 )
             }
             if (row.kind.asks) {
-                // The question comes first; the conflict choice shows both copies when it opens.
+                // The question comes first. The conflict choice shows both copies when it opens.
                 Text(
                     rowLine(row, state.nowMs),
                     Modifier.padding(top = 14.dp),

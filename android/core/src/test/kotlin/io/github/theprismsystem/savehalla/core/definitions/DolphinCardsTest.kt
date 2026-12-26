@@ -33,7 +33,7 @@ class DolphinCardsTest {
 
     @Test
     fun gciFolderWithoutARegionGetsOneFolderPerRegion() {
-        // A blank override leaves the folder setting in charge; Windows separators read as folders.
+        // A blank override leaves the folder setting in charge. Windows separators read as folders.
         assertEquals(
             mapOf(
                 "GC/USA/Card A" to "/sd/gci/USA",

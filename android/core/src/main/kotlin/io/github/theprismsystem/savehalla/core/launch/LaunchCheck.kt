@@ -28,7 +28,7 @@ class LaunchGlance(
     fun targetOf(gamePath: String): GameTarget? = targets.firstOrNull { gamePath in it.paths }
 }
 
-/** What a look at an emulator's save folders gave; [problem] is why some were left out. */
+/** What a look at an emulator's save folders gave. [problem] is why some were left out. */
 class LaunchGlances(
     val seen: List<LaunchGlance>,
     val problem: String? = null,
@@ -45,7 +45,7 @@ sealed interface LaunchDecision {
     ) : LaunchDecision
 }
 
-/** RomM's newer save for a game, whose save on this device is [local]; [conflict] when that changed too. */
+/** RomM's newer save for a game, whose save on this device is [local]. [conflict] when that changed too. */
 data class LaunchOffer(
     val target: GameTarget,
     val remote: RommSave,
@@ -113,7 +113,8 @@ class LaunchCheck(
             if (ids.isEmpty()) {
                 emptyList()
             } else {
-                // One listing for every folder; each folder's games are decided by their own layout.
+                // One listing for every folder. Each folder's games are decided by their own
+                // layout.
                 val saves = source.saves(ids, Settings.SHARED_SLOT, deviceId)
                 val known = records().forPackage(pkg)
                 seen.flatMap { offersIn(it, saves, known, deviceId) }

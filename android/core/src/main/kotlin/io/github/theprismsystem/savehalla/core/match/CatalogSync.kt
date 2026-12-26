@@ -50,7 +50,7 @@ class CatalogSync(
         return cached()
     }
 
-    /** Asks RomM which games have saves; one that can't say leaves the last answer standing. */
+    /** Asks RomM which games have saves. If RomM can't say, the last answer stands. */
     suspend fun refreshSaved() {
         try {
             val saved = client.savedRoms()

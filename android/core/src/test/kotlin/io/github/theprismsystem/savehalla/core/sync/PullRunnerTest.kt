@@ -440,7 +440,8 @@ class PullRunnerTest {
     @Test
     fun pulledStateHashesLikeABackup() {
         assertEquals(PullOutcome.Pulled, pullState())
-        // The next backup compares this with the file's own hash; any other format uploads the state again.
+        // The next backup compares this with the file's own hash. Any other format uploads the
+        // state again.
         val onDevice = runBlocking { access.sha256(File(root, STATE).path) }
         assertEquals(onDevice, record().states[STATE]?.sha256)
     }

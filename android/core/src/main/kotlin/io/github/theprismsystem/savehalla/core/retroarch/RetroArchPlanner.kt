@@ -32,9 +32,9 @@ sealed interface CorePlan {
     data object SyncsItself : CorePlan
 
     /**
-     * The games grouped by core and folders; [noCore] holds those without a core SaveHalla can use, and
-     * [leftOut] says why for those that playing them won't help. [waiting] are those of [noCore] with a save
-     * under RetroArch's folders, when the planner looks for them.
+     * The games grouped by core and folders. [noCore] holds those without a core SaveHalla can use,
+     * and [leftOut] says why for those that playing them won't help. [waiting] are those of
+     * [noCore] with a save under RetroArch's folders, when the planner looks for them.
      */
     data class Groups(
         val groups: List<CoreGroup>,
@@ -164,7 +164,7 @@ class RetroArchPlanner(
             }
     }
 
-    /** Each game's core, and whether the history could be read; a playlist that can't be is passed over. */
+    /** Each game's core, and whether the history could be read. A playlist that can't be is passed over. */
     private suspend fun cores(config: RetroArchConfig): Pair<Map<String, PlayedWith>, Boolean> {
         val history = coresIn(config.historyFile)
         val playlists =
@@ -187,9 +187,10 @@ class RetroArchPlanner(
         }
 
     /**
-     * RetroArch's own files for a core, in `<core>/` in the config folder: the override files `<core>.cfg`,
-     * `<content folder>.cfg` and `<game>.cfg`, loaded in that order (configuration.c, config_load_override), and
-     * the core options in `.opt` files. Each core's folder is listed once, and only the files in it are read.
+     * RetroArch's own files for a core, in `<core>/` in the config folder. The override files are
+     * `<core>.cfg`, `<content folder>.cfg` and `<game>.cfg`, loaded in that order (configuration.c,
+     * config_load_override). The core options are in `.opt` files. Each core's folder is listed
+     * once, and only the files in it are read.
      */
     private inner class CoreFiles(
         private val config: RetroArchConfig,

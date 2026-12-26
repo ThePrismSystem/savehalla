@@ -64,9 +64,10 @@ data class SaveFolders(
         }
 
         /**
-         * The games that play the save in the app's own `saves` folder though a global folder is set, back at
-         * [root]: the app's folder holds a save, the global one holds none, and the game never played from
-         * there ([lives]). [app] and [global] list the two folders (Peanuts' SavesFolder.pick).
+         * The games that play the save in the app's own `saves` folder though a global folder is
+         * set, back at [root]. For these, the app's folder holds a save, the global one holds none,
+         * and the game never played from there ([lives]). [app] and [global] list the two folders
+         * (Peanuts' SavesFolder.pick).
          */
         fun keptInApp(
             root: String,

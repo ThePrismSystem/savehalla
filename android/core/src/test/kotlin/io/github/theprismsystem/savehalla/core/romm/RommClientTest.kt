@@ -557,7 +557,7 @@ class RommClientTest {
             }
         }
 
-    /** The save may be in RomM by then; see [RommClient.uploadSave]. */
+    /** The save may be in RomM by then. See [RommClient.uploadSave]. */
     @Test
     fun onlyALostAnswerMayHaveWorked() {
         assertTrue(RommException.Unreachable(SocketTimeoutException("timeout")).mayHaveWorked)

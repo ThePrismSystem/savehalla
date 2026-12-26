@@ -36,7 +36,8 @@ class RommSaveSync internal constructor(
         deviceId: String,
     ): List<RommSave> =
         romIds.chunked(IDS_PER_REQUEST).flatMap { page ->
-            // RomM hides other devices from a device's token; a save it lists for a device names them all.
+            // RomM hides other devices from a device's token. A save it lists for a device names
+            // them all.
             val url = api.url("api/saves").addQueryParameter("slot", slot).addQueryParameter("device_id", deviceId)
             page.forEach { url.addQueryParameter("rom_ids", it.toString()) }
             api.get(url.build(), ListSerializer(SaveDto.serializer())).map { it.toSave() }

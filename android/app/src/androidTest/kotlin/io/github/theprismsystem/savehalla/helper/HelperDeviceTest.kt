@@ -57,7 +57,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Needs the helper running as root; scripts/device-test.sh starts it before these tests. */
+/** Needs the helper running as root. scripts/device-test.sh starts it before these tests. */
 @RunWith(AndroidJUnit4::class)
 class HelperDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -302,7 +302,7 @@ class HelperDeviceTest {
             Unit
         }
 
-    /** Starts the fake emulator and gives its process ID; one that was just stopped can still be around, dying. */
+    /** Starts the fake emulator and gives its process ID. One that was just stopped can still be around, dying. */
     private fun launchFake(): Int {
         val before = pidsOfFake()
         shell("am start -W -n $FAKE/.WriteSavesActivity")

@@ -117,8 +117,8 @@ class SyncWorkerEndToEndDeviceTest {
     private fun runs() = work.getWorkInfosByTag(SyncEmulatorWorker.tag(STAND_IN_PACKAGE)).get()
 
     /**
-     * Runs [play] with RomM at a port nothing listens on, as when it's down or the network is gone,
-     * and waits for the sync to be queued again with a run counted; then puts RomM back.
+     * Runs [play] with RomM at a port nothing listens on, as when it's down or the network is gone.
+     * Waits for the sync to be queued again with a run counted, then puts RomM back.
      */
     private fun offline(play: () -> Unit) {
         val server =

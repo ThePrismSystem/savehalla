@@ -3,10 +3,10 @@ package io.github.theprismsystem.savehalla.core.watch
 import java.io.Reader
 
 /**
- * logcat's lines. It starts each with the tag and process ID of the app that wrote it, but only after `\n`,
- * and copies the app's text as it is. An app can so put a `\r` and a made-up line in its text, which reading
- * by lines would take for a real one: lines end at `\n` alone here, and one with a `\r` is dropped, as is one
- * longer than [LONGEST].
+ * logcat's lines. It starts each with the tag and process ID of the app that wrote it, but only
+ * after `\n`. It copies the app's text as it is. So an app can put a `\r` and a made-up line in its
+ * text, and reading by lines would take that for a real one. So lines end at `\n` alone here. One
+ * with a `\r` is dropped, as is one longer than [LONGEST].
  */
 object LogLines {
     private const val LONGEST = 16 * 1024

@@ -8,7 +8,7 @@ internal object DiscFiles {
     private val CUE = Regex("""^\s*FILE\s+(?:"([^"]+)"|(\S+))(?:\s|$)""", RegexOption.IGNORE_CASE)
     private val GDI = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+""")
 
-    /** The track files the cue or gdi [sheet] names, there or not; none for any other file. */
+    /** The track files the cue or gdi [sheet] names, there or not. None for any other file. */
     fun tracks(sheet: File): List<File> {
         val line =
             when (sheet.extension.lowercase()) {

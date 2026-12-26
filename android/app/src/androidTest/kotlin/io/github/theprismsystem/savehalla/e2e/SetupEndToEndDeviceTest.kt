@@ -66,7 +66,7 @@ class SetupEndToEndDeviceTest {
             // A game ID RomM has no game for, or the disc would be one of RomM's two test discs.
             val bytes = variant(e2e.disc, name).also { OTHER_GAME_ID.toByteArray().copyInto(it) }
             val game = File(e2e.folder, name).apply { writeBytes(bytes) }
-            // An emulator's sync lists the games folder once a day, as the next one does here; the
+            // An emulator's sync lists the games folder once a day, as the next one does here. The
             // upload work then sends what RomM lacks.
             e2e.graph.times.update { it.copy(libraryMs = 0) }
             e2e.playOnce()

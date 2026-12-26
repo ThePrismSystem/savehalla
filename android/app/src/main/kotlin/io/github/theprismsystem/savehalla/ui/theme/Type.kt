@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.theprismsystem.savehalla.R
 
-/** Figtree for headlines and the numbers in slots; Roboto, the platform face, for the rest. */
+/** Figtree for headlines and the numbers in slots. Roboto, the platform face, for the rest. */
 val Figtree =
     FontFamily(
         Font(R.font.figtree_light, FontWeight.Light),

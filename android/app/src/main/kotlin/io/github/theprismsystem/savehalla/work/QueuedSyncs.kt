@@ -17,8 +17,8 @@ internal fun List<WorkInfo>.queued(): List<WorkInfo> =
 internal fun List<WorkInfo>.queuedPackages(): Set<String> = queued().flatMap(::packagesOf).toSet()
 
 /**
- * How a new job joins these, its unique work's. One waiting to try again would hold it back for up to 5
- * hours, so the new job takes its place; any other finishes first.
+ * How a new job joins these, its unique work's. One waiting to try again would hold it back for up
+ * to 5 hours, so the new job takes its place. Any other finishes first.
  */
 internal fun List<WorkInfo>.joinPolicy(): ExistingWorkPolicy =
     if (any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }) {

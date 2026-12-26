@@ -70,7 +70,7 @@ data class FocusUi(
     val state: StatusUiState,
 )
 
-/** What the screen can ask for; the activity wires each to the view model or a destination. */
+/** What the screen can ask for. The activity wires each to the view model or a destination. */
 data class StatusActions(
     val onFocusGame: (StatusRow) -> Unit = {},
     val onOpen: (StatusRow) -> Unit = {},

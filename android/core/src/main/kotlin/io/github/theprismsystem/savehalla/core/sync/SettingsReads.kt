@@ -20,7 +20,7 @@ internal suspend fun SaveRootAccess.readSettings(path: String): String? {
     return readText(backup) ?: readText(path) ?: readText(backup)
 }
 
-/** A save root; [named] when the emulator's own settings name it. */
+/** A save root. [named] when the emulator's own settings name it. */
 internal class FoundRoot(
     val path: String,
     val named: Boolean,

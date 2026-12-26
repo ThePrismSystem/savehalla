@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Runs the root helper's instrumented tests on an emulator with a google_apis image, where
-# adb root works. Starts the helper as root, runs the tests, checks that another user is
-# refused, and stops the helper. Set ANDROID_SERIAL when more than one device is attached.
-# With the RomM test server up (scripts/romm-test-server.sh up), the end-to-end test runs too,
-# reaching the server at 10.0.2.2, the emulator's address for this computer.
-# SELinux stays enforcing, so the app connecting to the helper, the fake emulator knocking on
-# it, and emulators opening the files it writes meet the same checks as on a phone. The helper
-# itself runs in adb root's su domain here, where a phone's root manager has its own.
+# Runs the root helper's instrumented tests on an emulator with a google_apis image, where adb root
+# works. Starts the helper as root, runs the tests, checks that another user is refused, and stops
+# the helper. Set ANDROID_SERIAL when more than one device is attached.
+#
+# With the RomM test server up (scripts/romm-test-server.sh up), the end-to-end test runs too. It
+# reaches the server at 10.0.2.2, the emulator's address for this computer.
+#
+# SELinux stays enforcing, so the checks are the same as on a phone. They apply when the app connects
+# to the helper, when the fake emulator knocks on it, and when emulators open the files it writes.
+# The helper itself runs in adb root's su domain here, where a phone's root manager has its own.
+#
 # Last, the release build runs against a helper of its own, since only it is minified.
 set -euo pipefail
 
@@ -118,7 +121,7 @@ smoke_release() {
   stop_helper
   start_helper "$(apk_of "$RELEASE_PKG")" "$RELEASE_PKG"
 
-  # Set up as far as the status service needs to start; the server is never reached.
+  # Set up as far as the status service needs to start. The server is never reached.
   files="/data/data/$RELEASE_PKG/files"
   owner="$("$ADB" shell stat -c %u "/data/data/$RELEASE_PKG" | tr -d '\r')"
   "$ADB" shell "mkdir -p $files && echo '$SMOKE_SETTINGS' >$files/settings.json && chown -R $owner:$owner $files && restorecon -R $files"
@@ -145,8 +148,8 @@ main() {
   trap stop_helper EXIT
   start_helper "$apk" "$PKG"
 
-  # The helper's wake-up broadcast, sent as root the way the helper sends it, for a package
-  # named for this run so WakeDeviceTest finds exactly one upload queued for it.
+  # The helper's wake-up broadcast, sent as root the way the helper sends it. The package is named
+  # for this run, so WakeDeviceTest finds exactly one upload queued for it.
   local wake_pkg
   wake_pkg="io.github.theprismsystem.savehalla.wake.t$(date +%s)"
   "$ADB" shell su 0 am broadcast --user 0 --include-stopped-packages \
@@ -168,9 +171,9 @@ main() {
   fi
 
   # am instrument, not connectedDebugAndroidTest: that task reinstalls the app and removes it
-  # afterwards, which takes the APK away from the running helper. The helper start tests
-  # replace the helper the other tests share with ones they start themselves, so they run
-  # last, in a pass of their own.
+  # afterwards, which takes the APK away from the running helper. The helper start tests replace the
+  # helper the other tests share with ones they start themselves. So they run last, in a pass of
+  # their own.
   local start_tests="io.github.theprismsystem.savehalla.start.ScriptStarterDeviceTest"
   start_tests+=",io.github.theprismsystem.savehalla.start.HelperStartDeviceTest"
   start_tests+=",io.github.theprismsystem.savehalla.start.HelperLossDeviceTest"

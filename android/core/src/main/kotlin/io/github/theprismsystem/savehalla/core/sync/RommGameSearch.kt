@@ -12,8 +12,8 @@ import io.github.theprismsystem.savehalla.core.match.titleKeys
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 
 /**
- * Looks for the files of the games RomM has saves of, by what takes least reading first: the player's answer,
- * the title, the size, the game ID, then the hash.
+ * Looks for the files of the games RomM has saves of, by what takes least reading first. The order
+ * is the player's answer, the title, the size, the game ID, then the hash.
  */
 internal class RommGameSearch(
     private val shelf: GameShelf,
@@ -23,8 +23,9 @@ internal class RommGameSearch(
     private val matcher = Matcher { it }
 
     /**
-     * The local files of the games [here] and of RomM's saved games on [platforms], apart from [here]
-     * itself. Files with the same title as a game that was found count too, so the surest one can be picked.
+     * The local files of the games [here] and of RomM's saved games on [platforms], apart from
+     * [here] itself. Files with the same title as a game that was found count too, so the surest
+     * one can be chosen.
      */
     fun gamesFor(
         here: List<LocalGame>,

@@ -51,8 +51,8 @@ interface SaveRootAccess {
     suspend fun readText(path: String): String?
 
     /**
-     * Entries below [root], relative to it, at most [maxDepth] levels down, and whether the list stops
-     * short; null when [root] isn't a folder.
+     * Entries below [root], relative to it, at most [maxDepth] levels down, and whether the list
+     * stops short. Null when [root] isn't a folder.
      */
     suspend fun walk(
         root: String,
@@ -100,8 +100,9 @@ data class SyncClock(
 
 sealed interface SyncResult {
     /**
-     * [needsAnswer] holds the paths of games that match several RomM games; [pulled] counts what
-     * came down from RomM, and [deferred] the games whose newer copy waits for the emulator to close.
+     * [needsAnswer] holds the paths of games that match several RomM games. [pulled] counts what
+     * came down from RomM, and [deferred] the games whose newer copy waits for the emulator to
+     * close.
      */
     data class Ran(
         val outcome: BackupOutcome,
@@ -137,8 +138,9 @@ sealed interface SyncResult {
 enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF, RUNNING }
 
 /**
- * Backs up one emulator after it closes: finds its save root, refreshes the game list and RomM's
- * games once a day, matches the games, waits until the save root is quiet, then uploads what changed.
+ * Backs up one emulator after it closes. It finds the save root, refreshes the game list and RomM's
+ * games once a day, and matches the games. Then it waits until the save root is quiet and uploads
+ * what changed.
  */
 class EmulatorSync(
     private val stores: SyncStores,
@@ -150,7 +152,7 @@ class EmulatorSync(
 ) {
     private val matched = MatchedGames(stores, scanner.reader)
 
-    /** Backs up [pkg]; with [twoWay], and two-way sync on, newer saves in RomM come back too. */
+    /** Backs up [pkg]. With [twoWay], and two-way sync on, newer saves in RomM come back too. */
     suspend fun sync(
         pkg: String,
         access: SaveRootAccess,
@@ -168,11 +170,13 @@ class EmulatorSync(
     }
 
     /**
-     * What the launch check needs, one glance per save folder: the stored library and RomM games, and
-     * one walk of the folder. RetroArch and WatermelonDS get one per group of games, as a sync groups
-     * them. No refresh, no hashing, no wait for the root to be quiet, and no states. A folder whose
-     * walk stopped short, or with a card that can't be read, gets no glance, since a save missed there
-     * would be written over without a copy.
+     * What the launch check needs, one glance per save folder: the stored library and RomM games,
+     * and one walk of the folder. RetroArch and WatermelonDS get one per group of games, as a sync
+     * groups them.
+     *
+     * There is no refresh, no hashing, no wait for the root to be quiet, and no states. A folder
+     * whose walk stopped short, or with a card that can't be read, gets no glance. A save missed
+     * there would be written over without a copy.
      */
     suspend fun glance(
         pkg: String,
@@ -218,8 +222,8 @@ class EmulatorSync(
     }
 
     /**
-     * [OneFilePerRom] over the games of different [places], such as a game set to another core than a hack
-     * of it; [Scan] settles those of one place.
+     * [OneFilePerRom] over the games of different [places], such as a game set to another core than
+     * a hack of it. [Scan] settles those of one place.
      */
     private suspend fun settleAcross(
         places: List<Place>,
@@ -425,7 +429,7 @@ class EmulatorSync(
         val outcome = result.outcome
         stores.records.update { all ->
             val asked = all.withProfileQuestion(pkg, outcome, settings.profiles[pkg])
-            // A core's folder isn't the emulator's; its run notes that one at the end.
+            // A core's folder isn't the emulator's. Its run notes that one at the end.
             if (group == null) asked.copy(saveRoots = asked.saveRoots + (pkg to root)) else asked
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
@@ -439,8 +443,9 @@ class EmulatorSync(
     }
 
     /**
-     * A per-core emulator, left alone when it syncs with this RomM itself, or one that saves beside its games:
-     * synced one group of games sharing a save folder and layout at a time.
+     * A per-core emulator, or one that saves beside its games. It is left alone when it syncs with
+     * this RomM itself. Otherwise it is synced one group of games sharing a save folder and layout
+     * at a time.
      */
     private inner class CoreRun(
         private val model: SaveModel.Grouped,
@@ -557,7 +562,8 @@ class EmulatorSync(
                 } else {
                     ready
                 }
-            // State files carry the game's ID in their names too; they upload as states, not through sigil.
+            // State files carry the game's ID in their names too. They upload as states, not
+            // through sigil.
             val saves =
                 SaveSnapshot(
                     snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, stemFolder) } },
@@ -574,8 +580,8 @@ class EmulatorSync(
     }
 
     /**
-     * Lists the game folders and rereads RomM's games when a day has passed, and asks which games RomM has saves
-     * of every time; RomM failing keeps the last copy.
+     * Lists the game folders and rereads RomM's games when a day has passed. Asks every time which
+     * games RomM has saves of. When RomM fails, the last copy stays.
      */
     private suspend fun refresh(definition: EmulatorDefinition) {
         val times = stores.times.read()

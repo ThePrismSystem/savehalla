@@ -6,8 +6,8 @@ import java.io.File
 
 /**
  * Sends paths only root can reach to [helper] and the rest to [direct]. The helper serves only
- * emulators' private folders, so a save root the player moved to shared storage, such as a folder
- * on the SD card, has to be read by the app itself.
+ * emulators' private folders. So the app itself has to read a save root the player moved to shared
+ * storage, such as a folder on the SD card.
  */
 class RoutedRootAccess(
     private val helper: SaveRootAccess,
