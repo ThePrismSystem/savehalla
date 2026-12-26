@@ -6,6 +6,7 @@ import java.io.Closeable
 import java.io.EOFException
 import java.io.File
 import java.io.InputStream
+import java.nio.channels.FileChannel
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
@@ -25,7 +26,10 @@ internal interface GameArchive : Closeable {
         /** What a 7z may take to unpack: enough for the 64 MB dictionary of its highest usual setting. */
         const val MEMORY_KIB = 72 * 1024
 
-        /** The archive in [file], by its extension, or null when it's none or damaged. */
+        /**
+         * The archive in [file], by its extension, or null when it's none. Some damage throws an IOException
+         * instead.
+         */
         fun open(
             file: File,
             memoryKiB: Int = MEMORY_KIB,
@@ -47,15 +51,25 @@ internal interface GameArchive : Closeable {
                 null
             }
 
+        /** Commons Compress leaves the file open when the archive is damaged, so it's opened, and then closed, here. */
         private fun read7z(
             file: File,
             memoryKiB: Int,
-        ): SevenZFile =
-            SevenZFile
-                .builder()
-                .setFile(file)
-                .setMaxMemoryLimitKiB(memoryKiB)
-                .get()
+        ): SevenZFile {
+            val channel = FileChannel.open(file.toPath())
+            var archive: SevenZFile? = null
+            try {
+                return SevenZFile
+                    .builder()
+                    .setSeekableByteChannel(channel)
+                    .setDefaultName(file.name)
+                    .setMaxMemoryLimitKiB(memoryKiB)
+                    .get()
+                    .also { archive = it }
+            } finally {
+                if (archive == null) channel.close()
+            }
+        }
     }
 
     private class Zip(

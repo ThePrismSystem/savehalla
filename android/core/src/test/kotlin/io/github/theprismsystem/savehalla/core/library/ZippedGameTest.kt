@@ -73,6 +73,14 @@ class ZippedGameTest {
     }
 
     @Test
+    fun aDamaged7zIsNotLeftOpen() {
+        val file = sevenZip("a.7z", "game.gba").apply { writeBytes(readBytes().dropLast(1).toByteArray()) }
+        repeat(5) { assertFailsWith<IOException> { ZippedGame.find(file, setOf("gba")) } }
+        val open = File("/proc/self/fd").listFiles().orEmpty().map { it.canonicalPath }
+        assertEquals(emptyList(), open.filter { it == file.canonicalPath })
+    }
+
+    @Test
     fun a7zThatStopsBeingReadableIsRefused() {
         val file = sevenZip("a.7z", "game.gba")
         val game = assertNotNull(ZippedGame.find(file, setOf("gba")))
