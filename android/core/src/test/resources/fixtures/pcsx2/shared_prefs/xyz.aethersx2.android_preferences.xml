@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="MemoryCards/Slot1_Enable" value="true" />
+    <string name="MemoryCards/Slot1_Filename">Mcd001.ps2</string>
+    <string name="MemoryCards/Slot2_Filename">Mcd002.ps2</string>
+    <set name="GameList/RecursivePaths"><string>content://com.android.externalstorage.documents/tree/primary%3APS2</string></set>
+</map>

@@ -271,7 +271,8 @@ On a device with one screen, nothing changes.
   the permissions it asks for (`me.read`, `roms.read`, `platforms.read`,
   `assets.read`, `assets.write`, `devices.read`, `devices.write`, and with game
   uploads on, `roms.write` and `tasks.run`).
-- To match games: requests for the list of systems and of games with their files.
+- To match games: requests for the list of systems, of games with their files, and of the
+  saves and save states RomM has, which tell it the games that have some.
 - For each upload: the save or save state file, the RomM game it belongs to, the
   emulator and its version, this device's ID, and for saves a slot named after the
   device, or `autosave` in two-way sync, and the file's hash. When "Keep previous

@@ -6,11 +6,13 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
+import io.github.theprismsystem.savehalla.core.definitions.NetherSx2Games
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.isDolphinSettingsOf
 import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
 import io.github.theprismsystem.savehalla.core.definitions.preferencesFrom
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
+import java.nio.file.Files
 
 /** The run as sigil needs it: the root's files and the options the definition reads for [games]. */
 internal suspend fun EmulatorDefinition.runOf(
@@ -34,7 +36,7 @@ internal suspend fun EmulatorDefinition.runOf(
         definition.profileFrom?.let { source ->
             access.readSettings(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read)
         }
-    val gameSettings = access.gameSettings(definition, root)
+    val gameSettings = access.gameSettings(definition, pkg, root)
     val options = definition.readOptions { optionTexts[it] }
     val moves = definition.gameSettings?.moves.orEmpty()
     val gameFiles =
@@ -71,15 +73,35 @@ internal suspend fun EmulatorDefinition.runOf(
 /** The definition's per-game settings files below [root], name to text. */
 internal suspend fun SaveRootAccess.gameSettings(
     definition: EmulatorDefinition,
+    pkg: String,
     root: String,
 ): Map<String, String> {
-    val folder = definition.gameSettings?.let { "$root/${it.folder}" } ?: return emptyMap()
-    return walk(folder, 1)
+    val own = definition.gameSettings ?: return emptyMap()
+    val files = settingsFiles("$root/${own.folder}")
+    val list = own.gameList?.takeIf { files.isNotEmpty() }?.let { PathTemplate.resolve(it, pkg) }
+    return if (list != null && exists(list)) {
+        NetherSx2Games.named(files, NetherSx2Games.serials(readBytes(list)))
+    } else {
+        files
+    }
+}
+
+private suspend fun SaveRootAccess.settingsFiles(folder: String): Map<String, String> =
+    walk(folder, 1)
         ?.entries
         .orEmpty()
         .filter { !it.isDirectory && it.path.endsWith(".ini") }
         .mapNotNull { entry -> readText("$folder/${entry.path}")?.let { entry.path to it } }
         .toMap()
+
+private suspend fun SaveRootAccess.readBytes(path: String): ByteArray {
+    val copy = Files.createTempFile("settings", null).toFile()
+    return try {
+        copy(path, copy)
+        copy.readBytes()
+    } finally {
+        copy.delete()
+    }
 }
 
 /** The settings files the emulator ships for [games]: Dolphin has some two thousand, so only theirs are read. */

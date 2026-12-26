@@ -35,6 +35,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- DuckStation: a shared memory card, a card with its own name and moved save folders are found.
+  SaveHalla read them from a file DuckStation doesn't have on Android.
+- NetherSX2: cards with their own names, game folders, and a card picked for one game are found.
+- RetroArch: games opened through Android's folder picker no longer say to play them once first.
 - A save file that gets shorter while SaveHalla copies it stops the copy, so a safety copy is never
   incomplete without a word.
 - Dreamcast discs and PlayStation cue sheets that name their tracks without quotes are listed as one

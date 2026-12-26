@@ -21,6 +21,9 @@ class DefinitionFixturesTest {
             File(fixture(id), path).takeIf { it.isFile }?.readText()
         }
 
+    /** Reads the fixture's copies of files in the emulator's private folder. */
+    private fun appReader(id: String): (String) -> String? = { path -> readerFor(id)(path.removePrefix("{app_data}/")) }
+
     private val luigi = GameIdentity("gamecube", "475A4C45", "GZLE", "GZLE", 0)
 
     @Test
@@ -95,13 +98,13 @@ class DefinitionFixturesTest {
 
     @Test
     fun duckstationDefaultsCardType() {
-        val options = definition("duckstation").readOptions(readerFor("duckstation"))
+        val options = definition("duckstation").readOptions(appReader("duckstation"))
         assertEquals(mapOf("Card1Type" to "PerGameTitle"), options)
     }
 
     @Test
     fun pcsx2OptionsFromFixture() {
-        val options = definition("pcsx2").readOptions(readerFor("pcsx2"))
+        val options = definition("pcsx2").readOptions(appReader("pcsx2"))
         assertEquals(mapOf("Slot1_Filename" to "Mcd001.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
     }
 
@@ -214,13 +217,16 @@ class DefinitionFixturesTest {
     fun duckstationReadsItsGameFolders() {
         assertEquals(
             listOf("/storage/emulated/0/PSX", "/storage/1234-ABCD/PSX", "/storage/1234-ABCD/More"),
-            folders("duckstation", "settings.ini"),
+            folders("duckstation", "shared_prefs/com.github.stenzek.duckstation_preferences.xml"),
         )
     }
 
     @Test
     fun pcsx2ReadsItsGameFolders() {
-        assertEquals(listOf("/storage/emulated/0/PS2"), folders("pcsx2", "inis/PCSX2.ini"))
+        assertEquals(
+            listOf("/storage/emulated/0/PS2"),
+            folders("pcsx2", "shared_prefs/xyz.aethersx2.android_preferences.xml"),
+        )
     }
 
     @Test
@@ -240,7 +246,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun armsx2ReadsItsCardNamesFromItsOwnSettingsFile() {
-        // Without its preferences, ARMSX2's PCSX2-Android.ini beats an old inis/PCSX2.ini beside it.
+        // Without its preferences, ARMSX2's PCSX2-Android.ini names the cards.
         assertEquals("SLES-50001.ps2", definition("pcsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
     }
 
@@ -281,7 +287,11 @@ class DefinitionFixturesTest {
     @Test
     fun pcsx2GameSettingsMoveItsCard() {
         val pcsx2 = definition("pcsx2")
-        assertEquals(GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL_CRC), pcsx2.gameSettings)
+        val list = "{app_data}/cache/gamelist.cache"
+        assertEquals(
+            GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL_CRC, gameList = list),
+            pcsx2.gameSettings,
+        )
         val files =
             mapOf(
                 "SLUS-20152_1A2B3C4D.ini" to "[MemoryCards]\nSlot1_Filename = Mine.ps2\n",
@@ -392,7 +402,7 @@ class DefinitionFixturesTest {
     ): Map<String, String> =
         runBlocking {
             checkNotNull(definition(id).saveFolders).moved("/data/root") { file ->
-                readerFor(fixture)(file.removePrefix("{android_data}/files/").removePrefix("{root}/"))
+                readerFor(fixture)(file.substringAfter("}/").removePrefix("files/"))
             }
         }
 

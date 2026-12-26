@@ -86,7 +86,7 @@ suspend fun SaveRootAccess.redirectsFor(
     val kept = global?.let { keptInApp(root, it) }.orEmpty()
     val others =
         cards + moved + secondary + newerSaves(folders, moved, root) + kept +
-            SaveFolders.redirects(global, perGame.orEmpty()).folders + gameNands(definition, root)
+            SaveFolders.redirects(global, perGame.orEmpty()).folders + gameNands(definition, pkg, root)
     val own = definition.gameSettings
     val games =
         own
@@ -143,10 +143,11 @@ private suspend fun SaveRootAccess.newerSaves(
 /** The Wii folders games' own Dolphin settings name. */
 private suspend fun SaveRootAccess.gameNands(
     definition: EmulatorDefinition,
+    pkg: String,
     root: String,
 ): Map<String, String> {
     if (definition.dolphinCards == null) return emptyMap()
-    val nands = DolphinNands.named(gameSettings(definition, root))
+    val nands = DolphinNands.named(gameSettings(definition, pkg, root))
     offMissingCard(nands.values.toList())?.let { throw cardOut(definition, it) }
     return nands
         .map { (id, nand) -> DolphinNands.redirects(id, nand, walk(DolphinNands.titlesIn(nand), 2)) }

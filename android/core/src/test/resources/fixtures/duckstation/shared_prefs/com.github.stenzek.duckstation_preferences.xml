@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="MemoryCards/UsePlaylistTitle" value="true" />
+    <set name="GameList/RecursivePaths"><string>content://com.android.externalstorage.documents/tree/primary%3APSX</string></set>
+    <set name="GameList/Paths"><string>/storage/1234-ABCD/PSX</string><string>/storage/1234-ABCD/More</string></set>
+</map>
