@@ -6,6 +6,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Releases also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`, a signed record of
+  the workflow, commit and tag that built the APK. The README says how to check it.
+
 ## [0.1.0-alpha.3] - 2026-12-26
 
 ### Added
@@ -152,8 +157,6 @@ All notable changes to SaveHalla are documented in this file. The format follows
   didn't answer.
 - Signing in to another RomM server stops the syncs still running for the old one first. Before, one
   could send the new server's token to the old server.
-- Releases also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`, a signed record of
-  the workflow, commit and tag that built the APK. The README says how to check it.
 
 ## [0.1.0-alpha.2] - 2026-12-24
 

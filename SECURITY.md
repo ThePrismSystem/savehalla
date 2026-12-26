@@ -17,5 +17,5 @@ releases.
 ## Checking a release
 
 Release APKs are signed with SaveHalla's certificate and with Sigstore, and releases
-after 0.1.0-alpha.2 also have SLSA provenance. The
+after 0.1.0-alpha.3 also have SLSA provenance. The
 [Install section of the README](README.md#install) says how to check them.
