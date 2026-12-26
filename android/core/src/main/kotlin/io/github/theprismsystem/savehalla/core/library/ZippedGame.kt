@@ -5,15 +5,13 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
-import java.util.zip.ZipEntry
-import java.util.zip.ZipException
-import java.util.zip.ZipFile
 
-/** The one game file in a zip. */
+/** The one game file in a zip or 7z. */
 class ZippedGame private constructor(
-    private val zip: File,
+    private val archive: File,
     private val entry: String,
     val size: Long,
+    private val memoryKiB: Int,
 ) {
     val extension: String = extensionOf(entry)
 
@@ -24,16 +22,15 @@ class ZippedGame private constructor(
     ): T {
         val copy = Files.createTempFile("zipped", ".$extension").toFile()
         try {
-            ZipFile(zip).use { archive ->
-                archive.getInputStream(archive.getEntry(entry)).use { input -> copyUpTo(limit, input, copy) }
-            }
+            val opened = GameArchive.open(archive, memoryKiB) ?: throw IOException("${archive.name} can't be read")
+            opened.use { it.open(entry).use { input -> copyUpTo(limit, input, copy) } }
             return block(copy)
         } finally {
             copy.delete()
         }
     }
 
-    /** The size a zip gives needn't be true, so the copy stops at [limit]. */
+    /** The size an archive gives needn't be true, so the copy stops at [limit]. */
     private fun copyUpTo(
         limit: Long,
         input: InputStream,
@@ -44,7 +41,7 @@ class ZippedGame private constructor(
         var count = input.read(buffer)
         while (count >= 0) {
             left -= count
-            if (left < 0) throw IOException("The game in ${zip.name} is larger than its zip says")
+            if (left < 0) throw IOException("The game in ${archive.name} is larger than it says")
             output.write(buffer, 0, count)
             count = input.read(buffer)
         }
@@ -55,34 +52,29 @@ class ZippedGame private constructor(
 
         private fun extensionOf(name: String) = name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
 
-        /** The game in [zip], or null when it holds none, or several, with one of [extensions], or is no zip. */
+        /** The game in [file], or null when it holds none, or several, with one of [extensions], or is no archive. */
         fun find(
-            zip: File,
+            file: File,
             extensions: Set<String>,
+            memoryKiB: Int = GameArchive.MEMORY_KIB,
         ): ZippedGame? =
-            try {
-                ZipFile(zip).use { archive ->
-                    archive
-                        .entries()
-                        .asSequence()
-                        .filter { !it.isDirectory && extensionOf(it.name) in extensions }
-                        .take(2)
-                        .toList<ZipEntry>()
-                        .singleOrNull()
-                        ?.let { ZippedGame(zip, it.name, it.size) }
-                }
-            } catch (_: ZipException) {
-                null
+            GameArchive.open(file, memoryKiB)?.use { archive ->
+                archive.files
+                    .filter { extensionOf(it.name) in extensions }
+                    .take(2)
+                    .toList()
+                    .singleOrNull()
+                    ?.let { ZippedGame(file, it.name, it.size, memoryKiB) }
             }
     }
 }
 
-/** The games emulators open from a zip, by the definitions' [EmulatorDefinition.zipped]. */
+/** The games emulators open from a zip or 7z, by the definitions' [EmulatorDefinition.zipped]. */
 internal class ZippedGames(
     definitions: List<EmulatorDefinition>,
     private val hashLimit: Long,
 ) {
-    /** Lower-case extension of a game in a zip to the platforms that open it there. */
+    /** Lower-case extension of a game in an archive to the platforms that open it there. */
     val platforms: Map<String, List<String>> =
         definitions
             .flatMap { definition ->
@@ -92,11 +84,10 @@ internal class ZippedGames(
             }.groupBy({ it.first }, { it.second })
             .mapValues { (_, list) -> list.distinct() }
 
-    /** The game in [file], or null when it isn't a zip that holds one. */
-    fun find(file: File): ZippedGame? =
-        file.takeIf { it.extension.equals("zip", ignoreCase = true) }?.let { ZippedGame.find(it, platforms.keys) }
+    /** The game in [file], or null when it isn't an archive that holds one. */
+    fun find(file: File): ZippedGame? = ZippedGame.find(file, platforms.keys)
 
-    /** The hashes of [file], or of the game in it, as RomM hashes a zip. */
+    /** The hashes of [file], or of the game in it, as RomM hashes an archive. */
     fun hash(file: File): FileHashes =
         find(file)?.let { game -> game.unpacked(game.size) { FileHasher.hash(it) } } ?: FileHasher.hash(file)
 

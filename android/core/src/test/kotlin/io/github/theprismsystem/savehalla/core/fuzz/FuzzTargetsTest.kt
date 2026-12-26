@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.random.Random
@@ -80,6 +81,26 @@ class FuzzTargetsTest {
             (known + noise).forEach(XboxUnitFuzzer::fuzzerTestOneInput)
         } finally {
             unit.delete()
+        }
+    }
+
+    @Test
+    fun game7zsOfAnyBytesAreReadOrRefused() {
+        val file = File.createTempFile("known", ".7z")
+        try {
+            SevenZOutputFile(file).use { archive ->
+                archive.putArchiveEntry(archive.createArchiveEntry(file, "a.gba"))
+                archive.write(ByteArray(MAX_NOISE) { it.toByte() })
+                archive.closeArchiveEntry()
+            }
+            val good = file.readBytes()
+            val changed =
+                good.indices.flatMap { at ->
+                    listOf(0x00, 0x7f, 0xff).map { value -> good.copyOf().also { it[at] = value.toByte() } }
+                }
+            (listOf(good, good.copyOf(good.size / 2)) + changed + noise).forEach(GameArchiveFuzzer::fuzzerTestOneInput)
+        } finally {
+            file.delete()
         }
     }
 

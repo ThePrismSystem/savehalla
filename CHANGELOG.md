@@ -8,7 +8,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Added
 
-- RetroArch cartridge games in a `.zip` are found, matched and synced.
+- RetroArch cartridge games in a `.zip` or `.7z` are found, matched and synced.
 - RetroArch's core options are read, so saves on per-game and shared memory cards are found.
 - Nightly and optimized Eden builds, and the Play Store and nightly builds of WatermelonDS.
 - The Status screen says when Dolphin has saves on a memory card in slot B, or Peanuts, Asterwake or

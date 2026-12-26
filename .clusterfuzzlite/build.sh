@@ -7,7 +7,7 @@ cd android
 SAVEHALLA_CORE_ONLY=1 ./gradlew --no-daemon :core:fuzzJar
 cp core/build/libs/core-fuzz.jar "$OUT/"
 
-for fuzzer in HelperFrameFuzzer SettingsFuzzer LibraryFuzzer XboxUnitFuzzer; do
+for fuzzer in HelperFrameFuzzer SettingsFuzzer LibraryFuzzer XboxUnitFuzzer GameArchiveFuzzer; do
   # ClusterFuzzLite finds a JVM target by the libFuzzer entry point's name in its launcher, so the
   # comment below has to stay. The smaller heap for runs with -runs= is OSS-Fuzz's, which keeps its
   # build check under its memory limit.
