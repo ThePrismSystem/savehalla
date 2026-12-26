@@ -1,301 +1,369 @@
 # How SaveHalla works
 
-SaveHalla is two programs: the app you see, and a helper that runs as root. The app
-does everything except read and write the emulators' own folders, which other apps can't
-open. The helper does only that, and only for the app. Saves in shared storage, such as
-Azahar's, WatermelonDS's or those in a folder you picked in an emulator, the app reads and
-writes itself.
+SaveHalla is two programs: the app that you see, and a helper that runs as root. Other apps
+cannot open the emulators' own folders, so the helper reads and writes the files in them. The
+helper does this work only, and only for the app. The app does everything else. It also reads
+and writes the saves in shared storage itself. Examples are the saves of Azahar and
+WatermelonDS, and saves in a folder that you chose in an emulator.
 
-## From closing a game to RomM
+## From a closed game to RomM
 
-1. You close a game. The helper sees the emulator go: its last process died, or it
-   has been in the background for 30 seconds.
-2. The helper tells the app, waking it if it isn't running.
-3. The app finds the emulator's save folder, and any folders its settings move saves
-   to, then reads the saves and save states through the helper. For memory card saves it uses
-   [argosy-sigil](#argosy-sigil), which knows each emulator's layout. When one card
-   holds several games, sigil takes just that game's save off it.
-4. It works out which game each save belongs to (see below) and uploads what changed
-   since the last upload.
-5. If RomM can't be reached, the upload waits and SaveHalla tries again later. A check
-   every 6 hours catches anything missed.
+1. You close a game. The helper sees that the emulator closed: its last process stopped, or
+   the emulator was in the background for 30 seconds.
+2. The helper tells the app. If the app does not run, the helper starts it.
+3. The app finds the emulator's save folder, and all folders to which the emulator's settings
+   move saves. Then it reads the saves and save states through the helper. For memory card
+   saves it uses [argosy-sigil](#argosy-sigil), which knows the layout of each emulator. When
+   one card holds more than one game, sigil copies only the save of that game.
+4. The app finds the game of each save, as [this section](#which-game-a-file-is) explains. It
+   uploads the saves that changed after the last upload.
+5. If the app cannot connect to RomM, the upload waits and SaveHalla tries again later. A
+   check every 6 hours finds saves that this process missed.
 
-If SaveHalla can't read a settings file that says where the saves are, or the file names a
-folder it can't reach, it stops and the Status screen says so. The emulator's default folder
-could hold older saves, or none. When a setting that named the folder is gone, one sync stops
-too, and the next uses the default folder, as the emulator does by then.
+A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
+cannot open the folder that the file names, it stops the sync. The Status screen then shows the
+problem. SaveHalla does not use the emulator's default folder in this case, because that folder
+can hold older saves or no saves.
+
+If the setting that named the folder is gone, one sync also stops. The next sync uses the
+default folder, because the emulator also uses it by then.
 
 ## Two-way sync
 
-You pick a mode during setup and can change it in Settings. Back up only, the default,
-sends saves to RomM and changes one on the device only when you restore an older version
-yourself. Two-way sync also brings
-newer saves from RomM back. In two-way sync every device uploads a game's save to the
-same slot in RomM, named `autosave`, where Back up only uses a slot named after the
-device.
+You choose a mode during setup, and you can change it in Settings.
+
+- Back up only is the default. It sends saves to RomM. It changes a save on the device only
+  when you restore an older version.
+- Two-way sync also copies newer saves from RomM to the device.
+
+In two-way sync, all devices upload a game's save to the same slot in RomM, `autosave`. In Back
+up only, each device uses its own slot, which has the name of the device.
 
 Save states have no slots or versions in RomM. In both modes, the newest upload of a state
-replaces the one before it, whichever device either came from.
+replaces the state before it, from this device or from a different one.
 
 ### After you close a game
 
-SaveHalla looks in RomM for saves and save states of that emulator's games, uploads what
-changed only on the device, and copies to the device what changed only in RomM. One that
-changed in both places is a conflict, described below. Before each copy SaveHalla checks
-that the emulator isn't running. If you start it again, the rest waits until it closes;
-a copy already under way finishes first. The check every 6 hours does the same.
+SaveHalla looks in RomM for the saves and save states of that emulator's games. Then it does
+these steps:
 
-If RomM's newest save is older than the one this device last synced, as after RomM is
-restored from a backup, SaveHalla treats it as a conflict and asks.
+- It uploads the files that changed only on the device.
+- It copies to the device the files that changed only in RomM.
+- If a file changed in both places, this is a conflict. See [Conflicts](#conflicts).
 
-Deleting a save doesn't sync. One deleted on the device comes back from RomM, and one
-deleted in RomM is uploaded again.
+Before each copy, SaveHalla makes sure that the emulator does not run. If you start the emulator
+again, SaveHalla completes the copy that it started, and the other copies wait until the emulator
+closes. The check every 6 hours does the same steps.
+
+RomM's newest save can be older than the save that this device synced last. This occurs, for
+example, after you restore RomM from a backup. SaveHalla handles it as a conflict and asks you.
+
+SaveHalla does not sync the deletion of a save. If you delete a save on the device, SaveHalla
+copies it from RomM again. If you delete a save in RomM, SaveHalla uploads it again.
 
 ### When you start a game
 
-The helper pauses the emulator as it starts, before it can load a save, and tells
-SaveHalla. If SaveHalla doesn't answer within 3 seconds, the emulator goes on. Then
-SaveHalla asks RomM, for at most 2 seconds, whether it has a newer save for any of the
-emulator's games. If it doesn't, or doesn't answer in time, the emulator goes on.
+1. The helper pauses the emulator when it starts, before it can load a save. Then the helper
+   tells SaveHalla. If SaveHalla does not answer in 3 seconds, the emulator continues.
+2. SaveHalla asks RomM for newer saves of the emulator's games. It waits for a maximum of 2
+   seconds. If RomM has no newer save, or does not answer in time, the emulator continues.
+3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's or
+   B for Keep this one.
+4. The emulator continues after you answer, or after 45 seconds without an answer.
 
-When RomM has a newer save, a popup over the emulator says so. Press A for Use RomM's
-or B for Keep this one. The emulator goes on once you answer, or after 45 seconds
-without one. The popup closes sooner if waiting longer would leave the download less
-than 15 seconds of the helper's one-minute hold. Without an answer the emulator starts
-with the device's save, and the choice waits on the Status screen until the next sync. By
-then, a save that changed only in RomM comes down without asking. A choice also waits for a save that
-failed to come down, with a notification. The popup needs permission to draw over other
-apps, which the helper turns on the first time it's needed. If Android refuses, the
-choice waits on the Status screen and a notification says RomM has a newer save.
+The helper can hold the emulator for one minute. The popup closes early if necessary, to keep 15
+seconds of that time for the download.
 
-RetroArch and WatermelonDS games get the same check, in the folder each game saves to.
+If you do not answer, the emulator starts with the save on the device. Your choice waits on the
+Status screen until the next sync. At that sync, SaveHalla does not ask about a save that changed
+only in RomM, and copies it to the device. If SaveHalla cannot download a save, the choice also
+waits and a notification tells you.
 
-Only saves are checked at launch. Newer save states come after you close the game.
+The popup needs permission to show on top of other apps. The helper gives this permission the
+first time that it is necessary. If Android refuses, the choice waits on the Status screen. A
+notification tells you that RomM has a newer save.
+
+SaveHalla does the same check for RetroArch and WatermelonDS games, in the folder where each game
+saves.
+
+At the start of a game, SaveHalla checks saves only. It copies newer save states after you close
+the game.
 
 ### Safety copies
 
-Before SaveHalla writes a save from RomM, it copies the device's files for that save to
-its private folder. If the write fails, it puts them back and removes any files the write
-added. If the app stops partway, the next sync does this before anything else. SaveHalla
-deletes the copies after 30 days. Until then the Versions screen lists them, and can put
-one back. Uninstalling SaveHalla or clearing its data deletes them too.
+Before SaveHalla writes a save from RomM, it copies the device's files for that save to its
+private folder. If the write fails, SaveHalla restores these files and removes the files that the
+write added. If the app stops before the write is complete, the next sync restores the files
+first.
+
+SaveHalla deletes the copies after 30 days. Until then, the Versions screen lists them and can
+restore them. If you uninstall SaveHalla or clear its data, this also deletes the copies.
 
 ### Shared memory cards
 
-Some emulators keep every game's saves on one memory card file. When RomM's newer save
-goes onto such a card, sigil writes that game's save into the card on the device and
-leaves the other games' saves as they were. If the card changed on the device since the
-last sync, that's a conflict, as for any other save. A write that fails puts the whole
-card back.
+Some emulators keep the saves of all games in one memory card file. When RomM has a newer save for
+such a card, sigil writes only that game's save to the card on the device. The saves of the other
+games do not change.
+
+If the card changed on the device after the last sync, this is a conflict, the same as for other
+saves. If a write fails, SaveHalla restores the full card.
 
 ### Conflicts
 
-When a save changed on the device and in RomM since they last matched, SaveHalla
-doesn't choose. The game shows on the Status screen as "Both saves changed", and a
-notification says so. The choice shows when each save was made and on which device:
-press A to keep RomM's, B to keep this device's, or X to decide later. The same
-happens when RomM refuses an upload because another device saved to the slot first.
-If you keep RomM's save, SaveHalla keeps a copy of the device's for 30 days. If you keep
-the device's, RomM keeps its own as an older version, up to your version limit. RomM has
-no older versions of save states, so keeping the device's state replaces RomM's for good.
-Your answer is about those two saves: if either changes before the next
-sync, SaveHalla may ask again.
+There is a conflict when a save changed on the device and also in RomM after the last sync.
+SaveHalla does not choose a save for you. The Status screen shows "Both saves changed" for the
+game, and a notification tells you.
+
+The question shows the time and the device of each save:
+
+- Press A to keep RomM's save. SaveHalla keeps a copy of the device's save for 30 days.
+- Press B to keep the device's save. RomM keeps its save as an older version, up to your version
+  limit.
+- Press X to decide later.
+
+RomM has no older versions of save states. If you keep the device's state, it replaces RomM's
+state permanently.
+
+There is also a conflict when RomM refuses an upload because a different device saved to the slot
+first.
+
+Your answer applies only to those two saves. If one of them changes before the next sync,
+SaveHalla can ask again.
 
 ### Two files of one game
 
-RomM keeps one line of saves per game. When two files on the device match the same RomM
-game, such as a game and a hack of it, SaveHalla syncs the surest match: your own answer
-first, then the file's hash, its game ID and its name. If two match equally well and
-both have saves, neither syncs until you pick one on the Status screen.
+RomM keeps one series of saves for each game. Two files on the device can match the same RomM
+game, for example a game and a hack of it. SaveHalla then syncs only the best match. It uses this
+order:
 
-Discs of one game kept as separate files, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`,
-sync as one game. If each disc has a save file of its own, as in RetroArch without a playlist,
-the one written last syncs.
+1. Your own answer
+2. The hash of the file
+3. The game ID
+4. The name
+
+If two files match equally well and both have saves, SaveHalla syncs neither of them until you
+choose one on the Status screen.
+
+The discs of one game can be separate files, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`.
+SaveHalla syncs them as one game. If each disc has its own save file, SaveHalla syncs the newest
+file. This occurs, for example, in RetroArch without a playlist.
 
 ## Older versions
 
-RomM keeps each upload as a version of the game's save, up to the number "Keep previous
-versions" allows, which is 10 unless you change it. The limit counts per slot, so in Back up
-only each device has its own. With No limit, RomM keeps up to its own limit, 50 per slot unless its
-admin changed it. On the Games screen, tap a game RomM has, or press Y on it, to see the
-versions in the slot this device uploads to (its own slot in Back up only, `autosave` in
-two-way sync), newest first, with when and on which device each was made. If two emulators
-play the game, the list has the saves of the one that synced it last.
+RomM keeps each upload as a version of the game's save. "Keep previous versions" sets the maximum
+number of versions, and the default is 10. The limit applies to each slot, so in Back up only each
+device has its own limit. With No limit, RomM uses its own limit. That is 50 versions for each
+slot, unless the RomM administrator changed it.
 
-Restore puts one back on the device. The emulator has to be closed. SaveHalla first
-copies the current save to its safety folder, as two-way sync does, then writes the
-version and uploads it, so it becomes the newest save in RomM and, in two-way sync,
-reaches your other devices. A RetroArch game's version goes into its core's save folder,
-and a WatermelonDS game's goes beside the game or into the folder picked in WatermelonDS.
+To see the versions of a game that RomM has, tap the game on the Games screen, or press Y on it.
+The list shows the newest version first, with the time and the device of each one. It contains the
+versions in the slot to which this device uploads. That is the device's own slot in Back up only,
+and `autosave` in two-way sync. If two emulators play the game, the list shows the saves of the
+emulator that synced it last.
 
-Below RomM's versions, the screen lists the safety copies of that game on this device,
-and Restore puts one back the same way. A copy of a memory card that games share brings
-back the other games' saves on it too.
+Restore copies a version to the device. Close the emulator first. SaveHalla then does these steps:
+
+1. It copies the current save to its safety folder, as in two-way sync.
+2. It writes the version to the device.
+3. It uploads the version, which becomes the newest save in RomM. In two-way sync, your other
+   devices also get it.
+
+SaveHalla writes the version of a RetroArch game to the save folder of its core. It writes the
+version of a WatermelonDS game to the folder of the game, or to the folder that you chose in
+WatermelonDS.
+
+Below RomM's versions, the screen lists the safety copies of that game on this device. Restore
+works the same way for them. If games share a memory card, a copy of the card also restores the
+saves of the other games on it.
 
 ## The helper
 
-The helper is a Java process that runs from SaveHalla's own APK with `app_process`,
-as root, under the name `savehalla-helper`. It listens on an abstract local socket
-named after the app's package.
+The helper is a Java process with the name `savehalla-helper`. It runs as root from SaveHalla's
+own APK, with `app_process`. It listens on an abstract local socket that has the name of the app's
+package.
 
-- It accepts a connection only when the other end runs as SaveHalla's user ID, which
-  it reads from the socket's peer credentials. Any other app is refused.
-- The app, in turn, only talks to a helper that runs as root, and only to one of its
-  own version. After an update, the app stops the old helper and starts a new one.
-  When SaveHalla is uninstalled, the helper ends within a minute.
-- The helper can list folders, read file details, read files and small text files,
-  report when emulators start and close, and stop. For two-way sync and restores it
-  can also write and delete files, pause an emulator as it starts and let it go on,
-  and let SaveHalla draw over other apps. With the Run script as Root starter, it adds
-  or removes its own line in the firmware's boot script.
-- It writes a file whole: the new bytes go to a file beside it, which replaces the old
-  one once it's complete, so an interrupted write leaves the old file, and the file
-  beside it is deleted when SaveHalla disconnects. The new file gets the owner of the
-  file it replaces, or of its folder. An Xbox save's files also get back the times they
-  had when they were backed up.
-- It reads and writes only inside the folders of the emulator package the app names when it
-  connects: its private folder and its `Android/data` folder on every storage volume. The app
-  connects anew for each emulator it syncs and names only that one.
-- It resolves symlinks and `..` before checking a path, and refuses one that leads outside the
-  emulator's folders. The emulator owns those folders and could swap a folder for a symlink after
-  the check, so the helper then opens each folder on the way without following links. It makes a
-  new file itself and sets its owner through the open file.
-- To see emulators start and close, it follows the system event log
-  (`logcat -b events`) and checks `/proc` every 2 seconds.
+- The helper accepts a connection only from a process with SaveHalla's user ID. It reads this ID
+  from the socket's peer credentials. It refuses all other apps.
+- The app connects only to a helper that runs as root and has the same version as the app. After
+  an update, the app stops the old helper and starts a new one. When you uninstall SaveHalla, the
+  helper stops in less than one minute.
+- The helper can list folders, read file details, and read files and small text files. It can
+  report when emulators start and close, and it can stop itself.
+- For two-way sync and restores, the helper can also write and delete files. It can pause an
+  emulator that starts and let it continue. It can let SaveHalla show the popup on top of other
+  apps.
+- With the Run script as Root starter, the helper adds or removes its own line in the firmware's
+  boot script.
+- The helper writes the new data to a temporary file in the same folder. When that file is
+  complete, it replaces the old file. If the write stops early, the old file does not change, and
+  the helper deletes the temporary file when SaveHalla disconnects.
+- The new file gets the owner of the file that it replaces, or the owner of its folder. The files
+  of an Xbox save also get the times that they had at the backup.
+- The helper reads and writes only in the folders of one emulator package. These are its private
+  folder and its `Android/data` folder on each storage volume. The app names the package when it
+  connects, and it makes a new connection for each emulator that it syncs.
+- The helper resolves symlinks and `..` before it checks a path. It refuses a path that goes out of
+  the emulator's folders.
+- The emulator owns those folders and can replace a folder with a symlink after the check. Thus
+  the helper opens each folder in the path without links. It makes a new file itself, and sets the
+  owner through the open file.
+- To see emulators start and close, the helper reads the system event log (`logcat -b events`). It
+  also checks `/proc` every 2 seconds.
 
-### Starting it
+### How the helper starts
 
-SaveHalla starts the helper with what the device has:
+SaveHalla starts the helper with one of these methods, which depends on the device:
 
-- su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and
-  APatch. Your root manager asks whether to allow SaveHalla.
-- The Thor's root service, which the AYN Thor's firmware provides to run commands as
-  root.
-- The firmware's Run script as Root menu, on handhelds that have one. SaveHalla writes
-  `Download/SaveHalla/start-savehalla.sh`, one line that starts the helper the same
-  way the other two do, and you pick that file in the menu. SaveHalla makes the file anew
-  each time it needs you to start the helper, and deletes it once the helper runs. Another app
-  with access to `Download` could still change the file before you pick it, and the menu runs
-  it as root, so pick it right after SaveHalla asks for it.
+- su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and APatch. Your
+  root manager asks you to allow SaveHalla.
+- The Thor's root service. The AYN Thor's firmware supplies it to run commands as root.
+- The firmware's Run script as Root menu, on devices that have one.
 
-With Start at boot on, SaveHalla starts the helper again after each restart. If it
-stops, the Status screen says so and has a button to start it. The notification says so too,
-and tapping it opens SaveHalla.
+For the menu, SaveHalla writes `Download/SaveHalla/start-savehalla.sh`. This file has one line, which
+starts the helper the same way as the other methods. You choose the file in the menu. SaveHalla
+makes a new file each time that you must start the helper, and deletes it when the helper runs.
 
-The Run script as Root menu has no hook at boot of its own. AYN's firmware runs
-`/data/boot_start.sh` as root at boot, so with Start at boot on, the helper adds its
-start line to that file, and takes it out when you turn Start at boot off. If the helper
-isn't running then, the line stays until the helper next starts. SaveHalla leaves the file
-alone unless root or Android itself owns it. The line names SaveHalla's installed APK file, which Android
-deletes when the app is updated or uninstalled, so the line never runs anything else
-as root. After an update, starting the helper once from the menu points the line at
-the new APK. On a handheld without the file, the notification after a restart says
-how to start the helper from the menu.
+> [!WARNING]
+> Choose the file immediately after SaveHalla asks for it. The menu runs the file as root, and an
+> app with access to `Download` can change the file before you choose it.
+
+If Start at boot is on, SaveHalla starts the helper again after each restart of the device. If the
+helper stops, the Status screen tells you and shows a button to start it. The notification also
+tells you. Tap it to open SaveHalla.
+
+The Run script as Root menu cannot start a script at boot. AYN's firmware runs
+`/data/boot_start.sh` as root at boot, so the helper uses that file:
+
+- When you turn on Start at boot, the helper adds its start line to the file.
+- When you turn off Start at boot, the helper removes the line. If the helper does not run at that
+  time, the line stays until the helper starts again.
+- SaveHalla changes the file only if root or Android itself owns it.
+- The line names SaveHalla's installed APK file. Android deletes that file when you update or
+  uninstall the app, so the line cannot run other code as root.
+- After an update, start the helper one time from the menu. The helper then changes the line to
+  name the new APK.
+- If the device does not have the file, a notification after a restart tells you how to start the
+  helper from the menu.
 
 ## Which game a file is
 
-SaveHalla starts from the saves. It lists the game folders you add, and the game folders each watched
-emulator's settings name, once a day and mostly without opening the files. When an emulator syncs, it opens the
-files it needs to find the game of each save on the device and in RomM:
+SaveHalla starts from the saves. One time each day, it lists the files in the game folders. These
+are the folders that you added, and the folders that the settings of each watched emulator name. It
+does not open most of the files. When it syncs an emulator, it opens the files that it needs to find the game of
+each save on the device and in RomM:
 
-- RetroArch and WatermelonDS name a save after the game's file, so its name finds the game.
-- Other emulators name a save after the game's ID, or keep it on a memory card. SaveHalla reads the IDs of that
-  system's games, a small read for each, until every save has its game, and keeps what it read.
-- For a RomM save that fits none of those games, it looks for the file by title, size, ID and then hash.
+- RetroArch and WatermelonDS give a save the name of the game's file, so this name identifies the
+  game.
+- Other emulators give a save the ID of the game, or keep it on a memory card. SaveHalla reads the
+  IDs of that system's games until it finds a game for each save. This is a small read for each
+  game. SaveHalla keeps the IDs that it read.
+- If a RomM save matches none of those games, SaveHalla looks for the file by title, size, ID and
+  hash, in that order.
 
-A renamed game whose only save is in RomM may not be found when its file has no ID and isn't the same size as
-RomM's. It's found once it has a save on the device. Games installed inside an
-emulator's own folder are read through the helper while that emulator syncs.
+SaveHalla cannot always find a game that you renamed if its only save is in RomM. This occurs when
+the file has no ID and its size is different from RomM's. After the game has a save on the device,
+SaveHalla finds it.
 
-An answer you gave earlier to "Which game is this?" always counts first. Otherwise the
-matching goes in this order:
+SaveHalla reads the games in an emulator's own folder through the helper during the sync of that
+emulator.
 
-1. By file: the same hash as a file in RomM, for a game on the same system. A file over 256 MB is hashed only when its
-   game ID doesn't settle the match and RomM has a file that could be it by its size.
-2. By game ID: the ID read from the game's header, such as `GSHE01` for a GameCube
-   disc, against RomM's games for that system.
-3. By name: the file's name against the names of RomM's games for that system,
-   leaving out tags in brackets, punctuation, accents and "The". When both names give
-   a region, the regions must agree, and so must the game IDs when both are known.
-   The Games screen marks these "Matched by name".
-4. When more than one RomM game fits, SaveHalla asks "Which game is this?" and keeps
-   your answer. You can also say the game isn't in RomM; its saves then stay on the
-   device.
+SaveHalla matches a file to a RomM game in this order:
 
-Saves are matched to games by the IDs in their file names or headers, and save states
-by the name the emulator gives them. So a game whose ID SaveHalla can't read from its file
-can match a RomM game by file or by name, but its saves can't be backed up. The Games
-screen says so. RetroArch and WatermelonDS name saves after the game's file, so there it
-works without an ID.
+1. By your answer: the answer that you gave before to "Which game is this?".
+2. By file: the file has the same hash as a file in RomM, for a game on the same system. SaveHalla
+   calculates the hash of a file larger than 256 MB only in one case. The game ID did not give a
+   match, and RomM has a file whose size agrees.
+3. By game ID: the ID in the game's header is the ID of a RomM game for that system. An example is
+   `GSHE01` for a GameCube disc.
+4. By name: the name of the file agrees with the name of a RomM game for that system. SaveHalla
+   ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
+   regions must agree. If SaveHalla knows both game IDs, the IDs must also agree. The Games screen
+   shows "Matched by name" for these games.
 
-## Games RomM doesn't have
+If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. You
+can also answer that the game is not in RomM. Its saves then stay on the device.
 
-With "Upload games RomM doesn't have" on, SaveHalla sends RomM the games with saves that it lacks, so
-their saves can sync. Turning it on asks you to sign in again, because uploading needs
-RomM's permission to add games. It runs on Wi-Fi or another unmetered network, twice a
-day and when you turn it on.
+SaveHalla matches a save to a game by the ID in the save's file name or header. It matches a save
+state by the name that the emulator gives it. If SaveHalla cannot read the ID of a game from its
+file, the game can still match a RomM game by file or by name. But SaveHalla cannot back up its saves,
+and the Games screen tells you. RetroArch and WatermelonDS games do not need an ID, because their saves have
+the name of the game's file.
 
-- It uploads only games on the systems of the emulators you turned on, and only on systems
-  RomM already has. A game on a system RomM lacks
-  shows a note on the Games screen, and SaveHalla tries again once you add the system.
-- It skips games you answered "Which game is this?" for, games kept as folders, games
-  installed inside an emulator and multi-disc playlists. A cue or gdi sheet goes first,
-  then its track files once RomM lists the game.
-- After uploading, it asks RomM to scan that system, so the game shows up there, and
-  looks again 15 minutes later. When RomM doesn't allow that scan, the Games screen says
-  the game is uploaded and waits for RomM's next scan.
-- When a game can't be uploaded, the Games screen says why. SaveHalla tries again on the
-  next run, or once the file changes if RomM refused it.
-- A notification shows while a game is sent, so Android lets a large one finish. An upload that is
-  stopped starts over, after the other games.
+## Games that RomM does not have
+
+If "Upload games RomM doesn't have" is on, SaveHalla uploads the games with saves that RomM does not
+have. Their saves can then sync. When you turn it on, you must sign in again, because the upload
+needs RomM's permission to add games. The upload runs when you turn it on and two times each day. It
+uses only Wi-Fi or a different unmetered network.
+
+- SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already
+  have the system. If RomM does not have it, the Games screen shows a note. SaveHalla tries again
+  after you add the system.
+- SaveHalla does not upload these games:
+  - games for which you answered "Which game is this?"
+  - games that are folders
+  - games that you installed in an emulator
+  - playlists with more than one disc
+- SaveHalla uploads a cue or gdi sheet first. It uploads the track files after RomM lists the game.
+- After the upload, SaveHalla asks RomM to scan that system, so that RomM shows the game. It looks
+  again after 15 minutes. If RomM does not allow the scan, the Games screen shows that the upload
+  is complete and that the game waits for RomM's next scan.
+- If SaveHalla cannot upload a game, the Games screen shows the cause. SaveHalla tries again on the
+  next run. If RomM refused the file, SaveHalla tries again only after the file changes.
+- A notification shows during the upload of a game, so that Android lets a large upload complete. If
+  an upload stops, it starts again from the beginning, after the other games.
 
 ## RetroArch
 
-RetroArch can sync saves with RomM itself, through RomM's WebDAV address for
-RetroArch. SaveHalla reads `retroarch.cfg`: when RetroArch's cloud sync points at the
-same RomM server, SaveHalla leaves RetroArch alone, and the Emulators screen says so.
-Otherwise it syncs RetroArch's saves and states for the systems sigil can sync; the
-[emulators page](emulators.md#retroarch) has the details.
+RetroArch can sync saves with RomM itself, through RomM's WebDAV address for RetroArch. SaveHalla
+reads `retroarch.cfg` to find the address of RetroArch's cloud sync. If it is the same RomM server,
+SaveHalla does not sync RetroArch, and the Emulators screen tells you. If not, SaveHalla syncs
+RetroArch's saves and states for the systems that sigil can sync. The
+[emulators page](emulators.md#retroarch) gives the details.
 
 ## Two screens
 
-On a handheld with a second screen that apps can draw on, such as the AYN Thor, the
-Status screen's column for the selected game moves to the second screen while the
-Status screen is open: its two slots drawn large, its details and the button legend.
-On a device with one screen, nothing changes.
+Some devices, such as the AYN Thor, have a second screen on which apps can draw. On these devices,
+the Status screen shows the selected game on the second screen. It shows the two large slots, the
+details and the button legend there while the Status screen is open. On a device with one screen,
+nothing changes.
 
 ## What SaveHalla sends to RomM
 
-- At sign-in: a hash of Android's ID for SaveHalla on this device (so a reinstall is
-  still the same device in RomM), the device's name, the app's name and version, and
-  the permissions it asks for (`me.read`, `roms.read`, `platforms.read`,
-  `assets.read`, `assets.write`, `devices.read`, `devices.write`, and with game
-  uploads on, `roms.write` and `tasks.run`).
-- To match games: requests for the list of systems, of games with their files, and of the
-  saves and save states RomM has, which tell it the games that have some.
-- For each upload: the save or save state file, the RomM game it belongs to, the
-  emulator and its version, this device's ID, and for saves a slot named after the
-  device, or `autosave` in two-way sync, and the file's hash. When "Keep previous
-  versions" is set to a number, RomM deletes versions past that number.
+- When you sign in, SaveHalla sends:
+  - a hash of Android's ID for SaveHalla on this device, so that RomM sees the same device after
+    you install SaveHalla again
+  - the name of the device
+  - the name and version of the app
+  - the permissions that it asks for: `me.read`, `roms.read`, `platforms.read`, `assets.read`,
+    `assets.write`, `devices.read` and `devices.write`. With game uploads on, it also asks for
+    `roms.write` and `tasks.run`.
+- To match games, it asks for the list of systems, the games with their files, and the saves and save
+  states in RomM. These show which games have saves.
+- For each upload, it sends the save or save state file, its RomM game, the emulator and its version,
+  and the ID of this device. For a save, it also sends the slot and the hash of the file. The slot is
+  the name of the device, or `autosave` in two-way sync. If "Keep previous versions" is a number, RomM
+  deletes the versions above that number.
+- In two-way sync and for restores, it asks for a game's saves and save states and their files. It also
+  asks for the name of the device that made a save.
+- With game uploads on, it sends each game file that RomM does not have, in parts of 8 MiB, and the
+  system of the game. Then it asks RomM to scan that system.
 
-- In two-way sync and for restores: requests for a game's saves and save states,
-  their files, and the name of the device that made a save.
-- With game uploads on: each game file RomM lacks, in 8 MiB parts, with the system it
-  belongs to, then a request to scan that system.
-
-It uploads game files only with "Upload games RomM doesn't have" on.
+SaveHalla uploads game files only if "Upload games RomM doesn't have" is on.
 
 ## What stays on the device
 
-- The RomM token, encrypted with a key in the Android Keystore.
+- The RomM token, which SaveHalla encrypts with a key in the Android Keystore.
 - The list of games, matches and uploads, in the app's private folder.
-- Copies of the saves two-way sync and restores replaced, for 30 days.
-- Logs leave out the RomM address and the token.
+- Copies of the saves that two-way sync and restores replaced, for 30 days.
+
+The logs do not contain the RomM address or the token.
 
 ## argosy-sigil
 
-[argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies
-game files and finds and copies emulator saves. SaveHalla ships version 2.0.0
-unmodified, and `scripts/verify-sigil.sh` checks its SHA-256. Sigil reads Xbox saves
-only from a drive image, so for hakuX, which keeps its drive as plain folders, SaveHalla
-builds the same zip sigil would.
+[argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies game files, and
+finds and copies emulator saves. SaveHalla contains version 2.0.0 without changes, and
+`scripts/verify-sigil.sh` checks its SHA-256.
+
+Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain
+folders, so SaveHalla makes the same zip for it that sigil makes from an image.
