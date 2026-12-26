@@ -91,28 +91,16 @@ internal class ZippedGames(
     fun hash(file: File): FileHashes =
         find(file)?.let { game -> game.unpacked(game.size) { FileHasher.hash(it) } } ?: FileHasher.hash(file)
 
-    /** [game], the one in [file], read from a copy of it; one over the hash limit isn't unpacked. */
+    /** [game] read from a copy of [zipped], the one in its archive; one over the hash limit isn't unpacked. */
     fun read(
-        file: File,
-        game: ZippedGame,
+        game: LocalGame,
+        zipped: ZippedGame,
         identifier: GameIdentifier,
-        version: String,
     ): LocalGame {
-        val candidates = platforms.getValue(game.extension)
-        val unread =
-            LocalGame(
-                file.path,
-                file.length(),
-                file.lastModified(),
-                candidates.singleOrNull(),
-                null,
-                null,
-                identifiedBy = version,
-            )
-        if (game.size !in 0..hashLimit) return unread
-        return game.unpacked(game.size) { copy ->
-            val (platform, identity) = identifier.firstMatch(copy.path, candidates)
-            unread.copy(platform = platform, identity = identity, hashes = FileHasher.hash(copy))
+        if (zipped.size !in 0..hashLimit) return game
+        return zipped.unpacked(zipped.size) { copy ->
+            val (platform, identity) = identifier.firstMatch(copy.path, platforms.getValue(zipped.extension))
+            game.copy(platform = platform, identity = identity, hashes = game.hashes ?: FileHasher.hash(copy))
         }
     }
 }

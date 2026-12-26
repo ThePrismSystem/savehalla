@@ -2,16 +2,16 @@ package io.github.theprismsystem.savehalla.core.library
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 class LibraryScannerTest {
     private val dir: File = Files.createTempDirectory("library").toFile()
@@ -35,6 +35,15 @@ class LibraryScannerTest {
                     null
                 }
             }
+        }
+
+    /** Fails as sigil does on a file it can't read. */
+    private val failingIdentifier =
+        object : GameIdentifier by identifier {
+            override fun identify(
+                path: String,
+                platform: String?,
+            ): GameIdentity? = throw IOException("IO")
         }
 
     private val definitions =
@@ -72,6 +81,11 @@ class LibraryScannerTest {
 
     private fun scan(previous: LibraryIndex = LibraryIndex(emptyList())) = scanner.scan(listOf(dir), previous)
 
+    /** The games of a scan, each opened as a sync does for one with a save. */
+    private fun opened() = scan().games.map(scanner.reader::open)
+
+    private fun openedIndex() = scan().let { it.copy(games = it.games.map(scanner.reader::open)) }
+
     private fun names(index: LibraryIndex) = index.games.map { File(it.path).name }
 
     @Test
@@ -80,7 +94,9 @@ class LibraryScannerTest {
         file("PS2/nested/ps2-ico.chd")
         val index = scan()
         assertEquals(listOf("gamecube-luigi.rvz", "ps2-ico.chd"), names(index))
-        val luigi = index.games.first()
+        assertEquals(emptyList<Pair<String, String?>>(), calls)
+        assertEquals(LocalGame(rvz.path, 4, rvz.lastModified(), "gamecube", null, null), index.games.first())
+        val luigi = scanner.reader.open(index.games.first())
         assertEquals("gamecube", luigi.platform)
         assertEquals("gamecube", luigi.identity?.platform)
         assertEquals(4L, luigi.size)
@@ -88,15 +104,15 @@ class LibraryScannerTest {
     }
 
     @Test
-    fun unreadableFileIsSkipped() {
-        file("gamecube-luigi.rvz")
+    fun aFileThatCantBeReadStaysUnopened() {
         val locked = file("gamecube-mario.iso")
         val playlist = file("psx-ff7.m3u", "disc1.cue")
         check(locked.setReadable(false) && playlist.setReadable(false)) { "These tests don't run as root" }
         val index = scan()
-        // The other games still come through; the files it can't read wait for a later scan.
-        assertEquals(listOf("gamecube-luigi.rvz"), names(index))
-        assertEquals(setOf(locked.path, playlist.path), index.unavailable)
+        assertEquals(setOf(playlist.path), index.unavailable)
+        val mario = index.games.single { it.path == locked.path }
+        // Without a version noted, the next sync that needs it tries again.
+        assertEquals(mario, LibraryScanner(definitions, failingIdentifier, hashLimit = LIMIT).reader.open(mario))
     }
 
     @Test
@@ -105,7 +121,7 @@ class LibraryScannerTest {
         val big = file("gamecube-big.iso")
         val game = large.scan(listOf(dir), LibraryIndex(emptyList())).games.single()
         check(big.setReadable(false)) { "These tests don't run as root" }
-        assertEquals(null, large.ensureHashes(game).hashes)
+        assertEquals(null, large.reader.ensureHashes(game).hashes)
     }
 
     @Test
@@ -133,7 +149,8 @@ class LibraryScannerTest {
     @Test
     fun triesPlatformsForSharedExtension() {
         file("ps2-ico.iso")
-        val game = scan().games.single()
+        assertNull(scan().games.single().platform)
+        val game = opened().single()
         assertEquals("ps2", game.platform)
         assertEquals(listOf<Pair<String, String?>>("ps2-ico.iso" to "gamecube", "ps2-ico.iso" to "ps2"), calls)
     }
@@ -141,7 +158,7 @@ class LibraryScannerTest {
     @Test
     fun sharedExtensionNobodyKnowsHasNoPlatform() {
         file("mystery.iso")
-        val game = scan().games.single()
+        val game = opened().single()
         assertNull(game.platform)
         assertNull(game.identity)
     }
@@ -150,34 +167,36 @@ class LibraryScannerTest {
     fun singlePlatformExtensionKeepsItsPlatformWithoutAnId() {
         file("homebrew.rvz")
         assertEquals("gamecube", scan().games.single().platform)
+        assertEquals("gamecube", opened().single().platform)
     }
 
     @Test
-    fun reusesUnchangedEntries() {
+    fun whatWasReadOfAnUnchangedFileIsKept() {
         file("gamecube-luigi.rvz")
-        val first = scan()
+        val first = openedIndex()
         calls.clear()
         val second = scan(first)
         assertEquals(first, second)
+        assertEquals(first.games, second.games.map(scanner.reader::open))
         assertEquals(emptyList<Pair<String, String?>>(), calls)
     }
 
     @Test
-    fun rescansChangedFile() {
+    fun aChangedFileIsUnopenedAgain() {
         val rom = file("gamecube-luigi.rvz")
-        val first = scan()
+        val first = openedIndex()
         rom.writeText("changed and longer")
-        calls.clear()
-        val second = scan(first)
-        assertEquals(18L, second.games.single().size)
-        assertEquals(listOf<Pair<String, String?>>("gamecube-luigi.rvz" to "gamecube"), calls)
+        val second = scan(first).games.single()
+        assertEquals(LocalGame(rom.path, 18, rom.lastModified(), "gamecube", null, null), second)
     }
 
     @Test
     fun skipsHashOverLimit() {
         val big = File(dir, "gamecube-big.iso")
         RandomAccessFile(big, "rw").use { it.setLength(LIMIT + 1) }
-        assertNull(scan().games.single().hashes)
+        val game = opened().single()
+        assertNull(game.hashes)
+        assertEquals("ID", game.identity?.titleId)
     }
 
     @Test
@@ -185,9 +204,9 @@ class LibraryScannerTest {
         val big = File(dir, "gamecube-big.iso")
         RandomAccessFile(big, "rw").use { it.setLength(LIMIT + 1) }
         val game = scan().games.single()
-        val hashed = scanner.ensureHashes(game)
+        val hashed = scanner.reader.ensureHashes(game)
         assertEquals(FileHasher.hash(big), hashed.hashes)
-        assertSame(hashed, scanner.ensureHashes(hashed))
+        assertSame(hashed, scanner.reader.ensureHashes(hashed))
     }
 
     @Test
@@ -217,17 +236,15 @@ class LibraryScannerTest {
     }
 
     @Test
-    fun whatCantBeReadNowKeepsItsGames() {
-        val rom = file("gamecube-mario.iso")
+    fun whatCantBeListedNowKeepsItsGames() {
         file("PS2/ps2-ico.chd")
         val before = scan()
         val folder = File(dir, "PS2")
-        rom.writeText("a newer dump")
-        check(rom.setReadable(false) && folder.setReadable(false)) { "These tests don't run as root" }
+        check(folder.setReadable(false)) { "These tests don't run as root" }
         try {
             val after = scan(before)
             assertEquals(before.games, after.games)
-            assertEquals(setOf(rom.path, folder.path), after.unavailable)
+            assertEquals(setOf(folder.path), after.unavailable)
         } finally {
             folder.setReadable(true)
         }
@@ -243,35 +260,35 @@ class LibraryScannerTest {
     }
 
     @Test
-    fun aGameWithoutAnIdIsReadAgainAndKeepsItsHashes() {
+    fun aGameWithoutAnIdIsReadAgainAfterAScanAndKeepsItsHashes() {
         val rom = file("mystery.iso")
-        val first = scan()
+        val first = openedIndex()
         calls.clear()
+        assertEquals(first.games.single(), scanner.reader.open(first.games.single()))
+        assertEquals(emptyList<Pair<String, String?>>(), calls)
         val hashed = first.copy(games = first.games.map { it.copy(hashes = FileHashes("kept", "kept", "kept")) })
-        val again = scan(hashed).games.single()
+        val again = scanner.reader.open(scan(hashed).games.single())
         assertEquals(listOf("mystery.iso", "mystery.iso"), calls.map { it.first })
         assertEquals("kept", again.hashes?.md5)
         rom.writeText("changed since")
-        assertEquals(FileHasher.hash(rom), scan(hashed).games.single().hashes)
+        assertEquals(FileHasher.hash(rom), scanner.reader.open(scan(hashed).games.single()).hashes)
     }
 
     @Test
-    fun aNewerIdentifierReadsEveryGameAgain() {
+    fun aNewerIdentifierReadsAGameAgain() {
         file("gamecube-luigi.rvz")
-        val first = scan()
+        val first = openedIndex()
         identifierVersion = "2"
         calls.clear()
         val newer = LibraryScanner(definitions, identifier, hashLimit = LIMIT)
-        assertFalse(first.games.single().identifiedBy == newer.version)
-        assertTrue(first.isOlderThan(newer.version))
-        // Neither a game on a card that's out nor an installed one makes every sync scan again.
-        assertFalse(first.copy(unavailable = setOf(dir.path)).isOlderThan(newer.version))
-        assertFalse(first.copy(unavailable = setOf(first.games.single().path)).isOlderThan(newer.version))
-        assertFalse(LibraryIndex(first.games.map { it.copy(installedBy = "org.emu") }).isOlderThan(newer.version))
+        assertNotEquals(first.listedBy, newer.version)
         val second = newer.scan(listOf(dir), first)
-        assertFalse(second.isOlderThan(newer.version))
+        assertEquals(newer.version, second.listedBy)
+        // What the older one read counts until a save needs the game.
+        assertEquals(first.games, second.games)
+        assertEquals(0, calls.size)
+        assertEquals(newer.version, newer.reader.open(second.games.single()).identifiedBy)
         assertEquals(1, calls.size)
-        assertTrue(second.games.single().identifiedBy == newer.version)
     }
 
     @Test
@@ -334,7 +351,7 @@ class LibraryScannerTest {
         val app = File(dir, "psvita-PCSE00003").apply { mkdirs() }
         File(app, "sce_sys/param.sfo").apply { parentFile.mkdirs() }.writeText("sfo")
         val game = scanner.scan(listOf(dir), LibraryIndex(emptyList())).games.single()
-        assertEquals(game, scanner.ensureHashes(game))
+        assertEquals(game, scanner.reader.ensureHashes(game))
     }
 
     @Test

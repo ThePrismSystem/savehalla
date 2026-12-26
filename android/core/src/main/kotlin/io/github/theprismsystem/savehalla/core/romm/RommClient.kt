@@ -2,7 +2,9 @@ package io.github.theprismsystem.savehalla.core.romm
 
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.match.CatalogSource
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.signin.DeviceAuth
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -75,6 +77,14 @@ class RommClient(
                 .build()
         val page = api.get(url, RomPageDto.serializer(), slow = true)
         return RomPage(page.items.map { it.toCatalogRom() }, page.total)
+    }
+
+    override suspend fun savedRoms(): Set<Int> {
+        val saves = api.url("api/saves").addQueryParameter("slot", Settings.SHARED_SLOT).build()
+        return listOf(saves, api.url("api/states").build())
+            .flatMap { api.get(it, ListSerializer(SavedRomDto.serializer()), slow = true) }
+            .map { it.romId }
+            .toSet()
     }
 
     override suspend fun uploadSave(upload: SaveUpload): RommSave {

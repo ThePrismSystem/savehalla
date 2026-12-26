@@ -423,6 +423,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         val game = retroArchGame(history = false)
         val key = GameKey(raPkg, game.path)
         val history = File(raData, "content_history.lpl").apply { writeText("{cut") }
+        write("saves/mGBA/Quest (USA).srm", under = ra)
         raSync()
         assertEquals(mapOf(key to LeftOut.HISTORY_UNREADABLE), records.read().leftOut)
         history.delete()
@@ -451,5 +452,25 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         raSync()
         assertEquals(2, waits)
         assertEquals(null, records.read().saveRoots[raPkg])
+    }
+
+    @Test
+    fun aGameWithoutACoreIsLeftAloneWhileItHasNoSave() {
+        retroArchGame(history = false)
+        write("saves/mGBA/Another.srm", under = ra)
+        write("saves/mGBA/Quest (USA).png", under = ra)
+        raSync()
+        assertEquals(emptySet(), records.read().noCore)
+        write("states/mGBA/Quest (USA).state1", under = ra)
+        raSync()
+        assertEquals(1, records.read().noCore.size)
+    }
+
+    @Test
+    fun aGameWithoutACoreIsFoundByTheSaveBesideIt() {
+        val game = retroArchGame(history = false, config = raConfig + "savefiles_in_content_dir = \"true\"\n")
+        write("Quest (USA).srm", under = games)
+        raSync()
+        assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
     }
 }

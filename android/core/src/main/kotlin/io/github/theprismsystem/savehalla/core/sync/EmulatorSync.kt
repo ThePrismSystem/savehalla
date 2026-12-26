@@ -30,12 +30,8 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
-import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
-import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
@@ -152,6 +148,8 @@ class EmulatorSync(
     private val collector: SaveCollector,
     private val clock: SyncClock,
 ) {
+    private val matched = MatchedGames(stores, scanner.reader)
+
     /** Backs up [pkg]; with [twoWay], and two-way sync on, newer saves in RomM come back too. */
     suspend fun sync(
         pkg: String,
@@ -209,7 +207,7 @@ class EmulatorSync(
                     }
             }
         watch.cut.firstOrNull()?.let { return LaunchGlances(emptyList(), unreadFolder(it)) }
-        val all = targets(definition, catalog.cached(), hash = false).first
+        val all = matched.targets(definition, pkg, catalog.cached(), hash = false).first
         val leftOut = settleAcross(places, all, pkg, routed).leftOut
         val problems = mutableListOf<String>()
         val seen =
@@ -306,6 +304,14 @@ class EmulatorSync(
             group?.let { run.copy(options = run.options + it.options).inFolder(it.saveFolder) }
                 ?: run.copy(redirects = redirects.folders)
 
+        fun area(
+            snapshot: SaveSnapshot,
+            collector: SaveCollector,
+            cardIds: (String) -> List<String>,
+        ): SaveArea =
+            group?.let { SaveArea.ByName(it, snapshot, cardIds) }
+                ?: SaveArea.ById(definition, snapshot, collector.subdirs(definition.layout), cardIds)
+
         fun folders(collector: SaveCollector): List<String> {
             val saves = group?.let { listOf(it.saveFolder) } ?: collector.subdirs(definition.layout)
             return (saves + definition.states.map { it.folder }).distinct()
@@ -381,19 +387,21 @@ class EmulatorSync(
         val definition = place.definition
         val root = place.root
         val group = place.group
-        val (all, needsAnswer) = targets(definition, catalog.cached())
-        val matched = place.matched(all)
-        stores.keyStatesByFile(pkg, definition, matched)
-        stores.forgetLaterDiscs(pkg, matched)
-        if (group == null) stores.noteWithoutId(pkg, all)
         val folders = place.folders(collector)
         val snapshot = QuietWaiter({ snapshot(root, folders, access) }, clock.sleep).await()
         val cards = CardReads(collector, definition.layout, root, place.redirects)
-        val scan = Scan(definition, root, access, matched, group?.saveFolder, cards::ids)
+        SavedGames(stores, scanner.reader, definition, pkg, catalog.cached())
+            .note(place.area(snapshot, collector, cards::ids), only = group == null)
+        val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
+        val games = place.matched(all)
+        stores.keyStatesByFile(pkg, definition, games)
+        stores.forgetLaterDiscs(pkg, games)
+        if (group == null) stores.noteWithoutId(pkg, all)
+        val scan = Scan(definition, root, access, games, group?.saveFolder, cards::ids)
         val scanned = scan.plan(snapshot, pkg)
         stores.dropQuestions(pkg, scanned.settled.leftOut)
         val plan = scanned.plan
-        stores.forgetGoneStates(pkg, matched, snapshot)
+        stores.forgetGoneStates(pkg, games, snapshot)
         val watch = WalkWatch(access)
         val run = place.runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets))
         val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
@@ -447,21 +455,32 @@ class EmulatorSync(
         /** [cut] holds the folders whose listing stopped short before this. */
         suspend fun run(cut: Set<String>): SyncResult {
             val watch = WalkWatch(access)
-            val plan = corePlan(stores, model, at, watch)
+            val plan = corePlan(stores, model, at, watch, findWaiting = true)
             val short = cut + watch.cut
+            val places = (plan as? CorePlan.Groups)?.groups.orEmpty().map { Place(it.definition, it.root, it) }
+            if (plan is CorePlan.Groups) findGames(places, plan.waiting)
+            val saved =
+                stores.library
+                    .read()
+                    .withSaves(stores.records.read())
+                    .map { it.path }
+                    .toSet()
             stores.records.update { all ->
-                val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty()
+                val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty().filter { it in saved }
                 all.copy(
                     ownSync = if (plan == CorePlan.SyncsItself) all.ownSync + pkg else all.ownSync - pkg,
                     noCore = all.noCore.filter { it.pkg != pkg }.toSet() + noCore.map { GameKey(pkg, it) },
-                    leftOut = all.leftOutIn(pkg, (plan as? CorePlan.Groups)?.leftOut.orEmpty()),
+                    leftOut =
+                        all.leftOutIn(
+                            pkg,
+                            (plan as? CorePlan.Groups)?.leftOut.orEmpty().filterKeys { it in saved },
+                        ),
                 )
             }
             return when (plan) {
                 CorePlan.SyncsItself -> SyncResult.Skipped(SkipReason.SYNCS_ITSELF)
                 is CorePlan.Groups -> {
-                    val (all, needsAnswer) = targets(definition, catalog.cached())
-                    val places = plan.groups.map { Place(it.definition, it.root, it) }
+                    val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
                     val results = mutableListOf<SyncResult.Ran>()
@@ -474,6 +493,18 @@ class EmulatorSync(
                     SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
                 }
             }
+        }
+
+        private suspend fun findGames(
+            places: List<Place>,
+            waiting: Set<String>,
+        ) {
+            val areas =
+                places.map { place ->
+                    val cards = CardReads(collector, place.definition.layout, place.root, place.redirects)
+                    place.area(snapshot(place.root, place.folders(collector), access), collector, cards::ids)
+                }
+            SavedGames(stores, scanner.reader, definition, pkg, catalog.cached()).find(areas, waiting)
         }
     }
 
@@ -542,14 +573,17 @@ class EmulatorSync(
         }
     }
 
-    /** Rescans the game folders and rereads RomM's games when a day has passed; RomM failing keeps the last copy. */
+    /**
+     * Lists the game folders and rereads RomM's games when a day has passed, and asks which games RomM has saves
+     * of every time; RomM failing keeps the last copy.
+     */
     private suspend fun refresh(definition: EmulatorDefinition) {
         val times = stores.times.read()
         val now = clock.now()
         val settings = stores.settings.read()
         val library = stores.library.read()
-        // An update may tell games apart the last scan couldn't.
-        if (library.isOlderThan(scanner.version) || now - times.libraryMs >= DAY_MS) {
+        // An update may open files the last scan passed over.
+        if (library.listedBy != scanner.version || now - times.libraryMs >= DAY_MS) {
             val folders = (settings.gameFolders + settings.emulatorFolders.values.flatten()).distinct()
             val scanned =
                 scanner.scan(folders.map(::File), library) { soFar ->
@@ -567,43 +601,7 @@ class EmulatorSync(
             DAY_MS,
             needed = definition.platforms.toSet(),
         )
-    }
-
-    /**
-     * Matched games, and the paths of games that match several RomM games. With [hash], hashes
-     * matching needs are read and kept; without, only the stored ones count.
-     */
-    private fun targets(
-        definition: EmulatorDefinition,
-        catalog: RommCatalog,
-        hash: Boolean = true,
-    ): Pair<List<GameTarget>, List<String>> {
-        val hashed = HashMap<String, LocalGame>()
-        val matcher =
-            if (hash) Matcher { game -> scanner.ensureHashes(game).also { hashed[it.path] = it } } else Matcher { it }
-        val answers = stores.answers.read()
-        val results =
-            stores.library
-                .read()
-                .games
-                .filter(definition::plays)
-                .map { it to matcher.match(it, catalog, answers) }
-        if (hashed.isNotEmpty()) {
-            stores.library.update { index ->
-                index.copy(
-                    games =
-                        index.games.map {
-                            hashed[it.path]
-                                ?: it
-                        },
-                )
-            }
-        }
-        val targets =
-            results.mapNotNull { (game, result) ->
-                (result as? MatchResult.Matched)?.let { GameTarget(game, it.rom.id, game.path, it.by) }
-            }
-        return targets to results.filter { it.second is MatchResult.Several }.map { it.first.path }
+        catalog.refreshSaved()
     }
 
     private companion object {
@@ -629,6 +627,7 @@ private suspend fun corePlan(
     model: SaveModel.Grouped,
     at: Installed,
     access: SaveRootAccess,
+    findWaiting: Boolean = false,
 ): CorePlan {
     val definition = at.definition
     val games =
@@ -642,7 +641,10 @@ private suspend fun corePlan(
             MelonPlanner.plan(definition, at.pkg, settings, games)
         }
         SaveModel.PerCore ->
-            RetroArchPlanner(access).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, games)
+            RetroArchPlanner(
+                access,
+                findWaiting,
+            ).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, games)
     }
 }
 

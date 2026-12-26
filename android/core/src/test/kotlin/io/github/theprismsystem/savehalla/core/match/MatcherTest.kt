@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MatcherTest {
     private val hashes = FileHashes("0badf00d", "a".repeat(32), "b".repeat(40))
@@ -285,5 +287,27 @@ class MatcherTest {
         val rom = CatalogRom(5, null, "Zelda Wind Waker.iso", "ngc", null, emptyList(), null, emptySet())
         val disc = game(path = "/games/Zelda Wind Waker.iso", titleId = "GZLE01", hashes = FileHashes("1", "2", "3"))
         assertEquals(MatchResult.Matched(rom, MatchedBy.TITLE), match(disc, rom))
+    }
+
+    @Test
+    fun aLargeFileIsHashedOnlyWhenAGameOfItsSystemCouldBeIt() {
+        val file = game(titleId = "", hashes = null)
+        val other = rom(1).copy(sizes = setOf(11))
+
+        fun hashedFor(rom: CatalogRom): Boolean {
+            var hashed = false
+            Matcher { it.also { hashed = true } }.match(file, RommCatalog(listOf(rom)), MatchAnswers())
+            return hashed
+        }
+        assertFalse(hashedFor(other))
+        assertTrue(hashedFor(other.copy(sizes = setOf(10))))
+        assertFalse(hashedFor(other.copy(sizes = setOf(10), platformSlug = "ps2")))
+        // An archive's size isn't its game's, and an old copy of RomM's games has none.
+        assertTrue(hashedFor(other.copy(fsName = "game.7z")))
+        assertTrue(hashedFor(other.copy(sizes = emptySet())))
+        val zipped = file.copy(contentSize = 11)
+        var hashed = false
+        Matcher { it.also { hashed = true } }.match(zipped, RommCatalog(listOf(other)), MatchAnswers())
+        assertTrue(hashed)
     }
 }

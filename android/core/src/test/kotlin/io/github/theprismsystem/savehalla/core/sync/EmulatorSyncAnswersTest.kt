@@ -47,14 +47,14 @@ class EmulatorSyncAnswersTest : EmulatorSyncFixture() {
     /** Mario Kart 7 calls its save corrupted without the empty folders it keeps there. */
     @Test
     fun emptyFoldersAreListedForSavesThatAreFolders() {
-        write("Wii/47534845/data/save.bin")
-        File(root, "Wii/47534845/data/replay_").mkdirs()
+        write("Wii/title/00010000/47534845/data/save.bin")
+        File(root, "Wii/title/00010000/47534845/data/replay_").mkdirs()
         identities[disc.name] = gshe.copy(platform = "wii")
         roms = mutableListOf(rom(7, "47534845", platform = "wii"))
         val wii = dolphin.copy(platforms = listOf("wii"), extensions = mapOf("wii" to listOf("iso")))
         sync(listOf(wii))
         assertEquals(
-            listOf("Wii/47534845/data/save.bin", "Wii/47534845/data/replay_/"),
+            listOf("Wii/title/00010000/47534845/data/save.bin", "Wii/title/00010000/47534845/data/replay_/"),
             requests.single().listing,
         )
     }

@@ -528,15 +528,15 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     fun libraryAndCatalogRefreshOncePerDay() {
         sync()
         assertEquals(1, platformCalls)
-        assertEquals(1, identified)
+        assertEquals(1, library.read().games.size)
         File(games, "Another Disc (USA).iso").writeText("another")
         sync()
         assertEquals(1, platformCalls)
-        assertEquals(1, identified)
+        assertEquals(1, library.read().games.size)
         now += DAY
         sync()
         assertEquals(2, platformCalls)
-        assertEquals(2, identified)
+        assertEquals(2, library.read().games.size)
     }
 
     @Test
@@ -545,12 +545,12 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         settings.update { it.copy(gameFolders = it.gameFolders + card.path) }
         card.delete()
         sync()
-        assertEquals(1, identified)
+        assertEquals(1, library.read().games.size)
         // Not a day later: the scan didn't count, so the next sync scans again and finds the card's game.
         card.mkdirs()
         File(card, "Another Disc (USA).iso").writeText("another")
         sync()
-        assertEquals(2, identified)
+        assertEquals(2, library.read().games.size)
         assertEquals(emptySet(), stores.library.read().unavailable)
     }
 
@@ -586,6 +586,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     fun gamesHashedToMatchAreKeptInTheLibrary() {
         identities.clear()
         roms = mutableListOf(rom(9, null, hashes = setOf(FileHasher.hash(disc).md5)))
+        write(gci)
         sync(hashLimit = 0)
         val kept = library.read().games.single()
         assertEquals(FileHasher.hash(disc), kept.hashes)

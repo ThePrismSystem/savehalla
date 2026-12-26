@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.library
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import kotlinx.serialization.Serializable
 
 /** A game file in one of the player's game folders, with what was read from it. */
@@ -17,8 +18,12 @@ data class LocalGame(
     val isFolder: Boolean = false,
     /** The emulator package whose own folder holds this game; such games are read through the helper. */
     val installedBy: String? = null,
-    /** What read [platform] and [identity], as [LibraryScanner.version] has it; null before that was kept. */
+    /** What read [platform] and [identity], as [LibraryScanner.version] has it; null for a file not opened yet. */
     val identifiedBy: String? = null,
+    /** The size of the game in an archive. */
+    val contentSize: Long? = null,
+    /** The emulator packages that have a save of it, or play a game RomM has a save of that this file is. */
+    val savedIn: Set<String> = emptySet(),
 )
 
 @Serializable
@@ -26,17 +31,17 @@ data class LibraryIndex(
     val games: List<LocalGame>,
     /** Game folders, and folders and files in them, the last scan couldn't read; their games are kept from before. */
     val unavailable: Set<String> = emptySet(),
+    /** What listed the games, as [LibraryScanner.version] has it. */
+    val listedBy: String? = null,
 ) {
-    /**
-     * Whether a scan would read games again that something older than [version] read. Installed games are read
-     * as their emulator syncs, and those in a folder that can't be read wait for it.
-     */
-    fun isOlderThan(version: String): Boolean =
-        games.any { game ->
-            game.installedBy == null &&
-                game.identifiedBy != version &&
-                unavailable.none { game.path == it || game.path.startsWith("$it/") }
-        }
+    /** The games with a save on the device or in RomM, those synced before included. */
+    fun withSaves(records: SyncRecords): List<LocalGame> {
+        val synced =
+            records.games.keys
+                .map { it.path }
+                .toSet()
+        return games.filter { it.savedIn.isNotEmpty() || it.path in synced }
+    }
 
     /** This index with [games] in place of the ones it has at their paths. */
     fun with(games: Collection<LocalGame>): LibraryIndex {
@@ -45,21 +50,21 @@ data class LibraryIndex(
     }
 
     /**
-     * This scan with what other syncs wrote while it ran: the games installed in emulators, and
-     * hashes read since for files that haven't changed.
+     * This scan with what syncs learned while it ran: the games installed in emulators, and what was read
+     * of files that haven't changed.
      */
     fun keepingChangesIn(now: LibraryIndex): LibraryIndex {
         val latest = now.games.associateBy { it.path }
         val scanned =
             games.filter { it.installedBy == null }.map { game ->
-                val later = latest[game.path]
-                val hashedSince =
-                    game.hashes == null &&
-                        later?.hashes != null &&
-                        later.size == game.size &&
-                        later.mtimeMs == game.mtimeMs
-                if (hashedSince) later else game
+                val later = latest[game.path]?.takeIf { it.size == game.size && it.mtimeMs == game.mtimeMs }
+                when {
+                    later == null -> game
+                    later.identity != null -> later
+                    else -> game.copy(hashes = game.hashes ?: later.hashes, savedIn = later.savedIn)
+                }
             }
-        return LibraryIndex((scanned + now.games.filter { it.installedBy != null }).sortedBy { it.path }, unavailable)
+        val installed = now.games.filter { it.installedBy != null }
+        return copy(games = (scanned + installed).sortedBy { it.path })
     }
 }

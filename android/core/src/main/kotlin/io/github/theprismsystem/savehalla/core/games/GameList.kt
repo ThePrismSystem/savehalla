@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.core.games
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
@@ -12,7 +12,10 @@ import io.github.theprismsystem.savehalla.core.upload.noteFor
 
 enum class GameFilter { ALL, NEEDS_ANSWER, NOT_IN_ROMM }
 
-/** A game in the library, under the emulator that plays its platform. [match] is null before matching. */
+/**
+ * A game with a save on the device or in RomM, under the emulator that plays its platform. [match] is null
+ * before matching.
+ */
 data class GameRow(
     val path: String,
     val title: String,
@@ -53,13 +56,13 @@ object GameList {
 
     /** [emulators] names the emulator for each platform; a platform without one groups under its own name. */
     fun rows(
-        index: LibraryIndex,
+        games: List<LocalGame>,
         matches: Map<String, MatchResult>,
         filter: GameFilter,
         emulators: Map<String, String>,
         notes: RowNotes = RowNotes(),
     ): List<GameRow> =
-        index.games
+        games
             .map { game ->
                 val match = matches[game.path]
                 val rom = (match as? MatchResult.Matched)?.rom

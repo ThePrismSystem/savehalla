@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
-import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -202,9 +200,6 @@ data class MelonSaves(
     /** Where the saves of a game outside those folders go, a [PathTemplate], when they'd be beside the game. */
     val elsewhere: String,
 )
-
-/** Whether this emulator plays [game]'s platform, aliases counted. */
-fun EmulatorDefinition.plays(game: LocalGame): Boolean = PlatformSlugs.anyOf(platforms, game.platform)
 
 /**
  * The options [game]'s own settings change, from per-game INI [files] (name to text) named as [gameSettings]

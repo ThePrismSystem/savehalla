@@ -65,7 +65,7 @@ fun StateRule.pathOf(fileName: String): String = if (folder.isEmpty()) fileName 
 private const val HEX = 16
 private const val WII_TITLE = 16
 
-private fun asciiOfHex(hex: String): String? {
+internal fun asciiOfHex(hex: String): String? {
     // A Wii title's ID is two halves; the second is the game's.
     val own = if (hex.length == WII_TITLE) hex.takeLast(WII_TITLE / 2) else hex
     val bytes =

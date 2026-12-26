@@ -2,7 +2,6 @@ package io.github.theprismsystem.savehalla.core.games
 
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
-import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
@@ -26,15 +25,13 @@ class GameListTest {
         platform: String,
     ) = LocalGame(path, 1, 1, platform, null, null)
 
-    private val index =
-        LibraryIndex(
-            listOf(
-                game("/g/zelda.iso", "gamecube"),
-                game("/g/xd.iso", "gamecube"),
-                game("/p/crisis.cso", "psp"),
-                game("/g/homebrew.dol", "gamecube"),
-                game("/g/unscanned.iso", "gamecube"),
-            ),
+    private val games =
+        listOf(
+            game("/g/zelda.iso", "gamecube"),
+            game("/g/xd.iso", "gamecube"),
+            game("/p/crisis.cso", "psp"),
+            game("/g/homebrew.dol", "gamecube"),
+            game("/g/unscanned.iso", "gamecube"),
         )
     private val matches =
         mapOf(
@@ -45,7 +42,7 @@ class GameListTest {
         )
     private val emulators = mapOf("gamecube" to "Dolphin", "psp" to "PPSSPP")
 
-    private fun rows(filter: GameFilter) = GameList.rows(index, matches, filter, emulators)
+    private fun rows(filter: GameFilter) = GameList.rows(games, matches, filter, emulators)
 
     @Test
     fun filtersNeedsAnswer() = assertEquals(listOf("/g/xd.iso"), rows(GameFilter.NEEDS_ANSWER).map { it.path })
@@ -79,7 +76,7 @@ class GameListTest {
     fun switchTwoGroupsWithSwitch() {
         // Banana Native plays switch-2 and is the only one watched; its games read as switch.
         val names = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("dev.bananative.android"))
-        val rows = GameList.rows(LibraryIndex(listOf(game("/s/game.nsp", "switch"))), emptyMap(), GameFilter.ALL, names)
+        val rows = GameList.rows(listOf(game("/s/game.nsp", "switch")), emptyMap(), GameFilter.ALL, names)
         assertEquals("Banana Native", rows.single().group)
     }
 
@@ -87,7 +84,7 @@ class GameListTest {
     fun platformWithoutAnEmulatorGroupsUnderItsName() {
         val rows =
             GameList.rows(
-                LibraryIndex(listOf(game("/n/mario.z64", "n64"))),
+                listOf(game("/n/mario.z64", "n64")),
                 emptyMap(),
                 GameFilter.ALL,
                 emulators,
@@ -97,7 +94,14 @@ class GameListTest {
 
     @Test
     fun gameWithoutACoreIsMarked() {
-        val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, RowNotes(noCore = setOf("/p/crisis.cso")))
+        val rows =
+            GameList.rows(
+                games,
+                matches,
+                GameFilter.ALL,
+                emulators,
+                RowNotes(noCore = setOf("/p/crisis.cso")),
+            )
         assertEquals(listOf("/p/crisis.cso"), rows.filter { it.noCore }.map { it.path })
     }
 
@@ -110,7 +114,7 @@ class GameListTest {
             )
         val rows =
             GameList.rows(
-                index,
+                games,
                 matches + ("/g/unscanned.iso" to MatchResult.NotInRomm),
                 GameFilter.ALL,
                 emulators,
@@ -134,7 +138,7 @@ class GameListTest {
                         "/g/zelda.iso" to UploadRecord(1, 1, 3, "zelda.iso", waitingForScan = true),
                     ),
             )
-        val rows = GameList.rows(index, matches, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
+        val rows = GameList.rows(games, matches, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
         assertEquals(emptyList(), rows.filter { it.upload != null })
     }
 
@@ -142,7 +146,7 @@ class GameListTest {
     fun aReasonPlayingWontFixStandsInForTheMissingCore() {
         val path = "/p/crisis.cso"
         val notes = RowNotes(noCore = setOf(path), leftOut = mapOf(path to LeftOut.NO_CORE_INFO))
-        val row = GameList.rows(index, matches, GameFilter.ALL, emulators, notes).single { it.path == path }
+        val row = GameList.rows(games, matches, GameFilter.ALL, emulators, notes).single { it.path == path }
         assertEquals(LeftOut.NO_CORE_INFO, row.leftOut)
         assertFalse(row.noCore)
     }
@@ -153,7 +157,7 @@ class GameListTest {
         val uploads = UploadRecords(failed = mapOf(path to UploadFailure("RomM answered 413", "x.bin", 1, 1, false)))
         val rom = CatalogRom(1, "Crisis", "crisis.cso", "psp", null, emptyList(), null, emptySet())
         val inRomm = mapOf(path to MatchResult.Matched(rom, MatchedBy.ID))
-        val rows = GameList.rows(index, inRomm, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
+        val rows = GameList.rows(games, inRomm, GameFilter.ALL, emulators, RowNotes(uploads = uploads))
         val row = rows.single { it.path == path }
         assertEquals(UploadNote.Failed("RomM answered 413", again = false), row.upload)
     }

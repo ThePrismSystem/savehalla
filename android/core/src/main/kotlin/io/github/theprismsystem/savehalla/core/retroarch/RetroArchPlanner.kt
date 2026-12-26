@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.retroarch
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.SaveClaims
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -32,18 +33,21 @@ sealed interface CorePlan {
 
     /**
      * The games grouped by core and folders; [noCore] holds those without a core SaveHalla can use, and
-     * [leftOut] says why for those that playing them won't help.
+     * [leftOut] says why for those that playing them won't help. [waiting] are those of [noCore] with a save
+     * under RetroArch's folders, when the planner looks for them.
      */
     data class Groups(
         val groups: List<CoreGroup>,
         val noCore: Set<String>,
         val leftOut: Map<String, LeftOut> = emptyMap(),
+        val waiting: Set<String> = emptySet(),
     ) : CorePlan
 }
 
 /** Reads RetroArch's config, history, playlists and core info through the helper and places each game. */
 class RetroArchPlanner(
     private val access: SaveRootAccess,
+    private val findWaiting: Boolean = false,
 ) {
     suspend fun plan(
         definition: EmulatorDefinition,
@@ -89,7 +93,31 @@ class RetroArchPlanner(
                 val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
                 place.group(definition, them.map { it.game }.toSet(), renamed)
             }
-        return CorePlan.Groups(groups, games.map { it.path }.toSet() - placed.map { it.game }.toSet(), leftOut)
+        val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
+        return CorePlan.Groups(groups, noCore, leftOut, if (findWaiting) withSaves(noCore, config) else emptySet())
+    }
+
+    /**
+     * Those of [games] with a file of their name among RetroArch's saves and states. Which core plays them isn't
+     * known, so neither is the exact folder.
+     */
+    private suspend fun withSaves(
+        games: Set<String>,
+        config: RetroArchConfig,
+    ): Set<String> {
+        val own = games.map { it.substringBeforeLast('/') }
+        val folders =
+            listOf(config.saves, config.states).flatMap { sorting ->
+                sorting.folder?.takeUnless { sorting.inContentDir }?.let(::listOf) ?: own
+            }
+        val names =
+            folders
+                .distinct()
+                .flatMap { access.walk(it, SORTED_DEPTH)?.entries.orEmpty() }
+                .filter { !it.isDirectory && SaveClaims.hasSaveName(it.path) }
+                .flatMap { SaveClaims.stemsIn(it.path) }
+                .toSet()
+        return games.filter { stemOf(it) in names }.toSet()
     }
 
     private class Placed(
@@ -254,6 +282,9 @@ class RetroArchPlanner(
 
     private companion object {
         const val CONFIG = "retroarch.cfg"
+
+        /** `<content folder>/<core>/<file>`, as far as RetroArch sorts saves. */
+        const val SORTED_DEPTH = 3
         const val PLAYLIST = ".lpl"
         const val APP_DATA = "{app_data}"
         const val HOME = "RetroArch"
