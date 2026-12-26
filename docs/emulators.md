@@ -1,24 +1,32 @@
 # Supported emulators
 
-Each emulator SaveHalla supports has a definition in
-[android/core/src/main/resources/emulators](../android/core/src/main/resources/emulators):
-its packages, where it keeps saves and save states, and where each fact came from.
-`{android_data}` is the package's folder under `Android/data`, `{app_data}` its
-private folder, and `{shared}` the device's shared storage.
+Each supported emulator has a definition in
+[android/core/src/main/resources/emulators](../android/core/src/main/resources/emulators). The
+definition gives its packages, the folders of its saves and save states, and the source of each fact.
 
-Game folders the emulator's settings name are scanned along with the ones picked in
-SaveHalla. Games installed inside an emulator's own folder are read through the helper
-while that emulator syncs.
+These names stand for folders:
+
+- `{android_data}` is the package's folder in `Android/data`.
+- `{app_data}` is the package's private folder.
+- `{shared}` is the shared storage of the device.
+
+SaveHalla scans the game folders that you chose in SaveHalla, and also the game folders that the
+emulator's settings name. It reads the games in an emulator's own folder through the helper, during
+the sync of that emulator.
 
 ## Dolphin
 
 - Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`
 - Systems: GameCube, Wii
-- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `customUserDirPath`, while `userDirectoryMode` is `3`; `{shared}/dolphin-emu` while it's `1` and `dolphin-emu` on the SD card while it's `2`; else `{android_data}/files`, or the old `{shared}/dolphin-emu` while that folder is empty
+- Save folder: `userDirectoryMode` in `{app_data}/shared_prefs/{package}_preferences.xml` selects it:
+  - `3`: the folder that the key `customUserDirPath` names in the same file
+  - `1`: `{shared}/dolphin-emu`
+  - `2`: `dolphin-emu` on the SD card
+  - all other values: `{android_data}/files`. If that folder is empty, the old `{shared}/dolphin-emu`
 - Game folders: `[General] ISOPath0`, `ISOPath1` and so on in `Config/Dolphin.ini`
-- Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names memory card A's file and `GCIFolderAPath` its GCI folder, and Dolphin adds the game's region to each; `GCIFolderAPathOverride` names the GCI folder as it is.
-- Per-game settings: `[Core] SlotA` and `MemoryCardSize` in a game's `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini` change its slot A card. The settings Dolphin ships for games, in `{app_data}/files/Sys/GameSettings`, come before them. `[Main.General] NANDRootPath` gives a Wii game a Wii folder of its own.
-- Not backed up: a memory card in slot B. The Status screen says so when there is one.
+- Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names the file of memory card A, and `GCIFolderAPath` names its GCI folder. Dolphin adds the game's region to each of these. `GCIFolderAPathOverride` names the GCI folder without a change.
+- Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
+- Not backed up: a memory card in slot B. If there is one, the Status screen tells you.
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
 
@@ -44,12 +52,12 @@ Sources:
 
 ## Eden
 
-- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which borrows a game's ID), `dev.igawa6.edenduo`
+- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which uses the ID of a game), `dev.igawa6.edenduo`
 - Systems: Switch
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
-- Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. When it's empty, saves stay in the NAND folder, which `[UI] Paths\nand_directory` or else `[Data%20Storage] nand_directory` can move. A folder that isn't there leaves the default in use, except on an SD card that's out, where the sync waits.
-- Newer save folders: `user/save/account/<user ID>/<title ID>/0` and `user/save/device/<title ID>/0` are used when they exist, as Eden does
+- Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. If it is empty, saves stay in the NAND folder. `[UI] Paths\nand_directory` can move that folder. If that setting is empty, `[Data%20Storage] nand_directory` can move it. If a folder does not exist, the default stays in use. If the folder is on an SD card that is not in the device, the sync waits.
+- Newer save folders: if `user/save/account/<user ID>/<title ID>/0` and `user/save/device/<title ID>/0` exist, SaveHalla uses them, the same as Eden
 - Save layout in sigil: `eden`
 - Save states: not backed up
 
@@ -69,9 +77,9 @@ Sources:
 
 - Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar` (Azahar RF), `io.github.lime3ds.android`
 - Systems: 3DS
-- Save folder: the folder named in `{app_data}/shared_prefs/{package}_preferences.xml`, key `CITRA_DIRECTORY`, or `LIME3DS_DIRECTORY` in Lime3DS builds from before Azahar
-- Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`, and for Azahar RF, which can
-  have several, the JSON list under `game_paths` in the same file
+- Save folder: the folder that the key `CITRA_DIRECTORY` names in `{app_data}/shared_prefs/{package}_preferences.xml`. Lime3DS builds from before Azahar use the key `LIME3DS_DIRECTORY`
+- Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`. Azahar RF can have
+  more than one game folder, and keeps them in the JSON list `game_paths` in the same file
 - Save layout in sigil: `azahar`
 - Save states: `states`, files matching `^(?<id>[0-9A-F]{16})\.(?<slot>\d{2})\.cst$`
 
@@ -88,12 +96,12 @@ Sources:
 - Packages: `me.magnum.melondualds`, `me.magnum.melondualds.playstore`, `me.magnum.melondualds.nightly`
 - Systems: Nintendo DS, from `.nds` files
 - Settings: `{app_data}/shared_prefs/me.magnum.melondualds_preferences.xml`
-- Save folder: beside the game by default. With `use_rom_dir` turned off, the folder picked in `sram_dir`. A game opened from a frontend that isn't in one of the library's folders (`rom_search_dirs`) saves to `{android_data}/files/saves`, unless `sram_dir` is in use.
+- Save folder: the folder of the game by default. If `use_rom_dir` is off, the folder that you chose in `sram_dir`. If `sram_dir` is not in use, there is one exception. A game that you open from a frontend, and that is not in the library's folders (`rom_search_dirs`), saves to `{android_data}/files/saves`.
 - Save layout in sigil: `melonds`, or `libretro` when `save_file_use_srm_extension` names saves `.srm`
-- Save states: `<game file name>.ml<slot>`, backed up only when they're kept with the saves: `save_state_location` is `save_dir`, the default, or `rom_dir` while saves are beside the game too
+- Save states: `<game file name>.ml<slot>`. SaveHalla backs them up only if they are in the same folder as the saves. This is so when `save_state_location` is `save_dir`, the default. It is also so when `save_state_location` is `rom_dir` and the saves are in the folder of the game
 
-A save folder picked from a provider other than the device's own storage can't be read, so the
-sync stops and the Status screen says why.
+SaveHalla cannot read a save folder from a provider other than the device's own storage. The sync then
+stops, and the Status screen shows the cause.
 
 Sources:
 
@@ -110,14 +118,14 @@ Sources:
 - Packages: `com.github.stenzek.duckstation`
 - Systems: PlayStation
 - Save folder: `{android_data}/files`
-- Settings: `shared_prefs/com.github.stenzek.duckstation_preferences.xml`, each named `<section>/<key>`
+- Settings: `shared_prefs/com.github.stenzek.duckstation_preferences.xml`. Each setting has the name `<section>/<key>`
 - Game folders: `GameList/RecursivePaths` and `GameList/Paths` in the settings
-- Moved saves: `MemoryCards/Directory` in the settings moves the cards and `Folders/SaveStates` the states, a relative path being below the save folder. `MemoryCards/Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
-- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `Folders/GameSettings` can move. A game's own `Card1Path` or `Card2Path` names the shared card it uses.
+- Moved saves: `MemoryCards/Directory` in the settings moves the cards, and `Folders/SaveStates` moves the states. A relative path starts at the save folder. `MemoryCards/Card1Path` and `Card2Path` name the shared cards. A relative path here starts at the card folder.
+- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`. `Folders/GameSettings` can move that folder. A game's own `Card1Path` or `Card2Path` names the shared card that it uses.
 - Save layout in sigil: `duckstation`
-- Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`. The resume state, `<serial>_resume.sav`, isn't backed up.
-- Memory cards are named after the game, so a game's card is found by the IDs on it
-- With no card yet, a save from RomM goes to a card named after the ROM file without its disc number, if that name has a region such as `(USA)`. Most of DuckStation's titles are written that way.
+- Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`. SaveHalla does not back up the resume state, `<serial>_resume.sav`.
+- Memory cards have the name of the game, so SaveHalla finds a game's card by the IDs on the card
+- If there is no card yet, a save from RomM goes to a new card. The card has the name of the ROM file without its disc number, if that name has a region such as `(USA)`. Most of DuckStation's titles have this form.
 
 Sources:
 
@@ -135,7 +143,7 @@ Sources:
 
 - Packages: `com.nanodata.armsx`
 - Systems: PlayStation
-- Save folder: the data folder picked in ARMSX1's setup (`systemDir` in `shared_prefs/ARMSX2.xml`), else `{android_data}/files`
+- Save folder: the data folder that you chose in ARMSX1's setup (`systemDir` in `shared_prefs/ARMSX2.xml`), else `{android_data}/files`
 - Save layout in sigil: `armsx1`
 - Save states: not backed up
 
@@ -150,13 +158,14 @@ Sources:
 - Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
 - Systems: PlayStation 2
 - Save folder: the `systemDir` folder in ARMSX2's settings (`shared_prefs/ARMSX2.xml`), else `{android_data}/files`
-- Settings: ARMSX2's memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`, and its folders in `PCSX2-Android.ini` in the save folder; NetherSX2's settings are in `shared_prefs/xyz.aethersx2.android_preferences.xml`, each named `<section>/<key>`
-- Game folders: NetherSX2's `GameList/RecursivePaths` and `GameList/Paths`; ARMSX2's `romsDirs` list in `shared_prefs/ARMSX2.xml`
-- Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings, a relative path being below the save folder
-- Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move. NetherSX2 names the file `<CRC>.ini`, and its `cache/gamelist.cache` says which game that is.
-- Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`. A card picked for one game in ARMSX2 is read from its `config.game.<serial>` preference, which ARMSX2 copies to the INI file at the game's next launch.
+- Settings of ARMSX2: the memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`. The folders are in `PCSX2-Android.ini` in the save folder
+- Settings of NetherSX2: `shared_prefs/xyz.aethersx2.android_preferences.xml`. Each setting has the name `<section>/<key>`
+- Game folders: `GameList/RecursivePaths` and `GameList/Paths` in NetherSX2, and the `romsDirs` list in `shared_prefs/ARMSX2.xml` in ARMSX2
+- Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings. A relative path starts at the save folder
+- Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`. `[Folders] GameSettings` can move that folder. NetherSX2 names the file `<CRC>.ini`, and its `cache/gamelist.cache` gives the game for each CRC.
+- Per-game cards: if ARMSX2's `memcard.perGame` preference is on, a game that has `mcd001.ps2` in slot 1 uses `<serial>.ps2`. If you chose a card for one game in ARMSX2, SaveHalla reads it from the `config.game.<serial>` preference. ARMSX2 copies this preference to the INI file at the next start of the game.
 - Save layout in sigil: `pcsx2_standalone`
-- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. The resume state, `<serial> (<CRC>).resume.p2s`, isn't backed up.
+- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. SaveHalla does not back up the resume state, `<serial> (<CRC>).resume.p2s`.
 
 Sources:
 
@@ -178,8 +187,8 @@ Sources:
 
 - Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`
 - Systems: PSP
-- Save folder: the folder named in `{app_data}/files/memstick_dir.txt`, else whichever of `{android_data}/files` and `{shared}` holds a `PSP` folder. A named folder that is itself called `PSP`, in any case, is the PSP folder, so saves are in its `SAVEDATA`.
-- Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, the game browser's last folder
+- Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`.
+- Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, which is the last folder of the game browser
 - Save layout in sigil: `ppsspp_standalone`
 - Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
 
@@ -194,7 +203,7 @@ Sources:
 ## PPSSPP Duo
 
 - Packages: `org.ppsspp.ppssppduo`
-- Everything else as in PPSSPP, whose code it shares: the memory stick folder in `memstick_dir.txt` can be a document tree link, which SaveHalla reads as the folder it names
+- All other facts are the same as for PPSSPP, because the two share their code. The memory stick folder in `memstick_dir.txt` can be a document tree link. SaveHalla reads the link as the folder that it names
 
 Sources:
 
@@ -206,8 +215,8 @@ Sources:
 - Packages: `org.vita3k.emulator`, `org.vita3kplus.emulator`
 - Systems: PS Vita
 - Save folder: `pref-path` in `{android_data}/files/config.yml`, else `{android_data}/files/vita`
-- Installed games: each folder in `ux0/app` holding `sce_sys/param.sfo`
-- Profile: `user-id` in `config.yml` until you pick one in SaveHalla
+- Installed games: each folder in `ux0/app` that holds `sce_sys/param.sfo`
+- Profile: `user-id` in `config.yml` until you choose one in SaveHalla
 - Save layout in sigil: `vita3k`
 - Save states: not backed up
 
@@ -223,7 +232,7 @@ Sources:
 - Packages: `aenu.aps3e`
 - Systems: PS3
 - Save folder: `{android_data}/files/aps3e/config`
-- Installed games: each folder in `dev_hdd0/game` holding `PS3_GAME/PARAM.SFO` or `PARAM.SFO`
+- Installed games: each folder in `dev_hdd0/game` that holds `PS3_GAME/PARAM.SFO` or `PARAM.SFO`
 - Save layout in sigil: `aps3e`
 - Save states: not backed up
 
@@ -236,9 +245,9 @@ Sources:
 
 - Packages: `com.armsx3`, `com.armsx3.play`
 - Systems: PS3
-- Save folder: the `config` folder inside the folder picked in ARMSX3 (`systemDir` in
+- Save folder: the `config` folder in the folder that you chose in ARMSX3 (`systemDir` in
   `shared_prefs/ARMSX2.xml`), else `{android_data}/files/config`
-- Installed games: as aPS3e
+- Installed games: the same as aPS3e
 - Save layout in sigil: `armsx3`
 - Save states: not backed up
 
@@ -256,8 +265,9 @@ Sources:
 - Save layout in sigil: `cemu`
 - Save states: not backed up
 
-Only `.wua` files can be backed up, as only they tell sigil which game they are. Other Wii U files are
-matched to a RomM game by their hash or name, but SaveHalla can't tell which saves are theirs.
+SaveHalla can back up the saves of `.wua` files only, because sigil can read the game ID only from
+these files. SaveHalla matches other Wii U files to a RomM game by hash or name, but it cannot find
+their saves.
 
 Sources:
 
@@ -270,14 +280,14 @@ Sources:
 
 - Packages: `com.rfandango.haku_x`
 - Systems: Xbox, from `.iso` and `.xiso` files
-- Save folder: `{app_data}/files/native/hdd/Partition1`, the E: drive, kept as plain folders
-- Save layout: `hakux`, SaveHalla's own
-- Save states: not backed up. A hakuX state keeps the game's cache drives as copies shared by all its states in `files/native/states/<title id>.<version>/blobs`, and fails to load without them, so a state file on its own can't be restored on another device.
+- Save folder: `{app_data}/files/native/hdd/Partition1`, which is the E: drive as plain folders
+- Save layout: `hakux`, which is SaveHalla's own layout
+- Save states: not backed up. All the states of a game share copies of its cache drives in `files/native/states/<title id>.<version>/blobs`. A state does not load without these copies, so SaveHalla cannot restore a state file alone on a different device.
 
-Sigil reads Xbox saves only from a drive image, so SaveHalla builds sigil's Xbox save itself: a zip
-of the game's `UDATA/<title id>/` and `TDATA/<title id>/` folders, each file with its time. A
-restore replaces both folders and sets each file's time, since an Xbox game lists its saves by
-them. A title update installed in `TDATA/<title id>/$u` goes with the saves.
+Sigil reads Xbox saves only from a drive image, so SaveHalla makes sigil's Xbox save itself. This save
+is a zip of the game's `UDATA/<title id>/` and `TDATA/<title id>/` folders, with the time of each file.
+A restore replaces both folders and sets the time of each file, because an Xbox game lists its saves by
+these times. If there is a title update in `TDATA/<title id>/$u`, the save includes it.
 
 Sources:
 
@@ -292,7 +302,7 @@ Sources:
 - Packages: `xendroid.compose`, `xendroid.compose.fork`
 - Systems: Xbox 360
 - Save folder: `{android_data}/files/compose`
-- Moved saves: `[Storage] content_root` in `xenia-canary.config.toml` moves the content folder, below the save folder when relative. `content_root_secondary` names a second content folder, such as one on an SD card, and a game's save folder there is used when the main content folder has none.
+- Moved saves: `[Storage] content_root` in `xenia-canary.config.toml` moves the content folder. A relative path starts at the save folder. `content_root_secondary` names a second content folder, for example on an SD card. If the main content folder has no save folder for a game, SaveHalla uses the one in the second content folder.
 - Save layout in sigil: `xendroid`
 - Save states: not backed up
 
@@ -309,8 +319,9 @@ Sources:
 - Packages: `dev.nxnative.android.peanuts`
 - Systems: Switch
 - Save folder: `{android_data}/files`, else `{app_data}/files`
-- Moved saves: a game's own save folder, `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml`, holds that game's save as it is, with the device save in `<folder>_device` beside it. Otherwise the global save folder, `save_dir` in `{app_data}/shared_prefs/peanuts.xml`, holds a `<title id>` folder per game. A game whose own folder is the global folder uses the global folder. While the global folder has no save for a game and the app's own folder has one, Peanuts plays the app's, unless `saves-folder/<title id>` says the game has played from the global folder.
-- Not backed up: saves of users other than the first. The Status screen says so when there are any.
+- Moved saves, one game: `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml` names the game's own save folder. The folder holds the save directly, and `<folder>_device` next to it holds the device save. If this folder is the global save folder, the game uses the global folder
+- Moved saves, all games: `save_dir` in `{app_data}/shared_prefs/peanuts.xml` names the global save folder, which holds a `<title id>` folder for each game. If the global folder has no save for a game and the app's own folder has one, Peanuts uses the save in the app's folder. There is one exception. If `saves-folder/<title id>` shows that the game already used the global folder, Peanuts uses the global folder
+- Not backed up: saves of users other than the first. If there are any, the Status screen tells you.
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -328,8 +339,8 @@ Sources:
 - Packages: `dev.asterwake.android`
 - Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
 - Save folder: `{android_data}/files`, else `{app_data}/files`
-- Moved saves: a game's own save folder, as in Peanuts. This version has no global save folder.
-- Not backed up: saves of users other than the first, as in Peanuts
+- Moved saves: a game's own save folder, the same as in Peanuts. This version has no global save folder.
+- Not backed up: saves of users other than the first, the same as in Peanuts
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -344,7 +355,7 @@ Sources:
 
 - Packages: `dev.bananative.android`
 - Systems: Switch 2, from `.nup` and `.nsp` files
-- Save folder and moved saves: as in Asterwake, whose code it shares
+- Save folder and moved saves: the same as in Asterwake, because the two share their code
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -359,34 +370,51 @@ Sources:
 - Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`
 - Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast
 - Settings: `retroarch.cfg` in `{android_data}/files`, else `{app_data}/files`
-- Save layout in sigil: the core that plays the game, by its library name without `_libretro`, such as `mgba`
+- Save layout in sigil: the library name of the game's core without `_libretro`, such as `mgba`
 - Save states: `<game file name>.state` and `.state1` and up, in the state folder
 
-RetroArch names a game's saves and states after its file, and sorts them into a folder named after
-the core by default. SaveHalla learns each game's core from RetroArch's history and playlists, and
-the core's folder name from its `.info` file. A game RetroArch hasn't played yet has no core, so it
-waits. The Games screen says so, or that the history or the `.info` file can't be read. A playlist's
-own core counts for the games in it that have none. Mupen64Plus-Next's `.info` files give another name
-than the core does, so SaveHalla uses the core's. Folders picked through Android's file picker, which RetroArch stores as `saf://` links, are
-read as the folders they point to, and the history file is the one `content_history_path` names.
-Override files can move a game's save and state folders: `<core>.cfg`, `<content folder>.cfg` and
-`<game>.cfg` in `<config folder>/<core>/`, read in that order with the game's file winning. The
-config folder is `rgui_config_directory`, `config` beside `retroarch.cfg` by default. With
-`auto_overrides_enable` off, override files are left alone, as in RetroArch.
+RetroArch gives a game's saves and states the name of the game's file. By default, it puts them in a
+folder with the name of the core. SaveHalla finds the core of each game in RetroArch's history and
+playlists, and the name of the core's folder in the core's `.info` file. If a game in a playlist has no
+core, the core of the playlist applies. The `.info` files of Mupen64Plus-Next give a different name from
+the core itself, so SaveHalla uses the name from the core.
 
-Core options can change where a core saves, such as a memory card per game or one for all. SaveHalla
-reads them from the file RetroArch uses: `<game>.opt`, `<content folder>.opt` or `<core>.opt` in
-`<config folder>/<core>/`, else `retroarch-core-options.cfg`. Flycast keeps its memory cards in `dc` in
-the system folder unless `reicast_per_content_vmus` gives each game its own.
+If you did not play a game in RetroArch yet, the game has no core, so it waits. The Games screen tells
+you this. It also tells you if SaveHalla cannot read the history or the `.info` file. The setting
+`content_history_path` names the history file.
 
-Cartridge games in a `.zip` or `.7z` are scanned when the archive holds one game. Their saves are
-named after the file RetroArch opened, the one in the archive or the archive itself. Discs in an
-archive aren't scanned, and neither is a `.7z` that has a password or needs more than 72 MB of memory
-to unpack. RetroArch's automatic states (`.state.auto`) aren't backed up.
+RetroArch keeps folders from Android's file picker as `saf://` links. SaveHalla reads each link as the
+folder to which it points.
 
-When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
-SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
-Pocket, WonderSwan and Lynx saves, so those systems aren't listed.
+Override files can move the save and state folders of a game. They are in `<config folder>/<core>/`.
+RetroArch reads them in this order, and a later file replaces the settings of an earlier file:
+
+1. `<core>.cfg`
+2. `<content folder>.cfg`
+3. `<game>.cfg`
+
+`rgui_config_directory` names the config folder. The default is `config` next to `retroarch.cfg`. If
+`auto_overrides_enable` is off, SaveHalla does not read the override files, the same as RetroArch.
+
+Core options can change where a core saves. For example, a core can use one memory card for each game, or
+one card for all games. SaveHalla reads the options from the file that RetroArch uses. This is
+`<game>.opt`, `<content folder>.opt` or `<core>.opt` in `<config folder>/<core>/`, else
+`retroarch-core-options.cfg`. Flycast keeps its memory cards in `dc` in the system folder, unless
+`reicast_per_content_vmus` gives each game its own cards.
+
+SaveHalla scans a cartridge game in a `.zip` or `.7z` if the archive holds one game. The saves have the
+name of the file that RetroArch opened, which is the file in the archive or the archive itself.
+SaveHalla does not scan these archives:
+
+- archives that hold discs
+- `.7z` archives that have a password
+- `.7z` archives that need more than 72 MB of memory to unpack
+
+SaveHalla does not back up RetroArch's automatic states (`.state.auto`).
+
+RetroArch's own cloud sync can send saves to the RetroArch sync path of the same RomM server. In this
+case, SaveHalla does not sync RetroArch. Sigil 2.0.0 finds the saves of SNES, NES, PC Engine, Neo Geo
+Pocket, WonderSwan and Lynx, but cannot sync them. Thus this page does not list those systems.
 
 Sources:
 
