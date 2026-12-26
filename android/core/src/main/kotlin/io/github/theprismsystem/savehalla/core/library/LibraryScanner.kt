@@ -121,7 +121,7 @@ class LibraryScanner(
         return games
     }
 
-    /** Whether an emulator opens [file]; a zip counts when it holds one game. */
+    /** Whether an emulator opens [file]; a zip or 7z counts when it holds one game. */
     private fun isGame(file: File): Boolean =
         file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null
 

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.library
 
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -31,6 +32,65 @@ class ZippedGameTest {
                 zip.write(it.toByteArray())
             }
         }
+    }
+
+    private fun sevenZip(
+        name: String,
+        vararg entries: String,
+    ) = File(dir, name).also { file ->
+        SevenZOutputFile(file).use { archive ->
+            entries.forEach { entry ->
+                val folder = entry.endsWith('/')
+                archive.putArchiveEntry(archive.createArchiveEntry(dir, entry).apply { isDirectory = folder })
+                if (!folder) archive.write(entry.toByteArray())
+                archive.closeArchiveEntry()
+            }
+        }
+    }
+
+    @Test
+    fun onlyA7zWithOneGameIsAGame() {
+        val games = setOf("gba")
+        assertEquals("gba", ZippedGame.find(sevenZip("a.7z", "readme.txt", "x/", "x/A.GBA"), games)?.extension)
+        assertNull(ZippedGame.find(sevenZip("b.7z", "a.gba", "b.gba"), games))
+        assertNull(ZippedGame.find(sevenZip("c.7z", "a.txt"), games))
+        assertNull(ZippedGame.find(File(dir, "d.7z").apply { writeText("no 7z") }, games))
+    }
+
+    @Test
+    fun aGameLargerThanIts7zSaysIsRefused() {
+        val game = assertNotNull(ZippedGame.find(sevenZip("a.7z", "notes.txt", "game.gba"), setOf("gba")))
+        assertEquals(8L, game.size)
+        assertEquals("game.gba", game.unpacked(8) { it.readText() })
+        assertFailsWith<IOException> { game.unpacked(7) { it.readText() } }
+    }
+
+    @Test
+    fun a7zThatNeedsTooMuchMemoryIsRefused() {
+        val file = sevenZip("a.7z", "game.gba")
+        val game = assertNotNull(ZippedGame.find(file, setOf("gba"), memoryKiB = 1024))
+        assertFailsWith<IOException> { game.unpacked(8) { it.readText() } }
+    }
+
+    @Test
+    fun a7zThatStopsBeingReadableIsRefused() {
+        val file = sevenZip("a.7z", "game.gba")
+        val game = assertNotNull(ZippedGame.find(file, setOf("gba")))
+        file.writeText("cut short")
+        assertFailsWith<IOException> { game.unpacked(8) { it.readText() } }
+    }
+
+    @Test
+    fun a7zGameHasThePlatformAndHashesOfTheGameInIt() {
+        val inner = FileHasher.hash(File(dir, "plain.txt").apply { writeText("A.gba") })
+        sevenZip("A.7Z", "A.gba")
+        sevenZip("notes.7z", "a.txt")
+        val game = scan().single()
+        assertEquals("gba", game.platform)
+        assertEquals(inner, game.hashes)
+        val large = scan(limit = 1).single()
+        assertNull(large.hashes)
+        assertEquals(inner, scanner.ensureHashes(large).hashes)
     }
 
     @Test

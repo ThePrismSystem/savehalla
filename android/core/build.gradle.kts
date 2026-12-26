@@ -14,6 +14,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     api(libs.okhttp)
+    implementation(libs.commons.compress)
+    // Commons Compress reads LZMA, which most 7z files use, only with this beside it.
+    runtimeOnly(libs.xz)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)

@@ -214,4 +214,7 @@ The code is under the [MIT License](LICENSE). The app includes:
   License 1.1.
 - [libsu](https://github.com/topjohnwu/libsu), under the Apache License 2.0.
 - [ZXing](https://github.com/zxing/zxing), under the Apache License 2.0.
+- [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) and the Commons
+  Codec, IO and Lang libraries it uses, under the Apache License 2.0.
+- [XZ for Java](https://tukaani.org/xz/java.html), under the BSD Zero Clause License.
 - The Ko-fi icon from [Simple Icons](https://simpleicons.org), under CC0 1.0.

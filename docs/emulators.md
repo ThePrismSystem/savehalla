@@ -374,9 +374,10 @@ reads them from the file RetroArch uses: `<game>.opt`, `<content folder>.opt` or
 `<config folder>/<core>/`, else `retroarch-core-options.cfg`. Flycast keeps its memory cards in `dc` in
 the system folder unless `reicast_per_content_vmus` gives each game its own.
 
-Cartridge games in a `.zip` are scanned when the zip holds one game. Their saves are named after the
-file RetroArch opened, the one in the zip or the zip itself. Games in a `.7z`, and discs in a zip,
-aren't scanned. RetroArch's automatic states (`.state.auto`) aren't backed up.
+Cartridge games in a `.zip` or `.7z` are scanned when the archive holds one game. Their saves are
+named after the file RetroArch opened, the one in the archive or the archive itself. Discs in an
+archive aren't scanned, and neither is a `.7z` that has a password or needs more than 72 MB of memory
+to unpack. RetroArch's automatic states (`.state.auto`) aren't backed up.
 
 When RetroArch's own cloud sync sends saves to this RomM server's RetroArch sync path,
 SaveHalla leaves RetroArch alone. Sigil 2.0.0 finds but can't sync SNES, NES, PC Engine, Neo Geo
