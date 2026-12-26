@@ -105,7 +105,7 @@ cosign verify-blob savehalla-<version>.apk \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Releases after 0.1.0-alpha.2 also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`,
+Releases after 0.1.0-alpha.3 also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`,
 a signed record of the workflow, commit and tag that built the APK.
 [slsa-verifier](https://github.com/slsa-framework/slsa-verifier) checks it:
 
