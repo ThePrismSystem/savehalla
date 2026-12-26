@@ -5,6 +5,8 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.OptionFormat
+import io.github.theprismsystem.savehalla.core.definitions.duckStationWithPreferencesInRoot
+import io.github.theprismsystem.savehalla.core.definitions.writePreferences
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -59,14 +61,9 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     fun duckStationReadsAGamesCardTypeFromItsMovedSettingsFolder() {
         val station = File(dir, "duckstation")
         val moved = File(dir, "sd/gamesettings").apply { mkdirs() }
-        val duckstation =
-            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
-        write(
-            "settings.ini",
-            "[MemoryCards]\nCard1Type = PerGameTitle\n\n[Folders]\nGameSettings = ${moved.path}\n",
-            under = station,
-        )
+        writePreferences(station, "MemoryCards/Card1Type" to "PerGameTitle", "Folders/GameSettings" to moved.path)
         File(moved, "SCUS-94163.ini").writeText("[MemoryCards]\nCard1Type = Shared\n")
         sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
         assertEquals("Shared", requests.single().options["Card1Type"])
@@ -76,12 +73,11 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     fun duckStationFindsItsCardInAMovedFolder() {
         val station = File(dir, "duckstation")
         val moved = File(dir, "sd/cards").apply { mkdirs() }
-        val duckstation =
-            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
         File(station, "memcards/Final Fantasy VII_1.mcd").delete()
         cards.remove("memcards/Final Fantasy VII_1.mcd")
-        write("settings.ini", "[MemoryCards]\nDirectory = ${moved.path}\n", under = station)
+        writePreferences(station, "MemoryCards/Directory" to moved.path)
         val card = File(moved, "Final Fantasy VII_1.mcd").apply { writeText("card") }
         // Sigil reads the card where it really is.
         cards[card.path] = listOf("SCUS-94163")
@@ -92,8 +88,7 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     @Test
     fun duckStationGameUsesTheSharedCardItsSettingsName() {
         val station = File(dir, "duckstation")
-        val duckstation =
-            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
         File(station, "memcards/Final Fantasy VII_1.mcd").delete()
         cards.remove("memcards/Final Fantasy VII_1.mcd")
@@ -110,8 +105,7 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     @Test
     fun duckStationListsTheSharedCardAGameNamesForThatGame() {
         val station = File(dir, "duckstation")
-        val duckstation =
-            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
         File(station, "memcards/Final Fantasy VII_1.mcd").delete()
         cards.remove("memcards/Final Fantasy VII_1.mcd")
@@ -126,8 +120,7 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     @Test
     fun duckStationGameWhoseOwnCardIsMissingGetsNoSharedCard() {
         val station = File(dir, "duckstation")
-        val duckstation =
-            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
         File(station, "memcards/Final Fantasy VII_1.mcd").delete()
         cards.remove("memcards/Final Fantasy VII_1.mcd")
@@ -197,15 +190,14 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         station: File,
         moved: File?,
     ): String? {
-        val duckstation =
-            DefinitionLoader.loadAll().single { it.id == "duckstation" }.copy(saveRoot = listOf(station.path))
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
         File(station, "memcards/Final Fantasy VII_1.mcd").delete()
         cards.clear()
         val folder = moved ?: File(station, "memcards")
         val card = File(folder, "ff7.mcd").apply { writeText("card") }
         cards[if (moved == null) "memcards/ff7.mcd" else card.path] = listOf("SCUS-94163")
-        write("settings.ini", moved?.let { "[MemoryCards]\nDirectory = ${it.path}\n" } ?: "", under = station)
+        moved?.let { writePreferences(station, "MemoryCards/Directory" to it.path) }
         write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = ff7.mcd\n", station)
         sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
         return requests.single().redirects["memcards/shared_card_1.mcd"]
@@ -299,5 +291,21 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         val cut = runBlocking { glanceSync(listOf(duckstation)).glance(station, access) }
         assertEquals("SaveHalla couldn't read every file in ${File(dir, "duckstation").path}.", cut.problem)
         assertEquals(emptyList(), cut.seen)
+    }
+
+    @Test
+    fun duckStationPlaysTheSharedCardItsPreferencesName() {
+        val station = File(dir, "duckstation")
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
+        duckstationWithACard()
+        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
+        cards.clear()
+        val card = File(station, "memcards/duckstation-saves.mcd").apply { writeText("card") }
+        cards["memcards/duckstation-saves.mcd"] = listOf("SCUS-94163")
+        writePreferences(station, "MemoryCards/Card1Type" to "Shared", "MemoryCards/Card1Path" to card.name)
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        val request = requests.single()
+        assertEquals("Shared", request.options["Card1Type"])
+        assertEquals(card.path, request.redirects["memcards/shared_card_1.mcd"])
     }
 }

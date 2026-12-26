@@ -175,7 +175,7 @@ class SaveFoldersTest {
         runBlocking {
             val root = Files.createTempDirectory("duckstation").toFile()
             try {
-                File(root, "settings.ini").writeText("[MemoryCards]\nCard1Path = /sd/main/shared_card_1.mcd\n")
+                writePreferences(root, "MemoryCards/Card1Path" to "/sd/main/shared_card_1.mcd")
                 File(root, "memcards").mkdirs()
                 File(root, "memcards/SLUS-00594_1.mcd").writeText("card")
                 val settings = File(root, "gamesettings").apply { mkdirs() }
@@ -183,7 +183,7 @@ class SaveFoldersTest {
                 File(settings, "SLES-00001.ini").writeText("[MemoryCards]\nCard2Path = /sd/other/shared_card_2.mcd\n")
                 File(settings, "SLUS-00594.ini").writeText("[MemoryCards]\nCard1Path = /sd/old/SLUS-00594_1.mcd\n")
                 File(settings, "SCES-00002.ini").writeText("[MemoryCards]\nCard1Path = /sd/fine.mcd\n")
-                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
+                val duckstation = duckStationWithPreferencesInRoot()
                 // Every game reads the shared cards and the card folder's own files where they are.
                 assertEquals(
                     mapOf(
@@ -202,15 +202,15 @@ class SaveFoldersTest {
         runBlocking {
             val root = Files.createTempDirectory("redirects").toFile()
             try {
-                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
+                val duckstation = duckStationWithPreferencesInRoot()
                 val station = "com.github.stenzek.duckstation"
                 val gone = "/storage/0000-0000"
                 // Read as empty, a folder there would have every RomM save pulled into it.
-                File(root, "settings.ini").writeText("[MemoryCards]\nDirectory = $gone/PSX/memcards\n")
+                writePreferences(root, "MemoryCards/Directory" to "$gone/PSX/memcards")
                 val moved =
                     assertFailsWith<IOException> { LocalRootAccess().redirectsFor(duckstation, station, root.path) }
                 assertContains(moved.message.orEmpty(), "$gone/PSX/memcards")
-                File(root, "settings.ini").writeText("")
+                writePreferences(root)
                 File(root, "gamesettings").mkdirs()
                 File(root, "gamesettings/SCUS-94163.ini").writeText("[MemoryCards]\nCard1Path = $gone/ff7.mcd\n")
                 assertFailsWith<IOException> { LocalRootAccess().redirectsFor(duckstation, station, root.path) }
@@ -227,14 +227,14 @@ class SaveFoldersTest {
         runBlocking {
             val root = Files.createTempDirectory("redirects").toFile()
             try {
-                val duckstation = DefinitionLoader.loadAll().single { it.id == "duckstation" }
-                File(root, "settings.ini").writeText("[MemoryCards]\nDirectory = /storage/emulated/0/PSX/memcards\n")
+                val duckstation = duckStationWithPreferencesInRoot()
+                writePreferences(root, "MemoryCards/Directory" to "/storage/emulated/0/PSX/memcards")
                 // A folder the emulator hasn't made yet on internal storage only has no saves.
                 assertEquals(
                     mapOf("memcards" to "/storage/emulated/0/PSX/memcards"),
                     LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,
                 )
-                File(root, "settings.ini").writeText("[MemoryCards]\nDirectory = /storage/self/primary/PSX/memcards\n")
+                writePreferences(root, "MemoryCards/Directory" to "/storage/self/primary/PSX/memcards")
                 assertEquals(
                     mapOf("memcards" to "/storage/self/primary/PSX/memcards"),
                     LocalRootAccess().redirectsFor(duckstation, "com.github.stenzek.duckstation", root.path).folders,

@@ -12,7 +12,7 @@ import java.io.IOException
  * where `{root}` is the emulator's save root. An `ini` source takes every value in [section] whose key
  * matches [keyPattern], repeated keys included, split on `;`. An `xml-list` source takes the text of
  * every [element], a path such as `GamePaths/Entry`. A `prefs-xml` source names one folder under [key],
- * and a `prefs-json-list` source a JSON list of folders under [key].
+ * a `prefs-json-list` source a JSON list of folders under [key], and a `prefs-set` source a string set.
  */
 @Serializable
 data class GameFolderSource(
@@ -28,6 +28,7 @@ data class GameFolderSource(
             SourceFormat.INI -> requireNotNull(keyPattern) { "An INI source needs a key pattern" }
             SourceFormat.XML_LIST -> requireNotNull(element) { "An xml-list source needs an element" }
             SourceFormat.PREFS_JSON_LIST -> requireNotNull(key) { "A prefs-json-list source needs a key" }
+            SourceFormat.PREFS_SET -> requireNotNull(key) { "A prefs-set source needs a key" }
             // The other formats read as a save root does, which checks its own fields.
             else -> asSaveRoot()
         }
@@ -48,6 +49,7 @@ data class GameFolderSource(
             SourceFormat.INI -> iniValues(text).flatMap { it.trim().removeSurrounding("\"").split(';') }
             SourceFormat.XML_LIST -> xmlValues(text)
             SourceFormat.PREFS_JSON_LIST -> jsonListValues(text)
+            SourceFormat.PREFS_SET -> listOfNotNull(key).flatMap(PrefsXml(text)::texts)
             else -> listOfNotNull(asSaveRoot().read(text))
         }.map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { DocumentTree.toPath(it) }
 

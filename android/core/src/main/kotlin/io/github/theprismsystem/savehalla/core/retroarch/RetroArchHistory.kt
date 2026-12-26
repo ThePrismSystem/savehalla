@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.retroarch
 
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -46,8 +47,11 @@ object RetroArchHistory {
             val path = fields["path"].text()
             val core = fields["core_path"].text()?.let(::coreName) ?: usual
             if (!path.isNullOrEmpty() && core != null) {
-                val archive = ARCHIVE.matchEntire(path)?.groupValues
-                cores.putIfAbsent(archive?.get(1) ?: path, PlayedWith(core, archive?.get(2)))
+                // The file RetroArch was given, then the one it opened inside when that's an archive.
+                val parts = ARCHIVE.matchEntire(path)?.groupValues?.drop(1) ?: listOf(path)
+                val file = parts.first()
+                // A game opened through Android's folder picker has a link in place of its path.
+                cores.putIfAbsent(DocumentTree.toPath(file) ?: file, PlayedWith(core, parts.getOrNull(1)))
             }
         }
         return cores

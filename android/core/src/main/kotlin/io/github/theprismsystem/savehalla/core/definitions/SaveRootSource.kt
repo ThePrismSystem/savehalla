@@ -33,6 +33,10 @@ enum class SourceFormat {
     /** An Android shared preferences file whose `<string>` under the key is a JSON list; used for game folders. */
     @SerialName("prefs-json-list")
     PREFS_JSON_LIST,
+
+    /** An Android shared preferences file whose string set under the key holds the values; used for game folders. */
+    @SerialName("prefs-set")
+    PREFS_SET,
 }
 
 /**
@@ -57,7 +61,7 @@ data class SaveRootSource(
 ) {
     init {
         // A definition that can't work fails when it's loaded, not at an emulator's first sync.
-        require(format != SourceFormat.XML_LIST && format != SourceFormat.PREFS_JSON_LIST) {
+        require(format !in GAME_FOLDERS_ONLY) {
             "$format names game folders, not a save root"
         }
         require(key != null || format == SourceFormat.TEXT || folder != null) { "A $format source needs a key" }
@@ -95,7 +99,7 @@ data class SaveRootSource(
             SourceFormat.YAML_KEY -> yamlValue(text)
             SourceFormat.INI -> iniValue(text)?.removeSurrounding("\"")
             SourceFormat.TOML -> iniValue(text)?.let(::tomlString)
-            SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST ->
+            SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST, SourceFormat.PREFS_SET ->
                 error("$format names game folders, not a save root")
             SourceFormat.PREFS_XML ->
                 PrefsXml(text).let { prefs ->
@@ -135,6 +139,9 @@ data class SaveRootSource(
     internal companion object {
         /** The formats whose keys sit in sections. */
         val SECTIONED = setOf(SourceFormat.INI, SourceFormat.TOML)
+
+        private val GAME_FOLDERS_ONLY =
+            setOf(SourceFormat.XML_LIST, SourceFormat.PREFS_JSON_LIST, SourceFormat.PREFS_SET)
     }
 }
 

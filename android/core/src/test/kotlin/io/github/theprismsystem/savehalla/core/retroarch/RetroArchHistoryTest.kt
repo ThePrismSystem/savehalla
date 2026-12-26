@@ -123,4 +123,18 @@ class RetroArchHistoryTest {
         assertEquals(mapOf("/g/a#1.gba" to PlayedWith("mgba")), RetroArchHistory.cores(lpl))
         assertEquals(null, RetroArchHistory.cores("{\"items\":3}"))
     }
+
+    @Test
+    fun aGameOpenedThroughTheFolderPickerIsKnownByItsPath() {
+        val link = "saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2F1234-ABCD%253Aroms/gba/Quest.gba"
+        val lpl = """{"items":[{"path":"$link","core_path":"/cores/mgba_libretro_android.so"}]}"""
+        assertEquals(setOf("/storage/1234-ABCD/roms/gba/Quest.gba"), RetroArchHistory.cores(lpl)?.keys)
+    }
+
+    @Test
+    fun aLinkToAnotherAppsFilesStaysAsItIs() {
+        val link = "content://org.example.files/Quest.gba"
+        val lpl = """{"items":[{"path":"$link","core_path":"/cores/mgba_libretro_android.so"}]}"""
+        assertEquals(setOf(link), RetroArchHistory.cores(lpl)?.keys)
+    }
 }

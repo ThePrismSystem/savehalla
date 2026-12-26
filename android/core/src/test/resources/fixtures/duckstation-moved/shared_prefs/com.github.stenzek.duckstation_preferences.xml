@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="MemoryCards/Directory">/storage/1234-ABCD/PSX/cards</string>
+    <string name="MemoryCards/Card1Type">PerGameTitle</string>
+    <string name="MemoryCards/Card2Path">mine.mcd</string>
+    <string name="Folders/SaveStates">mystates</string>
+    <string name="Folders/GameSettings">/storage/1234-ABCD/PSX/gamesettings</string>
+</map>

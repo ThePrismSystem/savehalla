@@ -209,7 +209,7 @@
     <string name="helper_failed">The helper couldn\'t start: %s</string>
     <string name="helper_name_taken">Another app (%s) uses the name the helper needs, so the helper can\'t start. Close or uninstall that app, then try again.</string>
     <string name="setup_games_title">Your games</string>
-    <string name="setup_games_access">SaveHalla reads the files of games that have saves to tell which RomM game each one is. It never changes them.</string>
+    <string name="setup_games_access">SaveHalla opens the game files it needs to tell which game each save is from. It never changes them.</string>
     <string name="action_allow_files">Allow access to files</string>
     <string name="setup_games_folders">Add the folders that hold your games. Subfolders are included.</string>
     <string name="err_folder_location">SaveHalla can\'t use that location. Pick a folder on this device\'s storage or SD card.</string>

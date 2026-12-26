@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.fuzz
 
 import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
+import io.github.theprismsystem.savehalla.core.definitions.NetherSx2Games
 import io.github.theprismsystem.savehalla.core.definitions.PreferenceCondition
 import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
@@ -32,10 +33,12 @@ object SettingsFuzzer {
             GameFolderSource("f", SourceFormat.XML_LIST, element = "GamePaths/Entry"),
             GameFolderSource("f", SourceFormat.PREFS_JSON_LIST, key = "game_path"),
             GameFolderSource("f", SourceFormat.PREFS_XML, key = "game_path"),
+            GameFolderSource("f", SourceFormat.PREFS_SET, key = "game_path"),
         )
 
     @JvmStatic
     fun fuzzerTestOneInput(input: ByteArray) {
+        NetherSx2Games.serials(input)
         val text = input.decodeToString()
         saveRoots.forEach {
             unlessUnreadable { it.read(text) }

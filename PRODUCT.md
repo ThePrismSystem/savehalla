@@ -80,8 +80,9 @@ RomM by hash and game ID, not only by file name.
   game, because its saves usually do not work.
 - Previous versions: a setting limits how many versions RomM keeps, or leaves that to RomM's own
   limit.
-- Optional setting, off by default: upload games RomM does not have, so their saves
-  have somewhere to go.
+- The Games screen lists only games with a save on the device or in RomM.
+- Optional setting, off by default: upload games with saves that RomM does not have, so the
+  saves have somewhere to go.
 - Shared memory cards (PS2, and Dolphin or PS1 when set up that way) are split per game
   for upload and written back into the card on pull.
 - A save that two-way sync replaces is kept in a local folder for 30 days.

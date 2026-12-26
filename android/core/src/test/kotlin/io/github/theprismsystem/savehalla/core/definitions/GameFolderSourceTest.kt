@@ -134,4 +134,14 @@ class GameFolderSourceTest {
             source.read("[UI]\nPaths\\gamedirs\\1\\path=\"$link\"\n"),
         )
     }
+
+    @Test
+    fun aStringSetHoldsSeveralFolders() {
+        val source = GameFolderSource("{app_data}/p.xml", SourceFormat.PREFS_SET, key = "GameList/Paths")
+        val text = "<map><set name=\"GameList/Paths\"><string>/a</string><string>/b</string></set></map>"
+        assertEquals(listOf("/a", "/b"), source.read(text))
+        assertEquals(emptyList(), source.read("<map></map>"))
+        assertFailsWith<IllegalArgumentException> { GameFolderSource("p.xml", SourceFormat.PREFS_SET) }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource("p.xml", SourceFormat.PREFS_SET, "k") }
+    }
 }

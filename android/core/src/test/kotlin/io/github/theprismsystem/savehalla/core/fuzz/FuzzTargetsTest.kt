@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.fuzz
 
+import io.github.theprismsystem.savehalla.core.definitions.netherSx2Cache
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
@@ -48,7 +49,8 @@ class FuzzTargetsTest {
                 // Found by ClusterFuzzLite: a folder link with a broken escape.
                 "saf://t%\n",
             )
-        (known.map(String::encodeToByteArray) + noise).forEach(SettingsFuzzer::fuzzerTestOneInput)
+        val cache = netherSx2Cache("SLUS-21577" to 0x43598BF3)
+        (known.map(String::encodeToByteArray) + cache + noise).forEach(SettingsFuzzer::fuzzerTestOneInput)
     }
 
     @Test

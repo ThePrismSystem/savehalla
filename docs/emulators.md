@@ -110,9 +110,10 @@ Sources:
 - Packages: `com.github.stenzek.duckstation`
 - Systems: PlayStation
 - Save folder: `{android_data}/files`
-- Game folders: `[GameList] RecursivePaths` and `Paths` in `settings.ini`
-- Moved saves: `[MemoryCards] Directory` in `settings.ini` moves the cards and `[Folders] SaveStates` the states, a relative path being below the save folder. `[MemoryCards] Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
-- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `[Folders] GameSettings` can move. A game's own `Card1Path` or `Card2Path` names the shared card it uses.
+- Settings: `shared_prefs/com.github.stenzek.duckstation_preferences.xml`, each named `<section>/<key>`
+- Game folders: `GameList/RecursivePaths` and `GameList/Paths` in the settings
+- Moved saves: `MemoryCards/Directory` in the settings moves the cards and `Folders/SaveStates` the states, a relative path being below the save folder. `MemoryCards/Card1Path` and `Card2Path` name the shared cards, below the card folder when relative.
+- Per-game settings: `[MemoryCards] Card1Type` and `Card2Type` in `gamesettings/<serial>.ini`, a folder `Folders/GameSettings` can move. A game's own `Card1Path` or `Card2Path` names the shared card it uses.
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`. The resume state, `<serial>_resume.sav`, isn't backed up.
 - Memory cards are named after the game, so a game's card is found by the IDs on it
@@ -123,6 +124,8 @@ Sources:
 - src/core/system.cpp: states are \<serial>_\<slot>.sav, and \<serial>_resume.sav for the resume state
 - src/core/settings.cpp: the [MemoryCards] section and its card types
 - argosy-sigil docs/platforms/psx.md: duckstation cards memcards/\<title>_1.mcd by default
+- android_settings_interface.cpp: on Android the settings are shared preferences named \<section>/\<key>, such as MemoryCards/Card1Type; build 0.1-8969 on a device has no settings.ini
+- DuckStation 0.1-8969 on a device: game folders are the string set GameList/RecursivePaths
 - src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings, a relative path being below the data folder
 - src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card\<n>Path, below the card folder when relative, else shared_card_\<n>.mcd
 - src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are \<serial>.ini in the game settings folder, and its [MemoryCards] Card\<n>Type and Card\<n>Path win over the global ones
@@ -147,10 +150,10 @@ Sources:
 - Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
 - Systems: PlayStation 2
 - Save folder: the `systemDir` folder in ARMSX2's settings (`shared_prefs/ARMSX2.xml`), else `{android_data}/files`
-- Settings: ARMSX2's memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`, and its folders in `PCSX2-Android.ini` in the save folder; NetherSX2's are `inis/PCSX2.ini`
-- Game folders: NetherSX2's `[GameList] RecursivePaths` and `Paths`; ARMSX2's `romsDirs` list in `shared_prefs/ARMSX2.xml`
+- Settings: ARMSX2's memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`, and its folders in `PCSX2-Android.ini` in the save folder; NetherSX2's settings are in `shared_prefs/xyz.aethersx2.android_preferences.xml`, each named `<section>/<key>`
+- Game folders: NetherSX2's `GameList/RecursivePaths` and `GameList/Paths`; ARMSX2's `romsDirs` list in `shared_prefs/ARMSX2.xml`
 - Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings, a relative path being below the save folder
-- Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move
+- Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`, a folder `[Folders] GameSettings` can move. NetherSX2 names the file `<CRC>.ini`, and its `cache/gamelist.cache` says which game that is.
 - Per-game cards: with ARMSX2's `memcard.perGame` preference on, a game still on `mcd001.ps2` in slot 1 plays `<serial>.ps2`. A card picked for one game in ARMSX2 is read from its `config.game.<serial>` preference, which ARMSX2 copies to the INI file at the game's next launch.
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. The resume state, `<serial> (<CRC>).resume.p2s`, isn't backed up.
@@ -158,7 +161,9 @@ Sources:
 Sources:
 
 - pcsx2/VMManager.cpp: states are \<serial> (\<CRC>).\<slot, two digits>.p2s in sstates
-- NetherSX2 keeps its user folder in getExternalFilesDir(null) and reads [MemoryCards] Slot1_Filename from inis/PCSX2.ini
+- NetherSX2 v2.2n-4248, MemoryCardNamePreference.smali: its user folder is getExternalFilesDir(null) and its settings are shared preferences named \<section>/\<key>, such as MemoryCards/Slot1_Filename; it has no inis/PCSX2.ini
+- NetherSX2 v2.2n-4248, NativeLibrary.smali: a game's own settings are gamesettings/\<CRC>.ini
+- NetherSX2 v2.2n-4248, cache/gamelist.cache: GLCE, a version, then for each game its path, serial and title as length and text, type, region, size, date, CRC and compatibility, all little-endian
 - argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards
 - ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)
 - ARMSX2 platforms/android/app/src/main/cpp/native-lib.cpp: PCSX2's settings are \<data folder>/PCSX2-Android.ini, the base settings layer, and a game's own are gamesettings/\<serial>_\<CRC>.ini, read as the game layer

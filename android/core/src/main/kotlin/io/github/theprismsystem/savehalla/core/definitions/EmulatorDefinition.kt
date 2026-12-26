@@ -111,6 +111,7 @@ data class OptionSource(
     fun valueIn(text: String): String? =
         when (format) {
             OptionFormat.INI -> IniFile.parse(text)[section]?.get(key)
+            OptionFormat.PREFS -> preferenceValue(text, "$section/$key")
             OptionFormat.PREFS_JSON -> preferenceValue(text, section)?.let { jsonField(it, key) }
         }
 }
@@ -120,6 +121,10 @@ enum class OptionFormat {
     /** [OptionSource.key] in the [OptionSource.section] of an INI file. */
     @SerialName("ini")
     INI,
+
+    /** The shared preference `<section>/<key>`, as DuckStation and NetherSX2 keep their INI settings on Android. */
+    @SerialName("prefs")
+    PREFS,
 
     /**
      * A shared preferences file whose string [OptionSource.section] is a JSON object, the setting being its
@@ -215,7 +220,7 @@ fun EmulatorDefinition.gameOptions(
 ): Map<String, String> {
     val parsed = ownSettings(files, game)
     return options
-        .filter { it.format == OptionFormat.INI }
+        .filter { it.format != OptionFormat.PREFS_JSON }
         .mapNotNull { source ->
             parsed.mapNotNull { it[source.section]?.get(source.key) }.lastOrNull()?.let { source.option to it }
         }.toMap()
@@ -282,6 +287,8 @@ data class GameSettingsFiles(
     val moves: List<GameMove> = emptyList(),
     /** The settings the emulator ships for games, a [PathTemplate], which [folder]'s win over. */
     val shipped: String? = null,
+    /** NetherSX2's list of games, a [PathTemplate]: with it, files named `<CRC>.ini` count for the game it lists. */
+    val gameList: String? = null,
 )
 
 /**

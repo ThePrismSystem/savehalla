@@ -27,10 +27,9 @@
         "folder": "memcards",
         "from": [
           {
-            "file": "{root}/settings.ini",
-            "format": "ini",
-            "section": "MemoryCards",
-            "key": "Directory"
+            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+            "format": "prefs-xml",
+            "key": "MemoryCards/Directory"
           }
         ],
         "relativeTo": ""
@@ -39,10 +38,9 @@
         "folder": "savestates",
         "from": [
           {
-            "file": "{root}/settings.ini",
-            "format": "ini",
-            "section": "Folders",
-            "key": "SaveStates"
+            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+            "format": "prefs-xml",
+            "key": "Folders/SaveStates"
           }
         ],
         "relativeTo": ""
@@ -51,10 +49,9 @@
         "folder": "gamesettings",
         "from": [
           {
-            "file": "{root}/settings.ini",
-            "format": "ini",
-            "section": "Folders",
-            "key": "GameSettings"
+            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+            "format": "prefs-xml",
+            "key": "Folders/GameSettings"
           }
         ],
         "relativeTo": ""
@@ -63,10 +60,9 @@
         "folder": "memcards/shared_card_1.mcd",
         "from": [
           {
-            "file": "{root}/settings.ini",
-            "format": "ini",
-            "section": "MemoryCards",
-            "key": "Card1Path"
+            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+            "format": "prefs-xml",
+            "key": "MemoryCards/Card1Path"
           }
         ],
         "relativeTo": "memcards"
@@ -75,10 +71,9 @@
         "folder": "memcards/shared_card_2.mcd",
         "from": [
           {
-            "file": "{root}/settings.ini",
-            "format": "ini",
-            "section": "MemoryCards",
-            "key": "Card2Path"
+            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+            "format": "prefs-xml",
+            "key": "MemoryCards/Card2Path"
           }
         ],
         "relativeTo": "memcards"
@@ -87,17 +82,19 @@
   },
   "options": [
     {
-      "file": "settings.ini",
+      "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
       "section": "MemoryCards",
       "key": "Card1Type",
       "option": "Card1Type",
-      "default": "PerGameTitle"
+      "default": "PerGameTitle",
+      "format": "prefs"
     },
     {
-      "file": "settings.ini",
+      "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
       "section": "MemoryCards",
       "key": "Card2Type",
-      "option": "Card2Type"
+      "option": "Card2Type",
+      "format": "prefs"
     }
   ],
   "gameSettings": {
@@ -128,17 +125,22 @@
   "cardsNamedByTitle": true,
   "gameFolders": [
     {
-      "file": "{root}/settings.ini",
-      "format": "ini",
-      "section": "GameList",
-      "keyPattern": "RecursivePaths|Paths"
+      "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+      "format": "prefs-set",
+      "key": "GameList/RecursivePaths"
+    },
+    {
+      "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+      "format": "prefs-set",
+      "key": "GameList/Paths"
     }
   ],
   "sources": [
     "src/core/system.cpp: states are <serial>_<slot>.sav, and <serial>_resume.sav for the resume state",
     "src/core/settings.cpp: the [MemoryCards] section and its card types",
     "argosy-sigil docs/platforms/psx.md: duckstation cards memcards/<title>_1.mcd by default",
-    "DuckStation settings.ini: game folders are [GameList] RecursivePaths and Paths",
+    "android_settings_interface.cpp: on Android the settings are shared preferences named <section>/<key>, such as MemoryCards/Card1Type; build 0.1-8969 on a device has no settings.ini",
+    "DuckStation 0.1-8969 on a device: game folders are the string set GameList/RecursivePaths",
     "src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings (defaults memcards, savestates, gamesettings), a relative path being below the data folder",
     "src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card<n>Path, below the card folder when relative, else shared_card_<n>.mcd",
     "src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are <game settings folder>/<serial>.ini, whose [MemoryCards] Card<n>Type and Card<n>Path win over the global ones",
