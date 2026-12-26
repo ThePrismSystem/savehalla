@@ -30,8 +30,8 @@ sealed interface SignInResult {
 }
 
 /**
- * Signs this device in: asks RomM for a code, shows it once through `onCode`, then polls at the
- * interval RomM sets, 5 seconds slower after each "slow down", until the code expires.
+ * Signs this device in. Asks RomM for a code, shows it once through `onCode`, then polls until the
+ * code expires. The interval is the one RomM sets, 5 seconds slower after each "slow down".
  */
 class DeviceSignIn(
     private val client: DeviceAuth,

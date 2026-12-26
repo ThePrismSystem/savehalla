@@ -53,7 +53,7 @@ import kotlin.test.assertContentEquals
 
 internal const val DISC = "SaveHalla Disc (USA).iso"
 
-/** The test server's second disc, named like [DISC]; scripts/romm-test-server.sh makes it. */
+/** The test server's second disc, named like [DISC]. scripts/romm-test-server.sh makes it. */
 internal const val REV_1 = "SaveHalla Disc (USA) (Rev 1).iso"
 internal const val GAME = "SaveHalla Disc"
 internal const val STAND_IN_PACKAGE = "io.github.theprismsystem.savehalla.fakeemulator"
@@ -142,7 +142,7 @@ class EndToEnd(
 
     fun showing(id: Int) = await(text(id)) { exists(hasText(text(id))) }
 
-    /** The test server's admin; the test is skipped when the device script passed no server. */
+    /** The test server's admin. The test is skipped when the device script passed no server. */
     fun admin(): RommAdmin {
         val server = args.getString(URL_ARG)
         val user = args.getString("rommUser")
@@ -156,8 +156,8 @@ class EndToEnd(
     }
 
     /**
-     * From a fresh install with [disc] in the games folder and RomM holding no saves of the test
-     * discs, enters the server's address; returns the code RomM is to approve or deny.
+     * Enters the server's address from a fresh install, with [disc] in the games folder and no
+     * saves of the test discs in RomM. Returns the code that RomM is to approve or deny.
      */
     fun startSetup(
         romm: RommAdmin,
@@ -212,7 +212,7 @@ class EndToEnd(
         assertEquals(mode, graph.settings.read().mode)
     }
 
-    /** Starts the stand-in, which writes a new save and state, then closes itself; [moved] moves them to [MOVED]. */
+    /** Starts the stand-in, which writes a new save and state, then closes itself. [moved] moves them to [MOVED]. */
     fun startStandIn(moved: Boolean = false) {
         shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity --ez moved $moved")
     }
@@ -223,8 +223,9 @@ class EndToEnd(
     }
 
     /**
-     * Starts the stand-in, waits for its new save and state, running [check] each time it looks,
-     * then runs [beforeClose] and closes it; returns the save. With [moved], it saves in [MOVED].
+     * Starts the stand-in and waits for its new save and state, running [check] each time it looks.
+     * Then runs [beforeClose], closes the stand-in and returns the save. With [moved], it saves in
+     * [MOVED].
      */
     fun playOnce(
         moved: Boolean = false,
@@ -281,7 +282,7 @@ class EndToEnd(
     /** The copies SaveHalla kept of the stand-in's card file before pulls replaced it. */
     fun safetyCopies(): List<File> = File(app.filesDir, "safety").walkTopDown().filter { it.name == SAVE_NAME }.toList()
 
-    /** Waits for RomM to hold one save of [romId] in [slot] and the stand-in's state; returns both. */
+    /** Waits for RomM to hold one save of [romId] in [slot] and the stand-in's state. Returns both. */
     fun uploaded(
         romm: RommAdmin,
         romId: Int,
@@ -327,7 +328,7 @@ class EndToEnd(
         val syncs = SyncEmulatorWorker.tag(STAND_IN_PACKAGE)
         work.cancelAllWorkByTag(syncs).result.get()
         UploadGamesWorker.cancel(app)
-        // A cancelled run that's mid-upload can still write its records; let it end first.
+        // A cancelled run that's mid-upload can still write its records, so let it end first.
         await("the stand-in's sync to stop") {
             work.getWorkInfosByTag(syncs).get().none { it.state == WorkInfo.State.RUNNING }
         }

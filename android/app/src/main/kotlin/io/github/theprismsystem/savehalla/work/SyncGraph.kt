@@ -102,7 +102,7 @@ class SyncGraph private constructor(
     val uploadingGame = MutableStateFlow<String?>(null)
 
     /**
-     * Whether the helper is known to be running: not until a start, a sync or the status service
+     * Whether the helper is known to be running. False until a start, a sync or the status service
      * says so, and false again once starting or reaching it fails.
      */
     val helperRunning = MutableStateFlow(false)
@@ -119,7 +119,7 @@ class SyncGraph private constructor(
                 // Or it goes on pausing the emulators it was told to hold as they start.
                 StartHelperWorker.enqueue(context, ifRunning = true)
             },
-            // Closes seen while RomM refused the token were skipped; back those emulators up now.
+            // Closes seen while RomM refused the token were skipped. Back those emulators up now.
             onSignedIn = { now ->
                 now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it) }
                 // Signing out cancelled the twice-daily upload the switch still asks for.
@@ -186,8 +186,9 @@ class SyncGraph private constructor(
     fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
 
     /**
-     * Starts and connects to the helper. A session made here reaches the folders of [pkg] alone, or of no
-     * emulator without it, so one emulator's settings and links can't lead a sync into another's folder.
+     * Starts and connects to the helper. A session made here reaches the folders of [pkg] alone, or
+     * of no emulator without it. So one emulator's settings and links can't lead a sync into
+     * another's folder.
      */
     fun launcher(
         scope: CoroutineScope,
@@ -215,7 +216,7 @@ class SyncGraph private constructor(
     /** The emulator's name in its definition, for the status line. */
     fun nameOf(pkg: String): String = definitions.forPackage(pkg)?.name ?: pkg
 
-    /** What the summary sentence needs; [uploading] names the games in flight, else the running emulators. */
+    /** What the summary sentence needs. [uploading] names the games in flight, else the running emulators. */
     fun statusInput(
         sync: List<WorkInfo>,
         uploading: List<String> = emptyList(),

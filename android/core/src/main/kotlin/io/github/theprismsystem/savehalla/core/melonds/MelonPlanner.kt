@@ -9,17 +9,17 @@ import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 
 /**
- * Places each game's saves as melonDS Android does (SramProvider, getSaveFileDirectory): beside the
- * game unless a save folder is chosen, `<game>.sav` or `<game>.srm`, and states beside the saves
- * when they share a folder. melonDS doesn't know the folder of a game a frontend opened from outside its
- * library, so that game's saves are in the app's own folder.
+ * Places each game's saves as melonDS Android does (SramProvider, getSaveFileDirectory). They are
+ * `<game>.sav` or `<game>.srm` beside the game, unless a save folder is chosen. States are beside
+ * the saves when they share a folder. melonDS doesn't know the folder of a game a frontend opened
+ * from outside its library, so that game's saves are in the app's own folder.
  */
 object MelonPlanner {
     private const val SRM_LAYOUT = "libretro"
     private const val SAVE_DIR = "save_dir"
     private const val ROM_DIR = "rom_dir"
 
-    /** The games grouped by save folder; throws when the chosen folder is one SaveHalla can't reach. */
+    /** The games grouped by save folder. Throws when the chosen folder is one SaveHalla can't reach. */
     fun plan(
         definition: EmulatorDefinition,
         pkg: String,

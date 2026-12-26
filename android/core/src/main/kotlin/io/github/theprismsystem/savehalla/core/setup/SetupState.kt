@@ -7,7 +7,7 @@ enum class SetupStep { SIGN_IN, HELPER, GAMES, EMULATORS, START, DONE }
 
 /** Which setup step comes next. */
 object SetupState {
-    /** The first step not yet satisfied; [SetupStep.DONE] once backups have started and the device is signed in. */
+    /** The first step not yet satisfied. [SetupStep.DONE] once backups have started and the device is signed in. */
     fun next(
         settings: Settings,
         signedIn: Boolean,
@@ -24,9 +24,9 @@ object SetupState {
         }
 
     /**
-     * The step on screen, given the [next] unfinished one and the furthest the player has [reached]:
-     * sign-in and the helper move on by themselves once done, while the games and emulators steps
-     * wait for Continue, so the player can add more than one folder or emulator.
+     * The step on screen, given the [next] unfinished one and the furthest the player has
+     * [reached]. Sign-in and the helper move on by themselves once done. The games and emulators
+     * steps wait for Continue, so the player can add more than one folder or emulator.
      */
     fun shown(
         next: SetupStep,

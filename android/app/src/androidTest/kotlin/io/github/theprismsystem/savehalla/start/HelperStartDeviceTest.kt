@@ -16,8 +16,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Starting the helper through the app. These replace the helper scripts/device-test.sh starts
- * for the other tests, so the script runs them in its last pass, and each leaves a helper of the
+ * Starting the helper through the app. These replace the helper that scripts/device-test.sh starts
+ * for the other tests, so the script runs them in its last pass. Each test leaves a helper of the
  * app's version running, started from the start file the way a player would.
  */
 @RunWith(AndroidJUnit4::class)

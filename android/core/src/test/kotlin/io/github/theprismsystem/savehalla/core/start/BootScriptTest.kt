@@ -24,7 +24,7 @@ class BootScriptTest {
     private var trusted = true
     private val boot = BootScript(file, ownership) { trusted }
 
-    /** Records which file each replacement copies its owner, mode and label from; can fail like a full disk. */
+    /** Records which file each replacement copies its owner, mode and label from. Can fail like a full disk. */
     private class Ownership : FileOwnership {
         val copied = mutableListOf<Pair<String, String>>()
         var fail = false

@@ -6,7 +6,7 @@ import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
-/** An installed emulator; [definition] is null for one SaveHalla doesn't support yet. */
+/** An installed emulator. [definition] is null for one SaveHalla doesn't support yet. */
 data class EmulatorRow(
     val definition: EmulatorDefinition?,
     val pkg: String,
@@ -15,7 +15,7 @@ data class EmulatorRow(
     val gameCount: Int,
     val saveRoot: String?,
     val watched: Boolean,
-    /** The profiles to pick from, when the emulator keeps saves for more than one. */
+    /** The profiles to choose from, when the emulator keeps saves for more than one. */
     val profiles: List<String>,
     /** Its own sync sends saves and states to this RomM server, so SaveHalla leaves it alone. */
     val syncsItself: Boolean = false,
@@ -32,7 +32,8 @@ data class EmulatorFacts(
 object InstalledEmulators {
     /**
      * Supported emulators, then installed ones from the emulator catalog that have no definition.
-     * [installed] maps each installed package to its version; [catalogNames] maps catalog packages to names.
+     * [installed] maps each installed package to its version. [catalogNames] maps catalog packages
+     * to names.
      */
     fun rows(
         installed: Map<String, String>,

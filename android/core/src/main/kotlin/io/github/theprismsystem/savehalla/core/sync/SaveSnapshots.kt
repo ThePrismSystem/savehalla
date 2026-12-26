@@ -20,7 +20,7 @@ internal suspend fun snapshot(
     return SaveSnapshot(entries.associateBy { it.path }, truncated, empty)
 }
 
-/** The folders with nothing in them; what's in one at [FolderWalk.MAX_DEPTH] wasn't looked at. */
+/** The folders with nothing in them. What's in one at [FolderWalk.MAX_DEPTH] wasn't looked at. */
 private fun Walked.emptyFolders(): List<String> {
     val holding = entries.map { it.path.substringBeforeLast('/', "") }.toSet()
     return entries

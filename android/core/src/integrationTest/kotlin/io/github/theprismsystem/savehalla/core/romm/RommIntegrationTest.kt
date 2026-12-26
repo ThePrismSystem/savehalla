@@ -216,8 +216,8 @@ class RommIntegrationTest {
             assertEquals(rom, listed.romId)
             assertEquals("dolphin_standalone", listed.emulator)
             assertEquals(first.id, listed.originDeviceId)
-            // RomM lists its own hash of the file, which sigil's content hash is made to equal; two-way sync compares
-            // the two to tell whether RomM's save is newer.
+            // RomM lists its own hash of the file, which sigil's content hash is made to equal.
+            // Two-way sync compares the two to tell whether RomM's save is newer.
             assertEquals(upload.contentHash, listed.contentHash)
             // The name another device's save shows, which RomM gives only in the save's syncs.
             assertEquals(first.name, listed.originDeviceName)
@@ -414,7 +414,7 @@ class RommIntegrationTest {
         )
     }
 
-    /** The sizes of the ROM's states called [name]; the client itself never lists states. */
+    /** The sizes of the ROM's states called [name]. The client itself never lists states. */
     private fun statesNamed(
         device: Device,
         rom: Int,

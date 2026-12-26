@@ -56,7 +56,8 @@ class TwoWayEndToEndDeviceTest {
             assertContentEquals(data(newer), e2e.read(LOADED)?.let(::data))
             assertEquals(listOf(before.toList()), e2e.safetyCopies().map { it.readBytes().toList() })
 
-            // The stand-in writes over RomM's save as it runs; closing it sends that to the shared slot.
+            // The stand-in writes over RomM's save as it runs. Closing it sends that to the shared
+            // slot.
             e2e.await(
                 "the stand-in's own save",
             ) { e2e.read(SAVE)?.let { !data(it).contentEquals(data(newer)) } ?: false }
@@ -163,8 +164,8 @@ class TwoWayEndToEndDeviceTest {
     }
 
     /**
-     * Plays while Odin saves a newer save, then closes the stand-in, which leaves a conflict; returns
-     * this device's save and Odin's.
+     * Plays while Odin saves a newer save, then closes the stand-in, which leaves a conflict.
+     * Returns this device's save and Odin's.
      */
     private fun conflict(
         romm: RommAdmin,

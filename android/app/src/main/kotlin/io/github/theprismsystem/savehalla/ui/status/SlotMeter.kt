@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /**
- * Two memory card slots joined by an arrow. The arrow points to RomM once RomM holds the copy;
- * until then the line is dashed. The row's text says the same in words, so this stays out of
+ * Two memory card slots joined by an arrow. The arrow points to RomM once RomM holds the copy.
+ * Until then the line is dashed. The row's text says the same in words, so this stays out of
  * accessibility services.
  */
 @Composable

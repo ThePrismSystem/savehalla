@@ -15,7 +15,7 @@ object DocumentTree {
     private const val SAF = "saf://"
 
     /**
-     * The path for [link]; a path is returned as it is, and a link to another provider, or one with a
+     * The path for [link]. A path is returned as it is. A link to another provider, or one with a
      * broken `%` escape, gives null.
      */
     fun toPath(
@@ -59,8 +59,8 @@ object DocumentTree {
     }
 
     /**
-     * RetroArch's form of a folder it reached through a document tree: the tree link with `%` and `/`
-     * escaped, then a `/` and the folder under the tree (vfs_implementation_saf.c).
+     * RetroArch's form of a folder it reached through a document tree. It is the tree link with `%`
+     * and `/` escaped, then a `/` and the folder under the tree (vfs_implementation_saf.c).
      */
     private fun fromSaf(
         rest: String,

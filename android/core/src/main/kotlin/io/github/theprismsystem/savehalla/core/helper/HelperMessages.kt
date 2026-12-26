@@ -20,12 +20,17 @@ sealed interface HelperRequest {
 }
 
 /**
- * Requests about the helper's own work rather than files: what to watch and hold, answering and
- * ending holds, the overlay, what's running, the boot line, and stopping.
+ * Requests about the helper's own work rather than files:
+ * - what to watch and hold
+ * - answering and ending holds
+ * - the overlay
+ * - what's running
+ * - the boot line
+ * - stopping
  */
 sealed interface ControlRequest : HelperRequest
 
-/** The first request on a connection; [packages] are the emulators whose folders the app may read and write. */
+/** The first request on a connection. [packages] are the emulators whose folders the app may read and write. */
 @Serializable
 @SerialName("hello")
 data class Hello(
@@ -58,7 +63,7 @@ data class Stat(
     val path: String,
 ) : HelperRequest
 
-/** Up to [length] bytes of [path] from [offset]; the bytes come in the frame's payload. */
+/** Up to [length] bytes of [path] from [offset]. The bytes come in the frame's payload. */
 @Serializable
 @SerialName("read")
 data class Read(
@@ -76,7 +81,7 @@ data class ReadText(
     val path: String,
 ) : HelperRequest
 
-/** A part of a file to write at [offset]; the bytes are the frame's payload. [last] puts the file in place. */
+/** A part of a file to write at [offset]. The bytes are the frame's payload. [last] puts the file in place. */
 @Serializable
 @SerialName("write")
 data class WriteFile(
@@ -84,7 +89,7 @@ data class WriteFile(
     val path: String,
     val offset: Long,
     val last: Boolean,
-    /** The time the file gets once its last part is in; null leaves it the time of the write. */
+    /** The time the file gets once its last part is in. Null leaves it the time of the write. */
     val mtimeMs: Long? = null,
 ) : HelperRequest
 
@@ -95,7 +100,7 @@ data class RemoveFile(
     val path: String,
 ) : HelperRequest
 
-/** Makes the folder [path] and those above it; one that's there already is fine. */
+/** Makes the folder [path] and those above it. One that's there already is fine. */
 @Serializable
 @SerialName("makeFolder")
 data class MakeFolder(
@@ -104,7 +109,7 @@ data class MakeFolder(
 ) : HelperRequest
 
 /**
- * The packages whose starts and closes the helper reports as [EventPush], and those of them it
+ * The packages whose starts and closes the helper reports as [EventPush]. Also those of them it
  * holds as they start, until the app answers with [Ack] and [Resume].
  */
 @Serializable
@@ -115,7 +120,7 @@ data class Watch(
     val hold: List<String> = emptyList(),
 ) : ControlRequest
 
-/** The app is checking RomM for the held [pkg] and will [Resume] it; answered NOT_FOUND once it runs again. */
+/** The app is checking RomM for the held [pkg] and will [Resume] it. Answered NOT_FOUND once it runs again. */
 @Serializable
 @SerialName("ack")
 data class Ack(
@@ -153,7 +158,7 @@ data class Running(
 
 /**
  * Adds the line that starts the helper through the start file to the firmware's boot script, or
- * takes it out; answered NOT_FOUND when the firmware has no boot script.
+ * takes it out. Answered NOT_FOUND when the firmware has no boot script.
  */
 @Serializable
 @SerialName("set-boot-line")
@@ -245,7 +250,7 @@ data class EventPush(
 @Serializable
 enum class FailureCode { REJECTED_PATH, NOT_FOUND, IO, BAD_REQUEST, WRONG_PROTOCOL }
 
-/** A file or folder; [path] is relative to the root in a [Walk] or [ListDir] answer. */
+/** A file or folder. [path] is relative to the root in a [Walk] or [ListDir] answer. */
 @Serializable
 data class FileEntry(
     val path: String,
@@ -256,7 +261,7 @@ data class FileEntry(
 
 /**
  * What happened to a watched package's process. [BOUND] and [CREATED] mark a start the helper can
- * hold; [HELD] and [RELEASED] are the helper's own, when it pauses the process and lets it go.
+ * hold. [HELD] and [RELEASED] are the helper's own, when it pauses the process and lets it go.
  */
 @Serializable
 enum class EventType {
@@ -293,13 +298,13 @@ object HelperJson {
         Json {
             classDiscriminator = "op"
             encodeDefaults = true
-            // Hello, HelloOk and Failure carry the protocol version, so an app and a helper of
+            // Hello, HelloOk and Failure carry the protocol version. So an app and a helper of
             // different versions must read each other's even when one has gained a field.
             ignoreUnknownKeys = true
         }
 }
 
-/** Null when [response] says the file or folder isn't there; throws for any other answer. */
+/** Null when [response] says the file or folder isn't there. Throws for any other answer. */
 fun missingOrThrow(response: HelperResponse): Nothing? =
     if (response is Failure && response.code == FailureCode.NOT_FOUND) null else throw IOException(response.describe())
 

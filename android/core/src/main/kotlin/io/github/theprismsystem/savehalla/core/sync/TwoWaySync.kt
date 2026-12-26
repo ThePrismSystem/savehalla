@@ -36,7 +36,7 @@ class TwoWayInput(
     val snapshot: SaveSnapshot,
     val rescan: suspend () -> Pair<SaveSnapshot, BackupPlan>,
 ) {
-    /** The state's file as the snapshot has it, by path; empty when it isn't on the device. */
+    /** The state's file as the snapshot has it, by path. Empty when it isn't on the device. */
     fun stateEntry(state: StateDecision): Map<String, FileEntry> =
         snapshot.entries[state.path]?.let { mapOf(state.path to it) }.orEmpty()
 
@@ -44,8 +44,8 @@ class TwoWayInput(
 }
 
 /**
- * [deferred] are the games whose newer copy in RomM waits for the emulator to close; [fallback] says
- * why only a backup ran, when RomM wouldn't list its saves.
+ * [deferred] are the games whose newer copy in RomM waits for the emulator to close. [fallback]
+ * says why only a backup ran, when RomM wouldn't list its saves.
  */
 data class TwoWayResult(
     val outcome: BackupOutcome,
@@ -55,10 +55,14 @@ data class TwoWayResult(
 )
 
 /**
- * Syncs one emulator's games both ways: lists RomM's shared slot and states for them, decides each
- * with the player's answers where there are any, notes conflicts, uploads, then pulls unless the
- * emulator is running. An answer counts only for the copies it was given about, and is used up by the
- * upload or pull that carries it out.
+ * Syncs one emulator's games both ways:
+ * 1. It lists RomM's shared slot and states for them.
+ * 2. It decides each game, with the player's answers where there are any, and notes conflicts.
+ * 3. It uploads.
+ * 4. It pulls, unless the emulator is running.
+ *
+ * An answer counts only for the copies it was given about. The upload or pull that carries it out
+ * uses it up.
  */
 class TwoWaySync(
     private val records: JsonFileStore<SyncRecords>,
@@ -123,7 +127,7 @@ class TwoWaySync(
 
     /**
      * [step], with nothing to ask about a save that turns out the same on both sides, as after a
-     * reinstall: until it's collected, a save without a record only looks changed.
+     * reinstall. Until it's collected, a save without a record only looks changed.
      */
     private suspend fun withoutSame(
         input: TwoWayInput,
@@ -159,8 +163,8 @@ class TwoWaySync(
     }
 
     /**
-     * Replaces this emulator's conflicts for these games with the ones found now, and drops the answers
-     * that count no longer; other conflicts stay.
+     * Replaces this emulator's conflicts for these games with the ones found now, and drops the
+     * answers that count no longer. Other conflicts stay.
      */
     private fun noteConflicts(
         input: TwoWayInput,

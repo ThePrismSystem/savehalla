@@ -69,7 +69,7 @@ sealed interface VersionsMessage {
     ) : VersionsMessage
 }
 
-/** [rows] are RomM's versions, null while it's asked; [copies] the safety copies on this device. */
+/** [rows] are RomM's versions, null while it's asked. [copies] are the safety copies on this device. */
 data class VersionsUiState(
     val title: String,
     val rows: List<VersionRow>?,

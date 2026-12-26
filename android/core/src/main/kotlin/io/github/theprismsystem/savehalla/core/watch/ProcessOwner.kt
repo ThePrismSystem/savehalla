@@ -18,7 +18,7 @@ interface ProcessCheck {
     ): Boolean
 }
 
-/** [ProcessCheck] on the /proc at [procRoot]; [uidOf] gives a package's UID from packages.list. */
+/** [ProcessCheck] on the /proc at [procRoot]. [uidOf] gives a package's UID from packages.list. */
 class ProcessOwner(
     private val procRoot: File,
     private val uidOf: (String) -> Int?,

@@ -12,15 +12,15 @@ data class Settings(
     val deviceName: String? = null,
     val deviceId: String? = null,
     /**
-     * Made at the first sign-in from a hash of Android's ID for this app (random when there is none),
-     * and kept across sign-outs, so RomM sees the same device.
+     * Made at the first sign-in from a hash of Android's ID for this app (random when there is
+     * none). It is kept across sign-outs, so RomM sees the same device.
      */
     val installId: String? = null,
-    /** RomM stopped accepting the token; uploads wait until the player signs in again. */
+    /** RomM stopped accepting the token. Uploads wait until the player signs in again. */
     val signedOut: Boolean = false,
     val backupStarted: Boolean = false,
     val notification: NotificationMode = NotificationMode.ALWAYS,
-    /** Versions RomM keeps per slot; null leaves it to RomM's own limit. */
+    /** Versions RomM keeps per slot. Null leaves it to RomM's own limit. */
     val keepVersions: Int? = 10,
     val startAtBoot: Boolean = true,
     val starter: String? = null,
@@ -31,7 +31,7 @@ data class Settings(
     /** Emulator package to the profile its saves are read from, for emulators with profiles. */
     val profiles: Map<String, String> = emptyMap(),
     val mode: SyncMode = SyncMode.BACKUP_ONLY,
-    /** Send RomM the games it lacks; on only while the last sign-in got permission for it. */
+    /** Send RomM the games it lacks. On only while the last sign-in got permission for it. */
     val uploadGames: Boolean = false,
     /** What RomM allowed at the last sign-in. */
     val scopes: Set<String> = emptySet(),
@@ -66,9 +66,9 @@ data class Settings(
     val holds: List<String> get() = watched.filter(::pullsFor).sorted()
 
     /**
-     * The slot uploads go to: the shared one in two-way sync; otherwise one named after this device,
-     * with the start of its ID so two devices with the same name don't share it and a backup never
-     * replaces a save another device made.
+     * The slot uploads go to. In two-way sync it is the shared one. Otherwise it is named after
+     * this device, with the start of its ID. So two devices with the same name don't share it, and
+     * a backup never replaces a save another device made.
      */
     fun uploadSlot(deviceId: String): String =
         when {
@@ -82,7 +82,7 @@ data class Settings(
         listOfNotNull(uploadSlot(deviceId), deviceName.takeIf { mode == SyncMode.BACKUP_ONLY })
 
     companion object {
-        /** The choices the versions setting offers; null is "No limit", which leaves it to RomM. */
+        /** The choices the versions setting offers. Null is "No limit", which leaves it to RomM. */
         val KEEP_CHOICES: List<Int?> = listOf(null, 3, 5, 10, 20, 50)
 
         /** The slot Argosy and RomM's own device sync treat as a game's current save. */
@@ -103,7 +103,7 @@ enum class NotificationMode {
     WHEN_NEEDED,
 }
 
-/** Backup only uploads; two-way sync also brings newer saves in RomM back to the device. */
+/** Backup only uploads. Two-way sync also brings newer saves in RomM back to the device. */
 @Serializable
 enum class SyncMode {
     @SerialName("BACKUP_ONLY")

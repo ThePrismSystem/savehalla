@@ -39,7 +39,7 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** The helper is killed between two files of a restore; the save from before it is back after the next start. */
+/** The helper is killed between two files of a restore. The save from before it is back after the next start. */
 @RunWith(AndroidJUnit4::class)
 class HelperLossDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()

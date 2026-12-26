@@ -70,7 +70,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    // argosy-sigil, unmodified (MPL-2.0); scripts/verify-sigil.sh checks its SHA-256.
+    // argosy-sigil, unmodified (MPL-2.0). scripts/verify-sigil.sh checks its SHA-256.
     implementation(files("libs/sigil-v2.0.0-android.aar"))
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.libsu.core)
@@ -119,7 +119,7 @@ kover {
     }
 }
 
-// Some unit tests read the manifest and network rules from disk; rerun them when those change.
+// Some unit tests read the manifest and network rules from disk. Run them again when those change.
 tasks.withType<Test>().configureEach {
     inputs.file("src/main/AndroidManifest.xml")
     inputs.dir("src/main/res/xml")
@@ -138,7 +138,7 @@ abstract class TestDisc : DefaultTask() {
 
     @TaskAction
     fun write() {
-        // The end-to-end test copies the first to the device; the sigil tests read the second.
+        // The end-to-end test copies the first to the device. The sigil tests read the second.
         for (path in listOf("SaveHalla Disc (USA).iso", "sigil/games/SaveHalla Disc (USA).iso")) {
             exec.exec {
                 commandLine(

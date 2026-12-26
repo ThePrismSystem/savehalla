@@ -12,7 +12,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 
-/** A folder's entries; [truncated] when the list stops short, past the entry limit or at something it couldn't open. */
+/** A folder's entries. [truncated] when the list stops short, past the entry limit or at something it couldn't open. */
 data class Walked(
     val entries: List<FileEntry>,
     val truncated: Boolean = false,
@@ -37,8 +37,8 @@ object FolderWalk {
     }
 
     /**
-     * Walks the opened folder [dir]. Each folder is opened in the one above it without following a link, so
-     * one swapped for a link on the way can't lead the walk elsewhere.
+     * Walks the opened folder [dir]. Each folder is opened in the one above it without following a
+     * link. So one swapped for a link on the way can't lead the walk elsewhere.
      */
     fun walk(
         folders: PinnedFolders,
@@ -109,7 +109,7 @@ object FolderWalk {
         }
 }
 
-/** What's at this path itself; a link is described, never followed. */
+/** What's at this path itself. A link is described, never followed. */
 internal fun File.attributes(): BasicFileAttributes =
     Files.readAttributes(toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
 

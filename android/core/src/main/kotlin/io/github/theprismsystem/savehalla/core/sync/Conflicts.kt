@@ -17,15 +17,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
- * A save, or a state when [statePath] is set, that changed on the device and in RomM since they last
- * matched. What RomM has is as the last list showed it; a refused upload knows nothing of it.
+ * A save, or a state when [statePath] is set, that changed on the device and in RomM since they
+ * last matched. What RomM has is as the last list showed it. A refused upload knows nothing of it.
  */
 @Serializable
 data class Conflict(
     val path: String,
     val romId: Int,
     val pkg: String,
-    /** The state's slot, for showing; [statePath] says which state it is. */
+    /** The state's slot, for showing. [statePath] says which state it is. */
     val slot: Int? = null,
     val remoteId: Int? = null,
     val remoteUpdatedAt: String? = null,
@@ -56,7 +56,7 @@ data class Conflict(
     /** This conflict with RomM's side being [save]. */
     fun withRemote(save: RommSave) = withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
 
-    /** This conflict with RomM's side being [state]; RomM doesn't name a state's device. */
+    /** This conflict with RomM's side being [state]. RomM doesn't name a state's device. */
     fun withRemote(state: RommState) = withRemote(state.id, state.updatedAt, state.originDeviceId)
 }
 
@@ -112,8 +112,8 @@ object Conflicts {
 
 /**
  * The answers by key. One this version can't use is left out so the rest of the records still load,
- * and its game is asked about again: a choice a newer version added, or a bare choice as alpha.2
- * stored it, which doesn't say what save it was about.
+ * and its game is asked about again. That is a choice a newer version added, or a bare choice as
+ * alpha.2 stored it. A bare choice doesn't say what save it was about.
  */
 object AnswersSerializer : JsonTransformingSerializer<Map<ConflictKey, Answer>>(
     MapSerializer(ConflictKey.AsText, Answer.serializer()),

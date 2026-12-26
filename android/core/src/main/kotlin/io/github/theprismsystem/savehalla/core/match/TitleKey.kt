@@ -4,7 +4,7 @@ import java.text.Normalizer
 
 /**
  * What a game's name and a RomM game's name are compared by when neither the file's hash nor its
- * game ID found it: the name without tags in brackets, extension, punctuation or article.
+ * game ID found it. It is the name without tags in brackets, extension, punctuation or article.
  */
 object TitleKey {
     private val TAGS = Regex("""\([^)]*\)|\[[^]]*]""")
@@ -42,7 +42,7 @@ object TitleKey {
             .lowercase()
             .replace(NOT_A_LETTER, "")
 
-    /** Latin letters lose their accents (é to e); marks on other scripts, such as kana's, stay. */
+    /** Latin letters lose their accents (é to e). Marks on other scripts, such as kana's, stay. */
     private fun withoutAccents(name: String): String =
         Normalizer.normalize(
             Normalizer.normalize(name, Normalizer.Form.NFD).replace(LATIN_MARKS, ""),

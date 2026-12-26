@@ -35,8 +35,8 @@ internal object SigilCodes {
     fun name(code: Int): String = CODES[code] ?: "ERROR_$code"
 
     /**
-     * Why [card] couldn't be listed: an [IOException] when trying again may work, [UnreadableCard] when
-     * the card won't read until it changes, such as a damaged one.
+     * Why [card] couldn't be listed. An [IOException] when trying again may work. [UnreadableCard]
+     * when the card won't read until it changes, such as a damaged one.
      */
     fun cardFailure(
         card: String,

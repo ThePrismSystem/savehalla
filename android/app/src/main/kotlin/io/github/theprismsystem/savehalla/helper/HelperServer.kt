@@ -41,11 +41,13 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
- * Serves the app's connections: one thread each, only for the app's UID, and ends once the app is
- * uninstalled. Emulator events go to every client watching that package. When no connected client
- * watches an emulator that closes, the helper wakes the app so it can back up. An emulator the app
- * asked to hold is paused as it starts, before anyone is told, and resumed when the app answers or
- * the [LaunchGate] says so.
+ * Serves the app's connections, one thread each and only for the app's UID. Ends once the app is
+ * uninstalled.
+ *
+ * Emulator events go to every client watching that package. When no connected client watches an
+ * emulator that closes, the helper wakes the app so it can back up. An emulator the app asked to
+ * hold is paused as it starts, before anyone is told. It is resumed when the app answers or the
+ * [LaunchGate] says so.
  */
 @DeviceOnly
 class HelperServer(
@@ -178,7 +180,7 @@ class HelperServer(
         push(HelperEvent(EventType.RELEASED, hold.pkg, hold.pid, System.currentTimeMillis()))
     }
 
-    /** Sends [event] to the clients watching its package; false when none does. */
+    /** Sends [event] to the clients watching its package. False when none does. */
     private fun push(event: HelperEvent): Boolean {
         val watching = clients.filter { event.pkg in it.watched }
         watching.forEach { it.send(EventPush(event = event), NONE) }
@@ -269,8 +271,8 @@ class HelperServer(
         }
 
         /**
-         * Tells a client that starts watching [pkgs] which of them are already running and since when
-         * they've been in the background, so it can tell when they close.
+         * Tells a client that starts watching [pkgs] which of them are already running, so it can
+         * tell when they close. It also tells since when they've been in the background.
          */
         private fun catchUp(pkgs: Set<String>) {
             if (pkgs.isEmpty()) return
@@ -303,7 +305,7 @@ class HelperServer(
     }
 }
 
-/** The boot script's line that starts this helper; the helper's class path is its APK. */
+/** The boot script's line that starts this helper. The helper's class path is its APK. */
 @DeviceOnly
 private object BootLine {
     private const val TAG = HelperNames.LOG_TAG

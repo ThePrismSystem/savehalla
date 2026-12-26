@@ -32,10 +32,10 @@ object StartCommand {
     }
 
     /**
-     * The boot script's line. It starts the helper from [apk] itself, which Android removes when the
-     * app is uninstalled or updated, so the line can never start another app's code as root; the
-     * helper writes the APK now installed into it whenever it starts from the script. The helper
-     * reports its APK's own version.
+     * The boot script's line. It starts the helper from [apk] itself, which Android removes when
+     * the app is uninstalled or updated. So the line can never start another app's code as root.
+     * The helper writes the APK now installed into the line whenever it starts from the script. The
+     * helper reports its APK's own version.
      */
     fun bootLine(
         apk: String,

@@ -26,7 +26,8 @@ fun SetupRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let { setup.addFolder(it.toString()) }
         }
-    // Backing up starts whatever the answer; without the permission the status notification just stays hidden.
+    // Backing up starts whatever the answer. Without the permission the status notification just
+    // stays hidden.
     val askNotifications =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { setup.start() }
     val start = {

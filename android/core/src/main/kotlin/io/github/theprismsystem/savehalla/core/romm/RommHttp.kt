@@ -61,8 +61,9 @@ internal class RommHttp(
     ): Answer = call(request(url).apply(build).build(), if (slow) patient else http, ::answer)
 
     /**
-     * Writes a successful answer's body to [into]; any other answer throws as [check] does and leaves
-     * no file. A failure to write [into] throws [DownloadNotWritten], not [RommException.Unreachable].
+     * Writes a successful answer's body to [into]. Any other answer throws as [check] does and
+     * leaves no file. A failure to write [into] throws [DownloadNotWritten], not
+     * [RommException.Unreachable].
      */
     suspend fun download(
         url: HttpUrl,
@@ -70,8 +71,8 @@ internal class RommHttp(
     ) {
         val failed =
             call(request(url).get().build(), patient) { response ->
-                // RomM sends a save or state as a file; a web page comes from something in front of it, such
-                // as a sign-in page, and would be written over the player's save.
+                // RomM sends a save or state as a file. A web page comes from something in front of
+                // it, such as a sign-in page, and would be written over the player's save.
                 if (response.code in OK_CODES && response.body.contentType()?.subtype == "html") {
                     throw RommException.Http(response.code, "a web page in place of the file")
                 } else if (response.code in OK_CODES) {
@@ -170,7 +171,7 @@ internal class RommHttp(
     companion object {
         private fun answer(response: Response) = Answer(response.code, response.body.string())
 
-        /** Copies [from] into [into]; reading is RomM's side, a failed write the device's. */
+        /** Copies [from] into [into]. Reading is RomM's side, and a failed write the device's. */
         private fun copy(
             from: InputStream,
             into: File,
@@ -228,7 +229,7 @@ internal fun <T> jsonBody(
     value: T,
 ): RequestBody = RommHttp.JSON.encodeToString(serializer, value).toRequestBody(JSON_TYPE)
 
-/** RomM's systems; both clients read them the same way. */
+/** RomM's systems. Both clients read them the same way. */
 internal suspend fun RommHttp.platforms(): List<RommPlatform> =
     get(url("api/platforms").build(), ListSerializer(PlatformDto.serializer())).map {
         RommPlatform(it.id, it.slug, it.name)

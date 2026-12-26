@@ -13,10 +13,12 @@ import java.nio.file.attribute.BasicFileAttributeView
 import java.nio.file.attribute.FileTime
 
 /**
- * The helper's writes. A file is written whole: its parts go to a file beside it, which replaces
- * it once the last part is in, so an interrupted write leaves the old file as it was. The emulator
- * owns the folders written to, so each write goes through folders opened from the allowed folder
- * without following links ([PinnedFolders]), and the part is made new, without following one.
+ * The helper's writes. A file is written whole. Its parts go to a file beside it, which replaces it
+ * once the last part is in. So an interrupted write leaves the old file as it was.
+ *
+ * The emulator owns the folders written to. So each write goes through folders opened from the
+ * allowed folder without following links ([PinnedFolders]). The part is made new, without following
+ * a link.
  */
 internal class HelperFileWriter(
     private val policy: () -> PathPolicy,
@@ -112,7 +114,7 @@ internal class HelperFileWriter(
         val target = files.pathOf(dir, name)
         val part = files.pathOf(dir, name + PART_SUFFIX)
         val first = request.offset == 0L
-        // Deleting first removes a link left at the part's name; CREATE_NEW never follows one.
+        // Deleting first removes a link left at the part's name. CREATE_NEW never follows one.
         if (first) Files.deleteIfExists(part.toPath())
         try {
             FileChannel.open(part.toPath(), if (first) NEW_PART else MORE_PART).use { channel ->
@@ -157,7 +159,7 @@ internal class HelperFileWriter(
             }
         }
 
-    /** Runs [give], which sets an owner; a volume that keeps none, such as an SD card, may refuse it. */
+    /** Runs [give], which sets an owner. A volume that keeps none, such as an SD card, may refuse it. */
     private fun own(
         ownerless: Boolean,
         give: () -> Unit,
@@ -190,8 +192,8 @@ internal class HelperFileWriter(
 }
 
 /**
- * Makes a finished part ready to replace its file: gives [path] the time [mtimeMs], when set,
- * without following a link, then puts [part]'s bytes on storage, so a power cut after the rename
+ * Makes a finished part ready to replace its file. Gives [path] the time [mtimeMs], when set,
+ * without following a link. Then puts [part]'s bytes on storage, so a power cut after the rename
  * can't leave an empty file.
  */
 fun settle(

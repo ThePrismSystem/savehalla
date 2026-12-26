@@ -25,8 +25,8 @@ class SuStarter : Starter {
     override suspend fun start(command: String): StartResult =
         withContext(Dispatchers.IO) {
             try {
-                // A shell of its own: libsu keeps its main one for good, so a refusal would stand until the app
-                // restarts, and a root shell would stay open.
+                // A shell of its own. Libsu keeps its main one for good, so a refusal would stand
+                // until the app restarts, and a root shell would stay open.
                 Shell.Builder
                     .create()
                     .build()

@@ -50,7 +50,7 @@ data class UploadRecord(
 
 /** Why a game RomM lacks isn't in RomM yet, though uploads are on. */
 sealed interface UploadNote {
-    /** Sent; RomM adds it at its next library scan. */
+    /** Sent. RomM adds it at its next library scan. */
     data object WaitingForScan : UploadNote
 
     /** RomM has no [platform], so the game can't go there. */
@@ -58,7 +58,7 @@ sealed interface UploadNote {
         val platform: String,
     ) : UploadNote
 
-    /** The last try failed for [reason]; [again] says whether SaveHalla keeps trying. */
+    /** The last try failed for [reason]. [again] says whether SaveHalla keeps trying. */
     data class Failed(
         val reason: String,
         val again: Boolean,

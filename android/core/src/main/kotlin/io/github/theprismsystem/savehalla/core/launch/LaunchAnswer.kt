@@ -12,18 +12,19 @@ import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 
 /**
- * Carries out the player's answer while the helper holds a starting emulator of [pkg]. A pulls RomM's saves
- * one game at a time until the hold ends; B keeps this device's for the next sync to upload; no
- * answer, or no popup to ask with, leaves the offers as conflicts. Whatever A asked for that didn't
- * come down waits as a conflict too.
+ * Carries out the player's answer while the helper holds a starting emulator of [pkg]. A pulls
+ * RomM's saves one game at a time until the hold ends. B keeps this device's for the next sync to
+ * upload. No answer, or no popup to ask with, leaves the offers as conflicts. Whatever A asked for
+ * that didn't come down waits as a conflict too.
  */
 class LaunchAnswer(
     private val records: JsonFileStore<SyncRecords>,
     private val pkg: String,
 ) {
     /**
-     * What became of each pull A (RomM's saves) asked for; empty for B (this device's) or no answer.
-     * [released] is whether writing has to stop: the helper has let the emulator run, or is about to.
+     * What became of each pull A (RomM's saves) asked for. Empty for B (this device's) or no
+     * answer. [released] is whether writing has to stop: the helper has let the emulator run, or is
+     * about to.
      */
     suspend fun act(
         choice: Choice?,

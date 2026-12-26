@@ -4,8 +4,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Gives a file the helper wrote the owner, group, mode and SELinux label the emulator expects, so
- * the emulator can still read and replace its saves after root wrote them.
+ * Gives a file the helper wrote the owner, group, mode and SELinux label the emulator expects. The
+ * emulator can then still read and replace its saves after root wrote them.
  */
 interface FileOwnership {
     /** [target] replaces [model]: it gets [model]'s owner, group, mode and label. */

@@ -3,9 +3,9 @@ package io.github.theprismsystem.savehalla.sigil
 import java.nio.ByteBuffer
 
 /**
- * A GameCube memory card as Dolphin keeps it in a .raw file: a header, two copies of the directory
- * and of the block map, then the files' blocks. Each file is a GCI: its 64-byte directory entry and
- * its blocks.
+ * A GameCube memory card as Dolphin keeps it in a .raw file. It has a header, two copies of the
+ * directory and of the block map, then the files' blocks. Each file is a GCI: its 64-byte directory
+ * entry and its blocks.
  */
 object SyntheticGcCard {
     private const val BLOCK = 0x2000

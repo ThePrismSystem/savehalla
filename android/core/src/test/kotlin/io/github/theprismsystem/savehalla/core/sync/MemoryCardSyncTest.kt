@@ -96,7 +96,8 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         cards[own.path] = listOf("SCUS-94163")
         write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = ${own.path}\n", station)
         sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
-        // Sigil reads a shared card by its usual name; for this game that is the card its settings name.
+        // Sigil reads a shared card by its usual name. For this game that is the card its settings
+        // name.
         val request = requests.single()
         assertEquals("Shared", request.options["Card1Type"])
         assertEquals(own.path, request.redirects["memcards/shared_card_1.mcd"])
@@ -147,7 +148,7 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     private fun armsx2Slot1(perGame: Boolean): String? {
         val data = File(dir, "armsx2").apply { mkdirs() }
         val pcsx2 = DefinitionLoader.loadAll().single { it.id == "pcsx2" }
-        // The preferences are in ARMSX2's private folder; here they are beside its data.
+        // The preferences are in ARMSX2's private folder. Here they are beside its data.
         val prefs = "{root}/ARMSX2.xml"
         val armsx2 =
             pcsx2.copy(

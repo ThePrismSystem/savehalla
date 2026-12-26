@@ -10,12 +10,12 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Sigil's Xbox unit (docs/platforms/xbox.md) built from a drive kept as folders, as hakuX keeps its
- * E: drive; sigil 2.0.0 reads Xbox saves only from a disk image. The unit is a zip of the game's
- * `UDATA/<save id>/` and `TDATA/<save id>/` files, each with its time on the drive, hashed as RomM
- * hashes a zip (assets_handler `hash_zip_contents`).
+ * E: drive. Sigil 2.0.0 reads Xbox saves only from a disk image. The unit is a zip of the game's
+ * `UDATA/<save id>/` and `TDATA/<save id>/` files, each with its time on the drive. It is hashed as
+ * RomM hashes a zip (assets_handler `hash_zip_contents`).
  */
 object XboxSaveUnit {
-    /** SaveHalla's own layout name for such a drive; it is also the emulator's tag in RomM. */
+    /** SaveHalla's own layout name for such a drive. It is also the emulator's tag in RomM. */
     const val LAYOUT = "hakux"
     val AREAS = listOf("UDATA", "TDATA")
     private const val PARTS = 3
@@ -26,7 +26,7 @@ object XboxSaveUnit {
         val mtimeMs: Long,
     )
 
-    /** The listed files, relative to the drive, that are [saveId]'s; names are matched without case. */
+    /** The listed files, relative to the drive, that are [saveId]'s. Names are matched without case. */
     fun members(
         listing: List<String>,
         saveId: String,

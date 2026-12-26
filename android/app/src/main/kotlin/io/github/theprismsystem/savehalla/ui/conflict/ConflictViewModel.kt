@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A save, or the state in [slot], that changed on both sides. [hereMs] is when it changed on this
- * device; [rommMs] and [rommDevice], when and where RomM's copy was saved, where known.
+ * device. [rommMs] and [rommDevice] are when and where RomM's copy was saved, where known.
  */
 data class ConflictUiState(
     val key: ConflictKey,

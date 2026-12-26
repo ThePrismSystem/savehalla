@@ -34,8 +34,8 @@ sealed interface RestoreOutcome {
 
 /**
  * Puts an older save of a game back: one from RomM, or a safety copy. [glance] gives an emulator's
- * save root and games as a launch check sees them, and what kept it from seeing some; [running] says
- * whether the emulator is open.
+ * save root and games as a launch check sees them, and what kept it from seeing some. [running]
+ * says whether the emulator is open.
  */
 class Versions(
     private val pulls: PullRunner,
@@ -128,8 +128,9 @@ class Versions(
                 .sortedWith(compareByDescending<RommSave> { it.updatedAt }.thenByDescending { it.id })
 
         /**
-         * The emulator package whose save of [game] to show and restore: the one that last synced it, else
-         * the one it's installed in, else a [watched] one that plays it.
+         * The emulator package whose save of [game] to show and restore. It is the one that last
+         * synced the game, else the one the game is installed in, else a [watched] one that plays
+         * it.
          */
         fun packageFor(
             game: LocalGame,

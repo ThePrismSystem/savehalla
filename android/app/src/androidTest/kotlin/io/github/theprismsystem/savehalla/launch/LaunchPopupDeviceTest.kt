@@ -55,7 +55,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/** Needs the helper running as root and the stand-in emulator installed; scripts/device-test.sh does both. */
+/** Needs the helper running as root and the stand-in emulator installed. scripts/device-test.sh does both. */
 @RunWith(AndroidJUnit4::class)
 class LaunchPopupDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

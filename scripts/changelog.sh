@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Keeps CHANGELOG.md in the Keep a Changelog format, checks that a pull request
-# which changes the app adds a line to it, and gives the release workflow a
-# release's notes. Run from the repository root.
+# Keeps CHANGELOG.md in the Keep a Changelog format, and checks that a pull request which changes
+# the app adds a line to it. Gives the release workflow a release's notes. Run from the repository
+# root.
 
 CHANGELOG=CHANGELOG.md
 # Files a player would notice a change in: the app and core code and resources.

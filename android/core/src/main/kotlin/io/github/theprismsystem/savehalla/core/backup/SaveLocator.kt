@@ -5,9 +5,11 @@ import java.io.File
 
 /**
  * Which files in a save root are each game's, so only games whose files changed are collected.
- * Sigil decides what goes in the upload; this only decides when to ask it. A file is a game's when
- * its path holds the game's save ID or title ID (a GameCube GCI name, a Switch, 3DS or PSP save
- * folder), and a memory card is the game's when the card holds a save with the game's title ID.
+ * Sigil decides what goes in the upload. This only decides when to ask it.
+ *
+ * A file is a game's when its path holds the game's save ID or title ID. Examples are a GameCube
+ * GCI name, and a Switch, 3DS or PSP save folder. A memory card is the game's when the card holds a
+ * save with the game's title ID.
  */
 object SaveLocator {
     private const val MIN_ID = 4
@@ -131,8 +133,8 @@ object SaveLocator {
             .distinct()
 
     /**
-     * [target] with its saves named after the disc last played, for a set whose discs each have a save file
-     * in [folder]; the first disc when none has.
+     * [target] with its saves named after the disc last played, for a set whose discs each have a
+     * save file in [folder]. The first disc when none has.
      */
     fun byPlayedDisc(
         target: GameTarget,

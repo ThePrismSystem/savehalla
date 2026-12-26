@@ -68,9 +68,11 @@ class Notifier(
             .build()
 
     /**
-     * [game] names the game, for the kinds about one game; [detail] is what RomM answered for
-     * UPLOAD_FAILED, what the helper did for HELPER_REFUSED, the app
-     * for HELPER_NAME_TAKEN, and the start file's path for HELPER_START_SCRIPT.
+     * [game] names the game, for the kinds about one game. What [detail] holds depends on the kind:
+     * - UPLOAD_FAILED: what RomM answered
+     * - HELPER_REFUSED: what the helper did
+     * - HELPER_NAME_TAKEN: the app
+     * - HELPER_START_SCRIPT: the start file's path
      */
     fun attention(
         kind: AttentionKind,

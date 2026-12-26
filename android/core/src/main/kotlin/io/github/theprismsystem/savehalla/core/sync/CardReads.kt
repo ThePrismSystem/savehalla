@@ -4,9 +4,10 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 
 /**
- * The memory cards a run read, each once. A card that won't read until it changes, such as a damaged one,
- * counts as holding no games and goes in [unreadable], by its path below the root, with sigil's reason.
- * Each is read where it really is, since [redirects] can move a card or its folder out of the root.
+ * The memory cards a run read, each once. A card that won't read until it changes, such as a
+ * damaged one, counts as holding no games. It goes in [unreadable], by its path below the root,
+ * with sigil's reason. Each is read where it really is, since [redirects] can move a card or its
+ * folder out of the root.
  */
 internal class CardReads(
     private val collector: SaveCollector,

@@ -9,8 +9,9 @@ import java.io.RandomAccessFile
 
 /**
  * Sends RomM a game file in chunks, as `POST /api/roms/upload/start`, a `PUT` for each chunk, then
- * `complete`; an upload that fails partway is cancelled so RomM drops what it got. A file RomM already has
- * by that name counts as sent: an earlier try got there though its answer didn't arrive.
+ * `complete`. An upload that fails partway is cancelled so RomM drops what it got. A file RomM
+ * already has by that name counts as sent, because an earlier try got there though its answer
+ * didn't arrive.
  */
 class RommGames internal constructor(
     private val api: RommHttp,

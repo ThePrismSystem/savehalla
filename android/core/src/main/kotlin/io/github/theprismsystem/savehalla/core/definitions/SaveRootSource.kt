@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class SourceFormat {
-    /** An Android shared preferences file; the value is the `<string>` named by the key. */
+    /** An Android shared preferences file. The value is the `<string>` named by the key. */
     @SerialName("prefs-xml")
     PREFS_XML,
 
@@ -14,7 +14,7 @@ enum class SourceFormat {
     @SerialName("text")
     TEXT,
 
-    /** An INI file: a save root is [SaveRootSource.key] in its section; game folders take every key that matches. */
+    /** An INI file. A save root is [SaveRootSource.key] in its section. Game folders take every key that matches. */
     @SerialName("ini")
     INI,
 
@@ -22,7 +22,7 @@ enum class SourceFormat {
     @SerialName("toml")
     TOML,
 
-    /** An XML file listing values as elements; used for game folders. */
+    /** An XML file listing values as elements, used for game folders. */
     @SerialName("xml-list")
     XML_LIST,
 
@@ -30,20 +30,20 @@ enum class SourceFormat {
     @SerialName("yaml-key")
     YAML_KEY,
 
-    /** An Android shared preferences file whose `<string>` under the key is a JSON list; used for game folders. */
+    /** An Android shared preferences file whose `<string>` under the key is a JSON list, used for game folders. */
     @SerialName("prefs-json-list")
     PREFS_JSON_LIST,
 
-    /** An Android shared preferences file whose string set under the key holds the values; used for game folders. */
+    /** An Android shared preferences file whose string set under the key holds the values, used for game folders. */
     @SerialName("prefs-set")
     PREFS_SET,
 }
 
 /**
- * A file of the emulator's ([file] is a [PathTemplate]) that names its save root, or the folder that
- * holds it in [subfolder]. With [onlyIf], a prefs-xml
- * value counts only while another preference says it's in use: an emulator can keep a custom folder's path
- * after switching back to its default one.
+ * A file of the emulator's ([file] is a [PathTemplate]) that names its save root, or the folder
+ * that holds it in [subfolder]. With [onlyIf], a prefs-xml value counts only while another
+ * preference says it's in use. An emulator can keep a custom folder's path after switching back to
+ * its default one.
  */
 @Serializable
 data class SaveRootSource(
@@ -56,7 +56,7 @@ data class SaveRootSource(
     val section: String? = null,
     /** A fixed save root, a [PathTemplate], in place of a value read from the file: the one [onlyIf] stands for. */
     val folder: String? = null,
-    /** A picked folder with this name, in any case, is used as the folder of that name in the save root. */
+    /** A chosen folder with this name, in any case, is used as the folder of that name in the save root. */
     val ownFolder: String? = null,
 ) {
     init {

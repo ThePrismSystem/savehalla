@@ -1,4 +1,4 @@
-# Built on detekt's defaults (buildUponDefaultConfig); only differences are here.
+# Built on detekt's defaults (buildUponDefaultConfig). Only differences are here.
 build:
   maxIssues: 0
 
@@ -9,7 +9,7 @@ naming:
 
 style:
   MagicNumber:
-    # Design tokens are named once as properties in ui.theme; screens use the names.
+    # Design tokens are named once as properties in ui.theme. Screens use the names.
     ignorePropertyDeclaration: true
 
 complexity:

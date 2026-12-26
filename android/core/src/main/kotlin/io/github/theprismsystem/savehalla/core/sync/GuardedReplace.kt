@@ -20,9 +20,10 @@ import kotlin.coroutines.cancellation.CancellationException
 internal typealias NoteWrite = (path: String, added: Boolean) -> Unit
 
 /**
- * Replaces a game's save files so that whatever stops it partway, the files from before can go back.
- * They are copied first, and the copy is noted in the records before anything is written; a restore
- * that fails gets it written back at once, and one cut off with the app gets it on the next run.
+ * Replaces a game's save files so that whatever stops it partway, the files from before can go
+ * back. They are copied first, and the copy is noted in the records before anything is written. A
+ * restore that fails gets it written back at once. One cut off with the app gets it on the next
+ * run.
  */
 internal class GuardedReplace(
     private val records: JsonFileStore<SyncRecords>,

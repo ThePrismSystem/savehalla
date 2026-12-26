@@ -34,8 +34,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Answers the helper's hold of a starting emulator. It acknowledges the hold at once, so connecting
- * from a cold start fits the helper's answer window, then asks RomM. When RomM has a newer save, the
- * launch popup asks the player; otherwise the emulator runs on.
+ * from a cold start fits the helper's answer window, then asks RomM. When RomM has a newer save,
+ * the launch popup asks the player. Otherwise the emulator runs on.
  */
 @DeviceOnly
 class LaunchGuard(
@@ -67,14 +67,14 @@ class LaunchGuard(
         }
     }
 
-    /** Looks once no sync or restore works on the same saves; the emulator doesn't wait long for that. */
+    /** Looks once no sync or restore works on the same saves. The emulator doesn't wait long for that. */
     private suspend fun lookAlone(held: Held) {
         graph.locks.aloneWithin(held.pkg, LOCK_WAIT_MS) {
             val client = graph.romm()
             val deviceId = graph.settings.read().deviceId
             if (client != null && deviceId != null) {
                 coroutineScope {
-                    // The held session serves the watch; this one reaches the emulator's folders.
+                    // The held session serves the watch. This one reaches the emulator's folders.
                     graph.launcher(this, held.pkg).attach()?.let { files ->
                         try {
                             look(held, files.session, client, deviceId)
@@ -152,7 +152,7 @@ class LaunchGuard(
             try {
                 session.call { AllowOverlay(it) }
             } catch (_: HelperUnavailable) {
-                // Without the helper there's no popup; the game starts with this device's save.
+                // Without the helper there's no popup. The game starts with this device's save.
             }
         }
         return Settings.canDrawOverlays(context)

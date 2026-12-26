@@ -389,7 +389,8 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         sync(twoWay = twoWay)
         assertEquals(listOf(7), saves.map { it.romId })
         saves.clear()
-        // The player answers "Which game" again; sigil, keeping its state per platform, sees no change.
+        // The player answers "Which game" again. Sigil, keeping its state per platform, sees no
+        // change.
         stores.answers.update { it.with(disc.path, 8) }
         answer = CollectResult.Collected("save.gci", "content", SaveChange.UNCHANGED, byteArrayOf(1))
         sync(twoWay = twoWay)
@@ -408,7 +409,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         now += DAY / 2
         assertTrue(records.read().sigilState.isNotEmpty())
         stores.forgetServer(JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
-        // Sigil's state says what A has; on B every save starts over. The save root stays.
+        // Sigil's state says what A has. On B every save starts over. The save root stays.
         assertEquals(emptyMap(), records.read().sigilState)
         assertEquals(mapOf(pkg to root.path), records.read().saveRoots)
         sync()
@@ -655,7 +656,8 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         var writes = 0
         onSleep = { write(gci, "progress".repeat(++writes)) }
         sync(twoWay = twoWay())
-        // The wait gives up after a minute; the save differs from the last sync, so the player is asked.
+        // The wait gives up after a minute. The save differs from the last sync, so the player is
+        // asked.
         assertTrue(writes > 1)
         assertEquals(emptyList(), restored)
         assertEquals("progress".repeat(writes), File(root, gci).readText())

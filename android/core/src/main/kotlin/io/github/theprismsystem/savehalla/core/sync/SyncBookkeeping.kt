@@ -12,8 +12,8 @@ import io.github.theprismsystem.savehalla.core.backup.withStatesByFile
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 
 /**
- * These records with the profiles to pick from when [outcome] asks for one. A finished run had no need
- * to ask, so the choices go, unless the player [picked] among them and may want another.
+ * These records with the profiles to choose from when [outcome] asks for one. A finished run had no
+ * need to ask, so the choices go, unless the player [picked] among them and may want another.
  */
 internal fun SyncRecords.withProfileQuestion(
     pkg: String,
@@ -52,7 +52,7 @@ internal fun SyncStores.keyStatesByFile(
     }
 }
 
-/** Drops what was recorded of a set's later discs when each synced by itself; they go with the first now. */
+/** Drops what was recorded of a set's later discs when each synced by itself. They go with the first now. */
 internal fun SyncStores.forgetLaterDiscs(
     pkg: String,
     targets: List<GameTarget>,
@@ -97,7 +97,7 @@ internal fun SyncStores.noteWithoutId(
     if (now != known.leftOut) records.update { it.copy(leftOut = now) }
 }
 
-/** Drops the errors of state files no longer in [snapshot]; one still to come from RomM is noted again. */
+/** Drops the errors of state files no longer in [snapshot]. One still to come from RomM is noted again. */
 internal fun SyncStores.forgetGoneStates(
     pkg: String,
     targets: List<GameTarget>,

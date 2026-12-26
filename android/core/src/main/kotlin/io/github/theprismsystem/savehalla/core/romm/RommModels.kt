@@ -19,7 +19,7 @@ data class DeviceCode(
 sealed interface TokenPoll {
     data object Pending : TokenPoll
 
-    /** Polled too soon; wait longer before the next poll. */
+    /** Polled too soon. Wait longer before the next poll. */
     data object SlowDown : TokenPoll
 
     data object Denied : TokenPoll
@@ -58,14 +58,14 @@ data class CatalogRom(
     val regions: List<String>,
     val revision: String?,
     val hashes: Set<String>,
-    /** The sizes of its files; none in a copy read before they were kept. */
+    /** The sizes of its files. None in a copy read before they were kept. */
     val sizes: Set<Long> = emptySet(),
 )
 
 /** The name SaveHalla shows for this game: RomM's name for it, else its file name. */
 val CatalogRom.title: String get() = name ?: fsName
 
-/** A save to upload; [keep] is how many versions RomM keeps in the slot, or null for RomM's own limit. */
+/** A save to upload. [keep] is how many versions RomM keeps in the slot, or null for RomM's own limit. */
 data class SaveUpload(
     val romId: Int,
     val emulator: String,

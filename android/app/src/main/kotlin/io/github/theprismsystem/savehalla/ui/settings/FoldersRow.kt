@@ -23,7 +23,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
-/** The game folders the player picked and the ones the emulators' settings name. */
+/** The game folders the player chose and the ones the emulators' settings name. */
 @Composable
 internal fun FoldersRow(
     folders: List<String>,

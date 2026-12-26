@@ -7,7 +7,7 @@ internal fun lostCopiesNote(games: List<String>): String =
     "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the copy kept of the " +
         "save from before it is gone. Check that save, and restore an older version if it's damaged."
 
-/** Which memory cards held up a run;[pulls] adds that two-way sync waits. */
+/** Which memory cards held up a run. [pulls] adds that two-way sync waits. */
 internal fun unreadableCardsNote(
     cards: Map<String, String>,
     pulls: Boolean,
@@ -19,7 +19,7 @@ internal fun unreadableCardsNote(
 
 internal fun unreadFolder(folder: String) = "SaveHalla couldn't read every file in $folder."
 
-/** Why some of [root]'s saves may be missing from a run; [pulls] adds that two-way sync waits. */
+/** Why some of [root]'s saves may be missing from a run. [pulls] adds that two-way sync waits. */
 internal fun truncatedNote(
     root: String,
     pulls: Boolean,

@@ -24,7 +24,7 @@ internal class GameShelf(
 
     val all: List<LocalGame> get() = games.values.toList()
 
-    /** The paths of the games called each [TitleKey]; the names don't change while a run reads the files. */
+    /** The paths of the games called each [TitleKey]. The names don't change while a run reads the files. */
     private val titles by lazy { games.keys.groupBy { TitleKey.of(it.substringAfterLast('/')) } }
 
     fun titled(keys: Collection<String>): List<LocalGame> =
@@ -32,11 +32,11 @@ internal class GameShelf(
 
     fun isUnread(game: LocalGame): Boolean = game.identifiedBy != reader.version && !game.isFolder
 
-    /** [game] with its ID read; null when that shows it's of another system. */
+    /** [game] with its ID read. Null when that shows it's of another system. */
     fun identify(game: LocalGame): LocalGame? =
         keep(game, reader.identify(games[game.path] ?: game)).also { if (unsaved.size >= SAVE_EVERY) save() }
 
-    /** [game] with its ID and, unless it's too large for now, its hashes; null when it's of another system. */
+    /** [game] with its ID and, unless it's too large for now, its hashes. Null when it's of another system. */
     fun open(game: LocalGame): LocalGame? {
         val before = games[game.path] ?: game
         // Reading a whole file takes long enough to be worth keeping at once.

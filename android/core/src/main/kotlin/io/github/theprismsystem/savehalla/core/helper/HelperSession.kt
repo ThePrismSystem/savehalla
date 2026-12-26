@@ -52,7 +52,7 @@ class HelperSession(
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<Pair<HelperResponse, ByteArray>>>()
     private val writing = Mutex()
 
-    // A listener too slow to keep up loses the oldest events, never the newest: a death that
+    // A listener too slow to keep up loses the oldest events, never the newest. A death that
     // arrives last is the one that says an emulator has closed.
     private val eventFlow =
         MutableSharedFlow<HelperEvent>(
@@ -69,7 +69,7 @@ class HelperSession(
 
     /**
      * Sends the request [build] makes with a fresh id, with [payload] after it, and waits for its
-     * answer, or throws [HelperGone], or [HelperTimeout] after [timeoutMs].
+     * answer. Throws [HelperGone], or [HelperTimeout] after [timeoutMs].
      */
     suspend fun call(
         payload: ByteArray = ByteArray(0),
@@ -109,8 +109,8 @@ class HelperSession(
 
     /**
      * Writes one frame. A helper that has stopped reading would block the write, and every call
-     * waiting behind it, for good, and a blocked write can't be cancelled: after [timeoutMs] the
-     * session hangs up instead, which ends it.
+     * waiting behind it, for good. A blocked write can't be cancelled. So after [timeoutMs] the
+     * session hangs up, which ends the write.
      */
     private suspend fun write(
         header: ByteArray,
@@ -158,7 +158,7 @@ class HelperSession(
                 }
             }
         } catch (_: IOException) {
-            // The connection ended; every waiting call fails below.
+            // The connection ended. Every waiting call fails below.
         } catch (_: SerializationException) {
             // A helper that speaks something else is treated as gone.
         } finally {

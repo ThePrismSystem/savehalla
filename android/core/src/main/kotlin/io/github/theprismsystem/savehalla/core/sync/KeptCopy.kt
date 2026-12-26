@@ -8,8 +8,9 @@ import java.io.File
 import java.io.IOException
 
 /**
- * One [folder] of [SafetyCopies]: the copied files, what they are, and a note of each file the restore
- * they were made for then writes, so putting them back also removes the files it added.
+ * One [folder] of [SafetyCopies]: the copied files and what they are. It also holds a note of each
+ * file that the restore then writes. So putting the copies back also removes the files the restore
+ * added.
  */
 internal class KeptCopy(
     val folder: File,
@@ -43,7 +44,7 @@ internal class KeptCopy(
     /** Where each file was copied from. */
     fun origins(): List<String> = manifest().let { m -> m.paths.map { "${m.root}/$it" } }
 
-    /** Notes, before it happens, that a restore writes the file at [path]; [added] when there was none. */
+    /** Notes, before it happens, that a restore writes the file at [path]. [added] when there was none. */
     fun noteWrite(
         path: String,
         added: Boolean,

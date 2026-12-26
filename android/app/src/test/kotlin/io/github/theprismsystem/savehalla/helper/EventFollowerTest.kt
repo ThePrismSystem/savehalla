@@ -15,7 +15,7 @@ class EventFollowerTest {
     private val proc: File = Files.createTempDirectory("proc").toFile()
     private val events = mutableListOf<HelperEvent>()
 
-    /** Every process belongs to the package it is named for; none is system_server. */
+    /** Every process belongs to the package it is named for. None is system_server. */
     private object Owners : ProcessCheck {
         override fun isSystemServer(pid: Int) = false
 

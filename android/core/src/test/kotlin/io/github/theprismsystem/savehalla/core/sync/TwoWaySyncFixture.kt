@@ -55,7 +55,7 @@ abstract class TwoWaySyncFixture {
         }
     protected val access = LocalRootAccess()
 
-    /** What pulls write through; a test swaps it to lose the helper mid-pull. */
+    /** What pulls write through. A test swaps it to lose the helper mid-pull. */
     protected var pullAccess: SaveRootAccess = access
     protected var running = emptySet<String>()
     protected var collected: CollectResult =

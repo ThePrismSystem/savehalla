@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The Android checks. Each job in .github/workflows/android.yml runs one step;
-# run `all` locally before pushing. Needs JDK 17 and the Android SDK
-# (ANDROID_HOME); Gradle comes from the wrapper in android/.
+# The Android checks. Each job in .github/workflows/android.yml runs one step. Run `all` locally
+# before pushing. Needs JDK 17 and the Android SDK (ANDROID_HOME). Gradle comes from the wrapper in
+# android/.
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$(cd "$SCRIPTS_DIR/../android" && pwd)"

@@ -21,7 +21,7 @@ class RommCatalog(
     val size: Int get() = roms.size
 
     /**
-     * ROMs on [platform] holding a file with this MD5 or SHA-1; on any platform when [platform] is
+     * ROMs on [platform] holding a file with this MD5 or SHA-1. On any platform when [platform] is
      * unknown. A CRC32 alone is too short to trust.
      */
     fun byHash(

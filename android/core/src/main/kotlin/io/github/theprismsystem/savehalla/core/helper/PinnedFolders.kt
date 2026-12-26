@@ -10,20 +10,20 @@ import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 
 /**
- * Folders opened one at a time from an allowed folder without following links. What the helper
- * does in an opened folder goes through [pathOf], so a folder the emulator swaps for a link after
- * the path was checked can't send root somewhere else.
+ * Folders opened one at a time from an allowed folder without following links. What the helper does
+ * in an opened folder goes through [pathOf]. So a folder the emulator swaps for a link after the
+ * path was checked can't send root somewhere else.
  */
 interface PinnedFolders {
     /**
      * Opens the allowed folder [root], which the policy has checked, and returns its handle. A link
-     * at [root] is refused with [PathRejected]; a missing folder throws [NoSuchFileException].
+     * at [root] is refused with [PathRejected]. A missing folder throws [NoSuchFileException].
      */
     fun open(root: File): Int
 
     /**
-     * Opens the folder [name] in the opened folder [dir]. A link is refused with [PathRejected];
-     * a missing name throws [NoSuchFileException] and anything but a folder [NotDirectoryException].
+     * Opens the folder [name] in the opened folder [dir]. A link is refused with [PathRejected]. A
+     * missing name throws [NoSuchFileException] and anything but a folder [NotDirectoryException].
      */
     fun openChild(
         dir: Int,
@@ -31,7 +31,7 @@ interface PinnedFolders {
     ): Int
 
     /**
-     * [name] in the opened folder [dir], by a path that doesn't go through the folder's own path;
+     * [name] in the opened folder [dir], by a path that doesn't go through the folder's own path.
      * "." is the folder.
      */
     fun pathOf(
@@ -52,9 +52,10 @@ interface PinnedFolders {
 }
 
 /**
- * Runs [block] in the folder that holds [file], opened from the allowed folder [root] one name at a
- * time, with [file]'s name; for [root] itself, in [root] with ".". [makeFolder] makes a folder
- * that's missing on the way; without it, a missing folder throws [NoSuchFileException].
+ * Runs [block] in the folder that holds [file], with [file]'s name. The folder is opened from the
+ * allowed folder [root] one name at a time. For [root] itself, [block] runs in [root] with ".".
+ * [makeFolder] makes a folder that's missing on the way. Without it, a missing folder throws
+ * [NoSuchFileException].
  */
 fun <T> PinnedFolders.inFolderOf(
     root: File,
@@ -124,9 +125,9 @@ interface HelperFiles :
     FileOwnership
 
 /**
- * [PinnedFolders] with java.nio, for tests and the JVM: it refuses links as it opens each folder,
- * but holds paths, not open folders, so it can't stop a swap made after that. The helper on Android
- * pins the folders themselves.
+ * [PinnedFolders] with java.nio, for tests and the JVM. It refuses links as it opens each folder.
+ * But it holds paths, not open folders, so it can't stop a swap made after that. The helper on
+ * Android pins the folders themselves.
  */
 class PathFolders : PinnedFolders {
     private val opened = HashMap<Int, File>()

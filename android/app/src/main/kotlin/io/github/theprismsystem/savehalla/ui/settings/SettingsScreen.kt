@@ -45,7 +45,7 @@ import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.shell.modeDetail
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
-/** What the helper card shows; [starter] and [startedAtMs] come from the running helper's greeting. */
+/** What the helper card shows. [starter] and [startedAtMs] come from the running helper's greeting. */
 data class HelperCardState(
     val running: Boolean,
     val starter: String?,
@@ -60,7 +60,7 @@ data class SettingsUiState(
     val uploadsToday: Int,
     val lastCheckMs: Long?,
     val nowMs: Long,
-    /** The last folder picked was somewhere SaveHalla can't read. */
+    /** The last folder chosen was somewhere SaveHalla can't read. */
     val folderError: Boolean = false,
     /** Folders the emulators' own settings name, with the emulator's name. */
     val emulatorFolders: List<Pair<String, String>> = emptyList(),

@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
-/** The game folders the player picks. A change rescans the library at the next sync, not the next day. */
+/** The game folders the player chooses. A change rescans the library at the next sync, not the next day. */
 class GameFolders(
     private val settings: JsonFileStore<Settings>,
     private val times: JsonFileStore<RefreshTimes>,

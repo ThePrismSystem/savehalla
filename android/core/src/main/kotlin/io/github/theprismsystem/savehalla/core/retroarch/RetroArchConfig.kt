@@ -24,7 +24,7 @@ data class Sorting(
     }
 }
 
-/** RetroArch's own sync with a WebDAV server at [url]; [syncsSaves] covers saves and states alike. */
+/** RetroArch's own sync with a WebDAV server at [url]. [syncsSaves] covers saves and states alike. */
 data class CloudSync(
     val url: String,
     val syncsSaves: Boolean,
@@ -69,7 +69,7 @@ data class RetroArchConfig(
         const val HISTORY = "content_history.lpl"
         private val LINE = Regex("""^(\w+)\s*=\s*"?([^"]*)"?$""")
 
-        /** [root] holds retroarch.cfg; [appData] is RetroArch's private folder, home of its history and core info. */
+        /** [root] holds retroarch.cfg. [appData] is RetroArch's private folder, home of its history and core info. */
         fun parse(
             text: String,
             root: String,
@@ -147,7 +147,7 @@ data class RetroArchConfig(
             default: Boolean,
         ): Boolean = values[key]?.let { it == "true" } ?: default
 
-        /** A folder setting; an empty one is null, which for saves and states means the content's folder. */
+        /** A folder setting. An empty one is null, which for saves and states means the content's folder. */
         fun folder(
             key: String,
             default: String,
@@ -158,10 +158,10 @@ data class RetroArchConfig(
                 else -> path(value)
             }?.trimEnd('/')
 
-        /** A file setting; an empty one is null. */
+        /** A file setting. An empty one is null. */
         fun file(key: String): String? = values[key]?.takeIf { it.isNotEmpty() }?.let(::path)
 
-        /** `:` starts a path in the config's own folder; a `saf://` folder is one on shared storage. */
+        /** `:` starts a path in the config's own folder. A `saf://` folder is one on shared storage. */
         private fun path(value: String): String =
             if (value.startsWith(":")) root + value.removePrefix(":") else DocumentTree.toPath(value) ?: value
     }

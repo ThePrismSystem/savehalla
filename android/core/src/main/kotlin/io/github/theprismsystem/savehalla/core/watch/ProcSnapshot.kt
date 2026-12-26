@@ -6,8 +6,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The watched packages' processes as /proc shows them: those already running when a package is
- * watched, and all of them when the event log can't be read.
+ * The watched packages' processes as /proc shows them. Those already running are read when a
+ * package is watched, and all of them when the event log can't be read.
  */
 object ProcSnapshot {
     /** Every process's name by its ID: a package, and for its other processes `:` and a name of their own. */

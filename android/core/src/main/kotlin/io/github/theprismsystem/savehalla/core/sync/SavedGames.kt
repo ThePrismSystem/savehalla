@@ -12,8 +12,8 @@ import io.github.theprismsystem.savehalla.core.match.titleKeys
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 
 /**
- * Finds the games a sync is about, starting from the saves, so a file is opened only when a save on the device
- * or in RomM may be its. The library notes them in [LocalGame.savedIn].
+ * Finds the games a sync is about, starting from the saves. So a file is opened only when a save on
+ * the device or in RomM may be its. The library notes them in [LocalGame.savedIn].
  */
 internal class SavedGames(
     private val stores: SyncStores,

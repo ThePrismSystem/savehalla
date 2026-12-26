@@ -27,8 +27,9 @@ import java.io.IOException
 
 /**
  * Lets sigil read emulator folders through the root helper. Sigil calls it on an I/O thread and
- * expects blocking calls. A missing file or folder is null; anything else that goes wrong throws,
- * so a backup fails rather than leaving a file out. Writes go to the helper in parts and replace the file whole.
+ * expects blocking calls. A missing file or folder is null. Anything else that goes wrong throws,
+ * so a backup fails and never leaves a file out. Writes go to the helper in parts and replace the
+ * file whole.
  */
 class RootFileAccess(
     private val session: HelperSession,

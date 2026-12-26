@@ -1,5 +1,5 @@
-// A stand-in emulator for the end-to-end device test: opening it writes a GameCube save and a
-// save state where Dolphin keeps them. Debug only; it never ships.
+// A stand-in emulator for the end-to-end device test. Opening it writes a GameCube save and a save
+// state where Dolphin keeps them. Debug only, so it never ships.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ktlint)

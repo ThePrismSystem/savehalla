@@ -1,6 +1,7 @@
 #!/bin/bash -eu
-# Builds SaveHalla's fuzz targets for ClusterFuzzLite, as OSS-Fuzz's JVM projects do: one jar of the
-# targets in core's tests and everything they run, and a launcher for each target that starts Jazzer.
+# Builds SaveHalla's fuzz targets for ClusterFuzzLite, as OSS-Fuzz's JVM projects do. It makes one
+# jar of the targets in core's tests and everything they run. It also makes a launcher for each
+# target that starts Jazzer.
 
 cd android
 # The image has no Android SDK, so the build leaves out the app and the fake emulator.

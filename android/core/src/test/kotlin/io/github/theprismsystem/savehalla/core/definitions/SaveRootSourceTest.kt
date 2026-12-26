@@ -17,7 +17,7 @@ class SaveRootSourceTest {
 
     @Test
     fun aFolderStoredAsAStringSetIsRead() {
-        // melonDS keeps folders this way; a save root stored so would otherwise read as nothing.
+        // melonDS keeps folders this way. A save root stored so would otherwise read as nothing.
         val source = SaveRootSource("prefs.xml", SourceFormat.PREFS_XML, "root")
         // Indented as Android writes the file.
         val prefs = "<map>\n    <set name=\"root\">\n        <string>/storage/x</string>\n    </set>\n</map>"

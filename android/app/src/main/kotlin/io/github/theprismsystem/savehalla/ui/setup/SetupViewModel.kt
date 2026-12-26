@@ -42,8 +42,8 @@ class SetupViewModel(
     private val ticks = tickEvery(TICK_MS)
 
     /**
-     * What's on screen besides the stores: [reached] is the furthest step the player has moved to, so a
-     * step that's already done, such as one with a folder added, waits for Continue instead of moving on.
+     * What's on screen besides the stores. [reached] is the furthest step the player has moved to.
+     * So a step that's already done, such as one with a folder added, waits for Continue.
      */
     private data class Local(
         val reached: SetupStep? = null,
@@ -181,8 +181,8 @@ internal fun deviceName(app: Application): String =
     Global.getString(app.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
 
 /**
- * Android's ID for apps signed with SaveHalla's key on this device. It outlives a reinstall, so RomM
- * sees the same device again; only a hash of it leaves the device.
+ * Android's ID for apps signed with SaveHalla's key on this device. It outlives a reinstall, so
+ * RomM sees the same device again. Only a hash of it leaves the device.
  */
 @SuppressLint("HardwareIds")
 internal fun androidId(app: Application): String? =

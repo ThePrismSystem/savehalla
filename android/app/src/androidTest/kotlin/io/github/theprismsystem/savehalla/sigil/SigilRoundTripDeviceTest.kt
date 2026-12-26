@@ -24,8 +24,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * Each layout through the real sigil, asked the way a sync asks it: with the files a sync would list and
- * the options the definition reads. A save is collected, played on, and restored.
+ * Each layout through the real sigil, asked the way a sync asks it. It gets the files a sync would
+ * list and the options the definition reads. A save is collected, played on, and restored.
  */
 @RunWith(AndroidJUnit4::class)
 class SigilRoundTripDeviceTest {
@@ -39,7 +39,7 @@ class SigilRoundTripDeviceTest {
         work.deleteRecursively()
     }
 
-    /** An emulator's game; [other] is a second one, whose save is on the same card when they share one. */
+    /** An emulator's game. [other] is a second one, whose save is on the same card when they share one. */
     private inner class Case(
         val layout: String,
         val game: GameIdentity,

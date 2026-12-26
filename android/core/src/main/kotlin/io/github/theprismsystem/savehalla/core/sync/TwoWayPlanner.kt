@@ -34,7 +34,7 @@ data class RemoteView(
     }
 }
 
-/** A state's decision; [path] is where its file is, or goes, in the save root. */
+/** A state's decision. [path] is where its file is, or goes, in the save root. */
 data class StateDecision(
     val slot: Int,
     val path: String,
@@ -50,12 +50,15 @@ data class GameDecision(
 )
 
 /**
- * Decides each game both ways from what the backup plan found changed on the device, what RomM
- * has, and the records of the last sync. A save hash recorded for another slot is no common base,
- * since the shared slot never had it. A save in RomM older than the last one synced, as after its
- * server was restored from a backup, is no newer save to take, so the player decides. RomM hashes
- * states itself and keeps one per file name, so a state is known by its file, and compared with the
- * device's record of each side rather than across them.
+ * Decides each game both ways from what the backup plan found changed on the device, what RomM has,
+ * and the records of the last sync.
+ *
+ * A save hash recorded for another slot is no common base, since the shared slot never had it. RomM
+ * can have a save older than the last one synced, as after its server was restored from a backup.
+ * That is no newer save to take, so the player decides.
+ *
+ * RomM hashes states itself and keeps one per file name. So a state is known by its file, and
+ * compared with the device's record of each side, never across them.
  */
 class TwoWayPlanner(
     private val definition: EmulatorDefinition,
@@ -159,7 +162,7 @@ class TwoWayPlanner(
             val base: SyncedBase,
         ) : Token
 
-        /** Changed on the device; its hash isn't known until it's collected. */
+        /** Changed on the device. Its hash isn't known until it's collected. */
         data object LocalChange : Token
 
         data object RemoteChange : Token
@@ -168,7 +171,7 @@ class TwoWayPlanner(
         data object Synced : Token
     }
 
-    /** Whether this RomM time is later than [other]; not when either can't be read. */
+    /** Whether this RomM time is later than [other]. False when either can't be read. */
     private fun String?.isAfter(other: String): Boolean {
         val mine = this?.let(RommTime::epochMs)
         val theirs = RommTime.epochMs(other)

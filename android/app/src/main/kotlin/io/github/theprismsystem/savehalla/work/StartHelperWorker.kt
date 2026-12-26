@@ -20,8 +20,8 @@ import kotlinx.coroutines.coroutineScope
 /**
  * Starts the root helper and tells it which emulators to watch. The helper keeps watching after
  * this disconnects, and wakes the app when one of them closes. With the start file, it also keeps
- * the helper's line in the firmware's boot script in step with "Start at boot", and when the
- * helper isn't running, says how to start it from the firmware's menu.
+ * the helper's line in the firmware's boot script in step with "Start at boot". When the helper
+ * isn't running, it then says how to start it from the firmware's menu.
  */
 @DeviceOnly
 class StartHelperWorker(
@@ -56,7 +56,7 @@ class StartHelperWorker(
             }
         }
 
-    /** Tells the helper what to watch, and whether it starts at boot; why it refused, or null. */
+    /** Tells the helper what to watch, and whether it starts at boot. Returns why it refused, or null. */
     private suspend fun tell(
         session: HelperSession,
         settings: Settings,
@@ -75,7 +75,7 @@ class StartHelperWorker(
         const val NAME = "start-helper"
         private const val KEY_IF_RUNNING = "if-running"
 
-        /** How often a start is tried again; the next check or a tap tries after that. */
+        /** How often a start is tried again. The next check or a tap tries after that. */
         private const val TRIES = 5
 
         /**

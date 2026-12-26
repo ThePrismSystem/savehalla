@@ -63,8 +63,9 @@ private fun SyncRecords.newError(before: SyncRecords): Pair<String, String>? =
     }
 
 /**
- * What the player hears of the pulls a launch popup's answer asked for: that RomM refused the sign-in,
- * and each game, by [titleOf], whose save didn't come down and now waits as a conflict.
+ * What the player hears of the pulls a launch popup's answer asked for. That is that RomM refused
+ * the sign-in, and each game whose save didn't come down and now waits as a conflict. [titleOf]
+ * names the games.
  */
 fun List<Pair<LaunchOffer, PullOutcome>>.attention(titleOf: (LaunchOffer) -> String?): List<Attention> {
     val signedOut = Attention(AttentionKind.SIGNED_OUT, null).takeIf { any { it.second == PullOutcome.SignedOut } }

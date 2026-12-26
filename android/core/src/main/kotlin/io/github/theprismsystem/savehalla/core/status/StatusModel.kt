@@ -77,11 +77,12 @@ sealed interface Summary {
     data object Empty : Summary
 }
 
-/** The one sentence that sums up the sync state; what stops uploads comes first. */
+/** The one sentence that sums up the sync state. What stops uploads comes first. */
 object StatusModel {
     /**
-     * Games that match several RomM games, saves that changed on both sides, and watched emulators
-     * with several profiles where the player hasn't picked one, or picked one that's gone.
+     * What the player has to settle: games that match several RomM games, and saves that changed on
+     * both sides. Also watched emulators with several profiles where the player hasn't chosen one,
+     * or chose one that's gone.
      */
     fun needsAnswer(
         pending: PendingAnswers,

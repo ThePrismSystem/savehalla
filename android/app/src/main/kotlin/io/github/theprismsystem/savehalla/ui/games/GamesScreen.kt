@@ -53,7 +53,7 @@ data class GamesUiState(
     val rows: List<GameRow>,
     /** The game ID read from each file, for "Matched by game ID". */
     val titleIds: Map<String, String>,
-    /** Whether RomM's games have been read; until then none is known to be missing from RomM. */
+    /** Whether RomM's games have been read. Until then none is known to be missing from RomM. */
     val rommRead: Boolean = true,
 )
 

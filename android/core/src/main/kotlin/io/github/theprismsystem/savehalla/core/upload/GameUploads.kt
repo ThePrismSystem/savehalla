@@ -3,17 +3,17 @@ package io.github.theprismsystem.savehalla.core.upload
 import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import java.io.File
 
-/** RomM's calls for sending it a game; every call throws a RommException when it fails. */
+/** RomM's calls for sending it a game. Every call throws a RommException when it fails. */
 interface GameUploads {
     suspend fun platforms(): List<RommPlatform>
 
-    /** Sends [GameUpload.file]; [progress] gets the bytes sent so far. */
+    /** Sends [GameUpload.file]. [progress] gets the bytes sent so far. */
     suspend fun uploadGame(
         upload: GameUpload,
         progress: (Long) -> Unit,
     )
 
-    /** Asks RomM to scan [platformIds]; false when RomM didn't allow it or a scan is already running. */
+    /** Asks RomM to scan [platformIds]. False when RomM didn't allow it or a scan is already running. */
     suspend fun scan(platformIds: List<Int>): Boolean
 }
 

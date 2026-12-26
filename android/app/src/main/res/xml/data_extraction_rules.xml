@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing is backed up or moved to a new device: the RomM token's key belongs to this device,
-     and the library and catalog are read again. -->
+<!-- Nothing is backed up or moved to a new device. The RomM token's key belongs to this device, and
+     the library and catalog are read again. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

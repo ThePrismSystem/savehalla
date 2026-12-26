@@ -5,8 +5,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Jazzer's target for an Xbox save as RomM sends it: any bytes, which either are a zip of the game's own
- * two folders or are refused with an IOException.
+ * Jazzer's target for an Xbox save as RomM sends it. The input is any bytes. They either are a zip
+ * of the game's own two folders or are refused with an IOException.
  */
 object XboxUnitFuzzer {
     const val SAVE_ID = "4d530064"

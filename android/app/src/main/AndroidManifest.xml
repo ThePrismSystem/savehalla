@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Large games RomM lacks are sent as foreground work, which Android doesn't stop after 10 minutes. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- The launch popup over a starting emulator; the helper grants it with appops. -->
+    <!-- The launch popup over a starting emulator. The helper grants it with appops. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Reads game files to match them with RomM. Lint flags this for Google Play, where the app isn't published. -->
     <uses-permission

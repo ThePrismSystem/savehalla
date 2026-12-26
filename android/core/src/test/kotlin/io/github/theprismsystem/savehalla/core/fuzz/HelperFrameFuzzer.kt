@@ -9,9 +9,9 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 /**
- * Jazzer's target for the root helper's socket: any bytes, read as frames and decoded as the helper
- * decodes a request and the app decodes an answer. Each catches only what its reader handles, so
- * anything else thrown is a crash Jazzer reports.
+ * Jazzer's target for the root helper's socket. It reads any bytes as frames, and decodes them as
+ * the helper decodes a request and the app decodes an answer. Each catches only what its reader
+ * handles, so anything else thrown is a crash Jazzer reports.
  */
 object HelperFrameFuzzer {
     @JvmStatic

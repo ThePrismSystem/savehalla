@@ -11,9 +11,9 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Writes an Xbox unit back to a drive kept as folders: the game's two folders are replaced, each
- * file with its time, under the folder names the drive already uses, since the kernel matches names
- * without case and two spellings would be two folders.
+ * Writes an Xbox unit back to a drive kept as folders. The game's two folders are replaced, each
+ * file with its time. They keep the folder names the drive already uses, since the kernel matches
+ * names without case and two spellings would be two folders.
  */
 class XboxFolderRestorer(
     private val access: TimedFileAccess,
@@ -36,7 +36,7 @@ class XboxFolderRestorer(
                 current.isNotEmpty() && XboxSaveUnit.contentHash(current) != collect.state?.decodeToString()
             if (changedHere && !request.overwriteLocal) RestoreResult.Conflict else replace(request, incoming)
         } catch (e: IOException) {
-            // Some files may be written already; the caller puts its safety copy back.
+            // Some files may be written already. The caller puts its safety copy back.
             RestoreResult.Refused(Refusal.Io(e.message))
         }
     }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Writes the GameCube disc the tests play: 32 KiB with game ID GSHE01, the GameCube disc magic and
 # the title "SaveHalla Disc", the rest zeros. RomM's test library (scripts/romm-test-server.sh) and
-# the device tests' assets get it from here, and the end-to-end tests match it by its hash, so the
-# bytes must not change.
+# the device tests' assets get it from here. The end-to-end tests match it by its hash, so the bytes
+# must not change.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then

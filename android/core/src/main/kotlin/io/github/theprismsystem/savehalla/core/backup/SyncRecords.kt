@@ -25,9 +25,9 @@ data class SyncRecords(
     @Serializable(with = AnswersSerializer::class)
     val answers: Map<ConflictKey, Answer> = emptyMap(),
     /**
-     * The safety copies of restores that haven't finished: noted before a restore
-     * writes anything, so one that is cut off is put back by the next run. The game isn't planned
-     * until then. They are about this device's files, so they outlive a change of server.
+     * The safety copies of restores that haven't finished. Each is noted before a restore writes
+     * anything, so the next run puts back one that is cut off. The game isn't planned until then.
+     * They are about this device's files, so they outlive a change of server.
      */
     val pendingPutBacks: Map<GameKey, String> = emptyMap(),
     /** What sigil said of those restores, for the saves they left when their safety copy is lost. */
@@ -38,9 +38,9 @@ data class SyncRecords(
     val noCore: Set<GameKey> = emptySet(),
     /** Games whose saves can't be backed up, and why. */
     val leftOut: Map<GameKey, LeftOut> = emptyMap(),
-    /** The save root a run found in place of the one in [saveRoots] when no setting named it; the next run uses it. */
+    /** The save root a run found in place of the one in [saveRoots] when no setting named it. The next run uses it. */
     val movedRoots: Map<String, String> = emptyMap(),
-    /** Why each emulator package's last run stopped early; a run that finishes clears it. */
+    /** Why each emulator package's last run stopped early. A run that finishes clears it. */
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
 )
 
@@ -74,7 +74,7 @@ data class EmulatorError(
     val atMs: Long,
 )
 
-/** Notes [error] for [pkg]; true when its message differs from the one noted before, so the player hears of it. */
+/** Notes [error] for [pkg]. True when its message differs from the one noted before, so the player hears of it. */
 fun SyncRecords.withEmulatorError(
     pkg: String,
     error: EmulatorError,
@@ -90,7 +90,7 @@ data class GameRecord(
     val uploadedAtMs: Long? = null,
     /** The states as last synced, by their file's path below the save root. */
     val states: Map<String, StateRecord> = emptyMap(),
-    /** Where earlier versions kept one error for save and states alike; only read, by [upgraded]. */
+    /** Where earlier versions kept one error for save and states alike. Only read, by [upgraded]. */
     val lastError: String? = null,
     val errors: GameErrors = GameErrors(),
     /** The emulator package that last backed the game up. */
@@ -101,13 +101,13 @@ data class GameRecord(
     val slot: String? = null,
     /** The sigil layout the save was last synced in: for RetroArch, that of the core that plays the game. */
     val layout: String? = null,
-    /** Where alpha.2 kept [states], by slot; only read, by [withStatesByFile]. */
+    /** Where alpha.2 kept [states], by slot. Only read, by [withStatesByFile]. */
     val stateHashes: Map<Int, String> = emptyMap(),
     /** RomM's own hash of each of [stateHashes]. */
     val stateRemoteHashes: Map<Int, String> = emptyMap(),
     /** When a save or state last came down from RomM. */
     val pulledAtMs: Long? = null,
-    /** Where alpha.2 kept [SyncRecords.pendingPutBacks]; only read, by [upgraded]. */
+    /** Where alpha.2 kept [SyncRecords.pendingPutBacks]. Only read, by [upgraded]. */
     val pendingPutBack: String? = null,
     /** RomM's ID for the save last pulled, kept when RomM had no hash for it and [contentHash] is null. */
     val pulledSaveId: Int? = null,
@@ -143,7 +143,7 @@ sealed interface SyncedBase {
     }
 }
 
-/** The save last synced, with whichever slot; null when none was. */
+/** The save last synced, with whichever slot. Null when none was. */
 val GameRecord.base: SyncedBase?
     get() = contentHash?.let { SyncedBase.Hash(it) } ?: pulledSaveId?.let { SyncedBase.RommId(it) }
 
@@ -214,7 +214,7 @@ private fun SyncRecords.onlyThere(key: GameKey) = games.keys.none { it.path == k
 fun SyncRecords.forPackage(pkg: String): Map<String, GameRecord> =
     games.filterKeys { it.pkg == pkg }.mapKeys { it.key.path }
 
-/** Changes [pkg]'s record of the game; a game now matched to another ROM starts a fresh one. */
+/** Changes [pkg]'s record of the game. A game now matched to another ROM starts a fresh one. */
 internal fun SyncRecords.withGame(
     path: String,
     romId: Int,

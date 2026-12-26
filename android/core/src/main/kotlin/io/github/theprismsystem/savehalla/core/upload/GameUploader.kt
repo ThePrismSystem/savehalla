@@ -20,11 +20,15 @@ data class UploadSummary(
 )
 
 /**
- * Sends RomM the games it lacks, when the player asks for it: each game no RomM game matches, on a
- * platform RomM has, that the player didn't say RomM lacks. A disc's tracks follow once RomM has made
- * a game of its cue sheet. RomM then scans those platforms, so the games turn up in its library. A game
- * that can't be sent is noted with the reason; RomM refusing the sign-in stops the run. A game whose upload
- * was cut short goes after the others next time, so one that never gets through doesn't hold them up.
+ * Sends RomM the games it lacks, when the player asks for it. That is each game no RomM game
+ * matches, on a platform RomM has, that the player didn't say RomM lacks.
+ *
+ * A disc's tracks follow once RomM has made a game of its cue sheet. RomM then scans those
+ * platforms, so the games turn up in its library.
+ *
+ * A game that can't be sent is noted with the reason. RomM refusing the sign-in stops the run. A
+ * game whose upload was cut short goes after the others next time, so one that never gets through
+ * doesn't hold them up.
  */
 class GameUploader(
     private val uploads: GameUploads,
@@ -34,7 +38,7 @@ class GameUploader(
     private val ensureHashes: (LocalGame) -> LocalGame,
     private val uploading: (String?) -> Unit,
 ) {
-    /** Sends what RomM lacks; a run that starts while another is under way leaves it to that one. */
+    /** Sends what RomM lacks. A run that starts while another is under way leaves it to that one. */
     suspend fun run(games: List<LocalGame>): UploadSummary {
         if (!oneRun.tryLock()) return UploadSummary(emptyList(), followUp = false)
         try {
@@ -57,7 +61,7 @@ class GameUploader(
             val files = DiscFiles.of(file)
             when {
                 platform == null -> noPlatform[game.path] = game.platform.orEmpty()
-                // A playlist's discs go one by one; a sheet needs every track it names.
+                // A playlist's discs go one by one. A sheet needs every track it names.
                 files == null && file.extension.lowercase() != "m3u" -> note(game.path, file, MISSING_TRACK, true)
                 files != null && send(game, platform.id, files) -> sent += game.path to platform.id
             }
@@ -88,7 +92,7 @@ class GameUploader(
         return UploadSummary(paths.toList(), (scanned && paths.isNotEmpty()) || tracksWaiting)
     }
 
-    /** Whether RomM started a scan of [platformIds]; one it refuses or can't run leaves the games to its own scan. */
+    /** Whether RomM started a scan of [platformIds]. One it refuses or can't run leaves the games to its own scan. */
     private suspend fun scan(platformIds: List<Int>): Boolean =
         try {
             uploads.scan(platformIds)
@@ -115,7 +119,7 @@ class GameUploader(
         }
     }
 
-    /** Sends a game's first file and notes the rest; false when RomM didn't take it. */
+    /** Sends a game's first file and notes the rest. False when RomM didn't take it. */
     private suspend fun send(
         game: LocalGame,
         platformId: Int,
@@ -187,7 +191,7 @@ class GameUploader(
         }
     }
 
-    /** Keeps why the game at [path] didn't go up; false, as it didn't. */
+    /** Keeps why the game at [path] didn't go up. Returns false, as it didn't. */
     private fun note(
         path: String,
         file: File,

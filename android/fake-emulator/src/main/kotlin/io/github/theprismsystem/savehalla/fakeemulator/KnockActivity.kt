@@ -11,9 +11,9 @@ import java.net.SocketTimeoutException
 import kotlin.concurrent.thread
 
 /**
- * Knocks on SaveHalla's helper as another app would: connects to the socket named by the "socket"
- * extra, sends the frame in the "frame" extra (base64), and writes what came back to knock.txt in
- * its files folder: "answered", "closed", "silent" or "no helper".
+ * Knocks on SaveHalla's helper as another app would. It connects to the socket named by the
+ * "socket" extra and sends the frame in the "frame" extra (base64). Then it writes what came back
+ * to knock.txt in its files folder: "answered", "closed", "silent" or "no helper".
  */
 class KnockActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

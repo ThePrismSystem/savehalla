@@ -5,7 +5,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import java.io.File
 
 /**
- * The save root as the layout expects it, with [redirects] read from the folders the player picked.
+ * The save root as the layout expects it, with [redirects] read from the folders the player chose.
  * A walk shows a redirected folder where the layout looks for it, and leaves out what it replaces.
  */
 class RedirectedRootAccess(
@@ -85,7 +85,7 @@ class RedirectedRootAccess(
     override suspend fun remove(path: String) = inner.remove(real(path))
 }
 
-/** [path] as its folder lists it when it's a file, such as a moved memory card; null for a folder. */
+/** [path] as its folder lists it when it's a file, such as a moved memory card. Null for a folder. */
 internal suspend fun SaveRootAccess.fileAt(path: String): FileEntry? =
     if (walk(path, 1) != null) {
         null

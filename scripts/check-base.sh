@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The checks every repo built from these templates shares. Each CI job in
-# .github/workflows/lint.yml runs one step; run `all` locally before pushing.
-# The tools must be on PATH: CI installs the versions pinned in the workflow.
+# The checks every repo built from these templates shares. Each CI job in .github/workflows/lint.yml
+# runs one step. Run `all` locally before pushing. The tools must be on PATH: CI installs the
+# versions pinned in the workflow.
 
 # The Conventional Commits types commitlint's conventional config accepts.
 CONVENTIONAL_RE='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: .+$'

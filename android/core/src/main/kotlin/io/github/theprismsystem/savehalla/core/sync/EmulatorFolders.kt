@@ -10,8 +10,9 @@ import java.io.IOException
 import java.nio.file.Files
 
 /**
- * What an emulator's own files say about its games, read while it syncs, as only then are its save
- * root and the helper at hand: the game folders its settings name, and the games installed in it.
+ * What an emulator's own files say about its games: the game folders its settings name, and the
+ * games installed in it. These are read while the emulator syncs, as only then are its save root
+ * and the helper at hand.
  */
 class EmulatorFolders(
     private val stores: SyncStores,
@@ -35,8 +36,8 @@ class EmulatorFolders(
     }
 
     /**
-     * Keeps the folders the emulator's settings name; a change makes the next refresh rescan at once. While a
-     * settings file can't be read, the folders from before stay.
+     * Keeps the folders the emulator's settings name. A change makes the next refresh rescan at
+     * once. While a settings file can't be read, the folders from before stay.
      */
     private suspend fun noteFolders(
         definition: EmulatorDefinition,
@@ -78,7 +79,7 @@ class EmulatorFolders(
         val access: SaveRootAccess,
         val tmp: File,
     ) {
-        /** An unchanged folder keeps what was read before; a new one is identified from a copy of its marker. */
+        /** An unchanged folder keeps what was read before. A new one is identified from a copy of its marker. */
         suspend fun noteInstalled(root: String) {
             val known =
                 stores.library

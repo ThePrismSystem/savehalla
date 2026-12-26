@@ -10,8 +10,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * What SaveHalla knows about one emulator: its packages, its sigil layout (also its emulator tag in
- * RomM), what it opens, where its saves are, which of its settings sigil needs, and its states.
+ * What SaveHalla knows about one emulator:
+ * - its packages
+ * - its sigil layout, which is also its emulator tag in RomM
+ * - what it opens
+ * - where its saves are
+ * - which of its settings sigil needs
+ * - its states
  */
 @Serializable
 data class EmulatorDefinition(
@@ -22,7 +27,7 @@ data class EmulatorDefinition(
     val platforms: List<String>,
     /** Sigil platform slug to lower-case file extensions, without the dot. */
     val extensions: Map<String, List<String>>,
-    /** Candidate save roots as [PathTemplate]s; the first that exists wins. */
+    /** Candidate save roots as [PathTemplate]s. The first that exists wins. */
     val saveRoot: List<String>,
     /** The emulator's settings that name its save root, the first that does winning, tried before [saveRoot]. */
     val saveRootFrom: List<SaveRootSource> = emptyList(),
@@ -40,7 +45,7 @@ data class EmulatorDefinition(
     val folderGames: List<String> = emptyList(),
     /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
     val installedGames: List<String> = emptyList(),
-    /** The emulator's setting naming the profile it plays as; `{root}` is the save root. */
+    /** The emulator's setting naming the profile it plays as. `{root}` is the save root. */
     val profileFrom: SaveRootSource? = null,
     /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
     val perCore: Boolean = false,
@@ -145,8 +150,9 @@ private fun jsonField(
     }
 
 /**
- * Per-game memory cards that the boolean preference [key] in [file] (a [PathTemplate]) turns on: a game whose
- * [option] is still [defaultCard] then plays [card], `{serial}` standing for its serial. ARMSX2's are so.
+ * Per-game memory cards that the boolean preference [key] in [file] (a [PathTemplate]) turns on. A
+ * game whose [option] is still [defaultCard] then plays [card], `{serial}` standing for its serial.
+ * ARMSX2's are so.
  */
 @Serializable
 data class OwnCards(
@@ -164,7 +170,7 @@ data class GamePreferences(
     val keyPrefix: String,
 )
 
-/** Files whose path below the save root matches [pattern] aren't backed up; [note] tells the player. */
+/** Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player. */
 @Serializable
 data class UnreadSaves(
     val pattern: String,
@@ -188,7 +194,7 @@ fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, Strin
         }.toMap()
 }
 
-/** melonDS Android's save settings in the preferences [file] (a [PathTemplate]); the other fields are its keys. */
+/** melonDS Android's save settings in the preferences [file] (a [PathTemplate]). The other fields are its keys. */
 @Serializable
 data class MelonSaves(
     val file: String,
@@ -207,12 +213,14 @@ data class MelonSaves(
 )
 
 /**
- * The options [game]'s own settings change, from per-game INI [files] (name to text) named as [gameSettings]
- * says. Dolphin's are `<first letter>.ini`, `<first three>.ini`, then `<six-character ID>.ini`, the later
- * winning; the game's save ID is the first four characters of that ID, so any maker code matches, and files
- * for one revision of a disc are left out, since the game's revision isn't known. DuckStation's is
- * `<serial>.ini`, and
- * PCSX2's `<serial>_<CRC>.ini`.
+ * The options [game]'s own settings change, from per-game INI [files] (name to text) named as
+ * [gameSettings] says.
+ *
+ * Dolphin's are `<first letter>.ini`, `<first three>.ini`, then `<six-character ID>.ini`, the later
+ * winning. The game's save ID is the first four characters of that ID, so any maker code matches.
+ * Files for one revision of a disc are left out, since the game's revision isn't known.
+ *
+ * DuckStation's is `<serial>.ini`, and PCSX2's `<serial>_<CRC>.ini`.
  */
 fun EmulatorDefinition.gameOptions(
     files: Map<String, String>,
@@ -325,8 +333,9 @@ enum class GameSettingsNaming {
 }
 
 /**
- * The files [game]'s own settings point elsewhere, by their place below the save root: an absolute path as
- * it is, a relative one below its move's folder, which [folder] gives as a real path.
+ * The files [game]'s own settings point elsewhere, by their place below the save root. An absolute
+ * path is used as it is. A relative one is below its move's folder, which [folder] gives as a real
+ * path.
  */
 fun EmulatorDefinition.gameRedirects(
     files: Map<String, String>,

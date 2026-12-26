@@ -61,8 +61,8 @@ class LaunchAnswerTest {
 
     @Test
     fun writesStopBeforeTheHoldEnds() {
-        // Held at 1 s, the helper lets the emulator run at 61 s, whether or not this session hears of it;
-        // a restore that starts must have 5 s to finish first.
+        // Held at 1 s, the helper lets the emulator run at 61 s, whether or not this session hears
+        // of it. A restore that starts must have 5 s to finish first.
         assertTrue(LaunchAnswer.mayWrite(heldAtMs = 1_000, nowMs = 55_999))
         assertFalse(LaunchAnswer.mayWrite(heldAtMs = 1_000, nowMs = 56_000))
     }

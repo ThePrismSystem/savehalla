@@ -11,13 +11,13 @@ interface EmulatorControl {
     /** The watched packages with a process alive, after also watching [look]. */
     fun running(look: Collection<String>): Set<String>
 
-    /** Keeps [pkg]'s process held while the app asks RomM; false when it isn't held any more. */
+    /** Keeps [pkg]'s process held while the app asks RomM. False when it isn't held any more. */
     fun ack(
         pkg: String,
         pid: Int,
     ): Boolean
 
-    /** Lets [pkg]'s held process run again; does nothing when it isn't held. */
+    /** Lets [pkg]'s held process run again. Does nothing when it isn't held. */
     fun resume(
         pkg: String,
         pid: Int,
@@ -29,6 +29,6 @@ interface EmulatorControl {
     /** Lets the helper's own app draw over the emulators, for the launch popup. */
     fun allowOverlay(): Boolean
 
-    /** Adds or removes the helper's line in the firmware's boot script; false when there is none. */
+    /** Adds or removes the helper's line in the firmware's boot script. False when there is none. */
     fun setBootLine(enabled: Boolean): Boolean
 }

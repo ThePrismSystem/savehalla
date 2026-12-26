@@ -7,7 +7,7 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.security.MessageDigest
 
-/** One game's files as they were at [atMs], in [folder]; [paths] are relative to [root], the save root then. */
+/** One game's files as they were at [atMs], in [folder]. [paths] are relative to [root], the save root then. */
 data class SafetyCopy(
     val folder: File,
     val atMs: Long,
@@ -16,8 +16,8 @@ data class SafetyCopy(
 )
 
 /**
- * Copies of the files a pull is about to replace, one folder per pull named by when it was made,
- * kept [keepMs] so a save that was replaced can still be put back.
+ * Copies of the files a pull is about to replace. Each pull has one folder, named by when it was
+ * made. Copies are kept [keepMs], so a save that was replaced can still be put back.
  */
 class SafetyCopies(
     private val dir: File,
@@ -55,7 +55,7 @@ class SafetyCopies(
         return kept
     }
 
-    /** A new copy of the files [kept] holds, as they are now; those that are gone are left out. */
+    /** A new copy of the files [kept] holds, as they are now. Those that are gone are left out. */
     internal suspend fun again(
         kept: KeptCopy,
         exists: suspend (String) -> Boolean,
@@ -78,8 +78,8 @@ class SafetyCopies(
 
     /**
      * Deletes the copies [keepMs] old or older, except those in [pending], which a stopped restore
-     * still needs. A copy named with a time no clock should have shown gets the present one: its age
-     * can't be told, so it's kept [keepMs] from now.
+     * still needs. A copy named with a time no clock should have shown gets the present one. Its
+     * age can't be told, so it's kept [keepMs] from now.
      */
     fun prune(pending: Set<String> = emptySet()) {
         val now = now()
@@ -108,7 +108,7 @@ class SafetyCopies(
                 ?.let { folder to it }
         }
 
-    /** A new folder for [game]'s copy; throws when it can't be made, as on a full or read-only card. */
+    /** A new folder for [game]'s copy. Throws when it can't be made, as on a full or read-only card. */
     private fun newFolder(game: String): File {
         val base = "${now()}-${sha256(game).take(NAME_HASH)}"
         Files.createDirectories(dir.toPath())
@@ -117,7 +117,7 @@ class SafetyCopies(
             try {
                 return Files.createDirectory(folder.toPath()).toFile()
             } catch (_: FileAlreadyExistsException) {
-                // Another copy of the same game in the same moment; try the next name.
+                // Another copy of the same game in the same moment. Try the next name.
             }
         }
         throw IOException("Couldn't make a folder for the safety copy in $dir")

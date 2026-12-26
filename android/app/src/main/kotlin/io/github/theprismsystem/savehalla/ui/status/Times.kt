@@ -13,7 +13,7 @@ import java.time.ZoneId
 import java.util.Date
 import android.text.format.DateFormat as AndroidDateFormat
 
-/** The time for today, in the device's 12- or 24-hour setting; the month and day for other days. */
+/** The time for today, in the device's 12- or 24-hour setting. The month and day for other days. */
 @Composable
 internal fun time(
     ms: Long,

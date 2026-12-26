@@ -62,7 +62,7 @@ class EmulatorsViewModel(
         return EmulatorsUiState(supported, unsupported, settings.profiles)
     }
 
-    /** Watches or stops watching [pkg]; once backups have started the helper learns of it straight away. */
+    /** Watches or stops watching [pkg]. Once backups have started, the helper learns of it straight away. */
     fun watch(
         pkg: String,
         on: Boolean,

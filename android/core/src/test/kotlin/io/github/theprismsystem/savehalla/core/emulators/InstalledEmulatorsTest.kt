@@ -94,7 +94,7 @@ class InstalledEmulatorsTest {
 
     @Test
     fun bananaNativeCountsSwitchTwoGames() {
-        // Banana Native plays switch-2; the library reads its games as switch.
+        // Banana Native plays switch-2. The library reads its games as switch.
         val games = listOf(LocalGame("/s/game.nsp", 1, 1, "switch", null, null))
         assertEquals(1, InstalledEmulators.gameCounts(games, definitions)["banana-native"])
     }

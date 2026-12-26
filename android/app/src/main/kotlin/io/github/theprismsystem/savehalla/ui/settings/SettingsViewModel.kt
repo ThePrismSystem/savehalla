@@ -33,7 +33,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** The settings, the helper's state and the day's uploads; each change is written at once. */
+/** The settings, the helper's state and the day's uploads. Each change is written at once. */
 class SettingsViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
@@ -94,7 +94,7 @@ class SettingsViewModel(
         }
     }
 
-    /** The sync mode, for the header; setup chooses it too, so it is read again while shown. */
+    /** The sync mode, for the header. Setup chooses it too, so it is read again while shown. */
     val syncMode: StateFlow<SyncMode> =
         combine(ticks, changes) { _, _ -> graph.settings.read().mode }
             .flowOn(Dispatchers.IO)
@@ -114,7 +114,7 @@ class SettingsViewModel(
         }
     }
 
-    /** Adds the folder a document tree link points to, or says the location can't be used; the next run scans again. */
+    /** Adds the folder a document tree link points to, or says the location can't be used. The next run scans again. */
     fun addFolder(link: String) {
         val path = DocumentTree.toPath(link)
         folderError.value = path == null

@@ -39,7 +39,7 @@ class SetupSignInDeviceTest {
                     server.accept().use { socket ->
                         val first = socket.getInputStream().read()
                         firstBytes += first
-                        // https gets its connection closed; http gets an answer that isn't RomM's.
+                        // https gets its connection closed. http gets an answer that isn't RomM's.
                         if (first == 'G'.code) socket.getOutputStream().write(NOT_ROMM.toByteArray())
                     }
                 }

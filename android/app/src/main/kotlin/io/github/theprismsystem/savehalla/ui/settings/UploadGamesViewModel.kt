@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [signIn] is the sign-in that asks RomM to allow uploads, while it's open; [refused] says RomM didn't. */
+/** [signIn] is the sign-in that asks RomM to allow uploads, while it's open. [refused] says RomM didn't. */
 data class UploadGamesUi(
     val on: Boolean = false,
     val signIn: SignInUi? = null,
@@ -28,8 +28,9 @@ data class UploadGamesUi(
 )
 
 /**
- * "Upload games RomM doesn't have". Turning it on needs RomM to allow uploads, so without that the
- * player signs in again, asked for the wider permission; the setting turns on once RomM grants it.
+ * "Upload games RomM doesn't have". Turning it on needs RomM to allow uploads. Without that, the
+ * player signs in again and is asked for the wider permission. The setting turns on once RomM
+ * grants it.
  */
 class UploadGamesViewModel(
     app: Application,
@@ -65,7 +66,7 @@ class UploadGamesViewModel(
         }
     }
 
-    /** Closes the sign-in; the setting stays off. */
+    /** Closes the sign-in. The setting stays off. */
     fun close() {
         signIn.cancel()
         asking.value = false

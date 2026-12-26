@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Shows the focused game on a second display that takes presentations, such as the Thor's bottom
- * screen, while [activity] is started and a game has focus. It goes when the activity stops, when
- * nothing has focus, and when the display does.
+ * screen. It shows while [activity] is started and a game has focus. It goes when the activity
+ * stops, when nothing has focus, and when the display does.
  */
 class BottomScreenController(
     private val activity: ComponentActivity,
@@ -86,7 +86,7 @@ class BottomScreenController(
                 next.show()
                 screen = next
             } catch (_: WindowManager.InvalidDisplayException) {
-                // The display went between the lookup and the show; its removal calls update again.
+                // The display went between the lookup and the show. Its removal calls update again.
             }
         }
         shown.value = screen != null

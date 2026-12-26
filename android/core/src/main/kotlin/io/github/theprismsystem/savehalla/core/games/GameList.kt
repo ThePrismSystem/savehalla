@@ -54,7 +54,7 @@ object GameList {
         return names
     }
 
-    /** [emulators] names the emulator for each platform; a platform without one groups under its own name. */
+    /** [emulators] names the emulator for each platform. A platform without one groups under its own name. */
     fun rows(
         games: List<LocalGame>,
         matches: Map<String, MatchResult>,

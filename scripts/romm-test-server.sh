@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Starts RomM 5.5.2 for the RomM client's integration tests, or removes it.
-#   up    starts it on a copy of test/romm/library with the test disc added, creates the admin
-#         "itest", scans the library and prints ROMM_TEST_URL, ROMM_TEST_USER,
-#         ROMM_TEST_PASSWORD and ROMM_TEST_LIBRARY, which it also keeps in $STATE_DIR/env for
-#         scripts/device-test.sh
+#   up    starts it on a copy of test/romm/library with the test disc added. Creates the admin
+#         "itest" and scans the library. Prints ROMM_TEST_URL, ROMM_TEST_USER,
+#         ROMM_TEST_PASSWORD and ROMM_TEST_LIBRARY, and keeps them in $STATE_DIR/env for
+#         scripts/device-test.sh.
 #   down  removes the containers, their volumes and the copy of the library
 set -euo pipefail
 
@@ -49,8 +49,8 @@ up() {
   cp -R "$ROOT/test/romm/library" "$STATE_DIR/library"
   local ngc="$STATE_DIR/library/roms/ngc"
   "$ROOT/scripts/test-disc.sh" "$ngc/SaveHalla Disc (USA).iso"
-  # A second disc with the first one's name and game ID but other bytes, so a copy of neither
-  # matches one game by its hash and the end-to-end test has a "which game" question to answer.
+  # A second disc with the first one's name and game ID but other bytes. A copy of neither then
+  # matches one game by its hash, so the end-to-end test has a "which game" question to answer.
   cp "$ngc/SaveHalla Disc (USA).iso" "$ngc/SaveHalla Disc (USA) (Rev 1).iso"
   printf 'rev 1' | dd of="$ngc/SaveHalla Disc (USA) (Rev 1).iso" bs=1 seek=16384 conv=notrunc 2>/dev/null
 

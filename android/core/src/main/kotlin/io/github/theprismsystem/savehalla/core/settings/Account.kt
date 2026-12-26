@@ -4,7 +4,7 @@ package io.github.theprismsystem.savehalla.core.settings
 sealed interface Account {
     val server: String?
 
-    /** Never signed in, or signed out; [server] is the last one used, if any. */
+    /** Never signed in, or signed out. [server] is the last one used, if any. */
     data class SignedOut(
         override val server: String?,
     ) : Account
@@ -15,7 +15,7 @@ sealed interface Account {
         val scopes: Set<String>,
     ) : Account
 
-    /** RomM stopped accepting the token; nothing goes to RomM until the player signs in again. */
+    /** RomM stopped accepting the token. Nothing goes to RomM until the player signs in again. */
     data class TokenRefused(
         override val server: String?,
         val deviceId: String,

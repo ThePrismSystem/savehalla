@@ -1,8 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 /**
- * For emulators that name a game's memory card after the game's title (DuckStation's default):
- * finds the card holding the game's title ID and gives the content path sigil needs to name it.
+ * For emulators that name a game's memory card after the game's title (DuckStation's default).
+ * Finds the card holding the game's title ID and gives the content path sigil needs to name it.
  */
 object CardTitles {
     private val CARD = Regex("""^memcards/(.+)_1\.mcd$""")
@@ -10,9 +10,10 @@ object CardTitles {
     private val REGION = Regex("""\([^()]+\)""")
 
     /**
-     * The content path for a game with no card yet. The titles come from DuckStation's game database, which
-     * writes them as Redump names its files, with the region, and gives the discs of a set one title. Null
-     * for a file named some other way: a card named after it would be one DuckStation never opens.
+     * The content path for a game with no card yet. The titles come from DuckStation's game
+     * database. It writes them as Redump names its files, with the region, and gives the discs of a
+     * set one title. Null for a file named some other way, since DuckStation would never open a
+     * card named after it.
      */
     fun guessFor(target: GameTarget): String? {
         val stem = stemOf(target.game.path)

@@ -57,8 +57,8 @@ class PathPolicy(
     fun rootOf(file: File): File = allowed.map { it.real }.first { file.isIn(it) }
 
     /**
-     * The real file behind [path], with symlinks and `..` resolved, or [PathRejected] when it is outside, or
-     * when a link leads from one package's folder into another's.
+     * The real file behind [path], with symlinks and `..` resolved. [PathRejected] when it is
+     * outside, or when a link leads from one package's folder into another's.
      */
     fun check(path: String): File {
         if (!path.startsWith("/") || '\u0000' in path) throw PathRejected(path)

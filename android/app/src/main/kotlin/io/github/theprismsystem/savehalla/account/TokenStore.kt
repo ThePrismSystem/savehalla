@@ -1,6 +1,6 @@
 package io.github.theprismsystem.savehalla.account
 
-/** Where the RomM token is kept; [TokenVault] on the device. */
+/** Where the RomM token is kept. On the device this is [TokenVault]. */
 interface TokenStore {
     fun save(token: String)
 

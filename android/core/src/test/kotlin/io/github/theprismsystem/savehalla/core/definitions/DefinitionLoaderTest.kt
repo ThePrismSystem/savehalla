@@ -48,7 +48,8 @@ class DefinitionLoaderTest {
 
     @Test
     fun everyLayoutIsOneSigilOrSaveHallaReads() {
-        // hakuX's drive is folders, which SaveHalla reads itself; sigil reads Xbox saves only from an image.
+        // hakuX's drive is folders, which SaveHalla reads itself. Sigil reads Xbox saves only from
+        // an image.
         all.forEach { assertTrue(it.layout in SIGIL_LAYOUTS + XboxSaveUnit.LAYOUT, "${it.id} has layout ${it.layout}") }
     }
 
@@ -130,7 +131,7 @@ class DefinitionLoaderTest {
 
     @Test
     fun perCoreAndMelonSavesTogetherFailAtLoad() {
-        // Either alone picks how saves are found; with both, one would win without a word.
+        // Either alone settles how saves are found. With both, one would win without a word.
         val melon = all.single { it.melonSaves != null }
         assertFails { melon.copy(perCore = true) }
         assertEquals(SaveModel.Melon(checkNotNull(melon.melonSaves)), melon.saveModel)

@@ -4,9 +4,9 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import java.io.File
 
 /**
- * Gathers a game's saves into the unit that goes to RomM; sigil on the device. Which files are the
- * game's is only known once they are read (a GameCube save names its game in its header), so
- * collecting is also how the saves are found.
+ * Gathers a game's saves into the unit that goes to RomM. On the device this is sigil. Which files
+ * are the game's is only known once they are read (a GameCube save names its game in its header).
+ * So collecting is also how the saves are found.
  */
 interface SaveCollector {
     /** Writes the game's unit to [into]. */
@@ -16,9 +16,10 @@ interface SaveCollector {
     ): CollectResult
 
     /**
-     * The game IDs the saves on a memory card carry; none for a file that isn't a card. A card that
-     * can't be read may hold any game's saves: one that can't be read right now throws IOException,
-     * and one that won't read until it changes, such as a damaged card, throws [UnreadableCard].
+     * The game IDs the saves on a memory card carry. None for a file that isn't a card. A card that
+     * can't be read may hold any game's saves, so it throws. One that can't be read right now
+     * throws IOException. One that won't read until it changes, such as a damaged card, throws
+     * [UnreadableCard].
      */
     fun cardIds(
         layout: String,
@@ -30,7 +31,7 @@ interface SaveCollector {
     fun subdirs(layout: String): List<String>
 }
 
-/** [listing] is the save root's files, relative to it; empty lets sigil list the root itself. */
+/** [listing] is the save root's files, relative to it. If it is empty, sigil lists the root itself. */
 data class CollectRequest(
     val game: GameIdentity,
     val layout: String,
@@ -39,9 +40,9 @@ data class CollectRequest(
     val listing: List<String>,
     val options: Map<String, String>,
     val profile: String?,
-    /** What the last upload of this platform and emulator left; null the first time. */
+    /** What the last upload of this platform and emulator left. Null the first time. */
     val state: ByteArray?,
-    /** Folders below the save root the emulator keeps elsewhere; sigil reads them where they are. */
+    /** Folders below the save root the emulator keeps elsewhere. Sigil reads them where they are. */
     val redirects: Map<String, String> = emptyMap(),
     /** For a game of several discs, the ID of each. */
     val discIds: List<String> = emptyList(),
@@ -110,7 +111,7 @@ enum class SaveChange {
 private fun ByteArray?.contentEqualsNullable(other: ByteArray?): Boolean =
     if (this == null) other == null else other != null && contentEquals(other)
 
-/** A memory card that won't read until it changes, such as a damaged one; [reason] is why. */
+/** A memory card that won't read until it changes, such as a damaged one. [reason] is why. */
 class UnreadableCard(
     val reason: String,
 ) : Exception("The memory card can't be read ($reason)")

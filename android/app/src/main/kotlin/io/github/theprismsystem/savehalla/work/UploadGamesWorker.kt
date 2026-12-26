@@ -26,9 +26,9 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * Sends RomM the games it lacks, on unmetered networks only: twice a day while the setting is on, at
- * once when it's turned on, and again soon after a run that had RomM scan, so the games it adds are
- * read before the next day's refresh.
+ * Sends RomM the games it lacks, on unmetered networks only. It runs twice a day while the setting
+ * is on, and at once when it's turned on. It also runs again soon after a run that had RomM scan,
+ * so the games RomM adds are read before the next day's refresh.
  */
 @DeviceOnly
 class UploadGamesWorker(
@@ -56,8 +56,9 @@ class UploadGamesWorker(
                 LibraryScanner(graph.definitions, SigilGameIdentifier()).reader::ensureHashes,
             ) { path ->
                 graph.uploadingGame.value = path
-                // Android stops an ordinary job after about 10 minutes, too short for a large game. From the
-                // background it may refuse this; the upload then goes on as an ordinary job.
+                // Android stops an ordinary job after about 10 minutes, too short for a large game.
+                // From the background it may refuse this. The upload then goes on as an ordinary
+                // job.
                 if (path != null) setForegroundAsync(foreground(File(path).name))
             }
         val games =
