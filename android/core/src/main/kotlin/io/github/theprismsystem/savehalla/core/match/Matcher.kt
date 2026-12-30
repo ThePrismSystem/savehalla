@@ -123,7 +123,7 @@ class Matcher(
             } else {
                 catalog.titled(platform, key).filter { rom ->
                     !TitleIds.isAddOn(rom) &&
-                        sameRegion(regions, rom) &&
+                        TitleKey.sameRegion(regions, rom.allRegions) &&
                         (
                             titleId.isEmpty() ||
                                 TitleIds.of(rom).let { it == null || it.equals(titleId, ignoreCase = true) }
@@ -135,14 +135,6 @@ class Matcher(
             1 -> MatchResult.Matched(found.single(), MatchedBy.TITLE)
             else -> MatchResult.Several(found)
         }
-    }
-
-    private fun sameRegion(
-        regions: Set<String>,
-        rom: CatalogRom,
-    ): Boolean {
-        val theirs = rom.regions.map { it.lowercase() }.toSet() + TitleKey.regions(rom.fsName)
-        return regions.isEmpty() || theirs.isEmpty() || WORLD in regions + theirs || regions.any { it in theirs }
     }
 
     /** The game's ID, from its file or else its file's name. Empty when neither says. */
@@ -176,9 +168,5 @@ class Matcher(
             byId.isEmpty() -> MatchResult.NotInRomm
             else -> MatchResult.Several(byId)
         }
-    }
-
-    private companion object {
-        const val WORLD = "world"
     }
 }

@@ -140,10 +140,27 @@ internal class SavedGames(
                 .values
                 .flatten()
                 .toSet()
+        val standIns = standInsFor(nobodys, area)
+        found += standIns.keys
+        nobodys -= standIns.values.flatten().toSet()
         // A save nobody owns may be of a game whose ID can't be read, which the player is told of.
         val nameless = if (nobodys.isEmpty()) emptyList() else shelf.all.filter { it.identity == null }
         return found + nameless
     }
+
+    /** An update or DLC for each game that has one of the saves [left] but no file known to be it. */
+    private fun standInsFor(
+        left: Set<SaveClaim>,
+        area: SaveArea.ById,
+    ): Map<LocalGame, List<SaveClaim>> =
+        shelf.withoutGame
+            .filter { area.claimsOf(it, left).isNotEmpty() }
+            .groupBy { it.titleId }
+            .values
+            // One RomM has, then the largest, which may hold the game too.
+            .map { all -> all.maxWith(compareBy({ inRomm.romsOf(it).isNotEmpty() }, { it.size })) }
+            .mapNotNull { shelf.keep(it, it.copy(standsIn = true)) }
+            .associateWith { area.claimsOf(it, left) }
 
     /** [games] with those first that look like the RomM games whose IDs are on the saves [left]. */
     private fun likeliestFirst(

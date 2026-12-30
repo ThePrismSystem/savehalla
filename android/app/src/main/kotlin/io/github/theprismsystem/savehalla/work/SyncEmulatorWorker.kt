@@ -97,7 +97,7 @@ class SyncEmulatorWorker(
                 when (val problem = ran.first.problemOf()) {
                     EmulatorProblem.Gone -> graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
                     EmulatorProblem.Unchanged -> Unit
-                    is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message, ran = true)
+                    is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message, problem.ran)
                 }
                 val reported = report(pkg, ran)
                 // A helper that went away mid-run can leave games unread. Run again once it's back.

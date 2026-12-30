@@ -2,10 +2,10 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.plays
-import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.TitleKey
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
@@ -23,11 +23,14 @@ internal class GameShelf(
             .associateByTo(LinkedHashMap()) { it.path }
     private val unsaved = mutableMapOf<String, LocalGame>()
 
-    /** The Switch updates and DLC among the files, which are no games but know the ID of theirs. */
-    private val addOns =
-        mutableMapOf<String, GameIdentity>().also { all ->
-            library.read().games.forEach { all.note(it) }
-        }
+    /** The Switch updates and DLC among the files, by path. */
+    private val addOns = mutableMapOf<String, LocalGame>()
+
+    init {
+        library.read().games.forEach(::noteAddOn)
+        // Which of them stand in for a game is found again, as the game itself may be here by now.
+        games -= addOns.keys
+    }
 
     val all: List<LocalGame> get() = games.values.toList()
 
@@ -37,9 +40,15 @@ internal class GameShelf(
     fun titled(keys: Collection<String>): List<LocalGame> =
         keys.flatMap { titles[it].orEmpty() }.distinct().mapNotNull(games::get)
 
-    /** The IDs of the games that the updates and DLC here are for, by the [TitleKey] of their names. */
-    fun idsOfAddOns(): List<Pair<String, String>> =
-        addOns.map { (path, game) -> TitleKey.ofRelease(path.substringAfterLast('/')) to game.titleId }
+    /** The Switch updates and DLC here. They are no games, but know the ID of theirs. */
+    val updatesAndDlc: List<LocalGame> get() = addOns.values.toList()
+
+    /** Those of [updatesAndDlc] whose game no file here is known to be. */
+    val withoutGame: List<LocalGame>
+        get() {
+            val here = games.values.map { it.titleId }.toSet()
+            return updatesAndDlc.filter { it.titleId !in here }
+        }
 
     fun isUnread(game: LocalGame): Boolean = game.identifiedBy != reader.version && !game.isFolder
 
@@ -54,18 +63,19 @@ internal class GameShelf(
         return keep(before, reader.open(before)).also { if (before.hashes == null) save() }
     }
 
-    /** [game] as [identity] says it is, when its file couldn't tell. */
-    fun name(
-        game: LocalGame,
-        identity: GameIdentity,
-    ): LocalGame? = keep(game, game.copy(identity = identity, identifiedBy = reader.version))
+    private fun noteAddOn(file: LocalGame) {
+        if (file.identity?.isAddOn == true && PlatformSlugs.anyOf(definition.platforms, file.platform)) {
+            addOns[file.path] = file
+        }
+    }
 
-    private fun keep(
+    /** Keeps [read], what is known of [before] now. Null when that shows it's of another system. */
+    fun keep(
         before: LocalGame,
         read: LocalGame,
     ): LocalGame? {
         if (read != before) unsaved[read.path] = read
-        addOns.note(read)
+        noteAddOn(read)
         if (definition.plays(read)) games[read.path] = read else games -= read.path
         return games[read.path]
     }
@@ -75,7 +85,17 @@ internal class GameShelf(
         pkg: String = "",
         savedIn: Set<String>? = null,
     ) {
-        val now = { games: List<LocalGame> -> games.map { marked(read(it), pkg, savedIn) } }
+        val ids =
+            games.values
+                .filter { !it.standsIn }
+                .mapNotNull { it.identity?.titleId }
+                .toSet()
+        val now = { games: List<LocalGame> ->
+            games.map { stored ->
+                val game = marked(read(stored), pkg, savedIn)
+                if (game.standsIn && game.titleId in ids) game.copy(standsIn = false) else game
+            }
+        }
         val known = library.read().games
         // Worked out again inside the update, as another emulator's sync may have noted something since.
         if (now(known) != known) library.update { it.copy(games = now(it.games)) }
@@ -104,9 +124,4 @@ internal class GameShelf(
         /** How many IDs are read between two writes. */
         const val SAVE_EVERY = 20
     }
-}
-
-/** Notes [file]'s ID if it's an update or DLC. */
-private fun MutableMap<String, GameIdentity>.note(file: LocalGame) {
-    file.identity?.takeIf { it.isAddOn }?.let { put(file.path, it) }
 }

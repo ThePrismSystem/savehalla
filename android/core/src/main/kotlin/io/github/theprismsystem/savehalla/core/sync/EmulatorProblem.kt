@@ -12,6 +12,8 @@ sealed interface EmulatorProblem {
 
     data class Noted(
         val message: String,
+        /** Whether the run finished all the same. */
+        val ran: Boolean,
     ) : EmulatorProblem
 }
 
@@ -20,7 +22,7 @@ fun SyncResult.problemOf(): EmulatorProblem =
     when (this) {
         is SyncResult.Ran ->
             // A run that fell back to a backup says why until a full run clears it.
-            fallback?.let { EmulatorProblem.Noted(it) }
+            fallback?.let { EmulatorProblem.Noted(it, ran = outcome is BackupOutcome.Done) }
                 ?: if (outcome is BackupOutcome.Done) EmulatorProblem.Gone else EmulatorProblem.Unchanged
         is SyncResult.Skipped ->
             when (reason) {

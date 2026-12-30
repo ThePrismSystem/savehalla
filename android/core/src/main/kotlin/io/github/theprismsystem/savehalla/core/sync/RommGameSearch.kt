@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.TitleIds
+import io.github.theprismsystem.savehalla.core.match.TitleKey
 import io.github.theprismsystem.savehalla.core.match.hasSizeOf
 import io.github.theprismsystem.savehalla.core.match.isArchive
 import io.github.theprismsystem.savehalla.core.match.titleKeys
@@ -45,7 +46,7 @@ internal class RommGameSearch(
     private fun filesOf(rom: CatalogRom): List<LocalGame> {
         val answered = shelf.all.filter { answers.byPath[it.path] == rom.id }.mapNotNull(shelf::open)
         return answered.ifEmpty { titled(rom) }.ifEmpty {
-            listOfNotNull(bySize(rom) ?: byId(rom) ?: byHash(rom))
+            listOfNotNull(bySize(rom) ?: byId(rom) ?: byHash(rom) ?: shelf.standIn { rom in romsOf(it) })
         }
     }
 
@@ -91,13 +92,27 @@ internal class RommGameSearch(
         rom: CatalogRom,
     ): LocalGame? = shelf.open(game)?.takeIf { rom in romsOf(it) }
 
-    private fun romsOf(game: LocalGame): List<CatalogRom> =
+    fun romsOf(game: LocalGame): List<CatalogRom> =
         when (val match = matcher.match(game, catalog, answers)) {
             is MatchResult.Matched -> listOf(match.rom)
             is MatchResult.Several -> match.candidates
             MatchResult.NotInRomm -> emptyList()
         }
 }
+
+/**
+ * Takes the largest update or DLC that is [theirs] for its game, when no file is known to be the game. A file of
+ * the same title without an ID may be, so then none is taken.
+ */
+private fun GameShelf.standIn(theirs: (LocalGame) -> Boolean): LocalGame? {
+    val unnamed = all.filter { it.identity == null }.map { it.releaseTitle }.toSet()
+    return withoutGame
+        .filter { theirs(it) && it.releaseTitle !in unnamed }
+        .maxByOrNull { it.size }
+        ?.let { keep(it, it.copy(standsIn = true)) }
+}
+
+private val LocalGame.releaseTitle get() = TitleKey.ofRelease(path.substringAfterLast('/'))
 
 private fun GameShelf.onPlatformOf(rom: CatalogRom): List<LocalGame> = all.filter { isOnPlatformOf(it, rom) }
 

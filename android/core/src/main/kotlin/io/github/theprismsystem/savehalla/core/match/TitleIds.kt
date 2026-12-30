@@ -15,7 +15,7 @@ object TitleIds {
     private val IN_NAMES: Map<String, (String) -> String?> =
         mapOf(
             // An update's or a DLC's ID isn't the game's.
-            "switch" to { name -> bracketed(name)?.takeIf { !isOfAddOn(it) } },
+            "switch" to { name -> BRACKETED.findAll(name).map { it.groupValues[1] }.firstOrNull { !isOfAddOn(it) } },
             "3ds" to ::bracketed,
             // Sigil's ID for a Wii U game is the half that differs.
             "wiiu" to { name -> bracketed(name)?.takeLast(8) },
@@ -43,7 +43,8 @@ object TitleIds {
 
     /** The ID of the game that [rom]'s file is an update or DLC for, going by its name. Null when it's neither. */
     fun gameOfAddOn(rom: CatalogRom): String? {
-        if (!PlatformSlugs.same(rom.platformSlug, "switch")) return null
+        // A file with the game and its update can name both.
+        if (!PlatformSlugs.same(rom.platformSlug, "switch") || inName("switch", rom.fsName) != null) return null
         // Several DLC in one file have an x for the digits that differ.
         return ADD_ON
             .findAll(rom.fsName)

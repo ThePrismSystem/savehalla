@@ -54,4 +54,16 @@ class TitleIdsTest {
         assertEquals(null, TitleIds.gameOfAddOn(rom("Kart [0100152000022000].nsp")))
         assertEquals(null, TitleIds.gameOfAddOn(rom("Kart.nsp")))
     }
+
+    /** A file with the game and its update names both. */
+    @Test
+    fun aGameIdInTheNameWins() {
+        for (name in listOf(
+            "Kart [0100152000022000][0100152000022800].nsp",
+            "Kart [0100152000022800][0100152000022000].nsp",
+        )) {
+            assertFalse(TitleIds.isAddOn(rom(name)))
+            assertEquals("0100152000022000", TitleIds.of(rom(name)))
+        }
+    }
 }

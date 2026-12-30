@@ -12,7 +12,20 @@ import kotlin.test.assertTrue
 class LibraryScansTest : EmulatorSyncFixture() {
     /** Each emulator has its own sync, and all start at once after the setup. */
     @Test
-    fun aSyncWaitsForTheScanOfAnotherAndUsesIt() {
+    fun aSyncWaitsForTheScanOfAnotherAndUsesIt() = scansOnce()
+
+    /** Such as an SD card that is out. The next sync scans again, but not each of those that waited. */
+    @Test
+    fun aScanThatCouldNotReadAFolderIsSharedToo() {
+        settings.update { it.copy(gameFolders = it.gameFolders + File(dir, "out").path) }
+        scansOnce()
+        assertEquals(0, stores.times.read().libraryMs)
+        onClock = {}
+        sync()
+        assertEquals(2, library.read().games.size)
+    }
+
+    private fun scansOnce() {
         write(gci)
         val scanning = CountDownLatch(1)
         val goOn = CountDownLatch(1)

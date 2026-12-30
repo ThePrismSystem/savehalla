@@ -56,6 +56,12 @@ object TitleKey {
             Normalizer.Form.NFC,
         )
 
+    /** Whether games of the regions [one] and [other] can be the same. One without a region can be any. */
+    fun sameRegion(
+        one: Set<String>,
+        other: Set<String>,
+    ): Boolean = one.isEmpty() || other.isEmpty() || "world" in one + other || one.any { it in other }
+
     /** The regions named in round brackets, such as `(USA, Europe)`, lower-cased. */
     fun regions(name: String): Set<String> =
         BRACKETED

@@ -309,7 +309,8 @@ each save on the device and in RomM:
 
 If a save has the ID of a RomM game, but SaveHalla cannot find the file of that game, the Emulators
 screen gives the name of the game. An update or DLC file of a Switch game is not a game of its own.
-SaveHalla shows only the base game.
+SaveHalla shows only the base game. If SaveHalla does not find a file of the base game, it uses the
+update or DLC file for the save.
 
 SaveHalla cannot always find a game that you renamed if its only save is in RomM. This occurs when
 the file has no ID and its size is different from RomM's. After the game has a save on the device,
@@ -347,10 +348,10 @@ the game's file. For a Switch game, SaveHalla can use the ID on the save if it f
 these places:
 
 - The name of the file, for example `Game [0100152000022000].xci`
-- A RomM game with the same title
-- An update or DLC with the same title, on the device or in RomM
+- A RomM game with the same title and region
+- An update or DLC with the same title and region, on the device or in RomM
 
-The title must have only one ID, and only one file on the device can have that title.
+Only one file on the device can have that title.
 
 ## Games that RomM does not have
 

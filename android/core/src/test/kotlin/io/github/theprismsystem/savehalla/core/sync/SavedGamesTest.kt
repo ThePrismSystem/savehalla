@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -406,6 +407,7 @@ class SavedGamesTest : ShippedSyncFixture() {
         switchGame("Kirby [a].nsp", ZELDA, update(ZELDA))
         switchGame("Kirby [b].nsp", "0100152000022000", "0100152000022800")
         put("$peanutsSaves/$ZELDA/save.dat")
+        put("$peanutsSaves/0100152000022000/save.dat")
         syncPeanuts()
         assertEquals(emptyList(), requests)
     }
@@ -439,8 +441,135 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertEquals(1, records.read().games.size)
     }
 
+    /** Sigil gives the ID of the update in a file that holds the game and its update. */
+    @Test
+    fun anUpdateStandsInForAGameWithoutAFile() {
+        switchGame("Zelda [Merged].nsp", ZELDA, update(ZELDA))
+        switchGame("Zelda [DLC].nsp", ZELDA, dlc(ZELDA))
+        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(listOf(9), saves.map { it.romId })
+        assertEquals(setOf("Zelda [Merged].nsp"), found().keys)
+        assertEquals(1, library.read().withSaves(records.read()).size)
+        // The game turns up, so its file takes over, with what was synced.
+        switchGame("Zelda.nsp", ZELDA)
+        now += DAY
+        syncPeanuts()
+        assertEquals(setOf("Zelda.nsp"), found().keys)
+        assertEquals(
+            setOf("Zelda.nsp"),
+            records
+                .read()
+                .games.keys
+                .map { File(it.path).name }
+                .toSet(),
+        )
+        assertEquals(1, saves.size)
+        assertTrue(library.read().games.none { it.standsIn })
+    }
+
+    @Test
+    fun anUpdateStandsInForAGameWithAnotherName() {
+        switchGame("MK8D.xci", "")
+        switchGame("Mario Kart [${update(ZELDA)}].nsp", ZELDA, update(ZELDA))
+        roms += rom(9, "Mario Kart [$ZELDA].nsp", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
+
+    @Test
+    fun anUpdateStandsInForASaveOnlyRommHas() {
+        switchGame("Zelda [Merged].nsp", ZELDA, update(ZELDA))
+        switchGame("Mario.nsp", "0100152000022000")
+        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
+        remoteSaves += inRomm(9)
+        put("$peanutsSaves/0100152000022000/save.dat")
+        syncPeanuts()
+        assertEquals(setOf("Zelda [Merged].nsp", "Mario.nsp"), found().keys)
+    }
+
+    /** An older version sent the save to the update's entry in RomM. */
+    @Test
+    fun anUpdateDoesNotStandInForAFileOfItsTitle() {
+        switchGame("Kirby and the Forgotten Land.xci", "")
+        switchGame("v-kirby_and_the_forgotten_land_v65536.nsp", ZELDA, update(ZELDA))
+        switchGame("Mario.nsp", "0100152000022000")
+        roms += rom(9, "Kirby and the Forgotten Land.xci", "switch")
+        roms += rom(8, "v-kirby_and_the_forgotten_land_v65536.nsp", "switch")
+        remoteSaves += inRomm(8)
+        put("$peanutsSaves/0100152000022000/save.dat")
+        syncPeanuts()
+        assertEquals(setOf("Mario.nsp"), found().keys)
+    }
+
+    @Test
+    fun aNameLikeAReleaseIsAlsoReadAsItIs() {
+        for (name in listOf("pac-man_world_re_pac.xci", "v-kirby_and_the_forgotten_land.xci")) {
+            File(games, name).delete()
+            switchGame(name, "")
+            roms.clear()
+            roms += CatalogRom(9, null, name, "switch", ZELDA, emptyList(), null, emptySet())
+            put("$peanutsSaves/$ZELDA/save.dat", name)
+            now += DAY
+            saves.clear()
+            syncPeanuts()
+            assertEquals(listOf(9), saves.map { it.romId }, name)
+            File(games, name).delete()
+        }
+    }
+
+    @Test
+    fun theRegionAndTheSaveTellWhichIdATitleHas() {
+        switchGame("Kirby (USA).xci", "")
+        roms += rom(9, "Kirby (USA).xci", "switch", titleId = ZELDA)
+        roms += rom(8, "Kirby (Japan).xci", "switch", titleId = "0100152000022000")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        put("$peanutsSaves/0100152000022000/save.dat")
+        syncPeanuts()
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
+
+    /** The older record names the game in RomM, the newer one the update there. */
+    @Test
+    fun theRecordOfTheSameRommGameIsKept() {
+        switchGame("Zelda.nsp", ZELDA)
+        switchGame("Zelda [Update].nsp", ZELDA, update(ZELDA))
+        switchGame("Zelda [DLC].nsp", ZELDA, dlc(ZELDA))
+        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        records.update {
+            it.copy(
+                games =
+                    mapOf(
+                        GameKey(peanuts, File(games, "Zelda [Update].nsp").path) to
+                            GameRecord(9, pkg = peanuts, uploadedAtMs = 5, emulatorVersion = "old"),
+                        GameKey(peanuts, File(games, "Zelda [DLC].nsp").path) to
+                            GameRecord(7, pkg = peanuts, uploadedAtMs = 6, emulatorVersion = "other"),
+                    ),
+            )
+        }
+        stores.giveAddOnsToTheirGames(peanuts, listOf(target("Zelda.nsp")))
+        assertEquals(
+            listOf("old"),
+            records
+                .read()
+                .games.values
+                .map { it.emulatorVersion },
+        )
+    }
+
+    private fun target(name: String): GameTarget {
+        val path = File(games, name).path
+        val files = games.listFiles().orEmpty().map { LocalGame(it.path, 1, 1, "switch", identities[it.name], null) }
+        library.update { it.copy(games = files) }
+        return GameTarget(files.single { it.path == path }, 9, path)
+    }
+
     @Test
     fun aQuestionAboutAnUpdateIsTakenBack() {
+        switchGame("Zelda.nsp", ZELDA)
         switchGame("Zelda [Update].nsp", ZELDA, update(ZELDA))
         put("$peanutsSaves/$ZELDA/save.dat")
         val conflict = Conflict(File(games, "Zelda [Update].nsp").path, 9, peanuts)
