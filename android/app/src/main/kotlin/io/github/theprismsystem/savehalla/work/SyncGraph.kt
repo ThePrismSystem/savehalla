@@ -253,6 +253,7 @@ class SyncGraph private constructor(
             waiting = sync.queuedPackages().size,
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
             failing = StatusModel.failing(records.read(), settings.read().watched),
+            noted = StatusModel.noted(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
             leftOut = records.read().leftOutCount(settings.read().watched),
             scanned =

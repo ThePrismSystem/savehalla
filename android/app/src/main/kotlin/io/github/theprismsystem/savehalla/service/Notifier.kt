@@ -109,6 +109,8 @@ class Notifier(
                 AttentionKind.SYNC_FAILED ->
                     context.getString(R.string.notif_sync_failed_title, game.orEmpty()) to
                         context.getString(R.string.notif_failed_text, detail.orEmpty())
+                AttentionKind.EMULATOR_NOTE ->
+                    context.getString(R.string.notif_emulator_note_title, game.orEmpty()) to detail.orEmpty()
                 AttentionKind.NEEDS_PROFILE ->
                     string(R.string.notif_profile_title) to
                         context.getString(R.string.notif_profile_text, game.orEmpty())
@@ -148,6 +150,8 @@ class Notifier(
                 context.resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
             is Summary.Failing ->
                 context.resources.getQuantityString(R.plurals.status_failing, summary.count, summary.count)
+            is Summary.Noted ->
+                context.resources.getQuantityString(R.plurals.status_noted, summary.count, summary.count)
             is Summary.LeftOut ->
                 context.resources.getQuantityString(R.plurals.status_left_out, summary.count, summary.count)
             Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)

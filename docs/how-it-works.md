@@ -343,8 +343,14 @@ file, the game can still match a RomM game by file or by name. But SaveHalla can
 and the Games screen tells you.
 
 Some games do not need an ID in their file. The saves of RetroArch and WatermelonDS have the name of
-the game's file. For a Switch game, SaveHalla can use the ID on the save if one RomM game has that ID
-and the name of the file.
+the game's file. For a Switch game, SaveHalla can use the ID on the save if it finds that ID in one of
+these places:
+
+- The name of the file, for example `Game [0100152000022000].xci`
+- A RomM game with the same title
+- An update or DLC with the same title, on the device or in RomM
+
+The title must have only one ID, and only one file on the device can have that title.
 
 ## Games that RomM does not have
 

@@ -120,7 +120,7 @@ class GameUploader(
         val inOrder = games.sortedWith(compareBy({ it.path in stopped }, { it.size }))
         return inOrder.asSequence().map(reads.identify).filter { game ->
             // An update or DLC is no game, which a file no sync has opened can still turn out to be.
-            game.identity?.addOn != true &&
+            game.identity?.isAddOn != true &&
                 !game.isFolder &&
                 game.installedBy == null &&
                 game.platform != null &&

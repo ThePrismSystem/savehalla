@@ -222,16 +222,20 @@ private fun Headline(
 }
 
 @Composable
+private fun uploadingText(games: List<String>): String =
+    games.singleOrNull()?.let { stringResource(R.string.status_uploading_one, it) }
+        ?: pluralStringResource(R.plurals.status_uploading_many, games.size, games.size)
+
+@Composable
 private fun summaryText(summary: Summary): String =
     when (summary) {
         Summary.AllInRomm -> stringResource(R.string.status_all_in_romm)
-        is Summary.Uploading ->
-            summary.games.singleOrNull()?.let { stringResource(R.string.status_uploading_one, it) }
-                ?: pluralStringResource(R.plurals.status_uploading_many, summary.games.size, summary.games.size)
+        is Summary.Uploading -> uploadingText(summary.games)
         is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
         is Summary.Scanning -> pluralStringResource(R.plurals.status_scanning, summary.games, summary.games)
         is Summary.Waiting -> pluralStringResource(R.plurals.status_waiting, summary.count, summary.count)
         is Summary.Failing -> pluralStringResource(R.plurals.status_failing, summary.count, summary.count)
+        is Summary.Noted -> pluralStringResource(R.plurals.status_noted, summary.count, summary.count)
         is Summary.LeftOut -> pluralStringResource(R.plurals.status_left_out, summary.count, summary.count)
         Summary.HelperStopped -> stringResource(R.string.status_helper_stopped)
         Summary.NoFilesAccess -> stringResource(R.string.status_no_files_access)

@@ -23,6 +23,12 @@ internal class GameShelf(
             .associateByTo(LinkedHashMap()) { it.path }
     private val unsaved = mutableMapOf<String, LocalGame>()
 
+    /** The Switch updates and DLC among the files, which are no games but know the ID of theirs. */
+    private val addOns =
+        mutableMapOf<String, GameIdentity>().also { all ->
+            library.read().games.forEach { all.note(it) }
+        }
+
     val all: List<LocalGame> get() = games.values.toList()
 
     /** The paths of the games called each [TitleKey]. The names don't change while a run reads the files. */
@@ -30,6 +36,10 @@ internal class GameShelf(
 
     fun titled(keys: Collection<String>): List<LocalGame> =
         keys.flatMap { titles[it].orEmpty() }.distinct().mapNotNull(games::get)
+
+    /** The IDs of the games that the updates and DLC here are for, by the [TitleKey] of their names. */
+    fun idsOfAddOns(): List<Pair<String, String>> =
+        addOns.map { (path, game) -> TitleKey.ofRelease(path.substringAfterLast('/')) to game.titleId }
 
     fun isUnread(game: LocalGame): Boolean = game.identifiedBy != reader.version && !game.isFolder
 
@@ -55,6 +65,7 @@ internal class GameShelf(
         read: LocalGame,
     ): LocalGame? {
         if (read != before) unsaved[read.path] = read
+        addOns.note(read)
         if (definition.plays(read)) games[read.path] = read else games -= read.path
         return games[read.path]
     }
@@ -93,4 +104,9 @@ internal class GameShelf(
         /** How many IDs are read between two writes. */
         const val SAVE_EVERY = 20
     }
+}
+
+/** Notes [file]'s ID if it's an update or DLC. */
+private fun MutableMap<String, GameIdentity>.note(file: LocalGame) {
+    file.identity?.takeIf { it.isAddOn }?.let { put(file.path, it) }
 }

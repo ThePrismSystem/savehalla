@@ -14,6 +14,7 @@ object TitleKey {
     private val NOT_A_LETTER = Regex("""[^\p{L}\p{Nd}]""")
     private val LATIN_MARKS = Regex("""(?<=\p{IsLatin})\p{M}+""")
     private val BRACKETED = Regex("""\(([^)]*)\)""")
+    private val RELEASE = Regex("""^[a-z0-9]{1,8}-([a-z0-9]+(?:_[a-z0-9]+)+?)(?:_v\d+)?\.[a-z0-9]{2,4}$""")
     private val REGIONS =
         setOf(
             "usa",
@@ -41,6 +42,12 @@ object TitleKey {
             .replace("&", " and ")
             .lowercase()
             .replace(NOT_A_LETTER, "")
+
+    /**
+     * As [of], for a file that may have a release name, such as `v-kirby_and_the_forgotten_land_v65536.nsp`:
+     * the group's tag, the words with underscores and the version.
+     */
+    fun ofRelease(name: String): String = of(name.replace(RELEASE) { it.groupValues[1].replace('_', ' ') })
 
     /** Latin letters lose their accents (é to e). Marks on other scripts, such as kana's, stay. */
     private fun withoutAccents(name: String): String =

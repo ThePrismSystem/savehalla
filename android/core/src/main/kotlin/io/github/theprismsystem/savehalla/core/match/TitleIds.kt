@@ -5,11 +5,17 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 /** The systems whose every game has an ID of its own in its file, so none needs a hash to be told apart. */
 object TitleIds {
     private val BRACKETED = Regex("""\[([0-9A-F]{16})]""", RegexOption.IGNORE_CASE)
+    private val ADD_ON = Regex("""\[([0-9A-F]{13}[0-9A-FX]{3})]""", RegexOption.IGNORE_CASE)
     private val SONY = Regex("""(?<![A-Z0-9])([A-Z]{4})-?(\d{5})(?!\d)""")
+    private const val ID_LENGTH = 16
+    private const val HEX = 16
+    private const val GAME_STEP = 0x2000uL
+    private const val UPDATE = 0x800uL
+    private const val DLC = 0x1000uL
     private val IN_NAMES: Map<String, (String) -> String?> =
         mapOf(
-            // An update's or a DLC's ID ends otherwise, and isn't the game's.
-            "switch" to { name -> bracketed(name)?.takeIf { it.endsWith("000") } },
+            // An update's or a DLC's ID isn't the game's.
+            "switch" to { name -> bracketed(name)?.takeIf { !isOfAddOn(it) } },
             "3ds" to ::bracketed,
             // Sigil's ID for a Wii U game is the half that differs.
             "wiiu" to { name -> bracketed(name)?.takeLast(8) },
@@ -23,9 +29,28 @@ object TitleIds {
     /** Whether [titleId] is only the start of a disc sigil took for a GameCube game's ID. */
     fun isNone(titleId: String): Boolean = titleId.uppercase() in NOT_IDS
 
+    /**
+     * Whether the Switch ID [id] is an update's or a DLC's. A game's ID is a multiple of 0x2000. Its update
+     * has 0x800 more and its DLC 0x1000 or more. A game's other programs come right after it.
+     */
+    fun isOfAddOn(id: String): Boolean {
+        val offset = (id.toULongOrNull(HEX) ?: 0uL) % GAME_STEP
+        return id.length == ID_LENGTH && (offset == UPDATE || offset >= DLC)
+    }
+
     /** Whether [rom]'s file is an update or DLC, going by the ID in its name. RomM gives these their game's ID. */
-    fun isAddOn(rom: CatalogRom): Boolean =
-        PlatformSlugs.same(rom.platformSlug, "switch") && bracketed(rom.fsName)?.endsWith("000") == false
+    fun isAddOn(rom: CatalogRom): Boolean = gameOfAddOn(rom) != null
+
+    /** The ID of the game that [rom]'s file is an update or DLC for, going by its name. Null when it's neither. */
+    fun gameOfAddOn(rom: CatalogRom): String? {
+        if (!PlatformSlugs.same(rom.platformSlug, "switch")) return null
+        // Several DLC in one file have an x for the digits that differ.
+        return ADD_ON
+            .findAll(rom.fsName)
+            .map { it.groupValues[1].replace('x', '0', ignoreCase = true) }
+            .firstOrNull(::isOfAddOn)
+            ?.let { "%016X".format((it.toULong(HEX) / GAME_STEP * GAME_STEP).toLong()) }
+    }
 
     /** Whether every game on [platform] has an ID. */
     fun areOn(platform: String?): Boolean = platform != null && PlatformSlugs.canonical(platform) in IN_NAMES

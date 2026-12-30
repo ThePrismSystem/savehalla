@@ -313,11 +313,16 @@ class SavedGamesTest : ShippedSyncFixture() {
     private fun switchGame(
         file: String,
         id: String,
-        addOn: Boolean = false,
+        serial: String = id,
     ) {
         File(games, file).writeText("switch $file")
-        if (id.isNotEmpty()) identities[file] = GameIdentity("switch", id, id, id, 0, addOn)
+        if (id.isNotEmpty()) identities[file] = GameIdentity("switch", id, id, serial, 0)
     }
+
+    /** The serial of the update of the game [id], and of a DLC of it. */
+    private fun update(id: String) = id.dropLast(3) + "800"
+
+    private fun dlc(id: String) = "%016X".format(id.toLong(16) + 0x1001)
 
     private fun syncPeanuts(): SyncResult.Ran {
         settings.update { it.copy(watched = setOf(peanuts)) }
@@ -340,7 +345,7 @@ class SavedGamesTest : ShippedSyncFixture() {
     @Test
     fun aSwitchUpdateOrDlcIsNoGame() {
         switchGame("Zelda.nsp", ZELDA)
-        switchGame("Zelda [Update].nsp", ZELDA, addOn = true)
+        switchGame("Zelda [Update].nsp", ZELDA, update(ZELDA))
         roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
         put("$peanutsSaves/$ZELDA/save.dat")
         // One from before SaveHalla knew the difference.
@@ -350,6 +355,123 @@ class SavedGamesTest : ShippedSyncFixture() {
         val update = File(games, "Zelda [Update].nsp").path
         records.update { it.copy(games = it.games + (GameKey(peanuts, update) to GameRecord(9))) }
         assertEquals(listOf("Zelda.nsp"), library.read().withSaves(records.read()).map { File(it.path).name })
+    }
+
+    @Test
+    fun anUpdateNamesTheGameWhoseFileCannot() {
+        switchGame("Mario Kart 8 Deluxe.xci", "")
+        switchGame("Mario Kart 8 Deluxe [${update(ZELDA)}][v1].nsp", ZELDA, update(ZELDA))
+        switchGame("Mario Kart 8 Deluxe [Wave 1-6][010015200002300x].nsp", ZELDA, dlc(ZELDA))
+        roms += rom(9, "Mario Kart 8 Deluxe.xci", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        val ran = syncPeanuts()
+        assertEquals(emptyList(), ran.needsAnswer)
+        assertEquals(setOf("Mario Kart 8 Deluxe.xci"), found().keys)
+        assertEquals(ZELDA, requests.single().game.titleId)
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
+
+    @Test
+    fun anUpdateWithAReleaseNameNamesItsGameToo() {
+        switchGame("Kirby and the Forgotten Land.xci", "")
+        switchGame("v-kirby_and_the_forgotten_land_v65536.nsp", ZELDA, update(ZELDA))
+        roms += rom(9, "Kirby and the Forgotten Land.xci", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(listOf(File(games, "Kirby and the Forgotten Land.xci").path), requests.map { it.contentPath })
+    }
+
+    @Test
+    fun anUpdateInRommNamesTheGameToo() {
+        switchGame("Kirby and the Forgotten Land.xci", "")
+        roms += rom(9, "Kirby and the Forgotten Land.xci", "switch")
+        roms += rom(8, "Kirby and the Forgotten Land [${update(ZELDA)}][v1].nsp", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
+
+    @Test
+    fun aGameIsNamedByTheIdInItsFileName() {
+        switchGame("n-sonic [$ZELDA].nsp", "")
+        roms += rom(9, "n-sonic [$ZELDA].nsp", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
+
+    @Test
+    fun updatesOfTwoGamesWithOneNameNameNeither() {
+        switchGame("Kirby.xci", "")
+        switchGame("Kirby [a].nsp", ZELDA, update(ZELDA))
+        switchGame("Kirby [b].nsp", "0100152000022000", "0100152000022800")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(emptyList(), requests)
+    }
+
+    /** What an older version noted of the update goes to the game, so it isn't asked about or sent again. */
+    @Test
+    fun whatWasSyncedAsAnUpdateGoesToItsGame() {
+        switchGame("Zelda.nsp", ZELDA)
+        switchGame("Zelda [Update].nsp", ZELDA, update(ZELDA))
+        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        val update = GameKey(peanuts, File(games, "Zelda [Update].nsp").path)
+        val conflict = Conflict(update.path, 9, peanuts)
+        records.update {
+            it.copy(
+                games = mapOf(update to GameRecord(9, pkg = peanuts, uploadedAtMs = 5)),
+                conflicts = mapOf(conflict.key to conflict),
+            )
+        }
+        syncPeanuts()
+        assertEquals(
+            setOf("Zelda.nsp"),
+            records
+                .read()
+                .games.keys
+                .map { File(it.path).name }
+                .toSet(),
+        )
+        assertEquals(emptyMap(), records.read().conflicts)
+        syncPeanuts()
+        assertEquals(1, records.read().games.size)
+    }
+
+    @Test
+    fun aQuestionAboutAnUpdateIsTakenBack() {
+        switchGame("Zelda [Update].nsp", ZELDA, update(ZELDA))
+        put("$peanutsSaves/$ZELDA/save.dat")
+        val conflict = Conflict(File(games, "Zelda [Update].nsp").path, 9, peanuts)
+        records.update { it.copy(conflicts = mapOf(conflict.key to conflict)) }
+        syncPeanuts()
+        assertEquals(emptyMap(), records.read().conflicts)
+    }
+
+    /** The titles tell nothing, as RomM knows no ID for one, and the ID of the other is on no save. */
+    @Test
+    fun aTitleWithoutTheIdOfASaveNamesNoGame() {
+        switchGame("Kirby.xci", "")
+        switchGame("Mario.xci", "")
+        switchGame("Yoshi.xci", "")
+        roms += rom(9, "Kirby.xci", "switch")
+        roms += rom(8, "Mario [0100152000022000].xci", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(emptyList(), requests)
+        assertTrue(library.read().games.all { it.identity == null })
+    }
+
+    @Test
+    fun whatWasSyncedAsAnUpdateWaitsForItsGame() {
+        switchGame("Zelda [Update].nsp", ZELDA, update(ZELDA))
+        put("$peanutsSaves/$ZELDA/save.dat")
+        val update = GameKey(peanuts, File(games, "Zelda [Update].nsp").path)
+        val noted = GameRecord(9, pkg = peanuts, uploadedAtMs = 5)
+        records.update { it.copy(games = mapOf(update to noted)) }
+        syncPeanuts()
+        assertEquals(mapOf(update to noted), records.read().games)
     }
 
     @Test

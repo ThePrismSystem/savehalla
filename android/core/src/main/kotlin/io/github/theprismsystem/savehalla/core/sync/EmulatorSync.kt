@@ -172,6 +172,7 @@ class EmulatorSync(
     private val clock: SyncClock,
 ) {
     private val matched = MatchedGames(stores, scanner.reader)
+    private val scans = LibraryScans(stores, scanner, clock)
 
     /** Backs up [pkg]. With [twoWay], and two-way sync on, newer saves in RomM come back too. */
     suspend fun sync(
@@ -429,6 +430,7 @@ class EmulatorSync(
         val cards = CardReads(collector, definition.layout, root, place.redirects)
         SavedGames(stores, scanner.reader, definition, pkg, catalog.cached())
             .note(place.area(snapshot, collector, cards::ids), only = group == null)
+        stores.giveAddOnsToTheirGames(pkg)
         val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
         val games = place.matched(all)
         stores.keyStatesByFile(pkg, definition, games)
@@ -648,24 +650,10 @@ class EmulatorSync(
         definition: EmulatorDefinition,
         pkg: String,
     ) {
-        val times = stores.times.read()
-        val now = clock.now()
-        val settings = stores.settings.read()
-        val library = stores.library.read()
-        // An update may open files the last scan passed over.
-        if (library.listedBy != scanner.version || now - times.libraryMs >= DAY_MS) {
-            val folders = (settings.gameFolders + settings.emulatorFolders.values.flatten()).distinct()
-            val scanned =
-                scanner.scan(folders.map(::File), library) { soFar ->
-                    stores.library.update { soFar.keepingChangesIn(it) }
-                }
-            stores.library.update { scanned.keepingChangesIn(it) }
-            // What couldn't be read is scanned again next sync, not a day later.
-            if (scanned.unavailable.isEmpty()) stores.times.looked(times) { it.copy(libraryMs = now) }
-        }
+        val now = scans.scanWhenDue()
         // Another watched emulator's games missing from the copy don't stop this one's run.
         catalog.upToDate(
-            settings.watchedPlatforms(definitions),
+            stores.settings.read().watchedPlatforms(definitions),
             stores.times,
             now,
             if (matched.anyMissing(definition, pkg, catalog.cached())) SOON_MS else DAY_MS,
@@ -675,7 +663,6 @@ class EmulatorSync(
     }
 
     private companion object {
-        const val DAY_MS = 24L * 60 * 60 * 1000
         const val SOON_MS = 15L * 60 * 1000
     }
 }

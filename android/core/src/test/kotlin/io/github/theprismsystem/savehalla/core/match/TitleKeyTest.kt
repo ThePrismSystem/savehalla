@@ -43,4 +43,20 @@ class TitleKeyTest {
     fun accentsAreIgnored() {
         assertEquals(TitleKey.of("Pokemon Emerald (USA).gba"), TitleKey.of("Pokémon Emerald (USA).gba"))
     }
+
+    @Test
+    fun aReleaseNameIsReadAsItsTitle() {
+        assertEquals(
+            "tomodachilifelivingthedream",
+            TitleKey.ofRelease("sxs-tomodachi_life_living_the_dream_v262144.nsp"),
+        )
+        assertEquals("kirbyandtheforgottenland", TitleKey.ofRelease("v-kirby_and_the_forgotten_land_v65536.nsp"))
+        assertEquals(
+            TitleKey.of("The Legend of Zelda Tears of the Kingdom.xci"),
+            TitleKey.ofRelease("sxs-the_legend_of_zelda_tears_of_the_kingdom_v655360.nsp"),
+        )
+        // Any other name stays as it is.
+        assertEquals("spiderman", TitleKey.ofRelease("Spider-Man [v65536].nsp"))
+        assertEquals("fzero99", TitleKey.ofRelease("F-Zero 99.nsp"))
+    }
 }

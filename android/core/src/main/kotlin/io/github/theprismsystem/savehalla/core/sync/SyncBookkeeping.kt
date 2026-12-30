@@ -65,6 +65,35 @@ internal fun SyncStores.forgetLaterDiscs(
     }
 }
 
+/**
+ * Moves what an older version recorded of [pkg]'s Switch updates and DLC to their games, as it took each
+ * for a game. A game with a record of its own keeps that. One whose game isn't known yet waits.
+ */
+internal fun SyncStores.giveAddOnsToTheirGames(pkg: String) {
+    val (addOns, games) =
+        library
+            .read()
+            .games
+            .mapNotNull { game -> game.identity?.let { GameKey(pkg, game.path) to it } }
+            .partition { (_, identity) -> identity.isAddOn }
+    val gameOf = games.reversed().associate { (key, identity) -> identity.titleId to key }
+    val moves = addOns.mapNotNull { (key, addOn) -> gameOf[addOn.titleId]?.let { key to it } }.toMap()
+    val noGames = addOns.map { it.first }.toSet()
+    val known = records.read()
+    if (known.conflicts.keys.none { it.game in noGames } && known.games.keys.none { it in moves }) return
+    records.update { all ->
+        val moving =
+            all.games
+                .filterKeys { it in moves }
+                .entries
+                .sortedBy { it.value.inRommAtMs ?: 0 }
+        all.copy(
+            games = moving.associate { moves.getValue(it.key) to it.value } + (all.games - moves.keys),
+            conflicts = all.conflicts.filterKeys { it.game !in noGames },
+        )
+    }
+}
+
 /** Takes back what was asked about the saves of [pkg]'s games at [paths], which don't sync for now. */
 internal fun SyncStores.dropQuestions(
     pkg: String,

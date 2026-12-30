@@ -6,6 +6,20 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Status screen no longer says that a sync failed when the saves did sync, but you must check
+  something in the emulator. It now shows how many emulators have a problem for you to check.
+
+### Fixed
+
+- Alpha 5 still used updates and DLC of Switch games as games. SaveHalla asked questions about them
+  and showed the same conflict many times. This did not occur in our tests, but it did on a device.
+- If SaveHalla cannot read the ID of a Switch game's file, it now uses the ID of an update or DLC
+  with the same title. Before, the save of such a game was not backed up, or it went to the RomM
+  entry of the update. Mario Kart 8 Deluxe is an example.
+- When many emulators sync at the same time, SaveHalla scans your game folders only one time.
+
 ## [0.1.0-alpha.5] - 2026-12-30
 
 ### Added

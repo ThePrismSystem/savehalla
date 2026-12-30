@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import java.io.File
@@ -22,6 +25,9 @@ enum class AttentionKind {
     STORE_RESET,
     HELPER_REFUSED,
     HELPER_NAME_TAKEN,
+
+    /** The sync finished, but the emulator needs a look. */
+    EMULATOR_NOTE,
 }
 
 /**
@@ -119,7 +125,8 @@ class Unsettled(
             AttentionKind.CONFLICT -> !hasConflict(about)
             AttentionKind.NEWER_IN_ROMM ->
                 !hasConflict(about) && recordsOf(about).any { (it.syncedAtMs ?: Long.MIN_VALUE) > shownAtMs }
-            AttentionKind.SYNC_FAILED -> about !in records.emulatorErrors || about !in settings.watched
+            AttentionKind.SYNC_FAILED, AttentionKind.EMULATOR_NOTE ->
+                records.emulatorErrors[about]?.kind != kind || about !in settings.watched
             AttentionKind.NEEDS_PROFILE ->
                 about !in settings.watched ||
                     settings.profiles[about] in records.profileChoices[about].orEmpty() ||
@@ -132,6 +139,19 @@ class Unsettled(
         records.games.filterKeys { it.path == path && it.pkg in settings.watched }.values
 
     private fun hasConflict(path: String) = records.conflicts.values.any { it.path == path }
+}
+
+/** How the player hears of this. */
+val EmulatorError.kind: AttentionKind get() = if (ran) AttentionKind.EMULATOR_NOTE else AttentionKind.SYNC_FAILED
+
+/** Notes [error] for [pkg], and returns how to tell the player, or null when they were told before. */
+fun JsonFileStore<SyncRecords>.noteError(
+    pkg: String,
+    error: EmulatorError,
+): AttentionKind? {
+    var isNew = false
+    update { all -> all.withEmulatorError(pkg, error).also { isNew = it.second }.first }
+    return error.kind.takeIf { isNew }
 }
 
 /** When the game's save last went up or came down. */

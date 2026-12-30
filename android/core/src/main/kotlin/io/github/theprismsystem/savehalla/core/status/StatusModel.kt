@@ -22,6 +22,8 @@ data class StatusInput(
     val leftOut: Int = 0,
     /** While the first scan of the game folders runs, how many games it has found. */
     val scanned: Int? = null,
+    /** Emulators the player should look at, though their last sync finished. */
+    val noted: Int = 0,
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -70,6 +72,11 @@ sealed interface Summary {
         val count: Int,
     ) : Summary
 
+    /** The syncs work, but [count] emulators have something the player should look at. */
+    data class Noted(
+        val count: Int,
+    ) : Summary
+
     /** Everything that can be is in RomM, but the saves of [count] games can't be backed up. */
     data class LeftOut(
         val count: Int,
@@ -107,9 +114,15 @@ object StatusModel {
         watched: Set<String>,
     ): Int =
         records.games.count { (key, record) -> record.problem != null && key.pkg in watched } +
-            records.emulatorErrors.keys.count { it in watched }
+            records.emulatorErrors.count { (pkg, error) -> pkg in watched && !error.ran }
 
-    /** Why each watched emulator's last run stopped, by package. */
+    /** Emulators whose last run finished with something the player should look at. */
+    fun noted(
+        records: SyncRecords,
+        watched: Set<String>,
+    ): Int = records.emulatorErrors.count { (pkg, error) -> pkg in watched && error.ran }
+
+    /** What each watched emulator's last run says is wrong, by package. */
     fun emulatorFailures(
         records: SyncRecords,
         watched: Set<String>,
@@ -125,6 +138,7 @@ object StatusModel {
             input.scanned != null -> Summary.Scanning(input.scanned)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
+            input.noted > 0 -> Summary.Noted(input.noted)
             input.leftOut > 0 -> Summary.LeftOut(input.leftOut)
             !input.anythingUploaded -> Summary.Empty
             else -> Summary.AllInRomm
