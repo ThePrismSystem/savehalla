@@ -8,6 +8,9 @@ interface EmulatorControl {
     /** Whether [pkg] is one the app may name: an emulator SaveHalla has a definition for, or the app itself. */
     fun knows(pkg: String): Boolean
 
+    /** Whether the helper sees other apps' private folders. Started in an app's view of the storage, it doesn't. */
+    fun seesApps(): Boolean
+
     /** The watched packages with a process alive, after also watching [look]. */
     fun running(look: Collection<String>): Set<String>
 

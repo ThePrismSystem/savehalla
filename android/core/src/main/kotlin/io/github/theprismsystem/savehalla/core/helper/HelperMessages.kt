@@ -10,7 +10,7 @@ import java.io.IOException
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 7
+    const val VERSION = 8
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -93,6 +93,7 @@ data class WriteFile(
     val mtimeMs: Long? = null,
 ) : HelperRequest
 
+/** Removes the file [path], or the empty folder there when [path] ends in "/". */
 @Serializable
 @SerialName("remove")
 data class RemoveFile(
@@ -248,7 +249,16 @@ data class EventPush(
 ) : HelperResponse
 
 @Serializable
-enum class FailureCode { REJECTED_PATH, NOT_FOUND, IO, BAD_REQUEST, WRONG_PROTOCOL }
+enum class FailureCode {
+    REJECTED_PATH,
+    NOT_FOUND,
+    IO,
+    BAD_REQUEST,
+    WRONG_PROTOCOL,
+
+    /** Android hides other apps' private folders from this helper, so each would look missing. */
+    APPS_HIDDEN,
+}
 
 /** A file or folder. [path] is relative to the root in a [Walk] or [ListDir] answer. */
 @Serializable

@@ -56,8 +56,9 @@ internal class HelperFileWriter(
                 val path = files.pathOf(dir, name).toPath()
                 when {
                     Files.notExists(path, LinkOption.NOFOLLOW_LINKS) -> missing
-                    Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) ->
+                    Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && !request.path.endsWith("/") ->
                         Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is a folder")
+                    // Refuses a folder that isn't empty.
                     else -> Ok(request.id).also { Files.delete(path) }
                 }
             }

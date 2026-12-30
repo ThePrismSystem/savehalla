@@ -16,13 +16,15 @@ import kotlin.concurrent.thread
 /**
  * Follows `logcat -b events` for the watched packages' starts, deaths and trips to the background.
  * Every 2 seconds it also checks that the processes it knows of are still in /proc, which catches
- * a death the log missed. While logcat can't be kept running, /proc is all it reads.
+ * a death the log missed. While logcat can't be kept running, or prints nothing for a while, /proc is
+ * all it reads. Android can drop the events log and leave logcat running.
  */
 @DeviceOnly
 class EventFollower(
     private val onEvent: (HelperEvent) -> Unit,
     private val processes: ProcessCheck,
     private val proc: File = File("/proc"),
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val parser = EventLogParser(processes)
     private val running = ConcurrentHashMap<Int, String>()
@@ -33,6 +35,9 @@ class EventFollower(
     @Volatile
     private var logWorks = true
 
+    @Volatile
+    private var lastLineMs = clock()
+
     fun start() {
         thread(isDaemon = true, name = "event-log") { followLog() }
         thread(isDaemon = true, name = "proc-poll") { pollProc() }
@@ -42,8 +47,8 @@ class EventFollower(
     fun watch(packages: Set<String>) {
         watched = packages
         val names = ProcSnapshot.names(proc)
-        val now = ProcSnapshot.read(names, packages)
-        val mains = ProcSnapshot.mains(names, packages)
+        val now = ProcSnapshot.read(names, packages).filter { (pid, pkg) -> processes.hasUidOf(pid, pkg) }
+        val mains = ProcSnapshot.mains(names, packages).filterValues { it in now }
         synchronized(parser) { parser.seed(now, mains) }
         now.forEach { (pid, pkg) ->
             if (running.putIfAbsent(pid, pkg) == null) onEvent(HelperEvent(EventType.STARTED, pkg, pid, clock()))
@@ -59,6 +64,7 @@ class EventFollower(
                     ProcessBuilder(LOGCAT, "-b", "events", "-T", "1", "-v", "threadtime", "-v", "epoch").start()
                 LogLines.read(process.inputStream.reader()) { line ->
                     logWorks = true
+                    lastLineMs = clock()
                     val event = synchronized(parser) { parser.parse(line, watched) }
                     if (event != null && !isAlive(event)) deliver(event)
                 }
@@ -82,8 +88,12 @@ class EventFollower(
     private fun pollProc() {
         while (true) {
             Thread.sleep(POLL_MS)
-            if (logWorks) checkKnownProcesses() else readProc()
+            look()
         }
+    }
+
+    internal fun look() {
+        if (logWorks && clock() - lastLineMs < SILENT_MS) checkKnownProcesses() else readProc()
     }
 
     /** Reports a death for each process it knew of that has left /proc. */
@@ -97,7 +107,9 @@ class EventFollower(
         ProcSnapshot
             .diff(
                 HashMap(running),
-                ProcSnapshot.read(ProcSnapshot.names(proc), watched),
+                ProcSnapshot
+                    .read(ProcSnapshot.names(proc), watched)
+                    .filter { (pid, pkg) -> processes.hasUidOf(pid, pkg) },
                 clock(),
             ).forEach(::deliver)
     }
@@ -111,13 +123,14 @@ class EventFollower(
         onEvent(event)
     }
 
-    private fun clock() = System.currentTimeMillis()
-
     private companion object {
         /** By full path: the helper runs as root and shouldn't depend on its PATH. */
         const val LOGCAT = "/system/bin/logcat"
         const val TAG = HelperNames.LOG_TAG
         const val NANOS_PER_MS = 1_000_000L
         const val POLL_MS = 2_000L
+
+        /** The system logs events all the time, so a log without one for this long isn't working. */
+        const val SILENT_MS = 60_000L
     }
 }

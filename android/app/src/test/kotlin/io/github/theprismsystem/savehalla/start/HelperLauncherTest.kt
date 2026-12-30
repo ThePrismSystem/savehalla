@@ -1,5 +1,8 @@
 package io.github.theprismsystem.savehalla.start
 
+import io.github.theprismsystem.savehalla.core.helper.Failure
+import io.github.theprismsystem.savehalla.core.helper.FailureCode
+import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.files.FakeHelper
@@ -30,6 +33,7 @@ class HelperLauncherTest {
 
     /** The protocol the helper listening now speaks. */
     private var protocol = HelperProtocol.VERSION
+    private var seesApps = true
 
     private inner class FakeStarter(
         override val id: String,
@@ -63,13 +67,20 @@ class HelperLauncherTest {
         connects++
         val version = running ?: return null
         val helper =
-            FakeHelper(root, emptySet(), scope, version, protocol = protocol, onStop = {
+            FakeHelper(root, emptySet(), scope, version, refusal = ::refusal, onStop = {
                 stops++
                 running = null
             })
         helpers += helper
         return helper.session
     }
+
+    private fun refusal(hello: Hello): Failure? =
+        when {
+            hello.protocol != protocol -> Failure(hello.id, FailureCode.WRONG_PROTOCOL, "helper speaks $protocol")
+            !seesApps -> Failure(hello.id, FailureCode.APPS_HIDDEN, "hidden")
+            else -> null
+        }
 
     private fun launcher(vararg starters: Starter) =
         HelperLauncher(
@@ -208,6 +219,16 @@ class HelperLauncherTest {
             val thor = FakeStarter("thor", result = StartResult.Failed("binder died"))
             assertIs<LaunchResult.Running>(launcher(su, thor).ensureRunning(null))
             assertEquals(listOf("start with su"), su.commands)
+        }
+
+    @Test
+    fun aHelperThatSeesNoOtherAppsIsStoppedAndNamed() =
+        runBlocking {
+            seesApps = false
+            val failed = assertIs<LaunchResult.Failed>(launcher(FakeStarter("su")).ensureRunning(null))
+            assertEquals("su", failed.starter)
+            assertEquals(1, stops)
+            assertEquals(null, running)
         }
 
     @Test

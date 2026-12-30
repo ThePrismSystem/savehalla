@@ -37,4 +37,17 @@ class PackagesListTest {
     fun badUidIsNull() {
         assertNull(PackagesList.uidOf("pkg notanumber 0", "pkg"))
     }
+
+    @Test
+    fun otherAppsShowOnlyOutsideAnAppsOwnView() {
+        val root =
+            java.nio.file.Files
+                .createTempDirectory("view")
+                .toFile()
+        java.io.File(root, "data/data/io.github.theprismsystem.savehalla").mkdirs()
+        assertEquals(false, PackagesList.showsApps(root))
+        java.io.File(root, "data/data/com.android.shell").mkdirs()
+        assertEquals(true, PackagesList.showsApps(root))
+        root.deleteRecursively()
+    }
 }

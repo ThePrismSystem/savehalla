@@ -20,7 +20,16 @@ class AppPresenceTest {
     fun aListThatCantBeReadChangesNothing() {
         lookup = PackagesList.Lookup.Unreadable("busy")
         assertEquals(10_100, app.uid())
+    }
+
+    @Test
+    fun anotherInstallationIsNotServed() {
+        lookup = PackagesList.Lookup.Found(10_100)
+        assertEquals(10_100, app.uid())
         lookup = PackagesList.Lookup.Found(10_200)
-        assertEquals(10_200, app.uid())
+        assertEquals(null, app.uid())
+        // Nor once Android gives the first ID to it again.
+        lookup = PackagesList.Lookup.Found(10_100)
+        assertEquals(null, app.uid())
     }
 }

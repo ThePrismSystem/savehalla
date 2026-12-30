@@ -178,7 +178,11 @@ class SyncGraph private constructor(
     ) = EmulatorSync(
         stores,
         definitions,
-        LibraryScanner(definitions, SigilGameIdentifier()),
+        LibraryScanner(
+            definitions,
+            SigilGameIdentifier(),
+            filesAccess = Environment::isExternalStorageManager,
+        ),
         CatalogSync(client, catalog),
         collector,
         SyncClock(System::currentTimeMillis) { delay(it) },

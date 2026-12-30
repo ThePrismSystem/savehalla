@@ -50,10 +50,23 @@ All notable changes to SaveHalla are documented in this file. The format follows
   pushes out older versions.
 - If you move or rename a game and RomM gives it a new entry, SaveHalla now uploads its save to that
   entry.
+- With Magisk, KernelSU or APatch, the helper could start without access to the private folders of the
+  emulators. SaveHalla could then use the wrong save folder. The helper now starts with full access.
+  If Android still hides the folders, SaveHalla tells you.
+- If you turn off All files access, SaveHalla now stops each sync of saves in shared storage. Before,
+  it could take your saves as missing, and delete them after you turned the access on again.
+- SaveHalla now checks directly if an emulator runs before it writes a save. Before, it could miss the
+  start of an emulator when the system event log had a gap or was off.
+- PCSX2-based emulators: a restore to a folder memory card no longer fails if RomM's save has fewer
+  folders.
 - hakuX: the first download after an update from 0.1.0-alpha.2 no longer asks a question.
 
 ### Security
 
+- An app that gives its process the name of an emulator can no longer make SaveHalla take the emulator
+  as running.
+- The helper no longer accepts an app that was installed in the place of SaveHalla after an uninstall.
+- A save folder setting with `..` after a system link can no longer lead to SaveHalla's own folder.
 - Releases also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`, a signed record of
   the workflow, commit and tag that built the APK. The README says how to check it.
 

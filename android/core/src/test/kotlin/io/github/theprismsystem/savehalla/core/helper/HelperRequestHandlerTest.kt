@@ -47,6 +47,8 @@ class HelperRequestHandlerTest {
                     override fun knows(pkg: String) =
                         pkg in setOf("org.pkg", "other", "org.emu", "org.dolphinemu.dolphinemu")
 
+                    override fun seesApps() = true
+
                     override fun running(look: Collection<String>) = setOf("org.pkg").also { looked = look }
 
                     override fun ack(
@@ -273,6 +275,8 @@ class HelperRequestHandlerTest {
 
     private object NoControl : EmulatorControl {
         override fun knows(pkg: String) = true
+
+        override fun seesApps() = true
 
         override fun running(look: Collection<String>) = emptySet<String>()
 

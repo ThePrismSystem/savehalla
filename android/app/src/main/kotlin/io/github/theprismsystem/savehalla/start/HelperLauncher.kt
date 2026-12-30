@@ -1,8 +1,11 @@
 package io.github.theprismsystem.savehalla.start
 
+import io.github.theprismsystem.savehalla.core.helper.Failure
+import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
+import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.start.StartFile
@@ -76,7 +79,7 @@ class HelperLauncher(
 ) {
     suspend fun ensureRunning(preferred: String?): LaunchResult {
         val current = connection.connect()
-        val hello = current?.let { hello(it) }
+        val hello = current?.let { greet(it).ofVersion(appVersionCode) }
         val launched =
             if (current != null && hello != null) {
                 LaunchResult.Running(current, hello)
@@ -91,7 +94,7 @@ class HelperLauncher(
     /** The helper of this version that already runs, or null. It starts none. */
     suspend fun attach(): LaunchResult.Running? {
         val session = connection.connect() ?: return null
-        val hello = hello(session)
+        val hello = greet(session).ofVersion(appVersionCode)
         if (hello == null) session.close()
         return hello?.let { LaunchResult.Running(session, it) }
     }
@@ -104,7 +107,7 @@ class HelperLauncher(
 
     private suspend fun start(preferred: String?): LaunchResult {
         var last: LaunchResult = LaunchResult.NoRoot
-        for (starter in order(preferred).filter { it.available() }) {
+        for (starter in starters.inOrder(preferred).filter { it.available() }) {
             last = attempt(starter)
             if (last is LaunchResult.Running || last is LaunchResult.NeedsPlayer || last == LaunchResult.Denied) break
         }
@@ -131,22 +134,34 @@ class HelperLauncher(
         while (timing.now() < deadline) {
             timing.sleep(POLL_MS)
             val session = connection.connect() ?: continue
-            hello(session)?.let { return LaunchResult.Running(session, it) }
-            session.close()
+            val result = answered(session, greet(session), starter)
+            if (result != null) return result
         }
         return LaunchResult.NoReply(starter)
     }
 
-    /** The helper's greeting when it is this app's version, else null. */
-    private suspend fun hello(session: HelperSession): HelloOk? {
-        val response =
-            try {
-                session.call { Hello(it, HelperProtocol.VERSION, appVersionCode, packages()) }.first
-            } catch (_: IOException) {
-                return null
-            }
-        return (response as? HelloOk)?.takeIf { it.helperVersionCode == appVersionCode }
+    /** What [answer] of a helper that [starter] started means. Null while an old one still answers. */
+    private suspend fun answered(
+        session: HelperSession,
+        answer: HelperResponse?,
+        starter: String,
+    ): LaunchResult? {
+        val hello = answer.ofVersion(appVersionCode)
+        return when {
+            hello != null -> LaunchResult.Running(session, hello)
+            answer is Failure && answer.code == FailureCode.APPS_HIDDEN ->
+                LaunchResult.Failed(starter, answer.message).also { retire(session) }
+            else -> null.also { session.close() }
+        }
     }
+
+    /** The helper's answer to a greeting, or null when it went away. */
+    private suspend fun greet(session: HelperSession): HelperResponse? =
+        try {
+            session.call { Hello(it, HelperProtocol.VERSION, appVersionCode, packages()) }.first
+        } catch (_: IOException) {
+            null
+        }
 
     /** Stops a helper of another version and waits for its socket to go. */
     private suspend fun retire(session: HelperSession) {
@@ -163,18 +178,22 @@ class HelperLauncher(
         }
     }
 
-    private fun order(preferred: String?): List<Starter> =
-        starters.sortedWith(
-            compareBy({ it.id != preferred }, { it.id == StartFile.STARTER }, { it.id != THOR }),
-        )
-
     private companion object {
-        const val THOR = "thor"
         const val WAIT_MS = 10_000L
         const val POLL_MS = 250L
         const val RETIRE_POLLS = 8
     }
 }
 
+/** This answer, when it is the greeting of a helper of [version]. */
+private fun HelperResponse?.ofVersion(version: Long): HelloOk? =
+    (this as? HelloOk)?.takeIf { it.helperVersionCode == version }
+
 /** The running helper's greeting, without starting one. Null when none of this version runs. */
 suspend fun HelperLauncher.running(): HelloOk? = attach()?.also { it.session.close() }?.hello
+
+/** The order to try starters in: [preferred], the Thor's service, su, and last the start file. */
+private fun List<Starter>.inOrder(preferred: String?): List<Starter> =
+    sortedWith(compareBy({ it.id != preferred }, { it.id == StartFile.STARTER }, { it.id != THOR }))
+
+private const val THOR = "thor"

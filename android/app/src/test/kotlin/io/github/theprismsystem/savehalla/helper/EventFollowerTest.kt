@@ -15,7 +15,9 @@ class EventFollowerTest {
     private val proc: File = Files.createTempDirectory("proc").toFile()
     private val events = mutableListOf<HelperEvent>()
 
-    /** Every process belongs to the package it is named for. None is system_server. */
+    private var now = 0L
+
+    /** Every process but [STRANGER] belongs to the package it is named for. None is system_server. */
     private object Owners : ProcessCheck {
         override fun isSystemServer(pid: Int) = false
 
@@ -23,9 +25,19 @@ class EventFollowerTest {
             pid: Int,
             pkg: String,
         ) = true
+
+        override fun isUidOf(
+            uid: Int,
+            pkg: String,
+        ) = true
+
+        override fun hasUidOf(
+            pid: Int,
+            pkg: String,
+        ) = pid != STRANGER
     }
 
-    private val follower = EventFollower({ events += it }, Owners, proc)
+    private val follower = EventFollower({ events += it }, Owners, proc) { now }
 
     private fun process(
         pid: Int,
@@ -56,6 +68,23 @@ class EventFollowerTest {
     }
 
     @Test
+    fun aSilentLogLeavesItToProc() {
+        follower.watch(setOf(PKG))
+        process(100, PKG)
+        process(STRANGER, PKG)
+        now = MINUTE - 1
+        follower.look()
+        assertEquals(emptyList(), events)
+        now = MINUTE
+        follower.look()
+        assertEquals(listOf(100), events.map { it.pid })
+        // Each look at the watched packages reads /proc too.
+        process(101, "$PKG:game")
+        follower.watch(setOf(PKG))
+        assertEquals(listOf(100, 101), events.map { it.pid })
+    }
+
+    @Test
     fun restartsResetAfterALongRun() {
         val restarts = LogRestarts(attempts = 3, longRunMs = MINUTE, soonMs = 2, laterMs = 100)
         assertEquals(listOf(2L, 4L), List(2) { restarts.ended(ranMs = 1_000) })
@@ -73,5 +102,6 @@ class EventFollowerTest {
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
         const val MINUTE = 60_000L
+        const val STRANGER = 300
     }
 }
