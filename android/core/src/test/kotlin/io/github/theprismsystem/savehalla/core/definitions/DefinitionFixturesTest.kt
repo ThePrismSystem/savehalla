@@ -563,8 +563,12 @@ class DefinitionFixturesTest {
         assertEquals("ppsspp_standalone", duo.layout)
         val tree = "6B10-F074%3Aroms%2Fpsp"
         val link = "content://com.android.externalstorage.documents/tree/$tree/document/$tree"
-        // The folder is named psp, so it is the PSP folder itself.
-        assertEquals("/storage/6B10-F074/roms", duo.saveRootFrom.first().rootFrom("$link\n"))
+        // PPSSPP compares the whole path below the card, so it makes a PSP folder in this one.
+        val source = duo.saveRootFrom.first()
+        assertEquals("/storage/6B10-F074/roms/psp", source.rootFrom("$link\n"))
+        val top = "content://com.android.externalstorage.documents/tree/6B10-F074%3Apsp"
+        assertEquals("/storage/6B10-F074", source.rootFrom("$top/document/6B10-F074%3Apsp"))
+        assertEquals("/storage/6B10-F074/roms", source.rootFrom("/storage/6B10-F074/roms/psp/"))
     }
 
     @Test

@@ -125,6 +125,9 @@
 
     <!-- Emulators -->
     <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game with saves</item><item quantity="other">Version %1$s · %2$d games with saves</item></plurals>
+    <string name="emu_row_version">Version %s</string>
+    <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up.</string>
+    <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up.</item></plurals>
     <string name="emu_saves_in">Saves in %s</string>
     <string name="emu_watch">Watch %s</string>
     <string name="emu_profile">Which profile\'s saves to upload</string>
@@ -154,6 +157,8 @@
     <string name="settings_folders_emulators">Also read from emulator settings</string>
     <string name="settings_folder_unreadable">SaveHalla can\'t read this folder right now. Its games stay listed until it can.</string>
     <string name="settings_folders_from_emulator">%1$s · %2$s</string>
+    <string name="action_look_again">Look for new games</string>
+    <string name="settings_look_again_help">Reads your game folders and RomM\'s list of games again. SaveHalla also does this once a day.</string>
     <string name="action_remove_folder">Remove %s</string>
     <string name="settings_account">RomM account</string>
     <string name="settings_signed_in">Signed in to %s</string>

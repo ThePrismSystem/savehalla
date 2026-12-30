@@ -42,6 +42,8 @@ data class SyncRecords(
     val movedRoots: Map<String, String> = emptyMap(),
     /** Why each emulator package's last run stopped early. A run that finishes clears it. */
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
+    /** The games in RomM each emulator package has a save of, but no file SaveHalla knows. By RomM's title. */
+    val withoutFile: Map<String, List<String>> = emptyMap(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
     val triedUploads: Map<GameKey, String> = emptyMap(),
 )

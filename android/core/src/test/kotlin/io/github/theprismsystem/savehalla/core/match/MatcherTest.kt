@@ -310,4 +310,83 @@ class MatcherTest {
         Matcher { it.also { hashed = true } }.match(zipped, RommCatalog(listOf(other)), MatchAnswers())
         assertTrue(hashed)
     }
+
+    private fun switch(
+        name: String,
+        titleId: String = "",
+        hashes: FileHashes? = null,
+    ) = LocalGame(
+        "/games/$name",
+        10,
+        1,
+        "switch",
+        titleId.takeIf { it.isNotEmpty() }?.let { GameIdentity("switch", it, it, it, 0) },
+        hashes,
+    )
+
+    private fun switchRom(
+        id: Int,
+        fsName: String,
+        titleId: String? = null,
+    ) = titled(id, fsName, "switch").copy(titleId = titleId, sizes = setOf(11), hashes = setOf(hashes.md5))
+
+    private val zelda = "0100F2C0115B6000"
+
+    @Test
+    fun aGameOfASystemWithIdsIsFoundWithoutItsHash() {
+        val named = switchRom(1, "Zelda [$zelda][v0].nsp")
+        assertEquals(MatchResult.Matched(named, MatchedBy.ID), match(switch("z.nsp", zelda), named))
+        assertEquals(MatchResult.Matched(named, MatchedBy.ID), match(switch("z [$zelda].xci"), named))
+        val untagged = switchRom(2, "Zelda.nsp")
+        assertEquals(MatchResult.Matched(untagged, MatchedBy.TITLE), match(switch("Zelda [US].xci", zelda), untagged))
+        // RomM keeps this one in an archive, which could hold a file of any size.
+        assertEquals(MatchResult.NotInRomm, match(switch("Other.nsp", zelda), switchRom(3, "Quest.zip")))
+        val twice = listOf(switchRom(4, "a [$zelda].nsp"), switchRom(5, "b.nsp", zelda))
+        assertEquals(MatchResult.Several(twice), match(switch("z.nsp", zelda), *twice.toTypedArray()))
+        assertEquals(0, hashed)
+    }
+
+    @Test
+    fun aGameOfASystemWithIdsIsHashedForARommGameOfItsSizeWithoutAnId() {
+        val sameSize = switchRom(1, "Quest.nsp").copy(sizes = setOf(10))
+        assertEquals(MatchResult.Matched(sameSize, MatchedBy.HASH), match(switch("z.nsp", zelda), sameSize))
+        assertEquals(1, hashed)
+        hashesOnDemand = FileHashes("1", "2", "3")
+        assertEquals(MatchResult.NotInRomm, match(switch("z.nsp", zelda), sameSize))
+        val other = sameSize.copy(titleId = "0100000000010000")
+        assertEquals(MatchResult.NotInRomm, match(switch("z.nsp", zelda), other))
+        assertEquals(2, hashed)
+        val unreadable = Matcher { it }.match(switch("z.nsp", zelda), RommCatalog(listOf(sameSize)), MatchAnswers())
+        assertEquals(MatchResult.NotInRomm, unreadable)
+    }
+
+    @Test
+    fun aGameToSendIsHashedWhenRommMayHaveIt() {
+        val archive = switchRom(1, "Quest.zip")
+        val thorough = Matcher(thorough = true) { it.copy(hashes = hashes) }
+        val found = thorough.match(switch("z.nsp", zelda), RommCatalog(listOf(archive)), MatchAnswers())
+        assertEquals(MatchResult.Matched(archive, MatchedBy.HASH), found)
+    }
+
+    @Test
+    fun whatSigilTakesForAnIdInADiscsHeaderIsNoId() {
+        val ciso = rom(1, titleId = "4349534F")
+        assertEquals(null, TitleIds.of(ciso))
+        val disc = game(path = "/games/Game 1.ciso", hashes = FileHashes("1", "2", "3"))
+        assertEquals(MatchResult.Matched(ciso, MatchedBy.TITLE), match(disc, ciso))
+    }
+
+    @Test
+    fun idsInFileNames() {
+        assertEquals(zelda, TitleIds.inName("switch-2", "Zelda [US][$zelda][v0].nsp"))
+        assertEquals(null, TitleIds.inName("switch", "Zelda [0100F2C0115B6800][v65536].nsp"))
+        assertEquals(null, TitleIds.inName("switch", "Zelda.nsp"))
+        assertEquals("0004000000055D00", TitleIds.inName("n3ds", "Pokemon [0004000000055D00].cci"))
+        assertEquals("10143500", TitleIds.inName("wiiu", "Mario [0005000010143500].wua"))
+        assertEquals("BLUS31426", TitleIds.inName("ps3", "Demon [BLUS-31426].iso"))
+        assertEquals("PCSE00001", TitleIds.inName("psvita", "PCSE00001.vpk"))
+        assertEquals(null, TitleIds.inName("ps3", "Game 12345.iso"))
+        assertEquals(null, TitleIds.inName("ps2", "SLUS-20312.iso"))
+        assertFalse(TitleIds.areOn(null))
+    }
 }

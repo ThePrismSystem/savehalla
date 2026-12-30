@@ -36,6 +36,13 @@ class GameFoldersTest {
         assertEquals(0, times.read().libraryMs)
     }
 
+    @Test
+    fun lookingAgainReadsTheFoldersAndRommsGames() {
+        times.update { it.copy(catalogMs = DAY, helperStartedMs = 5) }
+        folders.lookAgain()
+        assertEquals(RefreshTimes(helperStartedMs = 5), times.read())
+    }
+
     private companion object {
         const val DAY = 86_400_000L
     }

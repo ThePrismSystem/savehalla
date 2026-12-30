@@ -67,6 +67,9 @@ data class RetroArchConfig(
     companion object {
         /** RetroArch's history playlist, named in the config or in its default folder. */
         const val HISTORY = "content_history.lpl"
+
+        /** The folders RetroArch checks when it starts, and leaves for its own when it can't use them. */
+        val SAVED_TO = listOf("savefile_directory", "savestate_directory")
         private val LINE = Regex("""^(\w+)\s*=\s*"?([^"]*)"?$""")
 
         /** [root] holds retroarch.cfg. [appData] is RetroArch's private folder, home of its history and core info. */
@@ -86,15 +89,18 @@ data class RetroArchConfig(
 
         /**
          * [texts] are retroarch.cfg and then the override files RetroArch loads, a later one's settings winning.
-         * [home] holds the default folders of a setting that isn't there.
+         * [home] holds the default folders of a setting that isn't there. RetroArch goes by its default folder
+         * too for saves and states when it can't use the one set: [unusable] has those settings' values.
          */
         fun parse(
             texts: List<String>,
             root: String,
             appData: String,
             home: String = root,
+            unusable: Set<String> = emptySet(),
         ): RetroArchConfig {
-            val values = texts.map(::values).fold(emptyMap<String, String>()) { all, more -> all + more }
+            val set = texts.map(::values).fold(emptyMap<String, String>()) { all, more -> all + more }
+            val values = set.filterNot { (key, value) -> key in SAVED_TO && value in unusable }
             val settings = Settings(values, root)
             return RetroArchConfig(
                 Sorting(

@@ -13,6 +13,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.library.DiscHeaders
+import io.github.theprismsystem.savehalla.core.library.KeptHashes
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
@@ -47,13 +49,14 @@ class UploadGamesWorker(
         val catalogs = CatalogSync(client, graph.catalog)
         // Read afresh every time: the games just sent should show up as RomM's.
         val catalog = suspend { catalogs.upToDate(platforms, graph.times, System.currentTimeMillis(), maxAgeMs = 0) }
+        val reader = LibraryScanner(graph.definitions, DiscHeaders(SigilGameIdentifier())).reader
         val uploader =
             GameUploader(
                 client.games,
                 graph.uploads,
                 catalog,
                 graph.answers::read,
-                LibraryScanner(graph.definitions, SigilGameIdentifier()).reader::ensureHashes,
+                KeptHashes(graph.library, reader)::of,
             ) { path ->
                 graph.uploadingGame.value = path
                 // Android stops an ordinary job after about 10 minutes, too short for a large game.

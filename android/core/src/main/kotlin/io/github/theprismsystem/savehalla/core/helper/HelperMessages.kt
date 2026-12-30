@@ -10,7 +10,7 @@ import java.io.IOException
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 8
+    const val VERSION = 9
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -25,6 +25,7 @@ sealed interface HelperRequest {
  * - answering and ending holds
  * - the overlay
  * - what's running
+ * - the folders an emulator may reach
  * - the boot line
  * - stopping
  */
@@ -138,6 +139,14 @@ data class Resume(
     val pid: Int,
 ) : ControlRequest
 
+/** The folders the player gave [pkg] access to, answered with [Grants]. */
+@Serializable
+@SerialName("grants")
+data class ReadGrants(
+    override val id: Long,
+    val pkg: String,
+) : ControlRequest
+
 /** Lets the app draw over other apps. It names no package: the helper only ever grants its own app. */
 @Serializable
 @SerialName("allow-overlay")
@@ -224,6 +233,15 @@ data class Text(
 data class RunningPackages(
     override val id: Long,
     val packages: List<String>,
+) : HelperResponse
+
+/** As [FolderGrants]. */
+@Serializable
+@SerialName("grants-held")
+data class Grants(
+    override val id: Long,
+    val trees: List<String>,
+    val allFiles: Boolean,
 ) : HelperResponse
 
 @Serializable

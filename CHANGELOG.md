@@ -6,6 +6,35 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Look for new games" in the settings reads your game folders and RomM's list of games immediately.
+- If SaveHalla finds a save but not the file of its game, the Emulators screen shows the name of the
+  game.
+- If an emulator lost its permission for its save folder, SaveHalla tells you to choose the folder
+  again. This can occur after a move to a new device.
+
+### Changed
+
+- SaveHalla no longer reads complete Switch, 3DS, Wii U, PS3 and PS Vita games to match them with
+  RomM. It uses the title ID, then the name. The first sync of large games is now much faster.
+- When you add a game folder, SaveHalla scans it immediately.
+- If you add a game to RomM, its saves now sync after 15 minutes at most, not after a day.
+- If you have two versions of one emulator, such as Dolphin and DolphinCS, the Emulators screen shows
+  the name and the number of games of each app.
+
+### Fixed
+
+- GameCube and Wii games in `.ciso` files: SaveHalla now backs up their saves.
+- PPSSPP: SaveHalla now finds the saves if the PPSSPP folder is a folder such as `roms/psp`.
+- RetroArch: if RetroArch cannot open its save folder, SaveHalla now finds the saves in the folder that
+  RetroArch uses instead, and tells you.
+- Peanuts, Asterwake and Banana Native: SaveHalla no longer takes an empty lock file for a save.
+- Update and DLC files of Switch games are no longer separate games.
+- `.bin` and `.gz` files that are not discs, such as cache files, are no longer games.
+- Dreamcast, Saturn and Sega CD games in `.iso` files are no longer taken for GameCube games.
+- The Emulators screen no longer shows "0 games with saves" before SaveHalla has looked.
+
 ## [0.1.0-alpha.4] - 2026-12-30
 
 ### Fixed

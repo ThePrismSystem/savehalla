@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
+import io.github.theprismsystem.savehalla.core.helper.Grants
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
@@ -22,6 +23,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.ListDir
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.ReadGrants
 import io.github.theprismsystem.savehalla.core.helper.ReadText
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Text
@@ -92,6 +94,20 @@ class HelperDeviceTest {
         runBlocking {
             val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
             assertEquals("external", assertIs<HelloOk>(hello).starter)
+        }
+
+    @Test
+    fun saysWhichFoldersAnAppMayOpen() =
+        runBlocking {
+            // The stand-in was never given a folder, nor access to all files.
+            val grants = session.call { ReadGrants(it, FAKE) }.first
+            assertEquals(Grants(grants.id, emptyList(), allFiles = false), grants)
+            shell("appops set $FAKE MANAGE_EXTERNAL_STORAGE allow")
+            try {
+                assertTrue(assertIs<Grants>(session.call { ReadGrants(it, FAKE) }.first).allFiles)
+            } finally {
+                shell("appops set $FAKE MANAGE_EXTERNAL_STORAGE default")
+            }
         }
 
     @Test

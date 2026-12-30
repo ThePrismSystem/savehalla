@@ -114,21 +114,21 @@ class SettingsViewModel(
         }
     }
 
-    /** Adds the folder a document tree link points to, or says the location can't be used. The next run scans again. */
+    /** Adds the folder a document tree link points to, or says the location can't be used, and scans it. */
     fun addFolder(link: String) {
         val path = DocumentTree.toPath(link)
         folderError.value = path == null
-        if (path == null) return
-        viewModelScope.launch(Dispatchers.IO) {
-            GameFolders(graph.settings, graph.times).add(path)
-            changes.update { it + 1 }
-        }
+        if (path != null) changeFolders(check = true) { add(path) }
     }
 
-    fun removeFolder(path: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            GameFolders(graph.settings, graph.times).remove(path)
-            changes.update { it + 1 }
+    /** Changes the game folders, and with [check] has every emulator sync, which reads them again. */
+    fun changeFolders(
+        check: Boolean = false,
+        change: GameFolders.() -> Unit,
+    ) {
+        change({ it }) { now ->
+            GameFolders(graph.settings, graph.times).change()
+            if (check) graph.checkAll(now)
         }
     }
 

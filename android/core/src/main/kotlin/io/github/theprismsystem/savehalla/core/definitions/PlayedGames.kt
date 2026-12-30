@@ -3,9 +3,10 @@ package io.github.theprismsystem.savehalla.core.definitions
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 
-/** Whether this emulator plays [game]'s platform, aliases counted. */
+/** Whether this emulator plays [game]'s platform, aliases counted. An update or DLC is no game of its own. */
 fun EmulatorDefinition.plays(game: LocalGame): Boolean =
-    PlatformSlugs.anyOf(platforms, game.platform) || (game.platform == null && mayPlay(game))
+    game.identity?.addOn != true &&
+        (PlatformSlugs.anyOf(platforms, game.platform) || (game.platform == null && mayPlay(game)))
 
 /** Whether [game], of a system only its file can tell, has an extension this emulator opens. */
 private fun EmulatorDefinition.mayPlay(game: LocalGame): Boolean {

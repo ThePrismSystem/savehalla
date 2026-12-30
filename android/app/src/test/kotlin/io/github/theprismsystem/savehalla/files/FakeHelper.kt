@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.files
 
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.Failure
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
@@ -108,13 +109,15 @@ class FakeHelper(
         ) = Unit
     }
 
-    /** The fake helper sees no emulators and holds nothing. */
+    /** The fake helper sees no emulators and holds nothing. It knows the folders of one app, [WITH_FOLDER]. */
     private object NoEmulators : EmulatorControl {
         override fun knows(pkg: String) = true
 
         override fun seesApps() = true
 
         override fun running(look: Collection<String>) = emptySet<String>()
+
+        override fun grants(pkg: String) = FolderGrants(setOf(FOLDER), allFiles = false).takeIf { pkg == WITH_FOLDER }
 
         override fun allowOverlay() = true
 
@@ -133,8 +136,10 @@ class FakeHelper(
         ) = Unit
     }
 
-    private companion object {
-        const val PIPE = 4 shl 20
-        const val JOIN_MS = 2_000L
+    companion object {
+        const val WITH_FOLDER = "org.folder"
+        const val FOLDER = "content://folder"
+        private const val PIPE = 4 shl 20
+        private const val JOIN_MS = 2_000L
     }
 }

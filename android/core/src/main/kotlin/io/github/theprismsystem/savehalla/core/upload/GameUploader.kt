@@ -55,7 +55,7 @@ class GameUploader(
         sendTracks(current, platforms) { it !in stopped }
         val noPlatform = HashMap<String, String>()
         val sent = mutableListOf<Pair<String, Int>>()
-        for (game in lacking(games, current).sortedBy { it.path in stopped }) {
+        for (game in lacking(games, current, stopped)) {
             val platform = platforms.firstOrNull { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
             val file = File(game.path)
             val files = DiscFiles.of(file)
@@ -100,15 +100,19 @@ class GameUploader(
             false
         }
 
+    /** Each game RomM lacks as soon as that's known, so a small one doesn't wait for a large one to be hashed. */
     private fun lacking(
         games: List<LocalGame>,
         current: RommCatalog,
-    ): List<LocalGame> {
+        stopped: Set<String>,
+    ): Sequence<LocalGame> {
         val given = answers()
         val known = records.read()
         val sent = known.games
-        val matcher = Matcher(ensureHashes)
-        return games.filter { game ->
+        // A name alone can be another file's, and the wrong answer here sends a game RomM has a second time.
+        val matcher = Matcher(thorough = true, ensureHashes = ensureHashes)
+        val inOrder = games.sortedWith(compareBy({ it.path in stopped }, { it.size }))
+        return inOrder.asSequence().filter { game ->
             !game.isFolder &&
                 game.installedBy == null &&
                 game.platform != null &&

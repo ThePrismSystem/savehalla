@@ -40,7 +40,7 @@ data class LibraryIndex(
             records.games.keys
                 .map { it.path }
                 .toSet()
-        return games.filter { it.savedIn.isNotEmpty() || it.path in synced }
+        return games.filter { (it.savedIn.isNotEmpty() || it.path in synced) && it.identity?.addOn != true }
     }
 
     /** This index with [games] in place of the ones it has at their paths. */

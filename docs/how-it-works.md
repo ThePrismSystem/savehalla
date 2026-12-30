@@ -284,9 +284,12 @@ The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 
 ## Which game a file is
 
-SaveHalla starts from the saves. One time each day, it lists the files in the game folders. These
-are the folders that you added, and the folders that the settings of each watched emulator name. It
-does not open most of the files. When it syncs an emulator, it opens the files that it needs to find the game of
+SaveHalla starts from the saves. One time each day, it lists the files in the game folders and reads
+RomM's list of games. The game folders are those that you added, and those that the settings of each
+watched emulator name. If a game with saves is not in RomM's list, SaveHalla reads the list again
+after 15 minutes. To do both immediately, use "Look for new games" in the settings.
+
+SaveHalla does not open most of the files. When it syncs an emulator, it opens the files that it needs to find the game of
 each save on the device and in RomM:
 
 - RetroArch and WatermelonDS give a save the name of the game's file, so this name identifies the
@@ -296,6 +299,10 @@ each save on the device and in RomM:
   game. SaveHalla keeps the IDs that it read.
 - If a RomM save matches none of those games, SaveHalla looks for the file by title, size, ID and
   hash, in that order.
+
+If a save has the ID of a RomM game, but SaveHalla cannot find the file of that game, the Emulators
+screen gives the name of the game. An update or DLC file of a Switch game is not a game of its own.
+SaveHalla shows only the base game.
 
 SaveHalla cannot always find a game that you renamed if its only save is in RomM. This occurs when
 the file has no ID and its size is different from RomM's. After the game has a save on the device,
@@ -309,9 +316,12 @@ SaveHalla matches a file to a RomM game in this order:
 1. By your answer: the answer that you gave before to "Which game is this?".
 2. By file: the file has the same hash as a file in RomM, for a game on the same system. SaveHalla
    calculates the hash of a file larger than 256 MB only in one case. The game ID did not give a
-   match, and RomM has a file whose size agrees.
+   match, and RomM has a file whose size agrees. For systems whose games all have an ID (Switch, 3DS,
+   Wii U, PS3 and PS Vita), SaveHalla tries the name before the hash. It then calculates the hash only
+   if RomM has a file of the same size without a known ID.
 3. By game ID: the ID in the game's header is the ID of a RomM game for that system. An example is
-   `GSHE01` for a GameCube disc.
+   `GSHE01` for a GameCube disc. If the header does not give the ID, SaveHalla can use the ID in the
+   name of the file, on the device and in RomM. This applies to the systems whose games all have an ID.
 4. By name: the name of the file agrees with the name of a RomM game for that system. SaveHalla
    ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
    regions must agree. If SaveHalla knows both game IDs, the IDs must also agree. The Games screen
@@ -331,7 +341,8 @@ the name of the game's file.
 If "Upload games RomM doesn't have" is on, SaveHalla uploads the games with saves that RomM does not
 have. Their saves can then sync. When you turn it on, you must sign in again, because the upload
 needs RomM's permission to add games. The upload runs when you turn it on and two times each day. It
-uses only Wi-Fi or a different unmetered network.
+uses only Wi-Fi or a different unmetered network. Before it sends a game, SaveHalla compares the hash
+of the file with RomM's files, so that RomM does not get a game two times.
 
 - SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already
   have the system. If RomM does not have it, the Games screen shows a note. SaveHalla tries again

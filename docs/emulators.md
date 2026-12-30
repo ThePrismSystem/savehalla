@@ -27,6 +27,7 @@ the sync of that emulator.
 - Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names the file of memory card A, and `GCIFolderAPath` names its GCI folder. Dolphin adds the game's region to each of these. `GCIFolderAPathOverride` names the GCI folder without a change.
 - Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
 - Not backed up: a memory card in slot B. If there is one, the Status screen tells you.
+- Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.0.0 cannot. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`. Dolphin and DolphinCS do not get each other's states.
 
@@ -37,6 +38,8 @@ Sources:
 - Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
 - Source/Core/Core/State.cpp: a state whose version differs from STATE_VERSION doesn't load
 - argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths
+- Source/Core/DiscIO/CISOBlob.h: a .ciso file has a header of 0x8000 bytes with the block size and a map of the blocks, then the blocks that are there
+- Source/Core/DiscIO/DiscUtils.h: a Wii disc has 0x5D1C9EA3 at 0x18, and a GameCube disc has 0xC2339F3D at 0x1C
 - com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)
 - Source/Core/Core/Config/MainSettings.cpp: [General] NANDRootPath and [Core] MemcardAPath, GCIFolderAPath and GCIFolderAPathOverride in Dolphin.ini
 - Source/Core/UICommon/UICommon.cpp InitCustomPaths: NANDRootPath replaces the Wii folder
@@ -193,7 +196,7 @@ Sources:
 
 - Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`
 - Systems: PSP
-- Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`.
+- Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`. For a folder from Android's file picker, this applies only if the folder is at the top of its volume. Thus PPSSPP makes a `PSP` folder in a folder such as `roms/psp`.
 - Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, which is the last folder of the game browser
 - Save layout in sigil: `ppsspp_standalone`
 - Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
@@ -203,7 +206,8 @@ Sources:
 - UI/NativeApp.cpp: the memory stick folder is named in memstick_dir.txt in the internal data folder
 - Core/SaveState.cpp: states are \<game ID>_\<version>_\<slot>.ppst in PSP/PPSSPP_STATE
 - argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA
-- Common/File/PathUtil.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder
+- Core/System.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder
+- Common/File/Path.cpp GetFilename and Common/File/AndroidContentURI.cpp GetLastPart: the name of a folder from Android's picker is its whole path below the volume
 - UI/NativeApp.cpp: without memstick_dir.txt, Android 10 and older use shared storage
 
 ## PPSSPP Duo
@@ -334,7 +338,7 @@ Sources:
 Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder
-- Peanuts on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy beside each, which sigil leaves out; the private files folder holds none
+- Peanuts on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy and an empty \<title id>.lock file beside each, which are not saves; the private files folder holds none
 - Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a \<title id> folder per game
 - Asterwake's Folders.java and GameActivity.saveDir (the same code): a game's picked save folder is folder_save_\<title id> in shared_prefs/launcher.xml, used as the save itself
 - Users.java and UserSaveDirs.java: another user's save is \<save folder>_user_\<user ID>, and the first user's is the save folder itself
@@ -392,6 +396,11 @@ you this. It also tells you if SaveHalla cannot read the history or the `.info` 
 RetroArch keeps folders from Android's file picker as `saf://` links. SaveHalla reads each link as the
 folder to which it points.
 
+If RetroArch cannot open the folder in `savefile_directory` or `savestate_directory`, it uses `saves` or
+`states` in its default folder. This occurs when Android no longer has the permission for the folder, or
+when the SD card is out. SaveHalla then uses the same folder as RetroArch and tells you on the Status
+screen. RetroArch does not do this check for `system_directory`.
+
 Override files can move the save and state folders of a game. They are in `<config folder>/<core>/`.
 RetroArch reads them in this order, and a later file replaces the settings of an earlier file:
 
@@ -435,6 +444,7 @@ Pocket, WonderSwan and Lynx, but cannot sync them. Thus this page does not list 
 
 Sources:
 
+- configuration.c config_load_file: savefile_directory and savestate_directory count only if path_is_directory accepts them, and system_directory has no such check
 - pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir
 - frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder
 - runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise

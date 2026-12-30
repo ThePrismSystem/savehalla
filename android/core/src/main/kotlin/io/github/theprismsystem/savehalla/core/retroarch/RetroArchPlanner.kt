@@ -9,8 +9,10 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.reaches
 
 /**
  * One core's games, synced as an emulator of their own: [definition] has the core as its layout and
@@ -41,6 +43,8 @@ sealed interface CorePlan {
         val noCore: Set<String>,
         val leftOut: Map<String, LeftOut> = emptyMap(),
         val waiting: Set<String> = emptySet(),
+        /** The folders set for saves and states that RetroArch can't use, by the default one it uses for each. */
+        val unusable: Map<String, String> = emptyMap(),
     ) : CorePlan
 }
 
@@ -61,7 +65,12 @@ class RetroArchPlanner(
         // RetroArch's default folders are on shared storage once it may write there.
         val shared = "${PathTemplate.SHARED}/$HOME"
         val home = if (access.exists(shared)) shared else root
-        val parse = { own: List<String> -> RetroArchConfig.parse(listOf(text) + own, root, appData, home) }
+        val folders = SetFolders(pkg)
+
+        suspend fun parse(own: List<String>): RetroArchConfig {
+            val texts = listOf(text) + own
+            return RetroArchConfig.parse(texts, root, appData, home, folders.unusableIn(texts))
+        }
         val config = parse(emptyList())
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
         val (cores, historyRead) = cores(config)
@@ -94,7 +103,8 @@ class RetroArchPlanner(
                 place.group(definition, them.map { it.game }.toSet(), renamed)
             }
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
-        return CorePlan.Groups(groups, noCore, leftOut, if (findWaiting) withSaves(noCore, config) else emptySet())
+        val waiting = if (findWaiting) withSaves(noCore, config) else emptySet()
+        return CorePlan.Groups(groups, noCore, leftOut, waiting, folders.unusable(home))
     }
 
     /**
@@ -118,6 +128,40 @@ class RetroArchPlanner(
                 .flatMap { SaveClaims.stemsIn(it.path) }
                 .toSet()
         return games.filter { stemOf(it) in names }.toSet()
+    }
+
+    /** The folders the settings name for saves and states, each looked at once. */
+    private inner class SetFolders(
+        private val pkg: String,
+    ) {
+        private val usable = HashMap<String, Boolean>()
+        private val ignored = LinkedHashMap<String, String>()
+
+        /** The values RetroArch ignores: it can't see a folder there (configuration.c, config_load_file). */
+        suspend fun unusableIn(texts: List<String>): Set<String> =
+            texts
+                .flatMap { RetroArchConfig.values(it).entries }
+                .filter { (key, value) -> key in RetroArchConfig.SAVED_TO && !isUsable(value) }
+                .onEach { (key, value) -> ignored[value] = key }
+                .map { it.value }
+                .toSet()
+
+        fun unusable(home: String): Map<String, String> =
+            ignored.entries.associate { (value, key) ->
+                (DocumentTree.toPath(value) ?: value) to
+                    if (key == RetroArchConfig.SAVED_TO.first()) "$home/saves" else "$home/states"
+            }
+
+        private suspend fun isUsable(value: String): Boolean =
+            usable.getOrPut(value) {
+                val path = DocumentTree.toPath(value)
+                when {
+                    // The content's folder, the default one and those below the config's own aren't chosen folders.
+                    value.isEmpty() || value == "default" || value.startsWith(":") || path == null -> true
+                    access.grants(pkg)?.reaches(value) == false -> false
+                    else -> access.exists(path)
+                }
+            }
     }
 
     private class Placed(

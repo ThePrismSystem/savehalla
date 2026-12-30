@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.sigil
 
 import com.nendo.sigil.Sigil
 import com.nendo.sigil.SigilException
+import com.nendo.sigil.SigilResult
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.library.GameIdentifier
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -9,7 +10,8 @@ import java.io.RandomAccessFile
 
 @DeviceOnly
 class SigilGameIdentifier : GameIdentifier {
-    override val version: String get() = Sigil.version()
+    /** The number after sigil's version goes up when this reads more than before. */
+    override val version: String get() = "${Sigil.version()}+1"
 
     override fun identify(
         path: String,
@@ -17,7 +19,8 @@ class SigilGameIdentifier : GameIdentifier {
     ): GameIdentity? =
         try {
             Sigil.extractOrThrow(path, platform).let {
-                GameIdentity(it.platformSlug, it.titleId, it.saveId, it.rawSerial, it.features)
+                val addOn = it.switchContentType in ADD_ONS
+                GameIdentity(it.platformSlug, it.titleId, it.saveId, it.rawSerial, it.features, addOn)
             }
         } catch (e: SigilException) {
             // Sigil also says IO of a file too short to be a game of [platform], which reads fine.
@@ -32,5 +35,9 @@ class SigilGameIdentifier : GameIdentifier {
             file.seek(maxOf(file.length() - 1, 0))
             file.read()
         }
+    }
+
+    private companion object {
+        val ADD_ONS = setOf(SigilResult.SwitchContentType.Patch, SigilResult.SwitchContentType.Addon)
     }
 }

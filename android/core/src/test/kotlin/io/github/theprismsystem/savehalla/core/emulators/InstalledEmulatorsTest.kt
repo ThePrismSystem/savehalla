@@ -1,5 +1,8 @@
 package io.github.theprismsystem.savehalla.core.emulators
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -9,15 +12,22 @@ import kotlin.test.assertEquals
 class InstalledEmulatorsTest {
     private val definitions = DefinitionLoader.loadAll()
     private val dolphin = "org.dolphinemu.dolphinemu"
+    private val dolphinCs = "com.joeyos.dolphinemu"
     private val ppsspp = "org.ppsspp.ppsspp"
     private val other = "com.example.otheremu"
-    private val installed = mapOf(ppsspp to "1.19.3", dolphin to "2512", other to "4.0", "com.example.notes" to "1.0")
+    private val installed =
+        mapOf(
+            ppsspp to InstalledApp("1.19.3", "PPSSPP"),
+            dolphin to InstalledApp("2512", "Dolphin Emulator"),
+            other to InstalledApp("4.0", "Other"),
+            "com.example.notes" to InstalledApp("1.0", "Notes"),
+        )
     private val catalog = mapOf(other to "Other Emu", dolphin to "Dolphin (catalog)")
 
     private fun rows(
         settings: Settings = Settings(),
         facts: EmulatorFacts = EmulatorFacts(),
-        apps: Map<String, String> = installed,
+        apps: Map<String, InstalledApp> = installed,
     ) = InstalledEmulators.rows(apps, catalog, definitions, settings, facts)
 
     @Test
@@ -26,7 +36,7 @@ class InstalledEmulatorsTest {
             rows(
                 facts =
                     EmulatorFacts(
-                        games = mapOf("dolphin" to 4),
+                        games = mapOf(dolphin to 4),
                         saveRoots =
                             mapOf(
                                 dolphin to "/sdcard/Dolphin",
@@ -40,19 +50,19 @@ class InstalledEmulatorsTest {
             EmulatorRow(first.definition, dolphin, "Dolphin", "2512", 4, "/sdcard/Dolphin", false, emptyList()),
             first,
         )
-        assertEquals(0, supported[1].gameCount)
+        assertEquals(null, supported[1].gameCount, "SaveHalla hasn't looked at it yet")
         assertEquals(null, supported[1].saveRoot)
     }
 
     @Test
     fun unsupportedInstalledListed() {
         val (_, unsupported) = rows()
-        assertEquals(listOf(EmulatorRow(null, other, "Other Emu", "4.0", 0, null, false, emptyList())), unsupported)
+        assertEquals(listOf(EmulatorRow(null, other, "Other Emu", "4.0", null, null, false, emptyList())), unsupported)
     }
 
     @Test
     fun notInstalledHidden() {
-        val (supported, unsupported) = rows(apps = mapOf(ppsspp to "1.19.3"))
+        val (supported, unsupported) = rows(apps = installed.filterKeys { it == ppsspp })
         assertEquals(listOf(ppsspp), supported.map { it.pkg })
         assertEquals(emptyList(), unsupported)
     }
@@ -80,23 +90,40 @@ class InstalledEmulatorsTest {
     }
 
     @Test
-    fun gameCountsByDefinition() {
+    fun gamesAreCountedForEachAppOnItsOwn() {
         fun game(
             path: String,
-            platform: String?,
-        ) = LocalGame(path, 1, 1, platform, null, null)
-        val games = listOf(game("/a.iso", "gamecube"), game("/b.rvz", "wii"), game("/c.cso", "psp"), game("/d", null))
-        val counts = InstalledEmulators.gameCounts(games, definitions)
-        assertEquals(2, counts["dolphin"])
-        assertEquals(1, counts["ppsspp"])
-        assertEquals(null, counts["azahar"])
+            vararg savedIn: String,
+        ) = LocalGame(path, 1, 1, "gamecube", null, null, savedIn = savedIn.toSet())
+        val games = listOf(game("/a.iso", dolphin), game("/b.rvz", dolphin, dolphinCs), game("/c.iso"))
+        val synced = listOf(GameKey(dolphin, "/c.iso"), GameKey(dolphin, "/a.iso"), GameKey(dolphin, "/gone.iso"))
+        val counts = InstalledEmulators.gameCounts(games, SyncRecords(synced.associateWith { GameRecord(1) }))
+        assertEquals(mapOf(dolphin to 3, dolphinCs to 1), counts)
     }
 
     @Test
-    fun bananaNativeCountsSwitchTwoGames() {
-        // Banana Native plays switch-2. The library reads its games as switch.
-        val games = listOf(LocalGame("/s/game.nsp", 1, 1, "switch", null, null))
-        assertEquals(1, InstalledEmulators.gameCounts(games, definitions)["banana-native"])
+    fun anEmulatorWithoutSavesHasNoneOnceLookedAt() {
+        val (supported, _) = rows(facts = EmulatorFacts(saveRoots = mapOf(ppsspp to "/sdcard")))
+        assertEquals(listOf(null, 0), supported.map { it.gameCount })
+    }
+
+    @Test
+    fun savesWithoutAGameFileAreNamed() {
+        val (supported, _) = rows(facts = EmulatorFacts(withoutFile = mapOf(ppsspp to listOf("Daxter"))))
+        assertEquals(listOf(emptyList(), listOf("Daxter")), supported.map { it.withoutFile })
+    }
+
+    @Test
+    fun twoAppsOfOneEmulatorHaveTheirOwnNames() {
+        val both = installed + (dolphinCs to InstalledApp("1", "DolphinCS"))
+        assertEquals(listOf("Dolphin Emulator", "DolphinCS", "PPSSPP"), rows(apps = both).first.map { it.name })
+        val alike = installed + (dolphinCs to InstalledApp("1", "Dolphin Emulator"))
+        assertEquals(
+            listOf("Dolphin Emulator ($dolphinCs)", "Dolphin Emulator ($dolphin)"),
+            rows(apps = alike).first.map { it.name }.dropLast(1),
+        )
+        assertEquals("Dolphin", InstalledEmulators.nameOf(dolphin, definitions) { null })
+        assertEquals("com.example", InstalledEmulators.nameOf("com.example", definitions) { "Example" })
     }
 
     @Test

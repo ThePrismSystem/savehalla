@@ -283,6 +283,33 @@ class ScreensDeviceTest {
     }
 
     @Test
+    fun anEmulatorSaysWhichSavesHaveNoGameFile() {
+        val row = EmulatorRow(null, "org.ppsspp.ppsspp", "PPSSPP", "1.20", null, null, true, emptyList())
+        val titles = listOf("Daxter", "Patapon", "Lumines")
+        val rows = listOf(row.copy(withoutFile = titles), row.copy(pkg = "b", withoutFile = titles.take(1)))
+        rule.setContent {
+            SaveHallaTheme { EmulatorsScreen(EmulatorsUiState(rows, emptyList(), emptyMap()), EmulatorsActions()) }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val more = context.resources.getQuantityString(R.plurals.emu_without_file_more, 2, "Daxter", 2)
+        rule.onNodeWithText(more).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.emu_without_file, "Daxter")).assertIsDisplayed()
+        // Nothing is counted before SaveHalla has looked.
+        rule.onAllNodesWithText(context.getString(R.string.emu_row_version, "1.20"))[0].assertIsDisplayed()
+    }
+
+    @Test
+    fun thePlayerCanHaveNewGamesLookedFor() {
+        var looks = 0
+        val settings = Settings(serverUrl = "https://romm.example", deviceId = "d1")
+        val state = SettingsUiState(settings, "romm.example", HelperCardState(true, "su", now), 0, now, now)
+        rule.setContent { SaveHallaTheme { SettingsScreen(state, SettingsActions(onLookAgain = { looks++ })) } }
+        scrollTo(R.string.action_look_again)
+        rule.onNodeWithText(text(R.string.action_look_again)).performClick()
+        rule.runOnIdle { assertEquals(1, looks) }
+    }
+
+    @Test
     fun emptyGamesShowsAddFolder() {
         var adds = 0
         rule.setContent {

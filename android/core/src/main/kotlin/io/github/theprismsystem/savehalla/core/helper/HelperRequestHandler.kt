@@ -72,12 +72,8 @@ class HelperRequestHandler(
                 }
             is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
             is Running -> RunningPackages(request.id, emulators.running(request.look).sorted())
-            is AllowOverlay ->
-                if (emulators.allowOverlay()) {
-                    Ok(request.id)
-                } else {
-                    Failure(request.id, FailureCode.IO, "Android didn't let SaveHalla draw over other apps")
-                }
+            is ReadGrants -> emulators.answer(request)
+            is AllowOverlay -> emulators.answer(request)
             is SetBootLine ->
                 if (emulators.setBootLine(request.enabled)) {
                     Ok(request.id)
@@ -209,11 +205,12 @@ private fun FileChannel.readAt(
     return bytes.array()
 }
 
-/** A refusal of a [Watch] or [Running] request naming a package this control doesn't know. */
+/** A refusal of a [Watch], [Running] or [ReadGrants] request naming a package this control doesn't know. */
 private fun EmulatorControl.refusal(request: ControlRequest): Failure? =
     when (request) {
         is Watch -> unknown(request.id, request.packages + request.hold)
         is Running -> unknown(request.id, request.look)
+        is ReadGrants -> unknown(request.id, listOf(request.pkg))
         // These only end a hold the helper has, whatever package they name.
         is Ack, is Resume -> null
         is AllowOverlay, is SetBootLine, is Stop -> null
@@ -228,3 +225,14 @@ private fun EmulatorControl.unknown(
         .firstOrNull {
             !knows(it)
         }?.let { Failure(id, FailureCode.BAD_REQUEST, "The helper doesn't serve $it") }
+
+private fun EmulatorControl.answer(request: ReadGrants): HelperResponse =
+    grants(request.pkg)?.let { Grants(request.id, it.trees.sorted(), it.allFiles) }
+        ?: Failure(request.id, FailureCode.IO, "Android didn't list the folders of ${request.pkg}")
+
+private fun EmulatorControl.answer(request: AllowOverlay): HelperResponse =
+    if (allowOverlay()) {
+        Ok(request.id)
+    } else {
+        Failure(request.id, FailureCode.IO, "Android didn't let SaveHalla draw over other apps")
+    }

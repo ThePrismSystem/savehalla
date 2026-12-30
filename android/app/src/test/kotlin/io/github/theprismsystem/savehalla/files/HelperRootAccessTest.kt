@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.files
 
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelperRequestHandler
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -54,6 +55,14 @@ class HelperRootAccessTest {
             assertFailsWith<IOException> { access.readText("$OTHER/emu.ini") }
             assertFailsWith<IOException> { access.walk(OTHER, 2) }
             Unit
+        }
+
+    @Test
+    fun theFoldersAnAppMayOpenAreUnknownWhenTheHelperCannotSay() =
+        runBlocking {
+            val folder = FolderGrants(setOf(FakeHelper.FOLDER), allFiles = false)
+            assertEquals(folder, access.grants(FakeHelper.WITH_FOLDER))
+            assertNull(access.grants("org.pkg"))
         }
 
     @Test

@@ -75,6 +75,7 @@ data class SettingsActions(
     val onStartAtBoot: (Boolean) -> Unit = {},
     val onAddFolder: () -> Unit = {},
     val onRemoveFolder: (String) -> Unit = {},
+    val onLookAgain: () -> Unit = {},
     val onSignOut: () -> Unit = {},
     val onRestartHelper: () -> Unit = {},
     val onMode: (SyncMode) -> Unit = {},

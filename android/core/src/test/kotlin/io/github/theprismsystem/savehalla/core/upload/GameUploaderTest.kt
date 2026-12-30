@@ -103,6 +103,23 @@ class GameUploaderTest {
     }
 
     @Test
+    fun aSmallGameGoesBeforeALargeOneIsHashed() {
+        val order = mutableListOf<String>()
+        val late = { game: LocalGame -> hashLate(game).also { order += "hash ${File(game.path).name}" } }
+        val both =
+            GameUploader(uploads, records, { catalog }, { answers }, late) {
+                it?.let { p ->
+                    order +=
+                        "send ${File(p).name}"
+                }
+            }
+        val large = game("Large.gba", "gba", text = "a large game").copy(hashes = null)
+        val small = game("Small.gba", "gba", text = "small").copy(hashes = null)
+        runBlocking { both.run(listOf(large, small)) }
+        assertEquals(listOf("hash Small.gba", "send Small.gba", "hash Large.gba", "send Large.gba"), order)
+    }
+
+    @Test
     fun skipsPlatformsRommDoesNotHave() {
         val disc = game("Disc.iso", "ps2")
         run(disc)

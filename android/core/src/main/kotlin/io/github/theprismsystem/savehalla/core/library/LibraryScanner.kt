@@ -7,7 +7,7 @@ import java.io.IOException
 
 /**
  * Lists the games in the game folders, and reads one when a sync asks for it. These count as games:
- * - a file whose extension an emulator definition opens
+ * - a file whose extension an emulator definition opens. A `.bin` or `.gz` file must hold a disc too
  * - a playlist (.m3u) or cue sheet (.cue), which stands for the files it names
  * - a folder holding one of a definition's `folderGames` markers
  *
@@ -119,6 +119,7 @@ class LibraryScanner(
                 (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
             .filter { it.isFile && !it.name.startsWith(".") && (listed(known[it.path], it) != null || isGame(it)) }
+            .filter { known[it.path]?.identity != null || !DiscImages.isUnsure(it) || isDisc(it) }
             .forEach { games += it }
         return games
     }
@@ -126,6 +127,9 @@ class LibraryScanner(
     /** Whether an emulator opens [file]. A zip or 7z counts when it holds one game. */
     private fun isGame(file: File): Boolean =
         file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null
+
+    /** A file that can't be read now may still be a disc. */
+    private fun isDisc(file: File): Boolean = readOrNull { DiscImages.holds(file) } != false
 
     private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
 

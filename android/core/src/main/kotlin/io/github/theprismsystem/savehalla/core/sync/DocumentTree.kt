@@ -31,6 +31,18 @@ object DocumentTree {
             else -> null
         }
 
+    /** The folder the player picked for [link], as `volume:path`. Null for a path or a link to another provider. */
+    fun pickedFolder(link: String): String? =
+        when {
+            link.startsWith(PREFIX) -> decoded(link.removePrefix(PREFIX).substringBefore('/'))?.trimEnd('/')
+            link.startsWith(SAF) ->
+                decoded(link.removePrefix(SAF).substringBefore('/').replace("+", "%2B"))?.let(::pickedFolder)
+            else -> null
+        }
+
+    /** The path of [link]'s folder below its volume, such as `roms/psp`. Null for a path or another link. */
+    fun belowVolume(link: String): String? = pickedFolder(link)?.substringAfter(':', "")
+
     /**
      * The path a setting's [value] names, or null for one that is no absolute path. A link SaveHalla can't
      * turn into a path throws, as the saves are somewhere it can't look.

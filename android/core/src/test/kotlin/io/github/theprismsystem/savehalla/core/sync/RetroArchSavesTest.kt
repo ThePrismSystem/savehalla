@@ -1,12 +1,14 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Where RetroArch's cores keep saves, with the definition as it ships. */
@@ -186,5 +188,43 @@ class RetroArchSavesTest : ShippedSyncFixture() {
         val n64 = GameIdentity("n64", "NZLE", "NZLE", "NZLE", 0)
         val psx = GameIdentity("psx", "SLUS-00594", "SLUS-00594", "SLUS_005.94", 0)
         val dreamcast = GameIdentity("dreamcast", "T-8116D  50", "T-8116D  50", "T-8116D  50", 0)
+    }
+
+    private val tree = "content://com.android.externalstorage.documents/tree/1234-ABCD%3Aemu"
+    private val saf = "saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2F1234-ABCD%253Aemu"
+
+    @Test
+    fun aFolderRetroArchMayNotOpenIsPassedOverForItsOwn() {
+        val gba = GameIdentity("gba", "AGB-X", "AGB-X", "AGB-X", 0)
+        val config = "savefile_directory = \"$saf/saves\"\nsavestate_directory = \"$saf/states\"\n"
+        play("a.gba", gba, "mgba:mGBA", config = config)
+        put("/storage/1234-ABCD/emu/saves/mGBA/a.srm", "old")
+        put("/storage/1234-ABCD/emu/states/keep")
+        put("$home/saves/mGBA/a.srm", "newer")
+        grants = FolderGrants(setOf(tree), allFiles = false)
+        assertEquals("/storage/1234-ABCD/emu/saves/mGBA", collected().saveRoot)
+        grants = FolderGrants(emptySet(), allFiles = true)
+        requests.clear()
+        val ran = assertIs<SyncResult.Ran>(run(ra))
+        assertEquals("$home/saves/mGBA", requests.single().saveRoot.removePrefix(device.path))
+        assertEquals(
+            "RetroArch can't open /storage/1234-ABCD/emu/saves, so it saves in $home/saves. " +
+                "Choose the folder again in RetroArch's settings, under Directory. " +
+                "RetroArch can't open /storage/1234-ABCD/emu/states, so it saves in $home/states. " +
+                "Choose the folder again in RetroArch's settings, under Directory.",
+            ran.fallback,
+        )
+    }
+
+    @Test
+    fun aSaveFolderThatIsGoneIsPassedOverToo() {
+        play(
+            "a.gba",
+            GameIdentity("gba", "AGB-X", "AGB-X", "AGB-X", 0),
+            "mgba:mGBA",
+            config = "savefile_directory = \"/storage/9999-9999/saves\"\n",
+        )
+        put("$home/saves/mGBA/a.srm")
+        assertEquals("$home/saves/mGBA", collected().saveRoot)
     }
 }

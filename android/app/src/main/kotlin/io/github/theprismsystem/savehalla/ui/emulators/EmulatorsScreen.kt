@@ -106,7 +106,8 @@ private fun Supported(
             Column(Modifier.weight(1f)) {
                 Text(row.name, style = MaterialTheme.typography.bodyLarge, color = Tokens.Text)
                 Text(
-                    pluralStringResource(R.plurals.emu_row_detail, row.gameCount, row.version, row.gameCount),
+                    row.gameCount?.let { pluralStringResource(R.plurals.emu_row_detail, it, row.version, it) }
+                        ?: stringResource(R.string.emu_row_version, row.version),
                     style = MaterialTheme.typography.bodySmall,
                     color = Tokens.TextSecondary,
                 )
@@ -125,20 +126,8 @@ private fun Supported(
                 colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
             )
         }
-        if (row.syncsItself) {
-            Text(
-                stringResource(R.string.emulators_syncs_itself),
-                Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Tokens.Text,
-            )
-            Text(
-                stringResource(R.string.emulators_syncs_itself_detail),
-                Modifier.padding(bottom = 6.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
-            )
-        }
+        WithoutFile(row.withoutFile)
+        if (row.syncsItself) SyncsItself()
         if (row.profiles.isNotEmpty()) {
             Text(
                 stringResource(R.string.emu_profile),
@@ -149,4 +138,37 @@ private fun Supported(
             EvenSegments(row.profiles, row.profiles.indexOf(chosen)) { actions.onProfile(row.pkg, row.profiles[it]) }
         }
     }
+}
+
+/** The saves here of games in RomM whose file SaveHalla hasn't found, by [titles]. */
+@Composable
+private fun WithoutFile(titles: List<String>) {
+    val first = titles.firstOrNull() ?: return
+    val more = titles.size - 1
+    Text(
+        if (more == 0) {
+            stringResource(R.string.emu_without_file, first)
+        } else {
+            pluralStringResource(R.plurals.emu_without_file_more, more, first, more)
+        },
+        Modifier.padding(top = 4.dp, bottom = 6.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = Tokens.NeedsAnswer,
+    )
+}
+
+@Composable
+private fun SyncsItself() {
+    Text(
+        stringResource(R.string.emulators_syncs_itself),
+        Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Tokens.Text,
+    )
+    Text(
+        stringResource(R.string.emulators_syncs_itself_detail),
+        Modifier.padding(bottom = 6.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = Tokens.TextSecondary,
+    )
 }
