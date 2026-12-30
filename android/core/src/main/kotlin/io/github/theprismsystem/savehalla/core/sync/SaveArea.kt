@@ -64,7 +64,7 @@ internal sealed class SaveArea(
             snapshot.files.filter { it.startsWith("${group.saveFolder}/") }.map {
                 it.removePrefix("${group.saveFolder}/")
             }
-        private val names = (files + states).flatMap(SaveClaims::stemsIn).toSet()
+        private val names = (files.flatMap(SaveClaims::stemsOfSave) + states.flatMap(SaveClaims::stemsIn)).toSet()
         private val needsIds = files.any(SaveClaims::needsId)
         private val saves =
             SaveSnapshot(

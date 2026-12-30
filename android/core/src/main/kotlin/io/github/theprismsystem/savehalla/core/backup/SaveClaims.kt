@@ -34,7 +34,23 @@ internal object SaveClaims {
     /** What games are called whose saves RetroArch's cores or melonDS keep at [path], going by its file name. */
     fun stemsIn(path: String): List<String> {
         val name = path.substringAfterLast('/')
-        val stems = name.indices.filter { name[it] == '.' }.map { name.substring(0, it) }
+        return stemsOf(name, name.indices.filter { name[it] == '.' })
+    }
+
+    /** As [stemsIn], but nothing unless the file is named as a save. The games themselves can be in the folder too. */
+    fun stemsOfSave(path: String): List<String> {
+        val name = path.substringAfterLast('/')
+        return stemsOf(
+            name,
+            name.indices.filter { name[it] == '.' && SaveLocator.STEM_SAVE.matches(name.substring(it + 1)) },
+        )
+    }
+
+    private fun stemsOf(
+        name: String,
+        ends: List<Int>,
+    ): List<String> {
+        val stems = ends.map { name.substring(0, it) }
         return stems + stems.map { it.replace(KRONOS_CARTRIDGE, "") }
     }
 
