@@ -188,7 +188,7 @@ class TwoWayEndToEndDeviceTest {
                 .conflicts.values
                 .any { it.slot == null }
         }
-        e2e.await("the conflict", UPLOAD_TIMEOUT_MS, saveConflict)
+        e2e.await("the conflict", UPLOAD_TIMEOUT_MS, condition = saveConflict)
         return local to odins
     }
 

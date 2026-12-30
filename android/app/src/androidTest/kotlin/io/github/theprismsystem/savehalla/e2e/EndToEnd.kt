@@ -124,9 +124,11 @@ class EndToEnd(
         rule.onNode(matcher).performClick()
     }
 
+    /** Waits until [condition] holds. When it never does, [state] is part of the error. */
     fun await(
         what: String,
         timeoutMs: Long = TIMEOUT_MS,
+        state: () -> String = { "" },
         condition: () -> Boolean,
     ) {
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -134,7 +136,7 @@ class EndToEnd(
             if (System.currentTimeMillis() >= deadline) {
                 // What was on screen, in logcat under this tag, for working out why.
                 runCatching { rule.onAllNodes(isRoot()).printToLog(TAG, maxDepth = Int.MAX_VALUE) }
-                error("timed out waiting for $what")
+                error("timed out waiting for $what ${state()}".trim())
             }
             Thread.sleep(POLL_MS)
         }

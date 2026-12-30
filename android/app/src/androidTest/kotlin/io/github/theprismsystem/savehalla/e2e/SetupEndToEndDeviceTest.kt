@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -83,7 +84,7 @@ class SetupEndToEndDeviceTest {
 
             var rom: JSONObject? = null
             try {
-                e2e.await("the game in RomM", UPLOAD_TIMEOUT_MS) {
+                e2e.await("the game in RomM", UPLOAD_TIMEOUT_MS, ::gameUploads) {
                     rom = romm.rom(name)
                     rom != null
                 }
@@ -98,6 +99,17 @@ class SetupEndToEndDeviceTest {
                 rom?.let { romm.deleteRom(it.getInt("id")) }
             }
         }
+    }
+
+    /** The upload jobs and what the app noted of its uploads. */
+    private fun gameUploads(): String {
+        val jobs =
+            WorkManager
+                .getInstance(e2e.app)
+                .getWorkInfosByTag(UploadGamesWorker::class.java.name)
+                .get()
+                .map { "${it.state} after ${it.runAttemptCount} tries" }
+        return "$jobs ${e2e.graph.uploads.read()}"
     }
 
     @Test
