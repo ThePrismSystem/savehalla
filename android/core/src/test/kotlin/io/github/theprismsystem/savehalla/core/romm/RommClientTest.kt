@@ -251,9 +251,7 @@ class RommClientTest {
             answer(200, "<html>proxy timeout</html>")
             answer(
                 200,
-                "[" + listed(80, "dev-2", "10:05") + "," + listed(71, "dev-9", "10:04", hash = "C0FFEE") + "," +
-                    listed(70, "dev-9", "10:00") +
-                    "]",
+                "[" + listed(71, "dev-9", "10:04", hash = "C0FFEE") + "," + listed(70, "dev-9", "10:00") + "]",
             )
             val body = file("unit.zip", "x")
             val saved =
@@ -293,6 +291,22 @@ class RommClientTest {
             assertEquals(2, server.requestCount)
         }
 
+    @Test
+    fun aMatchBelowANewerSaveIsNotTakenForTheUpload() =
+        runBlocking {
+            // The player put an older save back. RomM has it from the first time, below another device's.
+            answer(200, "<html>proxy timeout</html>")
+            answer(
+                200,
+                "[" + listed(80, "dev-2", "10:05") + "," + listed(70, "dev-9", "10:00", hash = "c0ffee") + "]",
+            )
+            val body = file("unit.zip", "x")
+            assertFailsWith<RommException.Http> {
+                client.uploadSave(SaveUpload(12, "eden", "0.1", "autosave", "dev-9", "c0ffee", null, "x.zip", body))
+            }
+            Unit
+        }
+
     private fun listed(
         id: Int,
         device: String,
@@ -326,6 +340,20 @@ class RommClientTest {
             assertEquals("2512", request.url.queryParameter("emulator_version"))
             assertEquals("dev-9", request.url.queryParameter("device_id"))
             assertTrue("name=\"stateFile\"; filename=\"GZLE01.s03\"" in requireNotNull(request.body).utf8())
+        }
+
+    @Test
+    fun aStatesMakerIsKeptAsItsCore() =
+        runBlocking {
+            answer(
+                200,
+                """{"id":5,"file_name":"a.p2s","updated_at":"2026-12-22T10:00:00","rom_id":12,"core":"armsx2"}""",
+            )
+            val body = file("a.p2s", "state bytes")
+            val state =
+                client.uploadState(StateUpload(12, "pcsx2_standalone", "1", "dev-9", "a.p2s", body, maker = "armsx2"))
+            assertEquals("armsx2", state.maker)
+            assertEquals("armsx2", server.takeRequest().url.queryParameter("core"))
         }
 
     @Test

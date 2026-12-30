@@ -102,29 +102,30 @@ class LaunchAnswerTest {
     }
 
     @Test
-    fun bKeepsThisDevicesSaves() {
+    fun bKeepsThisDevicesSaveOnlyWhereItChanged() {
         assertEquals(
             emptyList(),
             runBlocking {
                 answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") }
             },
         )
-        // Each answer stands for RomM's save as offered, so a newer one is asked about again.
+        // Kirby didn't change here, so its older save must not go up over RomM's. The answer for
+        // Zelda stands for RomM's save as offered, so a newer one is asked about again.
         assertEquals(
-            offer.games.associate {
-                ConflictKey(GameKey(PKG, it.target.game.path)) to
-                    Answer(Choice.KEEP_DEVICE, it.local, it.remote.id, it.remote.updatedAt)
-            },
+            mapOf(
+                ConflictKey(GameKey(PKG, gale.game.path)) to
+                    Answer(Choice.KEEP_DEVICE, zelda.local, zelda.remote.id, zelda.remote.updatedAt),
+            ),
             records.read().answers,
         )
     }
 
     @Test
-    fun bTakesAnEarlierQuestionOffTheList() {
+    fun bTakesAnEarlierQuestionItAnswersOffTheList() {
         answer.leave(offer)
         assertEquals(70, conflictOf(kirby)?.remoteId)
         runBlocking { answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") } }
-        assertEquals(emptyMap(), records.read().conflicts)
+        assertEquals(setOf(ConflictKey(GameKey(PKG, gshe.game.path))), records.read().conflicts.keys)
     }
 
     @Test

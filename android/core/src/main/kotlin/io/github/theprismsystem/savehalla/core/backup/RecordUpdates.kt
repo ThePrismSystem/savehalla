@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import java.util.Base64
 
@@ -16,6 +17,20 @@ fun SyncRecords.sigilStateFor(
     val key = SigilStateKey.of(pkg, identity, layout)
     val shared = key.copy(pkg = "").takeIf { key.saveId == null && games.keys.any { it.pkg == pkg } }
     return (sigilState[key] ?: shared?.let(sigilState::get))?.let { Base64.getDecoder().decode(it) }
+}
+
+/**
+ * Whether the state kept for [identity]'s own save was lost while [record] still tells what was last
+ * synced. Alpha.2 kept one state for all games of a layout that needs one for each.
+ */
+internal fun SyncRecords.lostState(
+    pkg: String,
+    identity: GameIdentity,
+    layout: String,
+    record: GameRecord?,
+): Boolean {
+    val key = SigilStateKey.of(pkg, identity, layout)
+    return key.saveId != null && key !in sigilState && record?.base != null
 }
 
 /** These records with sigil's new [state] for [identity]'s platform in [layout], as [pkg] keeps it. */
@@ -35,6 +50,21 @@ fun GameRecord.withState(
     path: String,
     state: StateRecord,
 ): GameRecord = copy(states = states + (path to state))
+
+/** These records with [state], as it is on the device, the same as [remote], and nothing left to ask about it. */
+internal fun SyncRecords.withSyncedState(
+    pkg: String,
+    state: StateTarget,
+    remote: RommState,
+): SyncRecords {
+    val path = state.target.game.path
+    return withGame(path, state.target.romId, pkg) {
+        it.withState(state.path, StateRecord(state.slot, state.sha256, remote.version)).copy(
+            snapshot = it.snapshot + (state.path to state.entry),
+            errors = it.errors.stateSynced(state.path),
+        )
+    }.settled(ConflictKey(GameKey(pkg, path), state.path))
+}
 
 /**
  * These records with [conflict] waiting for the player, in place of any earlier one for the same

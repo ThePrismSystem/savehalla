@@ -128,7 +128,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         changeHere()
         source.saves = listOf(remote("theirs"))
         sync()
-        records.update { Conflicts.answer(it, saveKey, Choice.KEEP_ROMM) }
+        give(Choice.KEEP_ROMM)
         assertEquals(1, sync().pulled)
         assertEquals(true, restores.single().overwriteLocal)
         assertEquals(emptyMap(), records.read().answers)
@@ -142,7 +142,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         changeHere()
         source.saves = listOf(remote("theirs"))
         sync()
-        records.update { Conflicts.answer(it, saveKey, choice) }
+        give(choice)
     }
 
     @Test
@@ -224,7 +224,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
         sync()
         val key = ConflictKey(GameKey(PKG, gshe.game.path), "StateSaves/GSHE01.s01")
-        records.update { Conflicts.answer(it, key, Choice.KEEP_ROMM) }
+        give(Choice.KEEP_ROMM, key)
         assertEquals(1, sync().pulled)
         assertEquals("state 7", File(root, "StateSaves/GSHE01.s01").readText())
         assertNull(records.read().answers[key])
@@ -237,7 +237,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         changeHere()
         source.saves = listOf(remote("theirs"))
         sync()
-        records.update { Conflicts.answer(it, saveKey, Choice.KEEP_DEVICE) }
+        give(Choice.KEEP_DEVICE)
         sync()
         assertEquals(true, uploads.single().overwrite)
         assertEquals(emptyList(), restores)

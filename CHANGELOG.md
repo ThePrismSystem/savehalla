@@ -23,6 +23,24 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If the emulator starts during a long restore, SaveHalla stops the restore and puts the old save back.
 - SaveHalla now writes safety copies fully to the storage and checks them before use, so a power cut
   cannot damage a save through a damaged copy.
+- If an emulator uses a new save folder, SaveHalla no longer uploads the older saves there as the
+  newest. It asks you about each save that is different.
+- If a game makes a new save because the old one was missing, SaveHalla asks you before it replaces
+  the save in RomM.
+- "Keep this one" on the popup at the start of a game now applies only to games whose save changed on
+  the device. Before, it could replace a newer save in RomM with an older one. If no save changed on
+  the device, the button is now "Not now".
+- An answer to "Both saves changed" now applies only to the saves that you saw. If a sync finds a
+  newer save first, the question changes.
+- A save from a different emulator in RomM no longer causes a "Both saves changed" question.
+- After a failed upload, SaveHalla no longer takes an old save in RomM for the new one.
+- SaveHalla no longer replaces a save state that it cannot read.
+- Save states that are the same on the device and in RomM no longer cause a question.
+- NetherSX2 and ARMSX2 no longer replace each other's save states on the device. This also applies to
+  Dolphin and DolphinCS.
+- Two RetroArch cores for one game no longer upload their save states again at each sync.
+- If RomM does not list its saves, save states now wait. Before, an upload could replace a newer state.
+- hakuX: the first download after an update from 0.1.0-alpha.2 no longer asks a question.
 
 ### Security
 

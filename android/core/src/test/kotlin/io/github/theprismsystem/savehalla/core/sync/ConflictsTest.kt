@@ -8,6 +8,8 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ConflictsTest {
@@ -39,7 +41,7 @@ class ConflictsTest {
 
     @Test
     fun answerClearsTheConflictAndKeepsTheChoice() {
-        val answered = Conflicts.answer(records, state.key, Choice.KEEP_ROMM)
+        val answered = assertNotNull(Conflicts.answer(records, state, Choice.KEEP_ROMM))
         assertEquals(mapOf(save.key to save), answered.conflicts)
         assertEquals(mapOf(state.key to Answer(Choice.KEEP_ROMM)), answered.answers)
     }
@@ -68,7 +70,15 @@ class ConflictsTest {
     }
 
     @Test
-    fun answerForAnUnknownConflictChangesNothing() {
-        assertEquals(records, Conflicts.answer(records, ConflictKey.parse("/g/other.iso"), Choice.KEEP_DEVICE))
+    fun answerToAQuestionThatNoLongerWaitsIsNotTaken() {
+        assertNull(Conflicts.answer(records, save.copy(path = "/g/other.iso"), Choice.KEEP_DEVICE))
+    }
+
+    @Test
+    fun answerToAnOlderQuestionAboutTheSameGameIsNotTaken() {
+        // A sync found a newer save in RomM while the player looked at the question about the one before.
+        val asked = save.withRemote(70, "monday", "dev-2")
+        val now = SyncRecords(conflicts = mapOf(save.key to save.withRemote(71, "tuesday", "dev-3")))
+        assertNull(Conflicts.answer(now, asked, Choice.KEEP_DEVICE))
     }
 }

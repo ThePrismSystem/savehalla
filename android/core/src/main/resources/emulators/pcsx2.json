@@ -147,6 +147,11 @@
       "id": "TITLE_ID"
     }
   ],
+  "stateMakers": {
+    "xyz.aethersx2.android": "nethersx2",
+    "com.armsx2": "armsx2",
+    "com.armsx2.nightly": "armsx2"
+  },
   "gameFolders": [
     {
       "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
@@ -171,6 +176,7 @@
   ],
   "sources": [
     "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
+    "pcsx2/SaveState.h and SaveState.cpp: each state holds g_SaveVersion, and one of another version doesn't load",
     "NetherSX2 v2.2n-4248, MemoryCardNamePreference.smali: its user folder is getExternalFilesDir(null) and its settings are shared preferences named <section>/<key>, such as MemoryCards/Slot1_Filename; it has no inis/PCSX2.ini",
     "NetherSX2 v2.2n-4248, NativeLibrary.smali: a game's own settings are gamesettings/<CRC>.ini",
     "NetherSX2 v2.2n-4248, cache/gamelist.cache: GLCE, a version, then for each game its path, serial and title as length and text, type, region, size, date, CRC and compatibility, all little-endian",

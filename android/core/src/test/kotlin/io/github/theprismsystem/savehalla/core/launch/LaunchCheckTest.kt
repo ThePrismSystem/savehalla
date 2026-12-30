@@ -138,6 +138,17 @@ class LaunchCheckTest {
         }
 
     @Test
+    fun questionAboutTheSaveLastSyncedWaitsForTheSync() =
+        runTest {
+            // The device's save is a new one, but RomM has nothing newer to offer.
+            changed = true
+            records =
+                records.withGame(gshe.game.path, 1, pkg) { it.copy(contentHash = "synced", saveMissing = true) }
+            saves = listOf(save(1, "synced"))
+            assertEquals(LaunchDecision.Resume, check.check(pkg, "dev-1"))
+        }
+
+    @Test
     fun slowRommResumesWithinTheBudget() =
         runTest {
             saves = listOf(save(1, "theirs"))

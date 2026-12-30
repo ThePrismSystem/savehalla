@@ -7,6 +7,9 @@ import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -194,6 +197,8 @@ class TwoWayEndToEndDeviceTest {
                 .single { it.slot == null }
         ConflictViewModel(e2e.app).apply {
             open(conflict.key)
+            // An answer counts only for the question on the screen.
+            runBlocking { withTimeout(QUESTION_MS) { state.first { it != null } } }
             answer(choice)
         }
     }
@@ -201,5 +206,6 @@ class TwoWayEndToEndDeviceTest {
     private companion object {
         const val PULLED_STATE = "GSHE01.s02"
         const val STATE_PADDING = 4096
+        const val QUESTION_MS = 10_000L
     }
 }

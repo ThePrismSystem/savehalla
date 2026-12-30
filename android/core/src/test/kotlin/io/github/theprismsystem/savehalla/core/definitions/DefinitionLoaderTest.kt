@@ -60,6 +60,13 @@ class DefinitionLoaderTest {
     }
 
     @Test
+    fun stateMakersNameEveryPackageOrNone() {
+        all.filter { it.stateMakers.isNotEmpty() }.forEach {
+            assertEquals(it.packages.toSet(), it.stateMakers.keys, it.id)
+        }
+    }
+
+    @Test
     fun forPackageFindsDolphin() {
         assertEquals("dolphin", DefinitionLoader.loadAll().forPackage("org.dolphinemu.dolphinemu")?.id)
     }

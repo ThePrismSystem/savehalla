@@ -8,11 +8,13 @@ import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
 import io.github.theprismsystem.savehalla.core.definitions.preferredOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.RommStateHash
 import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Account
@@ -86,6 +88,21 @@ data class EmulatorRun(
     /** [redirects], with the files [game]'s own settings point elsewhere. */
     fun redirectsFor(game: GameIdentity): Map<String, String> =
         redirects + definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
+
+    /**
+     * The folders that really hold [target]'s save files at [paths] below the save root. When none is
+     * the same as before, the emulator now uses another folder, whose save can be an old one.
+     */
+    fun foldersOf(
+        target: GameTarget,
+        paths: Set<String>,
+    ): Set<String> {
+        val moved = Redirects(target.game.identity?.let(::redirectsFor) ?: redirects)
+        return paths
+            .map { path ->
+                moved.folderOf(path) ?: if ("$saveRoot/$path".startsWith("$sigilRoot/")) sigilRoot else saveRoot
+            }.toSet()
+    }
 
     /** Where the file at [path], a full path as the layout has it, really is. */
     fun realPath(path: String): String = Redirects(redirects).realOf(path)
@@ -220,6 +237,26 @@ class BackupRunner(
         return same != null
     }
 
+    /** Records [state] as synced when it holds just what [remote] does. False when it differs or can't be read. */
+    suspend fun recordIfSameState(
+        emulator: EmulatorRun,
+        state: StateTarget,
+        remote: RommState,
+    ): Boolean {
+        val hash = remote.contentHash ?: return false
+        val file = File(environment.tempDir.apply { mkdirs() }, "same-${state.path.substringAfterLast('/')}")
+        val same =
+            try {
+                copied(emulator, state, file) &&
+                    RommStateHash.isSame(file, hash) &&
+                    FileHasher.sha256(file) == state.sha256
+            } finally {
+                file.delete()
+            }
+        if (same) records.update { it.withSyncedState(emulator.pkg, state, remote) }
+        return same
+    }
+
     private fun recordSame(
         emulator: EmulatorRun,
         plan: BackupPlan,
@@ -234,6 +271,7 @@ class BackupRunner(
                     it.syncedWith(SyncedBase.of(remote), Settings.SHARED_SLOT, remote.updatedAt).copy(
                         snapshot = it.snapshot + plan.entries[target.game.path].orEmpty(),
                         layout = emulator.definition.layout,
+                        saveFolders = emulator.foldersOf(target, plan.entries[target.game.path].orEmpty().keys),
                         putBackHere = false,
                         sigilBehind = same.change == SaveChange.RESTORE_UNDONE,
                     )
@@ -438,6 +476,8 @@ class BackupRunner(
                     it.copy(
                         snapshot = it.snapshot + entries,
                         layout = layout,
+                        saveFolders = emulator.foldersOf(target, entries.keys),
+                        saveMissing = false,
                         errors = it.errors.copy(save = null),
                         putBackHere = false,
                     )
@@ -482,6 +522,7 @@ class BackupRunner(
                             it.syncedWith(SyncedBase.Hash(result.contentHash), slot, stored.updatedAt).copy(
                                 snapshot = it.snapshot + entries,
                                 layout = layout,
+                                saveFolders = emulator.foldersOf(target, entries.keys),
                                 uploadedAtMs = environment.now(),
                                 emulatorVersion = version,
                                 putBackHere = false,
@@ -525,21 +566,10 @@ class BackupRunner(
                                     deviceId = deviceId,
                                     fileName = file.name,
                                     body = file,
+                                    maker = emulator.definition.stateMakers[pkg],
                                 ),
                             )
-                        records.update { all ->
-                            all
-                                .withGame(state.target.game.path, state.target.romId, pkg) {
-                                    it
-                                        .withState(
-                                            state.path,
-                                            StateRecord(state.slot, state.sha256, stored.version),
-                                        ).copy(
-                                            snapshot = it.snapshot + (state.path to state.entry),
-                                            errors = it.errors.stateSynced(state.path),
-                                        )
-                                }.settled(ConflictKey(GameKey(pkg, state.target.game.path), state.path))
-                        }
+                        records.update { it.withSyncedState(pkg, state, stored) }
                         uploaded++
                     }
                 } else {

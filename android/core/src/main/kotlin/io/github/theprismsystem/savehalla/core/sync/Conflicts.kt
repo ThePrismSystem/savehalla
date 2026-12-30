@@ -98,14 +98,18 @@ data class Answer(
 }
 
 object Conflicts {
-    /** Stores the player's [choice] for the next sync and takes the conflict off the list. */
+    /**
+     * Stores the player's [choice] about [shown] for the next sync and takes it off the list. Null
+     * when that question no longer waits, or is now about other saves than the player saw.
+     */
     fun answer(
         records: SyncRecords,
-        key: ConflictKey,
+        shown: Conflict,
         choice: Choice,
-    ): SyncRecords {
-        val conflict = records.conflicts[key] ?: return records
-        val answer = Answer(choice, conflict.local, conflict.remoteId, conflict.remoteUpdatedAt)
+    ): SyncRecords? {
+        val key = shown.key
+        if (records.conflicts[key] != shown) return null
+        val answer = Answer(choice, shown.local, shown.remoteId, shown.remoteUpdatedAt)
         return records.copy(conflicts = records.conflicts - key, answers = records.answers + (key to answer))
     }
 }

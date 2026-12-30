@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
@@ -14,23 +15,36 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
-/** RomM's saves and states made by one emulator: the newest save of each game, and every state. */
+/**
+ * RomM's saves and states made by one emulator: the newest save of each game, and every state.
+ * [othersStates] has the file names of the states of each game that another emulator made.
+ */
 data class RemoteView(
     val saves: Map<Int, RommSave>,
     val states: Map<Int, List<RommState>>,
+    val othersStates: Map<Int, Set<String>> = emptyMap(),
 ) {
     companion object {
+        /** [maker] is this emulator's name in [RommState.maker]. A state without one counts as its own. */
         fun of(
             saves: List<RommSave>,
             states: List<RommState>,
             layout: String,
-        ) = RemoteView(
-            saves
-                .filter { it.emulator == layout }
-                .groupBy { it.romId }
-                .mapValues { (_, list) -> list.maxWith(compareBy({ it.updatedAt }, { it.id })) },
-            states.filter { it.emulator == layout }.groupBy { it.romId },
-        )
+            maker: String? = null,
+        ): RemoteView {
+            val (own, others) =
+                states.partition {
+                    it.emulator == layout && (maker == null || it.maker == null || it.maker == maker)
+                }
+            return RemoteView(
+                saves
+                    .filter { it.emulator == layout }
+                    .groupBy { it.romId }
+                    .mapValues { (_, list) -> list.maxWith(compareBy({ it.updatedAt }, { it.id })) },
+                own.groupBy { it.romId },
+                others.groupBy({ it.romId }, { it.fileName }).mapValues { it.value.toSet() },
+            )
+        }
     }
 }
 
@@ -57,13 +71,20 @@ data class GameDecision(
  * can have a save older than the last one synced, as after its server was restored from a backup.
  * That is no newer save to take, so the player decides.
  *
+ * A save in another folder than the one last synced is no change to it, and can be much older. A
+ * save made after the last one was gone from the device is a new one too. Neither has a common base.
+ *
  * RomM hashes states itself and keeps one per file name. So a state is known by its file, and
  * compared with the device's record of each side, never across them.
  */
 class TwoWayPlanner(
     private val definition: EmulatorDefinition,
     private val deviceId: String,
+    /** The real folders of a game's save files, as [EmulatorRun.foldersOf] gives them. */
+    private val foldersOf: (GameTarget, Set<String>) -> Set<String> = { _, _ -> emptySet() },
 ) {
+    constructor(run: EmulatorRun, deviceId: String) : this(run.definition, deviceId, run::foldersOf)
+
     fun decide(
         targets: List<GameTarget>,
         plan: BackupPlan,
@@ -81,16 +102,18 @@ class TwoWayPlanner(
         record: GameRecord?,
         remote: RemoteView,
     ): GameDecision? {
-        val hasSave = !plan.entries[target.game.path].isNullOrEmpty()
+        val files = plan.entries[target.game.path].orEmpty().keys
+        val hasSave = files.isNotEmpty()
         val changed = plan.collect.any { it.game.path == target.game.path }
+        val base = record?.base?.let(Token::Known)?.takeUnless { isAnother(target, files, changed, record) }
         val local =
             when {
                 !hasSave -> null
                 changed -> Token.LocalChange
-                else -> record?.base?.let(Token::Known) ?: Token.LocalChange
+                else -> base ?: Token.LocalChange
             }
         val remoteSave = remote.saves[target.romId]
-        val synced = record?.base?.let(Token::Known)?.takeIf { record.slot == Settings.SHARED_SLOT }
+        val synced = base?.takeIf { record.slot == Settings.SHARED_SLOT }
         val decided =
             SyncDecision.decide(
                 local = local,
@@ -102,7 +125,7 @@ class TwoWayPlanner(
             )
         val wentBack = hasSave && remoteSave != null && record?.syncedSaveAt.isAfter(remoteSave.updatedAt)
         val save = if (decided == SyncAction.DOWNLOAD && wentBack) SyncAction.CONFLICT else decided
-        val states = states(target, plan, record, remote.states[target.romId].orEmpty())
+        val states = states(target, plan, record, remote)
         return if (!hasSave &&
             remoteSave == null &&
             states.isEmpty()
@@ -113,12 +136,31 @@ class TwoWayPlanner(
         }
     }
 
+    /**
+     * Whether the save in [files] is another one than [record] tells of: none of the folders that held
+     * that one holds it, or that one was gone before.
+     */
+    private fun isAnother(
+        target: GameTarget,
+        files: Set<String>,
+        changed: Boolean,
+        record: GameRecord,
+    ): Boolean {
+        val now = foldersOf(target, files)
+        val elsewhere = now.isNotEmpty() && record.saveFolders.isNotEmpty() && now.none { it in record.saveFolders }
+        return elsewhere || (changed && record.saveMissing)
+    }
+
+    /** A state that can't be read is left as it is: nothing tells whether the player changed it. */
     private fun states(
         target: GameTarget,
         plan: BackupPlan,
         record: GameRecord?,
-        remoteStates: List<RommState>,
+        remoteView: RemoteView,
     ): List<StateDecision> {
+        val remoteStates = remoteView.states[target.romId].orEmpty()
+        val others = remoteView.othersStates[target.romId].orEmpty()
+        val unreadable = plan.unreadable.filter { it.target.game.path == target.game.path }.map { it.path }
         val local = plan.stateFiles[target.game.path].orEmpty()
         val changed =
             plan.states
@@ -133,7 +175,7 @@ class TwoWayPlanner(
                         rule.pathOf(state.fileName) to (state to slot)
                     }
                 }.toMap()
-        return (local.keys + remote.keys).sorted().map { path ->
+        return (local.keys + remote.keys - unreadable.toSet()).sorted().map { path ->
             val remoteState = remote[path]?.first
             val known = record?.states?.get(path)
             val localToken =
@@ -146,12 +188,15 @@ class TwoWayPlanner(
                 known?.version
                     ?: remoteState?.takeIf { known != null && it.originDeviceId == deviceId }?.version
             val remoteToken = remoteState?.let { if (it.version == base) Token.Synced else Token.RemoteChange }
-            val action =
+            val decided =
                 SyncDecision.decide(
                     local = localToken,
                     remote = remoteToken,
                     synced = Token.Synced.takeIf { known != null },
                 )
+            // RomM keeps one state per name. Two emulators would replace each other's at each sync.
+            val replaced = localToken == Token.Synced && remoteState == null && path.substringAfterLast('/') in others
+            val action = if (replaced) SyncAction.NOTHING else decided
             StateDecision(local[path] ?: remote.getValue(path).second, path, action, remoteState)
         }
     }

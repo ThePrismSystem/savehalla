@@ -50,7 +50,9 @@ fun LaunchPopupContent(
     modifier: Modifier = Modifier,
 ) {
     val useRomm = stringResource(R.string.launch_use_romm)
-    val keepHere = stringResource(R.string.launch_keep_here)
+    // Without a change here there's no save to keep over RomM's: B only skips it for now.
+    val keeps = ui.games.any { it.conflict }
+    val keepHere = stringResource(if (keeps) R.string.launch_keep_here else R.string.launch_not_now)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
             Modifier.widthIn(max = 640.dp).padding(24.dp),

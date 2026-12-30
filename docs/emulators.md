@@ -28,13 +28,14 @@ the sync of that emulator.
 - Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
 - Not backed up: a memory card in slot B. If there is one, the Status screen tells you.
 - Save layout in sigil: `dolphin_standalone`
-- Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`
+- Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`. Dolphin and DolphinCS do not get each other's states.
 
 Sources:
 
 - Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
 - Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini
 - Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
+- Source/Core/Core/State.cpp: a state whose version differs from STATE_VERSION doesn't load
 - argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths
 - com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)
 - Source/Core/Core/Config/MainSettings.cpp: [General] NANDRootPath and [Core] MemcardAPath, GCIFolderAPath and GCIFolderAPathOverride in Dolphin.ini
@@ -165,11 +166,12 @@ Sources:
 - Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`. `[Folders] GameSettings` can move that folder. NetherSX2 names the file `<CRC>.ini`, and its `cache/gamelist.cache` gives the game for each CRC.
 - Per-game cards: if ARMSX2's `memcard.perGame` preference is on, a game that has `mcd001.ps2` in slot 1 uses `<serial>.ps2`. If you chose a card for one game in ARMSX2, SaveHalla reads it from the `config.game.<serial>` preference. ARMSX2 copies this preference to the INI file at the next start of the game.
 - Save layout in sigil: `pcsx2_standalone`
-- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. SaveHalla does not back up the resume state, `<serial> (<CRC>).resume.p2s`.
+- Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. SaveHalla does not back up the resume state, `<serial> (<CRC>).resume.p2s`. NetherSX2 and ARMSX2 do not get each other's states.
 
 Sources:
 
 - pcsx2/VMManager.cpp: states are \<serial> (\<CRC>).\<slot, two digits>.p2s in sstates
+- pcsx2/SaveState.h and SaveState.cpp: each state holds g_SaveVersion, and one of another version doesn't load
 - NetherSX2 v2.2n-4248, MemoryCardNamePreference.smali: its user folder is getExternalFilesDir(null) and its settings are shared preferences named \<section>/\<key>, such as MemoryCards/Slot1_Filename; it has no inis/PCSX2.ini
 - NetherSX2 v2.2n-4248, NativeLibrary.smali: a game's own settings are gamesettings/\<CRC>.ini
 - NetherSX2 v2.2n-4248, cache/gamelist.cache: GLCE, a version, then for each game its path, serial and title as length and text, type, region, size, date, CRC and compatibility, all little-endian

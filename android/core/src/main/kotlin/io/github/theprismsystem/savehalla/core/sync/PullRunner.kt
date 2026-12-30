@@ -12,7 +12,9 @@ import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
+import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.lostState
 import io.github.theprismsystem.savehalla.core.backup.settled
 import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.backup.syncedWith
@@ -293,9 +295,12 @@ class PullRunner(
         return replace.run(pass, save.target, save.here.paths, { all, done ->
             restored(all, run, save, done, environment.now())
         }) { note ->
-            val behind = records.read().game(run.pkg, save.target.game.path)?.sigilBehind == true
+            val known = records.read()
+            val record = known.game(run.pkg, save.target.game.path).forRom(save.target.romId)
+            // The record already told that the save on the device is the one last synced.
+            val settled = record?.sigilBehind == true || known.lostState(run.pkg, save.identity, layout, record)
             val request =
-                RestoreRequest(collect, save.overwriteLocal || behind, save.unit.name) { path ->
+                RestoreRequest(collect, save.overwriteLocal || settled, save.unit.name) { path ->
                     // Sigil writes from its own thread and waits for this.
                     runBlocking { note(run.pathFor(path, save.identity)) }
                 }
@@ -461,6 +466,7 @@ private fun restored(
             } else {
                 restored.syncedWith(SyncedBase.of(pulled), Settings.SHARED_SLOT, pulled.updatedAt).copy(
                     layout = run.definition.layout,
+                    saveFolders = run.foldersOf(save.target, save.here.paths.toSet()),
                     pulledAtMs = nowMs,
                 )
             }
