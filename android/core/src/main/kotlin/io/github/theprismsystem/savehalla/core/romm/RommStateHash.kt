@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.core.romm
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 /** RomM's hash of a state file: the MD5 of its bytes, or for a zip, of its sorted `name:md5` lines. */
@@ -36,16 +35,7 @@ object RommStateHash {
                 .asSequence()
                 .filterNot { it.isDirectory }
                 .sortedBy { it.name }
-                .map { entry ->
-                    val md5 = MessageDigest.getInstance("MD5")
-                    zip.getInputStream(entry).use { from ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        generateSequence { from.read(buffer).takeIf { it >= 0 } }.forEach { md5.update(buffer, 0, it) }
-                    }
-                    "${entry.name}:${md5.hex()}"
-                }.joinToString("\n")
-        return MessageDigest.getInstance("MD5").apply { update(lines.toByteArray()) }.hex()
+                .joinToString("\n") { "${it.name}:${FileHasher.hash(zip.getInputStream(it)).md5}" }
+        return FileHasher.hash(lines.byteInputStream()).md5
     }
-
-    private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
 }
