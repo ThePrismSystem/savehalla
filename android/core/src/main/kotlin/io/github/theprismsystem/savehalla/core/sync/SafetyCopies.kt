@@ -1,19 +1,27 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.library.FileHasher
+import io.github.theprismsystem.savehalla.core.store.forceNames
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.security.MessageDigest
 
-/** One game's files as they were at [atMs], in [folder]. [paths] are relative to [root], the save root then. */
+/**
+ * One game's files as they were at [atMs], in [folder]. [paths] are relative to [root], the save root
+ * then. [moved] are the files from outside it: the full path of each, by its name in the folder.
+ */
 data class SafetyCopy(
     val folder: File,
     val atMs: Long,
     val root: String,
     val paths: List<String>,
-)
+    val moved: Map<String, String> = emptyMap(),
+) {
+    /** The file names of the copied files. */
+    val fileNames: List<String> get() = (paths + moved.values).map { it.substringAfterLast('/') }
+}
 
 /**
  * Copies of the files a pull is about to replace. Each pull has one folder, named by when it was
@@ -46,8 +54,9 @@ class SafetyCopies(
         val kept = KeptCopy(folder)
         var whole = false
         try {
-            paths.forEach { path -> copy("$root/$path", File(folder, path).also { it.parentFile.mkdirs() }) }
-            kept.describe(KeptCopy.Manifest(game, root, paths))
+            kept.describe(KeptCopy.Manifest(game, root, emptyList()))
+            kept.add(paths.map { "$root/$it" }, copy)
+            dir.forceNames()
             whole = true
         } finally {
             if (!whole) kept.discard()
@@ -55,15 +64,27 @@ class SafetyCopies(
         return kept
     }
 
-    /** A new copy of the files [kept] holds, as they are now. Those that are gone are left out. */
+    /**
+     * A new copy of the files [kept] holds and of those its restore added, as they are now. Those that
+     * are gone are left out. Null when all are.
+     */
     internal suspend fun again(
         kept: KeptCopy,
         exists: suspend (String) -> Boolean,
         copy: suspend (String, File) -> Unit,
     ): File? {
         val manifest = kept.manifest()
-        val there = manifest.paths.filter { exists("${manifest.root}/$it") }
-        return keep(manifest.game, manifest.root, there, copy)
+        val there = (manifest.origins.values + kept.added()).distinct().filter { exists(it) }
+        if (there.isEmpty()) return null
+        val now = open(manifest.game, manifest.root, emptyList(), copy)
+        var whole = false
+        try {
+            now.add(there, copy)
+            whole = true
+        } finally {
+            if (!whole) now.discard()
+        }
+        return now.folder
     }
 
     /** The copies kept of [game]'s files, newest first. */
@@ -72,8 +93,8 @@ class SafetyCopies(
             .mapNotNull { (folder, atMs) ->
                 KeptCopy(folder)
                     .whole()
-                    ?.takeIf { it.game == game && it.paths.isNotEmpty() }
-                    ?.let { SafetyCopy(folder, atMs, it.root, it.paths) }
+                    ?.takeIf { it.game == game && it.origins.isNotEmpty() }
+                    ?.let { SafetyCopy(folder, atMs, it.root, it.paths, it.moved) }
             }.sortedByDescending { it.atMs }
 
     /**

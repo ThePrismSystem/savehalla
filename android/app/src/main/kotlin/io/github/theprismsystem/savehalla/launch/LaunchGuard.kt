@@ -5,7 +5,6 @@ import android.provider.Settings
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
-import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -20,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
+import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.service.attention
@@ -118,7 +118,7 @@ class LaunchGuard(
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
                         val pass = glance.run.pullPass(tools.access) { held.mayWrite(System.currentTimeMillis()) }
-                        tools.puller.pullSave(pass, game.target, game.remote, glance.plan.located(path), game.conflict)
+                        tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.conflict)
                     }
                 if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
                 val told = outcomes.attention { shown.games.getOrNull(decision.games.indexOf(it))?.title }

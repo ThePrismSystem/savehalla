@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.isOnlyOf
 import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -61,10 +62,11 @@ class Versions(
     ): RestoreOutcome =
         whileClosed(gamePath, pkg) { pass, target, seen ->
             if (copy.root != seen.run.saveRoot) return@whileClosed PullOutcome.Failed(OTHER_FOLDER)
-            val isState = copy.paths.all { seen.run.definition.stateSlot(it.substringAfterLast('/'), target) != null }
-            // A file other games keep saves in too, such as a memory card, stays where the copy has none of it.
-            val others = (seen.plan.entries - target.game.path).values.flatMap { it.keys }.toSet()
-            val replaced = if (isState) emptyList() else seen.plan.located(target.game.path) - others
+            val isState = copy.fileNames.all { seen.run.definition.stateSlot(it, target) != null }
+            // A memory card or another file that can hold other games' saves stays. Those games may not be
+            // in RomM, so nothing here knows of them.
+            val located = seen.plan.located(target.game.path)
+            val replaced = if (isState) emptyList() else located.filter { isOnlyOf(target, it) }
             pulls.restoreCopy(pass, target, copy, replaced)
         }
 

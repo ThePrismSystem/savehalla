@@ -60,7 +60,7 @@ class PutBacksTest {
         File(root, "a.sav").writeText("half")
         File(root, "b.sav").delete()
         runBlocking { putBacks.noteLeft(KeptCopy(kept), access) }
-        assertEquals(emptyList(), pending())
+        assertEquals(PutBacks.Done(), pending())
         assertEquals("old a", File(root, "a.sav").readText())
         assertEquals("old b", File(root, "b.sav").readText())
         assertFalse(stillWaiting())
@@ -122,7 +122,7 @@ class PutBacksTest {
                 ): Unit = throw IOException("unreadable")
             }
         File(root, "a.sav").writeText("half")
-        assertEquals(emptyList(), pending(unreadable))
+        assertEquals(PutBacks.Done(), pending(unreadable))
         assertTrue(stillWaiting())
         assertEquals("half", File(root, "a.sav").readText())
     }
@@ -144,7 +144,7 @@ class PutBacksTest {
         File(root, "a.sav").writeText("old a")
         waiting("a.sav").deleteRecursively()
         File(root, "a.sav").writeText("half")
-        assertEquals(listOf(GAME), pending())
+        assertEquals(PutBacks.Done(lost = listOf(GAME)), pending())
         assertFalse(stillWaiting())
         assertNotNull(
             records
@@ -155,11 +155,11 @@ class PutBacksTest {
         )
 
         File(waiting("a.sav"), "manifest.json").writeText("{")
-        assertEquals(listOf(GAME), pending())
+        assertEquals(PutBacks.Done(lost = listOf(GAME)), pending())
         File(waiting("a.sav"), "a.sav").delete()
-        assertEquals(listOf(GAME), pending())
+        assertEquals(PutBacks.Done(lost = listOf(GAME)), pending())
         assertEquals("half", File(root, "a.sav").readText())
-        assertEquals(emptyList(), pending())
+        assertEquals(PutBacks.Done(), pending())
     }
 
     /** What the stopped restore left stays, so sigil has to know it for a mix and not the player's save. */
@@ -179,6 +179,63 @@ class PutBacksTest {
         pending()
         assertEquals(emptyMap(), records.read().sigilState)
         assertEquals(emptyMap(), records.read().unfinished)
+    }
+
+    @Test
+    fun saveMadeOverAFileTheRestoreAddedIsKept() {
+        // The device had no save, so the copy only holds the note. Then the app was killed.
+        val kept = waiting()
+        KeptCopy(kept).noteWrite("${root.path}/a.sav", added = true)
+        File(root, "a.sav").writeText("played on")
+        val done = pending()
+        assertEquals(PutBacks.Done(replaced = listOf(GAME)), done)
+        assertTrue("a safety copy on the Versions screen" in done.note().orEmpty(), done.note())
+        assertFalse(File(root, "a.sav").exists())
+        val copy = safety.of(GAME).single()
+        assertEquals("played on", File(copy.folder, "a.sav").readText())
+        assertFalse(stillWaiting())
+    }
+
+    /** A power cut can leave a copy at its full length without its bytes. */
+    @Test
+    fun copyWhoseBytesAreWrongIsNotPutBack() {
+        File(root, "a.sav").writeText("old a")
+        val kept = waiting("a.sav")
+        File(root, "a.sav").writeText("half")
+        File(kept, "a.sav").writeText("\u0000".repeat("old a".length))
+        assertEquals(PutBacks.Done(lost = listOf(GAME)), pending())
+        assertEquals("half", File(root, "a.sav").readText())
+        // A short one isn't offered on the Versions screen either.
+        File(kept, "a.sav").writeText("ol")
+        assertEquals(emptyList(), safety.of(GAME))
+    }
+
+    @Test
+    fun copyFromBeforeSealsStillGoesBack() {
+        File(root, "a.sav").writeText("old a")
+        val kept = waiting("a.sav")
+        File(kept, "manifest.json").writeText("""{"game":"$GAME","root":"${root.path}","paths":["a.sav"]}""")
+        File(root, "a.sav").writeText("half")
+        pending()
+        assertEquals("old a", File(root, "a.sav").readText())
+    }
+
+    @Test
+    fun filesFromOutsideTheRootGoBackToo() {
+        val outside = File(dir, "elsewhere/own.mcd").apply { parentFile.mkdirs() }
+        outside.writeText("own card")
+        val kept = waiting()
+        runBlocking { KeptCopy(kept).add(listOf(outside.path), access::copy) }
+        outside.writeText("half")
+        assertEquals(listOf("own.mcd"), safety.of(GAME).single().fileNames)
+        pending()
+        assertEquals("own card", outside.readText())
+    }
+
+    @Test
+    fun nothingToTellIsNoNote() {
+        assertNull(PutBacks.Done().note())
+        assertTrue("is gone" in PutBacks.Done(lost = listOf(GAME)).note().orEmpty())
     }
 
     private companion object {

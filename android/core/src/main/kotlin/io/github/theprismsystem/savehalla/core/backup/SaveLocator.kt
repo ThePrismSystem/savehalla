@@ -12,7 +12,6 @@ import java.io.File
  * save with the game's title ID.
  */
 object SaveLocator {
-    private const val MIN_ID = 4
     private val CARD_EXTENSIONS = setOf("mcd", "mcr", "gme", "vmp", "ps2", "raw")
 
     /** The folders the emulators keep saves in, below a save root that can hold installed games as well. */
@@ -125,13 +124,6 @@ object SaveLocator {
         SHARED_VOLUMES[target.game.platform]?.matches(file) == true ||
             owners.orEmpty().any { owner -> idsOf(target).any { owner.equals(it, ignoreCase = true) } }
 
-    internal fun idsOf(target: GameTarget): List<String> =
-        (listOf(target.game) + target.otherDiscs)
-            .mapNotNull { it.identity }
-            .flatMap { listOf(it.saveId, it.titleId) }
-            .filter { it.length >= MIN_ID }
-            .distinct()
-
     /**
      * [target] with its saves named after the disc last played, for a set whose discs each have a
      * save file in [folder]. The first disc when none has.
@@ -164,7 +156,7 @@ object SaveLocator {
     ): List<String> {
         val ids = idsOf(target)
         return files.filter { path ->
-            ids.any { path.contains(it, ignoreCase = true) } ||
+            isNamedFor(target, path) ||
                 cards[path].orEmpty().any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
         }
     }

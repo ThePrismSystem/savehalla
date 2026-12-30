@@ -53,31 +53,42 @@ class PutBacks(
     }
 
     /**
-     * Writes back [pkg]'s safety copies that didn't go back when their restore stopped. Returns the
-     * paths of the games whose copy is gone or damaged. Those are waited for no longer.
+     * What became of the waiting safety copies, by game path. Those of [lost] are gone or damaged and
+     * waited for no longer. Those of [replaced] went back over files the player may have saved since,
+     * which are now a safety copy themselves.
      */
+    data class Done(
+        val lost: List<String> = emptyList(),
+        val replaced: List<String> = emptyList(),
+    )
+
+    /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
     suspend fun pending(
         pkg: String,
         access: SaveRootAccess,
-    ): List<String> {
+    ): Done {
         val lost = mutableListOf<String>()
+        val replaced = mutableListOf<String>()
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
-            if (kept.whole() == null) {
+            if (kept.whole(read = true) == null) {
                 lost += key.path
                 records.update { it.withoutPutBack(key, COPY_LOST) }
-            } else if (savedSince(kept, access) || (asLeft(kept, access) && write(kept, access))) {
+            } else if (savedSince(kept, access)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
+                records.update { it.withoutPutBack(key) }
+            } else if (asLeft(kept, access) && write(kept, access)) {
+                if (File(kept.folder, UNSURE).isFile) replaced += key.path
                 records.update { it.withoutPutBack(key) }
             }
         }
-        return lost
+        return Done(lost, replaced)
     }
 
     /**
      * Keeps a copy of the files as they are when nothing says what the restore left in them, as
-     * after the app was killed. The player may have saved over them since. False when that can't be
-     * done yet.
+     * after the app was killed. The player may have saved over them since, also over those the
+     * restore added. False when that can't be done yet.
      */
     private suspend fun asLeft(
         kept: KeptCopy,
@@ -85,7 +96,7 @@ class PutBacks(
     ): Boolean {
         if (left(kept) != null) return true
         return try {
-            safety.again(kept, access::exists, access::copy)
+            if (safety.again(kept, access::exists, access::copy) != null) File(kept.folder, UNSURE).writeText("")
             noteLeft(kept, access)
             true
         } catch (_: IOException) {
@@ -111,6 +122,9 @@ class PutBacks(
 
     private companion object {
         const val LEFT = "left.json"
+
+        /** Marks a copy whose restore's files were kept too, as they could be the player's. */
+        const val UNSURE = "unsure"
         const val COPY_LOST = "A restore stopped partway, and the copy of the save from before it is gone"
         val JSON = Json
         val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)

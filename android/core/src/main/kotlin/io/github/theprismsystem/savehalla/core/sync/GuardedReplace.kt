@@ -12,23 +12,26 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.IOException
 import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 
-/**
- * What a restore tells about each file before it writes it: the file's full path, and whether it's
- * [added] where there was none.
- */
-internal typealias NoteWrite = (path: String, added: Boolean) -> Unit
+/** What a restore calls with a file's full path before it writes or removes the file. */
+internal typealias NoteWrite = suspend (path: String) -> Unit
 
 /**
  * Replaces a game's save files so that whatever stops it partway, the files from before can go
  * back. They are copied first, and the copy is noted in the records before anything is written. A
  * restore that fails gets it written back at once. One cut off with the app gets it on the next
  * run.
+ *
+ * A long restore asks every [askEvery] whether the emulator is still closed or held, and goes back
+ * when it isn't.
  */
 internal class GuardedReplace(
     private val records: JsonFileStore<SyncRecords>,
     private val safety: SafetyCopies,
     private val putBacks: PutBacks,
+    private val askEvery: Duration,
 ) {
     /**
      * Replaces [files], the game's files now, with what [write] puts there. [done] is what the records
@@ -51,46 +54,69 @@ internal class GuardedReplace(
                 return records.failed(target, pass.run.pkg, message)
             }
         return if (pass.proceed()) {
-            replace(pass, target, Kept(kept, files.isEmpty()), done, write)
+            replace(pass, target, kept, done, write)
         } else {
             kept.discard()
             PullOutcome.Running
         }
     }
 
-    /** The copy of the files from before, or with [empty], only the note of what's written. */
-    private class Kept(
-        val copy: KeptCopy,
-        val empty: Boolean,
-    )
+    /**
+     * Notes each file in [kept] before it's written. A file there that isn't in the copy yet is copied
+     * first, such as a memory card this game has no save on.
+     */
+    private inner class Writes(
+        private val pass: PullPass,
+        private val kept: KeptCopy,
+    ) {
+        private val copied = kept.origins().map(pass.run::realPath).toSet()
+        private val noted = HashSet<String>()
+        private var asked = TimeSource.Monotonic.markNow()
+
+        /** Whether the emulator started, or its hold ended, before the last file was written. */
+        var stopped = false
+            private set
+
+        suspend fun note(path: String) {
+            if (asked.elapsedNow() >= askEvery) {
+                stopped = !pass.proceed()
+                asked = TimeSource.Monotonic.markNow()
+            }
+            if (stopped) throw IOException("The emulator started")
+            if (!noted.add(path)) return
+            val there = pass.access.exists(path)
+            if (there && pass.run.realPath(path) !in copied) kept.add(listOf(path), pass.access::copy)
+            kept.noteWrite(path, added = !there)
+        }
+    }
 
     private suspend fun replace(
         pass: PullPass,
         target: GameTarget,
-        kept: Kept,
+        copy: KeptCopy,
         done: (SyncRecords, RestoreResult.Restored) -> SyncRecords,
         write: suspend (NoteWrite) -> RestoreResult,
     ): PullOutcome {
-        val copy = kept.copy
         val key = GameKey(pass.run.pkg, target.game.path)
         records.update { it.copy(pendingPutBacks = it.pendingPutBacks + (key to copy.folder.path)) }
-        return when (val result = written(copy, write)) {
+        val writes = Writes(pass, copy)
+        return when (val result = written(writes, write)) {
             is RestoreResult.Restored -> {
                 records.update { all -> done(all, result).let { it.copy(pendingPutBacks = it.pendingPutBacks - key) } }
                 // With no files before it, the copy only held the note of what was written.
-                if (kept.empty) copy.discard()
+                if (copy.origins().isEmpty()) copy.discard()
                 PullOutcome.Pulled
             }
             RestoreResult.Conflict -> PullOutcome.Conflict.also { untouched(copy, key) }
-            is RestoreResult.Refused -> refused(pass, target, copy, result)
+            is RestoreResult.Refused -> refused(pass, target, copy, result, writes.stopped)
         }
     }
 
     private suspend fun written(
-        kept: KeptCopy,
+        writes: Writes,
         write: suspend (NoteWrite) -> RestoreResult,
     ): RestoreResult =
-        runCatching { write { path, added -> kept.noteWrite(path, added) } }
+        runCatching { write(writes::note) }
             .getOrElse { e ->
                 // Left noted, so the next run puts the copy back.
                 if (e is CancellationException || e is Error) throw e
@@ -102,6 +128,7 @@ internal class GuardedReplace(
         target: GameTarget,
         kept: KeptCopy,
         result: RestoreResult.Refused,
+        stopped: Boolean,
     ): PullOutcome {
         val pkg = pass.run.pkg
         val key = GameKey(pkg, target.game.path)
@@ -120,8 +147,15 @@ internal class GuardedReplace(
         } else {
             untouched(kept, key)
         }
-        val failed = records.failed(target, pkg, why.message)
-        return if (why is Refusal.PickProfile) PullOutcome.NeedsProfile(why.profiles) else failed
+        return when {
+            stopped -> PullOutcome.Running
+            why is Refusal.PickProfile ->
+                PullOutcome
+                    .NeedsProfile(
+                        why.profiles,
+                    ).also { records.failed(target, pkg, why.message) }
+            else -> records.failed(target, pkg, why.message)
+        }
     }
 
     /** Keeps sigil's word that the restore didn't finish, for when the copy from before it is lost too. */

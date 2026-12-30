@@ -87,6 +87,22 @@ data class EmulatorRun(
     fun redirectsFor(game: GameIdentity): Map<String, String> =
         redirects + definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
 
+    /** Where the file at [path], a full path as the layout has it, really is. */
+    fun realPath(path: String): String = Redirects(redirects).realOf(path)
+
+    /**
+     * The path to reach the file sigil writes at [path] for [game] by, over this run's [redirects]. A
+     * file the game's own settings point elsewhere has its real path, since the run's redirects name
+     * another file.
+     */
+    fun pathFor(
+        path: String,
+        game: GameIdentity,
+    ): String = Redirects(redirectsFor(game)).realOf(path).takeIf { it != realPath(path) } ?: path
+
+    private fun Redirects.realOf(path: String): String =
+        path.removePrefix("$saveRoot/").takeIf { it != path }?.let { real(saveRoot, it) } ?: path
+
     /**
      * [listing], as sigil sees it for [game]. Each file that the game's own settings point
      * elsewhere is listed while that file is there, and left out while it isn't. So sigil neither

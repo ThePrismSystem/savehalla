@@ -86,7 +86,8 @@ class VersionsViewModel(
         how: suspend Versions.() -> RestoreOutcome,
     ) {
         current.update { it?.copy(message = VersionsMessage.Working) }
-        viewModelScope.launch(Dispatchers.IO) {
+        // In the app's own scope: leaving the screen must not stop a restore between two files.
+        graph.scope.launch {
             val message = graph.locks.alone(game.pkg) { restoreWithHelper(game, how) }
             // On the main thread, where the screen opens and closes: it may show another game by now.
             withContext(Dispatchers.Main) { if (opened === game) current.update { it?.copy(message = message) } }
@@ -139,7 +140,7 @@ class VersionsViewModel(
         of: Found,
     ): CopyRow {
         val target = GameTarget(of.game, of.rom.id, of.game.path)
-        val name = copy.paths.first().substringAfterLast('/')
+        val name = copy.fileNames.first()
         val slot =
             graph.definitions
                 .forPackage(of.pkg)

@@ -56,6 +56,22 @@ class SaveLocatorTest {
     }
 
     @Test
+    fun extdataIsPartOfA3dsSave() {
+        val n3ds = target("/g/xy.3ds", 4, "0004000000055D00", "00040000/00055d00", "3ds")
+        val other = target("/g/zelda.3ds", 5, "0004000000033500", "00040000/00033500", "3ds")
+        val sd = "sdmc/Nintendo 3DS/${"0".repeat(32)}/${"0".repeat(32)}"
+        val extdata = "$sd/extdata/00000000/0000055D/00000000/00000001"
+        val located =
+            SaveLocator.locate(
+                listOf(n3ds, other),
+                snapshot(entry("$sd/title/00040000/00055d00/data/00000001/main"), entry(extdata)),
+                ::noCards,
+            )
+        assertEquals(2, located[n3ds.game.path]?.size)
+        assertEquals(emptyList(), located[other.game.path])
+    }
+
+    @Test
     fun cardsBelongToTheGamesOnThem() {
         val ico = target("/g/ico.iso", 6, "SCUS-97113", "BASCUS-97113", "ps2")
         val other = target("/g/other.iso", 7, "SLUS-20001", "BASLUS-20001", "ps2")

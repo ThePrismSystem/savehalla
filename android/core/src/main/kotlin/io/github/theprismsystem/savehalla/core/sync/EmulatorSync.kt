@@ -358,12 +358,11 @@ class EmulatorSync(
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 // Not under a running emulator, which would write its own over it.
                 val closed = runner.twoWay?.takeUnless { it.running(pkg) }
-                val lost =
+                val putBack =
                     closed
                         ?.puller
                         ?.putBacks
-                        ?.pending(pkg, routed)
-                        .orEmpty()
+                        ?.pending(pkg, routed) ?: PutBacks.Done()
                 refresh(definition)
                 val result =
                     when (val model = definition.saveModel) {
@@ -372,7 +371,7 @@ class EmulatorSync(
                         is SaveModel.Grouped ->
                             CoreRun(model, definition.at(pkg, root), routed, runner).run(watch.cut)
                     }
-                if (lost.isEmpty() || result !is SyncResult.Ran) result else result.telling(lostCopiesNote(lost))
+                if (result is SyncResult.Ran) putBack.note()?.let(result::telling) ?: result else result
             }
         } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.

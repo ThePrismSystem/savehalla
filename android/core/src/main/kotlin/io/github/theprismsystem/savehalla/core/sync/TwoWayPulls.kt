@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -19,16 +18,20 @@ internal class Pulls(
 /**
  * Brings down what the steps want from RomM, unless the emulator is running. Then it all waits. The
  * player can start it between pulls or during a download, so each pull asks again right before it
- * writes. What's left then waits too. [afterSave] hears of each save as soon as it's in place.
+ * writes. What's left then waits too. [afterSave] hears of each save as soon as it's in place, and gives
+ * the game's save files as they are then.
  */
 internal class TwoWayPulls(
     private val twoWay: TwoWay,
     private val records: JsonFileStore<SyncRecords>,
     private val input: TwoWayInput,
-    private val afterSave: suspend (GameTarget) -> Unit,
+    private val afterSave: suspend (GameTarget) -> Map<String, FileEntry>,
 ) {
     private var pulled = 0
     private val deferred = mutableListOf<String>()
+
+    /** The files earlier pulls wrote, as they left them: a memory card can hold the next game's save too. */
+    private val written = HashMap<String, FileEntry>()
 
     suspend fun pull(steps: List<TwoWayStep>): Pulls {
         var stop: BackupOutcome? = null
@@ -61,7 +64,8 @@ internal class TwoWayPulls(
             step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
                 val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again
                 Pull(null, saves) {
-                    twoWay.puller.pullSave(input.pass, target, remote, input.plan.located(step.path), overwrite)
+                    val seen = saves.mapValues { (path, entry) -> written[path] ?: entry }
+                    twoWay.puller.pullSave(input.pass, target, remote, SaveFiles(seen), overwrite)
                 }
             }
         val states =
@@ -84,7 +88,7 @@ internal class TwoWayPulls(
             val pull = queue.next()
             val outcome = if (input.pass.proceed()) pull.run() else PullOutcome.Running
             stop = noted(outcome, step, pull)
-            if (outcome == PullOutcome.Pulled && pull.state == null) afterSave(step.decision.target)
+            if (outcome == PullOutcome.Pulled && pull.state == null) written += afterSave(step.decision.target)
         }
         return stop
     }

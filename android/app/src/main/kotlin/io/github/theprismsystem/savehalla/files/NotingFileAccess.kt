@@ -9,8 +9,8 @@ import com.nendo.sigil.SigilRenameFileAccess
 import com.nendo.sigil.SigilStreamFileAccess
 
 /**
- * This access, telling [note] the full path of each file before it's written, so a restore that stops
- * partway can be undone. Sigil asks what an access can do by its interfaces, so each kind gets a
+ * This access, telling [note] the full path of each file before it's written or removed, so a restore
+ * that stops partway can be undone. Sigil asks what an access can do by its interfaces, so each kind gets a
  * wrapper with the same ones.
  */
 fun SigilFileAccess.noting(note: (String) -> Unit): SigilFileAccess =
@@ -32,6 +32,15 @@ private open class NotingAccess(
     ): Boolean {
         noteWrite(root, path)
         return access.write(root, path, data)
+    }
+
+    /** Sigil names a folder with a "/" at the end. It removes one only once it's empty. */
+    override fun remove(
+        root: String,
+        path: String,
+    ): Boolean {
+        if (!path.endsWith("/")) noteWrite(root, path)
+        return access.remove(root, path)
     }
 
     protected fun noteWrite(
