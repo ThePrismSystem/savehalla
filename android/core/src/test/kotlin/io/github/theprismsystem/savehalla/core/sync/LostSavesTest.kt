@@ -61,8 +61,14 @@ class LostSavesTest {
     @Test
     fun onlyUnchangedSavesThatWentUpAreLookedFor() {
         val sent = GameRecord(romId = 1, contentHash = "ABC", slot = "Thor")
-        val (gone, there, changed, noFiles, noHash) = (1..5).map(::game)
-        val (noSlot, noRecord, rematched) = (6..8).map(::game)
+        val gone = game(1)
+        val there = game(2)
+        val changed = game(3)
+        val noFiles = game(4)
+        val noHash = game(5)
+        val noSlot = game(6)
+        val noRecord = game(7)
+        val rematched = game(8)
         listed =
             listOf(
                 RommSave(1, "a", "Thor", "", null, 1, null, null),
