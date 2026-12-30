@@ -210,7 +210,7 @@ package.
   from the socket's peer credentials. It refuses all other apps.
 - The app connects only to a helper that runs as root and has the same version as the app. After
   an update, the app stops the old helper and starts a new one. When you uninstall SaveHalla, the
-  helper stops in less than one minute.
+  helper stops in less than one minute. It also stops if you install SaveHalla again in that time.
 - The helper can list folders, read file details, and read files and small text files. It can
   report when emulators start and close, and it can stop itself.
 - For two-way sync and restores, the helper can also write and delete files. It can pause an
@@ -232,14 +232,17 @@ package.
   the helper opens each folder in the path without links. It makes a new file itself, and sets the
   owner through the open file.
 - To see emulators start and close, the helper reads the system event log (`logcat -b events`). It
-  also checks `/proc` every 2 seconds.
+  also checks `/proc` every 2 seconds, and before SaveHalla writes a save. A process counts as an
+  emulator only if it has the user ID of the emulator's package.
 
 ### How the helper starts
 
 SaveHalla starts the helper with one of these methods, which depends on the device:
 
 - su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and APatch. Your
-  root manager asks you to allow SaveHalla.
+  root manager asks you to allow SaveHalla. Android hides the private folders of other apps from
+  each app, so SaveHalla asks su for a shell that can see them. If the folders are still hidden, the
+  helper does not start, and SaveHalla tells you.
 - The Thor's root service. The AYN Thor's firmware supplies it to run commands as root.
 - The firmware's Run script as Root menu, on devices that have one.
 

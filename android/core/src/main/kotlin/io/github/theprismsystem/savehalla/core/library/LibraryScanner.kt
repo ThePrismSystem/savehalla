@@ -19,6 +19,8 @@ class LibraryScanner(
     definitions: List<EmulatorDefinition>,
     private val identifier: GameIdentifier,
     private val hashLimit: Long = DEFAULT_HASH_LIMIT,
+    /** Whether the app has All files access. Without it, Android lists the folders without the games. */
+    private val filesAccess: () -> Boolean = { true },
 ) {
     /** Lower-case extension to the platforms that open it, in the order the definitions list them. */
     private val platforms: Map<String, List<String>> =
@@ -50,8 +52,9 @@ class LibraryScanner(
 
     /**
      * The games in [folders]. A folder that is missing or can't be listed, such as an SD card that
-     * is out, keeps its games from [previous]. So does a file that can't be read. Both are named in
-     * [LibraryIndex.unavailable]. [soFar] is given what the scan knows after every [SAVE_EVERY]
+     * is out, keeps its games from [previous]. So does a file that can't be read, and every folder
+     * without [filesAccess]. All are named in [LibraryIndex.unavailable]. [soFar] is given what the
+     * scan knows after every [SAVE_EVERY]
      * games listed, so one that's cut short goes on from there.
      */
     fun scan(
@@ -60,7 +63,7 @@ class LibraryScanner(
         soFar: (LibraryIndex) -> Unit = {},
     ): LibraryIndex {
         val known = previous.games.associateBy { it.path }
-        val (readable, missing) = folders.partition { it.list() != null }
+        val (readable, missing) = folders.partition { filesAccess() && it.list() != null }
         val failed = missing.map { it.path }.toMutableSet()
         val found = readable.flatMap { walk(it, failed, known) }.distinct()
         val (gameFolders, files) = found.partition { it.isDirectory }

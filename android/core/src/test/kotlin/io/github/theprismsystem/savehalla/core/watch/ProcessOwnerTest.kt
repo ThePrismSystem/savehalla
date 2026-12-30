@@ -89,6 +89,18 @@ class ProcessOwnerTest {
         assertFalse(owner.owns(100, EMU))
     }
 
+    @Test
+    fun onlyAKnownUidOfAnotherAppRulesAProcessOut() {
+        process(100, EMU, 10200)
+        process(101, EMU, 10 * PER_USER + EMU_UID)
+        assertFalse(owner.hasUidOf(100, EMU))
+        assertTrue(owner.hasUidOf(101, EMU))
+        // Gone, or a package whose UID can't be read.
+        assertTrue(owner.hasUidOf(102, EMU))
+        assertTrue(owner.hasUidOf(100, "org.other"))
+        assertFalse(owner.isUidOf(10200, EMU))
+    }
+
     private companion object {
         const val EMU = "org.emu"
         const val EMU_UID = 10150

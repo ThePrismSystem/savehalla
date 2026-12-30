@@ -11,7 +11,8 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
  *
  * Any app can write to the event log, under its own process ID. So process and activity-creation
  * lines count only from system_server. An activity line from a process the parser hasn't learned of
- * counts only once [processes] says it runs as that package.
+ * counts only once [processes] says it runs as that package. An app can also name its own process like
+ * an emulator, so a start counts only with the emulator's UID.
  */
 class EventLogParser(
     private val processes: ProcessCheck,
@@ -63,7 +64,9 @@ class EventLogParser(
                 ?.trim()
                 ?.substringBefore(':')
                 ?.takeIf { it in watched }
-        if (pid == null || pkg == null) return null
+        val uid = if (type == EventType.STARTED) fields.getOrNull(START_UID)?.trim()?.toIntOrNull() else null
+        val isNamesake = uid != null && pkg != null && !processes.isUidOf(uid, pkg)
+        if (pid == null || pkg == null || isNamesake) return null
         if (type == EventType.STARTED) {
             packages[pid] = pkg
             if (fields[nameAt].trim() == pkg) mains[pkg] = pid
@@ -81,8 +84,8 @@ class EventLogParser(
         atMs: Long,
     ): HelperEvent? {
         val pid = fields.getOrNull(1)?.trim()?.toIntOrNull()
-        val name = fields.getOrNull(2)?.trim()
-        if (pid == null || name == null || name !in watched) return null
+        val name = fields.getOrNull(2)?.trim()?.takeIf { it in watched }
+        if (pid == null || name == null || !processes.hasUidOf(pid, name)) return null
         packages[pid] = name
         mains[name] = pid
         return HelperEvent(EventType.BOUND, name, pid, atMs)
@@ -139,6 +142,7 @@ class EventLogParser(
         /** When the line was logged, in seconds and thousandths. */
         val STAMP = Regex("""^\s*(\d{1,12})\.(\d{3})\s""")
         val LINE = Regex("""^[\d.]+\s+(\d+)\s+\d+\s+[VDIWEF]\s+([a-z_]+)\s*:\s*\[(.*)]$""")
+        const val START_UID = 2
         const val START_NAME = 3
         const val DEATH_NAME = 2
         const val CREATED_COMPONENT = 3

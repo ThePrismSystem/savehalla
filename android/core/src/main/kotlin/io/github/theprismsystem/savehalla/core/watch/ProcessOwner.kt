@@ -16,6 +16,21 @@ interface ProcessCheck {
         pid: Int,
         pkg: String,
     ): Boolean
+
+    /**
+     * Whether [uid] is [pkg]'s. Any app can name a process like the package, but not give it the UID. Also
+     * true when the package's UID can't be read, so a start isn't missed.
+     */
+    fun isUidOf(
+        uid: Int,
+        pkg: String,
+    ): Boolean
+
+    /** [isUidOf] for the UID of [pid]. True for a process that is gone. */
+    fun hasUidOf(
+        pid: Int,
+        pkg: String,
+    ): Boolean
 }
 
 /** [ProcessCheck] on the /proc at [procRoot]. [uidOf] gives a package's UID from packages.list. */
@@ -45,6 +60,16 @@ class ProcessOwner(
             uid % PER_USER == appId % PER_USER &&
             (name == UNNAMED || name?.substringBefore(':') == pkg)
     }
+
+    override fun isUidOf(
+        uid: Int,
+        pkg: String,
+    ): Boolean = uidOf(pkg)?.let { it % PER_USER == uid % PER_USER } ?: true
+
+    override fun hasUidOf(
+        pid: Int,
+        pkg: String,
+    ): Boolean = uid(pid)?.let { isUidOf(it, pkg) } ?: true
 
     private fun name(pid: Int): String? = read(pid, "cmdline")?.substringBefore('\u0000')
 

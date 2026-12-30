@@ -6,6 +6,7 @@ import java.io.IOException
 /** Reads /data/system/packages.list, whose lines start with a package name and its UID. */
 object PackagesList {
     const val PATH = "/data/system/packages.list"
+    private const val SHELL = "com.android.shell"
 
     /** What the list at a path says about a package. */
     sealed interface Lookup {
@@ -20,6 +21,12 @@ object PackagesList {
             val reason: String,
         ) : Lookup
     }
+
+    /**
+     * Whether the private folders under [root] show other apps'. Android gives each app a view with only its
+     * own, which a helper started from the app can share. The shell's folder is on every device.
+     */
+    fun showsApps(root: File): Boolean = File(root, "data/data/$SHELL").exists()
 
     /** [pkg]'s UID in the list at [file], telling a package that isn't there from a list that can't be read. */
     fun lookUp(

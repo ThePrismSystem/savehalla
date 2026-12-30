@@ -2,7 +2,6 @@ package io.github.theprismsystem.savehalla.files
 
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
 import io.github.theprismsystem.savehalla.core.helper.Failure
-import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
@@ -34,7 +33,8 @@ class FakeHelper(
     scope: CoroutineScope,
     version: Long = 1,
     private val onStop: () -> Unit = {},
-    private val protocol: Int = HelperProtocol.VERSION,
+    /** Why this helper refuses a greeting, or null. */
+    private val refusal: (Hello) -> Failure? = { null },
 ) {
     val reads = AtomicInteger()
 
@@ -70,11 +70,8 @@ class FakeHelper(
                         beforeRead()
                     }
                     val (response, payload) =
-                        if (request is Hello && request.protocol != protocol) {
-                            Failure(request.id, FailureCode.WRONG_PROTOCOL, "helper speaks $protocol") to ByteArray(0)
-                        } else {
-                            handler.handle(request, frame.payload)
-                        }
+                        (request as? Hello)?.let(refusal)?.let { it to ByteArray(0) }
+                            ?: handler.handle(request, frame.payload)
                     val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
                     FrameCodec.write(fromHelper, header, payload)
                     // The real helper exits once it has answered a stop.
@@ -114,6 +111,8 @@ class FakeHelper(
     /** The fake helper sees no emulators and holds nothing. */
     private object NoEmulators : EmulatorControl {
         override fun knows(pkg: String) = true
+
+        override fun seesApps() = true
 
         override fun running(look: Collection<String>) = emptySet<String>()
 

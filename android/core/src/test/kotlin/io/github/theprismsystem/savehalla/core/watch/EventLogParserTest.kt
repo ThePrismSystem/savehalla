@@ -24,11 +24,22 @@ class EventLogParserTest {
 
     /** The fixtures' system_server process IDs. Any other process owns what it names unless [strangers] lists it. */
     private val strangers = mutableSetOf<Int>()
+    private val strangerUids = mutableSetOf<Int>()
     private val processes =
         object : ProcessCheck {
             override fun isSystemServer(pid: Int) = pid in setOf(477, 486, 530)
 
             override fun owns(
+                pid: Int,
+                pkg: String,
+            ) = pid !in strangers
+
+            override fun isUidOf(
+                uid: Int,
+                pkg: String,
+            ) = uid !in strangerUids
+
+            override fun hasUidOf(
                 pid: Int,
                 pkg: String,
             ) = pid !in strangers
@@ -44,6 +55,22 @@ class EventLogParserTest {
     }
 
     private fun summary(events: List<HelperEvent>): List<String> = events.map { "${it.type} ${it.pid}" }
+
+    @Test
+    fun aProcessAnotherAppNamedLikeTheEmulatorIsIgnored() {
+        val parser = EventLogParser(processes)
+        strangers += 7000
+        strangerUids += 10_300
+        val watched = setOf("org.ppsspp.ppsspp")
+        // system_server logs these for an app with android:process="org.ppsspp.ppsspp".
+        assertNull(parser.read("I/am_proc_start(477): [0,7000,10300,org.ppsspp.ppsspp,service,x]", watched))
+        assertNull(parser.read("I/am_proc_bound(477): [0,7000,org.ppsspp.ppsspp]", watched))
+        assertEquals(
+            7001,
+            parser.read("I/am_proc_start(477): [0,7001,10150,org.ppsspp.ppsspp,activity,x]", watched)?.pid,
+        )
+        assertEquals(7001, parser.read("I/am_proc_bound(477): [0,7001,org.ppsspp.ppsspp]", watched)?.pid)
+    }
 
     @Test
     fun processLinesNotFromSystemServerAreIgnored() {

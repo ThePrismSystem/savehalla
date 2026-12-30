@@ -16,15 +16,21 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
-/** Save root reads and writes with plain file I/O, for folders in shared storage the app can reach itself. */
+/**
+ * Save root reads and writes with plain file I/O, for folders in shared storage the app can reach itself.
+ *
+ * Without All files access, Android still lists the folders there but leaves out other apps' files. So
+ * while [allowed] says no, everything throws, and no save passes for missing.
+ */
 class LocalRootAccess(
     private val volumes: () -> List<String> = { emptyList() },
+    private val allowed: () -> Boolean = { true },
     private val finish: (part: FileChannel, path: File, mtimeMs: Long?) -> Unit = ::settle,
 ) : SaveRootAccess {
-    override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) { present(path) }
+    override suspend fun exists(path: String): Boolean = io { present(path) }
 
     override suspend fun readText(path: String): String? =
-        withContext(Dispatchers.IO) {
+        io {
             val file = File(path).takeIf { present(path) && it.isFile }
             if (file != null && file.length() > HelperRequestHandler.MAX_TEXT) throw FileTooLarge(path)
             file?.readText()
@@ -34,7 +40,7 @@ class LocalRootAccess(
         root: String,
         maxDepth: Int,
     ): Walked? =
-        withContext(Dispatchers.IO) {
+        io {
             File(root).takeIf { present(root) && it.isDirectory }?.let { FolderWalk.walk(it, maxDepth) }
         }
 
@@ -55,16 +61,16 @@ class LocalRootAccess(
         path: String,
         into: File,
     ) {
-        withContext(Dispatchers.IO) { File(path).copyTo(into, overwrite = true) }
+        io { File(path).copyTo(into, overwrite = true) }
     }
 
-    override suspend fun sha256(path: String): String = withContext(Dispatchers.IO) { FileHasher.sha256(File(path)) }
+    override suspend fun sha256(path: String): String = io { FileHasher.sha256(File(path)) }
 
     override suspend fun write(
         path: String,
         from: File,
     ) {
-        withContext(Dispatchers.IO) {
+        io {
             val target = File(path)
             target.parentFile.mkdirs()
             val part = File(path + HelperFileWriter.PART_SUFFIX)
@@ -89,8 +95,14 @@ class LocalRootAccess(
     override suspend fun cards(): List<String> = volumes()
 
     override suspend fun remove(path: String) {
-        withContext(Dispatchers.IO) { Files.delete(File(path).toPath()) }
+        io { Files.delete(File(path).toPath()) }
     }
+
+    private suspend fun <T> io(block: () -> T): T =
+        withContext(Dispatchers.IO) {
+            if (!allowed()) throw IOException("SaveHalla doesn't have All files access")
+            block()
+        }
 
     private companion object {
         val PART_OPTIONS =

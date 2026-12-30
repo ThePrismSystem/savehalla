@@ -29,6 +29,8 @@ class SuStarter : Starter {
                 // until the app restarts, and a root shell would stay open.
                 Shell.Builder
                     .create()
+                    // Android hides other apps' folders from an app, and from an su that shares its view.
+                    .setFlags(Shell.FLAG_MOUNT_MASTER)
                     .build()
                     .use { shell -> run(shell, command) }
             } catch (e: NoShellException) {

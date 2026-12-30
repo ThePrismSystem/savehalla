@@ -251,6 +251,19 @@ class LibraryScannerTest {
     }
 
     @Test
+    fun theGamesStayWithoutFileAccess() {
+        file("PS2/ps2-ico.chd")
+        val before = scan()
+        // Android still lists the folder, without the games of other apps.
+        File(dir, "PS2/ps2-ico.chd").delete()
+        val after =
+            LibraryScanner(definitions, identifier, hashLimit = LIMIT, filesAccess = { false })
+                .scan(listOf(dir), before)
+        assertEquals(before.games, after.games)
+        assertEquals(setOf(dir.path), after.unavailable)
+    }
+
+    @Test
     fun foldersAndroidKeepsPrivateAreNoFailure() {
         file("gamecube-luigi.rvz")
         val data = File(dir, "Android/data").apply { mkdirs() }

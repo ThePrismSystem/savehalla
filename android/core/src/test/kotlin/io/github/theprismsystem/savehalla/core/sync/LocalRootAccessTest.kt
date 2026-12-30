@@ -155,4 +155,21 @@ class LocalRootAccessTest {
     private companion object {
         const val MTIME = 1_700_000_000_000L
     }
+
+    @Test
+    fun nothingPassesForMissingWithoutFileAccess() {
+        val save = file("save.srm", "save")
+        var allowed = false
+        val access = LocalRootAccess(allowed = { allowed })
+        runBlocking {
+            assertFailsWith<IOException> { access.exists(save.path) }
+            assertFailsWith<IOException> { access.walk(root.path, 1) }
+            assertFailsWith<IOException> { access.readText(save.path) }
+            assertFailsWith<IOException> { access.remove(save.path) }
+            assertFailsWith<IOException> { access.write(save.path, save) }
+            allowed = true
+            assertTrue(access.exists(save.path))
+        }
+        assertEquals("save", save.readText())
+    }
 }

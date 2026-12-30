@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.helper
 
+import android.os.Environment
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.Entries
@@ -34,7 +35,8 @@ import java.security.MessageDigest
 fun routedAccess(
     session: HelperSession,
     sdCards: () -> List<String>,
-): RoutedRootAccess = RoutedRootAccess(HelperRootAccess(session), LocalRootAccess(sdCards))
+): RoutedRootAccess =
+    RoutedRootAccess(HelperRootAccess(session), LocalRootAccess(sdCards, Environment::isExternalStorageManager))
 
 /** Save root reads and writes through the root helper, which can open emulators' private folders. */
 class HelperRootAccess(

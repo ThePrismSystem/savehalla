@@ -92,14 +92,16 @@ class HelperRequestHandler(
         }
 
     private fun hello(request: Hello): HelperResponse =
-        if (request.protocol == HelperProtocol.VERSION) {
-            emulators.unknown(request.id, request.packages) ?: onHello(request)
-        } else {
-            Failure(
-                request.id,
-                FailureCode.WRONG_PROTOCOL,
-                "The app speaks protocol ${request.protocol} and the helper ${HelperProtocol.VERSION}",
-            )
+        when {
+            request.protocol != HelperProtocol.VERSION ->
+                Failure(
+                    request.id,
+                    FailureCode.WRONG_PROTOCOL,
+                    "The app speaks protocol ${request.protocol} and the helper ${HelperProtocol.VERSION}",
+                )
+            !emulators.seesApps() ->
+                Failure(request.id, FailureCode.APPS_HIDDEN, "Android hides the folders of other apps from it")
+            else -> emulators.unknown(request.id, request.packages) ?: onHello(request)
         }
 
     private fun walk(request: Walk): HelperResponse =

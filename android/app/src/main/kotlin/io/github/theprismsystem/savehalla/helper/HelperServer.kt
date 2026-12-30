@@ -78,8 +78,11 @@ class HelperServer(
         object : EmulatorControl {
             override fun knows(pkg: String) = pkg in known
 
+            override fun seesApps() = PackagesList.showsApps(File("/"))
+
             override fun running(look: Collection<String>): Set<String> {
-                if (!watched.containsAll(look)) watch(look.toSet())
+                // Reads /proc each time. The event log can miss a start, as while logcat restarts.
+                watch(look.toSet())
                 return synchronized(detector) { detector.running() }
             }
 
