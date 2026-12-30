@@ -68,7 +68,7 @@ internal fun SyncStores.forgetLaterDiscs(
 
 /**
  * Moves what was recorded of [pkg]'s Switch updates and DLC to their games among [targets], from when each was
- * taken for a game. A game with a record of its own keeps that. One whose game isn't among them waits.
+ * taken for a game. A game with a newer record of its own keeps that. One whose game isn't among them waits.
  */
 internal fun SyncStores.giveAddOnsToTheirGames(
     pkg: String,
@@ -92,12 +92,16 @@ internal fun SyncStores.giveAddOnsToTheirGames(
     records.update { all ->
         val moves = moves(all)
         // The last one stands: that of the game's own RomM game, then the newest.
+        val own =
+            moves.map { it.to }.distinct().mapNotNull { to ->
+                GameKey(pkg, to.game.path).let { key -> all.games[key]?.let { Move(key, it, to) } }
+            }
         val moved =
-            moves
+            (moves + own)
                 .sortedWith(compareBy({ it.record.romId == it.to.romId }, { it.record.inRommAtMs }))
                 .associate { GameKey(pkg, it.to.game.path) to it.record }
         all.copy(
-            games = moved + (all.games - moves.map { it.from }.toSet()),
+            games = all.games - moves.map { it.from }.toSet() + moved,
             conflicts = all.conflicts.filterKeys { it.game !in addOns },
         )
     }

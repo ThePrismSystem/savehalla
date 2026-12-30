@@ -101,14 +101,14 @@ internal class RommGameSearch(
 }
 
 /**
- * Takes the largest update or DLC that is [theirs] for its game, when no file is known to be the game. A file of
- * the same title without an ID may be, so then none is taken.
+ * Takes the update or DLC that is [theirs] for its game, when no file is known to be the game: the one that did
+ * before, or else the largest. A file of the same title without an ID may be the game, so then none is taken.
  */
 private fun GameShelf.standIn(theirs: (LocalGame) -> Boolean): LocalGame? {
     val unnamed = all.filter { it.identity == null }.map { it.releaseTitle }.toSet()
     return withoutGame
         .filter { theirs(it) && it.releaseTitle !in unnamed }
-        .maxByOrNull { it.size }
+        .maxWithOrNull(compareBy({ it.standsIn }, { it.size }))
         ?.let { keep(it, it.copy(standsIn = true)) }
 }
 

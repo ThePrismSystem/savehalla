@@ -106,7 +106,8 @@ internal class GameShelf(
     private fun read(stored: LocalGame): LocalGame =
         unsaved[stored.path]
             ?.takeIf { it.size == stored.size && it.mtimeMs == stored.mtimeMs }
-            ?.copy(savedIn = stored.savedIn)
+            // Another emulator's sync may have taken it for its game meanwhile.
+            ?.let { it.copy(savedIn = stored.savedIn, standsIn = it.standsIn || stored.standsIn) }
             ?: stored
 
     private fun marked(

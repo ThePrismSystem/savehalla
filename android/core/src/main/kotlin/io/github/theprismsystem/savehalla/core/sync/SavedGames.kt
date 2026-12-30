@@ -157,8 +157,9 @@ internal class SavedGames(
             .filter { area.claimsOf(it, left).isNotEmpty() }
             .groupBy { it.titleId }
             .values
-            // One RomM has, then the largest, which may hold the game too.
-            .map { all -> all.maxWith(compareBy({ inRomm.romsOf(it).isNotEmpty() }, { it.size })) }
+            // The one that did before, as it has the record. Else one RomM has, then the largest, which may hold the
+            // game too.
+            .map { all -> all.maxWith(compareBy({ it.standsIn }, { inRomm.romsOf(it).isNotEmpty() }, { it.size })) }
             .mapNotNull { shelf.keep(it, it.copy(standsIn = true)) }
             .associateWith { area.claimsOf(it, left) }
 
