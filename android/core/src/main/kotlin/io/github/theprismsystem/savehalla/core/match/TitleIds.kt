@@ -20,6 +20,13 @@ object TitleIds {
     /** What sigil 2.0.0 gives, in RomM too, for a disc it takes the format or the maker of for a GameCube game. */
     private val NOT_IDS = setOf("4349534F", "53454741")
 
+    /** Whether [titleId] is only the start of a disc sigil took for a GameCube game's ID. */
+    fun isNone(titleId: String): Boolean = titleId.uppercase() in NOT_IDS
+
+    /** Whether [rom]'s file is an update or DLC, going by the ID in its name. RomM gives these their game's ID. */
+    fun isAddOn(rom: CatalogRom): Boolean =
+        PlatformSlugs.same(rom.platformSlug, "switch") && bracketed(rom.fsName)?.endsWith("000") == false
+
     /** Whether every game on [platform] has an ID. */
     fun areOn(platform: String?): Boolean = platform != null && PlatformSlugs.canonical(platform) in IN_NAMES
 
@@ -31,7 +38,7 @@ object TitleIds {
 
     /** The ID RomM has for [rom], or the one in its file name. Null when neither says. */
     fun of(rom: CatalogRom): String? =
-        rom.titleId?.takeIf { it.isNotEmpty() && it.uppercase() !in NOT_IDS } ?: inName(rom.platformSlug, rom.fsName)
+        rom.titleId?.takeIf { it.isNotEmpty() && !isNone(it) } ?: inName(rom.platformSlug, rom.fsName)
 
     private fun bracketed(name: String) = BRACKETED.find(name)?.groupValues?.get(1)
 

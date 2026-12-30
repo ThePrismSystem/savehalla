@@ -358,11 +358,15 @@ class PullRunner(
         records.update { all ->
             all
                 .withGame(path, state.target.romId, run.pkg) {
-                    it.withState(state.path, StateRecord(state.slot, sha, state.remote.version)).copy(
-                        snapshot = it.snapshot + written,
-                        pulledAtMs = environment.now(),
-                        errors = it.errors.stateSynced(state.path),
-                    )
+                    it
+                        .withState(
+                            state.path,
+                            StateRecord(state.slot, sha, state.remote.version, run.stateFolder(state.path)),
+                        ).copy(
+                            snapshot = it.snapshot + written,
+                            pulledAtMs = environment.now(),
+                            errors = it.errors.stateSynced(state.path),
+                        )
                 }.settled(ConflictKey(GameKey(run.pkg, path), state.path))
         }
         return PullOutcome.Pulled

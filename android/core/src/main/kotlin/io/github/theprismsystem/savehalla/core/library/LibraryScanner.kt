@@ -119,7 +119,7 @@ class LibraryScanner(
                 (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
             .filter { it.isFile && !it.name.startsWith(".") && (listed(known[it.path], it) != null || isGame(it)) }
-            .filter { known[it.path]?.identity != null || !DiscImages.isUnsure(it) || isDisc(it) }
+            .filter { listed(known[it.path], it)?.identity != null || !DiscImages.isUnsure(it) || isDisc(it) }
             .forEach { games += it }
         return games
     }
@@ -163,15 +163,19 @@ class LibraryScanner(
 
     /**
      * What [previous] has of [file], when it hasn't changed. One that was opened and gave no ID may
-     * give one now, as an encrypted game does once its keys are there. So it counts as unopened.
+     * give one now, as an encrypted game does once its keys are there. So it counts as unopened. One whose ID
+     * was none, from an older version, starts over, as its system was wrong too.
      */
     private fun listed(
         previous: LocalGame?,
         file: File,
     ): LocalGame? =
         previous
-            ?.takeIf { isUnchanged(it, file) && (it.platform != null || file.extension.lowercase() in platforms) }
-            ?.let { if (it.identity == null) it.copy(identifiedBy = null) else it }
+            ?.takeIf {
+                !it.hasNoRealId &&
+                    isUnchanged(it, file) &&
+                    (it.platform != null || file.extension.lowercase() in platforms)
+            }?.let { if (it.identity == null) it.copy(identifiedBy = null) else it }
 
     /** [file] as a list has it: of the only system its extension can mean, or of none yet. */
     private fun list(file: File): LocalGame {

@@ -347,6 +347,24 @@ class MatcherTest {
     }
 
     @Test
+    fun anUpdateInRommIsNotTheGame() {
+        // RomM gives the update its game's ID.
+        val base = switchRom(1, "Zelda [$zelda][v0].nsp", zelda)
+        val update = switchRom(2, "Zelda [0100F2C0115B6800][v131072].nsp", zelda)
+        assertEquals(MatchResult.Matched(base, MatchedBy.ID), match(switch("z.nsp", zelda), base, update))
+    }
+
+    @Test
+    fun severalRommGamesWithOneIdAreToldApartByNameThenHash() {
+        val dump = switchRom(1, "Zelda.nsp", zelda)
+        val other = switchRom(2, "Zelda.xci", zelda).copy(sizes = setOf(10), hashes = setOf("other"))
+        assertEquals(MatchResult.Matched(dump, MatchedBy.ID), match(switch("Zelda.nsp", zelda), dump, other))
+        assertEquals(0, hashed)
+        assertEquals(MatchResult.Matched(dump, MatchedBy.HASH), match(switch("z.nsp", zelda), dump, other))
+        assertEquals(1, hashed)
+    }
+
+    @Test
     fun aGameOfASystemWithIdsIsHashedForARommGameOfItsSizeWithoutAnId() {
         val sameSize = switchRom(1, "Quest.nsp").copy(sizes = setOf(10))
         assertEquals(MatchResult.Matched(sameSize, MatchedBy.HASH), match(switch("z.nsp", zelda), sameSize))

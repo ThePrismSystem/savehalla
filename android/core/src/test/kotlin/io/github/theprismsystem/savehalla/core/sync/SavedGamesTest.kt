@@ -292,6 +292,21 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertEquals("ps2", listed("Quest.iso").platform)
     }
 
+    /** An older version took the first letters of any disc for a GameCube game's ID. */
+    @Test
+    fun aGameWithAWrongIdFromBeforeIsReadAgain() {
+        val disc = disc("Game 1.ciso", "GX01")
+        library.update {
+            val wrong = GameIdentity("gamecube", "4349534F", "CISO", "CISO", 0)
+            val before =
+                LocalGame(disc.path, disc.length(), disc.lastModified(), "gamecube", wrong, null, identifiedBy = "old")
+            it.copy(games = listOf(before))
+        }
+        gci("GX01")
+        syncDolphin()
+        assertEquals(setOf("Game 1.ciso"), found().keys)
+    }
+
     private val peanuts = "dev.nxnative.android.peanuts"
     private val peanutsSaves = "$SHARED/Android/data/$peanuts/files/saves"
 

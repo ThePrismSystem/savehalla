@@ -222,9 +222,54 @@ class RetroArchSavesTest : ShippedSyncFixture() {
             "a.gba",
             GameIdentity("gba", "AGB-X", "AGB-X", "AGB-X", 0),
             "mgba:mGBA",
-            config = "savefile_directory = \"/storage/9999-9999/saves\"\n",
+            config = "savefile_directory = \"$SHARED/gone/saves\"\n",
         )
         put("$home/saves/mGBA/a.srm")
         assertEquals("$home/saves/mGBA", collected().saveRoot)
+    }
+
+    private val gba = GameIdentity("gba", "AGB-X", "AGB-X", "AGB-X", 0)
+
+    @Test
+    fun aCardThatIsOutLeavesTheOtherFoldersAlone() {
+        play("a.gba", gba, "mgba:mGBA", config = "savefile_directory = \"/storage/9999-9999/saves\"\n")
+        put("$home/saves/mGBA/a.srm", "an old one")
+        val ran = assertIs<SyncResult.Ran>(run(ra))
+        assertEquals(emptyList(), requests)
+        assertEquals(null, ran.fallback)
+    }
+
+    @Test
+    fun anOverridesMissingFolderLeavesTheOneFromTheSettings() {
+        play("a.gba", gba, "mgba:mGBA", config = "savefile_directory = \"$SHARED/mine\"\n")
+        put("$home/config/mGBA/mGBA.cfg", "savefile_directory = \"$SHARED/gone\"\n")
+        put("$SHARED/mine/mGBA/a.srm")
+        put("$home/saves/mGBA/a.srm", "an old one")
+        assertEquals("$SHARED/mine/mGBA", collected().saveRoot)
+    }
+
+    /** A state in the folder RetroArch falls back to can be years old, and RomM keeps only one copy. */
+    private fun syncThenLoseTheFolder(oldState: Long) {
+        play("a.gba", gba, "mgba:mGBA", config = "savestate_directory = \"$SHARED/mine\"\n")
+        put("$SHARED/mine/mGBA/a.state", "newest")
+        run(ra)
+        assertEquals(1, states.size)
+        File(at("$SHARED/mine")).deleteRecursively()
+        put("$home/states/mGBA/a.state", "the other one")
+        File(at("$home/states/mGBA/a.state")).setLastModified(oldState)
+        states.clear()
+        run(ra)
+    }
+
+    @Test
+    fun anOldStateElsewhereIsNotBackedUp() {
+        syncThenLoseTheFolder(oldState = 1_000_000L)
+        assertEquals(emptyList(), states)
+    }
+
+    @Test
+    fun aNewStateElsewhereIsBackedUp() {
+        syncThenLoseTheFolder(oldState = System.currentTimeMillis() + 60_000)
+        assertEquals(1, states.size)
     }
 }

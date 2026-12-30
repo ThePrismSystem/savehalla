@@ -38,7 +38,8 @@ class RommCatalog(
     ): List<CatalogRom> =
         roms.filter {
             TitleIds.of(it).equals(titleId, ignoreCase = true) &&
-                PlatformSlugs.same(it.platformSlug, platform)
+                PlatformSlugs.same(it.platformSlug, platform) &&
+                !TitleIds.isAddOn(it)
         }
 
     fun byId(id: Int): CatalogRom? = idIndex[id]

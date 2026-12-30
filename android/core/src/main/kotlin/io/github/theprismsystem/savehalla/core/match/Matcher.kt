@@ -62,15 +62,22 @@ class Matcher(
         game: LocalGame,
         catalog: RommCatalog,
     ): MatchResult {
-        val ids = byId(game, catalog)
+        val all = byId(game, catalog)
+        // The file RomM has under the very same name is this one.
+        val ids = all.filter { it.fsName == game.path.substringAfterLast('/') }.takeIf { it.size == 1 } ?: all
         val found =
             when (ids.size) {
                 0 -> byTitle(game, catalog)
                 1 -> MatchResult.Matched(ids.single(), MatchedBy.ID)
                 else -> MatchResult.Several(ids)
             }
-        if (found != MatchResult.NotInRomm || !catalog.mayHoldUnnamed(game)) return found
-        return ensureHashes(game).hashes?.let { byHash(catalog.byHash(it, game.platform)) } ?: found
+        val hashTells =
+            when (found) {
+                MatchResult.NotInRomm -> catalog.mayHoldUnnamed(game)
+                else -> ids.size > 1 && ids.any { it.hasSizeOf(game) }
+            }
+        val hashes = if (hashTells) ensureHashes(game).hashes else null
+        return hashes?.let { byHash(catalog.byHash(it, game.platform)) } ?: found
     }
 
     /** An answer naming a game RomM no longer has counts as no answer. */

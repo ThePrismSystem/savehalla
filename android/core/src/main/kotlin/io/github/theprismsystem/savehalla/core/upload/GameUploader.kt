@@ -19,6 +19,12 @@ data class UploadSummary(
     val followUp: Boolean,
 )
 
+/** Reads a game's ID and its hashes from its file, where they aren't known yet. */
+class GameReads(
+    val identify: (LocalGame) -> LocalGame,
+    val ensureHashes: (LocalGame) -> LocalGame,
+)
+
 /**
  * Sends RomM the games it lacks, when the player asks for it. That is each game no RomM game
  * matches, on a platform RomM has, that the player didn't say RomM lacks.
@@ -35,7 +41,7 @@ class GameUploader(
     private val records: JsonFileStore<UploadRecords>,
     private val catalog: suspend () -> RommCatalog,
     private val answers: () -> MatchAnswers,
-    private val ensureHashes: (LocalGame) -> LocalGame,
+    private val reads: GameReads,
     private val uploading: (String?) -> Unit,
 ) {
     /** Sends what RomM lacks. A run that starts while another is under way leaves it to that one. */
@@ -110,10 +116,12 @@ class GameUploader(
         val known = records.read()
         val sent = known.games
         // A name alone can be another file's, and the wrong answer here sends a game RomM has a second time.
-        val matcher = Matcher(thorough = true, ensureHashes = ensureHashes)
+        val matcher = Matcher(thorough = true, ensureHashes = reads.ensureHashes)
         val inOrder = games.sortedWith(compareBy({ it.path in stopped }, { it.size }))
-        return inOrder.asSequence().filter { game ->
-            !game.isFolder &&
+        return inOrder.asSequence().map(reads.identify).filter { game ->
+            // An update or DLC is no game, which a file no sync has opened can still turn out to be.
+            game.identity?.addOn != true &&
+                !game.isFolder &&
                 game.installedBy == null &&
                 game.platform != null &&
                 game.path !in given.byPath &&

@@ -28,7 +28,7 @@ internal fun unreadableCardsNote(
     return if (pulls) "$note, and two-way sync waits until it can read it." else "$note."
 }
 
-/** That RetroArch saves in its own folders for now, by the folder set in its settings. */
+/** That RetroArch saves in other folders for now, by the folder set in its settings. */
 internal fun unusableFoldersNote(folders: Map<String, String>): String =
     folders.entries.joinToString(" ") { (set, used) ->
         "RetroArch can't open $set, so it saves in $used. Choose the folder again in RetroArch's settings, " +

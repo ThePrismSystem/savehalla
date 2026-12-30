@@ -21,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.sync.upToDate
+import io.github.theprismsystem.savehalla.core.upload.GameReads
 import io.github.theprismsystem.savehalla.core.upload.GameUploader
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
@@ -56,7 +57,7 @@ class UploadGamesWorker(
                 graph.uploads,
                 catalog,
                 graph.answers::read,
-                KeptHashes(graph.library, reader)::of,
+                GameReads(reader::identify, KeptHashes(graph.library, reader)::of),
             ) { path ->
                 graph.uploadingGame.value = path
                 // Android stops an ordinary job after about 10 minutes, too short for a large game.

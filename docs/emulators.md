@@ -396,10 +396,15 @@ you this. It also tells you if SaveHalla cannot read the history or the `.info` 
 RetroArch keeps folders from Android's file picker as `saf://` links. SaveHalla reads each link as the
 folder to which it points.
 
-If RetroArch cannot open the folder in `savefile_directory` or `savestate_directory`, it uses `saves` or
-`states` in its default folder. This occurs when Android no longer has the permission for the folder, or
-when the SD card is out. SaveHalla then uses the same folder as RetroArch and tells you on the Status
-screen. RetroArch does not do this check for `system_directory`.
+If RetroArch cannot open the folder in `savefile_directory` or `savestate_directory`, it ignores the
+setting. It uses the folder of an earlier settings file, or else `saves` or `states` in its default
+folder. This occurs, for example, when Android forgot the permission. SaveHalla then uses the same
+folder as RetroArch and tells you on the Status screen. If the folder is on an SD card that is out,
+SaveHalla does not sync those games until the card is in again. RetroArch does not do this check for
+`system_directory`.
+
+A save or state in the other folder can be old. Two-way sync asks you which one to keep. Back up only
+does not send one that is older than the last one it sent.
 
 Override files can move the save and state folders of a game. They are in `<config folder>/<core>/`.
 RetroArch reads them in this order, and a later file replaces the settings of an earlier file:

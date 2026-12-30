@@ -318,7 +318,7 @@ class EmulatorSync(
 
         /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
         fun runOf(run: EmulatorRun): EmulatorRun =
-            group?.let { run.copy(options = run.options + it.options).inFolder(it.saveFolder) }
+            group?.let { run.copy(options = run.options + it.options, standsIn = it.standsIn).inFolder(it.saveFolder) }
                 ?: run.copy(redirects = redirects.folders)
 
         fun area(
@@ -441,9 +441,10 @@ class EmulatorSync(
                     }
                 TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
             } else {
-                val source = runner.twoWay?.source?.takeUnless { pulls }
                 val known = stores.records.read().forPackage(pkg)
-                TwoWayResult(runner.backup.run(run, plan.withLost(source, scanned.targets, known, settings)))
+                val source = runner.twoWay?.source?.takeUnless { pulls }
+                val all = plan.withLost(source, scanned.targets, known, settings)
+                TwoWayResult(runner.backup.run(run, all.withoutOld(run, known)))
             }
         val outcome = result.outcome
         stores.records.update { all ->

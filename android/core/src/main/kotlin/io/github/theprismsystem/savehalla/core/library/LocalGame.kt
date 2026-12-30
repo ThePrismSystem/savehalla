@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.library
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.match.TitleIds
 import kotlinx.serialization.Serializable
 
 /** A game file in one of the player's game folders, with what was read from it. */
@@ -25,6 +26,9 @@ data class LocalGame(
     /** The emulator packages that have a save of it, or play a game RomM has a save of that this file is. */
     val savedIn: Set<String> = emptySet(),
 )
+
+/** An older version took the start of another disc for a GameCube game's ID, and its system for that one. */
+internal val LocalGame.hasNoRealId: Boolean get() = identity?.titleId?.let(TitleIds::isNone) == true
 
 @Serializable
 data class LibraryIndex(
@@ -60,7 +64,7 @@ data class LibraryIndex(
                 val later = latest[game.path]?.takeIf { it.size == game.size && it.mtimeMs == game.mtimeMs }
                 when {
                     later == null -> game
-                    later.identity != null -> later
+                    later.identity != null && !later.hasNoRealId -> later
                     else -> game.copy(hashes = game.hashes ?: later.hashes, savedIn = later.savedIn)
                 }
             }

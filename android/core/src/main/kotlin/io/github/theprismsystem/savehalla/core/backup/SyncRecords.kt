@@ -195,12 +195,16 @@ data class GameErrors(
     ) = copy(states = states + (path to message))
 }
 
-/** A state file with the hash [sha256] when last synced, and RomM's [version] of it. [slot] is for showing. */
+/**
+ * A state file with the hash [sha256] when last synced, and RomM's [version] of it. [slot] is for showing.
+ * [folder] is the real one it was in, or null where an older version noted it.
+ */
 @Serializable
 data class StateRecord(
     val slot: Int,
     val sha256: String,
     val version: String? = null,
+    val folder: String? = null,
 )
 
 /** [pkg]'s record of the game at [path]. */

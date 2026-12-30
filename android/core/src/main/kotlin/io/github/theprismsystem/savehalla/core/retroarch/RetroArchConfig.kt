@@ -89,8 +89,9 @@ data class RetroArchConfig(
 
         /**
          * [texts] are retroarch.cfg and then the override files RetroArch loads, a later one's settings winning.
-         * [home] holds the default folders of a setting that isn't there. RetroArch goes by its default folder
-         * too for saves and states when it can't use the one set: [unusable] has those settings' values.
+         * [home] holds the default folders of a setting that isn't there. RetroArch passes over a folder
+         * for saves or states that it can't use, and [unusable] has those settings' values. What an earlier
+         * text set stays, or else its default folder (configuration.c, config_load_override).
          */
         fun parse(
             texts: List<String>,
@@ -99,8 +100,10 @@ data class RetroArchConfig(
             home: String = root,
             unusable: Set<String> = emptySet(),
         ): RetroArchConfig {
-            val set = texts.map(::values).fold(emptyMap<String, String>()) { all, more -> all + more }
-            val values = set.filterNot { (key, value) -> key in SAVED_TO && value in unusable }
+            val values =
+                texts
+                    .map { text -> values(text).filterNot { (key, value) -> key in SAVED_TO && value in unusable } }
+                    .fold(emptyMap<String, String>()) { all, more -> all + more }
             val settings = Settings(values, root)
             return RetroArchConfig(
                 Sorting(
