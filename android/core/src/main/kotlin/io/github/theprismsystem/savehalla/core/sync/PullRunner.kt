@@ -30,9 +30,12 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipFile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface PullOutcome {
     data object Pulled : PullOutcome
@@ -64,12 +67,27 @@ sealed interface PullOutcome {
     ) : PullOutcome
 }
 
-/** What pulls need besides RomM and sigil: where safety copies go, the time, and a folder for downloads. */
+/**
+ * What pulls need besides RomM and sigil: where safety copies go, the time, and a folder for
+ * downloads. [askEvery] is how often a restore under way asks whether it may go on.
+ */
 class PullEnvironment(
     val safety: SafetyCopies,
     val now: () -> Long,
     val tempDir: File,
+    val askEvery: Duration = 500.milliseconds,
 )
+
+/**
+ * A game's save files on the device: their [paths] below the save root. [seen] is what they were when a
+ * pull was decided. When one changed since, the pull answers [PullOutcome.Conflict].
+ */
+class SaveFiles(
+    val paths: List<String>,
+    val seen: Map<String, FileEntry> = emptyMap(),
+) {
+    constructor(seen: Map<String, FileEntry>) : this(seen.keys.toList(), seen)
+}
 
 /**
  * One emulator's save root as a sync run found it. [proceed] is asked right before each write
@@ -105,18 +123,18 @@ class PullRunner(
     private val environment: PullEnvironment,
 ) {
     val putBacks = PutBacks(environment.safety, records)
-    private val replace = GuardedReplace(records, environment.safety, putBacks)
+    private val replace = GuardedReplace(records, environment.safety, putBacks, environment.askEvery)
 
-    /** [located] are the game's save files now, relative to the save root. */
+    /** Puts RomM's save [remote] in place of the game's files [here]. */
     suspend fun pullSave(
         pass: PullPass,
         target: GameTarget,
         remote: RommSave,
-        located: List<String>,
+        here: SaveFiles,
         overwriteLocal: Boolean,
     ): PullOutcome =
         downloadAndRestore(pass, target, remote) { identity, unit ->
-            SaveRestore(target, identity, NamedUnit(unit, remote.fileName), located, overwriteLocal, remote)
+            SaveRestore(target, identity, NamedUnit(unit, remote.fileName), here, overwriteLocal, remote)
         }
 
     /**
@@ -131,7 +149,7 @@ class PullRunner(
     ): PullOutcome =
         if (version.emulator == pass.run.definition.layout) {
             downloadAndRestore(pass, target, version) { identity, unit ->
-                SaveRestore(target, identity, NamedUnit(unit, version.fileName), located, true, null)
+                SaveRestore(target, identity, NamedUnit(unit, version.fileName), SaveFiles(located), true, null)
             }
         } else {
             PullOutcome.Failed(OTHER_EMULATOR)
@@ -148,9 +166,10 @@ class PullRunner(
         replaced: List<String>,
     ): PullOutcome {
         val root = pass.run.saveRoot
+        val files = copy.paths.associateWith { "$root/$it" } + copy.moved
         val there = copy.paths.filter { pass.access.exists("$root/$it") }
         return when {
-            KeptCopy(copy.folder).whole() == null -> records.failed(target, pass.run.pkg, COPY_GONE)
+            KeptCopy(copy.folder).whole(read = true) == null -> records.failed(target, pass.run.pkg, COPY_GONE)
             !pass.proceed() -> PullOutcome.Running
             else ->
                 replace.run(pass, target, (there + replaced).distinct(), { all, _ ->
@@ -158,11 +177,14 @@ class PullRunner(
                         it.copy(errors = copy.restoredIn(it), putBackHere = true)
                     }
                 }) { note ->
-                    copy.paths.forEach { path ->
-                        note("$root/$path", path !in there)
-                        pass.access.write("$root/$path", File(copy.folder, path))
+                    files.forEach { (name, path) ->
+                        note(path)
+                        pass.access.write(path, File(copy.folder, name))
                     }
-                    (replaced - copy.paths.toSet()).forEach { pass.access.remove("$root/$it") }
+                    (replaced - copy.paths.toSet()).forEach {
+                        note("$root/$it")
+                        pass.access.remove("$root/$it")
+                    }
                     RestoreResult.Restored(ByteArray(0))
                 }
         }
@@ -186,7 +208,9 @@ class PullRunner(
                         fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
                             ?: (if (isWhole(unit, save)) null else records.failed(target, pkg, WRONG_SAVE))
                             ?: PullOutcome.Running.takeUnless { pass.proceed() }
-                            ?: restore(pass, restoreOf(identity, unit))
+                            ?: restoreOf(identity, unit).let { save ->
+                                if (pass.changedSince(save.here.seen)) PullOutcome.Conflict else restore(pass, save)
+                            }
                 }
             } finally {
                 unit.delete()
@@ -266,13 +290,15 @@ class PullRunner(
                 settings().profiles,
                 state,
             )
-        val listed = collect.listing.map { "${collect.saveRoot}/$it" }.toSet()
-        return replace.run(pass, save.target, save.located, { all, done ->
+        return replace.run(pass, save.target, save.here.paths, { all, done ->
             restored(all, run, save, done, environment.now())
         }) { note ->
             val behind = records.read().game(run.pkg, save.target.game.path)?.sigilBehind == true
             val request =
-                RestoreRequest(collect, save.overwriteLocal || behind, save.unit.name) { note(it, it !in listed) }
+                RestoreRequest(collect, save.overwriteLocal || behind, save.unit.name) { path ->
+                    // Sigil writes from its own thread and waits for this.
+                    runBlocking { note(run.pathFor(path, save.identity)) }
+                }
             restorer.restore(request, save.unit.file)
         }
     }
@@ -399,10 +425,23 @@ private class SaveRestore(
     val target: GameTarget,
     val identity: GameIdentity,
     val unit: NamedUnit,
-    val located: List<String>,
+    val here: SaveFiles,
     val overwriteLocal: Boolean,
     val pulled: RommSave?,
 )
+
+/** Whether any of the save files [seen], by path below the save root, is gone or changed. */
+private suspend fun PullPass.changedSince(seen: Map<String, FileEntry>): Boolean =
+    seen.entries.groupBy({ it.key.substringBeforeLast('/', "") }).any { (folder, files) ->
+        val path = if (folder.isEmpty()) run.saveRoot else "${run.saveRoot}/$folder"
+        val now =
+            access
+                .walk(path, 1)
+                ?.entries
+                .orEmpty()
+                .associateBy { it.path }
+        files.any { (file, entry) -> SaveSnapshot.differs(now[file.substringAfterLast('/')], entry) }
+    }
 
 /** [all] once [save] is in place, at [nowMs]. */
 private fun restored(
@@ -434,5 +473,5 @@ private fun restored(
 private fun SafetyCopy.restoredIn(record: GameRecord): GameErrors {
     val states = paths.filter { it in record.states }
     val errors = states.fold(record.errors) { errors, path -> errors.stateSynced(path) }
-    return if (states.size == paths.size) errors else errors.saveSynced()
+    return if (states.size == fileNames.size) errors else errors.saveSynced()
 }

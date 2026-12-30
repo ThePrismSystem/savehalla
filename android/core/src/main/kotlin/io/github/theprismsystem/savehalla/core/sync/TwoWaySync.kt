@@ -271,7 +271,7 @@ class TwoWaySync(
     private suspend fun recordPulled(
         input: TwoWayInput,
         target: GameTarget,
-    ) {
+    ): Map<String, FileEntry> {
         val run = input.pass.run
         val (_, plan) = input.rescan()
         val files = plan.entries[target.game.path].orEmpty()
@@ -285,6 +285,7 @@ class TwoWaySync(
                 record.copy(snapshot = states + files)
             }
         }
+        return files
     }
 }
 

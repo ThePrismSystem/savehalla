@@ -53,6 +53,8 @@ import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
 import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -106,6 +108,9 @@ class SyncGraph private constructor(
      * says so, and false again once starting or reaching it fails.
      */
     val helperRunning = MutableStateFlow(false)
+
+    /** For work that must finish although the screen that started it closes. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Taken by whatever reads and writes an emulator's saves, and under [GAME_UPLOADS] by the game uploads. */
     val locks = EmulatorLocks()

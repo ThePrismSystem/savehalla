@@ -317,7 +317,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         duringCollect = {
             duringCollect = {}
             val pass = PullPass(EmulatorRun(PKG, dolphin, root.path, emptyList(), emptyMap()), access) { true }
-            runBlocking { puller.pullSave(pass, gshe, remote("theirs"), listOf(gci(gshe)), true) }
+            runBlocking { puller.pullSave(pass, gshe, remote("theirs"), SaveFiles(listOf(gci(gshe))), true) }
         }
         sync()
         // sigil's base for the save is the restore's: the backup collected from the save before it.

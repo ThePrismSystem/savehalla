@@ -209,6 +209,20 @@ class VersionsTest {
     }
 
     @Test
+    fun safetyCopyLeavesACardMadeSince() {
+        runBlocking { versions.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
+        // The player moved to a card, which holds this game and others RomM doesn't have.
+        val card = "GC/MemoryCardA.USA.raw"
+        File(root, card).writeText("this game and others")
+        val files = mapOf(gci(gshe) to entry, card to FileEntry(card, false, 20, 1))
+        val now = LaunchGlance(run, listOf(gshe), BackupPlan(emptyList(), emptyList(), mapOf(gshe.game.path to files)))
+        val over = Versions(runner, LocalRootAccess(), { LaunchGlances(listOf(now)) }) { false }
+        assertEquals(RestoreOutcome.Restored, restoreCopy(over))
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertEquals("this game and others", File(root, card).readText())
+    }
+
+    @Test
     fun restoreThatCantBeUndoneYetSaysSo() {
         runBlocking { versions.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
         val broken =

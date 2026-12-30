@@ -49,7 +49,10 @@ class NotingFileAccessTest {
         assertEquals("New", access.read(root.path, "c.sav")?.decodeToString())
         assertEquals(setOf("a.sav", "c.sav", "sub"), access.list(root.path, "")?.map { it.name }?.toSet())
         assertTrue(access.remove(root.path, "c.sav"))
-        assertEquals(4, noted.size)
+        assertEquals("c.sav there", noted.last())
+        // Sigil removes a folder only once it's empty.
+        access.remove(root.path, "sub/")
+        assertEquals(5, noted.size)
     }
 
     @Test

@@ -19,7 +19,9 @@ import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.PullPass
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
+import io.github.theprismsystem.savehalla.core.sync.PutBacks
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
+import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.RootFileAccess
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
@@ -79,7 +81,7 @@ class HelperLossDeviceTest {
             val first = assertNotNull(launcher.attach()).session
             FILES.forEach { HelperRootAccess(first).write("$ROOT/$it", text("old")) }
 
-            val pull = runner(first).pullSave(pass(first), target, save(), FILES, overwriteLocal = true)
+            val pull = runner(first).pullSave(pass(first), target, save(), SaveFiles(FILES), overwriteLocal = true)
             assertEquals(PullOutcome.Incomplete, pull)
             assertEquals(setOf(GameKey(FAKE, GAME)), records.read().pendingPutBacks.keys)
             first.close()
@@ -89,7 +91,12 @@ class HelperLossDeviceTest {
             val access = HelperRootAccess(second)
             // One file was replaced before the helper died, so the save was half restored.
             assertEquals(setOf("new", "old"), FILES.map { access.readText("$ROOT/$it") }.toSet())
-            assertEquals(emptyList(), runner(second).putBacks.pending(FAKE, access))
+            // Without a helper, nothing could note what the restore left. The player may have saved since,
+            // so the files are kept in a safety copy and the player hears of it.
+            assertEquals(
+                PutBacks.Done(replaced = listOf(GAME)),
+                runner(second).putBacks.pending(FAKE, access),
+            )
             assertEquals(listOf("old", "old"), FILES.map { access.readText("$ROOT/$it") })
             assertEquals(emptyMap(), records.read().pendingPutBacks)
             second.close()

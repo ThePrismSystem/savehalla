@@ -184,6 +184,17 @@ class SyncEmulatorWorker(
 
         fun tag(pkg: String) = SYNC_TAG + pkg
 
+        /** Queues a sync of each emulator with a restore that was cut off, which puts the save back. */
+        fun enqueuePutBacks(context: Context) {
+            val waiting =
+                SyncGraph
+                    .get(context)
+                    .records
+                    .read()
+                    .pendingPutBacks.keys
+            waiting.map { it.pkg }.distinct().forEach { enqueue(context, it, check = true) }
+        }
+
         /** [check] marks the periodic check's syncs, which skip an emulator the helper sees running. */
         fun enqueue(
             context: Context,

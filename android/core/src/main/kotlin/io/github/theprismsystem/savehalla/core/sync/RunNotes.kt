@@ -2,8 +2,19 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 
+/** What to tell the player of the safety copies that waited to go back. Null when there is nothing to say. */
+internal fun PutBacks.Done.note(): String? =
+    listOfNotNull(
+        lost.takeIf { it.isNotEmpty() }?.let(::lostCopiesNote),
+        replaced.takeIf { it.isNotEmpty() }?.let(::replacedNote),
+    ).takeIf { it.isNotEmpty() }?.joinToString(" ")
+
+private fun replacedNote(games: List<String>): String =
+    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, so SaveHalla put back the " +
+        "save from before it. If you played since then, that save is a safety copy on the Versions screen."
+
 /** What to say of [games] whose restore stopped partway and whose safety copy can't be used any more. */
-internal fun lostCopiesNote(games: List<String>): String =
+private fun lostCopiesNote(games: List<String>): String =
     "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the copy kept of the " +
         "save from before it is gone. Check that save, and restore an older version if it's damaged."
 

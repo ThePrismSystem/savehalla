@@ -1,11 +1,17 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.library.FileHasher
+import io.github.theprismsystem.savehalla.core.store.forceNames
+import io.github.theprismsystem.savehalla.core.store.forceToStorage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * One [folder] of [SafetyCopies]: the copied files and what they are. It also holds a note of each
@@ -15,16 +21,60 @@ import java.io.IOException
 internal class KeptCopy(
     val folder: File,
 ) {
-    /** The [paths], relative to [root], copied for [game]. */
+    /**
+     * The [paths], relative to [root], copied for [game]. [moved] are the copied files from outside
+     * [root]: the full path of each, by its name in the folder. [seals] say what each copy must hold.
+     */
     @Serializable
     data class Manifest(
         val game: String,
         val root: String,
         val paths: List<String>,
+        val moved: Map<String, String> = emptyMap(),
+        val seals: Map<String, Seal> = emptyMap(),
+    ) {
+        /** The name of each copy in the folder, and the full path of the file it's of. */
+        val origins: Map<String, String> get() = paths.associateWith { "$root/$it" } + moved
+    }
+
+    /** What a copied file held when it was made. */
+    @Serializable
+    data class Seal(
+        val size: Long,
+        val sha256: String,
     )
 
-    fun describe(manifest: Manifest) =
-        File(folder, MANIFEST).writeText(JSON.encodeToString(Manifest.serializer(), manifest))
+    /** Writes [manifest] in one step, so a stop partway leaves the one before it. */
+    fun describe(manifest: Manifest) {
+        val whole = File(folder, "$MANIFEST.tmp")
+        whole.writeText(JSON.encodeToString(Manifest.serializer(), manifest))
+        whole.forceToStorage()
+        Files.move(whole.toPath(), File(folder, MANIFEST).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        folder.walkTopDown().filter { it.isDirectory }.forEach { it.forceNames() }
+    }
+
+    /** Copies the files at [origins], full paths, with [copy], and adds them to the manifest. */
+    suspend fun add(
+        origins: List<String>,
+        copy: suspend (String, File) -> Unit,
+    ) {
+        var manifest = manifest()
+        origins.forEach { origin ->
+            val path = origin.removePrefix("${manifest.root}/").takeIf { it != origin }
+            val name = path ?: "$MOVED/${manifest.moved.size}/${origin.substringAfterLast('/')}"
+            val into = File(folder, name).also { it.parentFile.mkdirs() }
+            copy(origin, into)
+            into.forceToStorage()
+            val seals = manifest.seals + (name to Seal(into.length(), FileHasher.sha256(into)))
+            manifest =
+                if (path != null) {
+                    manifest.copy(paths = manifest.paths + path, seals = seals)
+                } else {
+                    manifest.copy(moved = manifest.moved + (name to origin), seals = seals)
+                }
+        }
+        describe(manifest)
+    }
 
     fun manifest(): Manifest =
         try {
@@ -33,16 +83,26 @@ internal class KeptCopy(
             throw IOException("The safety copy in $folder is damaged", e)
         }
 
-    /** The manifest of a copy that can be put back: it says what it holds, and holds it. */
-    fun whole(): Manifest? =
+    /**
+     * The manifest of a copy that holds the files it names, each as long as it was. [read] also compares
+     * what's in them. Ask for that before a copy goes back over a save.
+     */
+    fun whole(read: Boolean = false): Manifest? =
         try {
-            manifest().takeIf { it.paths.all { path -> File(folder, path).isFile } }
+            manifest().takeIf { manifest ->
+                manifest.origins.keys.all { name ->
+                    val file = File(folder, name)
+                    val seal = manifest.seals[name]
+                    val sized = file.isFile && (seal == null || file.length() == seal.size)
+                    sized && (!read || seal == null || FileHasher.sha256(file) == seal.sha256)
+                }
+            }
         } catch (_: IOException) {
             null
         }
 
     /** Where each file was copied from. */
-    fun origins(): List<String> = manifest().let { m -> m.paths.map { "${m.root}/$it" } }
+    fun origins(): List<String> = manifest().origins.values.toList()
 
     /** Notes, before it happens, that a restore writes the file at [path]. [added] when there was none. */
     fun noteWrite(
@@ -50,7 +110,11 @@ internal class KeptCopy(
         added: Boolean,
     ) {
         val mark = if (added) ADDED else REPLACED
-        File(folder, WRITES).appendText(mark + JSON.encodeToString(String.serializer(), path) + "\n")
+        val line = mark + JSON.encodeToString(String.serializer(), path) + "\n"
+        FileOutputStream(File(folder, WRITES), true).use {
+            it.write(line.toByteArray())
+            it.fd.sync()
+        }
     }
 
     /** Whether a restore got as far as writing a file. */
@@ -73,8 +137,7 @@ internal class KeptCopy(
 
     /** Writes each file back where it was copied from, with [write]. */
     suspend fun putBack(write: suspend (String, File) -> Unit) {
-        val manifest = manifest()
-        manifest.paths.forEach { path -> write("${manifest.root}/$path", File(folder, path)) }
+        manifest().origins.forEach { (name, origin) -> write(origin, File(folder, name)) }
     }
 
     fun discard() {
@@ -84,6 +147,9 @@ internal class KeptCopy(
     private companion object {
         const val MANIFEST = "manifest.json"
         const val WRITES = "writes.txt"
+
+        /** The folder for copies of files from outside the save root. */
+        const val MOVED = "savehalla-moved"
         const val ADDED = "+"
         const val REPLACED = "="
         val JSON = Json

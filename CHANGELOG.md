@@ -6,6 +6,24 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If SaveHalla stopped during a restore and you then played the game, the next sync could delete your
+  new save. SaveHalla now keeps a copy of that save, tells you, and shows the copy on the Versions
+  screen.
+- DuckStation: a failed restore to a game's own memory card no longer deletes the shared memory card.
+- Azahar: the extra data of a 3DS game is now part of its safety copy. A change in the extra data
+  alone also starts an upload.
+- SaveHalla now copies a shared memory card before it writes the first save of a game to it.
+- When you restore a safety copy, SaveHalla no longer removes a memory card that can hold the saves of
+  other games.
+- If you play a game during a sync, "Use RomM's" no longer replaces the new save. SaveHalla asks you
+  again.
+- A restore from the Versions screen now completes if you leave the app.
+- If the emulator starts during a long restore, SaveHalla stops the restore and puts the old save back.
+- SaveHalla now writes safety copies fully to the storage and checks them before use, so a power cut
+  cannot damage a save through a damaged copy.
+
 ### Security
 
 - Releases also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`, a signed record of

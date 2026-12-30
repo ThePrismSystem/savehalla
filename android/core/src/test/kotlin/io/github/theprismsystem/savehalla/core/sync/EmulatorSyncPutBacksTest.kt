@@ -57,7 +57,10 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         assertEquals("half written", File(root, gci).readText())
         assertEquals(emptyList(), saves)
         running = false
-        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), sync(twoWay = twoWay()))
+        val result = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertEquals(BackupOutcome.Done(1, 0), result.outcome)
+        // Nothing says what the restore left, so the player hears where their save is if they played on.
+        assertTrue("Versions screen" in result.fallback.orEmpty(), result.fallback)
     }
 
     @Test

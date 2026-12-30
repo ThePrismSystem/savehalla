@@ -93,8 +93,11 @@ the game.
 
 Before SaveHalla writes a save from RomM, it copies the device's files for that save to its
 private folder. If the write fails, SaveHalla restores these files and removes the files that the
-write added. If the app stops before the write is complete, the next sync restores the files
-first.
+write added. If you start the emulator during a long write, SaveHalla does the same.
+
+If the app stops before the write is complete, the next sync restores the files first. You can
+play the game before that sync. Thus SaveHalla first makes a safety copy of the files as they are,
+and tells you.
 
 SaveHalla deletes the copies after 30 days. Until then, the Versions screen lists them and can
 restore them. If you uninstall SaveHalla or clear its data, this also deletes the copies.

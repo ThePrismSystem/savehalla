@@ -27,7 +27,7 @@ internal object SaveClaims {
         claim: SaveClaim,
         target: GameTarget,
     ): Boolean =
-        SaveLocator.idsOf(target).any {
+        idsOf(target).any {
             claim.owner?.equals(it, ignoreCase = true) ?: claim.path.contains(it, ignoreCase = true)
         }
 
