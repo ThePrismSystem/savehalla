@@ -36,8 +36,13 @@ enum class MatchedBy { ANSWER, HASH, ID, TITLE }
  * Finds a local game in RomM: the player's answer first, then the file's hash, then its game ID on
  * the same platform, then its name. A file too large to hash during the scan is hashed only when the
  * ID gives no single answer.
+ *
+ * On systems whose games all have IDs, the name comes before the hash. The hash is then only for a RomM
+ * game of the same size whose ID isn't known. With [thorough], as before a game is sent to RomM, any
+ * file RomM may have is hashed.
  */
 class Matcher(
+    private val thorough: Boolean = false,
     private val ensureHashes: (LocalGame) -> LocalGame,
 ) {
     fun match(
@@ -46,7 +51,34 @@ class Matcher(
         answers: MatchAnswers,
     ): MatchResult =
         answered(game, catalog, answers) ?: game.hashes?.let { byHash(catalog.byHash(it, game.platform)) }
-            ?: byIdOrLateHash(game, catalog).let { if (it == MatchResult.NotInRomm) byTitle(game, catalog) else it }
+            ?: if (!thorough && game.hashes == null && TitleIds.areOn(game.platform)) {
+                byIdOrName(game, catalog)
+            } else {
+                byIdOrLateHash(game, catalog).let { if (it == MatchResult.NotInRomm) byTitle(game, catalog) else it }
+            }
+
+    /** For a system whose games all have IDs. */
+    private fun byIdOrName(
+        game: LocalGame,
+        catalog: RommCatalog,
+    ): MatchResult {
+        val all = byId(game, catalog)
+        // The file RomM has under the very same name is this one.
+        val ids = all.filter { it.fsName == game.path.substringAfterLast('/') }.takeIf { it.size == 1 } ?: all
+        val found =
+            when (ids.size) {
+                0 -> byTitle(game, catalog)
+                1 -> MatchResult.Matched(ids.single(), MatchedBy.ID)
+                else -> MatchResult.Several(ids)
+            }
+        val hashTells =
+            when (found) {
+                MatchResult.NotInRomm -> catalog.mayHoldUnnamed(game)
+                else -> ids.size > 1 && ids.any { it.hasSizeOf(game) }
+            }
+        val hashes = if (hashTells) ensureHashes(game).hashes else null
+        return hashes?.let { byHash(catalog.byHash(it, game.platform)) } ?: found
+    }
 
     /** An answer naming a game RomM no longer has counts as no answer. */
     private fun answered(
@@ -84,17 +116,17 @@ class Matcher(
         val name = game.path.substringAfterLast('/')
         val key = TitleKey.of(name)
         val regions = TitleKey.regions(name)
-        val titleId = game.identity?.titleId.orEmpty()
+        val titleId = idOf(game)
         val found =
             if (platform == null || key.isEmpty()) {
                 emptyList()
             } else {
                 catalog.titled(platform, key).filter { rom ->
-                    sameRegion(regions, rom) &&
+                    !TitleIds.isAddOn(rom) &&
+                        sameRegion(regions, rom) &&
                         (
                             titleId.isEmpty() ||
-                                rom.titleId.isNullOrEmpty() ||
-                                rom.titleId.equals(titleId, ignoreCase = true)
+                                TitleIds.of(rom).let { it == null || it.equals(titleId, ignoreCase = true) }
                         )
                 }
             }
@@ -113,21 +145,25 @@ class Matcher(
         return regions.isEmpty() || theirs.isEmpty() || WORLD in regions + theirs || regions.any { it in theirs }
     }
 
+    /** The game's ID, from its file or else its file's name. Empty when neither says. */
+    private fun idOf(game: LocalGame): String =
+        game.identity?.titleId?.takeIf { it.isNotEmpty() }
+            ?: game.platform?.let { TitleIds.inName(it, game.path.substringAfterLast('/')) }.orEmpty()
+
+    private fun byId(
+        game: LocalGame,
+        catalog: RommCatalog,
+    ): List<CatalogRom> {
+        val platform = game.identity?.platform ?: game.platform
+        val id = idOf(game)
+        return if (platform == null || id.isEmpty()) emptyList() else catalog.byTitleId(platform, id)
+    }
+
     private fun byIdOrLateHash(
         game: LocalGame,
         catalog: RommCatalog,
     ): MatchResult {
-        val identity = game.identity
-        val byId =
-            identity
-                ?.titleId
-                ?.takeIf { it.isNotEmpty() }
-                ?.let {
-                    catalog.byTitleId(
-                        identity.platform,
-                        it,
-                    )
-                }.orEmpty()
+        val byId = byId(game, catalog)
         val late =
             if (byId.size != 1 && game.hashes == null && catalog.mayHold(game)) {
                 ensureHashes(game).hashes?.let { byHash(catalog.byHash(it, game.platform)) }

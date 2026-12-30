@@ -10,4 +10,6 @@ data class GameIdentity(
     val saveId: String,
     val rawSerial: String,
     val features: Int,
+    /** A Switch update or DLC, which has the ID of the game it is for. */
+    val addOn: Boolean = false,
 )

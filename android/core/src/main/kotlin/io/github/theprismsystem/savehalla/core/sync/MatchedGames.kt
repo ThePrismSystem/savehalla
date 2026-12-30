@@ -5,7 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
-import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.library.KeptHashes
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
@@ -13,8 +13,26 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 /** The games in the library that sync, with the RomM game each one is. */
 internal class MatchedGames(
     private val stores: SyncStores,
-    private val reader: GameReader,
+    reader: GameReader,
 ) {
+    private val hashes = KeptHashes(stores.library, reader)
+
+    /** Whether RomM's games as last read lack one that [pkg] has saves of, unless the player said RomM lacks it. */
+    fun anyMissing(
+        definition: EmulatorDefinition,
+        pkg: String,
+        catalog: RommCatalog,
+    ): Boolean {
+        val matcher = Matcher { it }
+        val answers = stores.answers.read()
+        return stores.library.read().games.any { game ->
+            pkg in game.savedIn &&
+                game.path !in answers.byPath &&
+                definition.plays(game) &&
+                matcher.match(game, catalog, answers) == MatchResult.NotInRomm
+        }
+    }
+
     /**
      * The matched games of [pkg]'s that have saves, and the paths of those that match several RomM
      * games. With [hash], hashes matching needs are read and kept. Without, as in a launch check, only
@@ -26,7 +44,7 @@ internal class MatchedGames(
         catalog: RommCatalog,
         hash: Boolean = true,
     ): Pair<List<GameTarget>, List<String>> {
-        val matcher = if (hash) Matcher(::hashed) else Matcher { it }
+        val matcher = if (hash) Matcher(ensureHashes = hashes::of) else Matcher { it }
         val answers = stores.answers.read()
         val synced = stores.records.read().games
         val results =
@@ -45,25 +63,4 @@ internal class MatchedGames(
             }
         return targets to results.filter { it.second is MatchResult.Several }.map { it.first.path }
     }
-
-    /** [game] with its hashes, kept as soon as they're read: a large file takes long. */
-    private fun hashed(game: LocalGame): LocalGame =
-        reader.ensureHashes(game).also { read ->
-            if (read != game) {
-                stores.library.update { index ->
-                    index.copy(
-                        games =
-                            index.games.map {
-                                if (it.path ==
-                                    read.path
-                                ) {
-                                    it.copy(hashes = read.hashes)
-                                } else {
-                                    it
-                                }
-                            },
-                    )
-                }
-            }
-        }
 }

@@ -300,7 +300,9 @@ class PullRunnerTest : PullRunnerFixture() {
         assertEquals(PullOutcome.Pulled, pullState())
         assertEquals("state from RomM", File(root, STATE).readText())
         assertEquals("old state", File(kept().single(), STATE).readText())
-        assertEquals(mapOf(STATE to StateRecord(1, sha256("state from RomM"), md5(STATE_BODY))), record().states)
+        val folder = File(root, STATE).parent
+        val recorded = StateRecord(1, sha256("state from RomM"), md5(STATE_BODY), folder)
+        assertEquals(mapOf(STATE to recorded), record().states)
         assertEquals(listOf("state 5"), source.downloads)
     }
 

@@ -102,6 +102,8 @@ class HelperServer(
 
             override fun releaseAll() = synchronized(detector) { gate.releaseAll() }.forEach(::release)
 
+            override fun grants(pkg: String) = AppOps.grants(pkg)
+
             override fun allowOverlay() = AppOps.allowOverlay()
 
             override fun setBootLine(enabled: Boolean) = BootLine.set(enabled)

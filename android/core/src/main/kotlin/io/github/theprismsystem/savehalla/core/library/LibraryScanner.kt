@@ -7,7 +7,7 @@ import java.io.IOException
 
 /**
  * Lists the games in the game folders, and reads one when a sync asks for it. These count as games:
- * - a file whose extension an emulator definition opens
+ * - a file whose extension an emulator definition opens. A `.bin` or `.gz` file must hold a disc too
  * - a playlist (.m3u) or cue sheet (.cue), which stands for the files it names
  * - a folder holding one of a definition's `folderGames` markers
  *
@@ -119,6 +119,7 @@ class LibraryScanner(
                 (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
             .filter { it.isFile && !it.name.startsWith(".") && (listed(known[it.path], it) != null || isGame(it)) }
+            .filter { listed(known[it.path], it)?.identity != null || !DiscImages.isUnsure(it) || isDisc(it) }
             .forEach { games += it }
         return games
     }
@@ -126,6 +127,9 @@ class LibraryScanner(
     /** Whether an emulator opens [file]. A zip or 7z counts when it holds one game. */
     private fun isGame(file: File): Boolean =
         file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null
+
+    /** A file that can't be read now may still be a disc. */
+    private fun isDisc(file: File): Boolean = readOrNull { DiscImages.holds(file) } != false
 
     private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
 
@@ -159,15 +163,19 @@ class LibraryScanner(
 
     /**
      * What [previous] has of [file], when it hasn't changed. One that was opened and gave no ID may
-     * give one now, as an encrypted game does once its keys are there. So it counts as unopened.
+     * give one now, as an encrypted game does once its keys are there. So it counts as unopened. One whose ID
+     * was none, from an older version, starts over, as its system was wrong too.
      */
     private fun listed(
         previous: LocalGame?,
         file: File,
     ): LocalGame? =
         previous
-            ?.takeIf { isUnchanged(it, file) && (it.platform != null || file.extension.lowercase() in platforms) }
-            ?.let { if (it.identity == null) it.copy(identifiedBy = null) else it }
+            ?.takeIf {
+                !it.hasNoRealId &&
+                    isUnchanged(it, file) &&
+                    (it.platform != null || file.extension.lowercase() in platforms)
+            }?.let { if (it.identity == null) it.copy(identifiedBy = null) else it }
 
     /** [file] as a list has it: of the only system its extension can mean, or of none yet. */
     private fun list(file: File): LocalGame {

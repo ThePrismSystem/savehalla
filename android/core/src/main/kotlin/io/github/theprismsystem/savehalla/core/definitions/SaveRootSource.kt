@@ -56,7 +56,10 @@ data class SaveRootSource(
     val section: String? = null,
     /** A fixed save root, a [PathTemplate], in place of a value read from the file: the one [onlyIf] stands for. */
     val folder: String? = null,
-    /** A chosen folder with this name, in any case, is used as the folder of that name in the save root. */
+    /**
+     * A chosen folder with this name, in any case, is used as the folder of that name in the save root. PPSSPP
+     * compares the whole path below the volume of a folder from Android's picker, and the last name in a plain path.
+     */
     val ownFolder: String? = null,
 ) {
     init {
@@ -80,13 +83,14 @@ data class SaveRootSource(
         text: String,
         base: String? = null,
     ): String? {
+        val value = read(text)
         val folder =
-            read(text)?.let { DocumentTree.settingPath(it) ?: base?.let { dir -> "$dir/${it.removePrefix("./")}" } }
+            value?.let { DocumentTree.settingPath(it) ?: base?.let { dir -> "$dir/${it.removePrefix("./")}" } }
                 ?: return null
         val path = folder.trimEnd('/')
+        val name = DocumentTree.belowVolume(value) ?: path.substringAfterLast('/')
         return when {
-            ownFolder != null && path.substringAfterLast('/').equals(ownFolder, ignoreCase = true) ->
-                path.substringBeforeLast('/')
+            ownFolder != null && name.equals(ownFolder, ignoreCase = true) -> path.substringBeforeLast('/')
             subfolder == null -> folder
             else -> "$folder/$subfolder"
         }

@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import java.io.File
 import kotlin.test.assertTrue
@@ -12,6 +13,9 @@ abstract class ShippedSyncFixture : EmulatorSyncFixture() {
     protected val definitions = DefinitionLoader.loadAll()
     protected val device = File(dir, "device")
     protected var sdCards = listOf<String>()
+
+    /** The folders the emulator may open, or null when Android doesn't say. */
+    protected var grants: FolderGrants? = null
 
     /** The device's own paths, kept below [device]. */
     override val access: SaveRootAccess
@@ -35,6 +39,8 @@ abstract class ShippedSyncFixture : EmulatorSyncFixture() {
                 override suspend fun sha256(path: String) = files.sha256(at(path))
 
                 override suspend fun cards() = sdCards
+
+                override suspend fun grants(pkg: String) = this@ShippedSyncFixture.grants
             }
         }
 

@@ -29,6 +29,9 @@ interface EmulatorControl {
     /** Lets every held process run again, before the helper stops. */
     fun releaseAll()
 
+    /** The folders the player gave [pkg] access to, or null when Android doesn't say. */
+    fun grants(pkg: String): FolderGrants?
+
     /** Lets the helper's own app draw over the emulators, for the launch popup. */
     fun allowOverlay(): Boolean
 

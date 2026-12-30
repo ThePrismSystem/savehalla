@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
 import io.github.theprismsystem.savehalla.core.files.Walked
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
@@ -77,6 +78,9 @@ interface SaveRootAccess {
 
     /** The folders of the SD cards that are in, the one Android lists first leading. */
     suspend fun cards(): List<String> = emptyList()
+
+    /** The folders the player gave [pkg] access to, or null when that isn't known. */
+    suspend fun grants(pkg: String): FolderGrants? = null
 }
 
 /** When the game folders were last scanned, RomM's games last read, and the helper last told what to watch started. */
@@ -314,7 +318,7 @@ class EmulatorSync(
 
         /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
         fun runOf(run: EmulatorRun): EmulatorRun =
-            group?.let { run.copy(options = run.options + it.options).inFolder(it.saveFolder) }
+            group?.let { run.copy(options = run.options + it.options, standsIn = it.standsIn).inFolder(it.saveFolder) }
                 ?: run.copy(redirects = redirects.folders)
 
         fun area(
@@ -372,7 +376,7 @@ class EmulatorSync(
                         ?.puller
                         ?.putBacks
                         ?.pending(pkg, routed) ?: PutBacks.Done()
-                refresh(definition)
+                refresh(definition, pkg)
                 val result =
                     when (val model = definition.saveModel) {
                         SaveModel.Plain ->
@@ -380,7 +384,8 @@ class EmulatorSync(
                         is SaveModel.Grouped ->
                             CoreRun(model, definition.at(pkg, root), routed, runner).run(watch.cut)
                     }
-                if (result is SyncResult.Ran) putBack.note()?.let(result::telling) ?: result else result
+                val notes = listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg))
+                if (result is SyncResult.Ran) notes.foldRight(result) { note, ran -> ran.telling(note) } else result
             }
         } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.
@@ -436,9 +441,10 @@ class EmulatorSync(
                     }
                 TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
             } else {
-                val source = runner.twoWay?.source?.takeUnless { pulls }
                 val known = stores.records.read().forPackage(pkg)
-                TwoWayResult(runner.backup.run(run, plan.withLost(source, scanned.targets, known, settings)))
+                val source = runner.twoWay?.source?.takeUnless { pulls }
+                val all = plan.withLost(source, scanned.targets, known, settings)
+                TwoWayResult(runner.backup.run(run, all.withoutOld(run, known)))
             }
         val outcome = result.outcome
         stores.records.update { all ->
@@ -522,7 +528,11 @@ class EmulatorSync(
                         results += backUp(waiting.next(), pkg, access, runner)
                     }
                     stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
-                    SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
+                    val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
+                    listOfNotNull(
+                        plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),
+                        plan.missingCards.takeIf { it.isNotEmpty() }?.let(::missingCardsNote),
+                    ).foldRight(ran) { note, told -> told.telling(note) }
                 }
             }
         }
@@ -608,10 +618,14 @@ class EmulatorSync(
     }
 
     /**
-     * Lists the game folders and rereads RomM's games when a day has passed. Asks every time which
-     * games RomM has saves of. When RomM fails, the last copy stays.
+     * Lists the game folders and rereads RomM's games when a day has passed. RomM's games are read again
+     * sooner while a game with saves isn't among them, as the player may have added it since. Asks every
+     * time which games RomM has saves of. When RomM fails, the last copy stays.
      */
-    private suspend fun refresh(definition: EmulatorDefinition) {
+    private suspend fun refresh(
+        definition: EmulatorDefinition,
+        pkg: String,
+    ) {
         val times = stores.times.read()
         val now = clock.now()
         val settings = stores.settings.read()
@@ -632,7 +646,7 @@ class EmulatorSync(
             settings.watchedPlatforms(definitions),
             stores.times,
             now,
-            DAY_MS,
+            if (matched.anyMissing(definition, pkg, catalog.cached())) SOON_MS else DAY_MS,
             needed = definition.platforms.toSet(),
         )
         catalog.refreshSaved()
@@ -640,6 +654,7 @@ class EmulatorSync(
 
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1000
+        const val SOON_MS = 15L * 60 * 1000
     }
 }
 

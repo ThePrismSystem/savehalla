@@ -95,4 +95,20 @@ class DocumentTreeTest {
     fun safFolderOfAnotherProviderHasNoPath() {
         assertEquals(null, DocumentTree.toPath("saf://content:%2F%2Fcom.example.cloud%2Ftree%2Fsaves"))
     }
+
+    @Test
+    fun theFolderThePlayerPicked() {
+        val tree = "content://com.android.externalstorage.documents/tree/1234-ABCD%3Aroms%2Fpsp"
+        assertEquals("1234-ABCD:roms/psp", DocumentTree.pickedFolder(tree))
+        assertEquals("1234-ABCD:roms/psp", DocumentTree.pickedFolder("$tree/document/1234-ABCD%3Aroms%2Fpsp%2Fx"))
+        val saf = "saf://content:%2F%2Fcom.android.externalstorage.documents%2Ftree%2F1234-ABCD%253Aroms/saves"
+        assertEquals("1234-ABCD:roms", DocumentTree.pickedFolder(saf))
+        assertNull(DocumentTree.pickedFolder("/storage/1234-ABCD/roms"))
+        assertNull(DocumentTree.pickedFolder("content://other/tree/x"))
+        assertNull(DocumentTree.pickedFolder("saf://%zz"))
+        assertNull(DocumentTree.belowVolume("$TREE%zz"))
+        assertEquals("", DocumentTree.belowVolume("${TREE}1234-ABCD%3A"))
+    }
 }
+
+private const val TREE = "content://com.android.externalstorage.documents/tree/"

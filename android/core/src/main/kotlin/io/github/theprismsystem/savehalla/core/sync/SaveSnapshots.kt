@@ -22,8 +22,13 @@ internal suspend fun snapshot(
             below.flatMap { (folder, walked) -> walked?.entries.orEmpty().map { it.copy(path = "$folder/${it.path}") } }
     val truncated = top?.truncated == true || below.any { (_, walked) -> walked?.truncated == true }
     val empty = below.flatMap { (folder, walked) -> walked?.emptyFolders().orEmpty().map { "$folder/$it" } }.toSet()
-    return SaveSnapshot(entries.associateBy { it.path }, truncated, empty)
+    return SaveSnapshot(entries.filterNot { it.path.isLock() }.associateBy { it.path }, truncated, empty)
 }
+
+/** A file, or what is in a folder, that Peanuts and its forks keep beside a game's save while the game runs. */
+private fun String.isLock(): Boolean = split('/').any(LOCK::matches)
+
+private val LOCK = Regex("""[0-9A-F]{16}\.(lock|work)""", RegexOption.IGNORE_CASE)
 
 /** The folders with nothing in them. What's in one at [FolderWalk.MAX_DEPTH] wasn't looked at. */
 private fun Walked.emptyFolders(): List<String> {

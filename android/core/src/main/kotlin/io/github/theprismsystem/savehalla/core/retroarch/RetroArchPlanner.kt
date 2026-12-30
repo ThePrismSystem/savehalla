@@ -7,10 +7,13 @@ import io.github.theprismsystem.savehalla.core.backup.SaveClaims
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.reaches
 
 /**
  * One core's games, synced as an emulator of their own: [definition] has the core as its layout and
@@ -25,7 +28,12 @@ data class CoreGroup(
     val options: Map<String, String> = emptyMap(),
     /** The games whose saves are named after another file, such as the one in a zip, by path. */
     val contents: Map<String, String> = emptyMap(),
-)
+    /** RetroArch uses this folder for states only while it can't use the one set, so what is there may be old. */
+    val standsIn: Boolean = false,
+) {
+    /** This group with its states left alone. */
+    fun withoutStates() = copy(definition = definition.copy(states = emptyList()))
+}
 
 sealed interface CorePlan {
     /** RetroArch's own sync sends saves and states to this RomM server. */
@@ -41,6 +49,10 @@ sealed interface CorePlan {
         val noCore: Set<String>,
         val leftOut: Map<String, LeftOut> = emptyMap(),
         val waiting: Set<String> = emptySet(),
+        /** The folders set for saves and states that RetroArch can't use, by the default one it uses for each. */
+        val unusable: Map<String, String> = emptyMap(),
+        /** The SD cards that hold saves or states and aren't in. What is on them doesn't sync. */
+        val missingCards: Set<String> = emptySet(),
     ) : CorePlan
 }
 
@@ -61,7 +73,13 @@ class RetroArchPlanner(
         // RetroArch's default folders are on shared storage once it may write there.
         val shared = "${PathTemplate.SHARED}/$HOME"
         val home = if (access.exists(shared)) shared else root
-        val parse = { own: List<String> -> RetroArchConfig.parse(listOf(text) + own, root, appData, home) }
+        val folders = SetFolders(pkg)
+
+        suspend fun parse(own: List<String>): RetroArchConfig {
+            val texts = listOf(text) + own
+            val unusable = folders.unusableIn(texts)
+            return RetroArchConfig.parse(texts, root, appData, home, unusable).also { folders.note(texts, it) }
+        }
         val config = parse(emptyList())
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
         val (cores, historyRead) = cores(config)
@@ -88,14 +106,23 @@ class RetroArchPlanner(
                     Placed(game.path, content, placement(played.core, library, content, used, files))
                 }
             }
-        val groups =
-            placed.groupBy { it.place }.map { (place, them) ->
-                val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
-                place.group(definition, them.map { it.game }.toSet(), renamed)
-            }
+        val groups = groupsOf(placed, definition, folders)
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
-        return CorePlan.Groups(groups, noCore, leftOut, if (findWaiting) withSaves(noCore, config) else emptySet())
+        val waiting = if (findWaiting) withSaves(noCore, config) else emptySet()
+        return CorePlan.Groups(groups, noCore, leftOut, waiting, folders.notes, folders.missingCards)
     }
+
+    /** [placed] by where their saves and states are, without what is on an SD card that isn't in. */
+    private suspend fun groupsOf(
+        placed: List<Placed>,
+        definition: EmulatorDefinition,
+        folders: SetFolders,
+    ): List<CoreGroup> =
+        placed.groupBy { it.place }.filterKeys { !folders.isOnMissingCard(it.saves) }.map { (place, them) ->
+            val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
+            val group = place.group(definition, them.map { it.game }.toSet(), renamed, folders.standIns)
+            if (folders.isOnMissingCard(place.states)) group.withoutStates() else group
+        }
 
     /**
      * Those of [games] with a file of their name among RetroArch's saves and states. Which core plays them isn't
@@ -118,6 +145,73 @@ class RetroArchPlanner(
                 .flatMap { SaveClaims.stemsIn(it.path) }
                 .toSet()
         return games.filter { stemOf(it) in names }.toSet()
+    }
+
+    /** The folders the settings name for saves and states, each looked at once. */
+    private inner class SetFolders(
+        private val pkg: String,
+    ) {
+        private val usable = HashMap<String, Boolean>()
+        private var granted: FolderGrants? = null
+        private var asked = false
+
+        /** The folders RetroArch can't use, by the one it uses instead of each. */
+        val notes = LinkedHashMap<String, String>()
+
+        /** The folders RetroArch uses instead of the ones it can't. */
+        val standIns: Set<String> get() = notes.values.toSet()
+
+        /** Notes which folders [config], read from [texts], has in place of those RetroArch can't use. */
+        suspend fun note(
+            texts: List<String>,
+            config: RetroArchConfig,
+        ) = texts.map(RetroArchConfig::values).forEach { set ->
+            RetroArchConfig.SAVED_TO.zip(listOf(config.saves, config.states)).forEach { (key, used) ->
+                val value = set[key]?.takeUnless { isUsable(it) } ?: return@forEach
+                notes.getOrPut(DocumentTree.toPath(value) ?: value) { used.folder ?: BESIDE_THE_GAME }
+            }
+        }
+
+        /** The SD cards the games' folders are on that aren't in. */
+        val missingCards = LinkedHashSet<String>()
+
+        /**
+         * Whether [folder] is on an SD card that isn't in. What it holds is there again once the card is, and
+         * what another folder has may be old.
+         */
+        suspend fun isOnMissingCard(folder: String): Boolean =
+            cardIsMissing(folder).also { if (it) missingCards += CARD.find(folder)?.value.orEmpty() }
+
+        private suspend fun cardIsMissing(path: String): Boolean {
+            val card = CARD.find(path)?.value ?: return false
+            return card !in access.cards() && !access.exists(card)
+        }
+
+        private suspend fun grants(): FolderGrants? {
+            if (!asked) granted = access.grants(pkg)
+            asked = true
+            return granted
+        }
+
+        /** The values RetroArch ignores: it can't see a folder there (configuration.c, config_load_file). */
+        suspend fun unusableIn(texts: List<String>): Set<String> =
+            texts
+                .flatMap { RetroArchConfig.values(it).entries }
+                .filter { (key, value) -> key in RetroArchConfig.SAVED_TO && !isUsable(value) }
+                .map { it.value }
+                .toSet()
+
+        private suspend fun isUsable(value: String): Boolean =
+            usable.getOrPut(value) {
+                val path = DocumentTree.toPath(value)
+                when {
+                    // The content's folder, the default one and those below the config's own aren't chosen folders.
+                    value.isEmpty() || value == "default" || value.startsWith(":") || path == null -> true
+                    cardIsMissing(path) -> true
+                    grants()?.reaches(value) == false -> false
+                    else -> access.exists(path)
+                }
+            }
     }
 
     private class Placed(
@@ -257,6 +351,7 @@ class RetroArchPlanner(
             definition: EmulatorDefinition,
             paths: Set<String>,
             contents: Map<String, String>,
+            standIns: Set<String>,
         ): CoreGroup {
             val shared =
                 saves
@@ -277,7 +372,8 @@ class RetroArchPlanner(
             val saveFolder = saves.removePrefix("$root/")
             val stateFolder = states.removePrefix("$root/")
             val core = definition.copy(layout = core, states = definition.states.map { it.copy(folder = stateFolder) })
-            return CoreGroup(core, root, saveFolder, paths, options, contents)
+            val standsIn = standIns.any { states == it || states.startsWith("$it/") }
+            return CoreGroup(core, root, saveFolder, paths, options, contents, standsIn)
         }
     }
 
@@ -290,6 +386,10 @@ class RetroArchPlanner(
         const val APP_DATA = "{app_data}"
         const val HOME = "RetroArch"
         const val DREAMCAST = "dc"
+        const val BESIDE_THE_GAME = "the game's folder"
+
+        /** Where Android mounts an SD card. */
+        val CARD = Regex("^/storage/[0-9A-F]{4}-[0-9A-F]{4}(?=/|$)", RegexOption.IGNORE_CASE)
     }
 }
 

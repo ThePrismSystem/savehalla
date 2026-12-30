@@ -641,8 +641,9 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         }
         sync()
         assertEquals(emptyList(), states)
+        // Such a record doesn't say which folder the state was in.
         assertEquals(
-            record.states,
+            record.states.mapValues { it.value.copy(folder = null) },
             records
                 .read()
                 .games

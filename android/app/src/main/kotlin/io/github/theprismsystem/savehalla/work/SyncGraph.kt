@@ -15,8 +15,9 @@ import io.github.theprismsystem.savehalla.core.backup.leftOutCount
 import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.library.DiscHeaders
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
@@ -185,7 +186,7 @@ class SyncGraph private constructor(
         definitions,
         LibraryScanner(
             definitions,
-            SigilGameIdentifier(),
+            DiscHeaders(SigilGameIdentifier()),
             filesAccess = Environment::isExternalStorageManager,
         ),
         CatalogSync(client, catalog),
@@ -227,8 +228,11 @@ class SyncGraph private constructor(
                 .use { it.readText() }
         }
 
-    /** The emulator's name in its definition, for the status line. */
-    fun nameOf(pkg: String): String = definitions.forPackage(pkg)?.name ?: pkg
+    /** The name Android shows for an app, or null when it isn't installed. */
+    private val labelOf: (String) -> String? = { pkg -> PackageVersions.app(context, pkg)?.label }
+
+    /** What to call the emulator, as [InstalledEmulators.nameOf]. */
+    fun nameOf(pkg: String): String = InstalledEmulators.nameOf(pkg, definitions, labelOf)
 
     /** What the summary sentence needs. [uploading] names the games in flight, else the running emulators. */
     fun statusInput(

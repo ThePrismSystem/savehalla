@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
@@ -83,8 +84,10 @@ class TwoWayPlanner(
     private val deviceId: String,
     /** The real folders of a game's save files, as [EmulatorRun.foldersOf] gives them. */
     private val foldersOf: (GameTarget, Set<String>) -> Set<String> = { _, _ -> emptySet() },
+    /** Whether a state is in another folder than its record tells of, as [EmulatorRun.isElsewhere]. */
+    private val isElsewhere: (String, StateRecord) -> Boolean = { _, _ -> false },
 ) {
-    constructor(run: EmulatorRun, deviceId: String) : this(run.definition, deviceId, run::foldersOf)
+    constructor(run: EmulatorRun, deviceId: String) : this(run.definition, deviceId, run::foldersOf, run::isElsewhere)
 
     fun decide(
         targets: List<GameTarget>,
@@ -155,6 +158,13 @@ class TwoWayPlanner(
         return elsewhere || (changed && record.saveMissing)
     }
 
+    /** Whether the [changed] state at [path] is no change to [known], the one last synced from another folder. */
+    private fun isAnother(
+        path: String,
+        known: StateRecord,
+        changed: Set<String>,
+    ) = path in changed && isElsewhere(path, known)
+
     /** A state that can't be read is left as it is: nothing tells whether the player changed it. */
     private fun states(
         target: GameTarget,
@@ -181,7 +191,7 @@ class TwoWayPlanner(
                 }.toMap()
         return (local.keys + remote.keys - unreadable.toSet()).sorted().map { path ->
             val remoteState = remote[path]?.first
-            val known = record?.states?.get(path)
+            val known = record?.states?.get(path)?.takeUnless { isAnother(path, it, changed) }
             val localToken =
                 when {
                     path !in local -> null

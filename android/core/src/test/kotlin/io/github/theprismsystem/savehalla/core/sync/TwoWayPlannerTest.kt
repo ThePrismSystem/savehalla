@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.entry
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
@@ -341,6 +342,40 @@ class TwoWayPlannerTest {
             listOf(here to SyncAction.UPLOAD, "sstates/$there" to SyncAction.DOWNLOAD),
             decided.single().states.map { it.path to it.action },
         )
+    }
+
+    @Test
+    fun aStateFromAnotherFolderIsAskedAbout() {
+        val here = "StateSaves/GSHE01.s01"
+        val plan =
+            BackupPlan(
+                emptyList(),
+                listOf(StateTarget(gshe, 1, here, "old", entry(here))),
+                stateFiles = mapOf(gshe.game.path to mapOf(here to 1)),
+            )
+        val remote = state("GSHE01.s01", "r1")
+        val known = GameRecord(1, states = mapOf(here to StateRecord(1, "sha", remote.version, "/card/StateSaves")))
+        val run = EmulatorRun("org.emu", dolphin, "/phone", emptyList(), emptyMap())
+
+        fun decided(
+            run: EmulatorRun,
+            record: GameRecord,
+        ) = TwoWayPlanner(run, DEVICE)
+            .decide(
+                listOf(gshe),
+                plan,
+                mapOf(gshe.game.path to record),
+                RemoteView.of(emptyList(), listOf(remote), LAYOUT),
+            ).single()
+            .states
+            .single()
+            .action
+        assertEquals(SyncAction.CONFLICT, decided(run, known))
+        assertEquals(SyncAction.UPLOAD, decided(run.copy(saveRoot = "/card"), known))
+        // A record of an older version doesn't say where the state was.
+        val unsaid = known.copy(states = mapOf(here to StateRecord(1, "sha", remote.version)))
+        assertEquals(SyncAction.UPLOAD, decided(run, unsaid))
+        assertEquals(SyncAction.CONFLICT, decided(run.copy(standsIn = true), unsaid))
     }
 
     private companion object {

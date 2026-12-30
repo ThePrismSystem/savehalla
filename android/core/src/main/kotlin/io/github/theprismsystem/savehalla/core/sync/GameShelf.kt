@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.plays
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -42,6 +43,12 @@ internal class GameShelf(
         // Reading a whole file takes long enough to be worth keeping at once.
         return keep(before, reader.open(before)).also { if (before.hashes == null) save() }
     }
+
+    /** [game] as [identity] says it is, when its file couldn't tell. */
+    fun name(
+        game: LocalGame,
+        identity: GameIdentity,
+    ): LocalGame? = keep(game, game.copy(identity = identity, identifiedBy = reader.version))
 
     private fun keep(
         before: LocalGame,

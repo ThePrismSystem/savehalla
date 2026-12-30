@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.ui.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,9 +58,7 @@ internal fun FoldersRow(
             }
             if (folder in unreadable) UnreadableNote()
         }
-        OutlinedButton(actions.onAddFolder, Modifier.padding(top = 6.dp), border = BorderStroke(1.dp, Tokens.Primary)) {
-            Text(stringResource(R.string.action_add_folder), color = Tokens.LinkPressed)
-        }
+        FolderActions(actions)
         if (folderError) {
             Text(
                 stringResource(R.string.err_folder_location),
@@ -94,5 +93,23 @@ private fun UnreadableNote() {
         stringResource(R.string.settings_folder_unreadable),
         style = MaterialTheme.typography.bodySmall,
         color = Tokens.NeedsAnswer,
+    )
+}
+
+@Composable
+private fun FolderActions(actions: SettingsActions) {
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(actions.onAddFolder, border = BorderStroke(1.dp, Tokens.Primary)) {
+            Text(stringResource(R.string.action_add_folder), color = Tokens.LinkPressed)
+        }
+        OutlinedButton(actions.onLookAgain, border = BorderStroke(1.dp, Tokens.Primary)) {
+            Text(stringResource(R.string.action_look_again), color = Tokens.LinkPressed)
+        }
+    }
+    Text(
+        stringResource(R.string.settings_look_again_help),
+        Modifier.padding(top = 6.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = Tokens.TextSecondary,
     )
 }

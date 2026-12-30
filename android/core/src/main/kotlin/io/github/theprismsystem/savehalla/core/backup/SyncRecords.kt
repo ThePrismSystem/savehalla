@@ -42,6 +42,8 @@ data class SyncRecords(
     val movedRoots: Map<String, String> = emptyMap(),
     /** Why each emulator package's last run stopped early. A run that finishes clears it. */
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
+    /** The games in RomM each emulator package has a save of, but no file SaveHalla knows. By RomM's title. */
+    val withoutFile: Map<String, List<String>> = emptyMap(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
     val triedUploads: Map<GameKey, String> = emptyMap(),
 )
@@ -193,12 +195,16 @@ data class GameErrors(
     ) = copy(states = states + (path to message))
 }
 
-/** A state file with the hash [sha256] when last synced, and RomM's [version] of it. [slot] is for showing. */
+/**
+ * A state file with the hash [sha256] when last synced, and RomM's [version] of it. [slot] is for showing.
+ * [folder] is the real one it was in, or null where an older version noted it.
+ */
 @Serializable
 data class StateRecord(
     val slot: Int,
     val sha256: String,
     val version: String? = null,
+    val folder: String? = null,
 )
 
 /** [pkg]'s record of the game at [path]. */

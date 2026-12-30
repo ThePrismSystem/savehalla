@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.helper
 
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.util.Base64
@@ -13,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.FrameCodec
+import io.github.theprismsystem.savehalla.core.helper.Grants
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
@@ -22,6 +24,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.ListDir
 import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.helper.Read
+import io.github.theprismsystem.savehalla.core.helper.ReadGrants
 import io.github.theprismsystem.savehalla.core.helper.ReadText
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Text
@@ -92,6 +95,17 @@ class HelperDeviceTest {
         runBlocking {
             val (hello, _) = session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(context.packageName)) }
             assertEquals("external", assertIs<HelloOk>(hello).starter)
+        }
+
+    @Test
+    fun saysWhichFoldersAnAppMayOpen() =
+        runBlocking {
+            // The stand-in was never given a folder, nor access to all files.
+            val grants = session.call { ReadGrants(it, FAKE) }.first
+            assertEquals(Grants(grants.id, emptyList(), allFiles = false), grants)
+            // This app asks for all files, and scripts/device-test.sh or an earlier test may have given it.
+            val own = assertIs<Grants>(session.call { ReadGrants(it, context.packageName) }.first)
+            assertEquals(Environment.isExternalStorageManager(), own.allFiles)
         }
 
     @Test

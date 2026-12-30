@@ -180,7 +180,8 @@ private fun Settings(
                 settings::keepVersions,
                 settings::startAtBoot,
                 addFolder,
-                settings::removeFolder,
+                { path -> settings.changeFolders { remove(path) } },
+                { settings.changeFolders(check = true) { lookAgain() } },
                 {
                     settings.signOut()
                     models.setup.refresh()

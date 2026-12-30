@@ -334,6 +334,28 @@ class LibraryScannerTest {
         assertEquals(emptyList(), names(scan()).filter { it.endsWith(".bin") || it == "c.cue" })
     }
 
+    @Test
+    fun aBinFileIsAGameOnlyWhenItHoldsADisc() {
+        file("cache/shaders.bin")
+        val disc = file("psx-ridge.bin")
+        disc.writeBytes(ByteArray(40_000).also { "CD001".toByteArray().copyInto(it, 0x8001) })
+        val before = scan()
+        assertEquals(listOf("psx-ridge.bin"), names(before))
+        // One listed before SaveHalla looked inside goes too, unless its ID was read.
+        val stale =
+            LocalGame(
+                File(dir, "cache/shaders.bin").path,
+                4,
+                File(dir, "cache/shaders.bin").lastModified(),
+                "psx",
+                null,
+                null,
+            )
+        assertEquals(listOf("psx-ridge.bin"), names(scan(before.with(listOf(stale)))))
+        val known = stale.copy(identity = GameIdentity("psx", "ID", "ID", "ID", 0), identifiedBy = scanner.version)
+        assertEquals(listOf("shaders.bin", "psx-ridge.bin"), names(scan(before.with(listOf(known)))))
+    }
+
     private companion object {
         const val LIMIT = 1024L
     }

@@ -1,6 +1,9 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -288,4 +291,147 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertEquals(emptySet(), found().keys)
         assertEquals("ps2", listed("Quest.iso").platform)
     }
+
+    /** An older version took the first letters of any disc for a GameCube game's ID. */
+    @Test
+    fun aGameWithAWrongIdFromBeforeIsReadAgain() {
+        val disc = disc("Game 1.ciso", "GX01")
+        library.update {
+            val wrong = GameIdentity("gamecube", "4349534F", "CISO", "CISO", 0)
+            val before =
+                LocalGame(disc.path, disc.length(), disc.lastModified(), "gamecube", wrong, null, identifiedBy = "old")
+            it.copy(games = listOf(before))
+        }
+        gci("GX01")
+        syncDolphin()
+        assertEquals(setOf("Game 1.ciso"), found().keys)
+    }
+
+    private val peanuts = "dev.nxnative.android.peanuts"
+    private val peanutsSaves = "$SHARED/Android/data/$peanuts/files/saves"
+
+    private fun switchGame(
+        file: String,
+        id: String,
+        addOn: Boolean = false,
+    ) {
+        File(games, file).writeText("switch $file")
+        if (id.isNotEmpty()) identities[file] = GameIdentity("switch", id, id, id, 0, addOn)
+    }
+
+    private fun syncPeanuts(): SyncResult.Ran {
+        settings.update { it.copy(watched = setOf(peanuts)) }
+        return assertIs<SyncResult.Ran>(sync(definitions, forPackage = peanuts))
+    }
+
+    @Test
+    fun aLockFileIsNoSave() {
+        switchGame("mystery.nsp", "")
+        put("$peanutsSaves/$ZELDA.lock", "")
+        put("$peanutsSaves/$ZELDA.work/save.dat")
+        syncPeanuts()
+        assertEquals(emptySet(), found().keys)
+        assertEquals(emptyList(), opened)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(setOf("mystery.nsp"), found().keys)
+    }
+
+    @Test
+    fun aSwitchUpdateOrDlcIsNoGame() {
+        switchGame("Zelda.nsp", ZELDA)
+        switchGame("Zelda [Update].nsp", ZELDA, addOn = true)
+        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        // One from before SaveHalla knew the difference.
+        syncPeanuts()
+        assertEquals(setOf("Zelda.nsp"), found().keys)
+        assertEquals(listOf(File(games, "Zelda.nsp").path), requests.map { it.contentPath })
+        val update = File(games, "Zelda [Update].nsp").path
+        records.update { it.copy(games = it.games + (GameKey(peanuts, update) to GameRecord(9))) }
+        assertEquals(listOf("Zelda.nsp"), library.read().withSaves(records.read()).map { File(it.path).name })
+    }
+
+    @Test
+    fun aSaveNamesTheGameWhoseFileCannot() {
+        switchGame("Mario Kart 8 Deluxe.xci", "")
+        roms += rom(9, "Mario Kart 8 Deluxe [$ZELDA].nsp", "switch")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(ZELDA, requests.single().game.titleId)
+        assertEquals(setOf("Mario Kart 8 Deluxe.xci"), found().keys)
+        assertNull(records.read().withoutFile[peanuts])
+    }
+
+    @Test
+    fun twoFilesOfOneNameAreNotGuessedAt() {
+        switchGame("Mario Kart 8 Deluxe.xci", "")
+        switchGame("Mario Kart 8 Deluxe [US].xci", "")
+        roms += rom(9, "Mario Kart 8 Deluxe.nsp", "switch", titleId = ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(emptyList(), requests)
+        assertEquals(mapOf(peanuts to listOf("Mario Kart 8 Deluxe.nsp")), records.read().withoutFile)
+    }
+
+    @Test
+    fun aSaveWhoseGameFileIsNotHereIsNamed() {
+        disc("Game 1.iso", "GX01")
+        roms += rom(9, "Quest (USA).iso", "ngc", titleId = "GX77")
+        roms += rom(8, "Game 1.iso", "ngc", titleId = "GX01")
+        gci("GX77")
+        gci("GX01")
+        gci("ZZ99")
+        syncDolphin()
+        assertEquals(mapOf(dolphinPkg to listOf("Quest")), records.read().withoutFile)
+        disc("Quest.iso", "GX77")
+        now += DAY
+        syncDolphin()
+        assertEquals(emptyMap(), records.read().withoutFile)
+    }
+
+    @Test
+    fun rommIsReadAgainSoonerForAGameItLacks() {
+        disc("Game 1.iso", "GX01")
+        gci("GX01")
+        syncDolphin()
+        assertEquals(1, platformCalls)
+        now += 14 * MINUTE
+        syncDolphin()
+        assertEquals(1, platformCalls)
+        roms += rom(9, "Game 1.iso", "ngc", titleId = "GX01")
+        now += MINUTE
+        syncDolphin()
+        assertEquals(2, platformCalls)
+        assertEquals("GX01", requests.single().game.titleId)
+        now += 20 * MINUTE
+        syncDolphin()
+        assertEquals(2, platformCalls)
+        // The player said RomM lacks it, so there's nothing to look for.
+        stores.answers.update { it.copy(byPath = mapOf(File(games, "Game 1.iso").path to null)) }
+        now += 20 * MINUTE
+        syncDolphin()
+        assertEquals(2, platformCalls)
+    }
+
+    @Test
+    fun anEmulatorThatMayNotOpenItsFolderAnyMoreIsNamed() {
+        val azahar = "org.azahar_emu.azahar"
+        val link = "content://com.android.externalstorage.documents/tree/primary%3AAzahar"
+        val source = definitions.single { it.id == "azahar" }.saveRootFrom.first()
+        prefs(azahar, text(checkNotNull(source.key), link))
+        put("$SHARED/Azahar/sdmc/x")
+        settings.update { it.copy(watched = setOf(azahar)) }
+        val note = { assertIs<SyncResult.Ran>(sync(definitions, forPackage = azahar)).fallback }
+        assertNull(note())
+        grants = FolderGrants(emptySet(), allFiles = false)
+        assertEquals("Azahar can't open $SHARED/Azahar any more. Choose that folder again in its settings.", note())
+        grants = FolderGrants(emptySet(), allFiles = true)
+        assertNull(note())
+        grants = FolderGrants(setOf(link), allFiles = false)
+        assertNull(note())
+    }
 }
+
+private const val ZELDA = "0100F2C0115B6000"
+private const val MINUTE = 60_000L

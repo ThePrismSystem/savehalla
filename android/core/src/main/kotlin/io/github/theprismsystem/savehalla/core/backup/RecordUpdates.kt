@@ -56,10 +56,11 @@ internal fun SyncRecords.withSyncedState(
     pkg: String,
     state: StateTarget,
     remote: RommState,
+    folder: String,
 ): SyncRecords {
     val path = state.target.game.path
     return withGame(path, state.target.romId, pkg) {
-        it.withState(state.path, StateRecord(state.slot, state.sha256, remote.version)).copy(
+        it.withState(state.path, StateRecord(state.slot, state.sha256, remote.version, folder)).copy(
             snapshot = it.snapshot + (state.path to state.entry),
             errors = it.errors.stateSynced(state.path),
         )

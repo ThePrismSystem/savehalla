@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.Walked
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -88,6 +89,17 @@ class RoutedRootAccessTest {
             assertEquals(7, local.calls.size)
             assertEquals(emptyList(), helper.calls)
         }
+
+    @Test
+    fun onlyTheHelperKnowsWhatAnotherAppMayOpen() {
+        val grants = FolderGrants(setOf("content://a"), allFiles = true)
+        val root =
+            object : SaveRootAccess by helper {
+                override suspend fun grants(pkg: String) = grants
+            }
+        assertEquals(grants, runBlocking { RoutedRootAccess(root, LocalRootAccess()).grants("org.pkg") })
+        assertEquals(null, runBlocking { LocalRootAccess().grants("org.pkg") })
+    }
 
     @Test
     fun theAppKnowsTheSdCards() {

@@ -42,14 +42,15 @@ class EmulatorsViewModel(
         val installed =
             packages
                 .mapNotNull { pkg ->
-                    PackageVersions.of(getApplication(), pkg)?.let { pkg to it }
+                    PackageVersions.app(getApplication(), pkg)?.let { pkg to it }
                 }.toMap()
         val facts =
             EmulatorFacts(
-                InstalledEmulators.gameCounts(graph.library.read().withSaves(records), graph.definitions),
+                InstalledEmulators.gameCounts(graph.library.read().withSaves(records), records),
                 records.saveRoots,
                 records.profileChoices,
                 records.ownSync,
+                records.withoutFile,
             )
         val (supported, unsupported) =
             InstalledEmulators.rows(

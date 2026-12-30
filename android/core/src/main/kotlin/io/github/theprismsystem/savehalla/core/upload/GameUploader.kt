@@ -19,6 +19,12 @@ data class UploadSummary(
     val followUp: Boolean,
 )
 
+/** Reads a game's ID and its hashes from its file, where they aren't known yet. */
+class GameReads(
+    val identify: (LocalGame) -> LocalGame,
+    val ensureHashes: (LocalGame) -> LocalGame,
+)
+
 /**
  * Sends RomM the games it lacks, when the player asks for it. That is each game no RomM game
  * matches, on a platform RomM has, that the player didn't say RomM lacks.
@@ -35,7 +41,7 @@ class GameUploader(
     private val records: JsonFileStore<UploadRecords>,
     private val catalog: suspend () -> RommCatalog,
     private val answers: () -> MatchAnswers,
-    private val ensureHashes: (LocalGame) -> LocalGame,
+    private val reads: GameReads,
     private val uploading: (String?) -> Unit,
 ) {
     /** Sends what RomM lacks. A run that starts while another is under way leaves it to that one. */
@@ -55,7 +61,7 @@ class GameUploader(
         sendTracks(current, platforms) { it !in stopped }
         val noPlatform = HashMap<String, String>()
         val sent = mutableListOf<Pair<String, Int>>()
-        for (game in lacking(games, current).sortedBy { it.path in stopped }) {
+        for (game in lacking(games, current, stopped)) {
             val platform = platforms.firstOrNull { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
             val file = File(game.path)
             val files = DiscFiles.of(file)
@@ -100,16 +106,22 @@ class GameUploader(
             false
         }
 
+    /** Each game RomM lacks as soon as that's known, so a small one doesn't wait for a large one to be hashed. */
     private fun lacking(
         games: List<LocalGame>,
         current: RommCatalog,
-    ): List<LocalGame> {
+        stopped: Set<String>,
+    ): Sequence<LocalGame> {
         val given = answers()
         val known = records.read()
         val sent = known.games
-        val matcher = Matcher(ensureHashes)
-        return games.filter { game ->
-            !game.isFolder &&
+        // A name alone can be another file's, and the wrong answer here sends a game RomM has a second time.
+        val matcher = Matcher(thorough = true, ensureHashes = reads.ensureHashes)
+        val inOrder = games.sortedWith(compareBy({ it.path in stopped }, { it.size }))
+        return inOrder.asSequence().map(reads.identify).filter { game ->
+            // An update or DLC is no game, which a file no sync has opened can still turn out to be.
+            game.identity?.addOn != true &&
+                !game.isFolder &&
                 game.installedBy == null &&
                 game.platform != null &&
                 game.path !in given.byPath &&

@@ -1,8 +1,8 @@
 package io.github.theprismsystem.savehalla.core.emulators
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
@@ -12,45 +12,54 @@ data class EmulatorRow(
     val pkg: String,
     val name: String,
     val version: String,
-    val gameCount: Int,
+    /** How many games it has saves of. Null until SaveHalla has found where it keeps them. */
+    val gameCount: Int?,
     val saveRoot: String?,
     val watched: Boolean,
     /** The profiles to choose from, when the emulator keeps saves for more than one. */
     val profiles: List<String>,
     /** Its own sync sends saves and states to this RomM server, so SaveHalla leaves it alone. */
     val syncsItself: Boolean = false,
+    /** The games in RomM it has a save of but whose file SaveHalla hasn't found, so they aren't backed up. */
+    val withoutFile: List<String> = emptyList(),
 )
 
-/** What earlier runs found: games per definition ID, save roots and profiles per package. */
+/** An installed app's version and the name Android shows for it. */
+data class InstalledApp(
+    val version: String,
+    val label: String,
+)
+
+/** What earlier runs found of each package: how many games have saves, the save root, the profiles. */
 data class EmulatorFacts(
     val games: Map<String, Int> = emptyMap(),
     val saveRoots: Map<String, String> = emptyMap(),
     val profiles: Map<String, List<String>> = emptyMap(),
     val ownSync: Set<String> = emptySet(),
+    val withoutFile: Map<String, List<String>> = emptyMap(),
 )
 
 object InstalledEmulators {
     /**
      * Supported emulators, then installed ones from the emulator catalog that have no definition.
-     * [installed] maps each installed package to its version. [catalogNames] maps catalog packages
-     * to names.
+     * [catalogNames] maps catalog packages to names.
      */
     fun rows(
-        installed: Map<String, String>,
+        installed: Map<String, InstalledApp>,
         catalogNames: Map<String, String>,
         definitions: List<EmulatorDefinition>,
         settings: Settings,
         facts: EmulatorFacts,
     ): Pair<List<EmulatorRow>, List<EmulatorRow>> {
         val supported =
-            installed.mapNotNull { (pkg, version) ->
+            installed.mapNotNull { (pkg, app) ->
                 definitions.forPackage(pkg)?.let { definition ->
                     EmulatorRow(
                         definition,
                         pkg,
-                        definition.name,
-                        version,
-                        facts.games[definition.id] ?: 0,
+                        nameOf(pkg, definitions) { installed[it]?.label },
+                        app.version,
+                        facts.games[pkg] ?: 0.takeIf { pkg in facts.saveRoots },
                         facts.saveRoots[pkg],
                         pkg in settings.watched,
                         facts.profiles[pkg]
@@ -58,6 +67,7 @@ object InstalledEmulators {
                             .takeIf { it.size > 1 }
                             .orEmpty(),
                         pkg in facts.ownSync,
+                        facts.withoutFile[pkg].orEmpty(),
                     )
                 }
             }
@@ -65,18 +75,42 @@ object InstalledEmulators {
         val unsupported =
             installed
                 .filterKeys { it !in known }
-                .mapNotNull { (pkg, version) ->
-                    catalogNames[pkg]?.let { EmulatorRow(null, pkg, it, version, 0, null, false, emptyList()) }
+                .mapNotNull { (pkg, app) ->
+                    catalogNames[pkg]?.let { EmulatorRow(null, pkg, it, app.version, null, null, false, emptyList()) }
                 }
         return supported.sortedBy { it.name.lowercase() } to unsupported.sortedBy { it.name.lowercase() }
     }
 
-    /** How many of [games] each definition plays, by their platforms. */
+    /**
+     * What to call the emulator [pkg]: its definition's name, or the app's own when another app of the same
+     * definition is installed. [labelOf] gives an installed app's name, and null for one that isn't.
+     */
+    fun nameOf(
+        pkg: String,
+        definitions: List<EmulatorDefinition>,
+        labelOf: (String) -> String?,
+    ): String {
+        val definition = definitions.forPackage(pkg) ?: return pkg
+        val label = labelOf(pkg)
+        val others = (definition.packages - pkg).mapNotNull(labelOf)
+        return when {
+            label == null || others.isEmpty() -> definition.name
+            label in others -> "$label ($pkg)"
+            else -> label
+        }
+    }
+
+    /** How many of [games] each package has saves of, those synced before included. */
     fun gameCounts(
         games: List<LocalGame>,
-        definitions: List<EmulatorDefinition>,
-    ): Map<String, Int> =
-        definitions
-            .associate { definition -> definition.id to games.count(definition::plays) }
-            .filterValues { it > 0 }
+        records: SyncRecords,
+    ): Map<String, Int> {
+        val there = games.map { it.path }.toSet()
+        val saved = games.flatMap { game -> game.savedIn.map { it to game.path } }
+        val synced =
+            records.games.keys
+                .filter { it.path in there }
+                .map { it.pkg to it.path }
+        return (saved + synced).distinct().groupingBy { it.first }.eachCount()
+    }
 }

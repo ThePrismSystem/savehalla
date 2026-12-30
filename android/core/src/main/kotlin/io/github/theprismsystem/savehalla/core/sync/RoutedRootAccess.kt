@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.RootPaths
 import io.github.theprismsystem.savehalla.core.files.Walked
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import java.io.File
 
 /**
@@ -39,4 +40,6 @@ class RoutedRootAccess(
     override suspend fun remove(path: String) = pick(path).remove(path)
 
     override suspend fun cards(): List<String> = direct.cards()
+
+    override suspend fun grants(pkg: String): FolderGrants? = helper.grants(pkg)
 }

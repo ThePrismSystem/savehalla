@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.upload
 
 import io.github.theprismsystem.savehalla.core.library.FileHashes
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
@@ -33,7 +34,21 @@ class GameUploaderTest {
     private var catalog = RommCatalog(listOf(rom(1, "Known.gba", "gba", setOf(KNOWN_MD5))))
     private var answers = MatchAnswers()
     private val progress = mutableListOf<String?>()
-    private val uploader = GameUploader(uploads, records, { catalog }, { answers }, ::hashLate) { progress += it }
+    private val uploader =
+        GameUploader(uploads, records, { catalog }, { answers }, GameReads(::opened, ::hashLate)) {
+            progress +=
+                it
+        }
+
+    /** Updates and DLC, as reading the file tells. */
+    private val addOns = mutableSetOf<String>()
+
+    private fun opened(game: LocalGame) =
+        if (File(game.path).name in addOns) {
+            game.copy(identity = GameIdentity("switch", "0100", "0100", "0100", 0, addOn = true))
+        } else {
+            game
+        }
 
     private fun hashLate(game: LocalGame) = game.copy(hashes = FileHashes("crc", "md5-${File(game.path).name}", "sha1"))
 
@@ -94,12 +109,37 @@ class GameUploaderTest {
     private fun run(vararg games: LocalGame) = runBlocking { uploader.run(games.toList()) }
 
     @Test
+    fun anUpdateNoSyncHasOpenedIsNotSent() {
+        val quest = game("Quest.gba", "gba")
+        addOns += "Quest Update.gba"
+        runBlocking { uploader.run(listOf(game("Quest Update.gba", "gba"), quest)) }
+        assertEquals(listOf("3 Quest.gba null"), uploads.sent)
+    }
+
+    @Test
     fun uploadsOnlyGamesRommLacks() {
         val quest = game("Quest.gba", "gba")
         run(game("Known.gba", "gba", md5 = KNOWN_MD5), quest)
         assertEquals(listOf("3 Quest.gba null"), uploads.sent)
         assertEquals(listOf(listOf(3)), uploads.scans)
         assertEquals(listOf(quest.path, null), progress)
+    }
+
+    @Test
+    fun aSmallGameGoesBeforeALargeOneIsHashed() {
+        val order = mutableListOf<String>()
+        val late = { game: LocalGame -> hashLate(game).also { order += "hash ${File(game.path).name}" } }
+        val both =
+            GameUploader(uploads, records, { catalog }, { answers }, GameReads(::opened, late)) {
+                it?.let { p ->
+                    order +=
+                        "send ${File(p).name}"
+                }
+            }
+        val large = game("Large.gba", "gba", text = "a large game").copy(hashes = null)
+        val small = game("Small.gba", "gba", text = "small").copy(hashes = null)
+        runBlocking { both.run(listOf(large, small)) }
+        assertEquals(listOf("hash Small.gba", "send Small.gba", "hash Large.gba", "send Large.gba"), order)
     }
 
     @Test
@@ -366,7 +406,7 @@ class GameUploaderTest {
         val quest = game("Quest.gba", "gba")
         val gate = CompletableDeferred<Unit>()
         uploads.gate = gate
-        val other = GameUploader(uploads, records, { catalog }, { answers }, ::hashLate) {}
+        val other = GameUploader(uploads, records, { catalog }, { answers }, GameReads(::opened, ::hashLate)) {}
         runBlocking {
             val first = async(Dispatchers.IO) { uploader.run(listOf(quest)) }
             uploads.entered.await()

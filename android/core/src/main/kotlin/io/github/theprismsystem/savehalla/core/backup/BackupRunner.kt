@@ -75,7 +75,18 @@ data class EmulatorRun(
     val gamePreferences: Map<String, String> = emptyMap(),
     /** The player watches another build of this emulator too, so each backs up to a slot of its own. */
     val hasTwin: Boolean = false,
+    /** The emulator uses this folder for states only while it can't use the one set. What is there may be old. */
+    val standsIn: Boolean = false,
 ) {
+    /** The folder that really holds the state at [path] below the save root. */
+    fun stateFolder(path: String): String = realPath("$saveRoot/$path").substringBeforeLast('/')
+
+    /** Whether the state at [path] is in another folder than the one [known] tells of. It can be much older. */
+    fun isElsewhere(
+        path: String,
+        known: StateRecord,
+    ): Boolean = known.folder?.let { it != stateFolder(path) } ?: standsIn
+
     /** [options], changed by [game]'s own settings, and its own card when it plays one. */
     fun optionsFor(game: GameIdentity): Map<String, String> {
         val options =
@@ -258,7 +269,7 @@ class BackupRunner(
             } finally {
                 file.delete()
             }
-        if (same) records.update { it.withSyncedState(emulator.pkg, state, remote) }
+        if (same) records.update { it.withSyncedState(emulator.pkg, state, remote, emulator.stateFolder(state.path)) }
         return same
     }
 
@@ -569,7 +580,7 @@ class BackupRunner(
                                     maker = emulator.definition.stateMakers[pkg],
                                 ),
                             )
-                        records.update { it.withSyncedState(pkg, state, stored) }
+                        records.update { it.withSyncedState(pkg, state, stored, emulator.stateFolder(state.path)) }
                         uploaded++
                     }
                 } else {

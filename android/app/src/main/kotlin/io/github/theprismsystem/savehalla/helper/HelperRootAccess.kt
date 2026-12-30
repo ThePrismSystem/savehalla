@@ -6,9 +6,12 @@ import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.Entries
 import io.github.theprismsystem.savehalla.core.helper.Failure
 import io.github.theprismsystem.savehalla.core.helper.FailureCode
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
+import io.github.theprismsystem.savehalla.core.helper.Grants
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperWrites
 import io.github.theprismsystem.savehalla.core.helper.Ok
+import io.github.theprismsystem.savehalla.core.helper.ReadGrants
 import io.github.theprismsystem.savehalla.core.helper.ReadText
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Stat
@@ -48,6 +51,9 @@ class HelperRootAccess(
             is StatResult -> response.entry != null
             else -> missingOrThrow(response) ?: false
         }
+
+    override suspend fun grants(pkg: String): FolderGrants? =
+        (session.call { ReadGrants(it, pkg) }.first as? Grants)?.let { FolderGrants(it.trees.toSet(), it.allFiles) }
 
     /** Null for a missing file. Throws when the helper couldn't read it. */
     override suspend fun readText(path: String): String? =

@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.hasSizeOf
 import io.github.theprismsystem.savehalla.core.match.isArchive
 import io.github.theprismsystem.savehalla.core.match.titleKeys
@@ -62,11 +63,11 @@ internal class RommGameSearch(
         rom: CatalogRom,
     ): Boolean {
         val id = game.identity?.titleId.orEmpty()
-        return id.isEmpty() || rom.titleId.isNullOrEmpty() || id.equals(rom.titleId, ignoreCase = true)
+        return id.isEmpty() || TitleIds.of(rom).let { it == null || it.equals(id, ignoreCase = true) }
     }
 
     private fun byId(rom: CatalogRom): LocalGame? {
-        val id = rom.titleId.orEmpty().ifEmpty { return null }
+        val id = TitleIds.of(rom) ?: return null
         return shelf.onPlatformOf(rom).sortedBy(shelf::isUnread).firstNotNullOfOrNull { game ->
             shelf
                 .identify(
@@ -78,7 +79,7 @@ internal class RommGameSearch(
 
     /** Only for a game without an ID that RomM keeps in an archive, whose size says nothing of the file inside. */
     private fun byHash(rom: CatalogRom): LocalGame? =
-        if (rom.titleId.isNullOrEmpty() && rom.isArchive && rom.hashes.isNotEmpty()) {
+        if (TitleIds.of(rom) == null && rom.isArchive && rom.hashes.isNotEmpty()) {
             shelf.onPlatformOf(rom).firstNotNullOfOrNull { openedAs(it, rom) }
         } else {
             null

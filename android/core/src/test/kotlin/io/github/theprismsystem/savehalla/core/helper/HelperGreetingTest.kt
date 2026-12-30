@@ -17,7 +17,7 @@ class HelperGreetingTest {
 
     private val emulators =
         object : EmulatorControl {
-            override fun knows(pkg: String) = true
+            override fun knows(pkg: String) = pkg != "com.bank"
 
             override fun seesApps() = seesApps
 
@@ -34,6 +34,9 @@ class HelperGreetingTest {
             ) = Unit
 
             override fun releaseAll() = Unit
+
+            override fun grants(pkg: String) =
+                FolderGrants(setOf("content://b", "content://a"), allFiles = false).takeIf { pkg == "org.pkg" }
 
             override fun allowOverlay() = true
 
@@ -68,6 +71,14 @@ class HelperGreetingTest {
     @AfterTest
     fun cleanUp() {
         root.deleteRecursively()
+    }
+
+    @Test
+    fun tellsWhichFoldersAnEmulatorMayOpen() {
+        val ask = { pkg: String -> handler.handle(ReadGrants(3, pkg)).first }
+        assertEquals(Grants(3, listOf("content://a", "content://b"), allFiles = false), ask("org.pkg"))
+        assertEquals(FailureCode.IO, assertIs<Failure>(ask("org.emu")).code)
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(ask("com.bank")).code)
     }
 
     @Test

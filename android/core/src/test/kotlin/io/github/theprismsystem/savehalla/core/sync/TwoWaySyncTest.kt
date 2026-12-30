@@ -405,6 +405,20 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     }
 
     @Test
+    fun aFallbackLeavesAnOldSaveOfAnotherFolderAlone() {
+        synced()
+        // The save changes a minute from now, in the fixture.
+        val later = System.currentTimeMillis() + 3_600_000
+        records.update { all ->
+            all.copy(games = all.games.mapValues { it.value.copy(saveFolders = setOf("/card"), pulledAtMs = later) })
+        }
+        changeHere()
+        source.fail = RommException.Http(422, "rom_ids")
+        assertEquals(BackupOutcome.Done(0, 0), sync().outcome)
+        assertEquals(emptyList(), uploads)
+    }
+
+    @Test
     fun listingFailureAsksForRetry() {
         synced()
         changeHere()

@@ -37,8 +37,9 @@ class RommCatalog(
         titleId: String,
     ): List<CatalogRom> =
         roms.filter {
-            it.titleId.equals(titleId, ignoreCase = true) &&
-                PlatformSlugs.same(it.platformSlug, platform)
+            TitleIds.of(it).equals(titleId, ignoreCase = true) &&
+                PlatformSlugs.same(it.platformSlug, platform) &&
+                !TitleIds.isAddOn(it)
         }
 
     fun byId(id: Int): CatalogRom? = idIndex[id]
@@ -58,6 +59,10 @@ class RommCatalog(
             (game.platform == null || PlatformSlugs.same(rom.platformSlug, game.platform)) &&
                 (rom.sizes.isEmpty() || rom.isArchive || rom.hasSizeOf(game))
         }
+
+    /** Whether a RomM game on [game]'s system without a known ID has a file of just its size. */
+    fun mayHoldUnnamed(game: LocalGame): Boolean =
+        onPlatform(game.platform.orEmpty()).any { TitleIds.of(it) == null && it.hasSizeOf(game) }
 
     fun platformName(slug: String): String? = platformNames[slug]
 }

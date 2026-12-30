@@ -67,6 +67,8 @@ class HelperRequestHandlerTest {
                         order += "release all"
                     }
 
+                    override fun grants(pkg: String): FolderGrants? = null
+
                     override fun allowOverlay(): Boolean {
                         overlays++
                         return overlayAllowed
@@ -291,6 +293,8 @@ class HelperRequestHandlerTest {
         ) = Unit
 
         override fun releaseAll() = Unit
+
+        override fun grants(pkg: String): FolderGrants? = null
 
         override fun allowOverlay() = true
 
