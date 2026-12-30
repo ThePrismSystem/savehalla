@@ -135,7 +135,7 @@
     <!-- Settings -->
     <string name="settings_mode">Sync mode</string>
     <string name="mode_backup">Back up only</string>
-    <string name="mode_backup_detail">Saves go to RomM. A save on this device changes only when you restore an older one.</string>
+    <string name="mode_backup_detail">Saves go to RomM. A save on this device changes only when you restore an older one. RomM keeps one copy of each save state, so the newest upload replaces it.</string>
     <string name="mode_two_way">Two-way sync</string>
     <string name="mode_two_way_detail">Saves go to RomM, and newer saves in RomM come back to this device. Games wait a moment at start while SaveHalla checks.</string>
     <string name="settings_notification">Notification</string>
