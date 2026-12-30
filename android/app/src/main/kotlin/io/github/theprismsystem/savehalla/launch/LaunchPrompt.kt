@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.launch
 
+import android.os.Build
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.Ack
@@ -15,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
+import io.github.theprismsystem.savehalla.core.watch.HoldTime
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -30,15 +32,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A starting emulator's process the helper holds since [atMs], and the session that can let it run.
- * [released] turns true once the helper has let it run, after which nothing may write its saves.
+ * [released] turns true once the helper has let it run or it died. Then nothing may write its saves.
  */
 @DeviceOnly
 class Held(
     val session: HelperSession,
-    val pkg: String,
-    val pid: Int,
-    val atMs: Long,
+    event: HelperEvent,
+    private val time: HoldTime = HoldTime.on(Build.VERSION.SDK_INT),
 ) {
+    val pkg = event.pkg
+    val pid = event.pid
+    val atMs = event.atMs
+
+    /** The process ran before this start, and can write the save it has in memory over a new one. */
+    val warm = event.warm
+
     @Volatile
     var released = false
         private set
@@ -65,7 +73,13 @@ class Held(
     }
 
     /** Whether a pull may start writing its save at [nowMs]: before the helper lets the emulator run. */
-    fun mayWrite(nowMs: Long): Boolean = !released && LaunchAnswer.mayWrite(atMs, nowMs)
+    fun mayWrite(nowMs: Long): Boolean = !released && time.mayWrite(atMs, nowMs)
+
+    /** As [mayWrite], also asking the helper. A process that died has no hold, and a new one isn't this one. */
+    suspend fun isStillHeld(nowMs: Long): Boolean = mayWrite(nowMs) && ack()
+
+    /** How long the popup can wait at [nowMs]. */
+    fun answerWindowMs(nowMs: Long): Long = time.answerWindowMs(atMs, nowMs)
 }
 
 /**
@@ -96,11 +110,11 @@ class LaunchPrompt(
             val released =
                 async(start = CoroutineStart.UNDISPATCHED) {
                     held.session.events
-                        .firstOrNull { it.type == EventType.RELEASED && it.pid == held.pid }
+                        .firstOrNull { it.type in ENDS && it.pid == held.pid }
                         ?.also { held.markReleased() }
                 }
             try {
-                val window = minOf(answerMs, LaunchAnswer.answerWindowMs(held.atMs, now()))
+                val window = minOf(answerMs, held.answerWindowMs(now()))
                 val choice = if (window > 0) answer(shown, window, released) else null
                 LaunchAnswer(
                     records,
@@ -136,5 +150,8 @@ class LaunchPrompt(
     companion object {
         /** Well inside the helper's one-minute hold and the wake receiver's 55 seconds. */
         const val ANSWER_MS = 45_000L
+
+        /** What ends a hold: the helper lets the process run, or the process dies. */
+        private val ENDS = setOf(EventType.RELEASED, EventType.DIED)
     }
 }

@@ -201,6 +201,23 @@ class DefinitionLoaderTest {
     }
 
     @Test
+    fun buildsWithOneSaveFolderShareIt() {
+        val all = DefinitionLoader.loadAll()
+        val ppsspp = "org.ppsspp.ppsspp"
+        val gold = "org.ppsspp.ppssppgold"
+        val dolphin = "org.dolphinemu.dolphinemu"
+        val watched = setOf(ppsspp, gold, dolphin)
+        val roots = mapOf(ppsspp to "/sd/PSP", gold to "/sd/PSP", dolphin to "/data/dolphin")
+        assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, roots))
+        assertEquals(setOf(dolphin), all.sharingFolder(dolphin, watched, roots))
+        assertEquals(setOf(ppsspp), all.sharingFolder(ppsspp, watched, roots + (gold to "/sd/Gold")))
+        // Not known until both have synced once.
+        assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, roots - gold))
+        assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, emptyMap()))
+        assertEquals(setOf("com.example.unknown"), all.sharingFolder("com.example.unknown", watched, emptyMap()))
+    }
+
+    @Test
     fun aTwinIsAnotherWatchedPackageWithTheSameLayout() {
         val all = DefinitionLoader.loadAll()
         val gold = "org.ppsspp.ppssppgold"

@@ -209,6 +209,19 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun glanceHasAGameOnlyRommHasASaveOf() {
+        write("GC/USA/Card A/01-GZLE-other.gci")
+        sync()
+        val sync = glanceSync()
+        assertEquals(emptyList(), runBlocking { sync.glance(pkg, access).seen }.flatMap { it.targets })
+        // Another device played it since. The launch check asks RomM just before.
+        catalogStore.update { it.copy(saved = setOf(7)) }
+        val glance = runBlocking { sync.glance(pkg, access).seen }.single()
+        assertEquals(listOf(7), glance.targets.map { it.romId })
+        assertEquals(emptyMap(), glance.plan.entries.filterValues { it.isNotEmpty() })
+    }
+
+    @Test
     fun uploadsTheSaveOfAMatchedGame() {
         write(gci)
         write("Config/Dolphin.ini", "[General]\nISOPath0 = /games\n")

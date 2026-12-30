@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.helper.EventType
+import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.helper.HelperNames
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
@@ -32,7 +34,9 @@ class WakeReceiver : BroadcastReceiver() {
             HelperNames.WAKE_ACTION -> SyncEmulatorWorker.enqueue(context, pkg)
             HelperNames.HOLD_ACTION -> {
                 val pid = intent.getIntExtra(HelperNames.WAKE_PID_EXTRA, -1)
-                held(context, pkg, pid, intent.getLongExtra(HelperNames.WAKE_AT_EXTRA, System.currentTimeMillis()))
+                val atMs = intent.getLongExtra(HelperNames.WAKE_AT_EXTRA, System.currentTimeMillis())
+                val warm = intent.getBooleanExtra(HelperNames.WAKE_WARM_EXTRA, false)
+                held(context, HelperEvent(EventType.HELD, pkg, pid, atMs, warm))
             }
         }
     }
@@ -40,9 +44,7 @@ class WakeReceiver : BroadcastReceiver() {
     /** Connects to the helper and answers the hold, popup included, within the time Android gives a receiver. */
     private fun held(
         context: Context,
-        pkg: String,
-        pid: Int,
-        atMs: Long,
+        event: HelperEvent,
     ) {
         val pending = goAsync()
         val scope =
@@ -57,7 +59,7 @@ class WakeReceiver : BroadcastReceiver() {
                     val launched = graph.ensureHelper(scope)
                     if (launched is LaunchResult.Running) {
                         try {
-                            LaunchGuard(context.applicationContext, graph).onHeld(launched.session, pkg, pid, atMs)
+                            LaunchGuard(context.applicationContext, graph).onHeld(launched.session, event)
                         } finally {
                             launched.session.close()
                         }

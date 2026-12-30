@@ -11,24 +11,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Starts the helper once the player has unlocked the device after a boot. */
+/** Starts the helper once the player has unlocked the device after a boot, and after an update of the app. */
 @DeviceOnly
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val updated = intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (!updated && intent.action != Intent.ACTION_BOOT_COMPLETED) return
         // Reading the settings is disk work, so it runs off the main thread while the broadcast waits.
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (SyncGraph
-                        .get(context)
-                        .settings
-                        .read()
-                        .startAtBoot
-                ) {
+                val settings = SyncGraph.get(context).settings.read()
+                // After an update the helper is still the old one, or none.
+                if (if (updated) settings.backupStarted else settings.startAtBoot) {
                     StartHelperWorker.enqueue(context)
                     SyncStatusService.startIfWanted(context)
                 }

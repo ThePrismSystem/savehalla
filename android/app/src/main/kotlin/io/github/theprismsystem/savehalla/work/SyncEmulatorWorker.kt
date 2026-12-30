@@ -54,7 +54,7 @@ class SyncEmulatorWorker(
 
     override suspend fun doWork(): Result {
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
-        return graph.locks.alone(pkg) {
+        return graph.locks.alone(graph.lockKeys(pkg)) {
             // Asked for once the lock is held, as a change of server waits for it.
             val client = graph.romm()
             if (client == null || !graph.settings.read().backsUp(pkg)) {
@@ -138,10 +138,12 @@ class SyncEmulatorWorker(
                 .pendingPutBacks.values
                 .toSet(),
         )
-        val twoWay = TwoWay(client.sync, tools.puller, session::sees)
+        // Another build that runs can write its saves in the same folder.
+        val sees: suspend (String) -> Boolean = { session.sees(graph.sharing(it)) }
+        val twoWay = TwoWay(client.sync, tools.puller, sees)
         val before = graph.records.read()
         // A check, unlike a close, can find the emulator open and halfway through writing a save.
-        val unlessRunning = if (inputData.getBoolean(KEY_CHECK, false)) session::sees else null
+        val unlessRunning = if (inputData.getBoolean(KEY_CHECK, false)) sees else null
         return tools.sync.sync(pkg, tools.access, runner, twoWay, unlessRunning) to before
     }
 
@@ -210,7 +212,7 @@ class SyncEmulatorWorker(
                     .addTag(TAG)
                     .addTag(tag(pkg))
                     .build()
-            WorkManager.getInstance(context).join("sync-$pkg", request)
+            WorkManager.getInstance(context).join("sync-$pkg", request, check)
         }
     }
 }

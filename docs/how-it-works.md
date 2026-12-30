@@ -9,7 +9,7 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
 ## From a closed game to RomM
 
 1. You close a game. The helper sees that the emulator closed: its last process stopped, or
-   the emulator was in the background for 30 seconds.
+   the emulator was in the background for 30 seconds. If it stops later, SaveHalla syncs again.
 2. The helper tells the app. If the app does not run, the helper starts it.
 3. The app finds the emulator's save folder, and all folders to which the emulator's settings
    move saves. Then it reads the saves and save states through the helper. For memory card
@@ -18,7 +18,8 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
 4. The app finds the game of each save, as [this section](#which-game-a-file-is) explains. It
    uploads the saves that changed after the last upload.
 5. If the app cannot connect to RomM, the upload waits and SaveHalla tries again later. A
-   check every 6 hours finds saves that this process missed.
+   check every 6 hours finds saves that this process missed. SaveHalla also does this check when
+   the helper starts again.
 
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
@@ -89,11 +90,20 @@ upload this save over the one in RomM. It handles it as a conflict and asks you.
    - If it also changed, B is Keep this one. The next sync uploads it as the newest save.
 4. The emulator continues after you answer, or after 45 seconds without an answer.
 
+The popup ignores buttons for the first 0.7 seconds, because a press then can be for the emulator.
+
 The popup can list more than one game. Your answer then applies to all of them, but Keep this one
 applies only to the games whose save also changed on the device.
 
 The helper can hold the emulator for one minute. The popup closes early if necessary, to keep 15
 seconds of that time for the download.
+
+Android 15 and later stop an app that does not start in 15 seconds. On these versions, the helper
+holds the emulator for a maximum of 13 seconds, and the popup closes 5 seconds before that.
+
+There is no popup if the emulator already runs in the background, or if another build that uses the
+same save folder runs. Such a process can write the old save over the new one. A notification tells
+you to close the game. SaveHalla copies the save when the emulator stops.
 
 If you do not answer, the emulator starts with the save on the device. Your choice waits on the
 Status screen until the next sync. At that sync, SaveHalla does not ask about a save that changed

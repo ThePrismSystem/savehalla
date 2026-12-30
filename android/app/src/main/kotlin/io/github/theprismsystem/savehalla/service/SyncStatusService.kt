@@ -29,6 +29,7 @@ import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.catchUp
 import io.github.theprismsystem.savehalla.work.ensureHelper
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -97,6 +98,8 @@ class SyncStatusService : Service() {
                 val launched = if (start) graph.ensureHelper(scope) else graph.launcher(scope).attach()
                 if (launched is LaunchResult.Running) {
                     starts.worked()
+                    // One the player started from the firmware's menu.
+                    graph.catchUp(scope, launched.hello)
                     follow(launched.session)
                 } else if (start) {
                     starts.failed(SystemClock.elapsedRealtime())
@@ -125,7 +128,7 @@ class SyncStatusService : Service() {
                         if (event.type ==
                             EventType.HELD
                         ) {
-                            launch { guard.onHeld(session, event.pkg, event.pid, event.atMs) }
+                            launch { guard.onHeld(session, event) }
                         }
                         queue(detector.onEvent(event))
                         RunningEmulators.packages = detector.running()

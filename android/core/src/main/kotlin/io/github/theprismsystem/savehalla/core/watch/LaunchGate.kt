@@ -11,12 +11,9 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
  */
 class LaunchGate(
     private val answerMs: Long = 3_000,
-    private val limitMs: Long = LIMIT_MS,
+    private val limitMs: Long = HoldTime.LONG.limitMs,
 ) {
     companion object {
-        /** The longest the helper holds a starting emulator, counted from the hold's start. */
-        const val LIMIT_MS = 60_000L
-
         /** A start read from the log later than this has run too long to be held before it loads its save. */
         private const val FRESH_MS = 2_000L
     }
@@ -26,6 +23,8 @@ class LaunchGate(
         val pid: Int,
         val atMs: Long,
         val acked: Boolean = false,
+        /** The process ran before, and may still have the old save in memory. */
+        val warm: Boolean = false,
     )
 
     private val holds = LinkedHashMap<Int, Hold>()
@@ -44,7 +43,10 @@ class LaunchGate(
                 nowMs - event.atMs <= FRESH_MS &&
                 (event.type == EventType.BOUND || event.type == EventType.CREATED && event.pkg in closed)
         if (!starts) return null
-        return Hold(event.pkg, event.pid, event.atMs).also { holds[event.pid] = it }
+        return Hold(event.pkg, event.pid, event.atMs, warm = event.type == EventType.CREATED).also {
+            holds[event.pid] =
+                it
+        }
     }
 
     /** Marks the hold acknowledged. False when there is no such hold. */

@@ -9,6 +9,9 @@ object HelperNames {
 
     /** When the hold began, in the device's milliseconds. */
     const val WAKE_AT_EXTRA = "at"
+
+    /** Whether the held process ran before this start. */
+    const val WAKE_WARM_EXTRA = "warm"
     const val WAKE_RECEIVER = "io.github.theprismsystem.savehalla.work.WakeReceiver"
 
     /** The helper's log tag, for `logcat -s`. */

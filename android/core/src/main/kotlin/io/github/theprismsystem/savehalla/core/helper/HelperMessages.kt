@@ -291,6 +291,8 @@ data class HelperEvent(
     val pkg: String,
     val pid: Int,
     val atMs: Long,
+    /** For [EventType.HELD]: the process ran before this start. */
+    val warm: Boolean = false,
 )
 
 object HelperJson {

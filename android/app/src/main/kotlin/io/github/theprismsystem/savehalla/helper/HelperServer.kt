@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.helper
 
 import android.net.LocalServerSocket
 import android.net.LocalSocket
+import android.os.Build
 import android.os.Process
 import android.system.Os
 import android.util.Log
@@ -31,6 +32,7 @@ import io.github.theprismsystem.savehalla.core.start.BootScript
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
+import io.github.theprismsystem.savehalla.core.watch.HoldTime
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import io.github.theprismsystem.savehalla.core.watch.ProcessOwner
 import kotlinx.serialization.SerializationException
@@ -61,7 +63,7 @@ class HelperServer(
     private val startedAt = System.currentTimeMillis()
     private val clients = CopyOnWriteArrayList<Client>()
     private val detector = CloseDetector()
-    private val gate = LaunchGate()
+    private val gate = LaunchGate(limitMs = HoldTime.on(Build.VERSION.SDK_INT).limitMs)
     private val owner =
         ProcessOwner(File("/proc")) { pkg ->
             runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
@@ -172,8 +174,8 @@ class HelperServer(
 
     private fun held(hold: LaunchGate.Hold) {
         Log.i(TAG, "Holding ${hold.pkg} (${hold.pid})")
-        if (!push(HelperEvent(EventType.HELD, hold.pkg, hold.pid, hold.atMs))) {
-            AppWaker.wakeForHold(hold.pkg, hold.pid, hold.atMs)
+        if (!push(HelperEvent(EventType.HELD, hold.pkg, hold.pid, hold.atMs, hold.warm))) {
+            AppWaker.wakeForHold(hold)
         }
     }
 

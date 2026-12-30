@@ -98,8 +98,17 @@ class CloseDetectorTest {
         event(EventType.PAUSED, at = 0)
         assertEquals(listOf(PKG), detector.onTick(30_000))
         assertEquals(emptyList(), detector.onTick(31_000))
-        assertEquals(emptyList(), event(EventType.DIED))
-        assertEquals(emptyList(), event(EventType.DIED))
+    }
+
+    @Test
+    fun theEndAfterABackgroundCloseIsReportedToo() {
+        event(EventType.STARTED, pid = 1)
+        event(EventType.STARTED, pid = 2)
+        event(EventType.PAUSED, at = 0)
+        assertEquals(listOf(PKG), detector.onTick(30_000))
+        assertEquals(emptyList(), event(EventType.DIED, pid = 1))
+        assertEquals(listOf(PKG), event(EventType.DIED, pid = 2))
+        assertEquals(emptyList(), event(EventType.DIED, pid = 2))
     }
 
     @Test

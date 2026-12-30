@@ -31,12 +31,15 @@ class QueuedSyncsTest {
     fun aNewSyncReplacesOneThatWaitsToTryAgain() {
         val waiting = job("org.a", WorkInfo.State.ENQUEUED, attempts = 3)
         val behind = job("org.a", WorkInfo.State.BLOCKED)
-        assertEquals(ExistingWorkPolicy.REPLACE, listOf(waiting, behind).joinPolicy())
+        assertEquals(ExistingWorkPolicy.REPLACE, listOf(waiting, behind).joinPolicy(check = false))
+        // A check would skip an emulator that runs, and the upload with it.
+        assertEquals(ExistingWorkPolicy.KEEP, listOf(waiting, behind).joinPolicy(check = true))
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(behind).joinPolicy(check = true))
         // One that runs, or has yet to run once, keeps its turn.
         val running = job("org.a", WorkInfo.State.RUNNING, attempts = 3)
-        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(running, behind).joinPolicy())
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(running, behind).joinPolicy(check = false))
         val offline = job("org.a", WorkInfo.State.ENQUEUED)
-        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(offline).joinPolicy())
-        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, emptyList<WorkInfo>().joinPolicy())
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, listOf(offline).joinPolicy(check = false))
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, emptyList<WorkInfo>().joinPolicy(check = false))
     }
 }

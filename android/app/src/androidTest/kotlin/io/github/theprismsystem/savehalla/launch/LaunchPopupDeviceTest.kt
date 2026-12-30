@@ -28,6 +28,7 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -118,6 +119,24 @@ class LaunchPopupDeviceTest {
         }
 
     @Test
+    fun aPressMeantForTheEmulatorIsNoAnswer() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                val held = heldStandIn()
+                val asking = async { LaunchPrompt(popup, records).ask(held, offer, shown) { PullOutcome.Pulled } }
+                while (!popup.isShowing) delay(POLL_MS)
+                popup.answerNow(Choice.KEEP_ROMM)
+                assertFalse(asking.isCompleted)
+                while (!popup.focused) delay(POLL_MS)
+                popup.answerNow(Choice.KEEP_ROMM)
+                assertFalse(asking.isCompleted)
+                delay(LaunchPopup.SETTLE_MS)
+                press("KEYCODE_BUTTON_B")
+                assertEquals(emptyList(), asking.await())
+            }
+        }
+
+    @Test
     fun bSkipsASaveThatChangedOnlyInRomm() =
         runBlocking {
             withTimeout(TIMEOUT_MS) {
@@ -187,6 +206,7 @@ class LaunchPopupDeviceTest {
                         ) { throw IOException("the helper went away") }
                     }
                 while (!popup.focused && !asking.isCompleted) delay(POLL_MS)
+                delay(LaunchPopup.SETTLE_MS)
                 press("KEYCODE_BUTTON_A")
                 assertIs<IOException>(runCatching { asking.await() }.exceptionOrNull())
                 assertFalse(popup.isShowing)
@@ -199,7 +219,7 @@ class LaunchPopupDeviceTest {
         shell("am start -n $FAKE/.WriteSavesActivity")
         val event = held.await()
         if (ack) assertIs<Ok>(session.call { Ack(it, FAKE, event.pid) }.first)
-        return Held(session, FAKE, event.pid, event.atMs)
+        return Held(session, event)
     }
 
     private suspend fun CoroutineScope.ask(
@@ -216,6 +236,8 @@ class LaunchPopupDeviceTest {
                 }
             }
         while (!popup.focused && !asking.isCompleted) delay(POLL_MS)
+        // The popup takes no answer right after it appears.
+        delay(LaunchPopup.SETTLE_MS)
         return asking
     }
 

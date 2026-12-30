@@ -49,7 +49,7 @@ class CatalogSyncTest {
             return RomPage(items, if (sendTotal) count else null)
         }
 
-        override suspend fun savedRoms(): Set<Int> = saved()
+        override suspend fun savedRoms(states: Boolean): Set<Int> = saved()
     }
 
     private val ngc = RommPlatform(1, "ngc", "Nintendo GameCube")
@@ -64,9 +64,15 @@ class CatalogSyncTest {
             catalogs.refreshSaved()
             catalogs.refresh(setOf("gamecube"))
             assertEquals(setOf(10_000), catalogs.cached().saved)
+            // Without the states, RomM names only some of them.
+            saved = { setOf(10_001) }
+            catalogs.refreshSaved(states = false)
+            assertEquals(setOf(10_000, 10_001), catalogs.cached().saved)
+            catalogs.refreshSaved()
+            assertEquals(setOf(10_001), catalogs.cached().saved)
             saved = { throw RommException.Unreachable(IOException("down")) }
             catalogs.refreshSaved()
-            assertEquals(setOf(10_000), catalogs.cached().saved)
+            assertEquals(setOf(10_001), catalogs.cached().saved)
             saved = { throw RommException.Unauthorized() }
             assertFailsWith<RommException.Unauthorized> { catalogs.refreshSaved() }
             Unit
