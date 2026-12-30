@@ -91,7 +91,12 @@ class HelperLossDeviceTest {
             val access = HelperRootAccess(second)
             // One file was replaced before the helper died, so the save was half restored.
             assertEquals(setOf("new", "old"), FILES.map { access.readText("$ROOT/$it") }.toSet())
-            assertEquals(PutBacks.Done(), runner(second).putBacks.pending(FAKE, access))
+            // Without a helper, nothing could note what the restore left. The player may have saved since,
+            // so the files are kept in a safety copy and the player hears of it.
+            assertEquals(
+                PutBacks.Done(replaced = listOf(GAME)),
+                runner(second).putBacks.pending(FAKE, access),
+            )
             assertEquals(listOf("old", "old"), FILES.map { access.readText("$ROOT/$it") })
             assertEquals(emptyMap(), records.read().pendingPutBacks)
             second.close()
