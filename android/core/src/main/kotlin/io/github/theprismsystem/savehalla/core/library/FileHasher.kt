@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.library
 
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.CRC32
 
@@ -17,11 +18,14 @@ object FileHasher {
     private const val BUFFER = 1 shl 20
 
     /** Reads [file] once for all three hashes. */
-    fun hash(file: File): FileHashes {
+    fun hash(file: File): FileHashes = hash(file.inputStream())
+
+    /** As [hash], of what [input] gives. Closes it. */
+    fun hash(input: InputStream): FileHashes {
         val crc = CRC32()
         val md5 = MessageDigest.getInstance("MD5")
         val sha1 = MessageDigest.getInstance("SHA-1")
-        file.eachChunk { buffer, count ->
+        input.eachChunk { buffer, count ->
             crc.update(buffer, 0, count)
             md5.update(buffer, 0, count)
             sha1.update(buffer, 0, count)
@@ -32,16 +36,16 @@ object FileHasher {
     /** [file]'s SHA-256, how SaveHalla tells whether a save on the device changed since the last sync. */
     fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        file.eachChunk { buffer, count -> digest.update(buffer, 0, count) }
+        file.inputStream().eachChunk { buffer, count -> digest.update(buffer, 0, count) }
         return hex(digest.digest())
     }
 
     /** [bytes] in lower-case hex, as SaveHalla writes every hash. */
     fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
-    private inline fun File.eachChunk(block: (ByteArray, Int) -> Unit) {
+    private inline fun InputStream.eachChunk(block: (ByteArray, Int) -> Unit) {
         val buffer = ByteArray(BUFFER)
-        inputStream().use { input ->
+        use { input ->
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
