@@ -293,7 +293,10 @@ class PullRunner(
                 state,
             )
         return replace.run(pass, save.target, save.here.paths, { all, done ->
-            restored(all, run, save, done, environment.now())
+            val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
+            restored(all, run, save, done, environment.now()).let { now ->
+                now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
+            }
         }) { note ->
             val known = records.read()
             val record = known.game(run.pkg, save.target.game.path).forRom(save.target.romId)

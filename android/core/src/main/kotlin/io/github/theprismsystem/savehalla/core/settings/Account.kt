@@ -22,6 +22,16 @@ sealed interface Account {
     ) : Account
 }
 
-/** Whether [server] is another RomM than the one this account last used. */
-fun Account.isAnotherServer(server: String): Boolean =
-    this.server?.let { it.trimEnd('/') != server.trimEnd('/') } == true
+/**
+ * Whether a sign-in to [server] as [deviceId] is to another library than the last one. That is another
+ * address, another account there, or a RomM with a new database. RomM gives the same account the same
+ * device ID each time.
+ */
+fun Settings.isAnotherLibrary(
+    server: String,
+    deviceId: String,
+): Boolean {
+    val moved = serverUrl?.let { it.trimEnd('/') != server.trimEnd('/') } == true
+    val last = this.deviceId ?: lastDeviceId
+    return moved || (last != null && last != deviceId)
+}

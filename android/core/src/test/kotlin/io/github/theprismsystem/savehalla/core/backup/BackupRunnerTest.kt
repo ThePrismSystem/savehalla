@@ -84,6 +84,14 @@ class BackupRunnerTest {
         var failSave: (SaveUpload) -> RommException? = { null }
         var failState: (StateUpload) -> RommException? = { null }
 
+        /** What the slot's newest save is, for when an upload's answer got lost. */
+        var stored: SaveUpload? = null
+
+        override suspend fun stored(upload: SaveUpload): RommSave? =
+            stored?.takeIf { it.contentHash == upload.contentHash }?.let {
+                RommSave(50, it.fileName, it.slot, "2026-12-22", it.contentHash, it.romId, it.emulator, it.deviceId)
+            }
+
         override suspend fun uploadSave(upload: SaveUpload): RommSave {
             failSave(upload)?.let { throw it }
             saves += upload
@@ -233,6 +241,37 @@ class BackupRunnerTest {
         assertEquals(mapOf(gci(gshe) to entry(gci(gshe))), kept.snapshot)
         assertNull(kept.uploadedAtMs)
         assertEquals(emptyMap(), records.read().sigilState)
+    }
+
+    @Test
+    fun anUploadRommStoredWithoutAnAnswerIsNotSentAgain() {
+        collector.answer(gshe, collected(1), collected(1))
+        // A proxy gave up while RomM stored the save.
+        romm.failSave = { upload ->
+            romm.stored = upload
+            RommException.Http(504, "gateway timeout")
+        }
+        assertIs<BackupOutcome.Retry>(run(plan(gshe)))
+        romm.failSave = { null }
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe)))
+        assertEquals(emptyList(), romm.saves)
+        assertEquals("content1", record(gshe)?.contentHash)
+        assertEquals(emptyMap(), records.read().triedUploads)
+    }
+
+    @Test
+    fun anUploadRommDidNotStoreIsSentAgain() {
+        collector.answer(gshe, collected(1), collected(1))
+        romm.failSave = { RommException.Http(504, "gateway timeout") }
+        run(plan(gshe))
+        romm.failSave = { null }
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe)))
+        assertEquals(1, romm.saves.size)
+        // The next save is another one, so nothing is asked about it.
+        romm.stored = romm.saves.single()
+        collector.answer(gshe, collected(2))
+        run(plan(gshe))
+        assertEquals(listOf("content1", "content2"), romm.saves.map { it.contentHash })
     }
 
     @Test

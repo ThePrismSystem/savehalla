@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.account
 
 import io.github.theprismsystem.savehalla.core.settings.Settings
-import io.github.theprismsystem.savehalla.core.settings.isAnotherServer
+import io.github.theprismsystem.savehalla.core.settings.isAnotherLibrary
 import io.github.theprismsystem.savehalla.core.signin.SignInResult
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -9,7 +9,7 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 /**
  * The signed-in RomM account: the token in [vault], the server and device in [settings].
  *
- * Signing in to another server than before hands the change to [onNewServer]. That forgets the old
+ * Signing in to another server or account than before hands the change to [onNewServer]. That forgets the old
  * server's games, and makes the change once nothing works for that server any more. Signing out
  * calls [onSignOut], to stop work that would go on calling RomM.
  *
@@ -36,7 +36,7 @@ class AccountRepository(
         deviceName: String,
     ) {
         val change = { store(result, server, deviceName) }
-        if (settings.read().account.isAnotherServer(server)) onNewServer(change) else change()
+        if (settings.read().isAnotherLibrary(server, result.deviceId)) onNewServer(change) else change()
         onSignedIn(settings.read())
     }
 
@@ -52,6 +52,7 @@ class AccountRepository(
                 serverUrl = server,
                 deviceName = deviceName,
                 deviceId = result.deviceId,
+                lastDeviceId = result.deviceId,
                 signedOut = false,
                 scopes = result.scopes,
                 uploadGames = it.uploadGames && SignInScopes.allowUploads(result.scopes),
@@ -68,7 +69,14 @@ class AccountRepository(
 
     fun signOut() {
         vault.clear()
-        settings.update { it.copy(deviceId = null, backupStarted = false, signedOut = false) }
+        settings.update {
+            it.copy(
+                deviceId = null,
+                lastDeviceId = it.deviceId ?: it.lastDeviceId,
+                backupStarted = false,
+                signedOut = false,
+            )
+        }
         onSignOut()
     }
 }

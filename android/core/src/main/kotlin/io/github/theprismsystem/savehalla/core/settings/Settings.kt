@@ -11,6 +11,8 @@ data class Settings(
     val serverUrl: String? = null,
     val deviceName: String? = null,
     val deviceId: String? = null,
+    /** [deviceId] of the last sign-in, kept after a sign-out. RomM gives each account another one. */
+    val lastDeviceId: String? = null,
     /**
      * Made at the first sign-in from a hash of Android's ID for this app (random when there is
      * none). It is kept across sign-outs, so RomM sees the same device.
@@ -69,17 +71,40 @@ data class Settings(
      * The slot uploads go to. In two-way sync it is the shared one. Otherwise it is named after
      * this device, with the start of its ID. So two devices with the same name don't share it, and
      * a backup never replaces a save another device made.
+     *
+     * [build] is the emulator package when the player watches more than one of the same emulator. RomM
+     * keeps a number of versions per slot, so in one slot the builds would push out each other's.
      */
-    fun uploadSlot(deviceId: String): String =
-        when {
-            mode == SyncMode.TWO_WAY -> SHARED_SLOT
-            deviceName != null -> "$deviceName (${deviceId.take(SLOT_ID_CHARS)})"
-            else -> deviceId
+    fun uploadSlot(
+        deviceId: String,
+        build: String? = null,
+    ): String =
+        if (mode == SyncMode.TWO_WAY) {
+            SHARED_SLOT
+        } else {
+            val device = deviceName?.let { "$it (${deviceId.take(SLOT_ID_CHARS)})" } ?: deviceId
+            listOfNotNull(device, build).joinToString(" ")
         }
 
-    /** The slots a game's versions are listed from: [uploadSlot] and, for alpha.1 backups, the device name alone. */
-    fun versionSlots(deviceId: String): List<String> =
-        listOfNotNull(uploadSlot(deviceId), deviceName.takeIf { mode == SyncMode.BACKUP_ONLY })
+    /**
+     * The slots the versions of a game [pkg] plays are listed from. In a backup these are the
+     * device's slot, that of the build alone and, for alpha.1, the device name.
+     */
+    fun versionSlots(
+        deviceId: String,
+        pkg: String?,
+    ): List<String> =
+        if (mode == SyncMode.TWO_WAY) {
+            listOf(SHARED_SLOT)
+        } else {
+            listOfNotNull(uploadSlot(deviceId), pkg?.let { uploadSlot(deviceId, it) }, deviceName)
+        }
+
+    /** The profile [pkg]'s saves are read from: the player's choice, else [own], which the emulator names. */
+    fun profileOf(
+        pkg: String,
+        own: String?,
+    ): String? = profiles[pkg] ?: own
 
     companion object {
         /** The choices the versions setting offers. Null is "No limit", which leaves it to RomM. */

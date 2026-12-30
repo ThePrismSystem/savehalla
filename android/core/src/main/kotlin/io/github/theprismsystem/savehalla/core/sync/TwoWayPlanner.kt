@@ -72,7 +72,8 @@ data class GameDecision(
  * That is no newer save to take, so the player decides.
  *
  * A save in another folder than the one last synced is no change to it, and can be much older. A
- * save made after the last one was gone from the device is a new one too. Neither has a common base.
+ * save made after the last one was gone from the device is a new one too, and so is another profile's.
+ * None of these has a common base.
  *
  * RomM hashes states itself and keeps one per file name. So a state is known by its file, and
  * compared with the device's record of each side, never across them.
@@ -105,7 +106,10 @@ class TwoWayPlanner(
         val files = plan.entries[target.game.path].orEmpty().keys
         val hasSave = files.isNotEmpty()
         val changed = plan.collect.any { it.game.path == target.game.path }
-        val base = record?.base?.let(Token::Known)?.takeUnless { isAnother(target, files, changed, record) }
+        val base =
+            record?.base?.let(Token::Known)?.takeUnless {
+                target.game.path in plan.otherProfile || isAnother(target, files, changed, record)
+            }
         val local =
             when {
                 !hasSave -> null

@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.definitions.hasTwin
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
@@ -274,7 +275,7 @@ class EmulatorSync(
             val watch = WalkWatch(access)
             val run = place.runOf(place.definition.runOf(pkg, root, snapshot, watch, scanned.targets))
             val cut = watch.cut.firstOrNull()?.also { problem(unreadFolder(it)) }
-            if (cut == null) LaunchGlance(run, scanned.targets, scanned.plan) else null
+            if (cut == null) LaunchGlance(run, scanned.targets, profiled(run, scanned)) else null
         }
     }
 
@@ -403,12 +404,16 @@ class EmulatorSync(
         val scan = Scan(definition, root, access, games, group?.saveFolder, cards::ids)
         val scanned = scan.plan(snapshot, pkg)
         stores.dropQuestions(pkg, scanned.settled.leftOut)
-        val plan = scanned.plan
         stores.forgetGoneStates(pkg, games, snapshot)
         val watch = WalkWatch(access)
-        val run = place.runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets))
-        val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
         val settings = stores.settings.read()
+        val run =
+            place
+                .runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets))
+                .copy(hasTwin = definitions.hasTwin(pkg, settings.watched))
+        val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
+        val plan = profiled(run, scanned)
+        stores.records.noteProfile(pkg, scanned.targets, plan, settings.profileOf(pkg, run.profile).orEmpty())
         val deviceId = settings.signedIn?.deviceId
         val pulls = settings.pullsFor(pkg) && deviceId != null
         // A save the walk missed or on a card that can't be read would look absent here and be pulled
@@ -423,7 +428,9 @@ class EmulatorSync(
                     }
                 TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
             } else {
-                TwoWayResult(runner.backup.run(run, plan))
+                val source = runner.twoWay?.source?.takeUnless { pulls }
+                val known = stores.records.read().forPackage(pkg)
+                TwoWayResult(runner.backup.run(run, plan.withLost(source, scanned.targets, known, settings)))
             }
         val outcome = result.outcome
         stores.records.update { all ->
@@ -439,6 +446,19 @@ class EmulatorSync(
             ) + definition.unreadNotes(snapshot.files)
         val fallback = notes.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
+    }
+
+    /** [scanned]'s plan, with the saves of the profile now in use where the last sync had another's. */
+    private fun profiled(
+        run: EmulatorRun,
+        scanned: Scanned,
+    ): BackupPlan {
+        val profile =
+            stores.settings
+                .read()
+                .profileOf(run.pkg, run.profile)
+                .orEmpty()
+        return scanned.plan.forProfile(profile, scanned.targets, stores.records.read().forPackage(run.pkg))
     }
 
     /**

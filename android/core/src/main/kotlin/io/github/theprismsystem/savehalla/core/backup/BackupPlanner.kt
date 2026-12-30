@@ -52,10 +52,11 @@ data class UnreadableState(
 
 /**
  * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up.
- * [stateFiles] is the slot of every state file found for it, changed or not.
+ * [stateFiles] is the slot of every state file found for it, changed or not. [force] are the games, by
+ * path, to upload even when sigil finds them unchanged. [otherProfile] are those whose save is of
+ * another profile than the one last synced.
  *
- * Two-way sync adds three sets of games, by game path:
- * - [force]: the games to upload even when sigil finds them unchanged
+ * Two-way sync adds two sets of games, by game path:
  * - [overwrite]: those that replace RomM's newer save
  * - [inRomm]: those RomM has a save for. After a restore that came undone, that save can come down
  *   again.
@@ -70,7 +71,29 @@ data class BackupPlan(
     val inRomm: Set<String> = emptySet(),
     /** State files that couldn't be read. */
     val unreadable: List<UnreadableState> = emptyList(),
+    val otherProfile: Set<String> = emptySet(),
 ) {
+    /**
+     * This plan with the saves collected again that [records] have from another profile than
+     * [profile]. Their files can all look unchanged, since each profile's are found by the game's ID.
+     */
+    fun forProfile(
+        profile: String,
+        targets: List<GameTarget>,
+        records: Map<String, GameRecord>,
+    ): BackupPlan {
+        val other =
+            targets.filter { target ->
+                val last = records[target.game.path].forRom(target.romId)?.profile
+                last != null && last != profile && !entries[target.game.path].isNullOrEmpty()
+            }
+        return copy(collect = (collect + other).distinct(), otherProfile = other.map { it.game.path }.toSet())
+    }
+
+    /** This plan with the saves of [lost] uploaded again, changed or not. */
+    fun sending(lost: List<GameTarget>): BackupPlan =
+        copy(collect = (collect + lost).distinct(), force = force + lost.map { it.game.path })
+
     /** This plan without the games at [paths]. */
     fun without(paths: Set<String>): BackupPlan =
         copy(
@@ -124,13 +147,14 @@ class BackupPlanner(
                     }
                 }
             }
-        // Sigil keeps its state per platform, so a save it already sent for another ROM looks unchanged.
-        val rematched =
+        // Sigil keeps its state per platform, so a save it already sent for another ROM looks unchanged. So
+        // does that of a game file with a new name or folder, which has no record yet.
+        val unsent =
             collect
-                .filter { records[it.game.path]?.let { record -> record.romId != it.romId } == true }
+                .filter { records[it.game.path].forRom(it.romId)?.base == null }
                 .map { it.game.path }
                 .toSet()
-        return BackupPlan(collect, states, entries, stateFiles, force = rematched, unreadable = unreadable)
+        return BackupPlan(collect, states, entries, stateFiles, force = unsent, unreadable = unreadable)
     }
 
     private fun needsCollect(

@@ -187,7 +187,7 @@ class StatusViewModel(
                         .list(
                             client.sync,
                             romId,
-                            settings.versionSlots(deviceId),
+                            settings.versionSlots(deviceId, row.pkg),
                             deviceId,
                             details.layout,
                         ).size
