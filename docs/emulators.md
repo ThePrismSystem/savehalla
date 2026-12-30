@@ -38,6 +38,7 @@ Sources:
 - Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
 - Source/Core/Core/State.cpp: a state whose version differs from STATE_VERSION doesn't load
 - argosy-sigil docs/platforms/gamecube.md and wii.md: dolphin_standalone save paths
+- Source/Core/DiscIO/Blob.cpp CreateBlobReader: a CISO file is opened by its magic, whichever console the disc in it is for
 - Source/Core/DiscIO/CISOBlob.h: a .ciso file has a header of 0x8000 bytes with the block size and a map of the blocks, then the blocks that are there
 - Source/Core/DiscIO/DiscUtils.h: a Wii disc has 0x5D1C9EA3 at 0x18, and a GameCube disc has 0xC2339F3D at 0x1C
 - com.joeyos.dolphinemu (DolphinCS) preferences on a device: customUserDirPath is the user folder picked in the app, in use while userDirectoryMode is 3 (0 is the default folder)

@@ -408,6 +408,9 @@ abstract class EmulatorSyncFixture {
             SyncClock({ now }, { sleeps += it }),
         )
 
+    /** Runs when a sync looks at the clock, which it does before it scans the game folders. */
+    protected var onClock: () -> Unit = {}
+
     protected fun sync(
         definitions: List<EmulatorDefinition> = listOf(dolphin),
         hashLimit: Long = LibraryScanner.DEFAULT_HASH_LIMIT,
@@ -431,7 +434,7 @@ abstract class EmulatorSyncFixture {
             LibraryScanner(definitions, identifier, hashLimit),
             catalog,
             collector,
-            SyncClock({ now }, {
+            SyncClock({ now.also { onClock() } }, {
                 sleeps += it
                 onSleep()
             }),

@@ -18,9 +18,10 @@ suspend fun CatalogSync.upToDate(
     maxAgeMs: Long,
     needed: Set<String> = platforms,
 ): RommCatalog {
-    if (now - times.read().catalogMs < maxAgeMs && covers(platforms)) return cached()
+    val began = times.read()
+    if (now - began.catalogMs < maxAgeMs && covers(platforms)) return cached()
     return try {
-        refresh(platforms).also { times.update { it.copy(catalogMs = now) } }
+        refresh(platforms).also { times.looked(began) { it.copy(catalogMs = now) } }
     } catch (e: RommException) {
         // With no copy for these platforms, every game would look missing from RomM and the run
         // would end as done. Failing lets it try again.

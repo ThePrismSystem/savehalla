@@ -545,6 +545,19 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun aLookAskedForDuringASyncIsNotLost() {
+        write(gci)
+        val folders = GameFolders(settings, stores.times)
+        val more = File(dir, "more").also { it.mkdirs() }
+        onClock = { folders.add(more.path) }
+        sync()
+        assertEquals(0, stores.times.read().libraryMs)
+        onClock = {}
+        sync()
+        assertEquals(now, stores.times.read().libraryMs)
+    }
+
+    @Test
     fun libraryAndCatalogRefreshOncePerDay() {
         sync()
         assertEquals(1, platformCalls)

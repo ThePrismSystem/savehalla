@@ -20,10 +20,10 @@ class GameFolders(
 
     /** Has the next sync read the folders and RomM's list of games again, whenever it last did. */
     fun lookAgain() {
-        times.update { it.copy(libraryMs = 0, catalogMs = 0) }
+        times.update { it.rescan().reread() }
     }
 
     private fun rescan() {
-        times.update { it.copy(libraryMs = 0) }
+        times.update { it.rescan() }
     }
 }

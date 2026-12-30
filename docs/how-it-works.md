@@ -26,6 +26,9 @@ cannot open the folder that the file names, it stops the sync. The Status screen
 problem. SaveHalla does not use the emulator's default folder in this case, because that folder
 can hold older saves or no saves.
 
+RetroArch is different. If it cannot open the folder in its settings, it saves in its default folder.
+SaveHalla then uses that folder too, and the Status screen tells you.
+
 If the setting that named the folder is gone, one sync also stops. The next sync uses the
 default folder, because the emulator also uses it by then.
 
@@ -115,7 +118,7 @@ first time that it is necessary. If Android refuses, the choice waits on the Sta
 notification tells you that RomM has a newer save.
 
 SaveHalla has 2 seconds for this check. While it runs, SaveHalla's own work on large game files
-waits.
+for a different emulator or an upload waits.
 
 SaveHalla does the same check for RetroArch and WatermelonDS games, in the folder where each game
 saves.
@@ -225,7 +228,8 @@ package.
   an update, the app stops the old helper and starts a new one. When you uninstall SaveHalla, the
   helper stops in less than one minute. It also stops if you install SaveHalla again in that time.
 - The helper can list folders, read file details, and read files and small text files. It can
-  report when emulators start and close, and it can stop itself.
+  report when emulators start and close, and which folders an emulator has permission for. It can
+  stop itself.
 - For two-way sync and restores, the helper can also write and delete files. It can pause an
   emulator that starts and let it continue. It can let SaveHalla show the popup on top of other
   apps.
@@ -290,7 +294,7 @@ The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 SaveHalla starts from the saves. One time each day, it lists the files in the game folders and reads
 RomM's list of games. The game folders are those that you added, and those that the settings of each
 watched emulator name. If a game with saves is not in RomM's list, SaveHalla reads the list again
-after 15 minutes. To do both immediately, use "Look for new games" in the settings.
+at the next sync, if the list is more than 15 minutes old. To do both immediately, use "Look for new games" in the settings.
 
 SaveHalla does not open most of the files. When it syncs an emulator, it opens the files that it needs to find the game of
 each save on the device and in RomM:
@@ -336,8 +340,11 @@ can also answer that the game is not in RomM. Its saves then stay on the device.
 SaveHalla matches a save to a game by the ID in the save's file name or header. It matches a save
 state by the name that the emulator gives it. If SaveHalla cannot read the ID of a game from its
 file, the game can still match a RomM game by file or by name. But SaveHalla cannot back up its saves,
-and the Games screen tells you. RetroArch and WatermelonDS games do not need an ID, because their saves have
-the name of the game's file.
+and the Games screen tells you.
+
+Some games do not need an ID in their file. The saves of RetroArch and WatermelonDS have the name of
+the game's file. For a Switch game, SaveHalla can use the ID on the save if one RomM game has that ID
+and the name of the file.
 
 ## Games that RomM does not have
 
