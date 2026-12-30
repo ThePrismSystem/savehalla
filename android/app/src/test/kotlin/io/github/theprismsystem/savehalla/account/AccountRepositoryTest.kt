@@ -100,6 +100,30 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun anotherAccountOrARebuiltRommAtTheSameAddressClearsTheData() {
+        var forgotten = 0
+        val account =
+            AccountRepository(settings, tokens) { change ->
+                forgotten++
+                change()
+            }
+        val signedIn = SignInResult.SignedIn("tok", "dev-1", setOf("roms.read"))
+        account.signIn(signedIn, "https://a.example.net", "Thor")
+        // RomM gives the same account the same device again.
+        account.signOut()
+        account.signIn(signedIn, "https://a.example.net", "Thor")
+        assertEquals(0, forgotten)
+        // Signed out first, as for another account.
+        account.signOut()
+        account.signIn(signedIn.copy(deviceId = "dev-2"), "https://a.example.net", "Thor")
+        assertEquals(1, forgotten)
+        // The token was refused, as after RomM's database was made anew.
+        account.markSignedOut()
+        account.signIn(signedIn.copy(deviceId = "dev-3"), "https://a.example.net", "Thor")
+        assertEquals(2, forgotten)
+    }
+
+    @Test
     fun signInKeepsWhatRommAllowed() {
         account.signIn(
             SignInResult.SignedIn("tok", "dev-1", setOf("roms.read", "roms.write")),

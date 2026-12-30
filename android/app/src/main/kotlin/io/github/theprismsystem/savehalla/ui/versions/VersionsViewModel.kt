@@ -119,8 +119,8 @@ class VersionsViewModel(
             message = VersionsMessage.SignIn
         } else if (found != null && client != null && deviceId != null) {
             try {
-                saves =
-                    Versions.list(client.sync, found.rom.id, settings.versionSlots(deviceId), deviceId, found.layout)
+                val slots = settings.versionSlots(deviceId, found.pkg)
+                saves = Versions.list(client.sync, found.rom.id, slots, deviceId, found.layout)
             } catch (_: RommException.Unauthorized) {
                 graph.account.markSignedOut()
                 message = VersionsMessage.SignIn

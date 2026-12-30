@@ -41,7 +41,12 @@ You choose a mode during setup, and you can change it in Settings.
 - Two-way sync also copies newer saves from RomM to the device.
 
 In two-way sync, all devices upload a game's save to the same slot in RomM, `autosave`. In Back
-up only, each device uses its own slot, which has the name of the device.
+up only, each device uses its own slot, which has the name of the device. If you watch two builds of
+one emulator, such as PPSSPP and PPSSPP Gold, the slot also has the package name of the build. Thus
+the versions of one build do not push out those of the other build.
+
+In Back up only, each sync also compares the saves in RomM with the saves that the device sent. If
+RomM lost a save, SaveHalla uploads it again.
 
 Save states have no slots or versions in RomM. In both modes, the newest upload of a state
 replaces the state before it, from this device or from a different one.

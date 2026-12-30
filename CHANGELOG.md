@@ -40,6 +40,16 @@ All notable changes to SaveHalla are documented in this file. The format follows
   Dolphin and DolphinCS.
 - Two RetroArch cores for one game no longer upload their save states again at each sync.
 - If RomM does not list its saves, save states now wait. Before, an upload could replace a newer state.
+- If you sign in with a different RomM account, or to a RomM with a new database, SaveHalla now uploads
+  your saves again. Before, it could show them as uploaded, or send them to the wrong game.
+- In Back up only, SaveHalla now finds saves that RomM lost, and uploads them again.
+- If you use two builds of one emulator in Back up only, each build now has its own slot. Before, the
+  backups of one build could push out those of the other build.
+- If you change the profile of an emulator, SaveHalla now backs up the saves of the new profile.
+- If a proxy stops an upload that RomM completed, SaveHalla no longer uploads the same save again and
+  pushes out older versions.
+- If you move or rename a game and RomM gives it a new entry, SaveHalla now uploads its save to that
+  entry.
 - hakuX: the first download after an update from 0.1.0-alpha.2 no longer asks a question.
 
 ### Security

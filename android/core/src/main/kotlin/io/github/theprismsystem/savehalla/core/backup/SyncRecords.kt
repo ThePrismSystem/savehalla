@@ -42,6 +42,8 @@ data class SyncRecords(
     val movedRoots: Map<String, String> = emptyMap(),
     /** Why each emulator package's last run stopped early. A run that finishes clears it. */
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
+    /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
+    val triedUploads: Map<GameKey, String> = emptyMap(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
@@ -124,6 +126,8 @@ data class GameRecord(
     val saveFolders: Set<String> = emptySet(),
     /** The save was gone from the device after the last sync, so one that is there now is a new one. */
     val saveMissing: Boolean = false,
+    /** The profile the save last synced is from, empty for none. Null in the records of alpha.3 and before. */
+    val profile: String? = null,
 ) {
     /** What to tell the player of [errors]. */
     val problem: String? get() = errors.all.firstOrNull()

@@ -330,6 +330,7 @@ abstract class EmulatorSyncFixture {
     protected var remoteSaves = listOf<RommSave>()
     protected var remoteStates = listOf<RommState>()
     protected var listings = 0
+    protected var listFailure: RommException? = null
     protected val restored = mutableListOf<RestoreRequest>()
     protected val saveSource =
         object : SaveSource {
@@ -339,6 +340,7 @@ abstract class EmulatorSyncFixture {
                 deviceId: String,
             ): List<RommSave> {
                 listings++
+                listFailure?.let { throw it }
                 return remoteSaves.filter { it.romId in romIds && it.slot == slot }
             }
 

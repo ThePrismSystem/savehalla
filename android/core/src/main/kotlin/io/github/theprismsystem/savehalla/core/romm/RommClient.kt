@@ -108,14 +108,17 @@ class RommClient(
             // slot's newest save is from this device and has the same contents, uploading again would
             // only add a copy. An older save with these contents does not count: another one is above it.
             if (!e.mayHaveWorked) throw e
-            sync
-                .saves(listOf(upload.romId), upload.slot, upload.deviceId)
-                .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id })
-                ?.takeIf {
-                    it.originDeviceId == upload.deviceId && it.contentHash.equals(upload.contentHash, ignoreCase = true)
-                } ?: throw e
+            stored(upload) ?: throw e
         }
     }
+
+    override suspend fun stored(upload: SaveUpload): RommSave? =
+        sync
+            .saves(listOf(upload.romId), upload.slot, upload.deviceId)
+            .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id })
+            ?.takeIf {
+                it.originDeviceId == upload.deviceId && it.contentHash.equals(upload.contentHash, ignoreCase = true)
+            }
 
     override suspend fun uploadState(upload: StateUpload): RommState {
         val url =

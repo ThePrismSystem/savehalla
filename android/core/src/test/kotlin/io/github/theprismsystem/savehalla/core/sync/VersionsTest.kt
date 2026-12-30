@@ -160,8 +160,13 @@ class VersionsTest {
         // 0.1.0-alpha.1 backed up to the device name alone. Later versions add part of the device
         // ID.
         val settings = Settings(deviceName = "Thor")
-        val slots = settings.versionSlots("0123456789abcdef")
+        val slots = settings.versionSlots("0123456789abcdef", null)
         assertEquals(listOf("Thor (01234567)", "Thor"), slots)
+        // A second build of the emulator gives each its own slot. The one from before still counts.
+        assertEquals(
+            listOf("Thor (01234567)", "Thor (01234567) $PKG", "Thor"),
+            settings.versionSlots("0123456789abcdef", PKG),
+        )
         source.listed =
             listOf(
                 save(1, "2026-12-20T10:00:00", slot = "Thor"),
@@ -170,8 +175,8 @@ class VersionsTest {
             )
         assertEquals(listOf(2, 1), runBlocking { Versions.list(source, 1, slots, "dev-1", null) }.map { it.id })
         // Two-way and nameless devices had no other slot.
-        assertEquals(listOf("autosave"), settings.copy(mode = SyncMode.TWO_WAY).versionSlots("0123456789abcdef"))
-        assertEquals(listOf("0123456789abcdef"), Settings().versionSlots("0123456789abcdef"))
+        assertEquals(listOf("autosave"), settings.copy(mode = SyncMode.TWO_WAY).versionSlots("0123456789abcdef", PKG))
+        assertEquals(listOf("0123456789abcdef"), Settings().versionSlots("0123456789abcdef", null))
     }
 
     @Test

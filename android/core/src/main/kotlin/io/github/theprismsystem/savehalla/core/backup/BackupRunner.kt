@@ -31,6 +31,9 @@ interface SaveUploader {
     suspend fun uploadSave(upload: SaveUpload): RommSave
 
     suspend fun uploadState(upload: StateUpload): RommState
+
+    /** The slot's newest save, when it is [upload] from this device: RomM took it, though its answer got lost. */
+    suspend fun stored(upload: SaveUpload): RommSave? = null
 }
 
 /**
@@ -70,6 +73,8 @@ data class EmulatorRun(
     val shippedSettings: Map<String, String> = emptyMap(),
     /** The games' own settings kept as preferences, by serial. */
     val gamePreferences: Map<String, String> = emptyMap(),
+    /** The player watches another build of this emulator too, so each backs up to a slot of its own. */
+    val hasTwin: Boolean = false,
 ) {
     /** [options], changed by [game]'s own settings, and its own card when it plays one. */
     fun optionsFor(game: GameIdentity): Map<String, String> {
@@ -272,6 +277,7 @@ class BackupRunner(
                         snapshot = it.snapshot + plan.entries[target.game.path].orEmpty(),
                         layout = emulator.definition.layout,
                         saveFolders = emulator.foldersOf(target, plan.entries[target.game.path].orEmpty().keys),
+                        profile = settings().profileOf(emulator.pkg, emulator.profile).orEmpty(),
                         putBackHere = false,
                         sigilBehind = same.change == SaveChange.RESTORE_UNDONE,
                     )
@@ -361,6 +367,7 @@ class BackupRunner(
         private val layout = emulator.definition.layout
         private val pkg = emulator.pkg
         private val version = environment.emulatorVersion(pkg)
+        private val profile = settings.profileOf(pkg, emulator.profile).orEmpty()
         private var uploaded = 0
         private var unchanged = 0
         private val undone = mutableListOf<String>()
@@ -478,6 +485,7 @@ class BackupRunner(
                         layout = layout,
                         saveFolders = emulator.foldersOf(target, entries.keys),
                         saveMissing = false,
+                        profile = profile,
                         errors = it.errors.copy(save = null),
                         putBackHere = false,
                     )
@@ -495,9 +503,11 @@ class BackupRunner(
         ): BackupOutcome? {
             val entries = plan.entries[target.game.path].orEmpty()
             return attempt(target, pkg, entries) {
-                val slot = settings.uploadSlot(deviceId)
+                val slot = settings.uploadSlot(deviceId, pkg.takeIf { emulator.hasTwin })
                 val stored =
-                    client.uploadSave(
+                    client.uploadOnce(
+                        records,
+                        GameKey(pkg, target.game.path),
                         SaveUpload(
                             romId = target.romId,
                             emulator = layout,
@@ -523,12 +533,14 @@ class BackupRunner(
                                 snapshot = it.snapshot + entries,
                                 layout = layout,
                                 saveFolders = emulator.foldersOf(target, entries.keys),
+                                profile = profile,
                                 uploadedAtMs = environment.now(),
                                 emulatorVersion = version,
                                 putBackHere = false,
                                 sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
                             )
                         }.settled(ConflictKey(GameKey(pkg, target.game.path)))
+                        .let { it.copy(triedUploads = it.triedUploads - GameKey(pkg, target.game.path)) }
                 }
                 uploaded++
             }
@@ -602,5 +614,23 @@ class BackupRunner(
     private companion object {
         const val OTHERS_CARD = "The memory card found for this game only holds saves of other games: "
         const val NOT_COLLECTED = "Found save files for this game but couldn't back them up: "
+    }
+}
+
+/**
+ * Uploads [upload], the save of [key]. After a try that failed, as when a proxy gave up on RomM, this
+ * first asks if RomM stored it. Each repeated upload would be one more version, and push out an older one.
+ */
+private suspend fun SaveUploader.uploadOnce(
+    records: JsonFileStore<SyncRecords>,
+    key: GameKey,
+    upload: SaveUpload,
+): RommSave {
+    val tried = records.read().triedUploads[key] == upload.contentHash
+    return (if (tried) stored(upload) else null) ?: try {
+        uploadSave(upload)
+    } catch (e: RommException) {
+        if (e.retryable) records.update { it.copy(triedUploads = it.triedUploads + (key to upload.contentHash)) }
+        throw e
     }
 }
