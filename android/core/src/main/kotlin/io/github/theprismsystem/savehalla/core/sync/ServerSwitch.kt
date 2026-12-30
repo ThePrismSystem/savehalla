@@ -15,7 +15,7 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
  */
 fun SyncStores.forgetServer(catalog: JsonFileStore<CatalogCache>) {
     catalog.write(CatalogCache())
-    times.update { it.copy(catalogMs = 0) }
+    times.update { it.reread() }
     answers.write(MatchAnswers())
     records.update {
         SyncRecords(

@@ -40,7 +40,7 @@ class GameFoldersTest {
     fun lookingAgainReadsTheFoldersAndRommsGames() {
         times.update { it.copy(catalogMs = DAY, helperStartedMs = 5) }
         folders.lookAgain()
-        assertEquals(RefreshTimes(helperStartedMs = 5), times.read())
+        assertEquals(RefreshTimes(helperStartedMs = 5), times.read().copy(asked = 0))
     }
 
     private companion object {

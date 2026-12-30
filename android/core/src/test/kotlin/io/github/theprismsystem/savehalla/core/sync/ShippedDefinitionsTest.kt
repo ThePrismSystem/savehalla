@@ -163,6 +163,14 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun aWiiDiscInACisoFileIsAWiiGame() {
+        val pkg = "org.dolphinemu.dolphinemu"
+        game("a.ciso", GameIdentity("wii", "53554B45", "00010000/53554b45", "SUKE", 0))
+        put("${data(pkg)}/Wii/title/00010000/53554b45/data/s")
+        assertEquals("${data(pkg)}", collected(pkg).saveRoot)
+    }
+
+    @Test
     fun aCardInDolphinsSlotBIsNamed() {
         val pkg = "org.dolphinemu.dolphinemu"
         game("a.gcm", gshe, "ngc")

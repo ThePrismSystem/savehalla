@@ -25,6 +25,7 @@
       "rvz",
       "wia",
       "wbfs",
+      "ciso",
       "wad"
     ]
   },
@@ -118,6 +119,7 @@
     }
   ],
   "sources": [
+    "Source/Core/DiscIO/Blob.cpp CreateBlobReader: a CISO file is opened by its magic, whichever console the disc in it is for",
     "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",
     "Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini",
     "Source/Core/Core/State.cpp: states are StateSaves/<game ID>.s<slot, two digits>",

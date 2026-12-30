@@ -89,7 +89,21 @@ data class RefreshTimes(
     val libraryMs: Long = 0,
     val catalogMs: Long = 0,
     val helperStartedMs: Long = 0,
-)
+    /** Counts the times a new look was asked for. A look that began before one doesn't answer it. */
+    val asked: Int = 0,
+) {
+    /** The game folders are to be scanned again at the next sync. */
+    fun rescan() = copy(libraryMs = 0, asked = asked + 1)
+
+    /** RomM's games are to be read again at the next sync. */
+    fun reread() = copy(catalogMs = 0, asked = asked + 1)
+}
+
+/** Notes a look that began at [began], unless another was asked for since. */
+internal fun JsonFileStore<RefreshTimes>.looked(
+    began: RefreshTimes,
+    change: (RefreshTimes) -> RefreshTimes,
+) = update { if (it.asked == began.asked) change(it) else it }
 
 data class SyncStores(
     val settings: JsonFileStore<Settings>,
@@ -647,7 +661,7 @@ class EmulatorSync(
                 }
             stores.library.update { scanned.keepingChangesIn(it) }
             // What couldn't be read is scanned again next sync, not a day later.
-            if (scanned.unavailable.isEmpty()) stores.times.update { it.copy(libraryMs = now) }
+            if (scanned.unavailable.isEmpty()) stores.times.looked(times) { it.copy(libraryMs = now) }
         }
         // Another watched emulator's games missing from the copy don't stop this one's run.
         catalog.upToDate(

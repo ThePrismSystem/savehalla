@@ -69,7 +69,7 @@ class EmulatorFolders(
         val folders = (if (unread) before + named else named).distinct()
         if (folders != before) {
             stores.settings.update { it.copy(emulatorFolders = it.emulatorFolders + (pkg to folders)) }
-            stores.times.update { it.copy(libraryMs = 0) }
+            stores.times.update { it.rescan() }
         }
     }
 
