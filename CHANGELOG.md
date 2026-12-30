@@ -32,6 +32,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - Peanuts, Asterwake and Banana Native: SaveHalla no longer takes an empty lock file for a save.
 - Update and DLC files of Switch games are no longer separate games. SaveHalla needs the file of the
   base game to back up a save.
+- RetroArch: if the SD card with its saves or states is not in the device, SaveHalla waits for the card
+  and tells you.
 - RetroArch: an old save state in a different folder no longer replaces the newer one in RomM without a
   question.
 - `.bin` and `.gz` files that are not discs, such as cache files, are no longer games.

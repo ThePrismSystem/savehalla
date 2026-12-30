@@ -122,7 +122,8 @@ class Matcher(
                 emptyList()
             } else {
                 catalog.titled(platform, key).filter { rom ->
-                    sameRegion(regions, rom) &&
+                    !TitleIds.isAddOn(rom) &&
+                        sameRegion(regions, rom) &&
                         (
                             titleId.isEmpty() ||
                                 TitleIds.of(rom).let { it == null || it.equals(titleId, ignoreCase = true) }

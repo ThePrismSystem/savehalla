@@ -352,6 +352,8 @@ class MatcherTest {
         val base = switchRom(1, "Zelda [$zelda][v0].nsp", zelda)
         val update = switchRom(2, "Zelda [0100F2C0115B6800][v131072].nsp", zelda)
         assertEquals(MatchResult.Matched(base, MatchedBy.ID), match(switch("z.nsp", zelda), base, update))
+        // Nor by its name.
+        assertEquals(MatchResult.NotInRomm, match(switch("Zelda.nsp", zelda), update.copy(sizes = setOf(1))))
     }
 
     @Test

@@ -82,11 +82,11 @@ class TwoWaySync(
                     e.retryable -> TwoWayResult(BackupOutcome.Retry(e.message.orEmpty()))
                     // Asking again would get the same answer, so back up as one-way sync would meanwhile.
                     // States wait: RomM keeps one per name, and a newer one there would be lost.
-                    else ->
-                        TwoWayResult(
-                            runner.run(input.pass.run, input.plan.copy(states = emptyList())),
-                            fallback = fallbackOf(e),
-                        )
+                    else -> {
+                        val run = input.pass.run
+                        val plan = input.plan.withoutOld(run, records.read().forPackage(run.pkg))
+                        TwoWayResult(runner.run(run, plan.copy(states = emptyList())), fallback = fallbackOf(e))
+                    }
                 }
             }
         return synced(input, runner, deviceId, remote)

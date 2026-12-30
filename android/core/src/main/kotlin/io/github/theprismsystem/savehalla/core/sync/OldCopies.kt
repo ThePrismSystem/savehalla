@@ -23,7 +23,7 @@ internal fun BackupPlan.withoutOld(
                 record != null &&
                     record.saveFolders.isNotEmpty() &&
                     run.foldersOf(target, files.keys).none { it in record.saveFolders } &&
-                    isNotAfter(files.changedAtMs(), record.uploadedAtMs)
+                    isNotAfter(files.changedAtMs(), record.inRommAtMs)
             },
         states = states.filterNot { isOld(it, run, records) },
     )

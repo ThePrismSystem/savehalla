@@ -35,6 +35,11 @@ internal fun unusableFoldersNote(folders: Map<String, String>): String =
             "under Directory."
     }
 
+/** That what RetroArch keeps on [cards] waits until they are in. */
+internal fun missingCardsNote(cards: Set<String>): String =
+    "RetroArch keeps saves or states on the SD card ${cards.joinToString(", ")}, which isn't in. They sync again " +
+        "when it is."
+
 internal fun unreadFolder(folder: String) = "SaveHalla couldn't read every file in $folder."
 
 /** Why some of [root]'s saves may be missing from a run. [pulls] adds that two-way sync waits. */

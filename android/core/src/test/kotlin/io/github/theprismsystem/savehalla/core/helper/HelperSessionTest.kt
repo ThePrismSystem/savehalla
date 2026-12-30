@@ -61,7 +61,11 @@ class HelperSessionTest {
         runBlocking {
             // Bounded, so a call that never times out fails this test instead of hanging it.
             withTimeout(TIMEOUT) {
-                assertFailsWith<HelperTimeout> { session.call(timeoutMs = 100) { Stat(it, "/x") } }
+                // An answered call first. The time to load the code for one would count as a stuck write.
+                val answered = async(Dispatchers.IO) { session.call { Stat(it, "/x") } }
+                reply(Ok(readRequest().id))
+                answered.await()
+                assertFailsWith<HelperTimeout> { session.call(timeoutMs = 1_000) { Stat(it, "/x") } }
             }
             // A call the helper never answered doesn't end the session.
             assertFalse(session.isGone)
@@ -242,7 +246,7 @@ class HelperSessionTest {
         const val POLL_MS = 10L
         const val PKG = "org.dolphinemu.dolphinemu"
         const val PIPE = 1 shl 20
-        const val TIMEOUT = 5_000L
+        const val TIMEOUT = 30_000L
     }
 
     @Test

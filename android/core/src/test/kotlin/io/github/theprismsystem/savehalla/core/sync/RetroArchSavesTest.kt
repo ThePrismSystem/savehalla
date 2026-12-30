@@ -236,7 +236,22 @@ class RetroArchSavesTest : ShippedSyncFixture() {
         put("$home/saves/mGBA/a.srm", "an old one")
         val ran = assertIs<SyncResult.Ran>(run(ra))
         assertEquals(emptyList(), requests)
-        assertEquals(null, ran.fallback)
+        assertEquals(
+            "RetroArch keeps saves or states on the SD card /storage/9999-9999, which isn't in. They sync again " +
+                "when it is.",
+            ran.fallback,
+        )
+    }
+
+    @Test
+    fun aCardThatIsOutHoldsBackOnlyWhatIsOnIt() {
+        play("a.gba", gba, "mgba:mGBA", config = "savestate_directory = \"/storage/9999-9999/states\"\n")
+        put("$home/saves/mGBA/a.srm")
+        put("$home/states/mGBA/a.state", "an old one")
+        val ran = assertIs<SyncResult.Ran>(run(ra))
+        assertEquals(1, requests.size)
+        assertEquals(emptyList(), states)
+        assertTrue("9999-9999" in ran.fallback.orEmpty())
     }
 
     @Test

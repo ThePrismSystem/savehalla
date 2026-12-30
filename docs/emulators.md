@@ -400,8 +400,8 @@ If RetroArch cannot open the folder in `savefile_directory` or `savestate_direct
 setting. It uses the folder of an earlier settings file, or else `saves` or `states` in its default
 folder. This occurs, for example, when Android forgot the permission. SaveHalla then uses the same
 folder as RetroArch and tells you on the Status screen. If the folder is on an SD card that is out,
-SaveHalla does not sync those games until the card is in again. RetroArch does not do this check for
-`system_directory`.
+SaveHalla does not sync what is on it until the card is in again, and tells you on the Status
+screen. RetroArch does not do this check for `system_directory`.
 
 A save or state in the other folder can be old. Two-way sync asks you which one to keep. Back up only
 does not send one that is older than the last one it sent.

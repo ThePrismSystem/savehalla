@@ -30,7 +30,10 @@ data class CoreGroup(
     val contents: Map<String, String> = emptyMap(),
     /** RetroArch uses this folder for states only while it can't use the one set, so what is there may be old. */
     val standsIn: Boolean = false,
-)
+) {
+    /** This group with its states left alone. */
+    fun withoutStates() = copy(definition = definition.copy(states = emptyList()))
+}
 
 sealed interface CorePlan {
     /** RetroArch's own sync sends saves and states to this RomM server. */
@@ -48,6 +51,8 @@ sealed interface CorePlan {
         val waiting: Set<String> = emptySet(),
         /** The folders set for saves and states that RetroArch can't use, by the default one it uses for each. */
         val unusable: Map<String, String> = emptyMap(),
+        /** The SD cards that hold saves or states and aren't in. What is on them doesn't sync. */
+        val missingCards: Set<String> = emptySet(),
     ) : CorePlan
 }
 
@@ -101,15 +106,23 @@ class RetroArchPlanner(
                     Placed(game.path, content, placement(played.core, library, content, used, files))
                 }
             }
-        val groups =
-            placed.groupBy { it.place }.filterKeys { !folders.isOnMissingCard(it) }.map { (place, them) ->
-                val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
-                place.group(definition, them.map { it.game }.toSet(), renamed, folders.standIns)
-            }
+        val groups = groupsOf(placed, definition, folders)
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
         val waiting = if (findWaiting) withSaves(noCore, config) else emptySet()
-        return CorePlan.Groups(groups, noCore, leftOut, waiting, folders.notes)
+        return CorePlan.Groups(groups, noCore, leftOut, waiting, folders.notes, folders.missingCards)
     }
+
+    /** [placed] by where their saves and states are, without what is on an SD card that isn't in. */
+    private suspend fun groupsOf(
+        placed: List<Placed>,
+        definition: EmulatorDefinition,
+        folders: SetFolders,
+    ): List<CoreGroup> =
+        placed.groupBy { it.place }.filterKeys { !folders.isOnMissingCard(it.saves) }.map { (place, them) ->
+            val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
+            val group = place.group(definition, them.map { it.game }.toSet(), renamed, folders.standIns)
+            if (folders.isOnMissingCard(place.states)) group.withoutStates() else group
+        }
 
     /**
      * Those of [games] with a file of their name among RetroArch's saves and states. Which core plays them isn't
@@ -159,12 +172,15 @@ class RetroArchPlanner(
             }
         }
 
+        /** The SD cards the games' folders are on that aren't in. */
+        val missingCards = LinkedHashSet<String>()
+
         /**
-         * Whether [place] is on an SD card that isn't in. Its saves are there again once it is, and those in
-         * another folder may be old.
+         * Whether [folder] is on an SD card that isn't in. What it holds is there again once the card is, and
+         * what another folder has may be old.
          */
-        suspend fun isOnMissingCard(place: Placement): Boolean =
-            listOf(place.saves, place.states).any { cardIsMissing(it) }
+        suspend fun isOnMissingCard(folder: String): Boolean =
+            cardIsMissing(folder).also { if (it) missingCards += CARD.find(folder)?.value.orEmpty() }
 
         private suspend fun cardIsMissing(path: String): Boolean {
             val card = CARD.find(path)?.value ?: return false

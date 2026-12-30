@@ -529,7 +529,10 @@ class EmulatorSync(
                     }
                     stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
                     val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
-                    plan.unusable.takeIf { it.isNotEmpty() }?.let { ran.telling(unusableFoldersNote(it)) } ?: ran
+                    listOfNotNull(
+                        plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),
+                        plan.missingCards.takeIf { it.isNotEmpty() }?.let(::missingCardsNote),
+                    ).foldRight(ran) { note, told -> told.telling(note) }
                 }
             }
         }
