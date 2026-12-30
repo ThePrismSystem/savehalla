@@ -181,6 +181,15 @@ class VersionsTest {
     }
 
     @Test
+    fun theVersionsOfBothModesCanBeListed() {
+        val backup = Settings(deviceName = "Thor")
+        val own = listOf("Thor (01234567)", "Thor (01234567) $PKG", "Thor")
+        assertEquals(own + "autosave", backup.allVersionSlots("0123456789abcdef", PKG))
+        val twoWay = backup.copy(mode = SyncMode.TWO_WAY)
+        assertEquals(listOf("autosave") + own, twoWay.allVersionSlots("0123456789abcdef", PKG))
+    }
+
+    @Test
     fun restoreKeepsASafetyCopyFirst() {
         assertEquals(
             RestoreOutcome.Restored,

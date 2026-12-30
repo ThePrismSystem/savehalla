@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -74,6 +75,7 @@ private fun Address(
     val shown = text.trim()
     val error = addressError(address, shown)
     val ready = text.isNotBlank() && !address.checking
+    val check = closingTheKeyboard(actions.onCheck)
     OutlinedTextField(
         text,
         {
@@ -91,7 +93,7 @@ private fun Address(
                 imeAction = ImeAction.Go,
                 autoCorrectEnabled = false,
             ),
-        keyboardActions = KeyboardActions(onGo = { if (ready) actions.onCheck() }),
+        keyboardActions = KeyboardActions(onGo = { if (ready) check() }),
         colors =
             OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Tokens.Primary,
@@ -109,7 +111,7 @@ private fun Address(
             ),
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PrimaryButton(stringResource(R.string.action_continue), actions.onCheck, enabled = ready)
+        PrimaryButton(stringResource(R.string.action_continue), check, enabled = ready)
         if (address.httpOffer != null && !address.checking) {
             OutlinedButton(actions.onUseHttp, border = BorderStroke(1.dp, Tokens.Primary)) {
                 Text(stringResource(R.string.action_use_http), color = Tokens.LinkPressed)
@@ -122,6 +124,16 @@ private fun Address(
                 strokeWidth = 2.dp,
             )
         }
+    }
+}
+
+/** [act], with the keyboard closed first, or it stays over the answer and its buttons. */
+@Composable
+private fun closingTheKeyboard(act: () -> Unit): () -> Unit {
+    val keyboard = LocalSoftwareKeyboardController.current
+    return {
+        keyboard?.hide()
+        act()
     }
 }
 

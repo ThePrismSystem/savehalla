@@ -15,8 +15,8 @@ sealed interface EmulatorProblem {
     ) : EmulatorProblem
 }
 
-/** What this run of the emulator [name] says of its problem. */
-fun SyncResult.problemOf(name: String): EmulatorProblem =
+/** What this run says of its emulator's problem. */
+fun SyncResult.problemOf(): EmulatorProblem =
     when (this) {
         is SyncResult.Ran ->
             // A run that fell back to a backup says why until a full run clears it.
@@ -24,12 +24,8 @@ fun SyncResult.problemOf(name: String): EmulatorProblem =
                 ?: if (outcome is BackupOutcome.Done) EmulatorProblem.Gone else EmulatorProblem.Unchanged
         is SyncResult.Skipped ->
             when (reason) {
-                SkipReason.NO_SAVE_ROOT ->
-                    EmulatorProblem.Noted(
-                        "SaveHalla can't find where $name keeps its saves. " +
-                            "Finish its setup and start a game in it once",
-                    )
-                SkipReason.SYNCS_ITSELF -> EmulatorProblem.Gone
+                // The Emulators screen says what to do about one without a save folder.
+                SkipReason.SYNCS_ITSELF, SkipReason.NO_SAVE_ROOT -> EmulatorProblem.Gone
                 else -> EmulatorProblem.Unchanged
             }
     }

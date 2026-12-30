@@ -19,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.core.settings.Account
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
@@ -121,7 +122,7 @@ class VersionsViewModel(
             message = VersionsMessage.SignIn
         } else if (found != null && client != null && deviceId != null) {
             try {
-                val slots = settings.versionSlots(deviceId, found.pkg)
+                val slots = settings.allVersionSlots(deviceId, found.pkg)
                 saves = Versions.list(client.sync, found.rom.id, slots, deviceId, found.layout)
             } catch (_: RommException.Unauthorized) {
                 graph.account.markSignedOut()
@@ -182,7 +183,7 @@ class VersionsViewModel(
                     null, deviceId -> null
                     else -> save.originDeviceName ?: device
                 }
-            VersionRow(save.id, RommTime.epochMs(save.updatedAt) ?: 0, name)
+            VersionRow(save.id, RommTime.epochMs(save.updatedAt) ?: 0, name, save.slot == Settings.SHARED_SLOT)
         }
 
     private suspend fun CoroutineScope.restoreWithHelper(

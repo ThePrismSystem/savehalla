@@ -9,15 +9,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.os.bundleOf
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.Attention
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.core.status.Unsettled
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
 @DeviceOnly
@@ -73,11 +76,14 @@ class Notifier(
      * - HELPER_REFUSED: what the helper did
      * - HELPER_NAME_TAKEN: the app
      * - HELPER_START_SCRIPT: the start file's path
+     *
+     * [about] is as in [Attention.about].
      */
     fun attention(
         kind: AttentionKind,
         game: String?,
         detail: String? = null,
+        about: String? = null,
     ) {
         val (title, text) =
             when (kind) {
@@ -116,20 +122,27 @@ class Notifier(
                     string(R.string.notif_helper_refused_title) to
                         context.getString(R.string.notif_helper_refused_text, detail.orEmpty())
             }
-        post(
-            ATTENTION_ID + kind.ordinal,
+        val id = ATTENTION_ID + kind.ordinal
+        val serial = SystemClock.elapsedRealtimeNanos()
+        val shown =
             builder(ATTENTION)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setAutoCancel(true)
-                .build(),
-        )
+                .addExtras(bundleOf(ABOUT to about, SERIAL to serial))
+                .build()
+        synchronized(posted) {
+            posted[id] = serial
+            post(id, shown)
+        }
     }
 
     private fun summaryText(summary: Summary): String =
         when (summary) {
             Summary.AllInRomm -> string(R.string.notif_all_in_romm)
             is Summary.Uploading -> context.getString(R.string.notif_uploading, summary.games.joinToString(", "))
+            is Summary.Scanning ->
+                context.resources.getQuantityString(R.plurals.status_scanning, summary.games, summary.games)
             is Summary.Waiting -> string(R.string.notif_waiting)
             is Summary.NeedsAnswer ->
                 context.resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
@@ -178,10 +191,40 @@ class Notifier(
         const val STATUS_ID = 1
         const val EXPEDITED_ID = 2
         const val GAME_UPLOAD_ID = 3
-        private const val ATTENTION_ID = 10
+        internal const val ATTENTION_ID = 10
+
+        /** The extra with what a notification is about, as [Attention.about]. */
+        internal const val ABOUT = "savehalla.about"
+
+        /** The extra that tells one notification from the next with its ID. */
+        internal const val SERIAL = "savehalla.serial"
+
+        /** The last [SERIAL] of each ID. Also the lock for it, which nothing that reads a store may hold. */
+        internal val posted = HashMap<Int, Long>()
     }
 }
 
 /** Shows each of [all]. */
 @DeviceOnly
-fun Notifier.attention(all: List<Attention>) = all.forEach { attention(it.kind, it.name, it.detail) }
+fun Notifier.attention(all: List<Attention>) = all.forEach { attention(it.kind, it.name, it.detail, it.about) }
+
+/**
+ * Takes away the notifications whose problem is solved. [now] is read after the notifications, so it knows
+ * of all they tell of. One that took another's place meanwhile stays.
+ */
+@DeviceOnly
+fun Context.clearSettled(now: () -> Unsettled) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val ids = AttentionKind.entries.map { Notifier.ATTENTION_ID + it.ordinal }
+    val shown = manager.activeNotifications.filter { it.id in ids }.ifEmpty { return }
+    val unsettled = now()
+    shown.forEach {
+        val extras = it.notification.extras
+        val kind = AttentionKind.entries[it.id - Notifier.ATTENTION_ID]
+        if (!unsettled.isSettled(kind, extras.getString(Notifier.ABOUT), it.postTime)) return@forEach
+        synchronized(Notifier.posted) {
+            val last = Notifier.posted[it.id]
+            if (last == null || last == extras.getLong(Notifier.SERIAL)) manager.cancel(it.id)
+        }
+    }
+}

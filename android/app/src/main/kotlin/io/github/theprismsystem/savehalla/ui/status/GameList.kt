@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +73,15 @@ internal fun GameList(
             focused = true
         }, select, actions.onOpen)
     }
-    LazyColumn(modifier) {
+    val list = rememberLazyListState()
+    val asks = state.needs.isNotEmpty()
+    var asked by remember { mutableStateOf(asks) }
+    LaunchedEffect(asks) {
+        // The questions come in above the rows on screen, where the player wouldn't see them.
+        if (asks && !asked) list.animateScrollToItem(0)
+        asked = asks
+    }
+    LazyColumn(modifier, list) {
         section(R.string.status_needs_header, device, state.needs, "needs", row)
         section(R.string.status_recent_header, device, state.recent, "recent", row)
         footer?.let { item { it() } }

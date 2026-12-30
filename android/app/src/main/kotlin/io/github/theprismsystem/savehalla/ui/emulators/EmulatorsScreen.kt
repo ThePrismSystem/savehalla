@@ -111,6 +111,13 @@ private fun Supported(
                     style = MaterialTheme.typography.bodySmall,
                     color = Tokens.TextSecondary,
                 )
+                if (row.notSetUp) {
+                    Text(
+                        stringResource(R.string.emu_not_set_up),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Tokens.TextSecondary,
+                    )
+                }
                 row.saveRoot?.let {
                     Text(
                         stringResource(R.string.emu_saves_in, it),

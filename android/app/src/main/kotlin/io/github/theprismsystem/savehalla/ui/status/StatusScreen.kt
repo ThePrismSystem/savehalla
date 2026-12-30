@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.status
 
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,12 +13,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -25,6 +29,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
@@ -106,6 +111,7 @@ fun StatusScreen(
         selectedKey = row.key
         actions.onFocusGame(row)
     }
+    AnswerNextFromAnywhere(actions)
     Column(
         modifier.fillMaxSize().onButtonPress { faceButton(it, selected, actions) },
     ) {
@@ -132,6 +138,23 @@ fun StatusScreen(
             state.lastCheckMs?.let { stringResource(R.string.last_check, time(it, state.nowMs)) },
             Modifier.padding(top = 6.dp),
         )
+    }
+}
+
+/** X opens the next question also while no row has the focus, as after a tap on the navigation rail. */
+@Composable
+private fun AnswerNextFromAnywhere(actions: StatusActions) {
+    val view = LocalView.current
+    val current by rememberUpdatedState(actions)
+    DisposableEffect(view) {
+        val listener =
+            ViewCompat.OnUnhandledKeyEventListenerCompat { _, event ->
+                val pressed = event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BUTTON_X
+                if (pressed && event.repeatCount == 0) current.onAnswerNext()
+                pressed
+            }
+        ViewCompat.addOnUnhandledKeyEventListener(view, listener)
+        onDispose { ViewCompat.removeOnUnhandledKeyEventListener(view, listener) }
     }
 }
 
@@ -206,6 +229,7 @@ private fun summaryText(summary: Summary): String =
             summary.games.singleOrNull()?.let { stringResource(R.string.status_uploading_one, it) }
                 ?: pluralStringResource(R.plurals.status_uploading_many, summary.games.size, summary.games.size)
         is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
+        is Summary.Scanning -> pluralStringResource(R.plurals.status_scanning, summary.games, summary.games)
         is Summary.Waiting -> pluralStringResource(R.plurals.status_waiting, summary.count, summary.count)
         is Summary.Failing -> pluralStringResource(R.plurals.status_failing, summary.count, summary.count)
         is Summary.LeftOut -> pluralStringResource(R.plurals.status_left_out, summary.count, summary.count)

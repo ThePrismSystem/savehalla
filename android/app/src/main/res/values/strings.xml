@@ -16,6 +16,7 @@
     <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
     <plurals name="status_needs_answer"><item quantity="one">One question needs an answer.</item><item quantity="other">%d questions need an answer.</item></plurals>
     <plurals name="status_failing"><item quantity="one">One sync failed. SaveHalla will try again.</item><item quantity="other">%d syncs failed. SaveHalla will try again.</item></plurals>
+    <plurals name="status_scanning"><item quantity="one">Scanning your game folders. One game so far.</item><item quantity="other">Scanning your game folders. %d games so far.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
     <string name="status_notifications_off">Notifications are off, so SaveHalla can\'t tell you when a game needs you. Check back here instead, or turn them on.</string>
@@ -77,8 +78,10 @@
     <string name="upload_failed_again">Couldn\'t upload %1$s: %2$s. SaveHalla will try again.</string>
     <string name="upload_failed">Couldn\'t upload %1$s: %2$s. SaveHalla tries again once the file changes.</string>
     <string name="versions_title">Versions of %1$s</string>
-    <string name="versions_row">%1$s · %2$s</string>
-    <string name="versions_empty">RomM has no saves of this game in this device\'s slot.</string>
+    <string name="versions_row">%1$s · %2$s · %3$s</string>
+    <string name="versions_slot_shared">Two-way sync</string>
+    <string name="versions_slot_own">Backup</string>
+    <string name="versions_empty">RomM has no saves of this game from two-way sync or from this device\'s backups.</string>
     <string name="versions_restore">Restore</string>
     <string name="versions_confirm_title">Restore the save from %1$s?</string>
     <string name="versions_confirm_body">This version goes to RomM as the newest save. SaveHalla keeps your current save as a safety copy for 30 days.</string>
@@ -128,6 +131,7 @@
     <string name="emu_row_version">Version %s</string>
     <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up.</string>
     <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up.</item></plurals>
+    <string name="emu_not_set_up">SaveHalla can\'t find its saves, so it doesn\'t back them up. If the emulator is new, start a game in it once.</string>
     <string name="emu_saves_in">Saves in %s</string>
     <string name="emu_watch">Watch %s</string>
     <string name="emu_profile">Which profile\'s saves to upload</string>

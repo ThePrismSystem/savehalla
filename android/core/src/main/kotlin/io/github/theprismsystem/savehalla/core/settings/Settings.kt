@@ -87,8 +87,8 @@ data class Settings(
         }
 
     /**
-     * The slots the versions of a game [pkg] plays are listed from. In a backup these are the
-     * device's slot, that of the build alone and, for alpha.1, the device name.
+     * The slots this device's saves of a game [pkg] plays go to in the current mode. In a backup these
+     * are the device's slot, that of the build alone and, for alpha.1, the device name.
      */
     fun versionSlots(
         deviceId: String,
@@ -99,6 +99,15 @@ data class Settings(
         } else {
             listOfNotNull(uploadSlot(deviceId), pkg?.let { uploadSlot(deviceId, it) }, deviceName)
         }
+
+    /** [versionSlots] of both modes, the current one's first: a save made before a change of mode is still there. */
+    fun allVersionSlots(
+        deviceId: String,
+        pkg: String?,
+    ): List<String> =
+        (listOf(this) + SyncMode.entries.map { copy(mode = it) })
+            .flatMap { it.versionSlots(deviceId, pkg) }
+            .distinct()
 
     /** The profile [pkg]'s saves are read from: the player's choice, else [own], which the emulator names. */
     fun profileOf(

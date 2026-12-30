@@ -43,6 +43,7 @@ class ZippedGame private constructor(
             left -= count
             if (left < 0) throw IOException("The game in ${archive.name} is larger than it says")
             output.write(buffer, 0, count)
+            LongReads.awaitTurn()
             count = input.read(buffer)
         }
     }

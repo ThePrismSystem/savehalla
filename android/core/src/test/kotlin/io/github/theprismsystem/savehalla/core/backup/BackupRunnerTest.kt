@@ -41,6 +41,7 @@ class BackupRunnerTest {
             deviceId = "dev-1",
             backupStarted = true,
             keepVersions = 5,
+            watched = setOf("org.dolphinemu.dolphinemu"),
             profiles = mapOf("org.dolphinemu.dolphinemu" to "profile-1"),
         )
     private val events = mutableListOf<String>()
@@ -181,6 +182,18 @@ class BackupRunnerTest {
         }
 
     private fun record(target: GameTarget) = records.read().game("org.dolphinemu.dolphinemu", target.game.path)
+
+    @Test
+    fun turningTheEmulatorOffStopsTheRun() {
+        collector.answer(gshe, collected(1))
+        romm.failSave = { null.also { settings = settings.copy(watched = emptySet()) } }
+        val path = "StateSaves/GSHE01.s01"
+        val state = StateTarget(gshe, 1, path, "sha", entry(path))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe, gale, states = listOf(state))))
+        assertEquals(1, romm.saves.size)
+        assertEquals(emptyList(), romm.states)
+        assertEquals(1, collector.requests.size)
+    }
 
     @Test
     fun uploadsChangedUnitWithDeviceSlotAndKeep() {
@@ -608,6 +621,14 @@ class BackupRunnerTest {
         collector.answer(gshe, collected(1, SaveChange.UNCHANGED))
         assertEquals(BackupOutcome.Done(0, 1), run(plan(gshe)))
         assertFalse(assertNotNull(record(gshe)).putBackHere)
+    }
+
+    @Test
+    fun aSaveOfTheOtherModePutBackOverItselfGoesUp() {
+        recorded { it.copy(putBackHere = true, slot = Settings.SHARED_SLOT) }
+        collector.answer(gshe, collected(1, SaveChange.UNCHANGED))
+        assertEquals(BackupOutcome.Done(1, 0), run(plan(gshe)))
+        assertEquals("Thor (dev-1)", assertNotNull(record(gshe)).slot)
     }
 
     @Test

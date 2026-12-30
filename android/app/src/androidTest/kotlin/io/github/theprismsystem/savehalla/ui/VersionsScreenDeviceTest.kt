@@ -48,7 +48,10 @@ class VersionsScreenDeviceTest {
         var state by mutableStateOf(
             VersionsUiState(
                 "Kirby Air Ride",
-                listOf(VersionRow(7, 1_766_400_000_000L, "Living room"), VersionRow(5, 1_766_300_000_000L, null)),
+                listOf(
+                    VersionRow(7, 1_766_400_000_000L, "Living room", true),
+                    VersionRow(5, 1_766_300_000_000L, null, false),
+                ),
             ),
         )
         rule.setContent {
@@ -58,6 +61,8 @@ class VersionsScreenDeviceTest {
         }
         rule.onNodeWithText(context.getString(R.string.versions_title, "Kirby Air Ride")).assertIsDisplayed()
         rule.onNodeWithText("Living room", substring = true).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.versions_slot_shared), substring = true).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.versions_slot_own), substring = true).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.this_device), substring = true).assertIsDisplayed()
         rule.onAllNodesWithText(context.getString(R.string.versions_restore)).onFirst().performClick()
         assertEquals(emptyList<Int>(), restored)

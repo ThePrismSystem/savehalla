@@ -19,6 +19,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla no longer reads complete Switch, 3DS, Wii U, PS3 and PS Vita games to match them with
   RomM. It uses the title ID, then the name. The first sync of large games is now much faster.
 - When you add a game folder, SaveHalla scans it immediately.
+- Versions shows the saves of both sync modes, and the mode of each one. Before, a change of the mode
+  hid the older saves.
+- The Status screen shows the progress of the first scan of your game folders.
+- An emulator that you did not start yet is no longer a failed sync. The Emulators screen tells you
+  that SaveHalla cannot find its saves, and to start a game in it.
 - If you add a game to RomM, its saves now sync after 15 minutes at most, not after a day.
 - If you have two versions of one emulator, such as Dolphin and DolphinCS, the Emulators screen shows
   the name and the number of games of each app.
@@ -38,6 +43,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
   question.
 - `.bin` and `.gz` files that are not discs, such as cache files, are no longer games.
 - Dreamcast, Saturn and Sega CD games in `.iso` files are no longer taken for GameCube games.
+- SaveHalla no longer crashes when the connection to its helper closes.
+- If you turn off an emulator during its sync, SaveHalla sends and writes no more of its saves.
+- SaveHalla removes a notification when you answer its question or when the sync is successful again.
+- The Status screen shows a new question at the top of the list, and X opens it.
+- Sign-in: the keyboard closes after you enter the address, so it no longer covers the answer.
+- The check for a newer save at the start of a game no longer runs out of time because SaveHalla reads
+  a large game file.
 - The Emulators screen no longer shows "0 games with saves" before SaveHalla has looked.
 
 ## [0.1.0-alpha.4] - 2026-12-30

@@ -373,10 +373,16 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
 
     @Test
     fun missingSaveRootIsReported() {
-        assertEquals(
-            SyncResult.Skipped(SkipReason.NO_SAVE_ROOT),
-            sync(listOf(dolphin.copy(saveRoot = listOf(File(dir, "none").path)))),
-        )
+        val moved = listOf(dolphin.copy(saveRoot = listOf(File(dir, "none").path)))
+        // Never started, so there is no folder yet.
+        assertEquals(SyncResult.Skipped(SkipReason.NO_SAVE_ROOT), sync(moved))
+        assertEquals(setOf(pkg), records.read().notSetUp)
+        write(gci)
+        sync()
+        assertEquals(emptySet(), records.read().notSetUp)
+        // One that is gone is a problem to tell of.
+        assertFailsWith<IOException> { sync(moved) }
+        assertEquals(emptySet(), records.read().notSetUp)
     }
 
     @Test

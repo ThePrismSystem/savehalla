@@ -20,6 +20,8 @@ data class StatusInput(
     val filesAccess: Boolean,
     /** Games in RomM whose saves can't be backed up. */
     val leftOut: Int = 0,
+    /** While the first scan of the game folders runs, how many games it has found. */
+    val scanned: Int? = null,
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -53,6 +55,11 @@ sealed interface Summary {
 
     data class NeedsAnswer(
         val count: Int,
+    ) : Summary
+
+    /** The first scan of the game folders runs, and has found [games] so far. */
+    data class Scanning(
+        val games: Int,
     ) : Summary
 
     data class Waiting(
@@ -115,6 +122,7 @@ object StatusModel {
             !input.filesAccess -> Summary.NoFilesAccess
             input.needsAnswer > 0 -> Summary.NeedsAnswer(input.needsAnswer)
             input.failing > 0 -> Summary.Failing(input.failing)
+            input.scanned != null -> Summary.Scanning(input.scanned)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
             input.leftOut > 0 -> Summary.LeftOut(input.leftOut)

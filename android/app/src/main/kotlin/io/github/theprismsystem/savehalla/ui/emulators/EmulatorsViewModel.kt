@@ -51,6 +51,7 @@ class EmulatorsViewModel(
                 records.profileChoices,
                 records.ownSync,
                 records.withoutFile,
+                records.notSetUp,
             )
         val (supported, unsupported) =
             InstalledEmulators.rows(

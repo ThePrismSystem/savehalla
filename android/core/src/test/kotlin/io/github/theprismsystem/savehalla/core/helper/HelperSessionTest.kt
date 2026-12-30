@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -20,6 +21,7 @@ import java.io.PipedOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +56,39 @@ class HelperSessionTest {
     ) {
         val header = HelperJson.json.encodeToString(HelperResponse.serializer(), response).toByteArray()
         FrameCodec.write(fromHelper, header, payload)
+    }
+
+    /** The app and the reader close at the same moment, and one takes the last call while the other looks for it. */
+    @Test
+    fun closingTwiceAtOnceFailsNeither() =
+        runBlocking {
+            repeat(CLOSES) {
+                val closing = HelperSession(NeverEnds(), OutputStream.nullOutputStream(), scope)
+                val call =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        assertFailsWith<HelperUnavailable> { closing.call { Running(it) } }
+                    }
+                val ready = AtomicInteger()
+                val closers =
+                    List(2) {
+                        async(Dispatchers.IO) {
+                            ready.incrementAndGet()
+                            while (ready.get() < 2) Thread.onSpinWait()
+                            closing.close()
+                        }
+                    }
+                closers.awaitAll()
+                call.await()
+            }
+        }
+
+    /** A connection the helper says nothing on until it's closed. */
+    private class NeverEnds : InputStream() {
+        private val closed = CountDownLatch(1)
+
+        override fun read(): Int = (-1).also { closed.await() }
+
+        override fun close() = closed.countDown()
     }
 
     @Test
@@ -242,6 +277,7 @@ class HelperSessionTest {
         }
 
     private companion object {
+        const val CLOSES = 3_000
         const val MANY_EVENTS = 300
         const val POLL_MS = 10L
         const val PKG = "org.dolphinemu.dolphinemu"
