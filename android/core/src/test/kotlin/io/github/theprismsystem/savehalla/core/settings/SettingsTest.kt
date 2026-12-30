@@ -4,7 +4,9 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsTest {
     private val ready =
@@ -25,6 +27,19 @@ class SettingsTest {
         // Signing out keeps the server, so signing in again can tell whether it's another one.
         assertEquals(Account.SignedOut("https://romm.example"), alphaOne.copy(deviceId = null).account)
         assertEquals(Account.SignedOut(null), Settings(deviceId = "dev-1").account)
+    }
+
+    @Test
+    fun anotherAddressOrDeviceIdIsAnotherLibrary() {
+        assertFalse(Settings().isAnotherLibrary("https://romm.example", "dev"))
+        assertFalse(ready.isAnotherLibrary("https://romm.example/", "dev"))
+        assertTrue(ready.isAnotherLibrary("https://other.example", "dev"))
+        assertTrue(ready.isAnotherLibrary("https://romm.example", "dev-2"))
+        val signedOut = ready.copy(deviceId = null, lastDeviceId = "dev")
+        assertFalse(signedOut.isAnotherLibrary("https://romm.example", "dev"))
+        assertTrue(signedOut.isAnotherLibrary("https://romm.example", "dev-2"))
+        // Settings from before the last ID was kept.
+        assertFalse(ready.copy(deviceId = null).isAnotherLibrary("https://romm.example", "dev-2"))
     }
 
     @Test

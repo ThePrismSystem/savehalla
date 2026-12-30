@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -197,5 +198,14 @@ class DefinitionLoaderTest {
                 .first()
         assertFailsWith<IllegalArgumentException> { DefinitionLoader.loadAll(listOf(definition("x", taken))) }
         assertEquals("x", DefinitionLoader.loadAll(listOf(definition("x", "org.x"))).last().id)
+    }
+
+    @Test
+    fun aTwinIsAnotherWatchedPackageWithTheSameLayout() {
+        val all = DefinitionLoader.loadAll()
+        val gold = "org.ppsspp.ppssppgold"
+        assertTrue(all.hasTwin("org.ppsspp.ppsspp", setOf("org.ppsspp.ppsspp", gold)))
+        assertFalse(all.hasTwin("org.ppsspp.ppsspp", setOf("org.ppsspp.ppsspp", "org.dolphinemu.dolphinemu")))
+        assertFalse(all.hasTwin("com.example.unknown", setOf(gold)))
     }
 }
