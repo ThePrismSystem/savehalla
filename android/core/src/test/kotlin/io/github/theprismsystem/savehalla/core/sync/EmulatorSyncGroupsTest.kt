@@ -83,6 +83,14 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(1, states.size)
     }
 
+    @Test
+    fun aMelonStateInOtherCaseFindsItsGame() {
+        melonGame()
+        write("kart (usa).ml1", "state", under = games)
+        sync(listOf(dolphin, melon), forPackage = melonPkg)
+        assertEquals(1, states.size)
+    }
+
     private fun melonGame(prefs: String? = null): File {
         settings.update { it.copy(watched = setOf(melonPkg)) }
         val library = """<set name="rom_search_dirs"><string>${games.path}</string></set>"""

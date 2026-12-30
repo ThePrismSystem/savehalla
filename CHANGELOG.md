@@ -10,8 +10,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Changed
 
-- When you turn on an emulator, SaveHalla now syncs its saves immediately. Before, they waited until
-  you closed the emulator, or until the check every 6 hours.
+- When you turn on an emulator that is not running, SaveHalla now syncs its saves immediately.
+  Before, they waited until you closed the emulator, or until the check every 6 hours.
 
 ### Fixed
 
