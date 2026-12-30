@@ -15,6 +15,7 @@
     <string name="status_uploading_one">Uploading %1$s.</string>
     <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
     <plurals name="status_needs_answer"><item quantity="one">One question needs an answer.</item><item quantity="other">%d questions need an answer.</item></plurals>
+    <plurals name="status_noted"><item quantity="one">One emulator has a problem for you to check.</item><item quantity="other">%d emulators have a problem for you to check.</item></plurals>
     <plurals name="status_failing"><item quantity="one">One sync failed. SaveHalla will try again.</item><item quantity="other">%d syncs failed. SaveHalla will try again.</item></plurals>
     <plurals name="status_scanning"><item quantity="one">Scanning your game folders. One game so far.</item><item quantity="other">Scanning your game folders. %d games so far.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
@@ -248,6 +249,7 @@
     <string name="notif_failed_text">%s. SaveHalla will try again.</string>
     <string name="notif_profile_title">Pick whose saves to back up</string>
     <string name="notif_profile_text">%s has more than one profile. Choose one under Emulators.</string>
+    <string name="notif_emulator_note_title">Check %s</string>
     <string name="notif_sync_failed_title">Couldn\'t sync %s</string>
     <string name="notif_store_reset_title">Some SaveHalla data started over</string>
     <string name="notif_store_reset_text">%1$s was damaged, so SaveHalla started it over. The damaged copy is kept as %1$s.corrupt.</string>

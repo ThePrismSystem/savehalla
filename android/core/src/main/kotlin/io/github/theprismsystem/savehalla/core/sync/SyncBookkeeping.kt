@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
@@ -64,6 +65,53 @@ internal fun SyncStores.forgetLaterDiscs(
         all.copy(games = all.games - later, conflicts = all.conflicts.filterKeys { it.game !in later })
     }
 }
+
+/**
+ * Moves what was recorded of [pkg]'s Switch updates and DLC to their games among [targets], from when each was
+ * taken for a game. A game with a newer record of its own keeps that. One whose game isn't among them waits.
+ */
+internal fun SyncStores.giveAddOnsToTheirGames(
+    pkg: String,
+    targets: List<GameTarget>,
+) {
+    val addOns =
+        library
+            .read()
+            .games
+            .filter { it.isAddOn }
+            .associate { GameKey(pkg, it.path) to it.titleId }
+    val games = targets.groupBy { it.game.titleId }
+
+    // Of two files of one game, that of the same RomM game takes the record.
+    fun moves(all: SyncRecords) =
+        all.games.filterKeys { it in addOns }.mapNotNull { (key, record) ->
+            games[addOns[key]]?.maxBy { it.romId == record.romId }?.let { Move(key, record, it) }
+        }
+    val known = records.read()
+    if (known.conflicts.keys.none { it.game in addOns } && moves(known).isEmpty()) return
+    records.update { all ->
+        val moves = moves(all)
+        // The last one stands: that of the game's own RomM game, then the newest.
+        val own =
+            moves.map { it.to }.distinct().mapNotNull { to ->
+                GameKey(pkg, to.game.path).let { key -> all.games[key]?.let { Move(key, it, to) } }
+            }
+        val moved =
+            (moves + own)
+                .sortedWith(compareBy({ it.record.romId == it.to.romId }, { it.record.inRommAtMs }))
+                .associate { GameKey(pkg, it.to.game.path) to it.record }
+        all.copy(
+            games = all.games - moves.map { it.from }.toSet() + moved,
+            conflicts = all.conflicts.filterKeys { it.game !in addOns },
+        )
+    }
+}
+
+private class Move(
+    val from: GameKey,
+    val record: GameRecord,
+    val to: GameTarget,
+)
 
 /** Takes back what was asked about the saves of [pkg]'s games at [paths], which don't sync for now. */
 internal fun SyncStores.dropQuestions(

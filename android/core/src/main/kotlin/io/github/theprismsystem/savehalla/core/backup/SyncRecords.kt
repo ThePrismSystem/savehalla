@@ -73,11 +73,13 @@ data class UnfinishedRestore(
     val state: String,
 )
 
-/** What stopped an emulator's last sync run, and when. */
+/** What stopped an emulator's last sync run, or what a run that finished says the player should look at, and when. */
 @Serializable
 data class EmulatorError(
     val message: String,
     val atMs: Long,
+    /** Whether the run finished. */
+    val ran: Boolean = false,
 )
 
 /** Notes [error] for [pkg]. True when its message differs from the one noted before, so the player hears of it. */

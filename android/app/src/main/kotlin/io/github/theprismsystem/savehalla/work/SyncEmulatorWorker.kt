@@ -18,12 +18,12 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.attention
+import io.github.theprismsystem.savehalla.core.status.noteError
 import io.github.theprismsystem.savehalla.core.sync.EmulatorProblem
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
@@ -97,7 +97,7 @@ class SyncEmulatorWorker(
                 when (val problem = ran.first.problemOf()) {
                     EmulatorProblem.Gone -> graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
                     EmulatorProblem.Unchanged -> Unit
-                    is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message)
+                    is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message, problem.ran)
                 }
                 val reported = report(pkg, ran)
                 // A helper that went away mid-run can leave games unread. Run again once it's back.
@@ -219,16 +219,12 @@ class SyncEmulatorWorker(
     }
 }
 
-/** Notes [message] as what's wrong with the emulator's sync, and tells the player when it's new. */
+/** Notes [message] as what's wrong with the emulator, and tells the player when it's new. */
 private fun SyncGraph.noteProblem(
     pkg: String,
     message: String,
+    ran: Boolean = false,
 ) {
-    var isNew = false
-    records.update { all ->
-        val (noted, new) = all.withEmulatorError(pkg, EmulatorError(message, System.currentTimeMillis()))
-        isNew = new
-        noted
-    }
-    if (isNew) notifier.attention(AttentionKind.SYNC_FAILED, nameOf(pkg), message, pkg)
+    val kind = records.noteError(pkg, EmulatorError(message, System.currentTimeMillis(), ran))
+    if (kind != null) notifier.attention(kind, nameOf(pkg), message, pkg)
 }

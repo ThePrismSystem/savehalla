@@ -79,6 +79,23 @@ class StatusModelTest {
         assertEquals(2, StatusModel.failing(records, setOf("org.emu")))
     }
 
+    /** Its saves synced, so no sync failed, but the player should look at the emulator. */
+    @Test
+    fun aNoteOfASyncThatRanIsNoFailure() {
+        val noted = SyncRecords(emulatorErrors = mapOf("org.emu" to EmulatorError("Choose the folder", 1, ran = true)))
+        val watched = setOf("org.emu")
+        assertEquals(0, StatusModel.failing(noted, watched))
+        assertEquals(1, StatusModel.noted(noted, watched))
+        assertEquals(0, StatusModel.noted(noted, emptySet()))
+        assertEquals(mapOf("org.emu" to "Choose the folder"), StatusModel.emulatorFailures(noted, watched))
+        assertEquals(Summary.Noted(1), StatusModel.summary(calm.copy(noted = 1)))
+        assertEquals(Summary.Failing(2), StatusModel.summary(calm.copy(noted = 1, failing = 2)))
+        val uploading = calm.copy(noted = 1, uploading = listOf("Eden"))
+        assertEquals(Summary.Uploading(listOf("Eden")), StatusModel.summary(uploading))
+        val failed = SyncRecords(emulatorErrors = mapOf("org.emu" to EmulatorError("disk full", 1)))
+        assertEquals(0, StatusModel.noted(failed, watched))
+    }
+
     @Test
     fun onlyWatchedEmulatorsCountAsFailing() {
         val records =

@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.library
 
+import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
+import io.github.theprismsystem.savehalla.core.match.TitleIds
 import kotlinx.serialization.Serializable
 
 /** What sigil read from a game file, kept so it doesn't have to be read again. */
@@ -10,6 +12,9 @@ data class GameIdentity(
     val saveId: String,
     val rawSerial: String,
     val features: Int,
-    /** A Switch update or DLC, which has the ID of the game it is for. */
+    /** Whether sigil could read that it's a Switch update or DLC, which takes the console's keys. */
     val addOn: Boolean = false,
-)
+) {
+    /** A Switch update or DLC. [titleId] is then that of the game it is for. */
+    val isAddOn: Boolean get() = addOn || (PlatformSlugs.same(platform, "switch") && TitleIds.isOfAddOn(rawSerial))
+}

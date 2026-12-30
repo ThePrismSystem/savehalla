@@ -4,10 +4,8 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
-import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.hasSizeOf
@@ -27,6 +25,7 @@ internal class SavedGames(
     private val catalog: RommCatalog,
 ) {
     private val shelf = GameShelf(stores.library, reader, definition)
+    private val unnamed = UnnamedGames(shelf, catalog, definition)
     private val inRomm = RommGameSearch(shelf, catalog, stores.answers.read())
 
     /** Notes the games with saves in [area], the only one, or one of several that [find] has looked through. */
@@ -135,37 +134,34 @@ internal class SavedGames(
             }
         }
         nobodys -=
-            nameByTitle(nobodys, area)
+            unnamed
+                .name(nobodys, area)
                 .also { found += it.keys }
                 .values
                 .flatten()
                 .toSet()
+        val standIns = standInsFor(nobodys, area)
+        found += standIns.keys
+        nobodys -= standIns.values.flatten().toSet()
         // A save nobody owns may be of a game whose ID can't be read, which the player is told of.
         val nameless = if (nobodys.isEmpty()) emptyList() else shelf.all.filter { it.identity == null }
         return found + nameless
     }
 
-    /**
-     * The games whose file doesn't give its ID, with the saves [left] that name it instead: RomM has one game
-     * with the ID on the save, and only one file has that game's title.
-     */
-    private fun nameByTitle(
+    /** An update or DLC for each game that has one of the saves [left] but no file known to be it. */
+    private fun standInsFor(
         left: Set<SaveClaim>,
         area: SaveArea.ById,
     ): Map<LocalGame, List<SaveClaim>> =
-        definition.platforms
-            .filter { PlatformSlugs.same(it, SWITCH) }
-            .take(1)
-            .flatMap(catalog::onPlatform)
-            .mapNotNull { rom ->
-                val id = TitleIds.of(rom)?.takeIf { catalog.byTitleId(SWITCH, it).size == 1 }
-                val file = shelf.titled(rom.titleKeys).singleOrNull()?.takeIf { it.identity == null }
-                if (id == null || file == null || left.none { rom.isNamedBy(it) }) {
-                    null
-                } else {
-                    shelf.name(file, GameIdentity(SWITCH, id.uppercase(), id.uppercase(), id.uppercase(), 0))
-                }
-            }.associateWith { area.claimsOf(it, left) }
+        shelf.withoutGame
+            .filter { area.claimsOf(it, left).isNotEmpty() }
+            .groupBy { it.titleId }
+            .values
+            // The one that did before, as it has the record. Else one RomM has, then the largest, which may hold the
+            // game too.
+            .map { all -> all.maxWith(compareBy({ it.standsIn }, { inRomm.romsOf(it).isNotEmpty() }, { it.size })) }
+            .mapNotNull { shelf.keep(it, it.copy(standsIn = true)) }
+            .associateWith { area.claimsOf(it, left) }
 
     /** [games] with those first that look like the RomM games whose IDs are on the saves [left]. */
     private fun likeliestFirst(
@@ -186,12 +182,6 @@ internal class SavedGames(
 
     private fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {
         val id = TitleIds.of(this).orEmpty()
-        val name = claim.owner ?: claim.path
-        return id.isNotEmpty() && listOfNotNull(id, asciiOfHex(id)).any { name.contains(it, ignoreCase = true) }
-    }
-
-    private companion object {
-        /** Its saves are named after nothing but the game's ID, which is all sigil needs to know. */
-        const val SWITCH = "switch"
+        return id.isNotEmpty() && listOfNotNull(id, asciiOfHex(id)).any { claim.names(it) }
     }
 }

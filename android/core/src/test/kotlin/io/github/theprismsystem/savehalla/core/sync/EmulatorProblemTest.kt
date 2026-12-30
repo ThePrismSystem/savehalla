@@ -15,7 +15,8 @@ class EmulatorProblemTest {
         assertEquals(EmulatorProblem.Gone, ran(BackupOutcome.Done(0, 0)))
         assertEquals(EmulatorProblem.Unchanged, ran(BackupOutcome.Retry("RomM can't be reached")))
         assertEquals(EmulatorProblem.Unchanged, ran(BackupOutcome.SignedOut))
-        assertEquals(EmulatorProblem.Noted("why"), ran(BackupOutcome.Done(0, 0), fallback = "why"))
+        assertEquals(EmulatorProblem.Noted("why", ran = true), ran(BackupOutcome.Done(0, 0), fallback = "why"))
+        assertEquals(EmulatorProblem.Noted("why", ran = false), ran(BackupOutcome.SignedOut, "why"))
     }
 
     @Test

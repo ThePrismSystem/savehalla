@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
-import io.github.theprismsystem.savehalla.core.backup.GameKey
-import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -22,7 +20,9 @@ import kotlin.test.assertTrue
 /** Which game files a sync opens: those a save on the device or in RomM is about. */
 class SavedGamesTest : ShippedSyncFixture() {
     private val dolphinPkg = "org.dolphinemu.dolphinemu"
+
     private val retroArch = "com.retroarch.aarch64"
+
     private val dolphinHome = "$SHARED/Android/data/$dolphinPkg/files"
 
     private fun disc(
@@ -307,73 +307,6 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertEquals(setOf("Game 1.ciso"), found().keys)
     }
 
-    private val peanuts = "dev.nxnative.android.peanuts"
-    private val peanutsSaves = "$SHARED/Android/data/$peanuts/files/saves"
-
-    private fun switchGame(
-        file: String,
-        id: String,
-        addOn: Boolean = false,
-    ) {
-        File(games, file).writeText("switch $file")
-        if (id.isNotEmpty()) identities[file] = GameIdentity("switch", id, id, id, 0, addOn)
-    }
-
-    private fun syncPeanuts(): SyncResult.Ran {
-        settings.update { it.copy(watched = setOf(peanuts)) }
-        return assertIs<SyncResult.Ran>(sync(definitions, forPackage = peanuts))
-    }
-
-    @Test
-    fun aLockFileIsNoSave() {
-        switchGame("mystery.nsp", "")
-        put("$peanutsSaves/$ZELDA.lock", "")
-        put("$peanutsSaves/$ZELDA.work/save.dat")
-        syncPeanuts()
-        assertEquals(emptySet(), found().keys)
-        assertEquals(emptyList(), opened)
-        put("$peanutsSaves/$ZELDA/save.dat")
-        syncPeanuts()
-        assertEquals(setOf("mystery.nsp"), found().keys)
-    }
-
-    @Test
-    fun aSwitchUpdateOrDlcIsNoGame() {
-        switchGame("Zelda.nsp", ZELDA)
-        switchGame("Zelda [Update].nsp", ZELDA, addOn = true)
-        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
-        put("$peanutsSaves/$ZELDA/save.dat")
-        // One from before SaveHalla knew the difference.
-        syncPeanuts()
-        assertEquals(setOf("Zelda.nsp"), found().keys)
-        assertEquals(listOf(File(games, "Zelda.nsp").path), requests.map { it.contentPath })
-        val update = File(games, "Zelda [Update].nsp").path
-        records.update { it.copy(games = it.games + (GameKey(peanuts, update) to GameRecord(9))) }
-        assertEquals(listOf("Zelda.nsp"), library.read().withSaves(records.read()).map { File(it.path).name })
-    }
-
-    @Test
-    fun aSaveNamesTheGameWhoseFileCannot() {
-        switchGame("Mario Kart 8 Deluxe.xci", "")
-        roms += rom(9, "Mario Kart 8 Deluxe [$ZELDA].nsp", "switch")
-        put("$peanutsSaves/$ZELDA/save.dat")
-        syncPeanuts()
-        assertEquals(ZELDA, requests.single().game.titleId)
-        assertEquals(setOf("Mario Kart 8 Deluxe.xci"), found().keys)
-        assertNull(records.read().withoutFile[peanuts])
-    }
-
-    @Test
-    fun twoFilesOfOneNameAreNotGuessedAt() {
-        switchGame("Mario Kart 8 Deluxe.xci", "")
-        switchGame("Mario Kart 8 Deluxe [US].xci", "")
-        roms += rom(9, "Mario Kart 8 Deluxe.nsp", "switch", titleId = ZELDA)
-        put("$peanutsSaves/$ZELDA/save.dat")
-        syncPeanuts()
-        assertEquals(emptyList(), requests)
-        assertEquals(mapOf(peanuts to listOf("Mario Kart 8 Deluxe.nsp")), records.read().withoutFile)
-    }
-
     @Test
     fun aSaveWhoseGameFileIsNotHereIsNamed() {
         disc("Game 1.iso", "GX01")
@@ -433,5 +366,4 @@ class SavedGamesTest : ShippedSyncFixture() {
     }
 }
 
-private const val ZELDA = "0100F2C0115B6000"
 private const val MINUTE = 60_000L

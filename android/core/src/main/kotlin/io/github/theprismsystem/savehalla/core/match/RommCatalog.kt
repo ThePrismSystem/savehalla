@@ -74,6 +74,9 @@ val CatalogRom.isArchive: Boolean get() = fsName.substringAfterLast('.').lowerca
 val CatalogRom.titleKeys: List<String>
     get() = listOfNotNull(name, fsName).map(TitleKey::of).filter { it.isNotEmpty() }.distinct()
 
+/** The regions RomM and the file name give this game. */
+val CatalogRom.allRegions: Set<String> get() = regions.map { it.lowercase() }.toSet() + TitleKey.regions(fsName)
+
 fun CatalogRom.hasSizeOf(game: LocalGame): Boolean = game.size in sizes || game.contentSize in sizes
 
 private val ARCHIVES = setOf("zip", "7z", "rar", "tar", "gz", "bz2", "xz")

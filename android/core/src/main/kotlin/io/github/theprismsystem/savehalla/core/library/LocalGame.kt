@@ -25,7 +25,15 @@ data class LocalGame(
     val contentSize: Long? = null,
     /** The emulator packages that have a save of it, or play a game RomM has a save of that this file is. */
     val savedIn: Set<String> = emptySet(),
-)
+    /** An update or DLC file taken for its game, as no other file is known to have that game's ID. */
+    val standsIn: Boolean = false,
+) {
+    /** Its ID, or an update's or DLC's game's. Empty when the file gives none. */
+    val titleId: String get() = identity?.titleId.orEmpty()
+
+    /** A Switch update or DLC that is no game of its own. */
+    val isAddOn: Boolean get() = identity?.isAddOn == true && !standsIn
+}
 
 /** An older version took the start of another disc for a GameCube game's ID, and its system for that one. */
 internal val LocalGame.hasNoRealId: Boolean get() = identity?.titleId?.let(TitleIds::isNone) == true
@@ -44,7 +52,7 @@ data class LibraryIndex(
             records.games.keys
                 .map { it.path }
                 .toSet()
-        return games.filter { (it.savedIn.isNotEmpty() || it.path in synced) && it.identity?.addOn != true }
+        return games.filter { (it.savedIn.isNotEmpty() || it.path in synced) && !it.isAddOn }
     }
 
     /** This index with [games] in place of the ones it has at their paths. */

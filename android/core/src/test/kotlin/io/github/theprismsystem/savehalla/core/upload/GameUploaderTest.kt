@@ -45,7 +45,7 @@ class GameUploaderTest {
 
     private fun opened(game: LocalGame) =
         if (File(game.path).name in addOns) {
-            game.copy(identity = GameIdentity("switch", "0100", "0100", "0100", 0, addOn = true))
+            game.copy(identity = GameIdentity("switch", "0100152000022000", "0100152000022000", "0100152000022800", 0))
         } else {
             game
         }

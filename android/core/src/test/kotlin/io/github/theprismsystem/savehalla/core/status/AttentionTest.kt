@@ -10,16 +10,31 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AttentionTest {
     private val ran = SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList())
+
+    @Test
+    fun aProblemIsToldOnce() {
+        val file = File.createTempFile("records", ".json").also { it.delete() }
+        val records = JsonFileStore(file, SyncRecords.serializer()) { SyncRecords() }
+        assertEquals(AttentionKind.SYNC_FAILED, records.noteError(PKG, EmulatorError("disk full", 1)))
+        assertNull(records.noteError(PKG, EmulatorError("disk full", 2)))
+        val note = EmulatorError("Choose the folder", 3, ran = true)
+        assertEquals(AttentionKind.EMULATOR_NOTE, records.noteError(PKG, note))
+        assertEquals(note, records.read().emulatorErrors[PKG])
+        file.delete()
+    }
 
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
@@ -139,6 +154,12 @@ class AttentionTest {
         assertTrue(settled(AttentionKind.SYNC_FAILED, PKG))
         val off = watching.copy(watched = emptySet())
         assertTrue(settled(AttentionKind.SYNC_FAILED, PKG, off, failed))
+        val noted = SyncRecords(emulatorErrors = mapOf(PKG to EmulatorError("Choose the folder", 1, ran = true)))
+        assertTrue(settled(AttentionKind.SYNC_FAILED, PKG, records = noted))
+        assertFalse(settled(AttentionKind.EMULATOR_NOTE, PKG, records = noted))
+        assertTrue(settled(AttentionKind.EMULATOR_NOTE, PKG, records = failed))
+        assertTrue(settled(AttentionKind.EMULATOR_NOTE, PKG, off, noted))
+        assertTrue(settled(AttentionKind.EMULATOR_NOTE, PKG))
         val asks = SyncRecords(profileChoices = mapOf(PKG to listOf("a", "b")))
         assertFalse(settled(AttentionKind.NEEDS_PROFILE, PKG, records = asks))
         assertTrue(settled(AttentionKind.NEEDS_PROFILE, PKG, off, asks))
