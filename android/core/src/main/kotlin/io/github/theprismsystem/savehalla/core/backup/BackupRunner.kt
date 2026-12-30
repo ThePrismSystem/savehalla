@@ -353,6 +353,9 @@ class BackupRunner(
         }
     }
 
+    /** False once the player has turned the emulator off, or signed out, while a run is under way. */
+    private fun isOn(pkg: String) = settings().backsUp(pkg)
+
     /** Copies a state file out of the save root. One that can't be read is noted on its game and skipped. */
     private suspend fun copied(
         emulator: EmulatorRun,
@@ -378,6 +381,7 @@ class BackupRunner(
         private val layout = emulator.definition.layout
         private val pkg = emulator.pkg
         private val version = environment.emulatorVersion(pkg)
+        private val slot = settings.uploadSlot(deviceId, pkg.takeIf { emulator.hasTwin })
         private val profile = settings.profileOf(pkg, emulator.profile).orEmpty()
         private var uploaded = 0
         private var unchanged = 0
@@ -396,7 +400,7 @@ class BackupRunner(
             val queue = ArrayDeque(plan.collect.filter { it.game.identity != null })
             val putBack = mutableSetOf<String>()
             var stop: BackupOutcome? = null
-            while (stop == null && queue.isNotEmpty()) {
+            while (stop == null && isOn(pkg) && queue.isNotEmpty()) {
                 val target = queue.removeFirst()
                 when (val step = collectOrUpload(target)) {
                     Step.Next -> Unit
@@ -448,8 +452,8 @@ class BackupRunner(
             val putBack = record?.putBackHere == true
             return when {
                 path in plan.force -> Taken.UPLOAD
-                // Put back over itself: RomM has it as the newest already.
-                putBack && result.contentHash == record?.contentHash -> Taken.KEEP
+                // Put back over itself: RomM has it as the newest already, unless it's the other mode's.
+                putBack && result.contentHash == record?.contentHash && record.slot == slot -> Taken.KEEP
                 putBack || result.change == SaveChange.CHANGED -> Taken.UPLOAD
                 result.change == SaveChange.UNCHANGED -> Taken.KEEP
                 path in plan.inRomm -> Taken.RESTORE_AGAIN
@@ -502,7 +506,6 @@ class BackupRunner(
         ): BackupOutcome? {
             val entries = plan.entries[target.game.path].orEmpty()
             return attempt(target, pkg, entries) {
-                val slot = settings.uploadSlot(deviceId, pkg.takeIf { emulator.hasTwin })
                 val stored =
                     client.uploadOnce(
                         records,
@@ -559,7 +562,7 @@ class BackupRunner(
         private suspend fun states(): BackupOutcome? {
             var stop: BackupOutcome? = null
             val pending = plan.states.iterator()
-            while (stop == null && pending.hasNext()) stop = state(pending.next())
+            while (stop == null && isOn(pkg) && pending.hasNext()) stop = state(pending.next())
             return stop
         }
 

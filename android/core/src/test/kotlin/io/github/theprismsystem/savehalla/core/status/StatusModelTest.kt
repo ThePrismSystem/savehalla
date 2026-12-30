@@ -98,6 +98,13 @@ class StatusModelTest {
     }
 
     @Test
+    fun theFirstScanIsSaidToRun() {
+        val scanning = calm.copy(scanned = 12, uploading = listOf("Dolphin"), anythingUploaded = false)
+        assertEquals(Summary.Scanning(12), StatusModel.summary(scanning))
+        assertEquals(Summary.NeedsAnswer(1), StatusModel.summary(scanning.copy(needsAnswer = 1)))
+    }
+
+    @Test
     fun uploading() =
         assertEquals(
             Summary.Uploading(listOf("Dolphin")),

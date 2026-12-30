@@ -26,6 +26,7 @@ object FileHasher {
         val md5 = MessageDigest.getInstance("MD5")
         val sha1 = MessageDigest.getInstance("SHA-1")
         input.eachChunk { buffer, count ->
+            LongReads.awaitTurn()
             crc.update(buffer, 0, count)
             md5.update(buffer, 0, count)
             sha1.update(buffer, 0, count)

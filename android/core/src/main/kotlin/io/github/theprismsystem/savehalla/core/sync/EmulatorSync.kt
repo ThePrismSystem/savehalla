@@ -141,6 +141,7 @@ sealed interface SyncResult {
     }
 }
 
+/** NO_SAVE_ROOT is for an emulator whose save folder was never there. One that is gone fails the run. */
 enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF, RUNNING }
 
 /**
@@ -171,7 +172,10 @@ class EmulatorSync(
         return if (skip != null) {
             SyncResult.Skipped(skip)
         } else {
-            withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+            val result = withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+            // What a pull left because the emulator was turned off, or its mode changed, waits for nothing.
+            val pulls = stores.settings.read().pullsFor(pkg)
+            if (result is SyncResult.Ran && !pulls) result.copy(deferred = emptyList()) else result
         }
     }
 
@@ -362,8 +366,10 @@ class EmulatorSync(
         try {
             val root = stores.rootOfRun(definition, pkg, access)
             if (root == null) {
+                stores.records.update { it.copy(notSetUp = it.notSetUp + pkg) }
                 SyncResult.Skipped(SkipReason.NO_SAVE_ROOT)
             } else {
+                stores.records.update { it.copy(notSetUp = it.notSetUp - pkg) }
                 val watch = WalkWatch(access)
                 val redirects = watch.redirectsFor(definition, pkg, root)
                 val routed = redirects.over(access, root)
@@ -435,7 +441,7 @@ class EmulatorSync(
         val result =
             if (twoWay != null && deviceId != null) {
                 val input =
-                    TwoWayInput(PullPass(run, access) { !twoWay.running(pkg) }, scanned.targets, plan, snapshot) {
+                    TwoWayInput(stores.passOver(run, access, twoWay), scanned.targets, plan, snapshot) {
                         cards.forget()
                         place.look(folders, access).let { it to scan.plan(it, pkg).plan }
                     }
@@ -490,6 +496,8 @@ class EmulatorSync(
         private val pkg = at.pkg
         private val root = at.root
 
+        private fun isOn() = stores.settings.read().backsUp(pkg)
+
         /** [cut] holds the folders whose listing stopped short before this. */
         suspend fun run(cut: Set<String>): SyncResult {
             val watch = WalkWatch(access)
@@ -524,7 +532,7 @@ class EmulatorSync(
                     val results = mutableListOf<SyncResult.Ran>()
                     val waiting = places.map { it.copy(leftOut = settled.leftOut, cut = short) }.iterator()
                     // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
-                    while (waiting.hasNext() && results.all { it.outcome is BackupOutcome.Done }) {
+                    while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                         results += backUp(waiting.next(), pkg, access, runner)
                     }
                     stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
@@ -696,6 +704,13 @@ private suspend fun corePlan(
             ).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, games)
     }
 }
+
+/** Asked again before each write, as the player can start the emulator meanwhile, or turn it off. */
+private fun SyncStores.passOver(
+    run: EmulatorRun,
+    access: SaveRootAccess,
+    twoWay: TwoWay,
+) = PullPass(run, access) { settings.read().pullsFor(run.pkg) && !twoWay.running(run.pkg) }
 
 /** Every save and state file [target] has in this plan. */
 private fun BackupPlan.filesOf(target: GameTarget): Set<String> =

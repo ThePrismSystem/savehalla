@@ -147,6 +147,27 @@ class RetroArchSavesTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun turningRetroArchOffLeavesTheOtherCoresAlone() {
+        play("a.pbp", psx, "swanstation:SwanStation")
+        play("a.z64", n64, "parallel_n64:ParaLLEl N64")
+        roms[1] = rom(21, n64.titleId, "n64")
+        put(
+            "$appData/content_history.lpl",
+            """{"items":[
+            {"path":"${games.path}/a.pbp","core_path":"/cores/swanstation_libretro_android.so"},
+            {"path":"${games.path}/a.z64","core_path":"/cores/parallel_n64_libretro_android.so"}]}""",
+        )
+        put("$home/saves/SwanStation/SLUS-00594_1.mcd")
+        put("$home/saves/ParaLLEl N64/a.srm")
+        whileCollecting = { settings.update { it.copy(watched = emptySet()) } }
+        run(ra)
+        assertEquals(1, requests.size)
+        whileCollecting = {}
+        run(ra)
+        assertTrue("$home/saves/ParaLLEl N64" in requests.map { it.saveRoot.removePrefix(device.path) })
+    }
+
+    @Test
     fun overridesThatAreOffAreLeftAlone() {
         play("a.z64", n64, "parallel_n64:ParaLLEl N64", config = "auto_overrides_enable = \"false\"\n")
         put("$home/config/ParaLLEl N64/ParaLLEl N64.cfg", "savefile_directory = \"$SHARED/elsewhere\"\n")

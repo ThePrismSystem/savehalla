@@ -22,6 +22,8 @@ data class EmulatorRow(
     val syncsItself: Boolean = false,
     /** The games in RomM it has a save of but whose file SaveHalla hasn't found, so they aren't backed up. */
     val withoutFile: List<String> = emptyList(),
+    /** The last sync found no save folder, and none before it did. */
+    val notSetUp: Boolean = false,
 )
 
 /** An installed app's version and the name Android shows for it. */
@@ -37,6 +39,7 @@ data class EmulatorFacts(
     val profiles: Map<String, List<String>> = emptyMap(),
     val ownSync: Set<String> = emptySet(),
     val withoutFile: Map<String, List<String>> = emptyMap(),
+    val notSetUp: Set<String> = emptySet(),
 )
 
 object InstalledEmulators {
@@ -68,6 +71,7 @@ object InstalledEmulators {
                             .orEmpty(),
                         pkg in facts.ownSync,
                         facts.withoutFile[pkg].orEmpty(),
+                        pkg in facts.notSetUp,
                     )
                 }
             }

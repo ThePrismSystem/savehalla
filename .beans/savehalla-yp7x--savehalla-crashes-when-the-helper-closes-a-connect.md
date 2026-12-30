@@ -1,11 +1,11 @@
 ---
 # savehalla-yp7x
 title: SaveHalla crashes when the helper closes a connection during a call
-status: todo
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-30T17:41:50Z
-updated_at: 2026-12-30T17:41:50Z
+updated_at: 2026-12-30T19:20:43Z
 parent: savehalla-oj4d
 ---
 
@@ -13,6 +13,10 @@ parent: savehalla-oj4d
 
 ## Tasks
 
-- [ ] A test that closes the session while calls end
-- [ ] Go through the keys without a copy
-- [ ] Look for the same pattern in other code
+- [x] A test that closes the session while calls end
+- [x] Go through the keys without a copy
+- [x] Look for the same pattern in other code
+
+## Summary of changes
+
+When the connection closes, the session goes through the open calls directly. It no longer copies the list first, which failed if another thread removed the last call at that moment. A test closes 3,000 sessions from two threads at once. It fails with the same error on the old code.

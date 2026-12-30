@@ -29,6 +29,7 @@ import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.clearSettled
 import io.github.theprismsystem.savehalla.work.packagesOf
 import io.github.theprismsystem.savehalla.work.queued
 import io.github.theprismsystem.savehalla.work.queuedPackages
@@ -71,12 +72,14 @@ class StatusViewModel(
             work.getWorkInfosForUniqueWorkFlow(PeriodicCheckWorker.NAME),
             graph.uploading,
             graph.helperRunning,
-        ) { now, sync, periodic, uploading, _ -> build(now, sync, periodic, uploading) }
-            .combine(versions) { state, counts ->
-                state.copy(details = state.details.mapValues { (key, d) -> d.copy(versions = counts[key]) })
-            }.combine(graph.uploadingGame) { state, path ->
-                state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
-            }.flowOn(Dispatchers.IO)
+        ) { now, sync, periodic, uploading, _ ->
+            graph.clearSettled(getApplication<Application>())
+            build(now, sync, periodic, uploading)
+        }.combine(versions) { state, counts ->
+            state.copy(details = state.details.mapValues { (key, d) -> d.copy(versions = counts[key]) })
+        }.combine(graph.uploadingGame) { state, path ->
+            state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
+        }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private fun build(

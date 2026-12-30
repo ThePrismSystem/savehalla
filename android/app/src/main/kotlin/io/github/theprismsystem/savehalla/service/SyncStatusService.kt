@@ -30,6 +30,7 @@ import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.catchUp
+import io.github.theprismsystem.savehalla.work.clearSettled
 import io.github.theprismsystem.savehalla.work.ensureHelper
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -181,8 +182,10 @@ class SyncStatusService : Service() {
     private suspend fun keepStatus() {
         val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
         val syncs = WorkManager.getInstance(this).getWorkInfosByTagFlow(SyncEmulatorWorker.TAG)
-        combine(syncs, ticks) { jobs, _ -> StatusModel.summary(graph.statusInput(jobs)) }
-            .distinctUntilChanged()
+        combine(syncs, ticks) { jobs, _ ->
+            graph.clearSettled(this)
+            StatusModel.summary(graph.statusInput(jobs))
+        }.distinctUntilChanged()
             .collect(graph.notifier::showStatus)
     }
 

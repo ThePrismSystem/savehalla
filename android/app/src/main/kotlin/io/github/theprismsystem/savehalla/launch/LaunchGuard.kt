@@ -15,10 +15,12 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.holding
+import io.github.theprismsystem.savehalla.core.library.LongReads
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.status.Attention
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
@@ -118,7 +120,7 @@ class LaunchGuard(
                 },
                 log = { Log.i(TAG, it) },
             )
-        val decision = check.check(held.pkg, deviceId)
+        val decision = LongReads.pausedFor { check.check(held.pkg, deviceId) }
         val glances = seen
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision)
@@ -137,7 +139,10 @@ class LaunchGuard(
             } else {
                 // Nothing to pull now: RomM's saves wait as conflicts, and the player hears of them.
                 LaunchAnswer(graph.records, held.pkg).leave(decision)
-                shown.games.forEach { graph.notifier.attention(AttentionKind.NEWER_IN_ROMM, it.title) }
+                decision.games.zip(shown.games).forEach { (game, ui) ->
+                    val path = game.target.game.path
+                    graph.notifier.attention(listOf(Attention(AttentionKind.NEWER_IN_ROMM, ui.title, about = path)))
+                }
             }
         }
     }

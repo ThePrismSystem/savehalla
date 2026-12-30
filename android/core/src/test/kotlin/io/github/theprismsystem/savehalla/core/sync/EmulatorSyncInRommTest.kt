@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import kotlin.test.Test
@@ -62,6 +64,42 @@ class EmulatorSyncInRommTest : EmulatorSyncFixture() {
         assertEquals(BackupOutcome.Done(0, 0), outcome(sync(twoWay = twoWay())))
         listFailure = RommException.Unauthorized()
         assertEquals(BackupOutcome.SignedOut, outcome(sync(twoWay = twoWay())))
+    }
+
+    /** Two-way sync whose settings change by [change] while RomM is asked for its saves. */
+    private fun changingMeanwhile(change: (Settings) -> Settings): TwoWay {
+        val asked = twoWay()
+        val source =
+            object : SaveSource by asked.source {
+                override suspend fun saves(
+                    romIds: List<Int>,
+                    slot: String,
+                    deviceId: String,
+                ) = asked.source.saves(romIds, slot, deviceId).also { _ -> settings.update(change) }
+            }
+        return TwoWay(source, asked.puller, asked.running)
+    }
+
+    @Test
+    fun aRunWhoseEmulatorIsTurnedOffOrModeChangesPullsNothing() {
+        write(gci)
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        sync(twoWay = twoWay())
+        unchanged()
+        keepUploads()
+        remoteSaves = remoteSaves.map { it.copy(id = 9, updatedAt = "2026-12-24T10:00:00", contentHash = "theirs") }
+        val changes =
+            listOf<(Settings) -> Settings>(
+                { it.copy(watched = emptySet()) },
+                { it.copy(mode = SyncMode.BACKUP_ONLY) },
+            )
+        changes.forEach { change ->
+            val ran = assertIs<SyncResult.Ran>(sync(twoWay = changingMeanwhile(change)))
+            assertEquals(0, ran.pulled)
+            assertEquals(emptyList(), ran.deferred)
+            settings.update { it.copy(watched = setOf(pkg), mode = SyncMode.TWO_WAY) }
+        }
+        assertEquals(1, assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).pulled)
     }
 
     @Test

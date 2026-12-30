@@ -1,7 +1,10 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
+import io.github.theprismsystem.savehalla.core.settings.Account
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import java.io.File
@@ -21,11 +24,15 @@ enum class AttentionKind {
     HELPER_NAME_TAKEN,
 }
 
-/** One notification for the player: [name] is the game's or the emulator's, [detail] what went wrong. */
+/**
+ * One notification for the player: [name] is the game's or the emulator's, [detail] what went wrong.
+ * [about] is the game's path or the emulator's package, to know later whether it's settled.
+ */
 data class Attention(
     val kind: AttentionKind,
     val name: String?,
     val detail: String? = null,
+    val about: String? = null,
 )
 
 /**
@@ -42,10 +49,12 @@ fun SyncResult.Ran.attention(
             .firstOrNull { it.key !in before.conflicts }
             ?.path
     return listOfNotNull(
-        which?.let { Attention(AttentionKind.WHICH_GAME, File(it).name) },
-        after.newError(before)?.let { (path, error) -> Attention(AttentionKind.UPLOAD_FAILED, File(path).name, error) },
-        conflict?.let { Attention(AttentionKind.CONFLICT, File(it).name) },
-        deferred.firstOrNull()?.let { Attention(AttentionKind.NEWER_IN_ROMM, File(it).name) },
+        which?.let { Attention(AttentionKind.WHICH_GAME, File(it).name, about = it) },
+        after.newError(before)?.let { (path, error) ->
+            Attention(AttentionKind.UPLOAD_FAILED, File(path).name, error, path)
+        },
+        conflict?.let { Attention(AttentionKind.CONFLICT, File(it).name, about = it) },
+        deferred.firstOrNull()?.let { Attention(AttentionKind.NEWER_IN_ROMM, File(it).name, about = it) },
     )
 }
 
@@ -70,5 +79,60 @@ private fun SyncRecords.newError(before: SyncRecords): Pair<String, String>? =
 fun List<Pair<LaunchOffer, PullOutcome>>.attention(titleOf: (LaunchOffer) -> String?): List<Attention> {
     val signedOut = Attention(AttentionKind.SIGNED_OUT, null).takeIf { any { it.second == PullOutcome.SignedOut } }
     val waiting = filter { it.second != PullOutcome.Pulled && it.second != PullOutcome.SignedOut }
-    return listOfNotNull(signedOut) + waiting.map { Attention(AttentionKind.CONFLICT, titleOf(it.first)) }
+    return listOfNotNull(signedOut) +
+        waiting.map {
+            Attention(AttentionKind.CONFLICT, titleOf(it.first), about = it.first.target.game.path)
+        }
 }
+
+/** What tells whether a notification still needs the player. */
+class Unsettled(
+    private val settings: Settings,
+    private val records: SyncRecords,
+    private val pending: PendingAnswers,
+    private val helperRunning: Boolean,
+) {
+    /**
+     * Whether the notification of [kind] about [about], shown at [shownAtMs], has nothing left to say. One
+     * that is about nothing known, as from an older version, stays until the player clears it.
+     */
+    fun isSettled(
+        kind: AttentionKind,
+        about: String?,
+        shownAtMs: Long,
+    ): Boolean =
+        when (kind) {
+            AttentionKind.SIGNED_OUT -> settings.account is Account.SignedIn
+            AttentionKind.HELPER_STOPPED, AttentionKind.HELPER_START_SCRIPT, AttentionKind.HELPER_NAME_TAKEN ->
+                helperRunning
+            else -> about != null && isSettledFor(kind, about, shownAtMs)
+        }
+
+    private fun isSettledFor(
+        kind: AttentionKind,
+        about: String,
+        shownAtMs: Long,
+    ): Boolean =
+        when (kind) {
+            AttentionKind.WHICH_GAME -> pending.emulatorOf(about) == null
+            AttentionKind.UPLOAD_FAILED -> recordsOf(about).none { it.problem != null }
+            AttentionKind.CONFLICT -> !hasConflict(about)
+            AttentionKind.NEWER_IN_ROMM ->
+                !hasConflict(about) && recordsOf(about).any { (it.syncedAtMs ?: Long.MIN_VALUE) > shownAtMs }
+            AttentionKind.SYNC_FAILED -> about !in records.emulatorErrors || about !in settings.watched
+            AttentionKind.NEEDS_PROFILE ->
+                about !in settings.watched ||
+                    settings.profiles[about] in records.profileChoices[about].orEmpty() ||
+                    about !in records.profileChoices
+            // The others tell of something that happened, which nothing undoes.
+            else -> false
+        }
+
+    private fun recordsOf(path: String) =
+        records.games.filterKeys { it.path == path && it.pkg in settings.watched }.values
+
+    private fun hasConflict(path: String) = records.conflicts.values.any { it.path == path }
+}
+
+/** When the game's save last went up or came down. */
+private val GameRecord.syncedAtMs: Long? get() = listOfNotNull(uploadedAtMs, pulledAtMs).maxOrNull()

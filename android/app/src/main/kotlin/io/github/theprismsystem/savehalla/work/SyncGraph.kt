@@ -255,6 +255,11 @@ class SyncGraph private constructor(
             failing = StatusModel.failing(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
             leftOut = records.read().leftOutCount(settings.read().watched),
+            scanned =
+                library
+                    .read()
+                    .games.size
+                    .takeIf { running.isNotEmpty() && times.read().libraryMs == 0L && records.read().games.isEmpty() },
             anythingUploaded =
                 records
                     .read()

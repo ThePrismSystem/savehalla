@@ -1,11 +1,11 @@
 ---
 # savehalla-sn4n
 title: Versions hides the backups of the other sync mode
-status: todo
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-30T17:58:46Z
-updated_at: 2026-12-30T17:58:46Z
+updated_at: 2026-12-30T19:20:43Z
 parent: savehalla-oj4d
 ---
 
@@ -13,6 +13,10 @@ Back up only keeps saves in the slot of the device. Two-way sync keeps them in t
 
 ## Tasks
 
-- [ ] List the versions of both slots, and say which slot each one is from
-- [ ] Restore a version from each slot in each mode
-- [ ] Correct the text for an empty list
+- [x] List the versions of both slots, and say which slot each one is from
+- [x] Restore a version from each slot in each mode
+- [x] Correct the text for an empty list
+
+## Summary of changes
+
+Versions lists the slots of both modes, and each row shows "Two-way sync" or "Backup". Restore works for each row in each mode, because it does not depend on the slot. After a restore from the slot of the other mode, the next sync sends the save. The text for an empty list names both.

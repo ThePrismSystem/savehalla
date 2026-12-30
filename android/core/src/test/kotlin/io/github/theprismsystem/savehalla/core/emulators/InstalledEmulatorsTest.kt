@@ -74,6 +74,12 @@ class InstalledEmulatorsTest {
     }
 
     @Test
+    fun anEmulatorWithoutASaveFolderYetIsNotSetUp() {
+        val (supported, _) = rows(facts = EmulatorFacts(notSetUp = setOf(ppsspp)))
+        assertEquals(listOf(false, true), supported.map { it.notSetUp })
+    }
+
+    @Test
     fun profilesShownOnlyWhenSeveral() {
         val (supported, _) =
             rows(

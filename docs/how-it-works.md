@@ -114,6 +114,9 @@ The popup needs permission to show on top of other apps. The helper gives this p
 first time that it is necessary. If Android refuses, the choice waits on the Status screen. A
 notification tells you that RomM has a newer save.
 
+SaveHalla has 2 seconds for this check. While it runs, SaveHalla's own work on large game files
+waits.
+
 SaveHalla does the same check for RetroArch and WatermelonDS games, in the folder where each game
 saves.
 
@@ -191,9 +194,9 @@ slot, unless the RomM administrator changed it.
 
 To see the versions of a game that RomM has, tap the game on the Games screen, or press Y on it.
 The list shows the newest version first, with the time and the device of each one. It contains the
-versions in the slot to which this device uploads. That is the device's own slot in Back up only,
-and `autosave` in two-way sync. If two emulators play the game, the list shows the saves of the
-emulator that synced it last.
+versions of both sync modes, and each row shows its mode. "Backup" is a version in this device's own
+slot, and "Two-way sync" is one in the slot `autosave`. If two emulators play the game, the list
+shows the saves of the emulator that synced it last.
 
 Restore copies a version to the device. Close the emulator first. SaveHalla then does these steps:
 
@@ -266,7 +269,7 @@ makes a new file each time that you must start the helper, and deletes it when t
 
 If Start at boot is on, SaveHalla starts the helper again after each restart of the device. If the
 helper stops, the Status screen tells you and shows a button to start it. The notification also
-tells you. Tap it to open SaveHalla.
+tells you. Tap it to open SaveHalla. SaveHalla removes a notification when its problem is solved.
 
 The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so the helper uses that file:

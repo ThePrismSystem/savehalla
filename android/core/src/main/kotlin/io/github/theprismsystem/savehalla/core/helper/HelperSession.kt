@@ -168,7 +168,8 @@ class HelperSession(
 
     private fun shutDown() {
         closed = true
-        pending.keys.toList().forEach { id -> pending.remove(id)?.completeExceptionally(HelperGone()) }
+        // Over the live map: calls end while this runs, and a copy of a map that empties meanwhile can't be made.
+        pending.keys.forEach { id -> pending.remove(id)?.completeExceptionally(HelperGone()) }
     }
 
     companion object {

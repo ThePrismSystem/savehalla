@@ -60,7 +60,9 @@ class SyncEmulatorWorker(
             if (client == null || !graph.settings.read().backsUp(pkg)) {
                 Result.success()
             } else {
-                withContext(Dispatchers.IO) { coroutineScope { withHelper(pkg, client) } }
+                withContext(Dispatchers.IO) {
+                    coroutineScope { withHelper(pkg, client) }
+                }.also { graph.clearSettled(applicationContext) }
             }
         }
     }
@@ -92,7 +94,7 @@ class SyncEmulatorWorker(
     ): Result =
         runCatching { sync(pkg, client, session) }.fold(
             onSuccess = { ran ->
-                when (val problem = ran.first.problemOf(graph.nameOf(pkg))) {
+                when (val problem = ran.first.problemOf()) {
                     EmulatorProblem.Gone -> graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
                     EmulatorProblem.Unchanged -> Unit
                     is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message)
@@ -168,7 +170,7 @@ class SyncEmulatorWorker(
             is BackupOutcome.NeedsProfile -> {
                 // Asked once for the same profiles. Choosing one queues the next run.
                 if (before.profileChoices[pkg] != outcome.profiles) {
-                    graph.notifier.attention(AttentionKind.NEEDS_PROFILE, graph.nameOf(pkg))
+                    graph.notifier.attention(AttentionKind.NEEDS_PROFILE, graph.nameOf(pkg), about = pkg)
                 }
                 Result.success()
             }
@@ -228,5 +230,5 @@ private fun SyncGraph.noteProblem(
         isNew = new
         noted
     }
-    if (isNew) notifier.attention(AttentionKind.SYNC_FAILED, nameOf(pkg), message)
+    if (isNew) notifier.attention(AttentionKind.SYNC_FAILED, nameOf(pkg), message, pkg)
 }

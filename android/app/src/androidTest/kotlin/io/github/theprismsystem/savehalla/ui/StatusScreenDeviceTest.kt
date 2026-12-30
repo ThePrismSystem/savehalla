@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui
 
+import android.view.KeyEvent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
@@ -194,5 +197,40 @@ class StatusScreenDeviceTest {
         games = listOf(row("Pikmin", RowKind.UPLOADED)) + recent
         gameRow("Pikmin").assertIsDisplayed()
         gameRow("Crazy Taxi").assertIsFocused()
+    }
+
+    @Test
+    fun theFirstQuestionComesIntoView() {
+        val many = List(30) { row("Game $it", RowKind.UPLOADED) }
+        var asked by mutableStateOf(emptyList<StatusRow>())
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, asked, many, emptyMap(), false, now, now),
+                    StatusActions(),
+                )
+            }
+        }
+        rule.onNode(hasScrollAction()).performScrollToIndex(20)
+        rule.waitForIdle()
+        asked = needs
+        gameRow("Pokemon XG").assertIsDisplayed()
+    }
+
+    @Test
+    fun xOpensTheNextQuestionWithoutAFocusedRow() {
+        var answered = 0
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, emptyList(), emptyList(), emptyMap(), false, now, now),
+                    StatusActions(onAnswerNext = { answered++ }),
+                )
+            }
+        }
+        rule.waitForIdle()
+        // As the system sends it: only a key from the window's own queue counts as unhandled.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_X)
+        rule.runOnIdle { assertEquals(1, answered) }
     }
 }

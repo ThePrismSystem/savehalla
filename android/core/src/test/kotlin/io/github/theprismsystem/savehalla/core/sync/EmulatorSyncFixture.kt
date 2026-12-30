@@ -186,6 +186,9 @@ abstract class EmulatorSyncFixture {
     protected var cardOwner: String? = null
     protected var answer: CollectResult? = null
 
+    /** Runs as a save is collected. */
+    protected var whileCollecting: () -> Unit = {}
+
     protected val collector =
         object : SaveCollector {
             override fun collect(
@@ -194,6 +197,7 @@ abstract class EmulatorSyncFixture {
             ): CollectResult {
                 requests += request
                 into.writeText("unit")
+                whileCollecting()
                 return answer
                     ?: CollectResult.Collected("save.gci", "content", SaveChange.CHANGED, byteArrayOf(1))
             }

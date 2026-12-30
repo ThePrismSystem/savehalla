@@ -1,17 +1,22 @@
 package io.github.theprismsystem.savehalla.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
@@ -117,6 +122,31 @@ class SetupDeviceTest {
         assertFalse(tried)
         rule.onNodeWithText(text(R.string.action_use_http)).performClick()
         assertTrue(tried)
+    }
+
+    @Test
+    fun confirmingTheAddressClosesTheKeyboard() {
+        val calls = mutableListOf<String>()
+        val keyboard =
+            object : SoftwareKeyboardController {
+                override fun show() = Unit
+
+                override fun hide() {
+                    calls += "hide"
+                }
+            }
+        rule.setContent {
+            CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+                SaveHallaTheme {
+                    val typed = state(SetupStep.SIGN_IN, SignInUi.Address("romm.lan"))
+                    SetupFlow(typed, SetupActions(onCheck = { calls += "check" }), null, EmulatorsActions())
+                }
+            }
+        }
+        rule.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf("hide", "check"), calls)
+        rule.onNodeWithText(text(R.string.action_continue)).performClick()
+        assertEquals(listOf("hide", "check", "hide", "check"), calls)
     }
 
     @Test
