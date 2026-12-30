@@ -88,7 +88,7 @@ class SigilLayoutsDeviceTest {
         SyntheticSfo.write(sfo, mapOf("TITLE_ID" to "BLUS31426", "CATEGORY" to "HG", "TITLE" to "SaveHalla Test"))
         user(root)
         File(root, "dev_hdd0/home/00000001/savedata").mkdirs()
-        assertEquals(CollectResult.NoSaves, collect("aps3e", sfo, "ps3", root))
+        assertEquals(CollectResult.NoSaves(), collect("aps3e", sfo, "ps3", root))
     }
 
     /** Collects for [game], told rather than read, as these systems' game files are too large to fake here. */

@@ -217,6 +217,10 @@ fun SyncRecords.withoutCore(): Set<String> = noCore.filter(::onlyThere).map { it
 fun SyncRecords.leftOutOf(watched: Set<String>): Map<String, LeftOut> =
     leftOut.filterKeys { it.pkg in watched && onlyThere(it) }.mapKeys { it.key.path }
 
+/** How many games of the [watched] packages can't be backed up, those without a known core included. */
+fun SyncRecords.leftOutCount(watched: Set<String>): Int =
+    (leftOutOf(watched).keys + noCore.filter { it.pkg in watched && onlyThere(it) }.map { it.path }).size
+
 private fun SyncRecords.onlyThere(key: GameKey) = games.keys.none { it.path == key.path && it.pkg != key.pkg }
 
 /** [pkg]'s records by game path. */

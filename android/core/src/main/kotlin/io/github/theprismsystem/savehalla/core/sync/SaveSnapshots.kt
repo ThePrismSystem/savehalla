@@ -4,13 +4,18 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import io.github.theprismsystem.savehalla.core.files.Walked
 
-/** The files directly in the root and everything under the save and state folders, relative to the root. */
+/**
+ * Everything under the save and state [folders], relative to the root, and with [withRoot] the files directly
+ * in it. The root of a RetroArch core's folders is only what they have in common. When they are on two storage
+ * volumes that is /storage, which no app can list.
+ */
 internal suspend fun snapshot(
     root: String,
     folders: List<String>,
     access: SaveRootAccess,
+    withRoot: Boolean,
 ): SaveSnapshot {
-    val top = access.walk(root, 1)
+    val top = if (withRoot) access.walk(root, 1) else null
     val below = folders.map { folder -> folder to access.walk("$root/$folder", FolderWalk.MAX_DEPTH) }
     val entries =
         top?.entries.orEmpty().filter { !it.isDirectory } +

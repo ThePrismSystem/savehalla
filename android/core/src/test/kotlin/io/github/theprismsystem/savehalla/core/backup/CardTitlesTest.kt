@@ -35,6 +35,34 @@ class CardTitlesTest {
     }
 
     @Test
+    fun aNewCardGetsTheTitleOfTheDatabase() {
+        val guess = { name: String -> CardTitles.guessFor(target("/g/$name.chd", 3, "S", "S", "psx")) }
+        val spyro = "Spyro - Year of the Dragon (USA)"
+        assertEquals("$spyro.cue", guess(spyro))
+        assertEquals("$spyro.cue", guess("$spyro (Rev 1)"))
+        assertEquals("$spyro.cue", guess("$spyro (v1.1) [SCUS-94467]"))
+        assertEquals("$spyro.cue", guess("$spyro [SCUS-94467]"))
+        assertEquals("Lunar (USA).cue", guess("Lunar (USA) (Disc 1)"))
+        assertEquals("Crash (Europe) (En,Fr,De).cue", guess("Crash (Europe) (En,Fr,De)"))
+        assertEquals("Crash (USA, Europe).cue", guess("Crash (USA, Europe)"))
+        // The database has another title for these, or none.
+        assertNull(guess("Crash (USA) (Demo)"))
+        assertNull(guess("Crash (Rev 1)"))
+        assertNull(guess("Crash"))
+    }
+
+    @Test
+    fun ofSeveralCardsTheOneTheEmulatorOpensCounts() {
+        val game = target("/g/Spyro (USA) (Rev 1).chd", 4, "SCUS-94467", "SCUS-94467", "psx")
+        val hiding = "memcards/Spyro (USA) (Rev 1)_1.mcd"
+        val real = "memcards/Spyro (USA)_1.mcd"
+        val copy = "memcards/Copy of Spyro_1.mcd"
+        val find = { listing: List<String> -> CardTitles.contentPathFor(game, { listOf("SCUS-94467") }, listing) }
+        assertEquals("Spyro (USA).cue", find(listOf(copy, hiding, real)))
+        assertEquals("Copy of Spyro.cue", find(listOf(copy, hiding)))
+    }
+
+    @Test
     fun slotTwoCardsAndOtherFilesAreSkipped() {
         val listing = listOf("memcards/Final Fantasy VII_2.mcd", "settings.ini")
         assertNull(CardTitles.contentPathFor(ff7, { error("read $it") }, listing))

@@ -71,6 +71,18 @@ All notable changes to SaveHalla are documented in this file. The format follows
   emulator is no longer an answer.
 - SaveHalla no longer writes a save while another build of the emulator uses the same save folder.
 - The popup at the start of a game now also finds saves of games that you never played on this device.
+- RetroArch: if a shared Dreamcast, Sega CD or Saturn memory card has saves of an unknown game, Games now
+  shows their names. Before, SaveHalla left them out without a message.
+- RetroArch: Sega CD and Saturn games without a save no longer show as failed.
+- RetroArch: two-way sync now works if saves and states are on two different storage volumes.
+- RetroArch: SaveHalla now finds the history in the folder that you choose in RetroArch.
+- DuckStation: a save from RomM for a game with a revision in its file name now goes to the card that
+  DuckStation opens. If more than one card has saves of a game, SaveHalla uses the correct card.
+- The Status screen now also counts RetroArch games without a known core as not backed up.
+- A damaged memory card no longer stops the backup of the emulator's other games.
+- A failed restore from the Versions screen no longer shows as a failed sync until the next upload.
+- If a hack has the same game ID as the original game and only the original is in RomM, SaveHalla now
+  finds the original.
 - hakuX: the first download after an update from 0.1.0-alpha.2 no longer asks a question.
 
 ### Security

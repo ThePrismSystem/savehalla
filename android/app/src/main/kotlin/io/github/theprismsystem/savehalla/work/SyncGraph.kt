@@ -11,7 +11,7 @@ import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.leftOutOf
+import io.github.theprismsystem.savehalla.core.backup.leftOutCount
 import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -250,7 +250,7 @@ class SyncGraph private constructor(
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
             failing = StatusModel.failing(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
-            leftOut = records.read().leftOutOf(settings.read().watched).size,
+            leftOut = records.read().leftOutCount(settings.read().watched),
             anythingUploaded =
                 records
                     .read()

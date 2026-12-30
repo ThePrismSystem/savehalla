@@ -120,7 +120,7 @@ fun EmulatorRun.pullPass(
 class PullRunner(
     private val client: SaveSource,
     private val restorer: SaveRestorer,
-    private val records: JsonFileStore<SyncRecords>,
+    internal val records: JsonFileStore<SyncRecords>,
     private val settings: () -> Settings,
     private val environment: PullEnvironment,
 ) {

@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gci
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.Refusal
@@ -273,6 +274,22 @@ class VersionsTest {
             },
         )
         assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun aFailedRestoreIsNoErrorOfTheGame() {
+        restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
+        val key = GameKey(PKG, gshe.game.path)
+        val restore = { runBlocking { versions.restore(gshe.game.path, save(2, "x"), PKG) } }
+        restore()
+        assertEquals(null, records.read().games[key])
+        val before = GameRecord(1, errors = GameErrors(save = "couldn't upload"))
+        records.update { it.copy(games = mapOf(key to before, GameKey(PKG, "/g/other.iso") to GameRecord(2))) }
+        restore()
+        assertEquals(before.errors, records.read().games[key]?.errors)
+        restorer.result = RestoreResult.Refused(Refusal.PickProfile(listOf("1", "2")))
+        restore()
+        assertEquals(before.errors, records.read().games[key]?.errors)
     }
 
     @Test

@@ -55,7 +55,7 @@ class SigilSaveCollector(
                 )
             if (result.unitSize == 0L || result.artifact.isEmpty()) {
                 into.delete()
-                CollectResult.NoSaves
+                CollectResult.NoSaves(result.unowned)
             } else {
                 CollectResult.Collected(
                     result.artifact,

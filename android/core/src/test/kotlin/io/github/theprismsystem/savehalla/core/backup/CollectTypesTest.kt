@@ -30,7 +30,7 @@ class CollectTypesTest {
         assertEquals(collected(byteArrayOf(4)), collected(byteArrayOf(4)))
         assertEquals(collected(byteArrayOf(4)).hashCode(), collected(byteArrayOf(4)).hashCode())
         assertNotEquals(collected(byteArrayOf(4)), collected(byteArrayOf(5)))
-        assertNotEquals<Any>(collected(byteArrayOf(4)), CollectResult.NoSaves)
+        assertNotEquals<Any>(collected(byteArrayOf(4)), CollectResult.NoSaves())
     }
 
     @Test

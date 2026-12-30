@@ -115,13 +115,14 @@ class RetroArchConfigTest {
 
     @Test
     fun anEmptyHistoryPathFallsBackToTheHistoryFolder() {
-        val config = parse("content_history_path = \"\"\ncontent_history_dir = \"/storage/emulated/0/RA/history\"\n")
+        val config =
+            parse("content_history_path = \"\"\ncontent_history_directory = \"/storage/emulated/0/RA/history\"\n")
         assertEquals("/storage/emulated/0/RA/history/content_history.lpl", config.historyFile)
     }
 
     @Test
     fun anEmptyHistoryFolderMeansTheAppsFolder() {
-        assertEquals("$appData/content_history.lpl", parse("content_history_dir = \"\"\n").historyFile)
+        assertEquals("$appData/content_history.lpl", parse("content_history_directory = \"\"\n").historyFile)
     }
 
     @Test

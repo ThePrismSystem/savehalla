@@ -413,7 +413,7 @@ class BackupRunner(
                             unit,
                         )
                 ) {
-                    CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, identity) }
+                    is CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, identity, result.unowned) }
                     is CollectResult.Collected ->
                         when (taken(target, result)) {
                             Taken.UPLOAD -> upload(target, result, unit, base).toStep()
@@ -446,29 +446,17 @@ class BackupRunner(
             }
         }
 
-        /**
-         * Sigil found none of the game's saves in the files found for it, so nothing in them is
-         * backed up. The player hears of it when those are cards holding only other games' saves,
-         * or files where the emulator keeps saves. An installed game's own files and blank cards
-         * are no saves.
-         */
+        /** Sigil found none of the game's saves in the files found for it, but saves with no owner named [unowned]. */
         private fun noteNoSaves(
             target: GameTarget,
             identity: GameIdentity,
+            unowned: List<String>,
         ) {
             val files = plan.entries[target.game.path].orEmpty()
             val redirects = Redirects(emulator.redirectsFor(identity))
-            val owners =
-                files.keys
-                    .flatMap { collector.cardIds(layout, emulator.saveRoot, redirects.real(emulator.saveRoot, it)) }
-                    .distinct()
-            val missed = files.keys.filter(SaveLocator::isSaveFile)
-            val why =
-                when {
-                    owners.isNotEmpty() -> OTHERS_CARD + owners.joinToString(", ")
-                    missed.isNotEmpty() -> NOT_COLLECTED + missed.joinToString(", ") { it.substringAfterLast('/') }
-                    else -> return
-                }
+            val missed =
+                MissedSaves { collector.cardIds(layout, emulator.saveRoot, redirects.real(emulator.saveRoot, it)) }
+            val why = missed.why(files.keys, unowned) ?: return
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {
                     it.copy(snapshot = it.snapshot + files, errors = it.errors.copy(save = why))
@@ -610,11 +598,6 @@ class BackupRunner(
     private enum class Taken { UPLOAD, KEEP, RESTORE_AGAIN }
 
     private fun BackupOutcome?.toStep(): Step = this?.let { Step.Stop(it) } ?: Step.Next
-
-    private companion object {
-        const val OTHERS_CARD = "The memory card found for this game only holds saves of other games: "
-        const val NOT_COLLECTED = "Found save files for this game but couldn't back them up: "
-    }
 }
 
 /**

@@ -126,7 +126,8 @@ Sources:
 - Save layout in sigil: `duckstation`
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`. SaveHalla does not back up the resume state, `<serial>_resume.sav`.
 - Memory cards have the name of the game, so SaveHalla finds a game's card by the IDs on the card
-- If there is no card yet, a save from RomM goes to a new card. The card has the name of the ROM file without its disc number, if that name has a region such as `(USA)`. Most of DuckStation's titles have this form.
+- If there is no card yet, a save from RomM goes to a new card. The card has the name of the ROM file without its disc number, its revision and the text in square brackets, if that name has a region such as `(USA)`. Most of DuckStation's titles have this form. SaveHalla does not restore to a name with other tags, such as `(Demo)`.
+- If more than one card has saves of a game, SaveHalla uses the card with this name. If there is none, it uses the card that changed last.
 
 Sources:
 
@@ -137,6 +138,7 @@ Sources:
 - DuckStation 0.1-8969 on a device: game folders are the string set GameList/RecursivePaths
 - src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings, a relative path being below the data folder
 - src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card\<n>Path, below the card folder when relative, else shared_card_\<n>.mcd
+- src/core/system.cpp GetMemoryCardPathForSlot and data/resources/gamedb.yaml saveName: a card by title takes the database's save name, which has the region and no revision
 - src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are \<serial>.ini in the game settings folder, and its [MemoryCards] Card\<n>Type and Card\<n>Path win over the global ones
 - src/core/system.cpp GetMemoryCardPathForSlot, src/core/game_database.cpp GetSaveTitle and data/resources/gamedb.yaml and discsets.yaml: a card is named after its game's saveName, or its disc set's, which has the region, such as Final Fantasy VII (USA)
 
@@ -404,6 +406,17 @@ one card for all games. SaveHalla reads the options from the file that RetroArch
 `retroarch-core-options.cfg`. Flycast keeps its memory cards in `dc` in the system folder, unless
 `reicast_per_content_vmus` gives each game its own cards.
 
+A shared memory card of these systems does not always say which game a save is from:
+
+- Dreamcast, with the default options of Flycast
+- Sega CD, with the default options of Genesis Plus GX
+- Saturn, if you turn on the shared memory of Beetle Saturn, or use Yaba Sanshiro
+
+SaveHalla then backs up only the saves of the few games that sigil knows by name. For the other games,
+Games shows the names of the saves that have no known game. To back up a game, choose one memory card for
+each game in the core's options. The game then starts with an empty card, so first copy its save to the
+new card in the console's memory screen, if the core has one.
+
 SaveHalla scans a cartridge game in a `.zip` or `.7z` if the archive holds one game. The saves have the
 name of the file that RetroArch opened, which is the file in the archive or the archive itself.
 SaveHalla does not scan these archives:
@@ -425,7 +438,8 @@ Sources:
 - runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise
 - tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together
 - libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree
-- configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/
+- configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/. Without it, content_history_directory names the folder
+- argosy-sigil 2.0.0 docs/sync.md "Unclaimed saves": a Saturn, Sega CD or Dreamcast save on a shared volume names no game, so sigil lists it as unowned unless a table or an earlier sync gives its owner
 - argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm
 - configuration.c config_load_override: override files are \<config folder>/\<core name>/\<core name>.cfg, \<content folder name>.cfg and \<game name>.cfg, appended in that order
 - file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config

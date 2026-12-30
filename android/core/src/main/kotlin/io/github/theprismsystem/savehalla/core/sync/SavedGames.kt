@@ -66,22 +66,37 @@ internal class SavedGames(
                     .filter(area::holds)
         }
 
-    /** Reads IDs only while a save is left that no game read so far owns. */
+    /**
+     * Reads IDs only while a save is left that no game in RomM read so far owns. A hack can have the ID of
+     * the game it changes, and RomM may have just one of them.
+     */
     private fun gamesIn(area: SaveArea.ById): List<LocalGame> {
         val claims = area.claims()
         val (unread, read) = shelf.all.partition { it.identity == null && shelf.isUnread(it) }
         val owned = read.associateWith { area.claimsOf(it, claims) }.filterValues { it.isNotEmpty() }
-        val left = (claims - owned.values.flatten().toSet()).toMutableSet()
+        val left =
+            (
+                claims -
+                    owned
+                        .filterKeys(inRomm::has)
+                        .values
+                        .flatten()
+                        .toSet()
+            ).toMutableSet()
+        val nobodys = (claims - owned.values.flatten().toSet()).toMutableSet()
         val found = owned.keys.toMutableList()
         val queue = likeliestFirst(unread, left).iterator()
         while (left.isNotEmpty() && queue.hasNext()) {
             val game = shelf.identify(queue.next())
             val theirs = game?.let { area.claimsOf(it, left) }.orEmpty()
-            if (game != null && theirs.isNotEmpty()) found += game
-            left -= theirs.toSet()
+            if (game != null && theirs.isNotEmpty()) {
+                found += game
+                nobodys -= theirs.toSet()
+                if (inRomm.has(game)) left -= theirs.toSet()
+            }
         }
         // A save nobody owns may be of a game whose ID can't be read, which the player is told of.
-        val nameless = if (left.isEmpty()) emptyList() else shelf.all.filter { it.identity == null }
+        val nameless = if (nobodys.isEmpty()) emptyList() else shelf.all.filter { it.identity == null }
         return found + nameless
     }
 

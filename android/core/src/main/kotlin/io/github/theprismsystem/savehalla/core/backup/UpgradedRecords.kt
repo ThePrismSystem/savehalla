@@ -1,7 +1,12 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 /** Records an earlier version wrote, as this one keeps them. */
-fun SyncRecords.upgraded(): SyncRecords = keyedByPackage().withPutBacksApart().withErrorsBySource().withPulledIdsApart()
+fun SyncRecords.upgraded(): SyncRecords =
+    keyedByPackage()
+        .withPutBacksApart()
+        .withErrorsBySource()
+        .withPulledIdsApart()
+        .withoutSharedVolumeErrors()
 
 /** How alpha.1 kept a save pulled without RomM's hash in the hash's place: this text, then RomM's ID for it. */
 private const val ALPHA_ONE_ID = "\u0000RomM save "
@@ -13,6 +18,21 @@ private fun SyncRecords.withPulledIdsApart(): SyncRecords =
             games.mapValues { (_, record) ->
                 val id = record.contentHash?.takeIf { it.startsWith(ALPHA_ONE_ID) }?.removePrefix(ALPHA_ONE_ID)
                 if (id == null) record else record.copy(contentHash = null, pulledSaveId = id.toIntOrNull())
+            },
+    )
+
+/** Drops the error alpha.3 noted on a game without a save on a volume that all games share, to look at it again. */
+private fun SyncRecords.withoutSharedVolumeErrors(): SyncRecords =
+    copy(
+        games =
+            games.mapValues { (_, record) ->
+                val files = record.snapshot.keys
+                val wrong = record.errors.save?.startsWith(NOT_COLLECTED) == true
+                if (wrong && files.isNotEmpty() && files.all(SaveLocator::isSharedVolume)) {
+                    record.copy(snapshot = emptyMap(), errors = record.errors.copy(save = null))
+                } else {
+                    record
+                }
             },
     )
 

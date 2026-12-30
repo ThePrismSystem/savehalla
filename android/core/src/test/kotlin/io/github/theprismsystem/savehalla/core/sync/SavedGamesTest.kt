@@ -193,6 +193,21 @@ class SavedGamesTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun aHackRommDoesntHaveDoesNotHideTheOriginal() {
+        disc("A renamed hack.iso", "GX01")
+        val original = disc("Game 1 (USA).iso", "GX01")
+        gci("GX01")
+        // RomM has no ID for the game, so nothing says which file to read first.
+        roms += rom(9, "Quest.iso", "ngc").copy(hashes = setOf(sha1(original)))
+        syncDolphin()
+        assertEquals(setOf("A renamed hack.iso", "Game 1 (USA).iso"), found().keys)
+        assertEquals(listOf(original.path), requests.map { it.contentPath })
+        opened.clear()
+        syncDolphin()
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
     fun anAnswerFindsItsGame() {
         val odd = disc("odd.gcm", "X").also { identities.remove(it.name) }
         disc("Game 1.iso", "GX01")

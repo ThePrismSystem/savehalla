@@ -203,6 +203,41 @@ class SyncRecordsTest {
                     ),
             )
         assertEquals(mapOf("/g/other.gba" to LeftOut.NO_CORE_INFO), records.leftOutOf(setOf("org.a", "org.b")))
+        val noCore =
+            records.copy(
+                noCore =
+                    setOf(
+                        GameKey("org.a", path),
+                        GameKey("org.a", "/g/other.gba"),
+                        GameKey("org.a", "/g/fourth.gba"),
+                        GameKey("org.gone", "/g/fifth.gba"),
+                    ),
+            )
+        assertEquals(2, noCore.leftOutCount(setOf("org.a", "org.b")))
+    }
+
+    @Test
+    fun aSharedVolumesErrorFromAlphaThreeIsLookedAtAgain() {
+        val volume = "saves/Genesis Plus GX/scd_U.brm"
+        val own = "saves/mGBA/Quest.srm"
+        val failed = { file: String ->
+            GameRecord(
+                5,
+                snapshot = mapOf(file to FileEntry(file, false, 1, 1)),
+                errors = GameErrors(save = "${NOT_COLLECTED}x"),
+            )
+        }
+        val now =
+            SyncRecords(
+                mapOf(
+                    GameKey("org.a", "/cd") to failed(volume),
+                    GameKey("org.a", "/gba") to failed(own),
+                    GameKey("org.a", "/none") to failed(own).copy(snapshot = emptyMap()),
+                ),
+            ).upgraded().games
+        assertEquals("${NOT_COLLECTED}x", now[GameKey("org.a", "/none")]?.problem)
+        assertEquals(GameRecord(5), now[GameKey("org.a", "/cd")])
+        assertEquals(failed(own), now[GameKey("org.a", "/gba")])
     }
 
     @Test
