@@ -6,25 +6,30 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-12-30
+
 ### Added
 
 - "Look for new games" in the settings reads your game folders and RomM's list of games immediately.
-- If SaveHalla finds a save but not the file of its game, the Emulators screen shows the name of the
-  game.
-- If an emulator lost its permission for its save folder, SaveHalla tells you to choose the folder
-  again. This can occur after a move to a new device.
+- If SaveHalla finds a save of a RomM game but not the file of the game, the Emulators screen shows
+  the name of the game. This does not include RetroArch and WatermelonDS.
+- RetroArch, PPSSPP and some other emulators can lose the permission for their save folder, for
+  example after a move to a new device. SaveHalla then tells you to choose the folder again.
 
 ### Changed
 
-- SaveHalla no longer reads complete Switch, 3DS, Wii U, PS3 and PS Vita games to match them with
-  RomM. It uses the title ID, then the name. The first sync of large games is now much faster.
+- SaveHalla usually no longer reads large Switch, 3DS, Wii U, PS3 and PS Vita games completely to
+  match them with RomM. It uses the title ID, then the name. The first sync of large games is now
+  much faster.
+- "Upload games RomM doesn't have" sends the small games first.
 - When you add a game folder, SaveHalla scans it immediately.
 - Versions shows the saves of both sync modes, and the mode of each one. Before, a change of the mode
   hid the older saves.
 - The Status screen shows the progress of the first scan of your game folders.
 - An emulator that you did not start yet is no longer a failed sync. The Emulators screen tells you
   that SaveHalla cannot find its saves, and to start a game in it.
-- If you add a game to RomM, its saves now sync after 15 minutes at most, not after a day.
+- If you add a game to RomM, its saves sync at the next sync, if SaveHalla read RomM's list more
+  than 15 minutes ago. Before, this could take a day.
 - If you have two versions of one emulator, such as Dolphin and DolphinCS, the Emulators screen shows
   the name and the number of games of each app.
 
@@ -35,8 +40,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - RetroArch: if RetroArch cannot open its save folder, SaveHalla now finds the saves in the folder that
   RetroArch uses instead, and tells you.
 - Peanuts, Asterwake and Banana Native: SaveHalla no longer takes an empty lock file for a save.
-- Update and DLC files of Switch games are no longer separate games. SaveHalla needs the file of the
-  base game to back up a save.
+- Update and DLC files of Switch games are no longer separate games, and SaveHalla does not upload
+  them. SaveHalla needs the file of the base game to back up a save.
+- Switch games whose file does not give a title ID: SaveHalla now backs up their saves if the name
+  of the file agrees with one RomM game.
 - RetroArch: if the SD card with its saves or states is not in the device, SaveHalla waits for the card
   and tells you.
 - RetroArch: an old save state in a different folder no longer replaces the newer one in RomM without a
@@ -46,10 +53,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla no longer crashes when the connection to its helper closes.
 - If you turn off an emulator during its sync, SaveHalla sends and writes no more of its saves.
 - SaveHalla removes a notification when you answer its question or when the sync is successful again.
-- The Status screen shows a new question at the top of the list, and X opens it.
+- The Status screen shows the first question at the top of the list, and X opens it.
 - Sign-in: the keyboard closes after you enter the address, so it no longer covers the answer.
-- The check for a newer save at the start of a game no longer runs out of time because SaveHalla reads
-  a large game file.
+- The check for a newer save at the start of a game no longer runs out of time because SaveHalla
+  reads a large file for a different emulator or for an upload.
 - The Emulators screen no longer shows "0 games with saves" before SaveHalla has looked.
 
 ## [0.1.0-alpha.4] - 2026-12-30
@@ -528,7 +535,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.4...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.5...HEAD
+[0.1.0-alpha.5]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
