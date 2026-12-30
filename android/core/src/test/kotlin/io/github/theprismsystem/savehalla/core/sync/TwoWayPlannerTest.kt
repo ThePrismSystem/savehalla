@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
+import io.github.theprismsystem.savehalla.core.backup.UnreadableState
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -53,6 +54,7 @@ class TwoWayPlannerTest {
                 here.changedStates,
                 here.entries,
                 mapOf(gshe.game.path to here.stateFiles),
+                unreadable = here.unreadable.map { UnreadableState(gshe, it) },
             )
         val records = listOfNotNull(record?.let { gshe.game.path to it }).toMap()
         return planner.decide(listOf(gshe), plan, records, RemoteView.of(saves, states, LAYOUT))
@@ -65,7 +67,62 @@ class TwoWayPlannerTest {
             mapOf(gshe.game.path to mapOf(gci(gshe) to entry(gci(gshe)))),
         val changedStates: List<StateTarget> = emptyList(),
         val stateFiles: Map<String, Int> = emptyMap(),
+        val unreadable: List<String> = emptyList(),
     )
+
+    @Test
+    fun stateThatCantBeReadIsLeftAlone() {
+        val synced = record(states = mapOf(path(1) to StateRecord(1, "sha1", "r1")))
+        val here = Here(stateFiles = mapOf(path(1) to 1), unreadable = listOf(path(1)))
+        assertEquals(
+            emptyList(),
+            single(decide(synced, states = listOf(state("GSHE01.s01", "r2")), here = here)).states,
+        )
+    }
+
+    @Test
+    fun unchangedStateIsNotSentAgainOverAnotherCores() {
+        val synced = record(states = mapOf(path(1) to StateRecord(1, "sha1", "r1")))
+        val theirs = listOf(state("GSHE01.s01", "r2", emulator = "retroarch_dolphin"))
+        val here = Here(stateFiles = mapOf(path(1) to 1))
+        assertEquals(SyncAction.NOTHING, single(decide(synced, states = theirs, here = here)).states.single().action)
+        // One the player made since then goes up.
+        val changed = here.copy(changedStates = listOf(changedState(1)))
+        assertEquals(SyncAction.UPLOAD, single(decide(synced, states = theirs, here = changed)).states.single().action)
+    }
+
+    @Test
+    fun aStateOfAnEmulatorThatCannotShareItIsNotPulled() {
+        val synced = record(states = mapOf(path(1) to StateRecord(1, "sha1", "r1")))
+        val plan =
+            BackupPlan(
+                emptyList(),
+                emptyList(),
+                Here().entries,
+                mapOf(gshe.game.path to mapOf(path(1) to 1)),
+            )
+
+        fun action(maker: String?) =
+            planner
+                .decide(
+                    listOf(gshe),
+                    plan,
+                    mapOf(gshe.game.path to synced),
+                    RemoteView.of(
+                        emptyList(),
+                        listOf(state("GSHE01.s01", "r2").copy(maker = maker)),
+                        LAYOUT,
+                        "dolphin",
+                    ),
+                ).single()
+                .states
+                .single()
+                .action
+        assertEquals(SyncAction.NOTHING, action("dolphincs"))
+        assertEquals(SyncAction.DOWNLOAD, action("dolphin"))
+        // An earlier version of SaveHalla sent it, so nothing tells which emulator made it.
+        assertEquals(SyncAction.DOWNLOAD, action(null))
+    }
 
     private fun single(decisions: List<GameDecision>): GameDecision = decisions.single()
 

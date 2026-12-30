@@ -118,7 +118,8 @@
     <plurals name="launch_title"><item quantity="one">RomM has a newer save</item><item quantity="other">RomM has newer saves for %1$d games</item></plurals>
     <string name="launch_use_romm">Use RomM\'s</string>
     <string name="launch_keep_here">Keep this one</string>
-    <string name="launch_conflict_note">This device\'s save changed too. Using RomM\'s keeps a copy of this one.</string>
+    <string name="launch_not_now">Not now</string>
+    <string name="launch_conflict_note">This device\'s save changed too. If you use RomM\'s, SaveHalla keeps a copy of this one for 30 days. If you keep this one, it becomes the newest save in RomM.</string>
     <string name="conflict_note">If you keep RomM\'s, SaveHalla keeps a copy of this device\'s save for 30 days. If you keep this device\'s, RomM keeps its own as an older version, up to your version limit.</string>
     <string name="conflict_state_note">If you keep RomM\'s, SaveHalla keeps a copy of this device\'s state for 30 days. If you keep this device\'s, it replaces the one in RomM for good.</string>
 

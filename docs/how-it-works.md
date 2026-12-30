@@ -28,6 +28,10 @@ can hold older saves or no saves.
 If the setting that named the folder is gone, one sync also stops. The next sync uses the
 default folder, because the emulator also uses it by then.
 
+SaveHalla records the folder of each save. If an emulator uses a new folder, its saves there can be
+older than the saves that you synced. In two-way sync, SaveHalla compares them with RomM and asks you
+about each save that is different.
+
 ## Two-way sync
 
 You choose a mode during setup, and you can change it in Settings.
@@ -41,6 +45,10 @@ up only, each device uses its own slot, which has the name of the device.
 
 Save states have no slots or versions in RomM. In both modes, the newest upload of a state
 replaces the state before it, from this device or from a different one.
+
+Some emulators use the same names for save states, but cannot load each other's states. Examples are
+NetherSX2 and ARMSX2, and two RetroArch cores for one game. Two-way sync copies a state only to the
+emulator that made it.
 
 ### After you close a game
 
@@ -61,15 +69,23 @@ example, after you restore RomM from a backup. SaveHalla handles it as a conflic
 SaveHalla does not sync the deletion of a save. If you delete a save on the device, SaveHalla
 copies it from RomM again. If you delete a save in RomM, SaveHalla uploads it again.
 
+If you start a game while its save is missing, the game can make a new save. SaveHalla does not
+upload this save over the one in RomM. It handles it as a conflict and asks you.
+
 ### When you start a game
 
 1. The helper pauses the emulator when it starts, before it can load a save. Then the helper
    tells SaveHalla. If SaveHalla does not answer in 3 seconds, the emulator continues.
 2. SaveHalla asks RomM for newer saves of the emulator's games. It waits for a maximum of 2
    seconds. If RomM has no newer save, or does not answer in time, the emulator continues.
-3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's or
-   B for Keep this one.
+3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's. The
+   function of B depends on the save on the device:
+   - If it did not change, B is Not now. The game starts with it, and nothing changes in RomM.
+   - If it also changed, B is Keep this one. The next sync uploads it as the newest save.
 4. The emulator continues after you answer, or after 45 seconds without an answer.
+
+The popup can list more than one game. Your answer then applies to all of them, but Keep this one
+applies only to the games whose save also changed on the device.
 
 The helper can hold the emulator for one minute. The popup closes early if necessary, to keep 15
 seconds of that time for the download.
@@ -128,10 +144,10 @@ RomM has no older versions of save states. If you keep the device's state, it re
 state permanently.
 
 There is also a conflict when RomM refuses an upload because a different device saved to the slot
-first.
+first. If that save is from a different emulator, there is no conflict, and SaveHalla uploads yours.
 
-Your answer applies only to those two saves. If one of them changes before the next sync,
-SaveHalla can ask again.
+Your answer applies only to those two saves. If one of them changes before you answer, the question
+changes to the new saves. If one changes before the next sync, SaveHalla can ask again.
 
 ### Two files of one game
 
@@ -344,7 +360,8 @@ nothing changes.
 - To match games, it asks for the list of systems, the games with their files, and the saves and save
   states in RomM. These show which games have saves.
 - For each upload, it sends the save or save state file, its RomM game, the emulator and its version,
-  and the ID of this device. For a save, it also sends the slot and the hash of the file. The slot is
+  and the ID of this device. For a Dolphin or PlayStation 2 save state, RomM also gets the name of the
+  emulator that made it, in the field for the core. For a save, it also sends the slot and the hash of the file. The slot is
   the name of the device, or `autosave` in two-way sync. If "Keep previous versions" is a number, RomM
   deletes the versions above that number.
 - In two-way sync and for restores, it asks for a game's saves and save states and their files. It also

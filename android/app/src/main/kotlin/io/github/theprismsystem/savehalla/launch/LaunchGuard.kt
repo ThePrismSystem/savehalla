@@ -21,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.sync.forLog
+import io.github.theprismsystem.savehalla.core.sync.noteMissing
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.service.attention
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -99,11 +100,15 @@ class LaunchGuard(
             LaunchCheck(
                 client.sync,
                 graph.records::read,
-                {
+                { pkg ->
                     tools.sync
-                        .glance(it, tools.access)
+                        .glance(pkg, tools.access)
                         .seen
-                        .also { g -> seen = g }
+                        .also { found ->
+                            seen = found
+                            // Whatever RomM answers, a save the game makes now is not a change to the old one.
+                            found.forEach { graph.records.noteMissing(pkg, it.targets, it.plan) }
+                        }
                 },
                 log = { Log.i(TAG, it) },
             )

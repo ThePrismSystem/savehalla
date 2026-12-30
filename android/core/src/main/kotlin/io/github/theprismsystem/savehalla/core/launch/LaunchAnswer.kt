@@ -13,9 +13,10 @@ import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 
 /**
  * Carries out the player's answer while the helper holds a starting emulator of [pkg]. A pulls
- * RomM's saves one game at a time until the hold ends. B keeps this device's for the next sync to
- * upload. No answer, or no popup to ask with, leaves the offers as conflicts. Whatever A asked for
- * that didn't come down waits as a conflict too.
+ * RomM's saves one game at a time until the hold ends. B keeps this device's save for the next sync
+ * to upload, for the games whose save changed here too. For the others it only skips RomM's this
+ * time, since an older save must not go up over a newer one. No answer, or no popup to ask with,
+ * leaves the offers as conflicts. Whatever A asked for that didn't come down waits as a conflict too.
  */
 class LaunchAnswer(
     private val records: JsonFileStore<SyncRecords>,
@@ -42,7 +43,7 @@ class LaunchAnswer(
                 }
             Choice.KEEP_DEVICE -> {
                 val answers =
-                    offer.games.associate { game ->
+                    offer.games.filter { it.conflict }.associate { game ->
                         ConflictKey(GameKey(pkg, game.target.game.path)) to
                             Answer(Choice.KEEP_DEVICE, game.local, game.remote.id, game.remote.updatedAt)
                     }

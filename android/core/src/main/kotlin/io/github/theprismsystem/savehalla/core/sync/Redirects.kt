@@ -30,6 +30,9 @@ data class Redirects(
         return if (rest.isEmpty()) folder else "$folder/$rest"
     }
 
+    /** The real folder that holds [relative], or null when it isn't redirected. */
+    fun folderOf(relative: String): String? = keyOf(relative)?.let(folders::getValue)
+
     /** The redirected folders below [relative], relative to it. */
     fun below(relative: String): List<String> =
         folders.keys

@@ -37,6 +37,11 @@ data class EmulatorDefinition(
     val saveFolders: SaveFolders? = null,
     val options: List<OptionSource> = emptyList(),
     val states: List<StateRule> = emptyList(),
+    /**
+     * Which emulator each package is, where the packages cannot load each other's states. RomM keeps
+     * this name with each state, and a package gets only the states of its own.
+     */
+    val stateMakers: Map<String, String> = emptyMap(),
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
     val cardsNamedByTitle: Boolean = false,
     /** The emulator's settings that name its game folders. */

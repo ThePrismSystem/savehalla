@@ -5,8 +5,11 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -130,8 +133,11 @@ class LaunchCheck(
     ): List<LaunchOffer> {
         val definition = seen.run.definition
         val remote = RemoteView.of(saves, emptyList(), definition.layout)
-        return TwoWayPlanner(definition, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
-            val asks = it.save == SyncAction.DOWNLOAD || it.save == SyncAction.CONFLICT
+        return TwoWayPlanner(seen.run, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
+            // A question about the save last synced isn't about a newer one. The sync after the game asks it.
+            val base = known[it.target.game.path].forRom(it.target.romId)?.base
+            val newer = it.remoteSave != null && SyncedBase.of(it.remoteSave) != base
+            val asks = it.save == SyncAction.DOWNLOAD || (it.save == SyncAction.CONFLICT && newer)
             it.remoteSave?.takeIf { asks }?.let { save ->
                 LaunchOffer(
                     it.target,

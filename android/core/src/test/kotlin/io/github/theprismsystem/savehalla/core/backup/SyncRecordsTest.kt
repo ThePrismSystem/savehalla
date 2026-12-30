@@ -163,6 +163,13 @@ class SyncRecordsTest {
                 .withSigilState("org.a", halo, "hakux", byteArrayOf(3))
         assertEquals(listOf<Byte>(3), records.sigilStateFor("org.a", halo, "hakux")?.toList())
         assertEquals(null, records.sigilStateFor("org.a", fable, "hakux"))
+        // After alpha.2 a game can have a record and no state, and its record tells what was synced.
+        val synced = GameRecord(1, contentHash = "synced")
+        assertEquals(true, records.lostState("org.a", fable, "hakux", synced))
+        assertEquals(false, records.lostState("org.a", fable, "hakux", GameRecord(1)))
+        assertEquals(false, records.lostState("org.a", fable, "hakux", null))
+        assertEquals(false, records.lostState("org.a", halo, "hakux", synced))
+        assertEquals(false, records.lostState("org.a", fable, "eden", synced))
     }
 
     @Test

@@ -120,6 +120,10 @@ data class GameRecord(
     val putBackHere: Boolean = false,
     /** Sigil's state still names the save before this one, so it would take this one for a change of the player's. */
     val sigilBehind: Boolean = false,
+    /** The folders that held the save when it was last synced, as [EmulatorRun.foldersOf] gives them. */
+    val saveFolders: Set<String> = emptySet(),
+    /** The save was gone from the device after the last sync, so one that is there now is a new one. */
+    val saveMissing: Boolean = false,
 ) {
     /** What to tell the player of [errors]. */
     val problem: String? get() = errors.all.firstOrNull()
@@ -161,6 +165,7 @@ fun GameRecord.syncedWith(
         pulledSaveId = (base as? SyncedBase.RommId)?.id,
         slot = slot,
         syncedSaveAt = updatedAt,
+        saveMissing = false,
         errors = errors.saveSynced(),
     )
 

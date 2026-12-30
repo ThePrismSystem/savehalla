@@ -87,6 +87,8 @@ data class StateUpload(
     val deviceId: String,
     val fileName: String,
     val body: File,
+    /** The emulator that made the state, where others of the same layout cannot load it. */
+    val maker: String? = null,
 )
 
 data class RommSave(
@@ -115,6 +117,8 @@ data class RommState(
     val contentHash: String?,
     val emulator: String?,
     val originDeviceId: String?,
+    /** [StateUpload.maker], which RomM keeps as the core. Null for a state from an earlier version. */
+    val maker: String? = null,
 ) {
     /** What tells this upload of the state from the next: RomM's hash, or without one, its ID and time. */
     val version: String get() = contentHash ?: "$id@$updatedAt"

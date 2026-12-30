@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.Conflicts
+import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
@@ -17,9 +18,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -27,13 +31,15 @@ import kotlinx.coroutines.launch
  * device. [rommMs] and [rommDevice] are when and where RomM's copy was saved, where known.
  */
 data class ConflictUiState(
-    val key: ConflictKey,
+    val conflict: Conflict,
     val title: String,
     val slot: Int?,
     val hereMs: Long?,
     val rommMs: Long?,
     val rommDevice: String?,
-)
+) {
+    val key: ConflictKey get() = conflict.key
+}
 
 /** The open "Both saves changed" choice, if any, and the answer to it. */
 class ConflictViewModel(
@@ -42,13 +48,15 @@ class ConflictViewModel(
     private val graph = SyncGraph.get(app)
     private val key = MutableStateFlow<ConflictKey?>(null)
 
-    /** The choice as the records have it. */
+    /** The choice as the records have it. A sync can change what it is about while it's open. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<ConflictUiState?> =
         key
-            .transformLatest { open ->
-                emit(open?.let { graph.records.read().conflicts[it] }?.let { build(it) })
-            }.flowOn(Dispatchers.IO)
+            .flatMapLatest { open ->
+                if (open == null) flowOf(null) else tickEvery(REFRESH_MS).map { graph.records.read().conflicts[open] }
+            }.distinctUntilChanged()
+            .map { it?.let(::build) }
+            .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun open(conflict: ConflictKey) {
@@ -59,18 +67,23 @@ class ConflictViewModel(
         key.value = null
     }
 
-    /** Keeps the choice and runs the emulator's sync, which acts on it. */
+    /**
+     * Keeps the choice and runs the emulator's sync, which acts on it. When a sync changed the question
+     * after the player saw it, the new one stays open instead.
+     */
     fun answer(choice: Choice) {
-        val open = key.value ?: return
-        key.value = null
+        val shown = state.value?.conflict ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val pkg =
-                graph.records
-                    .read()
-                    .conflicts[open]
-                    ?.pkg
-            graph.records.update { Conflicts.answer(it, open, choice) }
-            pkg?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
+            var taken = false
+            graph.records.update { all ->
+                val answered = Conflicts.answer(all, shown, choice)
+                taken = answered != null
+                answered ?: all
+            }
+            if (taken) {
+                key.compareAndSet(shown.key, null)
+                SyncEmulatorWorker.enqueue(getApplication(), shown.pkg)
+            }
         }
     }
 
@@ -81,12 +94,16 @@ class ConflictViewModel(
                 .catalog()
                 .byId(conflict.romId)
         return ConflictUiState(
-            conflict.key,
+            conflict,
             gameTitle(rom, conflict.path),
             conflict.slot,
             conflict.localChangedAtMs,
             conflict.remoteUpdatedAt?.let(RommTime::epochMs),
             conflict.remoteDeviceName,
         )
+    }
+
+    private companion object {
+        const val REFRESH_MS = 1_000L
     }
 }

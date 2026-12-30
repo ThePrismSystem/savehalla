@@ -3,12 +3,13 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
-import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.withGame
@@ -80,7 +81,12 @@ class TwoWaySync(
                     e is RommException.Unauthorized -> TwoWayResult(BackupOutcome.SignedOut)
                     e.retryable -> TwoWayResult(BackupOutcome.Retry(e.message.orEmpty()))
                     // Asking again would get the same answer, so back up as one-way sync would meanwhile.
-                    else -> TwoWayResult(runner.run(input.pass.run, input.plan), fallback = fallbackOf(e))
+                    // States wait: RomM keeps one per name, and a newer one there would be lost.
+                    else ->
+                        TwoWayResult(
+                            runner.run(input.pass.run, input.plan.copy(states = emptyList())),
+                            fallback = fallbackOf(e),
+                        )
                 }
             }
         return synced(input, runner, deviceId, remote)
@@ -93,7 +99,9 @@ class TwoWaySync(
     ): RemoteView {
         val ids = input.targets.map { it.romId }.distinct()
         val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT, deviceId)
-        return RemoteView.of(saves, twoWay.source.states(ids), input.pass.run.definition.layout)
+        val definition = input.pass.run.definition
+        val maker = definition.stateMakers[input.pass.run.pkg]
+        return RemoteView.of(saves, twoWay.source.states(ids), definition.layout, maker)
     }
 
     private suspend fun synced(
@@ -103,19 +111,21 @@ class TwoWaySync(
         remote: RemoteView,
     ): TwoWayResult {
         val pkg = input.pass.run.pkg
+        records.noteMissing(pkg, input.targets, input.plan)
         val known = records.read()
         val steps =
-            TwoWayPlanner(input.pass.run.definition, deviceId)
+            TwoWayPlanner(input.pass.run, deviceId)
                 .decide(input.targets, input.plan, known.forPackage(pkg), remote)
                 .map { decision ->
                     TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
                 }.map { withoutSame(input, runner, it) }
-        noteSyncedTimes(pkg, steps)
+        records.noteInSync(input, steps)
         noteConflicts(input, steps)
-        val outcome = runner.run(input.pass.run, uploads(input, steps))
-        refusedFromRomm(pkg, remote)
+        val uploads = uploads(input, steps)
+        val first = runner.run(input.pass.run, uploads)
+        val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first))
         val pulls =
             if (outcome is BackupOutcome.Done) {
                 TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps.restoring(outcome.undone))
@@ -125,9 +135,50 @@ class TwoWaySync(
         return TwoWayResult(pulls.stop ?: outcome, pulls.pulled, pulls.deferred.distinct())
     }
 
+    /** What the uploads of [plan], decided over [remote], came to. */
+    private class Sent(
+        val plan: BackupPlan,
+        val remote: RemoteView,
+        val outcome: BackupOutcome,
+    )
+
     /**
-     * [step], with nothing to ask about a save that turns out the same on both sides, as after a
-     * reinstall. Until it's collected, a save without a record only looks changed.
+     * RomM refuses an upload when the slot's newest save is one this device doesn't have, whichever
+     * emulator made it. This lists the slot again for the saves RomM refused. If this emulator has no
+     * newer save there, nothing of the player's is at stake and the save goes up again, over the
+     * other one. If it has, the player decides.
+     */
+    private suspend fun afterRefusals(
+        input: TwoWayInput,
+        runner: BackupRunner,
+        deviceId: String,
+        sent: Sent,
+    ): BackupOutcome {
+        val pkg = input.pass.run.pkg
+        val waiting = records.read().conflicts
+        val refused =
+            sent.plan.collect.filter { target ->
+                waiting[ConflictKey(GameKey(pkg, target.game.path))]?.rommSideKnown == false
+            }
+        val done = sent.outcome as? BackupOutcome.Done
+        if (refused.isEmpty() || done == null) return sent.outcome
+        // When RomM can't be asked now, the next sync asks with what it finds then.
+        val latest =
+            try {
+                listed(input, deviceId)
+            } catch (_: RommException) {
+                null
+            }
+        val again = refused.filter { latest != null && latest.newest(it) == sent.remote.newest(it) }
+        val outcome =
+            if (again.isEmpty()) done else done.and(runner.run(input.pass.run, sent.plan.over(again)))
+        refusedFromRomm(pkg, latest ?: sent.remote)
+        return outcome
+    }
+
+    /**
+     * [step], with nothing to ask about a save or state that turns out the same on both sides, as
+     * after a reinstall. Until it's read, one without a record only looks changed.
      */
     private suspend fun withoutSame(
         input: TwoWayInput,
@@ -137,29 +188,14 @@ class TwoWaySync(
         val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
         val same =
             remote != null && runner.recordIfSame(input.pass.run, input.plan, step.decision.target, remote)
-        return if (same) step.copy(save = SyncAction.NOTHING) else step
-    }
-
-    /** Records RomM's time for the saves in sync whose record has none yet, as those of alpha.2 don't. */
-    private fun noteSyncedTimes(
-        pkg: String,
-        steps: List<TwoWayStep>,
-    ) {
-        val known = records.read()
-        val untimed =
-            steps.filter { step ->
-                val record = known.game(pkg, step.path).forRom(step.decision.target.romId)
-                val inSync = step.save == SyncAction.NOTHING && step.decision.remoteSave != null
-                inSync && record != null && record.syncedSaveAt == null
+        val states =
+            step.states.map { (state, action) ->
+                val theirs = state.remote?.takeIf { action == SyncAction.CONFLICT }
+                val ours = theirs?.let { stateTarget(input, step.decision.target, state) }
+                val sameState = ours != null && runner.recordIfSameState(input.pass.run, ours, theirs)
+                state to if (sameState) SyncAction.NOTHING else action
             }
-        if (untimed.isEmpty()) return
-        records.update { all ->
-            untimed.fold(all) { now, step ->
-                now.withGame(step.path, step.decision.target.romId, pkg) {
-                    it.copy(syncedSaveAt = step.decision.remoteSave?.updatedAt)
-                }
-            }
-        }
+        return step.copy(save = if (same) SyncAction.NOTHING else step.save, states = states)
     }
 
     /**
@@ -282,7 +318,7 @@ class TwoWaySync(
                         val folder = file.substringBeforeLast('/', "")
                         run.definition.stateSlot(file.substringAfterLast('/'), target, folder) != null
                     }
-                record.copy(snapshot = states + files)
+                record.copy(snapshot = states + files, saveFolders = run.foldersOf(target, files.keys))
             }
         }
         return files
@@ -295,4 +331,27 @@ private fun List<TwoWayStep>.restoring(undone: List<String>): List<TwoWayStep> =
 
 /** Why a run backed up only: RomM answered, but wouldn't list its saves. */
 private fun fallbackOf(e: RommException) =
-    "Two-way sync is paused because RomM wouldn't list its saves (${e.message}). Backups still go up."
+    "Two-way sync is paused because RomM wouldn't list its saves (${e.message}). Backups still go up, " +
+        "but save states wait."
+
+private fun RemoteView.newest(target: GameTarget): Int? = saves[target.romId]?.id
+
+/** This plan for the saves of [again] only, which replace RomM's newest. */
+private fun BackupPlan.over(again: List<GameTarget>): BackupPlan {
+    val paths = again.map { it.game.path }.toSet()
+    return copy(
+        collect = again,
+        states = emptyList(),
+        unreadable = emptyList(),
+        force = force + paths,
+        overwrite = overwrite + paths,
+    )
+}
+
+/** These two runs over the same games as one. A run that didn't finish decides. */
+private fun BackupOutcome.Done.and(next: BackupOutcome): BackupOutcome =
+    if (next is BackupOutcome.Done) {
+        BackupOutcome.Done(uploaded + next.uploaded, unchanged + next.unchanged, undone + next.undone)
+    } else {
+        next
+    }

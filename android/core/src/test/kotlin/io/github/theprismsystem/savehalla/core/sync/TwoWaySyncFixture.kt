@@ -72,6 +72,9 @@ abstract class TwoWaySyncFixture {
     protected var restoreResult: RestoreResult = RestoreResult.Restored(byteArrayOf(2))
     protected val source = FakeSource()
 
+    /** RomM refuses each upload that doesn't say to overwrite, as when the slot's newest save is new to this device. */
+    protected var refusesStale = false
+
     /** Run while a backup collects, or after a restore, as another sync or the player would. */
     protected var duringCollect: () -> Unit = {}
     protected var afterRestore: () -> Unit = {}
@@ -100,6 +103,7 @@ abstract class TwoWaySyncFixture {
         object : SaveUploader {
             override suspend fun uploadSave(upload: SaveUpload): RommSave {
                 refuseUpload?.let { throw it }
+                if (refusesStale && !upload.overwrite) throw RommException.Conflict("moved on")
                 uploads += upload
                 return RommSave(
                     80,
@@ -287,6 +291,14 @@ abstract class TwoWaySyncFixture {
     protected fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 
     protected val saveKey = ConflictKey(GameKey(PKG, gshe.game.path))
+
+    /** Answers the question that waits under [key]. */
+    protected fun give(
+        choice: Choice,
+        key: ConflictKey = saveKey,
+    ) {
+        records.update { assertNotNull(Conflicts.answer(it, it.conflicts.getValue(key), choice)) }
+    }
 
     protected companion object {
         const val PKG = "org.dolphinemu.dolphinemu"

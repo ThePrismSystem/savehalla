@@ -28,7 +28,6 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
-import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -119,14 +118,16 @@ class LaunchPopupDeviceTest {
         }
 
     @Test
-    fun bKeepsThisDevicesSave() =
+    fun bSkipsASaveThatChangedOnlyInRomm() =
         runBlocking {
             withTimeout(TIMEOUT_MS) {
                 val asking = ask(heldStandIn())
                 press("KEYCODE_BUTTON_B")
                 asking.await()
                 assertEquals(emptyList(), pulled)
-                assertEquals(mapOf(key to Choice.KEEP_DEVICE), records.read().answers.mapValues { it.value.choice })
+                // The device's older save must not go up over RomM's.
+                assertEquals(emptyMap(), records.read().answers)
+                assertNull(records.read().conflicts[key])
                 while (saveSize() == null) delay(POLL_MS)
             }
         }

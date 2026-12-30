@@ -3,8 +3,11 @@
 title: Keep the files alpha.3 stores as test fixtures
 status: todo
 type: task
+priority: normal
+tags:
+    - pr-7
 created_at: 2026-12-26T07:41:08Z
-updated_at: 2026-12-26T07:41:08Z
+updated_at: 2026-12-30T08:11:27Z
 parent: savehalla-c0fr
 ---
 

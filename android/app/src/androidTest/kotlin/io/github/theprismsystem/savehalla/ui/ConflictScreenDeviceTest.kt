@@ -28,6 +28,7 @@ import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.ui.conflict.CONFLICT_TAG
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictUiState
@@ -54,7 +55,7 @@ class ConflictScreenDeviceTest {
     private fun show(
         state: ConflictUiState =
             ConflictUiState(
-                KIRBY,
+                Conflict(KIRBY.game.path, 1, DOLPHIN),
                 "Kirby Air Ride",
                 null,
                 now - 60_000,
@@ -91,7 +92,7 @@ class ConflictScreenDeviceTest {
     fun stateConflictNamesItsSlot() {
         show(
             ConflictUiState(
-                KIRBY.copy(statePath = "StateSaves/GKYE01.s02"),
+                Conflict(KIRBY.game.path, 1, DOLPHIN, slot = 2, statePath = "StateSaves/GKYE01.s02"),
                 "Kirby Air Ride",
                 2,
                 now - 60_000,

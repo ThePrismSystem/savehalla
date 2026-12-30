@@ -104,14 +104,16 @@ class RommClient(
         return try {
             api.post(url.build(), body, SaveDto.serializer(), slow = true).toSave()
         } catch (e: RommException) {
-            // RomM may have taken the upload though its answer didn't arrive in time or readable. If the newest
-            // save this device made in the slot has the same contents, uploading again would only add a copy.
+            // RomM may have taken the upload though its answer didn't arrive in time or readable. If the
+            // slot's newest save is from this device and has the same contents, uploading again would
+            // only add a copy. An older save with these contents does not count: another one is above it.
             if (!e.mayHaveWorked) throw e
             sync
                 .saves(listOf(upload.romId), upload.slot, upload.deviceId)
-                .filter { it.originDeviceId == upload.deviceId }
                 .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id })
-                ?.takeIf { it.contentHash.equals(upload.contentHash, ignoreCase = true) } ?: throw e
+                ?.takeIf {
+                    it.originDeviceId == upload.deviceId && it.contentHash.equals(upload.contentHash, ignoreCase = true)
+                } ?: throw e
         }
     }
 
@@ -123,9 +125,9 @@ class RommClient(
                 .addQueryParameter("emulator", upload.emulator)
                 .addQueryParameter("emulator_version", upload.emulatorVersion)
                 .addQueryParameter("device_id", upload.deviceId)
-                .build()
+        upload.maker?.let { url.addQueryParameter("core", it) }
         return api
-            .post(url, multipart("stateFile", upload.fileName, upload.body), StateDto.serializer(), slow = true)
+            .post(url.build(), multipart("stateFile", upload.fileName, upload.body), StateDto.serializer(), slow = true)
             .toState()
     }
 
