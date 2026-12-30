@@ -17,9 +17,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class LaunchAnswerTest {
     private val dir: File = Files.createTempDirectory("answer").toFile()
@@ -50,21 +48,6 @@ class LaunchAnswerTest {
     @AfterTest
     fun cleanUp() {
         dir.deleteRecursively()
-    }
-
-    @Test
-    fun popupDeadlineLeavesTimeForThePull() {
-        // Held at 1 s, asked at 6 s: the hold ends at 61 s, and the pull keeps its 15 s.
-        assertEquals(40_000, LaunchAnswer.answerWindowMs(heldAtMs = 1_000, nowMs = 6_000))
-        assertEquals(0, LaunchAnswer.answerWindowMs(heldAtMs = 1_000, nowMs = 50_000))
-    }
-
-    @Test
-    fun writesStopBeforeTheHoldEnds() {
-        // Held at 1 s, the helper lets the emulator run at 61 s, whether or not this session hears
-        // of it. A restore that starts must have 5 s to finish first.
-        assertTrue(LaunchAnswer.mayWrite(heldAtMs = 1_000, nowMs = 55_999))
-        assertFalse(LaunchAnswer.mayWrite(heldAtMs = 1_000, nowMs = 56_000))
     }
 
     @Test

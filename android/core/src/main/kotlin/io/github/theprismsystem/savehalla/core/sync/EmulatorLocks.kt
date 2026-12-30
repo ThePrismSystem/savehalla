@@ -16,29 +16,35 @@ class EmulatorLocks {
     /** Held through [withAllIdle], so no emulator's first work starts beside it. */
     private val gate = Mutex()
 
-    private suspend fun lockOf(pkg: String): Mutex = gate.withLock { locks.computeIfAbsent(pkg) { Mutex() } }
+    /** The locks of [keys], always in the same order, so two that share some can't wait for each other. */
+    private suspend fun locksOf(keys: Set<String>): List<Mutex> =
+        gate.withLock { keys.sorted().map { key -> locks.computeIfAbsent(key) { Mutex() } } }
 
-    /** [block] once nothing else works on [pkg]'s saves. */
+    /** [block] once nothing else works on the saves of [keys], an emulator's package and save folder. */
+    suspend fun <T> alone(
+        keys: Set<String>,
+        block: suspend () -> T,
+    ): T = holding(locksOf(keys), block)
+
+    /** [alone] for one package that shares no folder. */
     suspend fun <T> alone(
         pkg: String,
         block: suspend () -> T,
-    ): T = lockOf(pkg).withLock { block() }
+    ): T = alone(setOf(pkg), block)
 
     /** As [alone], or null when that takes longer than [waitMs]. */
     suspend fun <T : Any> aloneWithin(
-        pkg: String,
+        keys: Set<String>,
         waitMs: Long,
         block: suspend () -> T,
     ): T? {
-        val lock = withTimeoutOrNull(waitMs + POLL_MS) { lockOf(pkg) }
-        return if (lock != null && lock.lockedWithin(waitMs)) {
-            try {
-                block()
-            } finally {
-                lock.unlock()
-            }
-        } else {
-            null
+        val wanted = withTimeoutOrNull(waitMs + POLL_MS) { locksOf(keys) }.orEmpty()
+        val held = mutableListOf<Mutex>()
+        return try {
+            while (held.size < wanted.size && wanted[held.size].lockedWithin(waitMs)) held += wanted[held.size]
+            if (wanted.isNotEmpty() && held.size == wanted.size) block() else null
+        } finally {
+            held.forEach { it.unlock() }
         }
     }
 

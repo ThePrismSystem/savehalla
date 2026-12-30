@@ -5,8 +5,8 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 
 /**
  * Decides when an emulator has closed: when its last process dies, or once it has spent
- * [backgroundMs] in the background. A package is reported once, then not again until it starts
- * or comes back to the front.
+ * [backgroundMs] in the background. A package closed from the background is reported once more when its
+ * last process dies. Other than that it is reported once, until it starts or comes back to the front.
  */
 class CloseDetector(
     private val backgroundMs: Long = 30_000,
@@ -33,8 +33,13 @@ class CloseDetector(
                 emptyList()
             }
             EventType.DIED -> {
-                state.pids -= event.pid
-                if (state.pids.isEmpty()) close(event.pkg, state) else emptyList()
+                val wasAlive = state.pids.remove(event.pid)
+                when {
+                    state.pids.isNotEmpty() -> emptyList()
+                    // What it wrote as it ended, and what waited for its end, still have to sync.
+                    state.closed && wasAlive -> listOf(event.pkg)
+                    else -> close(event.pkg, state)
+                }
             }
             EventType.BOUND, EventType.CREATED, EventType.HELD, EventType.RELEASED -> emptyList()
         }

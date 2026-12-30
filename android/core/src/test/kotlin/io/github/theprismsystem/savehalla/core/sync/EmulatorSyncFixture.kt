@@ -163,12 +163,15 @@ abstract class EmulatorSyncFixture {
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
 
-            override suspend fun savedRoms(): Set<Int> {
+            override suspend fun savedRoms(states: Boolean): Set<Int> {
                 savedFailure?.let { throw it }
                 val saves = remoteSaves.filter { it.slot == Settings.SHARED_SLOT }.map { it.romId }
                 return (saves + remoteStates.map { it.romId }).toSet()
             }
         }
+
+    protected val catalogStore =
+        JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() }
 
     protected val requests = mutableListOf<CollectRequest>()
     protected val cards = mutableMapOf<String, List<String>>()
@@ -396,7 +399,7 @@ abstract class EmulatorSyncFixture {
             stores,
             definitions,
             LibraryScanner(definitions, identifier),
-            CatalogSync(source, JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() }),
+            CatalogSync(source, catalogStore),
             collector,
             SyncClock({ now }, { sleeps += it }),
         )
@@ -417,7 +420,7 @@ abstract class EmulatorSyncFixture {
                 BackupEnvironment(File(dir, "tmp"), { "5.0" }, { now }) { path, into -> access.copy(path, into) },
             )
         val catalog =
-            CatalogSync(source, JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
+            CatalogSync(source, catalogStore)
         EmulatorSync(
             stores,
             definitions,

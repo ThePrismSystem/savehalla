@@ -79,9 +79,9 @@ class RommClient(
         return RomPage(page.items.map { it.toCatalogRom() }, page.total)
     }
 
-    override suspend fun savedRoms(): Set<Int> {
+    override suspend fun savedRoms(states: Boolean): Set<Int> {
         val saves = api.url("api/saves").addQueryParameter("slot", Settings.SHARED_SLOT).build()
-        return listOf(saves, api.url("api/states").build())
+        return listOfNotNull(saves, api.url("api/states").build().takeIf { states })
             .flatMap { api.get(it, ListSerializer(SavedRomDto.serializer()), slow = true) }
             .map { it.romId }
             .toSet()

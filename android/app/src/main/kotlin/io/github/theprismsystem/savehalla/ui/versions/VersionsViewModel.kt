@@ -27,6 +27,8 @@ import io.github.theprismsystem.savehalla.work.EmulatorTools
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.ensureHelper
+import io.github.theprismsystem.savehalla.work.lockKeys
+import io.github.theprismsystem.savehalla.work.sharing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,7 +90,7 @@ class VersionsViewModel(
         current.update { it?.copy(message = VersionsMessage.Working) }
         // In the app's own scope: leaving the screen must not stop a restore between two files.
         graph.scope.launch {
-            val message = graph.locks.alone(game.pkg) { restoreWithHelper(game, how) }
+            val message = graph.locks.alone(graph.lockKeys(game.pkg)) { restoreWithHelper(game, how) }
             // On the main thread, where the screen opens and closes: it may show another game by now.
             withContext(Dispatchers.Main) { if (opened === game) current.update { it?.copy(message = message) } }
         }
@@ -198,7 +200,7 @@ class VersionsViewModel(
                 val tools = EmulatorTools(graph, client, session, game.pkg)
                 val versions =
                     Versions(tools.puller, tools.access, { tools.sync.glance(it, tools.access) }) { pkg ->
-                        session.sees(pkg)
+                        session.sees(graph.sharing(pkg))
                     }
                 when (val outcome = versions.how()) {
                     RestoreOutcome.Restored ->

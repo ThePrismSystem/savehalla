@@ -149,6 +149,11 @@ class SyncGraph private constructor(
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
     private val http = OkHttpClient()
 
+    /** Queues a check of each emulator that backs up. One that runs is skipped. */
+    val checkAll: (Settings) -> Unit = { now ->
+        now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it, check = true) }
+    }
+
     /** A client for the signed-in server, or null before sign-in. */
     fun romm(): RommClient? {
         val server = settings.read().serverUrl

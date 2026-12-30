@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.helper
 import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -17,15 +18,14 @@ object AppWaker {
 
     fun wake(pkg: String) = broadcast(pkg, HelperNames.WAKE_ACTION, emptyList())
 
-    fun wakeForHold(
-        pkg: String,
-        pid: Int,
-        atMs: Long,
-    ) = broadcast(
-        pkg,
-        HelperNames.HOLD_ACTION,
-        listOf("--ei", HelperNames.WAKE_PID_EXTRA, pid.toString(), "--el", HelperNames.WAKE_AT_EXTRA, atMs.toString()),
-    )
+    fun wakeForHold(hold: LaunchGate.Hold) =
+        broadcast(
+            hold.pkg,
+            HelperNames.HOLD_ACTION,
+            listOf("--ei", HelperNames.WAKE_PID_EXTRA, hold.pid.toString()) +
+                listOf("--el", HelperNames.WAKE_AT_EXTRA, hold.atMs.toString()) +
+                listOf("--ez", HelperNames.WAKE_WARM_EXTRA, hold.warm.toString()),
+        )
 
     private fun broadcast(
         pkg: String,

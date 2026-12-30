@@ -35,7 +35,7 @@ class LaunchGateTest {
 
     @Test
     fun holdsAWarmStartAfterAClose() {
-        assertEquals(LaunchGate.Hold(PKG, 1, 5), event(EventType.CREATED, at = 5, closed = setOf(PKG)))
+        assertEquals(LaunchGate.Hold(PKG, 1, 5, warm = true), event(EventType.CREATED, at = 5, closed = setOf(PKG)))
     }
 
     @Test

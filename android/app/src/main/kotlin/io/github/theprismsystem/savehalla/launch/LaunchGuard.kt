@@ -6,13 +6,16 @@ import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
+import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
+import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.holding
+import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -28,6 +31,8 @@ import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.work.EmulatorTools
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.lockKeys
+import io.github.theprismsystem.savehalla.work.sharing
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
@@ -43,15 +48,14 @@ class LaunchGuard(
     private val context: Context,
     private val graph: SyncGraph,
 ) {
-    /** Answers the hold of [pkg]'s process [pid], which began at [atMs]. */
+    /** Answers the hold that [event] tells of. */
     suspend fun onHeld(
         session: HelperSession,
-        pkg: String,
-        pid: Int,
-        atMs: Long,
+        event: HelperEvent,
     ) {
         val settings = graph.settings.read()
-        val held = Held(session, pkg, pid, atMs)
+        val held = Held(session, event)
+        val pkg = held.pkg
         when {
             !settings.pullsFor(pkg) || settings.deviceId == null -> held.resume()
             held.ack() ->
@@ -70,7 +74,7 @@ class LaunchGuard(
 
     /** Looks once no sync or restore works on the same saves. The emulator doesn't wait long for that. */
     private suspend fun lookAlone(held: Held) {
-        graph.locks.aloneWithin(held.pkg, LOCK_WAIT_MS) {
+        graph.locks.aloneWithin(graph.lockKeys(held.pkg), LOCK_WAIT_MS) {
             val client = graph.romm()
             val deviceId = graph.settings.read().deviceId
             if (client != null && deviceId != null) {
@@ -101,6 +105,8 @@ class LaunchGuard(
                 client.sync,
                 graph.records::read,
                 { pkg ->
+                    // A game this device has no save of yet can have one in RomM since the last sync.
+                    CatalogSync(client, graph.catalog).refreshSaved(states = false)
                     tools.sync
                         .glance(pkg, tools.access)
                         .seen
@@ -116,24 +122,33 @@ class LaunchGuard(
         val glances = seen
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision)
-            if (overlayAllowed(held.session)) {
+            if (mayPull(held) && overlayAllowed(held.session)) {
                 val outcomes =
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { game ->
                         val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
-                        val pass = glance.run.pullPass(tools.access) { held.mayWrite(System.currentTimeMillis()) }
+                        val pass = glance.run.pullPass(tools.access) { held.isStillHeld(System.currentTimeMillis()) }
                         tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.conflict)
                     }
                 if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
                 val told = outcomes.attention { shown.games.getOrNull(decision.games.indexOf(it))?.title }
                 graph.notifier.attention(told)
             } else {
-                // No popup to ask with: RomM's saves wait as conflicts, and the player hears of them.
+                // Nothing to pull now: RomM's saves wait as conflicts, and the player hears of them.
                 LaunchAnswer(graph.records, held.pkg).leave(decision)
                 shown.games.forEach { graph.notifier.attention(AttentionKind.NEWER_IN_ROMM, it.title) }
             }
         }
+    }
+
+    /**
+     * Whether RomM's saves can go in place now. A process that ran before this start can still write the
+     * save it has in memory over them, and so can another build that uses the same folder.
+     */
+    private suspend fun mayPull(held: Held): Boolean {
+        val others = graph.sharing(held.pkg) - held.pkg
+        return !held.warm && (others.isEmpty() || !held.session.sees(others))
     }
 
     private fun ui(offer: LaunchDecision.Offer): LaunchUi {

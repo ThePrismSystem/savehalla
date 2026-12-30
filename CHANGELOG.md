@@ -59,6 +59,18 @@ All notable changes to SaveHalla are documented in this file. The format follows
   start of an emulator when the system event log had a gap or was off.
 - PCSX2-based emulators: a restore to a folder memory card no longer fails if RomM's save has fewer
   folders.
+- After an update or a restart of the helper, SaveHalla now watches all your emulators immediately and
+  looks for closes that it missed. Before, the popup at the start of a game could stay off.
+- If you leave a game with Home and end the emulator later, SaveHalla now syncs again at the end.
+- The check every 6 hours no longer removes an upload that waits for a connection.
+- On Android 15 and later, the popup at the start of a game now closes in less than 15 seconds. Before,
+  Android could stop the emulator while the popup was open.
+- If an emulator still runs in the background, SaveHalla no longer writes RomM's save when you start a
+  game. The emulator could replace that save with the old one. A notification tells you to close it.
+- The popup at the start of a game ignores a button press in its first moments, so a press for the
+  emulator is no longer an answer.
+- SaveHalla no longer writes a save while another build of the emulator uses the same save folder.
+- The popup at the start of a game now also finds saves of games that you never played on this device.
 - hakuX: the first download after an update from 0.1.0-alpha.2 no longer asks a question.
 
 ### Security

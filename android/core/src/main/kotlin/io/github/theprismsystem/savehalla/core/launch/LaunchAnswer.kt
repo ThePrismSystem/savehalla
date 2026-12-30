@@ -9,7 +9,6 @@ import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
-import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 
 /**
  * Carries out the player's answer while the helper holds a starting emulator of [pkg]. A pulls
@@ -69,28 +68,5 @@ class LaunchAnswer(
                 local = game.local,
             ).withRemote(remote)
         records.update { it.withConflict(conflict) }
-    }
-
-    companion object {
-        /** Kept for the download, the safety copy and the restore after the player answers. */
-        const val PULL_BUDGET_MS = 15_000L
-
-        /** Kept clear at the end of the hold, so a restore that starts in time also ends in it. */
-        const val RESTORE_MS = 5_000L
-
-        /**
-         * Whether a pull may start writing at [nowMs]. The helper lets the emulator run when the hold
-         * reaches its limit, and a session that doesn't watch the emulator never hears that it did.
-         */
-        fun mayWrite(
-            heldAtMs: Long,
-            nowMs: Long,
-        ): Boolean = nowMs < heldAtMs + LaunchGate.LIMIT_MS - RESTORE_MS
-
-        /** How long the popup can wait for an answer at [nowMs] and still leave the pull its time. */
-        fun answerWindowMs(
-            heldAtMs: Long,
-            nowMs: Long,
-        ): Long = (heldAtMs + LaunchGate.LIMIT_MS - PULL_BUDGET_MS - nowMs).coerceAtLeast(0)
     }
 }

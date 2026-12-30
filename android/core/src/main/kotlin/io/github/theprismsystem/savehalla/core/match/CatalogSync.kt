@@ -18,8 +18,8 @@ interface CatalogSource {
         limit: Int,
     ): RomPage
 
-    /** The games RomM has a save or state of that syncs with every device. */
-    suspend fun savedRoms(): Set<Int>
+    /** The games RomM has a save that syncs with every device of, and with [states], those it has a state of. */
+    suspend fun savedRoms(states: Boolean = true): Set<Int>
 }
 
 @Serializable
@@ -50,10 +50,13 @@ class CatalogSync(
         return cached()
     }
 
-    /** Asks RomM which games have saves. If RomM can't say, the last answer stands. */
-    suspend fun refreshSaved() {
+    /**
+     * Asks RomM which games have saves. If RomM can't say, the last answer stands. Without [states], which
+     * can be a long list, those it named before stay.
+     */
+    suspend fun refreshSaved(states: Boolean = true) {
         try {
-            val saved = client.savedRoms()
+            val saved = client.savedRoms(states) + if (states) emptySet() else store.read().saved
             if (saved != store.read().saved) store.update { it.copy(saved = saved) }
         } catch (e: RommException.Unauthorized) {
             throw e

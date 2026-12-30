@@ -79,11 +79,12 @@ interface SaveRootAccess {
     suspend fun cards(): List<String> = emptyList()
 }
 
-/** When the game folders were last scanned and RomM's games last read. */
+/** When the game folders were last scanned, RomM's games last read, and the helper last told what to watch started. */
 @Serializable
 data class RefreshTimes(
     val libraryMs: Long = 0,
     val catalogMs: Long = 0,
+    val helperStartedMs: Long = 0,
 )
 
 data class SyncStores(

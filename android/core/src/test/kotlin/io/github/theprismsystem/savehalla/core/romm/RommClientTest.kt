@@ -203,6 +203,10 @@ class RommClientTest {
             val saves = server.takeRequest().url
             assertEquals("/api/saves" to "autosave", saves.encodedPath to saves.queryParameter("slot"))
             assertEquals("/api/states", server.takeRequest().url.encodedPath)
+            answer(200, "[]")
+            assertEquals(emptySet(), client.savedRoms(states = false))
+            assertEquals("/api/saves", server.takeRequest().url.encodedPath)
+            assertEquals(3, server.requestCount)
         }
 
     @Test

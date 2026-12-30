@@ -54,8 +54,11 @@ class TwoWayEndToEndDeviceTest {
 
             e2e.startStandIn()
             e2e.await("the launch popup to have focus") { e2e.popupHasFocus() }
-            e2e.shell("input gamepad keyevent KEYCODE_BUTTON_A")
-            e2e.await("the stand-in to load its save") { e2e.read(LOADED) != null }
+            // The popup takes no answer in its first moments, so press until it does.
+            e2e.await("the stand-in to load its save") {
+                if (e2e.popupHasFocus()) e2e.shell("input gamepad keyevent KEYCODE_BUTTON_A")
+                e2e.read(LOADED) != null
+            }
             assertContentEquals(data(newer), e2e.read(LOADED)?.let(::data))
             assertEquals(listOf(before.toList()), e2e.safetyCopies().map { it.readBytes().toList() })
 

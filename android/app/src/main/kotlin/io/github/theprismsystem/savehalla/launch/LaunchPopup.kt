@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.launch
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -30,27 +31,43 @@ class LaunchPopup(
     private val windows = context.getSystemService(WindowManager::class.java)
     private var shown: Pair<Keys, Owner>? = null
 
-    /** True while the popup's window has input focus. */
+    /** When the popup's window got input focus, in the time since boot, or null while it has none. */
     @Volatile
-    var focused = false
-        private set
+    private var focusedAt: Long? = null
+
+    /** True while the popup's window has input focus. */
+    val focused: Boolean get() = focusedAt != null
 
     val isShowing: Boolean get() = shown != null
+    private var answer: ((Choice) -> Unit)? = null
+
+    /** Answers as a press right now would. */
+    internal fun answerNow(choice: Choice) {
+        answer?.invoke(choice)
+    }
 
     fun show(
         ui: LaunchUi,
         onAnswer: (Choice) -> Unit,
     ) {
         dismiss()
+        // A press meant for the emulator or its launcher can land here as the popup appears.
+        val settled: (Choice) -> Unit = { choice ->
+            if (focusedAt?.let { SystemClock.uptimeMillis() - it >= SETTLE_MS } == true) onAnswer(choice)
+        }
+        answer = settled
         val owner = Owner().apply { start() }
         val view =
             ComposeView(context).apply {
-                setContent { SaveHallaTheme { LaunchPopupContent(ui, System.currentTimeMillis(), onAnswer) } }
-                viewTreeObserver.addOnWindowFocusChangeListener { focused = it }
+                setContent { SaveHallaTheme { LaunchPopupContent(ui, System.currentTimeMillis(), settled) } }
+                viewTreeObserver.addOnWindowFocusChangeListener {
+                    focusedAt =
+                        if (it) SystemClock.uptimeMillis() else null
+                }
             }
         // Compose looks for these on the window's root view.
         val frame =
-            Keys(context, onAnswer).apply {
+            Keys(context, settled).apply {
                 setViewTreeLifecycleOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 addView(view)
@@ -65,7 +82,8 @@ class LaunchPopup(
             owner.stop()
         }
         shown = null
-        focused = false
+        focusedAt = null
+        answer = null
     }
 
     private fun params() =
@@ -121,8 +139,10 @@ class LaunchPopup(
         }
     }
 
-    private companion object {
-        const val DIM = 0.6f
-        const val TITLE = "SaveHalla launch popup"
+    companion object {
+        /** How long after it gets focus the popup takes no answer. */
+        const val SETTLE_MS = 700L
+        private const val DIM = 0.6f
+        private const val TITLE = "SaveHalla launch popup"
     }
 }

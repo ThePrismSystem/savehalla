@@ -62,6 +62,24 @@ object DefinitionLoader {
 /** The definition that names [pkg] among its packages. */
 fun List<EmulatorDefinition>.forPackage(pkg: String): EmulatorDefinition? = firstOrNull { pkg in it.packages }
 
+/**
+ * [pkg] and those of [watched] that keep their saves in its folder, as RetroArch's builds do. [saveRoots]
+ * are the folders the last syncs used. Another build of the emulator counts until both are known.
+ */
+fun List<EmulatorDefinition>.sharingFolder(
+    pkg: String,
+    watched: Set<String>,
+    saveRoots: Map<String, String>,
+): Set<String> {
+    val own = saveRoots[pkg]
+    val builds = forPackage(pkg)?.packages.orEmpty()
+    return watched
+        .filter { other ->
+            val theirs = saveRoots[other]
+            if (own == null || theirs == null) other in builds else own == theirs
+        }.toSet() + pkg
+}
+
 /** Whether one of [watched] other than [pkg] saves in the same layout, as another build of the emulator does. */
 fun List<EmulatorDefinition>.hasTwin(
     pkg: String,

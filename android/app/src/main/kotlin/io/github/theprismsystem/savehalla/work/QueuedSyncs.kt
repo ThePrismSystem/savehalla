@@ -18,13 +18,14 @@ internal fun List<WorkInfo>.queuedPackages(): Set<String> = queued().flatMap(::p
 
 /**
  * How a new job joins these, its unique work's. One waiting to try again would hold it back for up
- * to 5 hours, so the new job takes its place. Any other finishes first.
+ * to 5 hours, so the new job takes its place. Any other finishes first. A [check] skips an emulator that
+ * runs, so in that place it could drop an upload. It leaves the waiting one there and isn't queued.
  */
-internal fun List<WorkInfo>.joinPolicy(): ExistingWorkPolicy =
-    if (any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }) {
-        ExistingWorkPolicy.REPLACE
-    } else {
-        ExistingWorkPolicy.APPEND_OR_REPLACE
+internal fun List<WorkInfo>.joinPolicy(check: Boolean): ExistingWorkPolicy =
+    when {
+        none { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 } -> ExistingWorkPolicy.APPEND_OR_REPLACE
+        check -> ExistingWorkPolicy.KEEP
+        else -> ExistingWorkPolicy.REPLACE
     }
 
 /** Queues [request] under [name] behind what runs or waits there, as [joinPolicy] says. */
@@ -32,10 +33,11 @@ internal fun List<WorkInfo>.joinPolicy(): ExistingWorkPolicy =
 internal fun WorkManager.join(
     name: String,
     request: OneTimeWorkRequest,
+    check: Boolean = false,
 ) {
     val existing = getWorkInfosForUniqueWork(name)
     // On WorkManager's own thread, so the caller's needn't wait for its database.
-    existing.addListener({ enqueueUniqueWork(name, existing.get().joinPolicy(), request) }, Runnable::run)
+    existing.addListener({ enqueueUniqueWork(name, existing.get().joinPolicy(check), request) }, Runnable::run)
 }
 
 /** The emulator packages a sync run's tags name. */
