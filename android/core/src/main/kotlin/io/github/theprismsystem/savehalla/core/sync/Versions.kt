@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
@@ -85,7 +86,10 @@ class Versions(
                 if (seen == null || target == null) {
                     RestoreOutcome.Failed(glances.problem ?: NOT_FOUND)
                 } else {
-                    outcomeOf(restore(seen.run.pullPass(access) { !running(pkg) }, target, seen))
+                    val pass = seen.run.pullPass(access) { !running(pkg) }
+                    outcomeOf(
+                        pulls.records.askedByPlayer(GameKey(pkg, target.game.path)) { restore(pass, target, seen) },
+                    )
                 }
             }
         } catch (e: IOException) {

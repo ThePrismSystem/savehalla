@@ -38,6 +38,9 @@ internal class RommGameSearch(
         return (matched.flatMap(::titled) + others.flatMap(::filesOf)).distinctBy { it.path }
     }
 
+    /** Whether RomM has [game], or may have it. */
+    fun has(game: LocalGame): Boolean = listOfNotNull(shelf.open(game)).any { romsOf(it).isNotEmpty() }
+
     private fun filesOf(rom: CatalogRom): List<LocalGame> {
         val answered = shelf.all.filter { answers.byPath[it.path] == rom.id }.mapNotNull(shelf::open)
         return answered.ifEmpty { titled(rom) }.ifEmpty {
@@ -49,7 +52,7 @@ internal class RommGameSearch(
         shelf.titled(rom.titleKeys).filter { isOnPlatformOf(it, rom) }.mapNotNull { openedAs(it, rom) }
 
     private fun bySize(rom: CatalogRom): LocalGame? =
-        onPlatformOf(rom).filter(rom::hasSizeOf).firstNotNullOfOrNull { game ->
+        shelf.onPlatformOf(rom).filter(rom::hasSizeOf).firstNotNullOfOrNull { game ->
             shelf.identify(game)?.takeIf { mayBe(it, rom) }?.let { openedAs(it, rom) }
         }
 
@@ -64,7 +67,7 @@ internal class RommGameSearch(
 
     private fun byId(rom: CatalogRom): LocalGame? {
         val id = rom.titleId.orEmpty().ifEmpty { return null }
-        return onPlatformOf(rom).sortedBy(shelf::isUnread).firstNotNullOfOrNull { game ->
+        return shelf.onPlatformOf(rom).sortedBy(shelf::isUnread).firstNotNullOfOrNull { game ->
             shelf
                 .identify(
                     game,
@@ -76,7 +79,7 @@ internal class RommGameSearch(
     /** Only for a game without an ID that RomM keeps in an archive, whose size says nothing of the file inside. */
     private fun byHash(rom: CatalogRom): LocalGame? =
         if (rom.titleId.isNullOrEmpty() && rom.isArchive && rom.hashes.isNotEmpty()) {
-            onPlatformOf(rom).firstNotNullOfOrNull { openedAs(it, rom) }
+            shelf.onPlatformOf(rom).firstNotNullOfOrNull { openedAs(it, rom) }
         } else {
             null
         }
@@ -93,9 +96,9 @@ internal class RommGameSearch(
             is MatchResult.Several -> match.candidates
             MatchResult.NotInRomm -> emptyList()
         }
-
-    private fun onPlatformOf(rom: CatalogRom): List<LocalGame> = shelf.all.filter { isOnPlatformOf(it, rom) }
 }
+
+private fun GameShelf.onPlatformOf(rom: CatalogRom): List<LocalGame> = all.filter { isOnPlatformOf(it, rom) }
 
 private fun isOnPlatformOf(
     game: LocalGame,

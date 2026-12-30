@@ -49,6 +49,7 @@ class BackupRunnerTest {
         val results = mutableMapOf<String, ArrayDeque<CollectResult>>()
         val requests = mutableListOf<CollectRequest>()
         var owners = emptyList<String>()
+        var damaged: String? = null
 
         fun answer(
             target: GameTarget,
@@ -72,7 +73,7 @@ class BackupRunnerTest {
             layout: String,
             saveRoot: String,
             cardPath: String,
-        ) = owners
+        ): List<String> = damaged?.let { throw UnreadableCard(it) } ?: owners
 
         override fun subdirs(layout: String) = listOf("GC")
     }
@@ -276,12 +277,41 @@ class BackupRunnerTest {
 
     @Test
     fun saveFilesSigilFindsNoSaveInAreReported() {
-        collector.answer(gshe, CollectResult.NoSaves)
+        collector.answer(gshe, CollectResult.NoSaves())
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
         val name = gci(gshe).substringAfterLast('/')
         assertEquals("Found save files for this game but couldn't back them up: $name", record(gshe)?.problem)
         // Noted until the files change, so it isn't asked again every sync.
         assertEquals(setOf(gci(gshe)), record(gshe)?.snapshot?.keys)
+    }
+
+    @Test
+    fun aSharedVolumeIsReportedOnlyForSavesThatNameNoGame() {
+        val volume = mapOf("saves/Genesis Plus GX/scd_U.brm" to entry("saves/Genesis Plus GX/scd_U.brm"))
+        val plan = plan(gshe).copy(entries = mapOf(gshe.game.path to volume))
+        collector.owners = listOf("GAMEA")
+        collector.answer(gshe, CollectResult.NoSaves(), CollectResult.NoSaves(listOf("SONIC", "LUNAR")))
+        run(plan)
+        assertNull(record(gshe), "the volume holds other games' saves, which is no error of this one")
+        run(plan)
+        assertEquals(
+            "The shared memory card has saves that SaveHalla can't match to a game: SONIC, LUNAR. " +
+                "In the core's options, choose one memory card for each game.",
+            record(gshe)?.problem,
+        )
+        assertEquals(volume.keys, record(gshe)?.snapshot?.keys)
+    }
+
+    @Test
+    fun aCardThatCantBeReadStopsNoOtherGame() {
+        val card = "memcards/GSHE_1.mcd"
+        val planned = plan(gshe, gale)
+        collector.answer(gshe, CollectResult.NoSaves())
+        collector.answer(gale, collected(1))
+        collector.damaged = "damaged"
+        val outcome = run(planned.copy(entries = planned.entries + (gshe.game.path to mapOf(card to entry(card)))))
+        assertEquals(BackupOutcome.Done(1, 0), outcome)
+        assertEquals("SaveHalla can't read the memory card GSHE_1.mcd (damaged).", record(gshe)?.problem)
     }
 
     @Test
@@ -291,7 +321,7 @@ class BackupRunnerTest {
                 "Wii/title/00010000/52534245/content/title.tmd",
                 "memcards/GSHE_1.mcd",
             ).associateWith(::entry)
-        collector.answer(gshe, CollectResult.NoSaves)
+        collector.answer(gshe, CollectResult.NoSaves())
         val plan = plan(gshe).copy(entries = mapOf(gshe.game.path to files))
         assertEquals(BackupOutcome.Done(0, 0), run(plan))
         assertNull(record(gshe))
@@ -610,7 +640,7 @@ class BackupRunnerTest {
     @Test
     fun aCardThatOnlyHoldsOtherGamesSavesIsReported() {
         collector.owners = listOf("SCUS-94163")
-        collector.answer(gshe, CollectResult.NoSaves)
+        collector.answer(gshe, CollectResult.NoSaves())
         assertEquals(BackupOutcome.Done(0, 0), run(plan(gshe)))
         val noted = assertNotNull(record(gshe))
         assertEquals("The memory card found for this game only holds saves of other games: SCUS-94163", noted.problem)

@@ -110,7 +110,7 @@ data class RetroArchConfig(
                     settings.flag("savestates_in_content_dir", false),
                 ),
                 settings.file("content_history_path")
-                    ?: "${settings.folder("content_history_dir", appData) ?: appData}/$HISTORY",
+                    ?: "${settings.folder("content_history_directory", appData) ?: appData}/$HISTORY",
                 settings.folder("playlist_directory", "$home/playlists") ?: "$home/playlists",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
                 cloudSync(values, settings),

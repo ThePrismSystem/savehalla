@@ -63,6 +63,12 @@ object SaveLocator {
             "saturn" to Regex("""mednafen_saturn_libretro_shared\.(bkr|bcr|smpc)|yabasanshiro/backup\.bin"""),
         )
 
+    /** Whether the file at [path], relative to the save root, is one of [SHARED_VOLUMES]. */
+    fun isSharedVolume(path: String): Boolean =
+        SHARED_VOLUMES.values.any { volume ->
+            generateSequence(path) { it.substringAfter('/', "").ifEmpty { null } }.any(volume::matches)
+        }
+
     /** Cards every game shares, whose saves name their game. */
     internal val SHARED_CARD =
         Regex("""pcsx-card[12]\.mcd|duckstation_shared_card_[12]\.mcd|mednafen_psx_libretro_shared\.\d+\.mcr""")

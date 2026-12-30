@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
@@ -196,4 +197,25 @@ internal fun JsonFileStore<SyncRecords>.failed(
         }
     }
     return PullOutcome.Failed(message)
+}
+
+/**
+ * Runs a [restore] the player asked for of the game at [key]. The player sees it fail, and no sync would try
+ * it again and clear its error, so the game keeps the errors from before.
+ */
+internal suspend fun JsonFileStore<SyncRecords>.askedByPlayer(
+    key: GameKey,
+    restore: suspend () -> PullOutcome,
+): PullOutcome {
+    val before = read().games[key]
+    val pulled = restore()
+    if (pulled is PullOutcome.Failed || pulled is PullOutcome.NeedsProfile) {
+        update { all ->
+            // A game without a record had no error, and gets none.
+            val games = if (before == null) all.games - key else all.games
+            val kept = before?.errors ?: GameErrors()
+            all.copy(games = games.mapValues { (of, now) -> if (of == key) now.copy(errors = kept) else now })
+        }
+    }
+    return pulled
 }

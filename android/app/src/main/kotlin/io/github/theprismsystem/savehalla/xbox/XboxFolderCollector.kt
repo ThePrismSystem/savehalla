@@ -17,7 +17,7 @@ class XboxFolderCollector(
         into: File,
     ): CollectResult {
         val entries = XboxDrive.entries(access, request.saveRoot, request.listing, request.game.saveId)
-        if (entries.isEmpty()) return CollectResult.NoSaves
+        if (entries.isEmpty()) return CollectResult.NoSaves()
         XboxSaveUnit.write(entries, into)
         val hash = XboxSaveUnit.contentHash(entries)
         return CollectResult.Collected(

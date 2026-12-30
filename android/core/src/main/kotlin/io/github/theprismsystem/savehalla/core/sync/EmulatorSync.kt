@@ -240,7 +240,8 @@ class EmulatorSync(
         sharing.filter { it.second.isNotEmpty() }.forEach { (place, games) ->
             val cards = CardReads(collector, place.definition.layout, place.root, place.redirects)
             val scan = Scan(place.definition, place.root, access, games, place.group?.saveFolder, cards::ids)
-            val (_, plan) = scan.placed(snapshot(place.root, place.folders(collector), access), pkg)
+            val (_, plan) =
+                scan.placed(place.look(place.folders(collector), access), pkg)
             games.forEach { files[it.game.path] = plan.filesOf(it) }
         }
         return OneFilePerRom.settle(sharing.flatMap { it.second }) { files[it.game.path].orEmpty() }
@@ -258,7 +259,7 @@ class EmulatorSync(
         val cards = CardReads(collector, saves.layout, root, place.redirects)
         val scan = Scan(saves, root, access, place.matched(all), place.group?.saveFolder, cards::ids)
         val snapshot =
-            snapshot(root, place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
+            place.look(place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
         val scanned = if (snapshot.truncated) null else scan.plan(snapshot, pkg)
         return if (scanned == null || cards.unreadable.isNotEmpty()) {
             val card = cards.unreadable.keys.firstOrNull()
@@ -293,6 +294,12 @@ class EmulatorSync(
         val leftOut: Set<String> = emptySet(),
         val cut: Set<String> = emptySet(),
     ) {
+        /** What is in [folders] now, and directly in the root unless that is only what a group's folders share. */
+        suspend fun look(
+            folders: List<String>,
+            access: SaveRootAccess,
+        ): SaveSnapshot = snapshot(root, folders, access, withRoot = group == null)
+
         /** The group's games, each with an identity sigil can take, and the discs of a set as one. */
         fun matched(all: List<GameTarget>): List<GameTarget> =
             DiscSets.join(
@@ -393,7 +400,7 @@ class EmulatorSync(
         val root = place.root
         val group = place.group
         val folders = place.folders(collector)
-        val snapshot = QuietWaiter({ snapshot(root, folders, access) }, clock.sleep).await()
+        val snapshot = QuietWaiter({ place.look(folders, access) }, clock.sleep).await()
         val cards = CardReads(collector, definition.layout, root, place.redirects)
         SavedGames(stores, scanner.reader, definition, pkg, catalog.cached())
             .note(place.area(snapshot, collector, cards::ids), only = group == null)
@@ -425,7 +432,7 @@ class EmulatorSync(
                 val input =
                     TwoWayInput(PullPass(run, access) { !twoWay.running(pkg) }, scanned.targets, plan, snapshot) {
                         cards.forget()
-                        snapshot(root, folders, access).let { fresh -> fresh to scan.plan(fresh, pkg).plan }
+                        place.look(folders, access).let { it to scan.plan(it, pkg).plan }
                     }
                 TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
             } else {
@@ -527,7 +534,7 @@ class EmulatorSync(
             val areas =
                 places.map { place ->
                     val cards = CardReads(collector, place.definition.layout, place.root, place.redirects)
-                    place.area(snapshot(place.root, place.folders(collector), access), collector, cards::ids)
+                    place.area(place.look(place.folders(collector), access), collector, cards::ids)
                 }
             SavedGames(stores, scanner.reader, definition, pkg, catalog.cached()).find(areas, waiting)
         }
@@ -567,14 +574,15 @@ class EmulatorSync(
             snapshot: SaveSnapshot,
             pkg: String,
         ): Pair<List<GameTarget>, BackupPlan> {
-            val files = snapshot.files
             // A game whose half-restored save is still waiting for its safety copy is left alone.
             val records = stores.records.read()
             val ready = matched.filter { GameKey(pkg, it.game.path) !in records.pendingPutBacks }
             val targets =
                 if (definition.cardsNamedByTitle) {
+                    // A copy of a card is older than the one the emulator writes.
+                    val cards = snapshot.files.sortedByDescending { snapshot.entries.getValue(it).mtimeMs }
                     ready.map { target ->
-                        CardTitles.contentPathFor(target, cardIds, files)?.let { target.copy(contentPath = it) }
+                        CardTitles.contentPathFor(target, cardIds, cards)?.let { target.copy(contentPath = it) }
                             ?: target
                     }
                 } else if (stemFolder != null) {

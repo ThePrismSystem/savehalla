@@ -171,7 +171,9 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
             states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)),
             perCore = true,
         )
-    private val raConfig = "content_history_dir = \"${raData.path}\"\nlibretro_info_path = \"${raData.path}/info\"\n"
+    private val raConfig =
+        "content_history_directory = \"${raData.path}\"\n" +
+            "libretro_info_path = \"${raData.path}/info\"\n"
     private val webdav = "cloud_sync_enable = \"true\"\ncloud_sync_driver = \"webdav\"\n"
 
     private fun retroArchGame(
@@ -217,6 +219,29 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         stores.answers.update { it.insteadOfOthers(copy.path, 9) }
         raSync()
         assertEquals(listOf(copy.path), requests.map { it.contentPath })
+    }
+
+    @Test
+    fun retroArchFoldersOnTwoVolumesSyncBothWays() {
+        // Android lets no app list /storage, which is all the two folders have in common.
+        val storage = File(raData, "storage")
+        val states = File(storage, "emulated/states").apply { mkdirs() }
+        val folders = "savefile_directory = \"$storage/card/saves\"\nsavestate_directory = \"$states\"\n"
+        val game = retroArchGame(config = raConfig + folders)
+        write("card/saves/mGBA/Quest (USA).srm", under = storage)
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        assertTrue(storage.setReadable(false))
+        try {
+            val first =
+                assertIs<SyncResult.Ran>(sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay()))
+            assertEquals(null, first.fallback)
+            assertEquals(1, saves.size)
+            remoteSaves = listOf(version(9, "mgba", hash = "theirs"))
+            val offer = assertIs<LaunchDecision.Offer>(launchCheck(listOf(dolphin, retroarch), raPkg))
+            assertEquals(listOf(game.path), offer.games.map { it.target.game.path })
+        } finally {
+            storage.setReadable(true)
+        }
     }
 
     @Test

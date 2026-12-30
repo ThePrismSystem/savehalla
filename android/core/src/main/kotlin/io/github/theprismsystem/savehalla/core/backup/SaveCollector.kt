@@ -88,7 +88,10 @@ sealed interface CollectResult {
         override fun hashCode(): Int = listOf(artifact, contentHash, change, state.contentHashCode()).hashCode()
     }
 
-    data object NoSaves : CollectResult
+    /** None are the game's. [unowned] are the names of saves on a volume games share that name no game. */
+    data class NoSaves(
+        val unowned: List<String> = emptyList(),
+    ) : CollectResult
 
     /** Sigil wouldn't collect. */
     data class Refused(
