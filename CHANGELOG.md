@@ -83,6 +83,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A failed restore from the Versions screen no longer shows as a failed sync until the next upload.
 - If a hack has the same game ID as the original game and only the original is in RomM, SaveHalla now
   finds the original.
+- Setup and Settings now say that RomM keeps only one copy of each save state.
 - hakuX: the first download after an update from 0.1.0-alpha.2 no longer asks a question.
 
 ### Security

@@ -23,12 +23,16 @@ read those folders. SaveHalla reads them with root, through a small helper proce
 requests only from SaveHalla. In Back up only mode, SaveHalla changes a save on the device only when
 you restore an older one. In two-way sync, it writes the saves from RomM to the device. Before each
 write, it keeps a copy of the files that it replaces. You can restore this copy on the Versions
-screen.
+screen. SaveHalla deletes these copies after 30 days. They are also gone if you uninstall SaveHalla or
+clear its data.
 
 > [!WARNING]
 > Keep your own copy of each save that you cannot lose. SaveHalla needs root, and its helper runs as
 > root to read your emulators' save files. In two-way sync, the helper also writes these files. You
 > use SaveHalla at your own risk, and it has no warranty.
+>
+> RomM keeps only one copy of each save state. The newest upload replaces it, also in Back up only and
+> also from a different device. For saves, RomM keeps older versions.
 >
 > Download SaveHalla only from the
 > [Releases](https://github.com/ThePrismSystem/savehalla/releases) page of this repository.
@@ -78,7 +82,8 @@ The screenshots show sample games. The screen has the same size as the top scree
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
 
 [docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its
-saves and save states. SaveHalla's catalog also contains emulators that it does not support yet. If
+saves and save states. It also gives limits, such as shared Dreamcast, Sega CD and Saturn memory cards
+in RetroArch. SaveHalla's catalog also contains emulators that it does not support yet. If
 you installed one of these, the Emulators screen shows it as not supported yet.
 
 ## Install
@@ -127,7 +132,8 @@ slsa-verifier verify-artifact savehalla-<version>.apk \
 After you install SaveHalla, open it and do the setup:
 
 1. Type your RomM address. This is the only text that you type on the device. SaveHalla shows a link
-   and a QR code for RomM's approval page.
+   and a QR code for RomM's approval page. If the address starts with `http://`, the connection has no
+   encryption. Other people on the network can then read your sign-in and your saves.
 2. On a phone or computer that is signed in to RomM, open the link or scan the QR code.
 3. Approve SaveHalla on that page.
 4. Start the root helper with the root method that your device has.
@@ -140,6 +146,10 @@ After you install SaveHalla, open it and do the setup:
 After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads
 the save states of the emulators with Yes in the table above. The Status screen shows each game's copy
 on the device next to its copy in RomM.
+
+In two-way sync, SaveHalla copies newer saves from RomM after you close a game and at a check every 6
+hours. It asks you only if the save on the device also changed. When you start a game, it asks you
+before it copies a newer save.
 
 ## If something goes wrong
 

@@ -83,9 +83,11 @@ Sources:
   more than one game folder, and keeps them in the JSON list `game_paths` in the same file
 - Save layout in sigil: `azahar`
 - Save states: `states`, files matching `^(?<id>[0-9A-F]{16})\.(?<slot>\d{2})\.cst$`
+- Extra data: SaveHalla backs up the save of a game and its extra data (extdata). For a few games it backs up only the save, because their extra data has an ID that is not from the title ID, or is shared with other games.
 
 Sources:
 
+- argosy-sigil 2.0.0 docs/platforms/3ds.md: the extdata folder is the title ID shifted right 8 bits; a title with another ID or shared extdata syncs its data folder only
 - src/android/app/src/main/java/org/citra/citra_emu/utils/PermissionsHandler.kt: the user folder is CITRA_DIRECTORY in the default shared preferences, a document tree link
 - src/core/savestate.cpp: states are \<title ID, 16 hex digits>.\<slot, two digits>.cst
 - src/common/common_paths.h: STATES_DIR is states
