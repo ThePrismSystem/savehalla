@@ -172,6 +172,7 @@ class ScreensDeviceTest {
         settings(emulatorFolders = listOf("/storage/emulated/0/Games/GC" to "Dolphin"))
         scrollTo(R.string.settings_folders_emulators)
         rule.onNodeWithText(text(R.string.settings_folders_emulators)).assertIsDisplayed()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("/storage/emulated/0/Games/GC · Dolphin"))
         rule.onNodeWithText("/storage/emulated/0/Games/GC · Dolphin").assertIsDisplayed()
     }
 

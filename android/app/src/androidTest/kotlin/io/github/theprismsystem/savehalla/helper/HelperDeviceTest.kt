@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.helper
 
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.util.Base64
@@ -102,12 +103,9 @@ class HelperDeviceTest {
             // The stand-in was never given a folder, nor access to all files.
             val grants = session.call { ReadGrants(it, FAKE) }.first
             assertEquals(Grants(grants.id, emptyList(), allFiles = false), grants)
-            shell("appops set $FAKE MANAGE_EXTERNAL_STORAGE allow")
-            try {
-                assertTrue(assertIs<Grants>(session.call { ReadGrants(it, FAKE) }.first).allFiles)
-            } finally {
-                shell("appops set $FAKE MANAGE_EXTERNAL_STORAGE default")
-            }
+            // This app asks for all files, and scripts/device-test.sh or an earlier test may have given it.
+            val own = assertIs<Grants>(session.call { ReadGrants(it, context.packageName) }.first)
+            assertEquals(Environment.isExternalStorageManager(), own.allFiles)
         }
 
     @Test
