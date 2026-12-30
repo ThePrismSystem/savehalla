@@ -6,6 +6,19 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.7] - 2026-12-30
+
+### Changed
+
+- When you turn on an emulator, SaveHalla now syncs its saves immediately. Before, they waited until
+  you closed the emulator, or until the check every 6 hours.
+
+### Fixed
+
+- WatermelonDS and RetroArch can keep saves in the folder of the games. SaveHalla then opened all
+  games in that folder at the first sync, and unpacked each compressed one. With many games, this
+  took a long time. Now it opens only the games that have a save.
+
 ## [0.1.0-alpha.6] - 2026-12-30
 
 ### Changed
@@ -552,7 +565,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.6...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...HEAD
+[0.1.0-alpha.7]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
 [0.1.0-alpha.6]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
