@@ -475,6 +475,17 @@ class PullRunnerTest : PullRunnerFixture() {
     }
 
     @Test
+    fun safetyCopyWithSavesOfOtherGamesIsNotRestored() {
+        val other = "saves/0400486024DEC000/010074F013262000/save.dat"
+        File(root, other).apply { parentFile.mkdirs() }.writeText("old")
+        val safety = SafetyCopies(safetyDir, { NOW })
+        runBlocking { safety.keep(gshe.game.path, root.path, listOf(other)) { from, into -> File(from).copyTo(into) } }
+        File(root, other).writeText("played since")
+        assertIs<PullOutcome.Failed>(restoreCopy(safety.of(gshe.game.path).single(), emptyList()))
+        assertEquals("played since", File(root, other).readText())
+    }
+
+    @Test
     fun safetyCopyIsNotRestoredUnderARunningEmulator() {
         pullSave()
         val copy = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).single()

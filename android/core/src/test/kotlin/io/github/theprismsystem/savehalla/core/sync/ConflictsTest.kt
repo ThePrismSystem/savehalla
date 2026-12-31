@@ -99,7 +99,9 @@ class ConflictsTest {
         assertNull(of(theirs.copy(syncedSaveAt = null), updatedAt = null))
         assertNull(of(theirs.copy(romId = 8)))
         // Its files carry the time of the download.
-        assertNull(of(theirs.copy(pulledAtMs = 9_500)))
+        assertNull(of(theirs.copy(pulledAtMs = 9_500, uploadedAtMs = 9_000)))
+        // Played and sent up again since.
+        assertEquals(PlayedHere("org.peanuts", 500), of(theirs.copy(pulledAtMs = 9_500, uploadedAtMs = 9_900)))
         assertNull(of(theirs.copy(snapshot = emptyMap())))
     }
 }

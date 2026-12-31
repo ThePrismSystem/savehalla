@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
@@ -125,22 +126,51 @@ internal fun SyncStores.dropQuestions(
     }
 }
 
+/** Drops the questions and errors of [pkg]'s games at [paths], which are left alone and so tried no more. */
+internal fun SyncStores.leaveAlone(
+    pkg: String,
+    paths: Set<String>,
+) {
+    dropQuestions(pkg, paths)
+    val failed = { key: GameKey, record: GameRecord ->
+        key.pkg == pkg && key.path in paths && record.errors != GameErrors()
+    }
+    if (records.read().games.none { failed(it.key, it.value) }) return
+    records.update { all ->
+        all.copy(
+            games =
+                all.games.mapValues { (key, it) ->
+                    if (failed(key, it)) it.copy(errors = GameErrors()) else it
+                },
+        )
+    }
+}
+
+/** What a game's own save folder can't also hold: the save folders of the emulators, and the game files. */
+internal fun SyncStores.foldersInUse(): Set<String> =
+    records
+        .read()
+        .saveRoots.values
+        .toSet() + settings.read().gameFolders + library.read().games.map { it.path }
+
 /** The games left out with [reasons], by path, in place of what was noted for [pkg] before. */
 internal fun SyncRecords.leftOutIn(
     pkg: String,
     reasons: Map<String, LeftOut>,
 ): Map<GameKey, LeftOut> = leftOut.filterKeys { it.pkg != pkg } + reasons.mapKeys { GameKey(pkg, it.key) }
 
-/** Notes the matched games of [pkg]'s whose ID can't be read, so none of the saves can be told to be theirs. */
-internal fun SyncStores.noteWithoutId(
+/** Notes the matched games of [pkg]'s that can't be backed up: without an ID, or with a [shared] save folder. */
+internal fun SyncStores.noteLeftOut(
     pkg: String,
     targets: List<GameTarget>,
+    shared: Set<String>,
 ) {
     val known = records.read()
     val now =
         known.leftOutIn(
             pkg,
-            targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID },
+            targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID } +
+                shared.associateWith { LeftOut.SHARED_FOLDER },
         )
     if (now != known.leftOut) records.update { it.copy(leftOut = now) }
 }

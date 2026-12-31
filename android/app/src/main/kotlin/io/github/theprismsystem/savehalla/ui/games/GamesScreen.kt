@@ -209,6 +209,7 @@ private fun Notes(row: GameRow) {
             LeftOut.NO_ID -> stringResource(R.string.games_no_id)
             LeftOut.HISTORY_UNREADABLE -> stringResource(R.string.games_history_unreadable)
             LeftOut.NO_CORE_INFO -> stringResource(R.string.games_no_core_info)
+            LeftOut.SHARED_FOLDER -> stringResource(R.string.games_shared_folder)
             null -> null
         }
     val notes = listOfNotNull(leftOut, stringResource(R.string.games_no_core).takeIf { row.noCore }, text)

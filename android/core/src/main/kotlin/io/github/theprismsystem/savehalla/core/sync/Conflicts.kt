@@ -122,7 +122,8 @@ object Conflicts {
                     record.romId == romId &&
                     updatedAt != null &&
                     record.syncedSaveAt == updatedAt &&
-                    record.pulledAtMs == null
+                    // Uploaded last, or its files would have the time of a download.
+                    record.pulledAtMs.let { it == null || it < (record.uploadedAtMs ?: 0) }
             }.firstNotNullOfOrNull { (key, record) -> record.snapshot.changedAtMs()?.let { PlayedHere(key.pkg, it) } }
 
     /**

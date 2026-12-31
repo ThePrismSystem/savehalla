@@ -89,6 +89,20 @@ class PutBacksTest {
         assertEquals(listOf("a.sav"), root.list().orEmpty().toList())
     }
 
+    /** An earlier version took a folder of many games for one save. The other games were played since. */
+    @Test
+    fun aCopyWithSavesOfOtherGamesDoesNotGoBack() {
+        val other = "saves/0400486024DEC000/010074F013262000/save.dat"
+        File(root, other).apply { parentFile.mkdirs() }.writeText("old")
+        waiting(other)
+        File(root, other).writeText("played since")
+        val done = pending()
+        assertEquals(listOf(GAME), done.mixed)
+        assertTrue("other games" in assertNotNull(done.note()))
+        assertEquals("played since", File(root, other).readText())
+        assertFalse(stillWaiting())
+    }
+
     @Test
     fun withoutANoteWhatIsReplacedIsKeptOnce() {
         File(root, "a.sav").writeText("old a")

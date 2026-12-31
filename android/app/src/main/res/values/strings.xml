@@ -98,6 +98,7 @@
     <string name="versions_sign_in">RomM didn\'t accept this device\'s sign-in. Sign in again to see this game\'s saves.</string>
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
+    <string name="games_shared_folder">This game\'s save folder is used for other games or files too, so SaveHalla leaves the save alone. Choose a folder for only this game in the emulator\'s settings.</string>
     <string name="games_no_id">SaveHalla can\'t read this file\'s game ID, so it can\'t tell which saves belong to it. They stay on this device.</string>
     <string name="games_history_unreadable">SaveHalla can\'t read RetroArch\'s history, so it doesn\'t know which core plays this game. Its saves stay on this device.</string>
     <string name="games_no_core_info">This game\'s core has no info file, so SaveHalla can\'t find the saves. Update the core info files in RetroArch, then sync again.</string>

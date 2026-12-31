@@ -172,6 +172,7 @@ class PullRunner(
         val there = copy.paths.filter { pass.access.exists("$root/$it") }
         return when {
             KeptCopy(copy.folder).whole(read = true) == null -> records.failed(target, pass.run.pkg, COPY_GONE)
+            SwitchFolders.holdOthers(copy.paths) -> records.failed(target, pass.run.pkg, COPY_MIXED)
             !pass.proceed() -> PullOutcome.Running
             else ->
                 replace.run(pass, target, (there + replaced).distinct(), { all, _ ->
@@ -385,6 +386,7 @@ class PullRunner(
         private const val UNNAMED_CARD =
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
+        private const val COPY_MIXED = "That safety copy also holds saves of other games, so it wasn't restored"
         private const val COPY_GONE = "That safety copy is gone or damaged"
     }
 }

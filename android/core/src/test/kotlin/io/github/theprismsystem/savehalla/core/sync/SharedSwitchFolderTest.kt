@@ -1,8 +1,14 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.status.StatusRows
+import io.github.theprismsystem.savehalla.core.status.SyncActivity
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -101,6 +107,71 @@ class SharedSwitchFolderTest : ShippedSyncFixture() {
         put("$CARD/$OTHER/save.dat")
         run(ASTERWAKE)
         assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
+    }
+
+    @Test
+    fun aFolderThatHoldsAnotherEmulatorsSavesIsLeftAlone() {
+        records.update { it.copy(saveRoots = mapOf("org.snes" to "$CARD/snes")) }
+        picks(OCARINA to CARD)
+        put("$CARD/snes/Zelda.srm")
+        assertContains(assertNotNull(note(run(ASTERWAKE))), CARD)
+        assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
+    }
+
+    @Test
+    fun aFolderAboveTheGameFilesIsLeftAlone() {
+        settings.update { it.copy(gameFolders = it.gameFolders + "$CARD/roms") }
+        picks(OCARINA to CARD)
+        put("$CARD/roms/readme.txt")
+        assertNotNull(note(run(ASTERWAKE)))
+        assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
+    }
+
+    /** Kirby's folder is its usual one, which no setting names. */
+    @Test
+    fun aGameSetToAnotherGamesUsualFolderIsLeftAloneWithIt() {
+        picks(OCARINA to "${data(ASTERWAKE)}/saves/$KIRBY")
+        assertNotNull(note(run(ASTERWAKE)))
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun aFolderNamedForAnotherGameIsLeftAlone() {
+        picks(OCARINA to "$CARD/$OTHER")
+        put("$CARD/$OTHER/save.dat")
+        assertNotNull(note(run(ASTERWAKE)))
+        assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
+    }
+
+    @Test
+    fun sixteenDigitsThatNameNoGameAreTheGamesOwn() {
+        picks(OCARINA to "$CARD/ocarina")
+        put("$CARD/ocarina/0100F3400332C000.sav")
+        put("$CARD/ocarina/0000000000000001/slot.dat")
+        assertNull(note(run(ASTERWAKE)))
+        assertEquals(setOf(OCARINA, KIRBY), requests.map { it.game.titleId }.toSet())
+    }
+
+    /** It isn't tried again, so an old error would stay for good. */
+    @Test
+    fun aGameLeftAloneSaysWhyInPlaceOfAnOldError() {
+        picks(OCARINA to CARD)
+        put("$CARD/$OTHER/save.dat")
+        run(ASTERWAKE)
+        val path =
+            library
+                .read()
+                .games
+                .single { it.titleId == OCARINA }
+                .path
+        val key = GameKey(ASTERWAKE, path)
+        records.update { it.copy(games = mapOf(key to GameRecord(20, errors = GameErrors(save = "Too large")))) }
+        run(ASTERWAKE)
+        val now = records.read()
+        assertEquals(GameErrors(), now.games.getValue(key).errors)
+        assertEquals(LeftOut.SHARED_FOLDER, now.leftOut[key])
+        val (_, rows) = StatusRows.from(now, emptyMap(), SyncActivity(emptySet(), emptyMap(), null), emptyMap()) { it }
+        assertEquals(emptyList(), rows.filter { it.path == path })
     }
 
     private companion object {

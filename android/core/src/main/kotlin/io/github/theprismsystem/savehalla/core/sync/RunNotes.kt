@@ -7,6 +7,10 @@ internal fun PutBacks.Done.note(): String? =
     listOfNotNull(
         lost.takeIf { it.isNotEmpty() }?.let(::lostCopiesNote),
         replaced.takeIf { it.isNotEmpty() }?.let(::replacedNote),
+        mixed.takeIf { it.isNotEmpty() }?.let { games ->
+            "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. The copy from before it " +
+                "also holds saves of other games, so SaveHalla didn't put it back. Check that save in the game."
+        },
     ).takeIf { it.isNotEmpty() }?.joinToString(" ")
 
 private fun replacedNote(games: List<String>): String =
@@ -46,8 +50,8 @@ internal fun sharedFoldersNote(
     folders: Map<String, String>,
 ): String =
     folders.entries.joinToString(" ") { (game, folder) ->
-        "The save folder of ${stemOf(game)}, $folder, also holds saves of other games. SaveHalla leaves this " +
-            "game's save alone until you choose a folder for only this game in $emulator."
+        "The save folder of ${stemOf(game)}, $folder, is used for other games or files too. SaveHalla leaves " +
+            "this game's save alone until you choose a folder for only this game in $emulator."
     }
 
 /** What kept a run from some of the saves: a [short] listing, [unreadable] cards, and [shared] folders. */

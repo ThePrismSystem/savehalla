@@ -283,7 +283,7 @@ class EmulatorSync(
         val cards = CardReads(collector, saves.layout, root, place.redirects)
         val snapshot =
             place.look(place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
-        val (games, shared) = place.withoutShared(all, snapshot)
+        val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
         if (shared.isNotEmpty()) problem(sharedFoldersNote(saves.name, shared))
         val scan = Scan(saves, root, access, games, place.group?.saveFolder, cards::ids)
         val scanned = if (snapshot.truncated) null else scan.plan(snapshot, pkg)
@@ -338,14 +338,15 @@ class EmulatorSync(
                 } ?: all,
             )
 
-        /** As [matched], without the games that share their save folder with others, whose folders come by path. */
+        /** As [matched], without the games whose save folder holds more, as with those [inUse]. Theirs come by path. */
         fun withoutShared(
             all: List<GameTarget>,
             snapshot: SaveSnapshot,
+            inUse: Set<String>,
         ): Pair<List<GameTarget>, Map<String, String>> {
             val games = matched(all)
             if (definition.layout != SwitchFolders.LAYOUT) return games to emptyMap()
-            val shared = SwitchFolders.shared(games, snapshot, redirects.folders, root)
+            val shared = SwitchFolders.shared(games, snapshot, redirects.folders, root, inUse)
             return games.filter { it.game.path !in shared } to shared
         }
 
@@ -446,11 +447,11 @@ class EmulatorSync(
             .note(place.area(snapshot, collector, cards::ids), only = group == null)
         val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
         stores.giveAddOnsToTheirGames(pkg, all)
-        val (games, shared) = place.withoutShared(all, snapshot)
-        stores.dropQuestions(pkg, shared.keys)
+        val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
+        stores.leaveAlone(pkg, shared.keys)
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
-        if (group == null) stores.noteWithoutId(pkg, all)
+        if (group == null) stores.noteLeftOut(pkg, all, shared.keys)
         val scan = Scan(definition, root, access, games, group?.saveFolder, cards::ids)
         val scanned = scan.plan(snapshot, pkg)
         stores.dropQuestions(pkg, scanned.settled.leftOut)

@@ -135,9 +135,9 @@ their saves are different, SaveHalla asks which one to keep. Eden has its own sa
 save in RomM.
 
 In Peanuts, Asterwake and Banana Native, you can choose a save folder for each game. Choose a folder
-that holds only the saves of that game. If the folder also holds saves of other games, SaveHalla
-cannot tell them apart. It then leaves the save of that game alone, and the Status screen tells you
-which folder to change.
+that holds only the saves of that game. If the folder also holds other saves or your game files,
+SaveHalla cannot tell which files are the save. It then leaves the save of that game alone. The
+Status screen tells you which folder to change.
 
 ### Safety copies
 

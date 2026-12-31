@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.SerializationException
@@ -55,11 +56,13 @@ class PutBacks(
     /**
      * What became of the waiting safety copies, by game path. Those of [lost] are gone or damaged and
      * waited for no longer. Those of [replaced] went back over files the player may have saved since,
-     * which are now a safety copy themselves.
+     * which are now a safety copy themselves. Those of [mixed] hold saves of other games too, so they
+     * didn't go back.
      */
     data class Done(
         val lost: List<String> = emptyList(),
         val replaced: List<String> = emptyList(),
+        val mixed: List<String> = emptyList(),
     )
 
     /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
@@ -69,11 +72,17 @@ class PutBacks(
     ): Done {
         val lost = mutableListOf<String>()
         val replaced = mutableListOf<String>()
+        val mixed = mutableListOf<String>()
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
-            if (kept.whole(read = true) == null) {
+            val manifest = kept.whole(read = true)
+            if (manifest == null) {
                 lost += key.path
                 records.update { it.withoutPutBack(key, COPY_LOST) }
+            } else if (SwitchFolders.holdOthers(manifest.paths)) {
+                // An earlier version took a folder of many games for one save. The others may be played since.
+                mixed += key.path
+                records.update { it.withoutPutBack(key) }
             } else if (savedSince(kept, access)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
                 records.update { it.withoutPutBack(key) }
@@ -82,7 +91,7 @@ class PutBacks(
                 records.update { it.withoutPutBack(key) }
             }
         }
-        return Done(lost, replaced)
+        return Done(lost, replaced, mixed)
     }
 
     /**
