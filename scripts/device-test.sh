@@ -155,10 +155,18 @@ smoke_release() {
   fi
 }
 
+# Right after the boot, adb can lose its connection between two commands.
+is_root() {
+  "$ADB" root >/dev/null && "$ADB" wait-for-device && [ "$("$ADB" shell id -u | tr -d '\r')" = 0 ]
+}
+
+become_root() {
+  wait_until "adb runs as root" is_root
+}
+
 main() {
   "$ADB" wait-for-device
-  "$ADB" root >/dev/null
-  "$ADB" wait-for-device
+  become_root
   # A run stopped halfway, or an earlier version of this script, may have left it permissive.
   "$ADB" shell setenforce 1
   use_wifi
