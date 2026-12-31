@@ -6,7 +6,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
-## [0.1.0-alpha.11] - 2027-01-01
+## [0.1.0-alpha.11] - 2026-12-31
 
 ### Added
 
