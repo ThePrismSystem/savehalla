@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.share
 
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
@@ -21,6 +22,26 @@ data class SameSaves(
         path: String,
         keep: Boolean,
     ): SameSaves = copy(games = if (keep == all) games - path else games + (path to keep))
+}
+
+/**
+ * These settings with the games counted as not kept the same whose emulators still have different saves, as
+ * [shares] and [records] tell. RomM must keep the save of each then, else one could replace the other before the
+ * player chose.
+ */
+fun Settings.agreedBy(
+    shares: ShareRecords,
+    records: SyncRecords,
+): Settings {
+    if (!sameSaves.any) return this
+    val several =
+        records.games.keys
+            .groupingBy { it.path }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+    val apart = shares.questions.keys + (several - shares.games.keys)
+    return copy(sameSaves = sameSaves.copy(games = sameSaves.games + apart.associateWith { false }))
 }
 
 /** For each RomM game of [targets], the layouts whose saves count as those of an emulator with [layout]. */

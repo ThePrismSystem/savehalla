@@ -13,6 +13,9 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.share.Member
+import io.github.theprismsystem.savehalla.core.share.ShareRecords
+import io.github.theprismsystem.savehalla.core.share.SharedSave
 import io.github.theprismsystem.savehalla.core.upload.UploadFailure
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.core.upload.UploadRecord
@@ -345,5 +348,22 @@ class GameListTest {
         // One that synced before stays, as RomM has its save.
         val synced = none.copy(games = mapOf(GameKey("a", game.path) to GameRecord(5)))
         assertEquals(listOf("a"), rowsOf(listOf(game), synced).map { it.pkg })
+    }
+
+    @Test
+    fun emulatorsKeptAtTheSameSaveShareARow() {
+        val path = "/s/resonance.nsp"
+        val packages = listOf("org.a", "org.b", "org.c")
+        val records = SyncRecords(packages.associate { GameKey(it, path) to GameRecord(1, pkg = it) })
+        val members = listOf("org.a", "org.b").associateWith { Member("1", emptyMap(), 1) }
+        val shares = ShareRecords(mapOf(path to SharedSave("1", 1, members)))
+        val notes =
+            RowNotes(records, packages.toSet(), shares = shares, usable = { _, pkg -> pkg == "org.a" }) {
+                it.removePrefix("org.")
+            }
+        val rows = GameList.rows(listOf(game(path, "switch")), emptyMap(), emptyMap(), notes)
+        assertEquals(listOf("a + b", "c"), rows.map { it.group })
+        assertEquals(listOf(true, false), rows.map { it.sharesSave })
+        assertEquals(listOf(true, false), rows.map { it.usable })
     }
 }

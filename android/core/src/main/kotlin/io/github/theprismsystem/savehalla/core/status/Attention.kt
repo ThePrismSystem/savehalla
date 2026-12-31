@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.ShareRecords
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
@@ -28,6 +29,9 @@ enum class AttentionKind {
 
     /** The sync finished, but the emulator needs a look. */
     EMULATOR_NOTE,
+
+    /** Emulators that are to have the same save of a game have different ones. */
+    WHICH_SAVES,
 }
 
 /**
@@ -97,6 +101,7 @@ class Unsettled(
     private val records: SyncRecords,
     private val pending: PendingAnswers,
     private val helperRunning: Boolean,
+    private val shares: ShareRecords = ShareRecords(),
 ) {
     /**
      * Whether the notification of [kind] about [about], shown at [shownAtMs], has nothing left to say. One
@@ -131,6 +136,7 @@ class Unsettled(
                 about !in settings.watched ||
                     settings.profiles[about] in records.profileChoices[about].orEmpty() ||
                     about !in records.profileChoices
+            AttentionKind.WHICH_SAVES -> about !in shares.openQuestions(settings)
             // The others tell of something that happened, which nothing undoes.
             else -> false
         }

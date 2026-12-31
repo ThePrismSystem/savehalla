@@ -21,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.question
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.share.ShareQuestion
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 
 /**
@@ -58,6 +59,8 @@ data class StatusRow(
     val cardSaves: List<CardSave> = emptyList(),
     /** The player told which core plays the game, or its system. */
     val coreAnswered: Boolean = false,
+    /** Another emulator can use this save. */
+    val usable: Boolean = false,
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -94,6 +97,9 @@ enum class RowKind {
     WHICH_SAVE,
     CONFLICT,
 
+    /** Emulators that are to have the same save have different ones. */
+    WHICH_SAVES,
+
     /** Its emulator's sync hasn't run since the emulator closed, so what changed isn't known yet. */
     QUEUED,
 
@@ -108,7 +114,11 @@ enum class RowKind {
     val notBackedUp: Boolean get() = this == NOT_IN_ROMM || this == LEFT_OUT
 
     /** The row asks the player something: which game it is, its core or its save, or which save to keep. */
-    val asks: Boolean get() = this == WHICH_GAME || this == WHICH_CORE || this == WHICH_SAVE || this == CONFLICT
+    val asks: Boolean get() = this in QUESTIONS
+
+    private companion object {
+        val QUESTIONS = setOf(WHICH_GAME, WHICH_CORE, WHICH_SAVE, WHICH_SAVES, CONFLICT)
+    }
 }
 
 /** Why the saves of a game stay on this device. */
@@ -190,6 +200,30 @@ object StatusRows {
             )
     }
 
+    /** The games of [questions], by path, whose emulators have different saves. */
+    fun apart(
+        questions: Map<String, ShareQuestion>,
+        matches: Map<String, MatchResult>,
+        nameOf: (String) -> String,
+    ): List<StatusRow> =
+        questions
+            .map { (path, question) ->
+                StatusRow(
+                    path = path,
+                    pkg = null,
+                    title = title(path, matches[path]),
+                    emulator =
+                        question.choices.keys
+                            .map(nameOf)
+                            .sortedBy { it.lowercase() }
+                            .joinToString(" + "),
+                    kind = RowKind.WHICH_SAVES,
+                    atMs = null,
+                    retryAtMs = null,
+                    candidates = question.choices.size,
+                )
+            }.sortedBy { it.title.lowercase() }
+
     /**
      * Every game with a save but those in [needs], by title: the [synced] ones, and those of [games] that no sync
      * has a record of. Emulators that play the same save share a row, which shows the one that most needs a look.
@@ -199,8 +233,8 @@ object StatusRows {
         needs: List<StatusRow>,
         games: List<GameRow>,
     ): List<StatusRow> {
-        val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
-        val conflicts = needs.filter { it.kind != RowKind.WHICH_GAME }.map { it.path to it.pkg }.toSet()
+        val unmatched = needs.filter { it.kind in OF_ALL }.map { it.path }.toSet()
+        val conflicts = needs.filter { it.kind !in OF_ALL }.map { it.path to it.pkg }.toSet()
         val byPath = synced.groupBy { it.path }
         val used = mutableSetOf<StatusRow>()
         val known =
@@ -224,7 +258,7 @@ object StatusRows {
                         )
                     listOf(of(game, state))
                 }
-        return (known + synced.filter { it !in used })
+        return (known + synced.filter { it !in used && it.path !in unmatched })
             .sortedWith(compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.emulator.lowercase() })
     }
 
@@ -264,6 +298,7 @@ object StatusRows {
             titleId = match?.rom?.titleId ?: game.titleId,
             upload = game.upload,
             sharesSave = game.sharesSave,
+            usable = game.usable && reason == null,
             candidates = if (row.kind == RowKind.ONLY_IN_ROMM) game.cores else row.candidates,
         )
     }
@@ -275,6 +310,9 @@ object StatusRows {
             game.match == MatchResult.NotInRomm -> NotBackedUp.NOT_IN_ROMM
             else -> null
         }
+
+    /** Questions about a game in all its emulators. */
+    private val OF_ALL = setOf(RowKind.WHICH_GAME, RowKind.WHICH_SAVES)
 
     private val SETTLED = setOf(RowKind.UPLOADED, RowKind.DOWNLOADED, RowKind.QUEUED, RowKind.NOT_IN_ROMM)
 

@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
+import io.github.theprismsystem.savehalla.core.share.ShareRecords
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.core.upload.noteFor
@@ -44,18 +45,28 @@ data class GameRow(
     val onlyInRomm: Boolean = false,
     /** What stopped the last sync of its emulator. */
     val stopped: String? = null,
+    /** Another emulator can use this save. */
+    val usable: Boolean = false,
 )
 
 /**
  * What rows go by beside their match: the [records] of the [watched] emulators, what [nameOf] calls each, and
- * where uploads stand.
+ * where uploads stand. [shares] tells which emulators are kept at the same save.
  */
 class RowNotes(
     val records: SyncRecords = SyncRecords(),
     val watched: Set<String> = emptySet(),
     val uploads: UploadRecords = UploadRecords(),
+    val shares: ShareRecords = ShareRecords(),
+    /** Whether another emulator can use the save that the game has in a package. */
+    val usable: (LocalGame, String) -> Boolean = { _, _ -> false },
     val nameOf: (String) -> String = { it },
-)
+) {
+    internal fun isUsable(
+        game: LocalGame,
+        having: List<String>,
+    ) = having.isNotEmpty() && usable(game, having.first())
+}
 
 object GameList {
     /**
@@ -134,10 +145,11 @@ object GameList {
                                     ?.takeIf { !it.ran }
                                     ?.message
                             },
+                        usable = notes.isUsable(game, group),
                     )
                 }
                 notes.records
-                    .bySave(game, having)
+                    .bySave(game, having, notes.shares.sharing(game.path))
                     .ifEmpty { listOf(emptyList()) }
                     .map(row)
             }.sortedWith(compareBy<GameRow> { it.title.lowercase() }.thenBy { it.group.lowercase() })

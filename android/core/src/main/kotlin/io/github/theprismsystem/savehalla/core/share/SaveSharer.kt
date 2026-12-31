@@ -63,6 +63,19 @@ class SaveSharer(
         records.update { it.copy(answers = it.answers + (path to ShareAnswer(pkg, hash))) }
     }
 
+    /**
+     * Makes the save that [pkg] has now of the game at [path] the one the others get. False while the emulator is
+     * open, or when it has none.
+     */
+    suspend fun prefer(
+        path: String,
+        pkg: String,
+    ): Boolean {
+        val hash = tools.with(pkg) { it.look(emptyMap(), path::equals) }?.get(path)?.hash
+        if (hash != null) answer(path, pkg, hash)
+        return hash != null
+    }
+
     /** Null while the emulator is open or can't be reached. It gets its turn in a later run. */
     private suspend fun look(
         pkg: String,

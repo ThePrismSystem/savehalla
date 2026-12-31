@@ -10,6 +10,11 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SameSaves
+import io.github.theprismsystem.savehalla.core.share.ShareAnswer
+import io.github.theprismsystem.savehalla.core.share.ShareChoice
+import io.github.theprismsystem.savehalla.core.share.ShareQuestion
+import io.github.theprismsystem.savehalla.core.share.ShareRecords
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
@@ -179,5 +184,26 @@ class AttentionTest {
         // These tell of something that happened, which nothing undoes.
         assertFalse(running.isSettled(AttentionKind.STORE_RESET, "records.json", SHOWN))
         assertFalse(running.isSettled(AttentionKind.HELPER_REFUSED, null, SHOWN))
+    }
+
+    @Test
+    fun aQuestionAboutDifferentSavesIsSettledOnceAnswered() {
+        val shares =
+            ShareRecords(
+                questions = mapOf(game to ShareQuestion(mapOf(PKG to ShareChoice("1", 1), "b" to ShareChoice("2", 2)))),
+            )
+        val both = watching.copy(watched = setOf(PKG, "b"), sameSaves = SameSaves(all = true))
+        val now = { all: ShareRecords ->
+            Unsettled(
+                both,
+                SyncRecords(),
+                PendingAnswers(),
+                false,
+                all,
+            ).isSettled(AttentionKind.WHICH_SAVES, game, SHOWN)
+        }
+        assertFalse(now(shares))
+        assertTrue(now(shares.copy(answers = mapOf(game to ShareAnswer(PKG, "1")))))
+        assertEquals(1, StatusModel.needsAnswer(PendingAnswers(), SyncRecords(), both, shares))
     }
 }

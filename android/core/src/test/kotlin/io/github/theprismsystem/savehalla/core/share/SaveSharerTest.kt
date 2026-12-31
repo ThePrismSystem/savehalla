@@ -447,4 +447,24 @@ class SaveSharerTest {
                     .members.size,
             )
         }
+
+    @Test
+    fun thePreferredSaveGoesToTheOthers() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "two")
+            assertTrue(sharer.prefer(FF7, DUCK))
+            assertEquals(setOf(ARMS, RETRO), sharer.run().changed)
+            assertEquals(listOf("one", "one", "one"), saves())
+        }
+
+    @Test
+    fun aSaveOutOfReachIsNotPreferred() =
+        runTest {
+            assertFalse(sharer.prefer(FF7, DUCK))
+            play(DUCK, "one")
+            open += DUCK
+            assertFalse(sharer.prefer(FF7, DUCK))
+            assertTrue(shared.read().answers.isEmpty())
+        }
 }
