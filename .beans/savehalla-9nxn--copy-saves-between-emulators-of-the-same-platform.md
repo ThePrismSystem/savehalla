@@ -1,11 +1,11 @@
 ---
 # savehalla-9nxn
 title: Copy saves between emulators of the same platform
-status: draft
+status: todo
 type: feature
 priority: normal
 created_at: 2026-12-31T19:39:52Z
-updated_at: 2026-12-31T21:18:27Z
+updated_at: 2026-12-31T21:56:53Z
 parent: savehalla-wfo5
 ---
 
@@ -26,6 +26,6 @@ This needs a brainstorming round and an approved design before the work starts.
 
 ## Tasks
 
-- [ ] Brainstorm with the user
-- [ ] Write the design and get the user's approval
+- [x] Brainstorm with the user
+- [x] Write the design and get the user's approval
 - [ ] Build it

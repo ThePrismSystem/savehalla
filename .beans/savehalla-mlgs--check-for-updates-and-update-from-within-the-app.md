@@ -1,11 +1,11 @@
 ---
 # savehalla-mlgs
 title: Check for updates and update from within the app
-status: todo
+status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-31T19:51:27Z
-updated_at: 2026-12-31T21:18:27Z
+updated_at: 2026-12-31T21:56:53Z
 parent: savehalla-wfo5
 ---
 
