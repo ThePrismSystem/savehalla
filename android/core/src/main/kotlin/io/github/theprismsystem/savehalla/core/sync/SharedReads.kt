@@ -13,7 +13,7 @@ internal class SharedReads(
 ) {
     private val mine = mutableSetOf<Read>()
 
-    fun isUnread(game: LocalGame): Boolean = game.identifiedBy != reader.version && !game.isFolder
+    fun isUnread(game: LocalGame): Boolean = reader.isUnread(game)
 
     /** [game] with its ID read. When another emulator's sync reads that file now or just did, this uses its result. */
     fun identify(game: LocalGame): LocalGame {

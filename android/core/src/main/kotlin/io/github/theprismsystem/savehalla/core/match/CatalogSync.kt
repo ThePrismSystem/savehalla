@@ -36,15 +36,22 @@ data class CatalogCache(
 /** RomM's games as matching reads them. */
 fun CatalogCache.catalog(): RommCatalog = RommCatalog(roms, platforms, saved)
 
+/** Whether this copy was read for every one of [platforms], aliases counted. */
+fun CatalogCache.covers(platforms: Set<String>): Boolean = platforms.all { PlatformSlugs.anyOf(wanted, it) }
+
 /** Reads RomM's games for the given platforms and keeps the last copy for when RomM can't be reached. */
 class CatalogSync(
     private val client: CatalogSource,
     private val store: JsonFileStore<CatalogCache>,
+    internal val reads: CatalogReads = CatalogReads(),
 ) {
-    /** [platforms] are sigil platform slugs, such as gamecube or psx. */
-    suspend fun refresh(platforms: Set<String>): RommCatalog {
+    /** [platforms] are sigil platform slugs, such as gamecube or psx. [resume] is as in [CatalogReads.games]. */
+    suspend fun refresh(
+        platforms: Set<String>,
+        resume: Boolean = true,
+    ): RommCatalog {
         val wanted = client.platforms().filter { platform -> platforms.any { PlatformSlugs.same(it, platform.slug) } }
-        val roms = wanted.flatMap { allRoms(it.id) }
+        val roms = reads.games(wanted, resume) { platform, count -> allRoms(platform.id, count) }
         val names = wanted.associate { it.slug to it.name }
         store.update { CatalogCache(roms, names, platforms, it.saved) }
         return cached()
@@ -66,18 +73,19 @@ class CatalogSync(
     }
 
     /** Whether the last read was for every one of [platforms], aliases counted. */
-    fun covers(platforms: Set<String>): Boolean {
-        val wanted = store.read().wanted
-        return platforms.all { PlatformSlugs.anyOf(wanted, it) }
-    }
+    fun covers(platforms: Set<String>): Boolean = store.read().covers(platforms)
 
     fun cached(): RommCatalog = store.read().catalog()
 
-    private suspend fun allRoms(platformId: Int): List<CatalogRom> {
+    private suspend fun allRoms(
+        platformId: Int,
+        count: (Int) -> Unit,
+    ): List<CatalogRom> {
         val roms = mutableListOf<CatalogRom>()
         do {
             val page = client.roms(platformId, roms.size, PAGE)
             roms += page.items
+            count(page.items.size)
             // Without a total, a page shorter than asked for is the last.
             val more = page.items.isNotEmpty() && (page.total?.let { roms.size < it } ?: (page.items.size == PAGE))
         } while (more)

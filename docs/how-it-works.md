@@ -45,12 +45,15 @@ does these steps:
 1. It reads the settings of each emulator, for the folders of its saves and games.
 2. It scans your game folders for files that can be games. All emulators use the same scan. If an
    emulator's settings name a folder that is not in the scan, SaveHalla then scans only that folder.
-3. For each emulator, it finds the game of each save. For this, it can be necessary to open many game
+   The scan skips `downloaded_media` and `dev_flash` folders, because they contain artwork and firmware.
+3. At the same time, it reads RomM's list of games. This can take some minutes if RomM has many games.
+   All emulators use the same list.
+4. For each emulator, it finds the game of each save. For this, it can be necessary to open many game
    files. SaveHalla remembers what it read, so a later sync does not open the same files again.
    Files without a readable ID are an exception. SaveHalla tries them again once a day.
-4. It uploads the saves and save states.
+5. It uploads the saves and save states.
 
-The emulators do steps 3 and 4 at the same time. The setup screen shows the step of each emulator. You
+The emulators do steps 4 and 5 at the same time. The setup screen shows the step of each emulator. You
 can leave the screen, and the sync goes on.
 
 ## Two-way sync
@@ -152,7 +155,7 @@ format and its own save in RomM.
 
 Peanuts Native and Eden do not play Switch 2 games, so SaveHalla ignores those games for them.
 
-The Games screen shows a game under each emulator that has a save of it. If two emulators use the same
+The Games screen has a row for each emulator that has a save of a game. If two emulators use the same
 save file in the same folder, the game has one row with the names of both.
 
 In Peanuts Native, Asterwake and Banana Native, you can choose a save folder for each game. Choose a
@@ -272,7 +275,7 @@ To see the versions of a game that RomM has, tap the game on the Games screen, o
 The list shows the newest version first, with the time and the device of each one. It contains the
 versions of both sync modes, and each row shows its mode. "Backup" is a version in this device's own
 slot, and "Two-way sync" is one in the slot `autosave`. If two emulators have a save of the game, the
-list shows the saves of the emulator under which you opened it.
+list shows the saves of the emulator in the row that you opened.
 
 Restore copies a version to the device. Close the emulator first. SaveHalla then does these steps:
 
@@ -424,6 +427,10 @@ the game's file. For a Switch or Wii U game, SaveHalla can also get the ID from 
 - An update or DLC with the same title and region, on the device or in RomM
 
 Only one file on the device can have that title.
+
+The header of most Switch games is encrypted, and it contains the ID. If you gave Eden or Peanuts Native
+a `prod.keys` file, SaveHalla reads the key for game headers (`header_key`) from it. It uses no other
+key. The key stays in memory: SaveHalla does not write it to a file or a log, and does not send it.
 
 ## Games that RomM does not have
 

@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stateSlots
+import io.github.theprismsystem.savehalla.core.games.Consoles
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.catalog
@@ -114,7 +115,13 @@ class StatusViewModel(
         val inFlight = uploading.map { (pkg, path) -> GameKey(pkg, path) }.toSet()
         val activity =
             SyncActivity(inFlight, waiting, periodic.firstOrNull()?.nextScheduleTimeMillis, sync.queuedPackages())
-        val (needs, recent) = StatusRows.from(records, matches, activity, pending, graph::nameOf)
+        val (needs, recent) =
+            StatusRows.from(records, matches, activity, pending, graph::nameOf).toList().map { rows ->
+                rows.map { row ->
+                    val rom = (matches[row.path] as? MatchResult.Matched)?.rom
+                    row.copy(console = Consoles.nameOf(library[row.path], rom))
+                }
+            }
         val titles = recent.filter { it.kind == RowKind.UPLOADING }.map { it.title }
         return StatusUiState(
             summary = StatusModel.summary(graph.statusInput(sync, titles)),

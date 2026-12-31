@@ -39,6 +39,8 @@ data class RommPlatform(
     val id: Int,
     val slug: String,
     val name: String,
+    /** How many games RomM says it has. */
+    val romCount: Int = 0,
 )
 
 data class RomPage(

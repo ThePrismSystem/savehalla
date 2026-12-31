@@ -6,10 +6,13 @@ import com.nendo.sigil.SigilResult
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.library.GameIdentifier
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.GameKeys
 import java.io.RandomAccessFile
 
 @DeviceOnly
-class SigilGameIdentifier : GameIdentifier {
+class SigilGameIdentifier(
+    private val keys: GameKeys = GameKeys(),
+) : GameIdentifier {
     /** The number after sigil's version goes up when this reads more than before. */
     override val version: String get() = "${Sigil.version()}+1"
 
@@ -18,7 +21,7 @@ class SigilGameIdentifier : GameIdentifier {
         platform: String?,
     ): GameIdentity? =
         try {
-            Sigil.extractOrThrow(path, platform).let {
+            Sigil.extractOrThrow(path, platform, prodKeysText = keys.header?.toByteArray()).let {
                 val addOn = it.switchContentType in ADD_ONS
                 GameIdentity(it.platformSlug, it.titleId, it.saveId, it.rawSerial, it.features, addOn)
             }

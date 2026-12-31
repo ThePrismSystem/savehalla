@@ -6,6 +6,35 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.10] - 2026-12-31
+
+### Added
+
+- During the first sync, you now see how much of RomM's list of games SaveHalla has read.
+- SaveHalla can now find the ID of an encrypted Switch game when the name of its file does not give it.
+  It reads the game with the key file that you gave Eden or Peanuts Native. It uses only the key for
+  game headers from that file, and does not store or send that key.
+
+### Changed
+
+- The Status screen now lists all games that synced. Before, it showed only the 20 newest. The games
+  are in groups by console, which you can open and close. Each group shows if its saves are in RomM,
+  and each game shows its emulator.
+- The Games screen has the same groups by console.
+- The first sync is faster with a large RomM library. All emulators now share one read of RomM's list
+  of games, which runs at the same time as the scan of your game folders.
+- SaveHalla reads the memory cards of NetherSX2 and other emulators faster if the card is in the
+  emulator's private folder.
+- The scan of the game folders skips `downloaded_media` and `dev_flash` folders. These can have many
+  thousands of files, but no games.
+
+### Fixed
+
+- Android stopped the first sync after 3 minutes, and SaveHalla then started some steps again. Now the
+  first sync continues, and a notification shows while it runs.
+- SaveHalla showed NetherSX2 as "NetherSX2 and ARMSX2". They are different apps with their own saves,
+  and each now has its own name. This also applies to Eden Duo, Azahar RF, DolphinCS and Vita3K+.
+
 ## [0.1.0-alpha.9] - 2026-12-31
 
 ### Added
@@ -630,7 +659,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.9...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.10...HEAD
+[0.1.0-alpha.10]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
 [0.1.0-alpha.9]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
 [0.1.0-alpha.8]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
 [0.1.0-alpha.7]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.6...v0.1.0-alpha.7

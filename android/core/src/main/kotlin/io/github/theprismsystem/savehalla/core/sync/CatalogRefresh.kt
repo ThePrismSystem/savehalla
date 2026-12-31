@@ -18,14 +18,25 @@ suspend fun CatalogSync.upToDate(
     maxAgeMs: Long,
     needed: Set<String> = platforms,
 ): RommCatalog {
-    val began = times.read()
-    if (now - began.catalogMs < maxAgeMs && covers(platforms)) return cached()
-    return try {
-        refresh(platforms).also { times.looked(began) { it.copy(catalogMs = now) } }
-    } catch (e: RommException) {
-        // With no copy for these platforms, every game would look missing from RomM and the run
-        // would end as done. Failing lets it try again.
-        if (!covers(needed)) throw e
+    val isCurrent = { now - times.read().catalogMs < maxAgeMs && covers(platforms) }
+    if (isCurrent()) return cached()
+    val failedBefore = reads.failure
+    return reads.alone {
+        try {
+            // One that wants the list afresh asks RomM itself.
+            if (maxAgeMs > 0) reads.failure?.takeIf { it !== failedBefore }?.let { throw it }
+            // Another sync can have read them while this one waited.
+            if (!isCurrent()) {
+                val began = times.read()
+                refresh(platforms, resume = maxAgeMs > 0)
+                times.looked(began) { it.copy(catalogMs = now) }
+            }
+        } catch (e: RommException) {
+            reads.failure = e
+            // With no copy for these platforms, every game would look missing from RomM and the run
+            // would end as done. Failing lets it try again.
+            if (!covers(needed)) throw e
+        }
         cached()
     }
 }

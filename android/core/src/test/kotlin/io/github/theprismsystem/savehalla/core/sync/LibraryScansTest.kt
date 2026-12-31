@@ -1,13 +1,19 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.match.CatalogCache
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class LibraryScansTest : EmulatorSyncFixture() {
@@ -28,6 +34,8 @@ class LibraryScansTest : EmulatorSyncFixture() {
 
     private fun scansOnce() {
         write(gci)
+        // With a list of RomM's games there, a sync looks at the clock only to scan.
+        catalogStore.write(CatalogCache(wanted = dolphin.platforms.toSet()))
         val scanning = CountDownLatch(1)
         val goOn = CountDownLatch(1)
         val looks = AtomicInteger()
@@ -142,5 +150,18 @@ class LibraryScansTest : EmulatorSyncFixture() {
         isoPath(File(dir, "all"))
         sync(listOf(withFolders))
         assertEquals(setOf(disc.name, "secret.iso", "open.iso"), names().toSet())
+    }
+
+    /** RomM's list is read beside the scan, and its failure doesn't cost what the scan found. */
+    @Test
+    fun theScanCountsWhenRommIsDown() {
+        write(gci)
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        assertFailsWith<RommException.Unreachable> { sync() }
+        assertEquals(listOf(disc.name), names())
+        File(games, "late.iso").writeText("late")
+        catalogFailure = null
+        assertIs<BackupOutcome.Done>(assertIs<SyncResult.Ran>(sync()).outcome)
+        assertEquals(listOf(disc.name), names())
     }
 }

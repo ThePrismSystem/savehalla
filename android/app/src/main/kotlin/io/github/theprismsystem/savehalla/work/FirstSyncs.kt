@@ -33,7 +33,7 @@ internal fun SyncGraph.firstSync(
             .map { EmulatorProgress(nameOf(it), jobs.phaseOf(it, it in failed), steps[it]) }
             .sortedWith(compareBy({ it.phase }, { it.name.lowercase() }))
     val questions = if (done) questions() else emptyList()
-    return FirstSync(scan, watched.size, watched.size - untried.size, done, progress, questions)
+    return FirstSync(scan, listing.value, watched.size, watched.size - untried.size, done, progress, questions)
 }
 
 /** The games that wait for an answer: which RomM game one is, or which save to keep. */

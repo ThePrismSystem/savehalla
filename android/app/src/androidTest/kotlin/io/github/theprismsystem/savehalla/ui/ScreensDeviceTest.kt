@@ -8,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -19,7 +21,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.pressKey
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
@@ -32,6 +36,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.games.GameFilter
+import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -348,5 +353,34 @@ class ScreensDeviceTest {
             SaveHallaTheme { GamesScreen(GamesUiState(GameFilter.ALL, rows, emptyMap()), GamesActions()) }
         }
         rule.onNodeWithText(text(R.string.games_same_save).format(group)).assertIsDisplayed()
+    }
+
+    @Test
+    fun gamesAreInGroupsByConsole() {
+        val rows =
+            listOf(
+                GameRow("/g/a", "Hades", "Eden", MatchResult.NotInRomm, console = "Nintendo Switch"),
+                GameRow("/g/b", "Okami", "ARMSX2", MatchResult.NotInRomm, console = "PlayStation 2"),
+                GameRow("/g/c", "Mystery", "RetroArch", MatchResult.Several(emptyList())),
+            )
+        var filter by mutableStateOf(GameFilter.ALL)
+        rule.setContent {
+            SaveHallaTheme {
+                GamesScreen(GamesUiState(filter, GameList.filtered(rows, filter), emptyMap()), GamesActions())
+            }
+        }
+        rule.onNodeWithText("Hades").assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.group_other)).assertIsDisplayed()
+        rule.onNodeWithText("Nintendo Switch").performClick()
+        rule.onNodeWithText("Hades").assertIsDisplayed()
+        rule.onNodeWithText("Eden", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Okami").assertDoesNotExist()
+        // The tap left the focus there, for the gamepad.
+        rule.onNodeWithText("Nintendo Switch").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        rule.onNodeWithText("Hades").assertDoesNotExist()
+        // A filter shows what it found.
+        rule.runOnIdle { filter = GameFilter.NOT_IN_ROMM }
+        rule.onNodeWithText("Hades").assertIsDisplayed()
+        rule.onNodeWithText("Okami").assertIsDisplayed()
     }
 }

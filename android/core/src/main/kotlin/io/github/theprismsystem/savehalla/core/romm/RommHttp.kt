@@ -232,5 +232,5 @@ internal fun <T> jsonBody(
 /** RomM's systems. Both clients read them the same way. */
 internal suspend fun RommHttp.platforms(): List<RommPlatform> =
     get(url("api/platforms").build(), ListSerializer(PlatformDto.serializer())).map {
-        RommPlatform(it.id, it.slug, it.name)
+        RommPlatform(it.id, it.slug, it.name, it.romCount)
     }

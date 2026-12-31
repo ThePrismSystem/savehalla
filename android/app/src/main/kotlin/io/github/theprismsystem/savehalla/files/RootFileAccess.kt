@@ -4,9 +4,9 @@ import com.nendo.sigil.SigilFileEntry
 import com.nendo.sigil.SigilFolderFileAccess
 import com.nendo.sigil.SigilReadable
 import com.nendo.sigil.SigilStreamFileAccess
+import io.github.theprismsystem.savehalla.core.helper.BlockReads
 import io.github.theprismsystem.savehalla.core.helper.Data
 import io.github.theprismsystem.savehalla.core.helper.Entries
-import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
@@ -131,27 +131,29 @@ class RootFileAccess(
         private val path: String,
         override val size: Long,
     ) : SigilReadable {
-        /** Fills as much of the range as the file holds, one helper read per megabyte. */
+        private val blocks = BlockReads(path, size, ::fetch)
+
         override fun read(
             position: Long,
             buffer: ByteArray,
             offset: Int,
             length: Int,
-        ): Int {
-            if (position >= size) return -1
-            var filled = 0
+        ): Int = blocks.read(position, buffer, offset, length)
+
+        /** As much of the range as the file holds. One helper read can give less than it was asked for. */
+        private fun fetch(
+            position: Long,
+            length: Int,
+        ): ByteArray {
+            val out = ByteArrayOutputStream(length)
             var ended = false
-            while (filled < length && !ended) {
-                val want = minOf(length - filled, FrameCodec.MAX_PAYLOAD)
-                val (response, bytes) = call { Read(it, path, position + filled, want) }
+            while (out.size() < length && !ended) {
+                val (response, bytes) = call { Read(it, path, position + out.size(), length - out.size()) }
                 if (response !is Data) throw IOException(response.describe())
-                bytes.copyInto(buffer, offset + filled)
-                filled += bytes.size
+                out.write(bytes)
                 ended = response.eof || bytes.isEmpty()
             }
-            // Ending short of the size it had when opened, the file was cut or rewritten meanwhile.
-            if (filled < length && position + filled < size) throw IOException("$path changed while it was read")
-            return filled
+            return out.toByteArray()
         }
 
         override fun close() = Unit

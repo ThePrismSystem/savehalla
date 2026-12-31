@@ -5,6 +5,9 @@
     "org.dolphinemu.dolphinemu",
     "com.joeyos.dolphinemu"
   ],
+  "names": {
+    "com.joeyos.dolphinemu": "DolphinCS"
+  },
   "layout": "dolphin_standalone",
   "platforms": [
     "gamecube",

@@ -53,11 +53,10 @@ class StatusRowsTest {
     }
 
     @Test
-    fun recentNewestFirstCappedAt20() {
+    fun everySyncedGameIsListedNewestFirst() {
         val records = (1..25).associate { key("/g/$it.iso") to uploaded(it.toLong()) }
         val (_, recent) = rows(records)
-        assertEquals(20, recent.size)
-        assertEquals((25 downTo 6).map { "/g/$it.iso" }, recent.map { it.path })
+        assertEquals((25 downTo 1).map { "/g/$it.iso" }, recent.map { it.path })
         assertEquals("25", recent.first().title)
     }
 
@@ -73,16 +72,6 @@ class StatusRowsTest {
             )
         assertEquals(listOf("/g/a.3ds", "/g/a.3ds"), recent.map { it.path })
         assertEquals(2, recent.map { it.key }.toSet().size)
-    }
-
-    @Test
-    fun failedRowsAreAlwaysListed() {
-        val records =
-            (1..25).associate { key("/g/$it.iso") to uploaded(it.toLong()) } +
-                (key("/g/1.iso") to uploaded(1).copy(errors = GameErrors(save = "RomM answered 400")))
-        val (_, recent) = rows(records)
-        assertEquals(20, recent.size)
-        assertEquals(RowKind.FAILED, recent.single { it.path == "/g/1.iso" }.kind)
     }
 
     @Test

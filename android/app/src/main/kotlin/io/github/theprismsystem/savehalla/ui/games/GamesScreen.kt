@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -39,13 +40,19 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameRow
+import io.github.theprismsystem.savehalla.core.games.byConsole
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
+import io.github.theprismsystem.savehalla.ui.shell.GROUP_INDENT
+import io.github.theprismsystem.savehalla.ui.shell.GroupDetail
+import io.github.theprismsystem.savehalla.ui.shell.GroupHeader
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.shell.consoleTitle
 import io.github.theprismsystem.savehalla.ui.shell.focusRow
+import io.github.theprismsystem.savehalla.ui.shell.rememberGroups
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 data class GamesUiState(
@@ -90,29 +97,50 @@ fun GamesScreen(
         if (state.rows.isEmpty()) {
             Empty(state, actions.onAddFolder)
         } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
-                state.rows.groupBy { it.group }.forEach { (group, rows) ->
-                    item(key = "group:$group") {
-                        val shares = rows.first().sharesSave
-                        Text(
-                            if (shares) stringResource(R.string.games_same_save, group) else group,
-                            Modifier.padding(top = 12.dp, bottom = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Tokens.TextSecondary,
-                        )
-                    }
-                    items(
-                        rows,
-                        key = { it.key },
-                    ) { row -> GameItem(row, state.titleIds[row.path], actions) }
-                }
-            }
+            Games(state, actions, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
             ButtonLegend(
                 listOf(LegendItem("Y", stringResource(R.string.games_versions))),
                 null,
                 Modifier.padding(vertical = 6.dp),
             )
         }
+    }
+}
+
+/** The games of each console. All are open while a filter shows only some games, or when there is one console. */
+@Composable
+private fun Games(
+    state: GamesUiState,
+    actions: GamesActions,
+    modifier: Modifier,
+) {
+    val consoles = remember(state.rows) { state.rows.byConsole { it.console } }
+    val showsAll = state.filter != GameFilter.ALL || consoles.size == 1
+    // A group the player closed under one filter can hold the game they look for under another.
+    key(state.filter) {
+        val groups = rememberGroups(if (showsAll) consoles.map { it.first }.toSet() else emptySet())
+        LazyColumn(modifier) {
+            consoles.forEach { (name, rows) ->
+                item(key = "console:$name") { GroupHeader(name, consoleTitle(name), detailOf(rows), groups) }
+                if (groups.isOpen(name)) {
+                    items(rows, key = { it.key }) { row -> GameItem(row, state.titleIds[row.path], actions) }
+                }
+            }
+        }
+    }
+}
+
+/** How many games a console has, and how many of them wait for the player. */
+@Composable
+private fun detailOf(rows: List<GameRow>): GroupDetail {
+    val games = pluralStringResource(R.plurals.group_games, rows.size, rows.size)
+    val asking = rows.count { it.match is MatchResult.Several }
+    val missing = rows.count { it.match == MatchResult.NotInRomm }
+    return when {
+        asking > 0 ->
+            GroupDetail(pluralStringResource(R.plurals.group_asking, asking, games, asking), Tokens.NeedsAnswer)
+        missing > 0 -> GroupDetail(pluralStringResource(R.plurals.group_not_in_romm, missing, games, missing))
+        else -> GroupDetail(games)
     }
 }
 
@@ -171,7 +199,7 @@ private fun GameItem(
                 }
             }.bottomDivider()
             .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(8.dp)) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(start = 10.dp + GROUP_INDENT, top = 6.dp, end = 10.dp, bottom = 6.dp),
     ) {
         Text(
             row.title,
@@ -180,7 +208,8 @@ private fun GameItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        matchLine(row.match, titleId)?.let {
+        val app = if (row.sharesSave) stringResource(R.string.games_same_save, row.group) else row.group
+        listOfNotNull(app, matchLine(row.match, titleId)).joinToString(" · ").let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodySmall,

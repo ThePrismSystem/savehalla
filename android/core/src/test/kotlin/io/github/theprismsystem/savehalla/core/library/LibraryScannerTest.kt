@@ -449,4 +449,12 @@ class LibraryScannerTest {
         )
         assertEquals("ID", game.identity?.titleId)
     }
+
+    @Test
+    fun foldersOfArtworkAndFirmwareAreNotLookedThrough() {
+        file("cocoon/downloaded_media/ps2-cover.iso")
+        file("ps3/dev_flash/ps2-module.iso")
+        file("ps2/ps2-quest.iso")
+        assertEquals(listOf("ps2-quest.iso"), names(scan()))
+    }
 }

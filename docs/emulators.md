@@ -64,6 +64,7 @@ Sources:
 - Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. If it is empty, saves stay in the NAND folder. `[UI] Paths\nand_directory` can move that folder. If that setting is empty, `[Data%20Storage] nand_directory` can move it. If a folder does not exist, the default stays in use. If the folder is on an SD card that is not in the device, the sync waits.
 - Newer save folders: if `user/save/account/<user ID>/<title ID>/0` and `user/save/device/<title ID>/0` exist, SaveHalla uses them, the same as Eden
 - Save layout in sigil: `eden`
+- Game IDs: the `header_key` in `keys/prod.keys` in the save folder, for games with an encrypted header
 - Save states: not backed up
 
 Sources:
@@ -78,6 +79,7 @@ Sources:
 - src/common/fs/path_util.cpp SetEdenPath: a folder that isn't there leaves the default in use
 - src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/\<user ID>/\<title ID>/0 and user/save/device/\<title ID>/0 are used when they exist
 - src/core/loader/loader.cpp: Switch 2 games are not supported
+- src/common/fs/path_util.cpp and src/core/crypto/key_manager.cpp: prod.keys is in the user folder's keys folder, and header_key in it reads the header of a game's NCA files
 
 ## Azahar
 
@@ -165,7 +167,7 @@ Sources:
 
 ## NetherSX2 and ARMSX2
 
-- Packages: `xyz.aethersx2.android`, `com.armsx2`, `com.armsx2.nightly`
+- Packages: `xyz.aethersx2.android` (NetherSX2), `com.armsx2`, `com.armsx2.nightly` (ARMSX2). SaveHalla shows and syncs them as separate emulators
 - Systems: PlayStation 2
 - Save folder: the `systemDir` folder in ARMSX2's settings (`shared_prefs/ARMSX2.xml`), else `{android_data}/files`
 - Settings of ARMSX2: the memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`. The folders are in `PCSX2-Android.ini` in the save folder
@@ -334,6 +336,7 @@ Sources:
 - Moved saves, one game: `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml` names the game's own save folder. The folder holds the save directly, and `<folder>_device` next to it holds the device save. If this folder is the global save folder, the game uses the global folder
 - Moved saves, all games: `save_dir` in `{app_data}/shared_prefs/peanuts.xml` names the global save folder, which holds a `<title id>` folder for each game. If the global folder has no save for a game and the app's own folder has one, Peanuts Native uses the save in the app's folder. There is one exception. If `saves-folder/<title id>` shows that the game already used the global folder, Peanuts Native uses the global folder
 - Not backed up: saves of users other than the first. If there are any, the Status screen tells you.
+- Game IDs: the `header_key` in `{app_data}/files/keys/prod.keys`, for games with an encrypted header
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -346,6 +349,7 @@ Sources:
 - Users.java and UserSaveDirs.java: another user's save is \<save folder>_user_\<user ID>, and the first user's is the save folder itself
 - Peanuts Native app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/\<title id> doesn't say it lives there
 - Peanuts Native on a device: it does not play Switch 2 games, whose IDs start with 0400
+- Peanuts Native on a device: prod.keys is in the private files folder's keys folder
 
 ## Asterwake
 

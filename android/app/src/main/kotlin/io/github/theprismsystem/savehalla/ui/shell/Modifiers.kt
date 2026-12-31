@@ -26,7 +26,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 fun Modifier.bottomDivider() =
     drawBehind { drawLine(Tokens.Divider, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
 
-private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+internal val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 /**
  * A list row with one focus target, so the D-pad can walk every row. A tap or a confirm key runs

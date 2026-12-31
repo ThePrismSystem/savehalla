@@ -111,16 +111,11 @@ fun StatusScreen(
         selectedKey = row.key
         actions.onFocusGame(row)
     }
-    val problems = rememberProblems(state.failures)
+    val lines = rememberLines(state)
     AnswerNextFromAnywhere(actions)
     Column(
         modifier.fillMaxSize().onButtonPress {
-            if (it == Key.ButtonA && problems.focused != null) {
-                if (problems.focused == 0) problems.toggle()
-                true
-            } else {
-                faceButton(it, selected, actions)
-            }
+            (it == Key.ButtonA && lines.press()) || faceButton(it, selected, actions)
         },
     ) {
         Headline(state, actions)
@@ -132,11 +127,11 @@ fun StatusScreen(
             }
             if (maxWidth >= WIDE_DP.dp && !panelElsewhere) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    GameList(state, problems, selected, select, actions, Modifier.weight(1f))
+                    GameList(state, lines, selected, select, actions, Modifier.weight(1f))
                     panel(Modifier.width(286.dp))
                 }
             } else {
-                GameList(state, problems, selected, select, actions, Modifier.fillMaxSize()) {
+                GameList(state, lines, selected, select, actions, Modifier.fillMaxSize()) {
                     panel(Modifier.fillMaxWidth().padding(vertical = 12.dp))
                 }
             }
@@ -147,6 +142,15 @@ fun StatusScreen(
             Modifier.padding(top = 6.dp),
         )
     }
+}
+
+/** Opens or closes the line that has the focus. False when a game or nothing has it. */
+private fun ListLines.press(): Boolean {
+    val problem = problems.focused
+    val console = consoles.focused
+    if (problem == 0) problems.toggle()
+    if (problem == null && console != null) consoles.toggle(console)
+    return problem != null || console != null
 }
 
 /** X opens the next question also while no row has the focus, as after a tap on the navigation rail. */

@@ -34,7 +34,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -48,11 +47,21 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.status.GroupState
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.core.status.byConsole
+import io.github.theprismsystem.savehalla.ui.shell.CONFIRM_KEYS
+import io.github.theprismsystem.savehalla.ui.shell.GROUP_INDENT
+import io.github.theprismsystem.savehalla.ui.shell.GroupDetail
+import io.github.theprismsystem.savehalla.ui.shell.GroupHeader
+import io.github.theprismsystem.savehalla.ui.shell.GroupsState
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.shell.consoleTitle
+import io.github.theprismsystem.savehalla.ui.shell.rememberGroups
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The rest is in the focus panel. */
@@ -61,19 +70,24 @@ private const val PROBLEM_LINES = 3
 @Composable
 internal fun GameList(
     state: StatusUiState,
-    problems: ProblemsState,
+    lines: ListLines,
     selected: StatusRow?,
     select: (StatusRow) -> Unit,
     actions: StatusActions,
     modifier: Modifier,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    val firstKey = (state.needs + state.recent).firstOrNull()?.key
+    val problems = lines.problems
+    val consoles = remember(state.recent) { state.recent.byConsole() }
+    val firstConsole = consoles.firstOrNull()?.first
+    // The newest game, unless the player closed its console. The console's line gets the focus then.
+    val opensOnGame = state.needs.isNotEmpty() || firstConsole == null || lines.consoles.isOpen(firstConsole)
+    val firstKey = (state.needs.firstOrNull() ?: consoles.firstOrNull()?.second?.first())?.key
     // Once per visit: another game that becomes the first row later doesn't take the focus.
     var focused by remember { mutableStateOf(false) }
     val device = stringResource(if (state.onThor) R.string.this_thor else R.string.this_device)
-    val row = @Composable { game: StatusRow ->
-        GameRow(game, state.nowMs, game == selected, game.key == firstKey && !focused, {
+    val row = @Composable { game: StatusRow, indent: Dp ->
+        GameRow(game, state.nowMs, indent, game == selected, game.key == firstKey && !focused, {
             focused = true
         }, select, actions.onOpen)
     }
@@ -88,9 +102,67 @@ internal fun GameList(
     LazyColumn(modifier, list) {
         problems(problems)
         section(R.string.status_needs_header, device, state.needs, "needs", row)
-        section(R.string.status_recent_header, device, state.recent, "recent", row)
+        if (consoles.isNotEmpty()) item(key = "consoles") { SectionHeader(R.string.status_consoles_header, device) }
+        consoles.forEachIndexed { index, (name, rows) ->
+            item(key = "console:$name") {
+                val takesFocus = index == 0 && !opensOnGame && !focused
+                val asking = state.needs.count { it.console == name }
+                val group = remember(rows, asking) { GroupState.of(rows, asking) }
+                val (local, romm) = slotsOf(group.kind)
+                GroupHeader(
+                    name,
+                    consoleTitle(name),
+                    detailOf(group),
+                    lines.consoles,
+                    takesFocus,
+                    { focused = true },
+                ) { SlotMeter(local, romm) }
+            }
+            if (lines.consoles.isOpen(name)) items(rows, key = { "recent:${it.key}" }) { row(it, GROUP_INDENT) }
+        }
         footer?.let { item { it() } }
     }
+}
+
+/** What the player can open and close in the list: the emulators' problems and the games of each console. */
+internal class ListLines(
+    val problems: ProblemsState,
+    val consoles: GroupsState,
+)
+
+/** The first console opens by itself, and so does each one with a failed save. */
+@Composable
+internal fun rememberLines(state: StatusUiState): ListLines {
+    val open =
+        remember(state.recent) {
+            val consoles = state.recent.byConsole()
+            consoles
+                .filterIndexed { index, (_, rows) -> index == 0 || rows.any { it.kind == RowKind.FAILED } }
+                .map { it.first }
+                .toSet()
+        }
+    return ListLines(rememberProblems(state.failures), rememberGroups(open))
+}
+
+/** How many saves a console has, and what stands out about them. */
+@Composable
+private fun detailOf(state: GroupState): GroupDetail {
+    val saves = pluralStringResource(R.plurals.group_saves, state.saves, state.saves)
+    val (text, count) =
+        when {
+            state.asking > 0 -> R.plurals.group_asking to state.asking
+            state.failed > 0 -> R.plurals.group_failed to state.failed
+            state.underWay > 0 -> R.plurals.group_under_way to state.underWay
+            state.notInRomm > 0 -> R.plurals.group_not_in_romm to state.notInRomm
+            else -> return GroupDetail(stringResource(R.string.group_in_romm, saves))
+        }
+    val color =
+        when (state.kind) {
+            RowKind.CONFLICT -> Tokens.NeedsAnswer
+            RowKind.FAILED -> Tokens.Error
+            else -> Tokens.TextSecondary
+        }
+    return GroupDetail(pluralStringResource(text, count, saves, count), color)
 }
 
 private fun LazyListScope.section(
@@ -98,11 +170,11 @@ private fun LazyListScope.section(
     device: String,
     rows: List<StatusRow>,
     key: String,
-    row: @Composable (StatusRow) -> Unit,
+    row: @Composable (StatusRow, Dp) -> Unit,
 ) {
     if (rows.isEmpty()) return
     item(key = "$key-header") { SectionHeader(header, device) }
-    items(rows, key = { "$key:${it.key}" }) { row(it) }
+    items(rows, key = { "$key:${it.key}" }) { row(it, 0.dp) }
 }
 
 @Composable
@@ -138,6 +210,7 @@ private fun SectionHeader(
 private fun GameRow(
     row: StatusRow,
     now: Long,
+    indent: Dp,
     selected: Boolean,
     takesFocus: Boolean,
     onTaken: () -> Unit,
@@ -170,7 +243,7 @@ private fun GameRow(
                 onClick { true.also { tap() } }
             }.then(if (selected) Modifier.background(Tokens.SurfaceHigh, shape) else Modifier.bottomDivider())
             .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), shape) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(start = 10.dp + indent, top = 6.dp, end = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,8 +257,6 @@ private fun GameRow(
         }
     }
 }
-
-internal val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 @Composable
 private fun RowTexts(

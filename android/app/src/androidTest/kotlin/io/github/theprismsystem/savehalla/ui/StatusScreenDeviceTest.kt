@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -70,6 +71,12 @@ class StatusScreenDeviceTest {
         null,
         if (kind == RowKind.WHICH_GAME) 2 else 0,
     )
+
+    private fun row(
+        title: String,
+        console: String,
+        kind: RowKind = RowKind.UPLOADED,
+    ) = row(title, kind).copy(console = console)
 
     private val needs = listOf(row("Pokemon XG", RowKind.WHICH_GAME))
     private val recent = listOf(row("Luigi's Mansion", RowKind.UPLOADED), row("Crazy Taxi", RowKind.UPLOADED))
@@ -154,6 +161,11 @@ class StatusScreenDeviceTest {
     fun dpadMovesFocusDownTheList() {
         show()
         gameRow("Pokemon XG").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        rule
+            .onNodeWithText(
+                text(R.string.group_other),
+            ).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
         gameRow("Luigi's Mansion").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         gameRow("Crazy Taxi").assertIsFocused()
     }
@@ -305,5 +317,127 @@ class StatusScreenDeviceTest {
         gameRow("Pokemon XG").assertIsFocused()
         rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
         assertEquals(listOf("Pokemon XG"), opened.map { it.title })
+    }
+
+    private fun shows(recent: List<StatusRow>) =
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, emptyList(), recent, emptyMap(), false, now, now),
+                    StatusActions(),
+                )
+            }
+        }
+
+    private fun saves(count: Int) =
+        InstrumentationRegistry
+            .getInstrumentation()
+            .targetContext.resources
+            .getQuantityString(R.plurals.group_saves, count, count)
+
+    @Test
+    fun aClosedConsoleSaysHowItsSavesStand() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        shows(
+            listOf(
+                row("Rhythm Heaven", "Nintendo DS"),
+                row("Hades", "Nintendo Switch"),
+                row("Celeste", "Nintendo Switch", RowKind.WAITING),
+                row("Persona", "PS Vita", RowKind.NOT_IN_ROMM),
+                row("Daxter", "PSP"),
+            ),
+        )
+        gameRow("Rhythm Heaven").assertIsFocused()
+        gameRow("Hades").assertDoesNotExist()
+        rule
+            .onNodeWithText(
+                context.resources.getQuantityString(R.plurals.group_under_way, 1, saves(2), 1),
+            ).assertIsDisplayed()
+        rule
+            .onNodeWithText(
+                context.resources.getQuantityString(R.plurals.group_not_in_romm, 1, saves(1), 1),
+            ).assertIsDisplayed()
+        list.performScrollToNode(hasText("PSP"))
+        list.performScrollToNode(hasText("Nintendo Switch"))
+        rule.onNodeWithText("Nintendo Switch").performClick()
+        gameRow("Hades").assertIsDisplayed()
+        rule.onNodeWithText("Nintendo Switch").performClick()
+        gameRow("Hades").assertDoesNotExist()
+    }
+
+    @Test
+    fun aConsoleWithAFailedSaveIsFirstAndOpen() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        shows(listOf(row("Hades", "Nintendo Switch"), row("Ico", "PlayStation 2", RowKind.FAILED)))
+        gameRow("Ico").assertIsFocused()
+        rule
+            .onNodeWithText(
+                context.resources.getQuantityString(R.plurals.group_failed, 1, saves(1), 1),
+            ).assertIsDisplayed()
+        gameRow("Hades").assertDoesNotExist()
+    }
+
+    @Test
+    fun theGamepadOpensAndClosesAConsole() {
+        shows(listOf(row("Rhythm Heaven", "Nintendo DS"), row("Hades", "Nintendo Switch")))
+        gameRow("Rhythm Heaven").assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        rule.onNodeWithText("Nintendo Switch").assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        gameRow("Hades").assertIsDisplayed()
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        gameRow("Hades").assertDoesNotExist()
+    }
+
+    @Test
+    fun aConsoleStaysOpenWhenAnotherSyncsAfterIt() {
+        var games by mutableStateOf(listOf(row("Rhythm Heaven", "Nintendo DS")))
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, emptyList(), games, emptyMap(), false, now, now),
+                    StatusActions(),
+                )
+            }
+        }
+        gameRow("Rhythm Heaven").assertIsDisplayed()
+        rule.runOnIdle { games = listOf(row("Hades", "Nintendo Switch")) + games }
+        gameRow("Hades").assertIsDisplayed()
+        gameRow("Rhythm Heaven").assertIsDisplayed()
+    }
+
+    @Test
+    fun aConsoleCountsTheSaveThatNeedsAnAnswer() {
+        rule.setContent {
+            SaveHallaTheme {
+                val asked = listOf(row("Hades", "Nintendo Switch", RowKind.CONFLICT))
+                val synced = listOf(row("Celeste", "Nintendo Switch"))
+                StatusScreen(
+                    StatusUiState(Summary.NeedsAnswer(1), asked, synced, emptyMap(), false, now, now),
+                    StatusActions(),
+                )
+            }
+        }
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        rule.onNodeWithText(resources.getQuantityString(R.plurals.group_asking, 1, saves(2), 1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun openConsolesSurviveARecreatedScreen() {
+        val restorer = StateRestorationTester(rule)
+        val games = listOf(row("Rhythm Heaven", "Nintendo DS"), row("Hades", "Nintendo Switch"))
+        restorer.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, emptyList(), games, emptyMap(), false, now, now),
+                    StatusActions(),
+                )
+            }
+        }
+        rule.onNodeWithText("Nintendo Switch").performClick()
+        rule.onNodeWithText("Nintendo DS").performClick()
+        restorer.emulateSavedInstanceStateRestore()
+        gameRow("Hades").assertIsDisplayed()
+        gameRow("Rhythm Heaven").assertDoesNotExist()
     }
 }
