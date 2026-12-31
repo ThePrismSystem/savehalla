@@ -27,11 +27,17 @@ class SharedCopies(
 ) {
     val dir: File? get() = folder()
 
-    /** Whether [copy] is as SaveHalla made it. [isShared] says that it's in [dir]. */
+    /** Whether [copy] is as SaveHalla made it. [isShared] says that it's in [dir]. One that just went isn't. */
     internal fun trusts(
         copy: KeptCopy,
         isShared: Boolean,
-    ): Boolean = trust.read().let { if (isShared) copy.seal() in it.shared else copy.seal() !in it.doubtful }
+    ): Boolean =
+        try {
+            val seal = copy.seal()
+            trust.read().let { if (isShared) seal in it.shared else seal !in it.doubtful }
+        } catch (_: IOException) {
+            false
+        }
 
     /**
      * Moves the finished copies in [from] here, apart from those in [pending]. Whether some were too new

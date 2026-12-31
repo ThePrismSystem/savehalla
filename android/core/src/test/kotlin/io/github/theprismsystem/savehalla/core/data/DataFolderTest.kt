@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.CopyTrust
+import io.github.theprismsystem.savehalla.core.sync.KeptCopy
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
@@ -310,6 +311,14 @@ class DataFolderTest {
         data.use(null)
         assertFalse(kept().shared)
         assertFalse(kept().trusted)
+    }
+
+    @Test
+    fun aBackupThatGoesDuringTheCheckIsNotTrusted() {
+        val gone = KeptCopy(File(card, "safety/gone"))
+        val shared = SharedCopies({ card }, trust)
+        assertFalse(shared.trusts(gone, isShared = true))
+        assertFalse(shared.trusts(gone, isShared = false))
     }
 
     @Test
