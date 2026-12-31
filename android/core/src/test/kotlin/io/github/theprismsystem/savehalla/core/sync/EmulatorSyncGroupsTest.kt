@@ -64,6 +64,33 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(1, states.size)
     }
 
+    @Test
+    fun melonGamesWithoutASaveBesideThemStayUnread() {
+        melonGame()
+        write("Kart (USA).sav", under = games)
+        write("Puzzle (USA).nds", under = games)
+        write("Quest (USA).7z", under = games)
+        sync(listOf(dolphin, melon), forPackage = melonPkg)
+        assertEquals(setOf("Kart (USA).nds"), opened.toSet())
+    }
+
+    @Test
+    fun aMelonStateAloneFindsItsGame() {
+        melonGame()
+        write("Kart (USA).ml1", "state", under = games)
+        sync(listOf(dolphin, melon), forPackage = melonPkg)
+        assertEquals(setOf("Kart (USA).nds"), opened.toSet())
+        assertEquals(1, states.size)
+    }
+
+    @Test
+    fun aMelonStateInOtherCaseFindsItsGame() {
+        melonGame()
+        write("kart (usa).ml1", "state", under = games)
+        sync(listOf(dolphin, melon), forPackage = melonPkg)
+        assertEquals(1, states.size)
+    }
+
     private fun melonGame(prefs: String? = null): File {
         settings.update { it.copy(watched = setOf(melonPkg)) }
         val library = """<set name="rom_search_dirs"><string>${games.path}</string></set>"""
@@ -489,6 +516,21 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         write("states/mGBA/Quest (USA).state1", under = ra)
         raSync()
         assertEquals(1, records.read().noCore.size)
+    }
+
+    @Test
+    fun retroArchGamesWithoutASaveBesideThemStayUnread() {
+        val beside = "savefiles_in_content_dir = \"true\"\nsort_savefiles_enable = \"false\"\n"
+        retroArchGame(config = raConfig + beside)
+        write("Quest (USA).srm", under = games)
+        write("Other (USA).gba", under = games)
+        val items =
+            listOf("Quest (USA).gba", "Other (USA).gba").joinToString(",") {
+                """{"path":"${games.path}/$it","core_path":"/cores/mgba_libretro_android.so"}"""
+            }
+        File(raData, "content_history.lpl").writeText("""{"items":[$items]}""")
+        raSync()
+        assertEquals(setOf("Quest (USA).gba"), opened.toSet())
     }
 
     @Test

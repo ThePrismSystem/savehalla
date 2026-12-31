@@ -19,7 +19,8 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
    uploads the saves that changed after the last upload.
 5. If the app cannot connect to RomM, the upload waits and SaveHalla tries again later. A
    check every 6 hours finds saves that this process missed. SaveHalla also does this check when
-   the helper starts again.
+   the helper starts again, and for an emulator when you turn it on. The check skips an emulator
+   that is running, because the emulator can be writing a save.
 
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the

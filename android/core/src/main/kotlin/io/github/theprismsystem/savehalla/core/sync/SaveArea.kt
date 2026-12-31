@@ -64,7 +64,12 @@ internal sealed class SaveArea(
             snapshot.files.filter { it.startsWith("${group.saveFolder}/") }.map {
                 it.removePrefix("${group.saveFolder}/")
             }
-        private val names = (files + states).flatMap(SaveClaims::stemsIn).toSet()
+
+        /** Lower-case, as a state counts whatever the case of its name. [holds] decides. */
+        private val names =
+            (files.flatMap(SaveClaims::stemsOfSave) + states.flatMap(SaveClaims::stemsIn))
+                .map { it.lowercase() }
+                .toSet()
         private val needsIds = files.any(SaveClaims::needsId)
         private val saves =
             SaveSnapshot(
@@ -73,7 +78,7 @@ internal sealed class SaveArea(
 
         /** Whether [game] can have a save here, going by its name. */
         fun mayHold(game: LocalGame): Boolean =
-            game.path in group.paths && (needsIds || stemOf(contentOf(game)) in names)
+            game.path in group.paths && (needsIds || stemOf(contentOf(game)).lowercase() in names)
 
         fun holds(game: LocalGame): Boolean {
             val platform = game.platform ?: definition.platforms.first()

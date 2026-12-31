@@ -1,11 +1,11 @@
 ---
 # savehalla-oose
 title: Switch updates and DLC still count as games on a real device
-status: todo
+status: completed
 type: bug
 priority: critical
 created_at: 2026-12-30T21:24:16Z
-updated_at: 2026-12-30T21:48:26Z
+updated_at: 2026-12-30T23:44:42Z
 parent: savehalla-oj4d
 ---
 
@@ -19,8 +19,12 @@ The serial that sigil gives does show it. An update has the ID of its game + 0x8
 
 - [x] Find updates and DLC by the serial, also for games that the library already has
 - [x] Do the same for an ID in a file name, also one such as [010015200002300x]
-- [ ] Test on the Thor
+- [x] Test on the Thor
 
 An effect of this: the save of Mario Kart 8 Deluxe is not backed up. The .xci gives no ID, but its update file has the ID of the game, so the save counts as the save of the update file. The answer to the question for the .xci changes nothing.
 
 - [x] A game file without an ID gets the ID of an update or DLC with the same title, on the device or in RomM
+
+## Summary of Changes
+
+PR 53 finds updates and DLC by their ID. On the Thor, 0.1.0-alpha.6 matched Mario Kart 8 Deluxe, Kirby and Tomodachi Life to the entries of the games, and asked no questions about updates or DLC.
