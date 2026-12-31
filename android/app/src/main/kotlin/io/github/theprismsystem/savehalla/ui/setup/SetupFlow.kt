@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.setup.FirstSync
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -89,6 +90,7 @@ data class SetupUiState(
     /** Whether the step on screen is done, so Continue can move on. */
     val canContinue: Boolean,
     val mode: SyncMode = SyncMode.BACKUP_ONLY,
+    val firstSync: FirstSync = FirstSync(),
 )
 
 data class SetupActions(
@@ -113,6 +115,7 @@ private val STEPS =
         SetupStep.GAMES to R.string.setup_games_title,
         SetupStep.EMULATORS to R.string.setup_emulators_title,
         SetupStep.START to R.string.setup_start_title,
+        SetupStep.FIRST_SYNC to R.string.setup_first_title,
     )
 private const val WIDE_DP = 760
 private const val PAGE_DP = 680
@@ -222,6 +225,7 @@ private fun Page(
                         SetupStep.SIGN_IN -> SignInStep(state.signIn, actions)
                         SetupStep.HELPER -> HelperStep(state.helper, actions.onStartHelper)
                         SetupStep.GAMES -> GamesStep(state.games, actions)
+                        SetupStep.FIRST_SYNC -> FirstSyncStep(state.firstSync)
                         else -> StartStep(state.mode, actions.onMode)
                     }
                 }
@@ -240,6 +244,7 @@ private fun BottomButton(
         SetupStep.GAMES, SetupStep.EMULATORS ->
             PrimaryButton(stringResource(R.string.action_continue), actions.onContinue, enabled = state.canContinue)
         SetupStep.START -> PrimaryButton(stringResource(R.string.action_start_backing_up), actions.onStart)
+        SetupStep.FIRST_SYNC -> PrimaryButton(stringResource(R.string.action_go_to_status), actions.onContinue)
         else -> Unit
     }
 }

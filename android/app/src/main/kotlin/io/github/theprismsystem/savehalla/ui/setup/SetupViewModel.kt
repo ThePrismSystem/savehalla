@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.Settings.Global
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.SetupState
@@ -21,6 +22,7 @@ import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.firstSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +51,10 @@ class SetupViewModel(
         val reached: SetupStep? = null,
         val helper: HelperUi = HelperUi(),
         val folderError: Boolean = false,
+        /** When Start queued the first sync. */
+        val startedAt: Long = 0,
+        /** The first sync ended. What an answer starts after that doesn't hold up the next question. */
+        val synced: Boolean = false,
     )
 
     val signIn =
@@ -60,9 +66,24 @@ class SetupViewModel(
             { SignInScopes.of(graph.settings.read().uploadGames) },
         ) { refresh() }
 
+    private val work = WorkManager.getInstance(app)
+
+    /** What moves the first sync's step along. */
+    private val syncing =
+        combine(graph.scanning, work.getWorkInfosByTagFlow(SyncEmulatorWorker.TAG)) { scan, jobs -> scan to jobs }
+
     val state: StateFlow<SetupUiState?> =
-        combine(ticks, changes, local, signIn.state) { _, _, current, signIn -> build(current, signIn) }
-            .flowOn(Dispatchers.IO)
+        combine(ticks, changes, local, signIn.state, syncing) { _, _, current, signIn, (scan, jobs) ->
+            val shown = build(current, signIn)
+            if (shown?.step == SetupStep.FIRST_SYNC) {
+                val queued = System.currentTimeMillis() - current.startedAt > QUEUEING_MS
+                val sync = graph.firstSync(scan, jobs, queued, current.synced)
+                if (sync.finished) local.update { it.copy(synced = true) }
+                shown.copy(firstSync = sync)
+            } else {
+                shown
+            }
+        }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     init {
@@ -160,11 +181,13 @@ class SetupViewModel(
     fun start() {
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
+            // First, or the app would open for a moment before this step shows.
+            local.update { it.copy(startedAt = System.currentTimeMillis()) }
+            reach(SetupStep.FIRST_SYNC)
             val settings = graph.settings.update { it.copy(backupStarted = true) }
             settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it) }
             StartHelperWorker.enqueue(app)
             SyncStatusService.startIfWanted(app)
-            reach(SetupStep.DONE)
             refresh()
         }
     }
@@ -172,6 +195,7 @@ class SetupViewModel(
     private companion object {
         const val TICK_MS = 2_000L
         const val STOP_MS = 5_000L
+        const val QUEUEING_MS = 3_000L
     }
 }
 

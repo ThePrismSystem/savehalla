@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.DiscHeaders
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
+import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -100,6 +101,9 @@ class SyncGraph private constructor(
 
     /** The games sent to RomM because it lacked them. */
     val uploads = store("uploads.json", UploadRecords.serializer()) { UploadRecords() }
+
+    /** The scan of the game folders under way, if any. */
+    val scanning = MutableStateFlow<ScanProgress?>(null)
 
     /** The game file being sent to RomM now, by path. */
     val uploadingGame = MutableStateFlow<String?>(null)
@@ -188,6 +192,7 @@ class SyncGraph private constructor(
             definitions,
             DiscHeaders(SigilGameIdentifier()),
             filesAccess = Environment::isExternalStorageManager,
+            onProgress = { scanning.value = it },
         ),
         CatalogSync(client, catalog),
         collector,

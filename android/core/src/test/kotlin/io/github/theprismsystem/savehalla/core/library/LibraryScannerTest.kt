@@ -61,6 +61,23 @@ class LibraryScannerTest {
         dir.deleteRecursively()
     }
 
+    @Test
+    fun aScanTellsHowFarItIs() {
+        val seen = mutableListOf<ScanProgress?>()
+        val library = Files.createTempDirectory("progress").toFile()
+        listOf("a.iso", "b.iso", "notes.txt").forEach { File(library, it).writeText(it) }
+        File(library, "game/sce_sys").mkdirs()
+        File(library, "game/sce_sys/param.sfo").writeText("sfo")
+        LibraryScanner(definitions, identifier, onProgress = seen::add).scan(listOf(library), LibraryIndex(emptyList()))
+        library.deleteRecursively()
+        // Three files to look at, then two games and a folder that is one to read.
+        val looked = List(3) { ScanProgress(it, 3, reading = false) }
+        assertEquals(looked + List(3) { ScanProgress(it, 3, reading = true) } + null, seen)
+        val parts = seen.filterNotNull().map { it.fraction }
+        assertEquals(parts.sorted(), parts)
+        assertEquals(1f, ScanProgress(0, 0, reading = true).fraction)
+    }
+
     private fun definition(
         id: String,
         extensions: Map<String, List<String>>,

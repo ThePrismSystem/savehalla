@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.core.setup
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /** The steps of first setup, in order. */
-enum class SetupStep { SIGN_IN, HELPER, GAMES, EMULATORS, START, DONE }
+enum class SetupStep { SIGN_IN, HELPER, GAMES, EMULATORS, START, FIRST_SYNC, DONE }
 
 /** Which setup step comes next. */
 object SetupState {
@@ -26,13 +26,16 @@ object SetupState {
     /**
      * The step on screen, given the [next] unfinished one and the furthest the player has
      * [reached]. Sign-in and the helper move on by themselves once done. The games and emulators
-     * steps wait for Continue, so the player can add more than one folder or emulator.
+     * steps wait for Continue, so the player can add more than one folder or emulator. The first sync shows
+     * only right after Start, as it goes on without the screen.
      */
     fun shown(
         next: SetupStep,
         reached: SetupStep,
-    ): SetupStep {
-        if (next == SetupStep.DONE || next <= SetupStep.HELPER) return next
-        return minOf(next, maxOf(reached, SetupStep.GAMES))
-    }
+    ): SetupStep =
+        when {
+            next == SetupStep.DONE -> if (reached == SetupStep.FIRST_SYNC) reached else next
+            next <= SetupStep.HELPER -> next
+            else -> minOf(next, maxOf(reached, SetupStep.GAMES))
+        }
 }

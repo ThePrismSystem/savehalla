@@ -13,6 +13,12 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 internal fun List<WorkInfo>.queued(): List<WorkInfo> =
     filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
 
+/** The emulator packages whose sync runs, or has not been tried yet. One that waits to try again is not here. */
+internal fun List<WorkInfo>.untriedPackages(): Set<String> =
+    (filter { it.state == WorkInfo.State.RUNNING } + queued().filter { it.runAttemptCount == 0 })
+        .flatMap(::packagesOf)
+        .toSet()
+
 /** The emulator packages the [queued] jobs are for. */
 internal fun List<WorkInfo>.queuedPackages(): Set<String> = queued().flatMap(::packagesOf).toSet()
 

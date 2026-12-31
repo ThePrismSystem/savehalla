@@ -6,6 +6,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The setup now shows the first sync. You see how many files SaveHalla has checked and how many are
+  left. Then SaveHalla asks its questions one after the other, so you can answer all of them at once.
+
 ### Changed
 
 - When the saves on the device and in RomM are different, the question now tells you more. It names
@@ -19,6 +24,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
   also held saves of other games, SaveHalla used all of them as the save of one game. A sync could
   then replace or remove the saves of the other games. Now SaveHalla leaves such a folder alone and
   tells you to choose a different one. It also refuses such a save from RomM.
+- For some Switch and Wii U games, SaveHalla cannot read the game ID from the file. It then uses the
+  ID of the game in RomM, if only one game there has that name. Before, the Games screen could say
+  that it cannot tell which saves are of that game.
+- On the Games screen, a tap on a filter took some seconds with a large library. Now the list changes
+  immediately.
+- In Settings, the menu of "Keep previous versions" opened at the left side of the screen. Now it
+  opens next to its button.
 - SaveHalla refused PS2 save states from RomM, because Android cannot open them as an archive.
 
 ## [0.1.0-alpha.7] - 2026-12-30

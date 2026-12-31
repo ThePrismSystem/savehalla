@@ -58,7 +58,6 @@ object GameList {
     fun rows(
         games: List<LocalGame>,
         matches: Map<String, MatchResult>,
-        filter: GameFilter,
         emulators: Map<String, String>,
         notes: RowNotes = RowNotes(),
     ): List<GameRow> =
@@ -85,11 +84,16 @@ object GameList {
                     leftOut = notes.leftOut[game.path],
                     upload = upload,
                 )
-            }.filter { row ->
-                when (filter) {
-                    GameFilter.ALL -> true
-                    GameFilter.NEEDS_ANSWER -> row.match is MatchResult.Several
-                    GameFilter.NOT_IN_ROMM -> row.match == MatchResult.NotInRomm
-                }
             }.sortedWith(compareBy<GameRow> { it.group.lowercase() }.thenBy { it.title.lowercase() })
+
+    /** The [rows] that [filter] shows. */
+    fun filtered(
+        rows: List<GameRow>,
+        filter: GameFilter,
+    ): List<GameRow> =
+        when (filter) {
+            GameFilter.ALL -> rows
+            GameFilter.NEEDS_ANSWER -> rows.filter { it.match is MatchResult.Several }
+            GameFilter.NOT_IN_ROMM -> rows.filter { it.match == MatchResult.NotInRomm }
+        }
 }
