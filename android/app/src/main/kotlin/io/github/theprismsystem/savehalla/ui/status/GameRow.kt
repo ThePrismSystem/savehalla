@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -56,7 +57,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 internal fun GameRow(
     row: StatusRow,
     now: Long,
-    columns: Columns,
+    columns: Columns?,
     indent: Dp,
     selected: Boolean,
     takesFocus: Boolean,
@@ -65,6 +66,8 @@ internal fun GameRow(
     select: (StatusRow) -> Unit,
     onOpen: (StatusRow) -> Unit,
 ) {
+    val state = shortState(row, now)
+    val color = colorOf(row.kind)
     val requester = remember { FocusRequester() }
     val ring = lines.row?.key == row.key && LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val shape = RoundedCornerShape(6.dp)
@@ -98,17 +101,18 @@ internal fun GameRow(
         horizontalArrangement = Arrangement.spacedBy(LIST_ROW_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            row.title,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Normal,
-            color = if (row.kind.notBackedUp) Tokens.TextSecondary else Tokens.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        columns.emulator?.let { Cell(row.emulator, it) }
-        Cell(shortState(row, now), columns.state, colorOf(row.kind))
+        Column(Modifier.weight(1f)) {
+            Text(
+                row.title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Normal,
+                color = if (row.kind.notBackedUp) Tokens.TextSecondary else Tokens.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            SecondLine(columns, row.emulator, state, color)
+        }
+        Cells(columns, row.emulator, state, color)
         SlotMeter(device, romm)
     }
     if (takesFocus) {

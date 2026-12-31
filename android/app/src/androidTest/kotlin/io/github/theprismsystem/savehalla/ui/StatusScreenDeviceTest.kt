@@ -351,6 +351,19 @@ class StatusScreenDeviceTest {
     private fun header(console: String) =
         rule.onNode(hasText(console.ifEmpty { text(R.string.group_other) }) and IS_HEADER)
 
+    /** On a small screen, the lower ones aren't there until the list scrolls to them. */
+    private fun toHeader(console: String) =
+        header(console).also {
+            list.performScrollToNode(
+                hasText(console) and IS_HEADER,
+            )
+        }
+
+    private fun toRow(title: String) =
+        gameRow(title).also {
+            list.performScrollToNode(hasText(title) and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+        }
+
     private fun count(
         id: Int,
         count: Int,
@@ -359,7 +372,8 @@ class StatusScreenDeviceTest {
         .targetContext.resources
         .getQuantityString(id, count, count)
 
-    private fun filter(id: Int) = rule.onNode(hasText(text(id)) and isSelectable()).performClick()
+    private fun filter(id: Int) =
+        rule.onNode(hasText(text(id)) and isSelectable()).performSemanticsAction(SemanticsActions.OnClick)
 
     private fun press(key: Key) = rule.onRoot().performKeyInput { pressKey(key) }
 
@@ -377,8 +391,9 @@ class StatusScreenDeviceTest {
         shows(library)
         header("Xbox").assertIsFocused().assert(hasText(text(R.string.group_in_romm)))
         header("Nintendo Switch").assert(hasText(count(R.plurals.group_under_way, 1)))
-        header("PS Vita").assert(hasText(count(R.plurals.group_not_backed_up, 1)))
         gameRow("Hades").assertDoesNotExist()
+        toHeader("PS Vita").assert(hasText(count(R.plurals.group_not_backed_up, 1)))
+        toHeader("Nintendo Switch")
         header("Nintendo Switch").performClick()
         gameRow("Hades").assertIsDisplayed()
         gameRow("Fable").assertDoesNotExist()
@@ -450,10 +465,10 @@ class StatusScreenDeviceTest {
     fun theFiltersShowTheirGames() {
         shows(library, needs)
         filter(R.string.filter_not_backed_up)
-        gameRow("Persona").assertIsDisplayed().assert(hasText(text(R.string.reason_shared_folder)))
+        toRow("Persona").assertIsDisplayed().assert(hasText(text(R.string.reason_shared_folder)))
         gameRow("Pokemon XG").assertDoesNotExist()
         filter(R.string.filter_recent)
-        gameRow("Hades").assertIsDisplayed()
+        toRow("Hades").assertIsDisplayed()
         gameRow("Persona").assertDoesNotExist()
         filter(R.string.status_needs_header)
         gameRow("Pokemon XG").assertIsDisplayed()
@@ -496,7 +511,7 @@ class StatusScreenDeviceTest {
             },
         )
         found.forEach { (by, text) ->
-            gameRow(by.name).performClick()
+            toRow(by.name).performClick()
             rule.onNodeWithText(text).assertExists()
         }
         rule.onNodeWithText(text(R.string.games_same_save).format("Asterwake and Peanuts")).assertExists()
@@ -513,8 +528,10 @@ class StatusScreenDeviceTest {
         val open = { row: StatusRow -> opened += row.pkg to row.title }
         shows(rows, actions = StatusActions(onOpen = open, onOlderSaves = open))
         val second = rule.onNode(hasText("org.ishiiruka") and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+        list.performScrollToNode(hasText("org.ishiiruka"))
         second.performClick()
         rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
+        list.performScrollToNode(hasText("org.ishiiruka"))
         second.performClick()
         assertEquals(List(2) { "org.ishiiruka" to "Kirby" }, opened.toList())
     }
@@ -549,7 +566,7 @@ class StatusScreenDeviceTest {
         header("Nintendo Switch").assert(hasText(count(R.plurals.group_asking, 1)))
         header(
             "Nintendo Switch",
-        ).assert(hasText(count(R.plurals.group_games, 2)) or !hasText("games", substring = true))
+        ).assert(hasText(count(R.plurals.group_games, 2)))
     }
 
     @Test

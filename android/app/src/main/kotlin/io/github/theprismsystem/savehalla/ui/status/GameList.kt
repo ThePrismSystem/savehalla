@@ -192,15 +192,17 @@ private fun Empty(
 private fun ConsoleLine(
     group: ConsoleGroup,
     consoles: GroupsState,
-    columns: Columns,
+    columns: Columns?,
     takesFocus: Boolean,
     onTaken: () -> Unit,
 ) {
     val (device, romm) = slotsOf(group.state.kind)
-    GroupHeader(group.name, consoleTitle(group.name), consoles, takesFocus, onTaken) {
-        val games = group.state.games
-        columns.emulator?.let { Cell(pluralStringResource(R.plurals.group_games, games, games), it) }
-        Cell(detailOf(group.state), columns.state, colorOf(group.state.kind))
+    val games = pluralStringResource(R.plurals.group_games, group.state.games, group.state.games)
+    val state = detailOf(group.state)
+    val color = colorOf(group.state.kind)
+    val under = @Composable { SecondLine(columns, games, state, color) }
+    GroupHeader(group.name, consoleTitle(group.name), consoles, takesFocus, onTaken, under) {
+        Cells(columns, games, state, color)
         SlotMeter(device, romm)
     }
 }

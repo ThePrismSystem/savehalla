@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +55,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /**
- * The line over the group [name], which opens and closes it, with [title] and then [end].
+ * The line over the group [name], which opens and closes it, with [title], [under] it, and then [end].
  * With [takesFocus] it asks for the focus once and says so with [onTaken].
  */
 @Composable
@@ -64,6 +65,7 @@ internal fun GroupHeader(
     groups: GroupsState,
     takesFocus: Boolean = false,
     onTaken: () -> Unit = {},
+    under: @Composable () -> Unit = {},
     end: @Composable RowScope.() -> Unit = {},
 ) {
     val current by rememberUpdatedState(groups)
@@ -97,14 +99,16 @@ internal fun GroupHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Chevron(open, Tokens.Link)
-        Text(
-            title,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            color = Tokens.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = Tokens.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            under()
+        }
         end()
     }
     if (takesFocus) {
