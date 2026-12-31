@@ -276,7 +276,20 @@ search, or you show only the games that are not backed up.
 - The two marks at the end of a row are this device and RomM. A filled mark has the latest save.
 - If SaveHalla cannot back up a game, its row is grey and gives a short reason. The details give the
   full reason and tell you what to do.
-- With a gamepad, L1 and R1 go to the previous and the next console.
+- "Only in RomM" means that RomM has a save of the game, but this device has none. In two-way sync,
+  SaveHalla copies it here if the emulator can read it. In Back up only, open Older saves and choose
+  Restore to get it.
+- If a save waits to sync, the details give the reason.
+
+Select a game to see the times of its latest save and its latest save state, on this device and in
+RomM. The Details button also shows:
+
+- how SaveHalla found the game in RomM
+- where the save, the save states and the game file are
+- the version of the emulator, or its core
+- the last sync
+
+With a gamepad, the menu button opens the details. X goes to the next question, if there is one.
 
 ## Older saves
 
@@ -286,7 +299,7 @@ limit, RomM uses its own limit. That is 50 saves for each slot, unless the RomM 
 it.
 
 To see the older saves of a game, select the game on the Status screen and press A, or tap "Older
-saves" in its details. The list shows the newest save first, with the time and the device of each one.
+saves". The list shows the newest save first, with the time and the device of each one.
 It contains the saves of both sync modes: those in this device's own slot, and those in the slot
 `autosave` of two-way sync. If two emulators have a save of the game, the list shows the saves of the
 emulator in the row that you opened.
@@ -302,7 +315,7 @@ SaveHalla writes the save of a RetroArch game to the save folder of its core. It
 of a WatermelonDS game to the folder of the game, or to the folder that you chose in
 WatermelonDS.
 
-Below RomM's saves, the screen lists the backups of that game on this device. Restore works the same
+Below RomM's saves, SaveHalla lists the backups of that game on this device. Restore works the same
 way for them. If games share a memory card, a backup of the card also restores the saves of the other
 games on it.
 
@@ -425,7 +438,7 @@ SaveHalla matches a file to a RomM game in this order:
    ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
    regions must agree. If SaveHalla knows both game IDs, the IDs must also agree.
 
-The details of a game on the Status screen tell you how SaveHalla found it in RomM.
+The Details button of a game on the Status screen tells you how SaveHalla found it in RomM.
 
 If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. You
 can also answer that the game is not in RomM. Its saves then stay on the device.
@@ -482,12 +495,17 @@ SaveHalla does not sync RetroArch, and the Emulators screen tells you. If not, S
 RetroArch's saves and states for the systems that sigil can sync. The
 [emulators page](emulators.md#retroarch) gives the details.
 
+SaveHalla must know which core plays a game, because each core has its own save files. It gets the core
+from RetroArch's history and playlists. If they do not contain the game, SaveHalla uses the core whose
+folder has a save with the name of the game. If RetroArch does not sort saves by core, SaveHalla uses
+the only installed core for the system. If there are two or more, play the game once in RetroArch.
+
 ## Two screens
 
 Some devices, such as the AYN Thor, have a second screen on which apps can draw. On these devices,
-the Status screen shows the selected game on the second screen. It shows the two large slots, the
-details and the button legend there while the Status screen is open. On a device with one screen,
-nothing changes.
+the second screen shows the selected game while the Status screen is open. Details, Older saves and
+the question before a restore open there too. The gamepad controls the two screens. On a device with
+one screen, all of this is beside the list, or below it if the screen is narrow.
 
 ## What SaveHalla sends to RomM
 
