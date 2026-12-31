@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
@@ -408,6 +409,9 @@ abstract class EmulatorSyncFixture {
             SyncClock({ now }, { sleeps += it }),
         )
 
+    /** What the syncs said they were doing. */
+    protected val steps = mutableListOf<SyncStep>()
+
     /** Runs when a sync looks at the clock, which it does before it scans the game folders. */
     protected var onClock: () -> Unit = {}
 
@@ -424,7 +428,9 @@ abstract class EmulatorSyncFixture {
                 uploader,
                 records,
                 settings::read,
-                BackupEnvironment(File(dir, "tmp"), { "5.0" }, { now }) { path, into -> access.copy(path, into) },
+                BackupEnvironment(File(dir, "tmp"), { "5.0" }, { now }, step = { steps += it }) { path, into ->
+                    access.copy(path, into)
+                },
             )
         val catalog =
             CatalogSync(source, catalogStore)

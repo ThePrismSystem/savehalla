@@ -58,7 +58,7 @@ Sources:
 ## Eden
 
 - Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which uses the ID of a game), `dev.igawa6.edenduo`
-- Systems: Switch
+- Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
 - Moved saves: `[UI] Paths\save_directory` in `config/config.ini` holds the saves in its `user/save` folder. If it is empty, saves stay in the NAND folder. `[UI] Paths\nand_directory` can move that folder. If that setting is empty, `[Data%20Storage] nand_directory` can move it. If a folder does not exist, the default stays in use. If the folder is on an SD card that is not in the device, the sync waits.
@@ -77,6 +77,7 @@ Sources:
 - src/android/app/build.gradle.kts: nightly builds end in .nightly, and the optimized flavor is com.miHoYo.Yuanshen
 - src/common/fs/path_util.cpp SetEdenPath: a folder that isn't there leaves the default in use
 - src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/\<user ID>/\<title ID>/0 and user/save/device/\<title ID>/0 are used when they exist
+- src/core/loader/loader.cpp: Switch 2 games are not supported
 
 ## Azahar
 
@@ -325,13 +326,13 @@ Sources:
 - xenia/kernel/xam/content_manager.cc and content_manager.h SelectContentRoot: [Storage] content_root_secondary is a second content root; a \<XUID>/\<title id>/\<content type> folder is read from it while the content root has none
 - xenia/app/xenia_main.cc: [Storage] content_root moves the content folder, below the storage root when relative; XenDroid's storage root is getExternalFilesDir("compose") (Utils.get_storage_root_path)
 
-## Peanuts
+## Peanuts Native
 
 - Packages: `dev.nxnative.android.peanuts`
-- Systems: Switch
+- Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves, one game: `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml` names the game's own save folder. The folder holds the save directly, and `<folder>_device` next to it holds the device save. If this folder is the global save folder, the game uses the global folder
-- Moved saves, all games: `save_dir` in `{app_data}/shared_prefs/peanuts.xml` names the global save folder, which holds a `<title id>` folder for each game. If the global folder has no save for a game and the app's own folder has one, Peanuts uses the save in the app's folder. There is one exception. If `saves-folder/<title id>` shows that the game already used the global folder, Peanuts uses the global folder
+- Moved saves, all games: `save_dir` in `{app_data}/shared_prefs/peanuts.xml` names the global save folder, which holds a `<title id>` folder for each game. If the global folder has no save for a game and the app's own folder has one, Peanuts Native uses the save in the app's folder. There is one exception. If `saves-folder/<title id>` shows that the game already used the global folder, Peanuts Native uses the global folder
 - Not backed up: saves of users other than the first. If there are any, the Status screen tells you.
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
@@ -339,19 +340,20 @@ Sources:
 Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/\<title id>/ and saves/\<title id>_device/ in the app's files folder
-- Peanuts on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy and an empty \<title id>.lock file beside each, which are not saves; the private files folder holds none
-- Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a \<title id> folder per game
+- Peanuts Native on a device: saves are in Android/data/\<package>/files/saves/\<title id>/, with a \<title id>.work copy and an empty \<title id>.lock file beside each, which are not saves; the private files folder holds none
+- Peanuts Native on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a \<title id> folder per game
 - Asterwake's Folders.java and GameActivity.saveDir (the same code): a game's picked save folder is folder_save_\<title id> in shared_prefs/launcher.xml, used as the save itself
 - Users.java and UserSaveDirs.java: another user's save is \<save folder>_user_\<user ID>, and the first user's is the save folder itself
-- Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/\<title id> doesn't say it lives there
+- Peanuts Native app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/\<title id> doesn't say it lives there
+- Peanuts Native on a device: it does not play Switch 2 games, whose IDs start with 0400
 
 ## Asterwake
 
 - Packages: `dev.asterwake.android`
 - Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
 - Save folder: `{android_data}/files`, else `{app_data}/files`
-- Moved saves: a game's own save folder, the same as in Peanuts. This version has no global save folder.
-- Not backed up: saves of users other than the first, the same as in Peanuts
+- Moved saves: a game's own save folder, the same as in Peanuts Native. This version has no global save folder.
+- Not backed up: saves of users other than the first, the same as in Peanuts Native
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 

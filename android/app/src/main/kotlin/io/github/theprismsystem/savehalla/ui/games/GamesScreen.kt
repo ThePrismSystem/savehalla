@@ -61,7 +61,8 @@ data class GamesActions(
     val onFilter: (GameFilter) -> Unit = {},
     val onQuestion: (String) -> Unit = {},
     val onAddFolder: () -> Unit = {},
-    val onVersions: (String) -> Unit = {},
+    /** Given the game file's path and the emulator's package, where one is known to have the save. */
+    val onVersions: (String, String?) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -92,8 +93,9 @@ fun GamesScreen(
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 state.rows.groupBy { it.group }.forEach { (group, rows) ->
                     item(key = "group:$group") {
+                        val shares = rows.first().sharesSave
                         Text(
-                            group,
+                            if (shares) stringResource(R.string.games_same_save, group) else group,
                             Modifier.padding(top = 12.dp, bottom = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = Tokens.TextSecondary,
@@ -101,7 +103,7 @@ fun GamesScreen(
                     }
                     items(
                         rows,
-                        key = { it.path },
+                        key = { it.key },
                     ) { row -> GameItem(row, state.titleIds[row.path], actions) }
                 }
             }
@@ -155,7 +157,7 @@ private fun GameItem(
     val activate =
         when {
             asks -> ({ actions.onQuestion(row.path) })
-            matched -> ({ actions.onVersions(row.path) })
+            matched -> ({ actions.onVersions(row.path, row.pkg) })
             else -> null
         }
     Column(
@@ -165,7 +167,7 @@ private fun GameItem(
             .focusRow(requester, interaction, activate)
             .onKeyEvent { event ->
                 (matched && event.type == KeyEventType.KeyUp && event.key == Key.ButtonY).also {
-                    if (it) actions.onVersions(row.path)
+                    if (it) actions.onVersions(row.path, row.pkg)
                 }
             }.bottomDivider()
             .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(8.dp)) else Modifier)

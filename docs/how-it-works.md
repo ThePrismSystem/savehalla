@@ -37,6 +37,22 @@ SaveHalla records the folder of each save. If an emulator uses a new folder, its
 older than the saves that you synced. In two-way sync, SaveHalla compares them with RomM and asks you
 about each save that is different.
 
+### The first sync
+
+The first sync takes longer than the later ones, because SaveHalla does not know your games yet. It
+does these steps:
+
+1. It reads the settings of each emulator, for the folders of its saves and games.
+2. It scans your game folders for files that can be games. All emulators use the same scan. If an
+   emulator's settings name a folder that is not in the scan, SaveHalla then scans only that folder.
+3. For each emulator, it finds the game of each save. For this, it can be necessary to open many game
+   files. SaveHalla remembers what it read, so a later sync does not open the same files again.
+   Files without a readable ID are an exception. SaveHalla tries them again once a day.
+4. It uploads the saves and save states.
+
+The emulators do steps 3 and 4 at the same time. The setup screen shows the step of each emulator. You
+can leave the screen, and the sync goes on.
+
 ## Two-way sync
 
 You choose a mode during setup, and you can change it in Settings.
@@ -129,13 +145,18 @@ the game.
 
 ### The same game in more than one emulator
 
-Peanuts, Asterwake and Banana Native use the same save format. Thus, with two-way sync, they share
-one save in RomM for each game. If you play the game in one of them, the other two get that save. If
-their saves are different, SaveHalla asks which one to keep. Eden has its own save format and its own
-save in RomM.
+Peanuts Native, Asterwake and Banana Native use the same save format. Thus, with two-way sync, they
+share one save in RomM for each game. If you play the game in one of them, the others that can play it
+get that save. If their saves are different, SaveHalla asks which one to keep. Eden has its own save
+format and its own save in RomM.
 
-In Peanuts, Asterwake and Banana Native, you can choose a save folder for each game. Choose a folder
-that holds only the saves of that game. If the folder also holds other saves or your game files,
+Peanuts Native and Eden do not play Switch 2 games, so SaveHalla ignores those games for them.
+
+The Games screen shows a game under each emulator that has a save of it. If two emulators use the same
+save file in the same folder, the game has one row with the names of both.
+
+In Peanuts Native, Asterwake and Banana Native, you can choose a save folder for each game. Choose a
+folder that holds only the saves of that game. If the folder also holds other saves or your game files,
 SaveHalla cannot tell which files are the save. It then leaves the save of that game alone. The
 Status screen tells you which folder to change.
 
@@ -250,8 +271,8 @@ slot, unless the RomM administrator changed it.
 To see the versions of a game that RomM has, tap the game on the Games screen, or press Y on it.
 The list shows the newest version first, with the time and the device of each one. It contains the
 versions of both sync modes, and each row shows its mode. "Backup" is a version in this device's own
-slot, and "Two-way sync" is one in the slot `autosave`. If two emulators play the game, the list
-shows the saves of the emulator that synced it last.
+slot, and "Two-way sync" is one in the slot `autosave`. If two emulators have a save of the game, the
+list shows the saves of the emulator under which you opened it.
 
 Restore copies a version to the device. Close the emulator first. SaveHalla then does these steps:
 

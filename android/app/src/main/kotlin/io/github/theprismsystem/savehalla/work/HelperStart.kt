@@ -21,8 +21,8 @@ internal suspend fun SyncGraph.ensureHelper(
 
 /**
  * Tells a helper that started since the last one was told what to watch and hold, and queues a check of
- * each watched emulator, for the closes nobody saw. This uses a connection of its own: the helper sends the
- * events to the client that watches and doesn't wake the app then.
+ * each watched emulator without a sync still to finish, for the closes nobody saw. This uses a connection of
+ * its own: the helper sends the events to the client that watches and doesn't wake the app then.
  */
 @DeviceOnly
 internal suspend fun SyncGraph.catchUp(
@@ -33,7 +33,7 @@ internal suspend fun SyncGraph.catchUp(
     val session = if (isNew) launcher(scope).attach()?.session else null
     if (session != null && tellWatch(session)) {
         times.update { it.copy(helperStartedMs = hello.startedAtMs) }
-        checkAll(settings.read())
+        catchUpAll(settings.read())
     }
 }
 

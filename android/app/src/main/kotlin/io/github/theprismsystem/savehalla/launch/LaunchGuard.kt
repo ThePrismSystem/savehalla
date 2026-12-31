@@ -176,6 +176,7 @@ class LaunchGuard(
                     game.remote.originDeviceName,
                 )
             },
+            graph.settings.read().keepBackups,
         )
     }
 

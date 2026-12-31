@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
 import io.github.theprismsystem.savehalla.core.library.GameReader
@@ -13,6 +14,13 @@ import io.github.theprismsystem.savehalla.core.match.titleKeys
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.title
 
+/** What a search goes by: RomM's games as in [catalog], and whether their saves can come down, as [pulls] says. */
+internal class GameSearch(
+    val catalog: RommCatalog,
+    val pulls: Boolean,
+    val step: (SyncStep) -> Unit = {},
+)
+
 /**
  * Finds the games a sync is about, starting from the saves. So a file is opened only when a save on
  * the device or in RomM may be its. The library notes them in [LocalGame.savedIn].
@@ -22,11 +30,12 @@ internal class SavedGames(
     reader: GameReader,
     private val definition: EmulatorDefinition,
     private val pkg: String,
-    private val catalog: RommCatalog,
+    private val search: GameSearch,
 ) {
+    private val catalog = search.catalog
     private val shelf = GameShelf(stores.library, reader, definition)
     private val unnamed = UnnamedGames(shelf, catalog, definition)
-    private val inRomm = RommGameSearch(shelf, catalog, stores.answers.read())
+    private val inRomm = RommGameSearch(shelf, catalog, stores.answers.read(), search.step)
 
     /** Notes the games with saves in [area], the only one, or one of several that [find] has looked through. */
     fun note(
@@ -34,7 +43,10 @@ internal class SavedGames(
         only: Boolean,
     ) = if (only) find(listOf(area)) else findNewIn(area)
 
-    /** Notes the games with saves in [areas], those at the paths [waiting], and those of the saves RomM has. */
+    /**
+     * Notes the games with saves in [areas], those at the paths [waiting], and when they can come down, those of
+     * the saves RomM has.
+     */
     fun find(
         areas: List<SaveArea>,
         waiting: Set<String> = emptySet(),
@@ -42,7 +54,11 @@ internal class SavedGames(
         val others = shelf.all.filter { it.path in waiting }
         val here = (areas.flatMap(::gamesIn) + others).distinctBy { it.path }.mapNotNull(shelf::open)
         // Without its ID, a save that only RomM has can't come down.
-        val both = here + inRomm.gamesFor(here, definition.platforms).map { unnamed.identified(it, inRomm.romsOf(it)) }
+        val both =
+            here +
+                inRomm.gamesFor(here, definition.platforms, search.pulls).map {
+                    unnamed.identified(it, inRomm.romsOf(it))
+                }
         // A game synced before counts even while its save is away.
         val synced = stores.records.read().games
         shelf.all.filter { GameKey(pkg, it.path) in synced }.forEach(shelf::open)
@@ -98,12 +114,23 @@ internal class SavedGames(
     private fun gamesIn(area: SaveArea): List<LocalGame> =
         when (area) {
             is SaveArea.ById -> gamesIn(area)
-            is SaveArea.ByName ->
-                shelf.all
-                    .filter(area::mayHold)
-                    .mapNotNull(shelf::identify)
+            is SaveArea.ByName -> {
+                val named = shelf.all.filter(area::mayHold)
+                named
+                    .mapIndexedNotNull { index, game -> identify(game, index, named.size) }
                     .filter(area::holds)
+            }
         }
+
+    /** Reads the ID of [game], the [index]th of [total]. */
+    private fun identify(
+        game: LocalGame,
+        index: Int,
+        total: Int,
+    ): LocalGame? {
+        if (shelf.isUnread(game)) search.step(SyncStep.Finding(index, total))
+        return shelf.identify(game)
+    }
 
     /**
      * Reads IDs only while a save is left that no game in RomM read so far owns. A hack can have the ID of
@@ -124,9 +151,10 @@ internal class SavedGames(
             ).toMutableSet()
         val nobodys = (claims - owned.values.flatten().toSet()).toMutableSet()
         val found = owned.keys.toMutableList()
-        val queue = likeliestFirst(unread, left).iterator()
+        val queue = likeliestFirst(unread, left).withIndex().iterator()
         while (left.isNotEmpty() && queue.hasNext()) {
-            val game = shelf.identify(queue.next())
+            val (index, next) = queue.next()
+            val game = identify(next, index, unread.size)
             val theirs = game?.let { area.claimsOf(it, left) }.orEmpty()
             if (game != null && theirs.isNotEmpty()) {
                 found += game
@@ -186,9 +214,9 @@ internal class SavedGames(
             }
         }
     }
+}
 
-    private fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {
-        val id = TitleIds.of(this).orEmpty()
-        return id.isNotEmpty() && listOfNotNull(id, asciiOfHex(id)).any { claim.names(it) }
-    }
+private fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {
+    val id = TitleIds.of(this).orEmpty()
+    return id.isNotEmpty() && listOfNotNull(id, asciiOfHex(id)).any { claim.names(it) }
 }

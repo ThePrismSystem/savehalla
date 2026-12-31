@@ -59,11 +59,15 @@ class VersionsViewModel(
         val copies: List<SafetyCopy>,
     )
 
-    fun open(path: String) {
+    /** Opens the versions of the game at [path] in [pkg], or else in the emulator that last synced it. */
+    fun open(
+        path: String,
+        pkg: String? = null,
+    ) {
         close()
         val title = stemOf(path)
         current.value = VersionsUiState(title, null)
-        loading = viewModelScope.launch(Dispatchers.IO) { load(path, title) }
+        loading = viewModelScope.launch(Dispatchers.IO) { load(path, pkg, title) }
     }
 
     fun close() {
@@ -107,10 +111,11 @@ class VersionsViewModel(
 
     private suspend fun load(
         path: String,
+        pkg: String?,
         stem: String,
     ) {
         val settings = graph.settings.read()
-        val found = find(path, settings.watched)
+        val found = find(path, pkg, settings.watched)
         val client = graph.romm()
         val deviceId = settings.signedIn?.deviceId
         val title = found?.rom?.title ?: stem
@@ -154,6 +159,7 @@ class VersionsViewModel(
 
     private fun find(
         path: String,
+        asked: String?,
         watched: Set<String>,
     ): Found? {
         val catalog = graph.catalog.read().catalog()
@@ -164,7 +170,7 @@ class VersionsViewModel(
                 .firstOrNull { it.path == path } ?: return null
         val match = Matcher { g -> g }.match(game, catalog, graph.answers.read()) as? MatchResult.Matched
         val records = graph.records.read()
-        val pkg = Versions.packageFor(game, records, graph.definitions, watched)
+        val pkg = asked ?: Versions.packageFor(game, records, graph.definitions, watched)
         return if (match == null || pkg == null) {
             null
         } else {

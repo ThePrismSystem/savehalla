@@ -36,8 +36,8 @@ class EmulatorFolders(
     }
 
     /**
-     * Keeps the folders the emulator's settings name. A change makes the next refresh rescan at
-     * once. While a settings file can't be read, the folders from before stay.
+     * Keeps the folders the emulator's settings name. The next refresh scans the new ones, and everything
+     * when one is gone. While a settings file can't be read, the folders from before stay.
      */
     private suspend fun noteFolders(
         definition: EmulatorDefinition,
@@ -68,8 +68,14 @@ class EmulatorFolders(
             }
         val folders = (if (unread) before + named else named).distinct()
         if (folders != before) {
-            stores.settings.update { it.copy(emulatorFolders = it.emulatorFolders + (pkg to folders)) }
-            stores.times.update { it.rescan() }
+            var gone = false
+            stores.settings.update { old ->
+                old.copy(emulatorFolders = old.emulatorFolders + (pkg to folders)).also { now ->
+                    val named = (now.gameFolders + now.emulatorFolders.values.flatten()).map { it.trimEnd('/') }
+                    gone = old.scanFolders().any { it !in named }
+                }
+            }
+            if (gone) stores.times.update { it.rescan() }
         }
     }
 

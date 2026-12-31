@@ -36,6 +36,20 @@ wait_for() {
   return 1
 }
 
+# Downloads the images. Docker Hub can drop a download, so this tries again after a pause.
+pull_images() {
+  local attempt
+  for attempt in 1 2 3; do
+    if compose pull --quiet >&2; then
+      return 0
+    fi
+    echo "download $attempt of the images failed" >&2
+    sleep $((attempt * 10))
+  done
+  echo "couldn't download the images" >&2
+  return 1
+}
+
 games_listed() {
   local total
   total="$(curl -fsS -u "$TEST_USER:$1" "$URL/api/roms?limit=10" | jq -r '.total // (.items | length)')"
@@ -62,7 +76,8 @@ up() {
   ROMM_TEST_SECRET="$(openssl rand -hex 32)"
   export ROMM_TEST_LIBRARY ROMM_TEST_DB_PASSWORD ROMM_TEST_DB_ROOT_PASSWORD ROMM_TEST_SECRET
 
-  compose up -d --quiet-pull >&2
+  pull_images
+  compose up -d >&2
   wait_for 300 "RomM to answer" curl -fsS "$URL/api/heartbeat"
 
   # The first user needs no sign-in, only RomM's CSRF cookie and header.

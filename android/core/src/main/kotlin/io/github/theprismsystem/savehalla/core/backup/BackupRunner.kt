@@ -46,6 +46,8 @@ data class BackupEnvironment(
     val now: () -> Long,
     /** Told the path of the game whose upload starts, and null when it ends. */
     val uploading: suspend (String?) -> Unit = {},
+    /** Told what the run is doing as it goes on. */
+    val step: (SyncStep) -> Unit = {},
     val copy: suspend (path: String, into: File) -> Unit,
 )
 
@@ -214,6 +216,9 @@ class BackupRunner(
     private val settings: () -> Settings,
     private val environment: BackupEnvironment,
 ) {
+    /** As [BackupEnvironment.step]. */
+    val step: (SyncStep) -> Unit get() = environment.step
+
     suspend fun run(
         emulator: EmulatorRun,
         plan: BackupPlan,
@@ -386,6 +391,12 @@ class BackupRunner(
         private var uploaded = 0
         private var unchanged = 0
         private val undone = mutableListOf<String>()
+        private val collected = plan.collect.filter { it.game.identity != null }
+        private val total = collected.size + plan.states.size
+        private var begun = 0
+
+        /** A save put behind the others is counted once. */
+        private val next = { environment.step(SyncStep.Sending(begun, total)).also { if (begun < total) begun++ } }
 
         suspend fun run(): BackupOutcome {
             environment.tempDir.mkdirs()
@@ -397,11 +408,12 @@ class BackupRunner(
         }
 
         private suspend fun saves(): BackupOutcome? {
-            val queue = ArrayDeque(plan.collect.filter { it.game.identity != null })
+            val queue = ArrayDeque(collected)
             val putBack = mutableSetOf<String>()
             var stop: BackupOutcome? = null
             while (stop == null && isOn(pkg) && queue.isNotEmpty()) {
                 val target = queue.removeFirst()
+                next()
                 when (val step = collectOrUpload(target)) {
                     Step.Next -> Unit
                     is Step.Stop -> stop = step.outcome
@@ -562,7 +574,10 @@ class BackupRunner(
         private suspend fun states(): BackupOutcome? {
             var stop: BackupOutcome? = null
             val pending = plan.states.iterator()
-            while (stop == null && isOn(pkg) && pending.hasNext()) stop = state(pending.next())
+            while (stop == null && isOn(pkg) && pending.hasNext()) {
+                next()
+                stop = state(pending.next())
+            }
             return stop
         }
 

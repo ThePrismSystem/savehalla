@@ -2,6 +2,9 @@ package io.github.theprismsystem.savehalla.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,9 @@ import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.ui.conflict.CONFLICT_TAG
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictUiState
+import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
+import io.github.theprismsystem.savehalla.ui.launch.LaunchPopupContent
+import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
 import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
@@ -232,5 +239,27 @@ class ConflictScreenDeviceTest {
         const val HELD_MS = 2_000L
         val PHONE_WIDTH = 360.dp
         val MIN_TARGET = 48.dp
+    }
+
+    @Test
+    fun backupsKeptForeverHaveNoLimitInTheNote() {
+        val save = Conflict(KIRBY.game.path, 1, DOLPHIN)
+        var state by mutableStateOf(
+            ConflictUiState(save, "Kirby Air Ride", null, now, now, null, "Dolphin", keepsBackups = true),
+        )
+        rule.setContent { SaveHallaTheme { ConflictScreen(state, now, {}, {}) } }
+        rule.onNodeWithText(text(R.string.conflict_note_forever)).performScrollTo().assertIsDisplayed()
+        rule.runOnIdle { state = state.copy(slot = 2) }
+        rule.onNodeWithText(text(R.string.conflict_state_note_forever)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theLaunchPopupTellsHowLongTheCopyStays() {
+        val game = LaunchGameUi("Kirby Air Ride", now, now, conflict = true)
+        var ui by mutableStateOf(LaunchUi(listOf(game)))
+        rule.setContent { SaveHallaTheme { LaunchPopupContent(ui, now, {}) } }
+        rule.onNodeWithText(text(R.string.launch_conflict_note)).performScrollTo().assertIsDisplayed()
+        rule.runOnIdle { ui = LaunchUi(listOf(game), keepsBackups = true) }
+        rule.onNodeWithText(text(R.string.launch_conflict_note_forever)).performScrollTo().assertIsDisplayed()
     }
 }

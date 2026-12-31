@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -8,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
@@ -48,9 +50,10 @@ class SavedGamesTest : ShippedSyncFixture() {
 
     private fun sha1(file: File) = FileHasher.hash(file).sha1
 
-    private fun syncDolphin(): SyncResult.Ran {
+    /** In two-way sync, the games that only RomM has a save of count too. */
+    private fun syncDolphin(mode: SyncMode = SyncMode.TWO_WAY): SyncResult.Ran {
         put("$dolphinHome/Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
-        settings.update { it.copy(watched = setOf(dolphinPkg)) }
+        settings.update { it.copy(watched = setOf(dolphinPkg), mode = mode) }
         return assertIs<SyncResult.Ran>(sync(definitions, forPackage = dolphinPkg))
     }
 
@@ -363,6 +366,47 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertNull(note())
         grants = FolderGrants(setOf(link), allFiles = false)
         assertNull(note())
+    }
+
+    /** The player can put such a save on the device from the Games screen. */
+    @Test
+    fun backUpOnlyFindsAGameThatOnlyRommHasASaveOfByItsTitle() {
+        disc("Game 1.iso", "GX01")
+        disc("Renamed.iso", "GX02")
+        roms += rom(9, "Game 1.iso", "ngc", titleId = "GX01")
+        roms += rom(8, "Game 2.iso", "ngc", titleId = "GX02")
+        remoteSaves = listOf(inRomm(9), inRomm(8))
+        syncDolphin(SyncMode.BACKUP_ONLY)
+        assertEquals(setOf("Game 1.iso"), opened.toSet())
+        assertEquals(setOf("Game 1.iso"), found().keys)
+        syncDolphin(SyncMode.TWO_WAY)
+        assertEquals(setOf("Game 1.iso", "Renamed.iso"), found().keys)
+        // What was read then still counts.
+        syncDolphin(SyncMode.BACKUP_ONLY)
+        assertEquals(setOf("Game 1.iso", "Renamed.iso"), found().keys)
+    }
+
+    @Test
+    fun aSyncTellsWhatItIsDoing() {
+        disc("Game 1.iso", "GX01")
+        disc("Game 2.iso", "GX02")
+        roms += rom(9, "Quest.iso", "ngc", titleId = "GX02")
+        roms += rom(8, "Game 1.iso", "ngc", titleId = "GX01")
+        remoteSaves = listOf(inRomm(9))
+        gci("GX01")
+        syncDolphin()
+        assertEquals(listOf(SyncStep.Finding(0, 2), SyncStep.InRomm(0, 1), SyncStep.Sending(0, 1)), steps.distinct())
+    }
+
+    @Test
+    fun aFileReadForItsHashesIsNamed() {
+        val twin = disc("Twin.iso", "GX01")
+        roms += listOf(rom(8, "A.iso", "ngc", "GX01"), rom(9, "B.iso", "ngc", "GX01"))
+        gci("GX01")
+        settings.update { it.copy(watched = setOf(dolphinPkg)) }
+        put("$dolphinHome/Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
+        sync(definitions, hashLimit = 1, forPackage = dolphinPkg)
+        assertTrue(SyncStep.Reading(twin.name) in steps)
     }
 }
 

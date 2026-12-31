@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
@@ -10,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,8 +60,9 @@ class SwitchGamesTest : ShippedSyncFixture() {
 
     private fun dlc(id: String) = "%016X".format(id.toLong(16) + 0x1001)
 
-    private fun syncPeanuts(): SyncResult.Ran {
-        settings.update { it.copy(watched = setOf(peanuts)) }
+    /** In two-way sync, the games that only RomM has a save of count too. */
+    private fun syncPeanuts(mode: SyncMode = SyncMode.TWO_WAY): SyncResult.Ran {
+        settings.update { it.copy(watched = setOf(peanuts), mode = mode) }
         return assertIs<SyncResult.Ran>(sync(definitions, forPackage = peanuts))
     }
 
@@ -496,6 +499,59 @@ class SwitchGamesTest : ShippedSyncFixture() {
         syncPeanuts()
         assertEquals(emptyList(), requests)
         assertEquals(mapOf(peanuts to listOf("Mario Kart 8 Deluxe.nsp")), records.read().withoutFile)
+    }
+
+    /** RomM and sigil call these Switch games, but Peanuts Native doesn't play them. */
+    @Test
+    fun aSwitch2GameIsNotOneOfASwitchEmulators() {
+        val ocarina = "0400486024DEC000"
+        switchGame("Ocarina.nup", ocarina)
+        switchGame("Zelda.nsp", ZELDA)
+        roms += rom(20, "Ocarina.nup", "switch", ocarina)
+        remoteSaves = listOf(inRomm(20))
+        put("$peanutsSaves/$ocarina/save.dat")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        prefs(peanuts, text("folder_save_$ocarina", "$SHARED/Saves"), "launcher")
+        put("$SHARED/Saves/0100152000022000/save.dat")
+        assertNull(syncPeanuts().fallback)
+        assertEquals(setOf("Zelda.nsp"), found().keys)
+        assertNull(records.read().withoutFile[peanuts])
+        settings.update { it.copy(watched = setOf("dev.asterwake.android")) }
+        put("$SHARED/Android/data/dev.asterwake.android/files/saves/$ocarina/save.dat")
+        sync(definitions, forPackage = "dev.asterwake.android")
+        assertEquals(setOf("dev.asterwake.android"), found().getValue("Ocarina.nup").savedIn)
+    }
+
+    @Test
+    fun aSwitch2GameIsKnownByItsNameToo() {
+        switchGame("Ocarina [0400486024DEC000].nup", "")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(emptySet(), found().keys)
+    }
+
+    @Test
+    fun whatAnOlderVersionNotedOfASwitch2GameGoes() {
+        val ocarina = "0400486024DEC000"
+        switchGame("Ocarina.nup", ocarina)
+        switchGame("Zelda.nsp", ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        val path = File(games, "Ocarina.nup").path
+        val key = GameKey(peanuts, path)
+        val other = GameKey("dev.asterwake.android", path)
+        val before = records.read()
+        records.update {
+            it.copy(
+                games = it.games + listOf(key, other).associateWith { GameRecord(20) },
+                leftOut = mapOf(key to LeftOut.SHARED_FOLDER),
+                conflicts = mapOf(ConflictKey(key) to Conflict(path, 20, peanuts)),
+            )
+        }
+        syncPeanuts()
+        assertEquals(before.games.keys + other, records.read().games.keys)
+        assertEquals(emptyMap(), records.read().leftOut)
+        assertEquals(emptyMap(), records.read().conflicts)
     }
 }
 

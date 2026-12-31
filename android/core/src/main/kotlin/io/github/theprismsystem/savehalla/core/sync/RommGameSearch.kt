@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -21,32 +22,58 @@ internal class RommGameSearch(
     private val shelf: GameShelf,
     private val catalog: RommCatalog,
     private val answers: MatchAnswers,
+    private val step: (SyncStep) -> Unit = {},
 ) {
     private val matcher = Matcher { it }
 
     /**
-     * The local files of the games [here] and of RomM's saved games on [platforms], apart from
-     * [here] itself. Files with the same title as a game that was found count too, so the surest
-     * one can be chosen.
+     * The local files of the games [here] and of RomM's saved games on [platforms], apart from [here] itself.
+     * Without [all], when their saves can't come down by themselves, no other files are opened for the saved
+     * games than those of their title. Files with the same title as a game that was found count too, so the
+     * surest one can be chosen.
      */
     fun gamesFor(
         here: List<LocalGame>,
         platforms: List<String>,
+        all: Boolean = true,
     ): List<LocalGame> {
         val matched = here.flatMap(::romsOf).distinct()
         val known = matched.map { it.id }.toSet()
         val others =
-            platforms.flatMap(catalog::onPlatform).distinct().filter { it.id in catalog.saved && it.id !in known }
-        return (matched.flatMap(::titled) + others.flatMap(::filesOf)).distinctBy { it.path }
+            platforms
+                .flatMap(catalog::onPlatform)
+                .distinct()
+                .filter { it.id in catalog.saved && it.id !in known && shelf.canPlay(it) }
+        val files =
+            others.flatMapIndexed { index, rom ->
+                step(SyncStep.InRomm(index, others.size))
+                filesOf(rom, all)
+            }
+        return (matched.flatMap(::titled) + files).distinctBy { it.path }
+    }
+
+    /** The files opened before this search, by the RomM games they are. */
+    private val opened: Map<Int, List<LocalGame>> by lazy {
+        shelf.all
+            .filterNot(shelf::isUnread)
+            .flatMap { game -> romsOf(game).map { it.id to game } }
+            .groupBy({ it.first }, { it.second })
     }
 
     /** Whether RomM has [game], or may have it. */
     fun has(game: LocalGame): Boolean = listOfNotNull(shelf.open(game)).any { romsOf(it).isNotEmpty() }
 
-    private fun filesOf(rom: CatalogRom): List<LocalGame> {
+    private fun filesOf(
+        rom: CatalogRom,
+        all: Boolean,
+    ): List<LocalGame> {
         val answered = shelf.all.filter { answers.byPath[it.path] == rom.id }.mapNotNull(shelf::open)
         return answered.ifEmpty { titled(rom) }.ifEmpty {
-            listOfNotNull(bySize(rom) ?: byId(rom) ?: byHash(rom) ?: shelf.standIn { rom in romsOf(it) })
+            if (all) {
+                listOfNotNull(bySize(rom) ?: byId(rom) ?: byHash(rom) ?: shelf.standIn { rom in romsOf(it) })
+            } else {
+                opened[rom.id].orEmpty()
+            }
         }
     }
 

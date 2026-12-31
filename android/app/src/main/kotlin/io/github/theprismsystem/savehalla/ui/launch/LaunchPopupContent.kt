@@ -46,6 +46,8 @@ data class LaunchGameUi(
 
 data class LaunchUi(
     val games: List<LaunchGameUi>,
+    /** The copy of a replaced save stays for good, not for 30 days. */
+    val keepsBackups: Boolean = false,
 )
 
 /** Offers RomM's newer saves over the starting emulator. The popup's window takes A and B. */
@@ -77,7 +79,7 @@ fun LaunchPopupContent(
                     style = MaterialTheme.typography.headlineSmall,
                     color = Tokens.Text,
                 )
-                ui.games.forEach { Game(it, now) }
+                ui.games.forEach { Game(it, now, ui.keepsBackups) }
                 Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button({ onAnswer(Choice.KEEP_ROMM) }) { Text(useRomm) }
                     OutlinedButton({ onAnswer(Choice.KEEP_DEVICE) }, border = BorderStroke(1.dp, Tokens.Primary)) {
@@ -98,6 +100,7 @@ fun LaunchPopupContent(
 private fun Game(
     game: LaunchGameUi,
     now: Long,
+    keepsBackups: Boolean,
 ) {
     Text(game.title, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium, color = Tokens.Text)
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,7 +116,7 @@ private fun Game(
     if (game.conflict && game.rommEmulator == null) UploadDateNote()
     if (game.conflict) {
         Text(
-            stringResource(R.string.launch_conflict_note),
+            stringResource(if (keepsBackups) R.string.launch_conflict_note_forever else R.string.launch_conflict_note),
             Modifier.padding(top = 6.dp),
             style = MaterialTheme.typography.bodySmall,
             color = Tokens.NeedsAnswer,

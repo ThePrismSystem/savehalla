@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -35,6 +36,7 @@ import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
+import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
@@ -92,6 +94,8 @@ data class RefreshTimes(
     val helperStartedMs: Long = 0,
     /** Counts the times a new look was asked for. A look that began before one doesn't answer it. */
     val asked: Int = 0,
+    /** When the files that gave no ID were last to be opened again. */
+    val retriedMs: Long = 0,
 ) {
     /** The game folders are to be scanned again at the next sync. */
     fun rescan() = copy(libraryMs = 0, asked = asked + 1)
@@ -443,9 +447,9 @@ class EmulatorSync(
         val folders = place.folders(collector)
         val snapshot = QuietWaiter({ place.look(folders, access) }, clock.sleep).await()
         val cards = CardReads(collector, definition.layout, root, place.redirects)
-        SavedGames(stores, scanner.reader, definition, pkg, catalog.cached())
+        SavedGames(stores, scanner.reader, definition, pkg, stores.searchFor(pkg, catalog.cached(), runner.backup.step))
             .note(place.area(snapshot, collector, cards::ids), only = group == null)
-        val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
+        val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
         stores.giveAddOnsToTheirGames(pkg, all)
         val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
         stores.leaveAlone(pkg, shared.keys)
@@ -555,7 +559,8 @@ class EmulatorSync(
             return when (plan) {
                 CorePlan.SyncsItself -> SyncResult.Skipped(SkipReason.SYNCS_ITSELF)
                 is CorePlan.Groups -> {
-                    val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
+                    val (all, needsAnswer) =
+                        matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
                     val results = mutableListOf<SyncResult.Ran>()
@@ -583,7 +588,13 @@ class EmulatorSync(
                     val cards = CardReads(collector, place.definition.layout, place.root, place.redirects)
                     place.area(place.look(place.folders(collector), access), collector, cards::ids)
                 }
-            SavedGames(stores, scanner.reader, definition, pkg, catalog.cached()).find(areas, waiting)
+            SavedGames(
+                stores,
+                scanner.reader,
+                definition,
+                pkg,
+                stores.searchFor(pkg, catalog.cached(), runner.backup.step),
+            ).find(areas, waiting)
         }
     }
 
@@ -664,6 +675,7 @@ class EmulatorSync(
         pkg: String,
     ) {
         val now = scans.scanWhenDue()
+        stores.forgetUnplayable(definition, pkg)
         // Another watched emulator's games missing from the copy don't stop this one's run.
         catalog.upToDate(
             stores.settings.read().watchedPlatforms(definitions),
@@ -729,3 +741,9 @@ private fun SyncStores.passOver(
 /** Every save and state file [target] has in this plan. */
 private fun BackupPlan.filesOf(target: GameTarget): Set<String> =
     entries[target.game.path].orEmpty().keys + stateFiles[target.game.path].orEmpty().keys
+
+private fun SyncStores.searchFor(
+    pkg: String,
+    catalog: RommCatalog,
+    step: (SyncStep) -> Unit,
+) = GameSearch(catalog, settings.read().pullsFor(pkg), step)

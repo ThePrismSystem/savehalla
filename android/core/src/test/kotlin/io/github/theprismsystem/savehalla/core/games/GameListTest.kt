@@ -1,7 +1,12 @@
 package io.github.theprismsystem.savehalla.core.games
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
@@ -98,7 +103,7 @@ class GameListTest {
                 games,
                 matches,
                 emulators,
-                RowNotes(noCore = setOf("/p/crisis.cso")),
+                RowNotes(SyncRecords(noCore = setOf(GameKey("org.p", "/p/crisis.cso"))), setOf("org.p")),
             )
         assertEquals(listOf("/p/crisis.cso"), rows.filter { it.noCore }.map { it.path })
     }
@@ -142,7 +147,9 @@ class GameListTest {
     @Test
     fun aReasonPlayingWontFixStandsInForTheMissingCore() {
         val path = "/p/crisis.cso"
-        val notes = RowNotes(noCore = setOf(path), leftOut = mapOf(path to LeftOut.NO_CORE_INFO))
+        val key = GameKey("org.p", path)
+        val records = SyncRecords(noCore = setOf(key), leftOut = mapOf(key to LeftOut.NO_CORE_INFO))
+        val notes = RowNotes(records, setOf("org.p"))
         val row = GameList.rows(games, matches, emulators, notes).single { it.path == path }
         assertEquals(LeftOut.NO_CORE_INFO, row.leftOut)
         assertFalse(row.noCore)
@@ -157,5 +164,92 @@ class GameListTest {
         val rows = GameList.rows(games, inRomm, emulators, RowNotes(uploads = uploads))
         val row = rows.single { it.path == path }
         assertEquals(UploadNote.Failed("RomM answered 413", again = false), row.upload)
+    }
+
+    /** Peanuts Native's game showed under Asterwake only, as that plays Switch games too. */
+    @Test
+    fun eachEmulatorWithASaveHasARow() {
+        val path = "/s/resonance.nsp"
+        val switch = mapOf("switch" to "Asterwake")
+        val records =
+            SyncRecords(
+                games = listOf("org.peanuts", "org.gone").associate { GameKey(it, path) to GameRecord(1, pkg = it) },
+                leftOut =
+                    mapOf(
+                        GameKey("org.asterwake", path) to LeftOut.SHARED_FOLDER,
+                        GameKey("org.eden", path) to LeftOut.NO_ID,
+                    ),
+            )
+        val watched = setOf("org.peanuts", "org.asterwake", "org.eden", "org.banana")
+        val notes = RowNotes(records, watched) { it.removePrefix("org.") }
+        val game = game(path, "switch").copy(savedIn = setOf("org.banana"))
+        val rows = GameList.rows(listOf(game), emptyMap(), switch, notes)
+        assertEquals(listOf("asterwake", "peanuts"), rows.map { it.group })
+        assertEquals(listOf(LeftOut.SHARED_FOLDER, null), rows.map { it.leftOut })
+        assertEquals(listOf("org.asterwake:$path", "org.peanuts:$path"), rows.map { it.key })
+        // A game not in RomM has no record. The emulator whose save it is was noted with the file.
+        val unsent = GameList.rows(listOf(game), emptyMap(), switch, RowNotes(watched = watched)).single()
+        assertEquals("org.banana", unsent.pkg)
+        assertEquals("Asterwake", GameList.rows(listOf(game), emptyMap(), switch).single().group)
+    }
+
+    private fun saved(
+        pkg: String,
+        folder: String,
+        file: String,
+        atMs: Long,
+    ) = GameRecord(
+        1,
+        snapshot = mapOf(file to FileEntry(file, false, 1, 1)),
+        pkg = pkg,
+        uploadedAtMs = atMs,
+        saveFolders = setOf("/data/$pkg", folder),
+    )
+
+    private fun groups(vararg records: GameRecord): List<GameRow> {
+        val path = "/s/resonance.nsp"
+        val id = GameIdentity("switch", SWITCH_ID, SWITCH_ID, SWITCH_ID, 0)
+        val all = SyncRecords(records.associateBy { GameKey(it.pkg.orEmpty(), path) })
+        val notes = RowNotes(all, records.mapNotNull { it.pkg }.toSet())
+        return GameList.rows(listOf(game(path, "switch").copy(identity = id)), emptyMap(), emptyMap(), notes)
+    }
+
+    @Test
+    fun emulatorsThatPlayOneSaveShareARow() {
+        val file = "saves/$SWITCH_ID/file0"
+        // One names the folder of all games, the other the folder of this game.
+        val peanuts = saved("peanuts", "/sd/saves", file, 5)
+        val asterwake = saved("asterwake", "/sd/saves/$SWITCH_ID", file, 9)
+        val banana = saved("banana", "/sd/banana", file, 7)
+        val rows = groups(peanuts, asterwake, banana)
+        assertEquals(listOf("asterwake + peanuts", "banana"), rows.map { it.group })
+        assertEquals(listOf(true, false), rows.map { it.sharesSave })
+        // The versions are those of the one that synced last.
+        assertEquals("asterwake", rows.first().pkg)
+    }
+
+    @Test
+    fun emulatorsWithTheirOwnFilesInOneFolderDoNot() {
+        val rows = groups(saved("melon", "/sd/nds", "Quest.sav", 5), saved("retroarch", "/sd/nds", "Quest.srm", 6))
+        assertEquals(listOf("melon", "retroarch"), rows.map { it.group })
+    }
+
+    @Test
+    fun aGameWithoutAnIdSharesItsRowByFolderAlone() {
+        val path = "/p/crisis.cso"
+        val left = GameKey("left", path)
+        val records =
+            listOf(saved("ppsspp", "/sd/psp", "SAVEDATA/a", 5), saved("gold", "/sd/psp", "SAVEDATA/a", 6))
+                .map { if (it.pkg == "gold") it.copy(uploadedAtMs = null, pulledAtMs = 8) else it }
+        val synced = records.associateBy { GameKey(it.pkg.orEmpty(), path) }
+        val all = SyncRecords(synced, leftOut = mapOf(left to LeftOut.SHARED_FOLDER))
+        val notes = RowNotes(all, setOf("ppsspp", "gold", "left"))
+        val rows = GameList.rows(listOf(game(path, "psp")), emptyMap(), emulators, notes)
+        assertEquals(listOf("gold + ppsspp" to "gold", "left" to "left"), rows.map { it.group to it.pkg })
+        assertEquals(listOf(null, LeftOut.SHARED_FOLDER), rows.map { it.leftOut })
+    }
+
+    private companion object {
+        const val SWITCH_ID = "0100606026F12000"
     }
 }

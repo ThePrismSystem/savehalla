@@ -51,11 +51,33 @@ class Matcher(
         answers: MatchAnswers,
     ): MatchResult =
         answered(game, catalog, answers) ?: game.hashes?.let { byHash(catalog.byHash(it, game.platform)) }
+            ?: (if (thorough || game.hashes != null) null else sameFile(game, catalog))
             ?: if (!thorough && game.hashes == null && TitleIds.areOn(game.platform)) {
                 byIdOrName(game, catalog)
             } else {
                 byIdOrLateHash(game, catalog).let { if (it == MatchResult.NotInRomm) byTitle(game, catalog) else it }
             }
+
+    /**
+     * The only RomM game on [game]'s system whose file has the very name and size of this one, unless their IDs
+     * differ or it is an update or DLC. So a disc of several GB needn't be read when RomM has two games with its ID.
+     */
+    private fun sameFile(
+        game: LocalGame,
+        catalog: RommCatalog,
+    ): MatchResult? {
+        val platform = game.identity?.platform ?: game.platform
+        val name = game.path.substringAfterLast('/')
+        val rom =
+            platform
+                ?.let { catalog.titled(it, TitleKey.of(name)) }
+                ?.singleOrNull { it.fsName == name && it.hasSizeOf(game) && !TitleIds.isAddOn(it) }
+                ?: return null
+        val id = idOf(game)
+        val theirs = TitleIds.of(rom)
+        val by = if (theirs.equals(id, ignoreCase = true)) MatchedBy.ID else MatchedBy.TITLE
+        return MatchResult.Matched(rom, by).takeIf { by == MatchedBy.ID || theirs == null || id.isEmpty() }
+    }
 
     /** For a system whose games all have IDs. */
     private fun byIdOrName(

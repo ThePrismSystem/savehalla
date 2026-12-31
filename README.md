@@ -76,7 +76,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Cemu | Wii U | No |
 | hakuX | Xbox | No |
 | XenDroid | Xbox 360 | No |
-| Peanuts | Switch | No |
+| Peanuts Native | Switch | No |
 | Asterwake | Switch 2, Switch | No |
 | Banana Native | Switch 2 | No |
 | WatermelonDS | Nintendo DS | Yes |
@@ -144,7 +144,8 @@ After you install SaveHalla, open it and do the setup:
 7. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.
 8. Turn on the emulators that you want to back up.
-9. Start the backup. SaveHalla shows how far the first sync is.
+9. Start the backup. SaveHalla shows what it does for each emulator. The first sync can take several
+   minutes, and it goes on if you leave the screen.
 10. Answer the questions, if SaveHalla has any.
 
 After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads

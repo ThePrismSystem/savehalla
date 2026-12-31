@@ -83,6 +83,7 @@ class SyncEmulatorWorker(
         return try {
             run(pkg, client, launched.session)
         } finally {
+            graph.steps.update { it - pkg }
             launched.session.close()
         }
     }
@@ -130,6 +131,7 @@ class SyncEmulatorWorker(
                 ::versionOf,
                 System::currentTimeMillis,
                 { path -> graph.uploading.update { if (path == null) it - pkg else it + (pkg to path) } },
+                { step -> graph.steps.update { it + (pkg to step) } },
             ) { path, into ->
                 tools.access.copy(path, into)
             }
@@ -199,11 +201,15 @@ class SyncEmulatorWorker(
             waiting.map { it.pkg }.distinct().forEach { enqueue(context, it, check = true) }
         }
 
-        /** [check] marks the periodic check's syncs, which skip an emulator the helper sees running. */
+        /**
+         * [check] marks the periodic check's syncs, which skip an emulator the helper sees running. With
+         * [catchUp], an emulator whose sync is still to finish gets no other.
+         */
         fun enqueue(
             context: Context,
             pkg: String,
             check: Boolean = false,
+            catchUp: Boolean = false,
         ) {
             val request =
                 OneTimeWorkRequestBuilder<SyncEmulatorWorker>()
@@ -214,7 +220,7 @@ class SyncEmulatorWorker(
                     .addTag(TAG)
                     .addTag(tag(pkg))
                     .build()
-            WorkManager.getInstance(context).join("sync-$pkg", request, check)
+            WorkManager.getInstance(context).join("sync-$pkg", request, check, catchUp)
         }
     }
 }

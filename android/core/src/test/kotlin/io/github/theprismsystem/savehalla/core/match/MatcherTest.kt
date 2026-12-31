@@ -409,4 +409,58 @@ class MatcherTest {
         assertEquals(null, TitleIds.inName("ps2", "SLUS-20312.iso"))
         assertFalse(TitleIds.areOn(null))
     }
+
+    private fun disc(
+        id: Int,
+        fsName: String,
+        titleId: String?,
+        size: Long = 10,
+    ) = CatalogRom(id, "Game", fsName, "ngc", titleId, emptyList(), null, setOf(hashes.md5), setOf(size))
+
+    @Test
+    fun aFileOfTheSameNameAndSizeIsNotHashed() {
+        val same = disc(1, "Game (USA).iso", "47534845")
+        val other = disc(2, "Game (US).iso", "47534845")
+        val here = game("/games/Game (USA).iso", hashes = null)
+        assertEquals(MatchResult.Matched(same, MatchedBy.ID), match(here, same, other))
+        val unnamed = disc(1, "Game (USA).iso", null)
+        assertEquals(MatchResult.Matched(unnamed, MatchedBy.TITLE), match(here, unnamed, other))
+        assertEquals(0, hashed)
+    }
+
+    @Test
+    fun aFileOfTheSameNameButAnotherSizeOrIdIsHashed() {
+        val other = disc(2, "Game (US).iso", "47534845").copy(hashes = emptySet())
+        val here = game("/games/Game (USA).iso", hashes = null)
+        val resized = disc(1, "Game (USA).iso", "47534845", size = 11)
+        assertEquals(MatchResult.Matched(resized, MatchedBy.HASH), match(here, resized, other))
+        val renumbered = disc(1, "Game (USA).iso", "47534850")
+        assertEquals(MatchResult.Matched(other, MatchedBy.ID), match(here, renumbered, other))
+        assertEquals(1, hashed)
+        // With no ID here, the name and size are enough.
+        val nameless = game("/games/Game (USA).iso", titleId = "", hashes = null)
+        assertEquals(MatchResult.Matched(renumbered, MatchedBy.TITLE), match(nameless, renumbered, other))
+        val unknown = LocalGame("/games/Game (USA).iso", 10, 1, null, null, null)
+        assertEquals(MatchResult.Matched(renumbered, MatchedBy.HASH), match(unknown, renumbered, other))
+    }
+
+    @Test
+    fun aGameToSendToRommIsHashedWhateverItsName() {
+        val same = disc(1, "Game (USA).iso", "47534845")
+        val thorough = Matcher(thorough = true) { it.copy(hashes = hashes).also { hashed++ } }
+        val twin = disc(2, "Game (US).iso", "47534845").copy(hashes = emptySet())
+        val catalog = RommCatalog(listOf(same, twin))
+        val here = game("/games/Game (USA).iso", hashes = null)
+        assertEquals(MatchResult.Matched(same, MatchedBy.HASH), thorough.match(here, catalog, MatchAnswers(emptyMap())))
+        assertEquals(1, hashed)
+    }
+
+    /** An update can stand in for a game whose own file gives no ID. Its save is the game's all the same. */
+    @Test
+    fun anUpdateUnderItsOwnNameIsStillTheGames() {
+        val name = "Zelda [0100F2C0115B6800][v131072].nsp"
+        val base = switchRom(1, "Zelda [$zelda][v0].nsp", zelda)
+        val update = switchRom(2, name, zelda).copy(sizes = setOf(10))
+        assertEquals(MatchResult.Matched(base, MatchedBy.ID), match(switch(name, zelda), base, update))
+    }
 }

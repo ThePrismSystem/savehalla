@@ -42,4 +42,18 @@ class GameShelfTest : EmulatorSyncFixture() {
                 .identity,
         )
     }
+
+    @Test
+    fun aFileIsReadOnceForTwoEmulators() {
+        val game = listed()
+        val shelves = List(3) { GameShelf(library, scanner.reader, dolphin) }
+        shelves[0].identify(game)
+        // One reads it before the first has saved it, the other after.
+        assertEquals(gshe, shelves[1].identify(game)?.identity)
+        shelves[0].save(pkg, setOf(game.path))
+        shelves[1].save()
+        assertEquals(gshe, shelves[2].identify(game)?.identity)
+        assertEquals(1, opened.size)
+        assertEquals(emptySet(), shelves[2].all.single().savedIn)
+    }
 }

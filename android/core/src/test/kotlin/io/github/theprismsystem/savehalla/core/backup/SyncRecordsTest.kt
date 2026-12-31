@@ -178,7 +178,8 @@ class SyncRecordsTest {
             SyncRecords(noCore = setOf(GameKey("org.ra", path), GameKey("org.ra", "/g/other.gba")))
                 .withGame(path, 5, "org.ra64") { it }
                 .withGame("/g/other.gba", 6, "org.ra") { it }
-        assertEquals(setOf("/g/other.gba"), records.withoutCore())
+        val packages = records.packagesByGame(setOf("org.ra", "org.ra64"))
+        assertEquals(mapOf(path to listOf("org.ra64"), "/g/other.gba" to listOf("org.ra")), packages)
     }
 
     @Test

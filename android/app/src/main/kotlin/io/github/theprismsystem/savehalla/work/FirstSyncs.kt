@@ -2,8 +2,10 @@ package io.github.theprismsystem.savehalla.work
 
 import androidx.work.WorkInfo
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.core.setup.EmulatorProgress
 import io.github.theprismsystem.savehalla.core.setup.FirstSync
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
@@ -11,12 +13,13 @@ import io.github.theprismsystem.savehalla.core.status.SyncActivity
 
 /**
  * How far the first sync is, by its [scan] and [jobs]. Once it is [finished] it stays so, though each answer
- * starts a sync. Without [queued], the jobs in the list can be those from before.
+ * starts a sync. [steps] are what the runs do now. Without [queued], the jobs in the list can be those from before.
  */
 @DeviceOnly
 internal fun SyncGraph.firstSync(
     scan: ScanProgress?,
     jobs: List<WorkInfo>,
+    steps: Map<String, SyncStep>,
     queued: Boolean,
     finished: Boolean,
 ): FirstSync {
@@ -24,7 +27,13 @@ internal fun SyncGraph.firstSync(
     // One without a job yet hasn't been tried either.
     val untried = (jobs.untriedPackages() intersect watched) + (watched - jobs.flatMap(::packagesOf).toSet())
     val done = finished || (queued && scan == null && untried.isEmpty())
-    return FirstSync(scan, watched.size, watched.size - untried.size, done, if (done) questions() else emptyList())
+    val failed = records.read().emulatorErrors.keys
+    val progress =
+        watched
+            .map { EmulatorProgress(nameOf(it), jobs.phaseOf(it, it in failed), steps[it]) }
+            .sortedWith(compareBy({ it.phase }, { it.name.lowercase() }))
+    val questions = if (done) questions() else emptyList()
+    return FirstSync(scan, watched.size, watched.size - untried.size, done, progress, questions)
 }
 
 /** The games that wait for an answer: which RomM game one is, or which save to keep. */

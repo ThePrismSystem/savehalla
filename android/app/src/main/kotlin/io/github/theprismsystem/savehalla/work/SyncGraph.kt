@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.leftOutCount
 import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.data.DataChoice
@@ -110,6 +111,9 @@ class SyncGraph private constructor(
     /** The games sent to RomM because it lacked them. */
     val uploads = store("uploads.json", UploadRecords.serializer()) { UploadRecords() }
 
+    /** What each emulator's run is doing now, by package. */
+    val steps = MutableStateFlow<Map<String, SyncStep>>(emptyMap())
+
     /** The scan of the game folders under way, if any. */
     val scanning = MutableStateFlow<ScanProgress?>(null)
 
@@ -165,6 +169,13 @@ class SyncGraph private constructor(
     /** Queues a check of each emulator that backs up. One that runs is skipped. */
     val checkAll: (Settings) -> Unit = { now ->
         now.watched.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it, check = true) }
+    }
+
+    /** As [checkAll], for a helper that just started, but without the emulators whose sync is under way or waits. */
+    val catchUpAll: (Settings) -> Unit = { now ->
+        now.watched.filter(now::backsUp).forEach {
+            SyncEmulatorWorker.enqueue(context, it, check = true, catchUp = true)
+        }
     }
 
     /** A client for the signed-in server, or null before sign-in. */
