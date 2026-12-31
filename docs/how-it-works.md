@@ -156,12 +156,50 @@ format and its own save in RomM.
 Peanuts Native and Eden do not play Switch 2 games, so SaveHalla ignores those games for them.
 
 The Status screen has a row for each emulator that has a save of a game. If two emulators use the same
-save file in the same folder, the game has one row with the names of both.
+save file in the same folder, the game has one row with the names of both. If SaveHalla keeps the saves of
+a game the same, the game also has one row.
 
 In Peanuts Native, Asterwake and Banana Native, you can choose a save folder for each game. Choose a
 folder that holds only the saves of that game. If the folder also holds other saves or your game files,
 SaveHalla cannot tell which files are the save. It then leaves the save of that game alone. The
 Status screen tells you which folder to change.
+
+### Use a save in another emulator
+
+You can continue a game in another emulator with the save that you have. Select the game on the Status
+screen and press R1, or tap "Use in another emulator". SaveHalla shows the emulators that can use the save
+and are turned on. There are two ways:
+
+- **Copy** puts the save in the emulators that you select, one time.
+- **Keep the saves the same** gives each new save of the game to the others after you close one of these
+  emulators. "Same save in all emulators" on the Emulators screen does this for all games. You can still
+  turn it off for one game.
+
+SaveHalla copies the save on the device, in Back up only and in two-way sync. It makes a backup of each
+save that it replaces, and you can restore it from Older saves. It does not write to an emulator that is
+open. That emulator gets the save after you close it.
+
+These emulators can use the saves of one another:
+
+| System | Emulators |
+|---|---|
+| PlayStation | DuckStation, ARMSX1, RetroArch (SwanStation, Beetle PSX, Beetle PSX HW, PCSX ReARMed) |
+| PSP | PPSSPP, RetroArch (PPSSPP) |
+| Nintendo DS | WatermelonDS, RetroArch (melonDS, melonDS DS, DeSmuME) |
+| PS3 | aPS3e, ARMSX3 |
+| Switch | Eden, Peanuts Native, Asterwake |
+| Switch 2 | Asterwake, Banana Native |
+
+The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or
+NetherSX2 and ARMSX2. Save states work only in the emulator that made them, so
+SaveHalla does not copy them. If you delete a save in one emulator, the others keep theirs.
+
+If the emulators have different saves when you turn this on, or if you played in two of them before
+SaveHalla could copy, SaveHalla asks which save to continue with. The save that you played last is
+selected. Until you answer, all saves stay as they are.
+
+RomM keeps one save for a game whose saves are the same. If you turn this off, each emulator goes back to
+its own saves in RomM, and SaveHalla uploads the save that each has now.
 
 ### Backups on the device
 
@@ -292,7 +330,8 @@ RomM. The Details button also shows:
 - the version of the emulator, or its core
 - the last sync
 
-With a gamepad, the menu button opens the details. X goes to the next question, if there is one.
+With a gamepad, the menu button opens the details, and R1 opens "Use in another emulator". X goes to the
+next question, if there is one.
 
 ## Older saves
 
@@ -511,8 +550,8 @@ mix up saves.
 ## Two screens
 
 Some devices, such as the AYN Thor, have a second screen on which apps can draw. On these devices,
-the second screen shows the selected game while the Status screen is open. Details, Older saves and
-the question before a restore open there too. The gamepad controls the two screens. On a device with
+the second screen shows the selected game while the Status screen is open. Details, Older saves, "Use in
+another emulator" and the question before a restore open there too. The gamepad controls the two screens. On a device with
 one screen, all of this is beside the list, or below it if the screen is narrow.
 
 ## What SaveHalla sends to RomM

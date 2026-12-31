@@ -31,9 +31,9 @@ Both work in Back up only and in Two-way sync. All switches are off at first.
 
 ## How it works
 
-**Pairs.** `SaveFamilies` lists, for each console, the sigil layouts whose saves can be exchanged. Two emulators with one layout are always a pair. The first list is PlayStation (DuckStation, ARMSX1, RetroArch), PSP (PPSSPP, RetroArch), DS (WatermelonDS, RetroArch), PS3 (aPS3e, ARMSX3) and Switch (Eden forks, the Peanuts format). A device test copies a save through each pair in both directions with the real sigil, and a pair that fails leaves the list.
+**Pairs.** `SaveFamilies` lists, for each console, the sigil layouts whose saves can be exchanged. Two emulators with one layout are always a pair. The first list is PlayStation (DuckStation, ARMSX1, and SwanStation, Beetle PSX, Beetle PSX HW and PCSX ReARMed in RetroArch), PSP (PPSSPP, RetroArch), DS (WatermelonDS, and melonDS, melonDS DS and DeSmuME in RetroArch), PS3 (aPS3e, ARMSX3) and Switch (Eden forks, the Peanuts format). A device test copies a save through each pair in both directions with the real sigil, and a pair that fails leaves the list.
 
-**A copy.** SaveHalla takes the locks of all emulators concerned. It opens a helper session for the source, collects its save to a private file, and closes the session. Then it opens one for each target and restores the file there. Thus no session reaches two emulators' folders. The target's record says that the save was put there, so its next sync uploads it.
+**A copy.** SaveHalla takes the locks of all emulators concerned. It opens a helper session for the source, collects its save to a private file, and closes the session. Then it opens one for each target and restores the file there. Thus no session reaches two emulators' folders. The target's record says that the save was put there, so its next sync uploads it. If RomM has the save already and the two emulators have one save in RomM, the target's record takes over that of the source, and nothing is uploaded.
 
 **Games kept the same.** For each game, SaveHalla remembers the hash and the files of each emulator's save when they were last the same. After an emulator closes, it compares:
 
@@ -44,7 +44,7 @@ Both work in Back up only and in Two-way sync. All switches are off at first.
 | Several, to different saves | Asks which one to keep |
 | Never the same before | Copies if there is one save, else asks |
 
-An emulator that is open gets the save after it closes. This work does not need a network, and runs without waiting for the upload.
+An emulator that is open gets the save after it closes. This work does not need a network. With one, it runs after the sync of the emulator that closed, so that RomM gets the save one time.
 
 **RomM.** RomM gets one save for a game that is kept the same:
 

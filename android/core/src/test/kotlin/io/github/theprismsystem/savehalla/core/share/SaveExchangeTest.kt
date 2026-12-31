@@ -1,0 +1,135 @@
+package io.github.theprismsystem.savehalla.core.share
+
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class SaveExchangeTest : ShareFixture() {
+    @Test
+    fun copiesTheSaveAndKeepsTheOldOne() =
+        runTest {
+            play(DUCK, "far")
+            play(ARMS, "early")
+            assertEquals(mapOf(ARMS to CopyOutcome.Copied), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals(listOf("far", "far", null), saves())
+            assertEquals("early", File(safety.of(FF7).single().folder, "FF7.sav").readText())
+            // The next sync sends it as the newest.
+            assertTrue(
+                records
+                    .read()
+                    .games
+                    .getValue(GameKey(ARMS, FF7))
+                    .putBackHere,
+            )
+            assertFalse(File(temp.root, "units").exists())
+        }
+
+    @Test
+    fun anOpenEmulatorIsLeftAlone() =
+        runTest {
+            play(DUCK, "far")
+            play(ARMS, "early")
+            open += ARMS
+            assertEquals(
+                mapOf(ARMS to CopyOutcome.Open, RETRO to CopyOutcome.Copied),
+                exchange.copy(FF7, DUCK, listOf(ARMS, RETRO)),
+            )
+            open += DUCK
+            open -= ARMS
+            assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals(listOf("far", "early", "far"), saves())
+        }
+
+    @Test
+    fun aTargetThatFailsDoesNotStopTheOthers() =
+        runTest {
+            play(DUCK, "far")
+            play(ARMS, "early")
+            refusing += ARMS
+            val outcomes = exchange.copy(FF7, DUCK, listOf(ARMS, RETRO))
+            assertIs<CopyOutcome.Failed>(outcomes[ARMS])
+            assertEquals(listOf("far", "early", "far"), saves())
+            refusing.clear()
+            gone += ARMS
+            assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS))[ARMS])
+            gone += DUCK
+            assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(RETRO))[RETRO])
+        }
+
+    @Test
+    fun aGameTheEmulatorDoesNotKnowFails() =
+        runTest {
+            play(DUCK, "far")
+            val unit = SharedUnit(file(DUCK, FF7), "FF7.sav", "h")
+            assertIs<CopyOutcome.Failed>(side(ARMS).give(mapOf("/games/other.chd" to unit)).values.single())
+            assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy("/games/other.chd", DUCK, listOf(ARMS)))
+        }
+
+    @Test
+    fun aSingleCopyIsSentUnlessBothShareTheirSavesInRomm() =
+        runTest {
+            play(DUCK, "one")
+            sent(DUCK)
+            exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertTrue(record(ARMS).putBackHere)
+            layoutOfArms = "duckstation"
+            exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertTrue(record(ARMS).putBackHere)
+            settings = settings.copy(mode = SyncMode.TWO_WAY)
+            exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertFalse(record(ARMS).putBackHere)
+        }
+
+    @Test
+    fun anEmulatorThatOpensDuringTheCopyKeepsItsSave() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "mine")
+            looks[ARMS] = 1
+            assertEquals(mapOf(ARMS to CopyOutcome.Open), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals("mine", file(ARMS, FF7).readText())
+            // Half a save of the source can't be told from a whole one.
+            looks.clear()
+            looks[DUCK] = 1
+            assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals("mine", file(ARMS, FF7).readText())
+        }
+
+    @Test
+    fun aRunLeavesOutAnEmulatorThatOpensWhileItIsRead() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "mine")
+            looks[ARMS] = 1
+            assertEquals(setOf(RETRO), sharer.run().changed)
+            assertEquals(listOf("one", "mine", "one"), saves())
+        }
+
+    @Test
+    fun aGameWithoutAnIdIsNotCopied() =
+        runTest {
+            play(DUCK, "one")
+            withoutId += DUCK
+            assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            withoutId -= DUCK
+            withoutId += ARMS
+            assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
+            assertFalse(file(ARMS, FF7).exists())
+        }
+
+    @Test
+    fun aSaveThatChangedSinceItWasSeenIsNotReplaced() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "mine")
+            stale += ARMS
+            assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
+            assertEquals("mine", file(ARMS, FF7).readText())
+        }
+}

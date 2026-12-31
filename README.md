@@ -158,6 +158,9 @@ After the setup, SaveHalla uploads the changed saves each time that you close a 
 the save states of the emulators with Yes in the table above. The Status screen shows each game's copy
 on the device next to its copy in RomM.
 
+To continue a game in another emulator, select the game and choose "Use in another emulator". SaveHalla can
+also keep the save the same in all your emulators that can use it.
+
 In two-way sync, SaveHalla copies newer saves from RomM after you close a game and at a check every 6
 hours. It asks you only if the save on the device also changed. When you start a game, it asks you
 before it copies a newer save.

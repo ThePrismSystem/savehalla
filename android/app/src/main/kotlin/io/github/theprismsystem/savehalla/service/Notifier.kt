@@ -207,6 +207,7 @@ class Notifier(
 }
 
 /** The title and the text about the saves of [game]. */
+@DeviceOnly
 private fun Context.savesText(
     kind: AttentionKind,
     game: String,

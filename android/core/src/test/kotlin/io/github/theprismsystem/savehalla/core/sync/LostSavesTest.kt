@@ -108,7 +108,7 @@ class LostSavesTest {
     }
 
     @Test
-    fun aSaveThatIsOnlyThereAsAnotherEmulatorsGoesUpAgain() {
+    fun aSaveOfAnotherEmulatorIsSentAsItsOwnAgain() {
         val game = game(1).let { it.copy(game = it.game.copy(platform = "switch")) }
         val record = GameRecord(romId = 1, contentHash = "abc", slot = "Thor", syncedLayout = "peanuts")
         listed = listOf(RommSave(1, "a", "Thor", "", "abc", 1, "peanuts", null))

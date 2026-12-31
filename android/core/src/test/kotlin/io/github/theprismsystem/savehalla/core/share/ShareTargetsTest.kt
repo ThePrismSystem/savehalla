@@ -12,10 +12,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private const val FF7 = "/games/FF7.chd"
-private const val DUCK = "org.duck"
-private const val ARMS = "org.arms"
-private const val RETRO = "org.retro"
 private const val PSP = "org.psp"
 
 class ShareTargetsTest {
@@ -120,7 +116,7 @@ class ShareTargetsTest {
     }
 
     @Test
-    fun partnersCanUseOneAnothersSaves() {
+    fun partnersCanUseTheSavesOfEachOther() {
         val retro = definition(RETRO, "retroarch", perCore = true).copy(platforms = listOf("psx", "gba"))
         val gba = listOf("org.gba", "org.gba2").map { definition(it, "mgba", "gba") }
         val all = definitions.filter { it.id != RETRO } + retro + gba
