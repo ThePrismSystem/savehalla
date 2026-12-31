@@ -158,8 +158,14 @@ object StatusRows {
         val known =
             games
                 .filter { game -> game.path !in unmatched && game.packages.none { game.path to it in conflicts } }
-                .map { game ->
-                    val own = byPath[game.path].orEmpty().filter { it.pkg in game.packages }
+                .flatMap { game ->
+                    val saved = byPath[game.path].orEmpty()
+                    // The emulators of its saves are turned off now, so the game names none of them.
+                    if (game.packages.isEmpty() && saved.isNotEmpty()) {
+                        used += saved
+                        return@flatMap saved.map { of(game.copy(group = it.emulator), it) }
+                    }
+                    val own = saved.filter { it.pkg in game.packages }
                     used += own
                     val state =
                         own.minWithOrNull(
@@ -168,7 +174,7 @@ object StatusRows {
                                     ?: URGENCY.lastIndex
                             }.thenByDescending { it.atMs },
                         )
-                    of(game, state)
+                    listOf(of(game, state))
                 }
         return (known + synced.filter { it !in used })
             .sortedWith(compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.emulator.lowercase() })
@@ -180,12 +186,16 @@ object StatusRows {
     ): StatusRow {
         val match = game.match as? MatchResult.Matched
         val row = synced ?: StatusRow(game.path, game.pkg, game.title, game.group, RowKind.QUEUED, null, null)
-        val reason = if (synced == null) reasonOf(game) else NotBackedUp.NOT_IN_ROMM.takeIf { row.kind.notBackedUp }
+        // A game that synced before can be left out since. What happens now, or went wrong, comes first.
+        val settled = synced == null || synced.kind in SETTLED
+        val reason =
+            reasonOf(game)?.takeIf { settled && (synced == null || it != NotBackedUp.NOT_IN_ROMM) }
+                ?: NotBackedUp.NOT_IN_ROMM.takeIf { row.kind.notBackedUp }
         return row.copy(
             emulator = game.group,
             kind =
                 when {
-                    synced != null || reason == null -> row.kind
+                    reason == null -> row.kind
                     reason == NotBackedUp.NOT_IN_ROMM -> RowKind.NOT_IN_ROMM
                     else -> RowKind.LEFT_OUT
                 },
@@ -205,6 +215,8 @@ object StatusRows {
             game.match == MatchResult.NotInRomm -> NotBackedUp.NOT_IN_ROMM
             else -> null
         }
+
+    private val SETTLED = setOf(RowKind.UPLOADED, RowKind.DOWNLOADED, RowKind.QUEUED, RowKind.NOT_IN_ROMM)
 
     /** Of several emulators' states of one save, the first of these is shown. The others count as the same. */
     private val URGENCY =

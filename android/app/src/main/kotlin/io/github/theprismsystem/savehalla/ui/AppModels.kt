@@ -22,7 +22,7 @@ class AppModels(
 )
 
 /**
- * What opens over the app: "Which game is this?", "Both saves changed", a game's versions, and the
+ * What opens over the app: "Which game is this?", "Both saves changed", a game's older saves, and the
  * sign-in that lets SaveHalla upload games.
  */
 class Asks(
@@ -36,7 +36,11 @@ class Asks(
         when (row.kind) {
             RowKind.WHICH_GAME -> which.open(row.path)
             RowKind.CONFLICT -> row.conflict?.let(conflict::open)
-            else -> if (hasOlderSaves(row)) versions.open(row.path, row.pkg)
+            else -> openOlder(row)
         }
+    }
+
+    fun openOlder(row: StatusRow) {
+        if (hasOlderSaves(row)) versions.open(row.path, row.pkg)
     }
 }

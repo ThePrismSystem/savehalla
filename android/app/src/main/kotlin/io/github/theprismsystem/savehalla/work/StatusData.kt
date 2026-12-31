@@ -22,7 +22,7 @@ class StatusData(
     val catalog: RommCatalog,
 ) {
     /** How many games the headline says aren't backed up, which are those the list shows for it. */
-    val notBackedUp: Int get() = games.count { it.kind.notBackedUp }
+    val notBackedUp: Int get() = games.filter { it.kind.notBackedUp }.distinctBy { it.path }.size
 }
 
 /**

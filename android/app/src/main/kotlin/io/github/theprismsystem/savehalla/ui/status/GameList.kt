@@ -80,7 +80,8 @@ internal fun GameList(
     val current by rememberUpdatedState(lines)
     val list = rememberLazyListState()
     // Once per visit: another game that becomes the first row later doesn't take the focus.
-    var focused by remember { mutableStateOf(false) }
+    // Nor does the first result of a search that the screen opened with.
+    var focused by remember { mutableStateOf(shown.isEmpty && state.needs.size + state.games.size > 0) }
     val first = remember(shown.isEmpty) { firstLine(shown, lines.consoles, selected) }
     AsksInView(
         shown.asking.isNotEmpty(),

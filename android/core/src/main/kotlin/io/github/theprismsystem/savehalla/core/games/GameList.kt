@@ -96,7 +96,9 @@ object GameList {
                 val having = packages[game.path] ?: game.savedIn.filter { it in notes.watched }
                 val row = { group: List<String> ->
                     val keys = group.map { GameKey(it, game.path) }
-                    val leftOut = keys.firstNotNullOfOrNull { notes.records.leftOut[it] }
+                    // While one emulator syncs the save they share, it's backed up.
+                    val stays = keys.all { it in notes.records.leftOut || it in notes.records.noCore }
+                    val leftOut = keys.firstNotNullOfOrNull { notes.records.leftOut[it] }.takeIf { stays }
                     val names = group.map(notes.nameOf).sortedBy { it.lowercase() }
                     GameRow(
                         game.path,
@@ -104,7 +106,7 @@ object GameList {
                         names.joinToString(" + ").ifEmpty { emulators[PlatformSlugs.canonical(platform)] ?: platform },
                         match,
                         // Playing it only helps when nothing else is in the way.
-                        noCore = keys.any { it in notes.records.noCore } && leftOut == null,
+                        noCore = stays && leftOut == null && keys.isNotEmpty(),
                         leftOut = leftOut,
                         upload = upload,
                         pkg = group.firstOrNull(),

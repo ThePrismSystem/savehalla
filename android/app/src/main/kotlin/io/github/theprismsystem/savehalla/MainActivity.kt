@@ -50,7 +50,11 @@ class MainActivity : ComponentActivity() {
             BottomScreenController(
                 this,
                 status.focused,
-                StatusActions(onOpen = models.asks::open, onUploadNow = status::uploadNow),
+                StatusActions(
+                    onOpen = models.asks::open,
+                    onOlderSaves = models.asks::openOlder,
+                    onUploadNow = status::uploadNow,
+                ),
             )
         lifecycleScope.launch { bottom.showing.collect { status.panelElsewhere.value = it } }
     }

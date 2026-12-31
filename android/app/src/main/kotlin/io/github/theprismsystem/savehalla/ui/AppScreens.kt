@@ -169,6 +169,7 @@ private fun Status(
             StatusActions(
                 onFocusGame = models.status::focus,
                 onOpen = models.asks::open,
+                onOlderSaves = models.asks::openOlder,
                 onAnswerNext = { current.needs.firstOrNull()?.let(models.asks::open) },
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,

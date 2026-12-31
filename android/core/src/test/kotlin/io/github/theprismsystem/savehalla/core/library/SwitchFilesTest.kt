@@ -227,6 +227,11 @@ class SwitchFilesTest {
         // A name that starts after the names end.
         assertNull(identify(good.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(32, 999) }))
         assertNull(identify(good.copyOf(20)))
+        // What sigil says isn't lost to an impossible place in the file.
+        giveKey()
+        sigil = GameIdentity("switch", GAME, GAME, GAME, 0)
+        val far = nsp(meta(GAME)).also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putLong(16, 1L shl 62) }
+        assertEquals(sigil, identify(far))
     }
 
     @Test

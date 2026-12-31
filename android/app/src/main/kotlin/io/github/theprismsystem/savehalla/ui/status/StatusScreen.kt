@@ -90,6 +90,7 @@ data class FocusUi(
 data class StatusActions(
     val onFocusGame: (StatusRow) -> Unit = {},
     val onOpen: (StatusRow) -> Unit = {},
+    val onOlderSaves: (StatusRow) -> Unit = {},
     val onAnswerNext: () -> Unit = {},
     val onUploadNow: (StatusRow) -> Unit = {},
     val onStartHelper: () -> Unit = {},
@@ -219,7 +220,8 @@ internal fun statusLegend(): List<LegendItem> =
 internal fun canUpload(row: StatusRow) = !row.kind.asks && !row.kind.notBackedUp && row.kind != RowKind.UPLOADING
 
 /** RomM or this device can have older saves of [row], as RomM has its game. */
-internal fun hasOlderSaves(row: StatusRow) = !row.kind.asks && (row.matchedBy != null || row.atMs != null)
+internal fun hasOlderSaves(row: StatusRow) =
+    row.kind == RowKind.CONFLICT || (!row.kind.asks && (row.matchedBy != null || row.atMs != null))
 
 @Composable
 private fun Headline(

@@ -86,6 +86,33 @@ class StatusListTest {
     }
 
     @Test
+    fun aGameThatSyncedBeforeCanBeLeftOutSince() {
+        val since =
+            listOf(game("Quest", MatchResult.Matched(rom, MatchedBy.HASH), leftOut = LeftOut.HISTORY_UNREADABLE))
+        val row = StatusRows.all(listOf(row("Quest")), emptyList(), since).single()
+        assertEquals(RowKind.LEFT_OUT to NotBackedUp.HISTORY_UNREADABLE, row.kind to row.reason)
+        val failed = StatusRows.all(listOf(row("Quest", kind = RowKind.FAILED)), emptyList(), since).single()
+        assertEquals(RowKind.FAILED to null, failed.kind to failed.reason)
+        val inRomm = StatusRows.all(listOf(row("Quest")), emptyList(), listOf(game("Quest", MatchResult.NotInRomm)))
+        assertEquals(RowKind.UPLOADED, inRomm.single().kind)
+    }
+
+    @Test
+    fun aGameOfAnEmulatorThatIsOffShowsOnce() {
+        val off = listOf(game("Hades", MatchResult.Matched(rom, MatchedBy.ID), packages = emptyList()))
+        val shown = StatusRows.all(listOf(row("Hades"), row("Hades", pkg = "org.b")), emptyList(), off)
+        assertEquals(listOf("org.a", "org.b"), shown.map { it.emulator })
+        assertTrue(shown.all { it.kind == RowKind.UPLOADED && it.matchedBy == MatchedBy.ID })
+    }
+
+    @Test
+    fun aGameWithTwoSavesCountsOnce() {
+        val rows = listOf("org.a", "org.b").map { row("Hades", kind = RowKind.NOT_IN_ROMM, pkg = it) }
+        assertEquals(1 to 1, GroupState.of(rows).let { it.games to it.notBackedUp })
+        assertEquals(RowKind.NOT_IN_ROMM, GroupState.of(rows).kind)
+    }
+
+    @Test
     fun aDownloadedSaveIsAsGoodAsAnUploadedOne() {
         val synced = listOf(row("Hades", atMs = 3), row("Hades", kind = RowKind.DOWNLOADED, atMs = 9, pkg = "org.b"))
         val both = listOf(game("Hades", packages = listOf("org.a", "org.b")))

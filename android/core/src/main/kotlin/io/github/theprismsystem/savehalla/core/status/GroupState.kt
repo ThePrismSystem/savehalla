@@ -1,6 +1,9 @@
 package io.github.theprismsystem.savehalla.core.status
 
-/** How the saves of the games of one console stand, for the line that opens and closes them. */
+/**
+ * How the saves of the games of one console stand, for the line that opens and closes them. A game with a save
+ * in two emulators counts once.
+ */
 data class GroupState(
     val games: Int,
     val failed: Int = 0,
@@ -26,10 +29,10 @@ data class GroupState(
         /** For all the [rows] of a console, those shown above the consoles included. */
         fun of(rows: List<StatusRow>) =
             GroupState(
-                rows.size,
+                rows.distinctBy { it.path }.size,
                 rows.count { it.kind == RowKind.FAILED },
                 rows.count { it.kind == RowKind.UPLOADING || it.kind == RowKind.WAITING || it.kind == RowKind.QUEUED },
-                rows.count { it.kind.notBackedUp },
+                rows.filter { it.kind.notBackedUp }.distinctBy { it.path }.size,
                 rows.count { it.kind.asks },
             )
     }

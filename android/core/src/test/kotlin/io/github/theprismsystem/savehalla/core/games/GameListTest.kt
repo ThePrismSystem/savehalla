@@ -245,6 +245,22 @@ class GameListTest {
         assertEquals(listOf(null, LeftOut.SHARED_FOLDER), rows.map { it.leftOut })
     }
 
+    @Test
+    fun aSaveThatOneOfItsEmulatorsSyncsIsNotLeftOut() {
+        val path = "/p/crisis.cso"
+        val records = listOf(saved("ppsspp", "/sd/psp", "SAVEDATA/a", 5), saved("gold", "/sd/psp", "SAVEDATA/a", 6))
+        val synced = records.associateBy { GameKey(it.pkg.orEmpty(), path) }
+        val left = { packages: List<String> ->
+            val all = SyncRecords(synced, leftOut = packages.associate { GameKey(it, path) to LeftOut.NO_ID })
+            GameList
+                .rows(listOf(game(path, "psp")), emptyMap(), emulators, RowNotes(all, setOf("ppsspp", "gold")))
+                .single()
+                .leftOut
+        }
+        assertEquals(null, left(listOf("gold")))
+        assertEquals(LeftOut.NO_ID, left(listOf("gold", "ppsspp")))
+    }
+
     private companion object {
         const val SWITCH_ID = "0100606026F12000"
     }

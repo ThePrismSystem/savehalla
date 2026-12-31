@@ -133,7 +133,7 @@ private fun Buttons(
         if (row.kind.asks) Button({ actions.onOpen(row) }) { Text(stringResource(R.string.action_answer)) }
         if (canUpload(row)) Button({ actions.onUploadNow(row) }) { Text(stringResource(R.string.action_upload_now)) }
         if (hasOlderSaves(row)) {
-            OutlinedButton({ actions.onOpen(row) }, border = BorderStroke(1.dp, Tokens.Outline)) {
+            OutlinedButton({ actions.onOlderSaves(row) }, border = BorderStroke(1.dp, Tokens.Outline)) {
                 Text(stringResource(R.string.action_older_saves), color = Tokens.Link)
             }
         }

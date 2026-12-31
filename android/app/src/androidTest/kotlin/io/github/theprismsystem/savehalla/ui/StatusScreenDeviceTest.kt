@@ -510,12 +510,22 @@ class StatusScreenDeviceTest {
                 "org.dolphin",
                 "org.ishiiruka",
             ).map { row("Kirby", RowKind.UPLOADED).copy(pkg = it, emulator = it) }
-        shows(rows, actions = StatusActions(onOpen = { opened += it.pkg to it.title }))
+        val open = { row: StatusRow -> opened += row.pkg to row.title }
+        shows(rows, actions = StatusActions(onOpen = open, onOlderSaves = open))
         val second = rule.onNode(hasText("org.ishiiruka") and SemanticsMatcher.keyIsDefined(NeedsAnswer))
         second.performClick()
         rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
         second.performClick()
         assertEquals(List(2) { "org.ishiiruka" to "Kirby" }, opened.toList())
+    }
+
+    @Test
+    fun aGameWithTwoDifferentSavesStillHasItsOlderOnes() {
+        var older = 0
+        val asks = listOf(row("Kirby", RowKind.CONFLICT))
+        shows(emptyList(), asks, actions = StatusActions(onOlderSaves = { older++ }))
+        rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(1, older) }
     }
 
     @Test
