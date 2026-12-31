@@ -100,14 +100,14 @@ class LibraryScanner(
                 fresh[it.path] = it
                 if (fresh.size % SAVE_EVERY == 0) soFar(previous.with(fresh.values))
             }
-        val total = files.size + gameFolders.size
+        val named = files.flatMap { file -> tried(file) { referencedBy(file) }.orEmpty() }.toSet()
+        val alone = files.filter { it.canonicalPath !in named }
+        val total = alone.size + gameFolders.size
         var read = 0
 
         fun step() = onProgress(ScanProgress(read++, total, reading = true))
-        val named = files.flatMap { file -> tried(file) { referencedBy(file) }.orEmpty() }.toSet()
         val games =
-            files
-                .filter { it.canonicalPath !in named }
+            alone
                 .mapNotNull { file ->
                     step()
                     listed(known[file.path], file) ?: readNow(file) { list(file) }

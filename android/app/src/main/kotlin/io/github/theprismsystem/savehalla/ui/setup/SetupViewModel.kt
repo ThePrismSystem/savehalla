@@ -181,12 +181,13 @@ class SetupViewModel(
     fun start() {
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
+            // First, or the app would open for a moment before this step shows.
+            local.update { it.copy(startedAt = System.currentTimeMillis()) }
+            reach(SetupStep.FIRST_SYNC)
             val settings = graph.settings.update { it.copy(backupStarted = true) }
             settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it) }
             StartHelperWorker.enqueue(app)
             SyncStatusService.startIfWanted(app)
-            local.update { it.copy(startedAt = System.currentTimeMillis()) }
-            reach(SetupStep.FIRST_SYNC)
             refresh()
         }
     }

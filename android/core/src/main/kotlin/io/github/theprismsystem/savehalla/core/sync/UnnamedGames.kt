@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.TitleKey
 import io.github.theprismsystem.savehalla.core.match.allRegions
 import io.github.theprismsystem.savehalla.core.match.titleKeys
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 
 /** Finds the ID of a Switch game whose file doesn't give it. */
 internal class UnnamedGames(
@@ -43,16 +44,27 @@ internal class UnnamedGames(
         return named.associateWith { area.claimsOf(it, left) }
     }
 
-    /** Whether [file], which gave no ID itself, has just one by its name or by RomM's game. */
-    fun isKnown(file: LocalGame): Boolean = isNameless(file) && idsFor(file).size == 1
+    /**
+     * The ID of [file], which gave none itself: the one in its name, or that of the only one of [roms] it
+     * matches. Null when that game has no ID in RomM, or when just one of the two names a region, as the other
+     * could then be of any region.
+     */
+    fun idOf(
+        file: LocalGame,
+        roms: List<CatalogRom>,
+    ): String? {
+        val id = file.takeIf(::isNameless)?.let(::idsFor)?.singleOrNull()
+        val inName = platformOf(file)?.let { TitleIds.inName(it, file.fileName) } != null
+        val rom = roms.singleOrNull()?.takeIf { TitleIds.of(it).equals(id, ignoreCase = true) }
+        val sameKind = rom?.let { it.allRegions.isEmpty() == TitleKey.regions(file.fileName).isEmpty() } == true
+        return id?.takeIf { inName || sameKind }
+    }
 
-    /** [file], with the one ID it can have when it gave none itself. */
-    fun identified(file: LocalGame): LocalGame =
-        file
-            .takeIf(::isNameless)
-            ?.let(::idsFor)
-            ?.singleOrNull()
-            ?.let { keep(file, it) } ?: file
+    /** [file], with [idOf] it. */
+    fun identified(
+        file: LocalGame,
+        roms: List<CatalogRom>,
+    ): LocalGame = idOf(file, roms)?.let { keep(file, it) } ?: file
 
     private fun isNameless(file: LocalGame) = file.identity == null && !shelf.isUnread(file)
 

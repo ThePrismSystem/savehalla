@@ -11,7 +11,7 @@ import io.github.theprismsystem.savehalla.core.status.SyncActivity
 
 /**
  * How far the first sync is, by its [scan] and [jobs]. Once it is [finished] it stays so, though each answer
- * starts a sync. Without [queued], the jobs may not be in the list yet.
+ * starts a sync. Without [queued], the jobs in the list can be those from before.
  */
 @DeviceOnly
 internal fun SyncGraph.firstSync(
@@ -21,7 +21,8 @@ internal fun SyncGraph.firstSync(
     finished: Boolean,
 ): FirstSync {
     val watched = settings.read().watched
-    val untried = jobs.untriedPackages() intersect watched
+    // One without a job yet hasn't been tried either.
+    val untried = (jobs.untriedPackages() intersect watched) + (watched - jobs.flatMap(::packagesOf).toSet())
     val done = finished || (queued && scan == null && untried.isEmpty())
     return FirstSync(scan, watched.size, watched.size - untried.size, done, if (done) questions() else emptyList())
 }

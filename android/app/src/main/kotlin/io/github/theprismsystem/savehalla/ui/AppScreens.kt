@@ -60,7 +60,7 @@ private fun FirstSyncScreens(
     models: AppModels,
     state: SetupUiState,
 ) {
-    var asked by remember { mutableStateOf(emptySet<String>()) }
+    var asked by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // The question that was opened and isn't on screen yet.
     var opening by remember { mutableStateOf<String?>(null) }
     val sync = state.firstSync

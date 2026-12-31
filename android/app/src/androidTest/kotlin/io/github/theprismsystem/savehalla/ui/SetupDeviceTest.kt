@@ -244,7 +244,7 @@ class SetupDeviceTest {
         }
         rule.onNodeWithText("Checked 300 of 1200 files").assertIsDisplayed()
         rule.runOnIdle { sync = FirstSync(emulators = 3, synced = 1) }
-        rule.onNodeWithText("Synced 1 of 3 emulators").assertIsDisplayed()
+        rule.onNodeWithText("Checked the saves of 1 of 3 emulators").assertIsDisplayed()
     }
 
     @Test

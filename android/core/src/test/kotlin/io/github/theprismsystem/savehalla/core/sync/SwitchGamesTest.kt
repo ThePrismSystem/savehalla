@@ -435,6 +435,42 @@ class SwitchGamesTest : ShippedSyncFixture() {
         assertEquals(emptyMap(), records.read().leftOut)
     }
 
+    /** RomM knows no ID for the USA game, so the ID of the other one would be a guess. */
+    @Test
+    fun anIdIsNotTakenFromOneOfTwoGames() {
+        switchGame("Kirby.xci", "")
+        roms += rom(9, "Kirby (Europe).xci", "switch", titleId = ZELDA)
+        roms += rom(8, "Kirby (USA).xci", "switch")
+        remoteSaves += inRomm(9)
+        put("$peanutsSaves/0100152000022000/save.dat")
+        syncPeanuts()
+        assertTrue(library.read().games.all { it.identity == null })
+        // Nor once the player has said which of them it is.
+        val path = File(games, "Kirby.xci").path
+        stores.answers.update { it.with(path, 8) }
+        now += DAY
+        syncPeanuts()
+        assertTrue(library.read().games.all { it.identity == null })
+        assertEquals(mapOf(GameKey(peanuts, path) to LeftOut.NO_ID), records.read().leftOut)
+    }
+
+    /** The file can be the game of another region, whose ID RomM doesn't have. */
+    @Test
+    fun anIdOfARegionTheFileDoesNotNameIsNotTaken() {
+        switchGame("Kirby.xci", "")
+        roms += rom(9, "Kirby (USA).xci", "switch", titleId = ZELDA)
+        put("$peanutsSaves/0100152000022000/save.dat")
+        syncPeanuts()
+        assertTrue(library.read().games.all { it.identity == null })
+        assertEquals(
+            setOf(LeftOut.NO_ID),
+            records
+                .read()
+                .leftOut.values
+                .toSet(),
+        )
+    }
+
     @Test
     fun aWiiUGameIsNamedByRommsIdToo() {
         val cemu = "info.cemu.cemu"

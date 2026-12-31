@@ -42,7 +42,7 @@ internal class SavedGames(
         val others = shelf.all.filter { it.path in waiting }
         val here = (areas.flatMap(::gamesIn) + others).distinctBy { it.path }.mapNotNull(shelf::open)
         // Without its ID, a save that only RomM has can't come down.
-        val both = here + inRomm.gamesFor(here, definition.platforms).map(unnamed::identified)
+        val both = here + inRomm.gamesFor(here, definition.platforms).map { unnamed.identified(it, inRomm.romsOf(it)) }
         // A game synced before counts even while its save is away.
         val synced = stores.records.read().games
         shelf.all.filter { GameKey(pkg, it.path) in synced }.forEach(shelf::open)
@@ -147,7 +147,11 @@ internal class SavedGames(
         // A save nobody owns may be of a game whose ID can't be read, which the player is told of. Not of one
         // whose ID is known another way: that ID is on no save here.
         val nameless =
-            if (nobodys.isEmpty()) emptyList() else shelf.all.filter { it.identity == null && !unnamed.isKnown(it) }
+            if (nobodys.isEmpty()) {
+                emptyList()
+            } else {
+                shelf.all.filter { it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null }
+            }
         return found + nameless
     }
 
