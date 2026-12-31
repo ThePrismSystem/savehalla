@@ -14,6 +14,9 @@ SaveHalla scans the game folders that you chose in SaveHalla, and also the game 
 emulator's settings name. It reads the games in an emulator's own folder through the helper, during
 the sync of that emulator.
 
+Some emulators can use the saves of one another. The list is in
+[Use a save in another emulator](how-it-works.md#use-a-save-in-another-emulator).
+
 ## Dolphin
 
 - Packages: `org.dolphinemu.dolphinemu`, `com.joeyos.dolphinemu`

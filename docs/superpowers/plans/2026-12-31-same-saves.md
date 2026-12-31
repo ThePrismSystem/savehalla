@@ -42,10 +42,10 @@ class SaveExchange(tools: ShareTools, tempDir: File) {
 }
 ```
 
-- [ ] Failing tests: `eachFamilyIsForItsConsole`, `aLayoutIsAlwaysInItsOwnFamily`, `copiesTheSaveAndKeepsTheOldOne`, `aRunningTargetIsLeftAlone`, `aRunningSourceIsLeftAlone`, `aTargetThatFailsDoesNotStopTheOthers`, `withoutASaveThereIsNothingToCopy`.
-- [ ] Implement, run `./gradlew :core:test --tests '*share*'`. Expected: PASS.
-- [ ] `SaveFamiliesDeviceTest`: for each pair, restore a synthetic save to A, collect, restore to B, collect, and compare the units. Do the reverse too. For PlayStation, B's card also holds another game's save, which stays. Remove a pair that fails from the list, the spec and the docs.
-- [ ] Commit `feat: copy a save to another emulator`.
+- [x] Failing tests: `eachFamilyIsForItsConsole`, `aLayoutIsAlwaysInItsOwnFamily`, `copiesTheSaveAndKeepsTheOldOne`, `aRunningTargetIsLeftAlone`, `aRunningSourceIsLeftAlone`, `aTargetThatFailsDoesNotStopTheOthers`, `withoutASaveThereIsNothingToCopy`.
+- [x] Implement, run `./gradlew :core:test --tests '*share*'`. Expected: PASS.
+- [x] `SaveFamiliesDeviceTest`: for each pair, restore a synthetic save to A, collect, restore to B, collect, and compare the units. Do the reverse too. For PlayStation, B's card also holds another game's save, which stays. Remove a pair that fails from the list, the spec and the docs.
+- [x] Commit `feat: copy a save to another emulator`.
 
 ## Task 2: games kept the same
 
@@ -59,30 +59,30 @@ fun decideShare(now: Map<String, String?>, before: Map<String, String>): ShareSt
 class SaveSharer { suspend fun after(pkg: String); suspend fun all(); suspend fun answer(path: String, pkg: String) }
 ```
 
-- [ ] Failing tests: one for each line of the spec's table, and `aSaveWhoseFilesAreUnchangedIsNotCollected`, `aCopyThatStoppedGoesOnWithoutAQuestion`, `anOpenEmulatorGetsItLater`, `anAnswerForASaveThatChangedSinceIsAskedAgain`.
-- [ ] Implement, run, commit `feat: keep a game's saves the same`.
+- [x] Failing tests: one for each line of the spec's table, and `aSaveWhoseFilesAreUnchangedIsNotCollected`, `aCopyThatStoppedGoesOnWithoutAQuestion`, `anOpenEmulatorGetsItLater`, `anAnswerForASaveThatChangedSinceIsAskedAgain`.
+- [x] Implement, run, commit `feat: keep a game's saves the same`.
 
 ## Task 3: one save in RomM
 
 **Files:** modify `TwoWayPlanner.kt`, `TwoWaySync.kt`, `BackupRunner.kt`, `LaunchCheck.kt`, `Versions.kt`, `SyncRecords.kt`; tests in the matching files and `EmulatorSyncTest`.
 
-- [ ] Failing tests: `anotherLayoutsNewerSaveComesDown`, `theSameSaveOfAnotherLayoutIsNotSentAgain` (both modes), `gamesNotKeptTheSameSeeTheirOwnLayoutOnly`, `turningItOffSendsTheDevicesSave`, `olderSavesOfTheFamilyCanBeRestored`.
-- [ ] Implement, run all of `:core:test`. Expected: PASS. Commit `feat: keep one save in RomM for shared games`.
+- [x] Failing tests: `anotherLayoutsNewerSaveComesDown`, `theSameSaveOfAnotherLayoutIsNotSentAgain` (both modes), `gamesNotKeptTheSameSeeTheirOwnLayoutOnly`, `turningItOffSendsTheDevicesSave`, `olderSavesOfTheFamilyCanBeRestored`.
+- [x] Implement, run all of `:core:test`. Expected: PASS. Commit `feat: keep one save in RomM for shared games`.
 
 ## Task 4: the work behind it
 
 **Files:** create `app/work/ShareSavesWorker.kt`; modify `SyncGraph.kt`, `SyncStatusService.kt`, `PeriodicCheckWorker.kt`.
 
-- [ ] The worker takes the locks of the game's emulators, needs no network, and starts when a watched emulator closes, when a switch goes on, and every 6 hours.
-- [ ] Device test with `fake-emulator`: `aCloseGivesTheSaveToTheOtherEmulator`. Commit `feat: share saves after a game closes`.
+- [x] The worker takes the locks of the game's emulators, needs no network, and starts when a watched emulator closes, when a switch goes on, and every 6 hours.
+- [x] Device test with `fake-emulator`: `aCloseGivesTheSaveToTheOtherEmulator`. Commit `feat: share saves after a game closes`.
 
 ## Task 5: the screens
 
 **Files:** create `ui/status/UsePage.kt`, `ui/share/WhichSavesScreen.kt`, view models; modify `GamePanel.kt`, `PanelKeys.kt`, `PanelState.kt`, `Gamepad.kt`, `StatusRows.kt`, `EmulatorsScreen.kt`, `AppScreens.kt`, `strings.xml`.
 
-- [ ] Failing device tests at both sizes: `r1OpensThePage`, `aSelectsAndXCopies`, `theBottomScreenShowsThePage`, `aSharedGameIsOneRow`, `theQuestionSelectsTheLastPlayed`, `decideLaterKeepsTheQuestion`.
-- [ ] Implement from the mockups, look at screenshots, commit `feat: show where a save can be used`.
+- [x] Failing device tests at both sizes: `r1OpensThePage`, `aSelectsAndXCopies`, `theBottomScreenShowsThePage`, `aSharedGameIsOneRow`, `theQuestionSelectsTheLastPlayed`, `decideLaterKeepsTheQuestion`.
+- [x] Implement from the mockups, look at screenshots, commit `feat: show where a save can be used`.
 
 ## Task 6: documents and checks
 
-- [ ] `docs/how-it-works.md`, `docs/emulators.md`, `README.md`, `CHANGELOG.md`. Run every check of `check-android.sh all`, `check-base.sh all` and the device suite.
+- [x] `docs/how-it-works.md`, `docs/emulators.md`, `README.md`, `CHANGELOG.md`. Run every check of `check-android.sh all`, `check-base.sh all` and the device suite.
