@@ -346,7 +346,7 @@ To see the older saves of a game, select the game on the Status screen and press
 saves". The list shows the newest save first, with the time and the device of each one.
 It contains the saves of both sync modes: those in this device's own slot, and those in the slot
 `autosave` of two-way sync. If two emulators have a save of the game, the list shows the saves of the
-emulator in the row that you opened.
+emulator in the row that you opened. If you keep their saves the same, it shows the saves of both.
 
 Restore copies a save to the device. Close the emulator first. SaveHalla then does these steps:
 
