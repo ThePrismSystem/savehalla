@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.update
 
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -26,6 +27,7 @@ class UpdaterTest {
     private var facts = ApkFacts("own", 100_013, setOf("cert"))
     private val asked = mutableListOf<Boolean>()
     private var answer = InstallResult.INSTALLED
+    private var waits = false
 
     @Before
     fun start() {
@@ -43,6 +45,7 @@ class UpdaterTest {
             { _, mayAsk ->
                 assertTrue(store.read().installing != null, "noted before Android ends the app")
                 asked += mayAsk
+                if (waits) awaitCancellation()
                 answer
             },
             installed,
@@ -160,6 +163,83 @@ class UpdaterTest {
         }
 
     @Test
+    fun anUpdateByHandSaysThatSaveHallaIsBusy() =
+        runTest {
+            offer()
+            apk()
+            assertNull(updater.install(false) { null })
+            assertEquals(UpdateProblem.WORKING, updater.read().problem)
+        }
+
+    @Test
+    fun aQuestionWithoutAnAnswerEnds() =
+        runTest {
+            offer()
+            apk()
+            waits = true
+            assertEquals(InstallResult.FAILED, install())
+            assertNull(updater.read().installing)
+            assertNull(updater.step.value)
+        }
+
+    @Test
+    fun aScreenThatOpensDuringAnInstallLeavesItAlone() =
+        runTest {
+            offer()
+            apk()
+            updater.install(true) { handOver ->
+                handOver().also {
+                    updater.started()
+                    assertTrue(updates.exists())
+                }
+            }
+            assertTrue(updater.read().installing != null)
+        }
+
+    @Test
+    fun aSecondInstallDoesNothing() =
+        runTest {
+            offer()
+            apk()
+            updater.install(false) { handOver ->
+                assertNull(install())
+                handOver()
+            }
+            assertEquals(1, asked.size)
+        }
+
+    @Test
+    fun anAutomaticUpdateThatFailsWaitsForThePlayer() =
+        runTest {
+            offer()
+            apk()
+            answer = InstallResult.FAILED
+            install(automatic = true)
+            assertTrue(updater.read().waitsForPlayer)
+        }
+
+    @Test
+    fun aCheckKeepsWhatWentWrongWithTheSameVersion() =
+        runTest {
+            val file = """"browser_download_url":"https://e.com/a","size":3"""
+            val name = "savehalla-0.1.0-alpha.13.apk"
+            val list =
+                """[{"tag_name":"v0.1.0-alpha.13","assets":[{"name":"$name",$file},{"name":"$name.sha256",$file}]}]"""
+            store.write(UpdateState(newer = listOf(next), problem = UpdateProblem.NOT_OURS))
+            github.answer(list)
+            updater.check()
+            assertEquals(UpdateProblem.NOT_OURS, updater.read().problem)
+            store.write(UpdateState(newer = listOf(next), problem = UpdateProblem.BUSY))
+            github.answer(list)
+            updater.check()
+            assertNull(updater.read().problem)
+            store.write(UpdateState(problem = UpdateProblem.NOT_OURS))
+            github.answer(list)
+            updater.check()
+            assertNull(updater.read().problem)
+        }
+
+    @Test
     fun withoutANewVersionThereIsNothingToInstall() = runTest { assertNull(install()) }
 
     @Test
@@ -180,7 +260,6 @@ class UpdaterTest {
         updater.started()
         assertEquals("0.1.0-alpha.11", updater.read().whatsNew?.from)
         assertFalse(updates.exists())
-        updater.started()
         updater.seen()
         assertNull(updater.read().whatsNew)
     }

@@ -107,9 +107,10 @@ class UpdateViewModel(
 
     /** Installs the newest version, once nothing writes a save. Android first asks for the permission it needs. */
     fun install() {
+        if (step.value != null) return
         if (!updates.mayInstall) return askPermission()
         graph.scope.launch {
-            updates.updater.install(automatic = false) { handOver -> graph.locks.withAllIdle { handOver() } }
+            updates.updater.install(automatic = false) { handOver -> graph.locks.allIdleWithin(IDLE_MS, handOver) }
         }
     }
 
@@ -143,5 +144,8 @@ class UpdateViewModel(
     private companion object {
         const val TICK_MS = 10_000L
         const val STOP_MS = 5_000L
+
+        /** How long an update by hand waits for a sync or an upload to end. */
+        const val IDLE_MS = 10_000L
     }
 }

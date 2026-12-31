@@ -32,6 +32,7 @@ internal fun problemText(problem: UpdateProblem): Int =
         UpdateProblem.CHECKSUM -> R.string.update_err_checksum
         UpdateProblem.NOT_OURS -> R.string.update_err_not_ours
         UpdateProblem.NOT_INSTALLED -> R.string.update_err_not_installed
+        UpdateProblem.WORKING -> R.string.update_err_working
     }
 
 internal fun megabytes(bytes: Long): String = String.format(Locale.getDefault(), "%.1f", bytes / MEGABYTE)

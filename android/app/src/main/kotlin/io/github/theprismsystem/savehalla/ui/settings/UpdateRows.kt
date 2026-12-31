@@ -80,6 +80,7 @@ internal fun AutoUpdateRow(
         when (state.block) {
             AutoBlock.RUN_SCRIPT -> R.string.settings_auto_update_by_hand
             AutoBlock.OTHER_INSTALLER -> R.string.settings_auto_update_other
+            AutoBlock.ANDROID_ASKS -> R.string.settings_auto_update_asks
             null -> R.string.settings_auto_update_help
         }
     val on = state.auto && state.block == null

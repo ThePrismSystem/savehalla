@@ -55,7 +55,12 @@ class GitHubReleases(
     /** The releases that have their APK, in GitHub's order. */
     suspend fun list(): List<Release> {
         val url = api.newBuilder().addQueryParameter("per_page", "$PAGE").build()
-        val body = call(url) { it.body.string() }
+        val body =
+            call(url) {
+                val source = it.body.source()
+                if (source.request(LIST_BYTES)) throw UpdateException.Unusable("GitHub sent a list that is too large")
+                source.readUtf8()
+            }
         return try {
             JSON.decodeFromString(ListSerializer(ReleaseDto.serializer()), body).mapNotNull(::releaseOf)
         } catch (_: IllegalArgumentException) {
@@ -186,6 +191,7 @@ class GitHubReleases(
         private const val PAGE = 100
         private const val BUFFER = 64 * 1024
         private const val HASH_FILE = 1024L
+        private const val LIST_BYTES = 8L * 1024 * 1024
         private const val FORBIDDEN = 403
         private const val TOO_MANY = 429
 

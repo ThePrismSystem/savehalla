@@ -7,6 +7,7 @@ import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EmulatorLocksTest {
     private val locks = EmulatorLocks()
@@ -34,6 +35,20 @@ class EmulatorLocksTest {
             assertEquals("free", locks.aloneWithin(setOf("org.a"), 0) { "free" })
             // The lock is given back, so the next one gets it.
             assertEquals("again", locks.aloneWithin(setOf("org.a"), 0) { "again" })
+        }
+
+    @Test
+    fun aLongWaitForIdleIsGivenUp() =
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            val upload = launch { locks.alone("uploads") { release.await() } }
+            yield()
+            assertNull(locks.allIdleWithin(100) { done += "too soon" })
+            assertEquals("new work", locks.alone("org.a") { "new work" })
+            release.complete(Unit)
+            upload.join()
+            assertEquals("idle", locks.allIdleWithin(0) { "idle" })
+            assertTrue(done.isEmpty())
         }
 
     @Test

@@ -18,7 +18,13 @@ enum class UpdateProblem {
 
     /** Android didn't install it. */
     NOT_INSTALLED,
+
+    /** SaveHalla was working with saves or sending a game. */
+    WORKING,
     ;
+
+    /** Whether it is about the version itself, so it still counts after the next check. */
+    val ofVersion: Boolean get() = this == CHECKSUM || this == NOT_OURS || this == NOT_INSTALLED
 
     companion object {
         fun of(e: UpdateException): UpdateProblem =
@@ -41,7 +47,7 @@ data class UpdateState(
     val problem: UpdateProblem? = null,
     /** The versions that failed a check, by code. No automatic update tries them again. */
     val refused: Set<Long> = emptySet(),
-    /** The version Android wants to ask the player about, by code. */
+    /** The version Android wants to ask the player about, or didn't install automatically, by code. */
     val asksFor: Long? = null,
     /** The update handed to Android. Installing it ends the app, so only the next start can tell how it went. */
     val installing: Installing? = null,
@@ -89,6 +95,9 @@ enum class AutoBlock {
 
     /** Obtainium or a store installed SaveHalla and updates it. */
     OTHER_INSTALLER,
+
+    /** This Android asks the player before each install. */
+    ANDROID_ASKS,
 }
 
 /** Whether [installer] is the app [ownPackage] or Android's own installer, by which a player opens an APK. */
@@ -96,11 +105,13 @@ fun autoBlock(
     startsByHand: Boolean,
     installer: String?,
     ownPackage: String,
+    androidAsks: Boolean = false,
 ): AutoBlock? {
     val byHand =
         installer == null || installer == ownPackage || installer == SHELL || installer.endsWith(PACKAGE_INSTALLER)
     return when {
         !byHand -> AutoBlock.OTHER_INSTALLER
+        androidAsks -> AutoBlock.ANDROID_ASKS
         startsByHand -> AutoBlock.RUN_SCRIPT
         else -> null
     }

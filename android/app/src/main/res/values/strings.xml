@@ -270,7 +270,7 @@
     <string name="settings_updates_newest">You have %1$s, the newest version. Last check: %2$s.</string>
     <string name="settings_updates_ready">%1$s is ready. You have %2$s.</string>
     <string name="settings_auto_update">Automatic updates</string>
-    <string name="settings_auto_update_help">Installs new versions on an unmetered network, such as Wi-Fi, when no emulator runs. SaveHalla then shows you what changed.</string>
+    <string name="settings_auto_update_help">Installs new versions on an unmetered network, such as Wi-Fi, when no emulator runs and SaveHalla is closed. SaveHalla then shows you what changed.</string>
     <string name="settings_auto_update_by_hand">Not available with Run script as Root. After an update, you must start the root helper again, and SaveHalla does not back up saves until you do.</string>
     <string name="settings_auto_update_other">Not available, because another app installed SaveHalla and updates it.</string>
     <string name="action_check_now">Check now</string>
@@ -279,6 +279,9 @@
     <string name="action_later">Later</string>
     <string name="action_update_ready">Update ready</string>
     <string name="legend_scroll">Scroll</string>
+    <string name="settings_auto_update_asks">Not available on Android 11, because it asks you before each update.</string>
+    <string name="update_start_helper">The update stops the root helper. Start it again with Run script as Root.</string>
+    <string name="update_err_working">SaveHalla is busy with saves or a game upload. Try again when it is done.</string>
     <string name="update_title">Update to %1$s</string>
     <string name="update_body">Your saves and settings stay as they are.</string>
     <string name="update_have">You have</string>

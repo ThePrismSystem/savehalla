@@ -60,6 +60,7 @@ class UpdateStateTest {
     @Test
     fun aHelperStartedByHandBlocks() {
         assertEquals(AutoBlock.RUN_SCRIPT, autoBlock(true, null, "own"))
+        assertEquals(AutoBlock.ANDROID_ASKS, autoBlock(true, null, "own", androidAsks = true))
         assertEquals(AutoBlock.OTHER_INSTALLER, autoBlock(true, "com.android.vending", "own"))
     }
 }

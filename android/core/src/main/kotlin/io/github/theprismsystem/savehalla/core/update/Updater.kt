@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** What an update is doing now. */
@@ -41,14 +42,20 @@ class Updater(
     private val now: () -> Long,
 ) {
     private val turn = Mutex()
+
+    /** Whether the update that ended the last run is settled. One noted since then is under way. */
+    private var settled = false
     private val doing = MutableStateFlow<UpdateStep?>(null)
 
     val step: StateFlow<UpdateStep?> = doing.asStateFlow()
 
     fun read(): UpdateState = state.read()
 
-    /** Settles the update that ended the last run of the app, if one did. */
+    /** Settles the update that ended the last run of the app, if one did. Only the first call does anything. */
+    @Synchronized
     fun started() {
+        if (settled) return
+        settled = true
         val before = state.read()
         val after = before.afterStart(installed.code, now())
         if (after == before) return
@@ -63,17 +70,39 @@ class Updater(
 
     /** Asks GitHub for new versions. A failed check keeps those known. */
     suspend fun check() =
-        doing(UpdateStep.Checking) {
-            val newer = source.list().newerThan(installed.code)
-            state.update { it.copy(checkedAtMs = now(), newer = newer, problem = null) }
+        turn.withLock {
+            doing(UpdateStep.Checking) {
+                val newer = source.list().newerThan(installed.code)
+                state.update { before ->
+                    val same = before.newer.firstOrNull()?.code == newer.firstOrNull()?.code
+                    before.copy(
+                        checkedAtMs = now(),
+                        newer = newer,
+                        problem = before.problem?.takeIf { same && it.ofVersion },
+                    )
+                }
+            }
         }
 
     /**
      * Installs the newest version. An [automatic] update passes over one that failed a check and never has
      * Android ask. [whenFree] runs the install itself once nothing would be interrupted, or gives null when
-     * something would.
+     * something would. Does nothing while a check or another install is under way.
      */
     suspend fun install(
+        automatic: Boolean,
+        whenFree: suspend (suspend () -> InstallResult) -> InstallResult?,
+    ): InstallResult? {
+        started()
+        if (!turn.tryLock()) return null
+        return try {
+            installNewest(automatic, whenFree)
+        } finally {
+            turn.unlock()
+        }
+    }
+
+    private suspend fun installNewest(
         automatic: Boolean,
         whenFree: suspend (suspend () -> InstallResult) -> InstallResult?,
     ): InstallResult? {
@@ -87,8 +116,10 @@ class Updater(
                     state.update {
                         it.copy(problem = UpdateProblem.of(got.problem), refused = it.refused + release.code)
                     }
-                is UpdateDownload.Result.Ready ->
+                is UpdateDownload.Result.Ready -> {
                     result = whenFree { handOver(got.apk, Installing(installed.name, newer, automatic)) }
+                    if (result == null && !automatic) state.update { it.copy(problem = UpdateProblem.WORKING) }
+                }
             }
         }
         return result
@@ -101,14 +132,16 @@ class Updater(
         doing.value = UpdateStep.Installing
         // Android ends the app as it installs, so this is noted first.
         state.update { it.copy(installing = update, problem = null) }
-        val result = installer.install(apk, mayAsk = !update.automatic)
+        // The player can leave Android's question without an answer, and nothing syncs until this ends.
+        val result =
+            withTimeoutOrNull(ANSWER_MS) { installer.install(apk, mayAsk = !update.automatic) } ?: InstallResult.FAILED
         if (result != InstallResult.INSTALLED) {
             val problem = UpdateProblem.NOT_INSTALLED.takeIf { result == InstallResult.FAILED }
             val asksFor =
                 update.releases
                     .first()
                     .code
-                    .takeIf { result == InstallResult.NEEDS_PLAYER }
+                    .takeIf { result == InstallResult.NEEDS_PLAYER || (update.automatic && problem != null) }
             state.update { it.copy(installing = null, problem = problem, asksFor = asksFor) }
         }
         return result
@@ -117,7 +150,7 @@ class Updater(
     private suspend fun doing(
         first: UpdateStep,
         block: suspend () -> Unit,
-    ) = turn.withLock {
+    ) {
         doing.value = first
         try {
             block()
@@ -126,5 +159,9 @@ class Updater(
         } finally {
             doing.value = null
         }
+    }
+
+    private companion object {
+        const val ANSWER_MS = 3L * 60 * 1000
     }
 }

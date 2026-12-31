@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.update
 
+import android.app.ActivityManager
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -39,19 +40,31 @@ class UpdateWorker(
 
     private fun isOn() = graph.settings.read().let { it.autoUpdate && updates.block(it) == null }
 
-    private suspend fun install(): Result {
-        if (!isOn() || !isFree()) return if (isOn()) Result.retry() else Result.success()
-        updates.updater.install(automatic = true) { handOver ->
-            // Asked again after the download, which gives the player time to start a game.
-            if (isFree()) graph.locks.withAllIdle { if (isOn() && isFree()) handOver() else null } else null
+    private suspend fun install(): Result =
+        when {
+            !isOn() -> Result.success()
+            !updates.mayInstall || !isFree() -> again()
+            else -> {
+                updates.updater.install(automatic = true) { handOver ->
+                    // Asked again after the download, which gives the player time to start a game.
+                    graph.locks.allIdleWithin(0) { if (isOn() && isFree()) handOver() else null }
+                }
+                val state = updates.updater.read()
+                if (state.newer.isEmpty() || state.waitsForPlayer) Result.success() else again()
+            }
         }
-        val state = updates.updater.read()
-        return if (state.newer.isEmpty() || state.waitsForPlayer) Result.success() else Result.retry()
-    }
 
-    /** Whether an install would interrupt nothing: no sync, no game upload, and no emulator that runs. */
+    /** After some tries, the next daily check starts over. */
+    private fun again() = if (runAttemptCount < MOST_TRIES) Result.retry() else Result.success()
+
+    /** Whether an install would interrupt nothing: no sync, no game upload, no emulator, and no player here. */
     private suspend fun isFree(): Boolean =
-        graph.uploadingGame.value == null && graph.steps.value.isEmpty() && !emulatorRuns()
+        !isOnScreen() && graph.uploadingGame.value == null && graph.steps.value.isEmpty() && !emulatorRuns()
+
+    private fun isOnScreen(): Boolean {
+        val process = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+        return process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
 
     private suspend fun emulatorRuns(): Boolean {
         val watched = graph.settings.read().watched
@@ -76,6 +89,7 @@ class UpdateWorker(
         private const val KEY_INSTALL = "install"
         private const val DAY = 1L
         private const val AGAIN_HOURS = 1L
+        private const val MOST_TRIES = 6
 
         fun schedule(context: Context) {
             val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

@@ -35,12 +35,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.update.AutoBlock
 import io.github.theprismsystem.savehalla.core.update.NoteLine
 import io.github.theprismsystem.savehalla.core.update.Release
 import io.github.theprismsystem.savehalla.core.update.notesOf
@@ -77,6 +79,7 @@ fun UpdateScreen(
             stringResource(R.string.update_megabytes, megabytes(newest.size)),
         )
         Note(stringResource(if (state.asks) R.string.update_checked_asks else R.string.update_checked))
+        if (state.block == AutoBlock.RUN_SCRIPT) Note(stringResource(R.string.update_start_helper))
     }) {
         val step = state.step
         if (step == null) {
@@ -176,13 +179,16 @@ private fun Modifier.pageKeys(
     onBack: () -> Unit,
 ): Modifier {
     val scope = rememberCoroutineScope()
-    val steps = mapOf(Key.DirectionUp to -SCROLL_DP, Key.DirectionDown to SCROLL_DP)
+    val step = with(LocalDensity.current) { SCROLL_DP.dp.toPx() }
+    val steps = mapOf(Key.DirectionUp to -step, Key.DirectionDown to step)
     return onPreviewKeyEvent { event ->
         val down = event.type == KeyEventType.KeyDown
+        // Held down, A would confirm again and again.
+        val pressed = down && event.nativeKeyEvent.repeatCount == 0
         when (event.key) {
-            Key.ButtonA -> true.also { if (down) onConfirm() }
-            Key.ButtonB -> true.also { if (down) onBack() }
-            in steps -> true.also { if (down) scope.launch { scroll.scrollBy(steps.getValue(event.key).dp.value) } }
+            Key.ButtonA -> true.also { if (pressed) onConfirm() }
+            Key.ButtonB -> true.also { if (pressed) onBack() }
+            in steps -> true.also { if (down) scope.launch { scroll.scrollBy(steps.getValue(event.key)) } }
             else -> false
         }
     }

@@ -39,7 +39,7 @@ class SessionInstaller(
                     answer(session, id, mayAsk)
                 }
             } catch (e: IOException) {
-                installer.abandonSession(id)
+                abandon(id)
                 throw e
             }
         } catch (e: IOException) {
@@ -49,6 +49,15 @@ class SessionInstaller(
             Log.w(TAG, "Android refused the update", e)
             InstallResult.FAILED
         }
+
+    /** Android refuses this for a session that it already finished. */
+    private fun abandon(id: Int) {
+        try {
+            installer.abandonSession(id)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "The update's session is gone", e)
+        }
+    }
 
     private fun write(
         apk: File,
@@ -91,7 +100,10 @@ class SessionInstaller(
             } else {
                 context.registerReceiver(receiver, IntentFilter(action), context.packageName + OWN, null)
             }
-            waiting.invokeOnCancellation { context.unregisterReceiver(receiver) }
+            waiting.invokeOnCancellation {
+                context.unregisterReceiver(receiver)
+                abandon(id)
+            }
             session.commit(statusSender(action, id))
         }
 
@@ -123,7 +135,7 @@ class SessionInstaller(
                     context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     null
                 } else {
-                    installer.abandonSession(id)
+                    abandon(id)
                     InstallResult.NEEDS_PLAYER
                 }
             }
