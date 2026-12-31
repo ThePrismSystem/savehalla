@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,13 +19,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
-import io.github.theprismsystem.savehalla.core.status.RowKind
-import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
-import io.github.theprismsystem.savehalla.ui.games.GamesActions
-import io.github.theprismsystem.savehalla.ui.games.GamesScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
@@ -76,13 +73,13 @@ private fun FirstSyncScreens(
             else -> {
                 asked += next.key
                 opening = next.key
-                ask(models.asks, next)
+                models.asks.open(next)
             }
         }
     }
 }
 
-/** The four destinations, or what opens over them: a question, a game's versions, or a sign-in. */
+/** The three destinations, or what opens over them: a question, a game's versions, or a sign-in. */
 @Composable
 fun AppScreens(models: AppModels) {
     val pickFolder =
@@ -91,9 +88,13 @@ fun AppScreens(models: AppModels) {
         }
     val addFolder = { pickFolder.launch(null) }
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
+    // Keeps what the player searched for and opened while a question or a game's older saves are over the screen.
+    val screens = rememberSaveableStateHolder()
     if (!overlayShown(models.asks)) {
         val mode by models.settings.syncMode.collectAsStateWithLifecycle()
-        AppShell(destination, { destination = it }, mode) { Destinations(models, destination, addFolder) }
+        AppShell(destination, { destination = it }, mode) {
+            screens.SaveableStateProvider(destination) { Destinations(models, destination, addFolder) }
+        }
     }
 }
 
@@ -137,15 +138,8 @@ private fun Destinations(
     destination: Destination,
     addFolder: () -> Unit,
 ) {
-    val asks = models.asks
     when (destination) {
-        Destination.STATUS -> Status(models)
-        Destination.GAMES -> {
-            val state by models.games.state.collectAsStateWithLifecycle()
-            state?.let {
-                GamesScreen(it, GamesActions(models.games::filter, asks.which::open, addFolder, asks.versions::open))
-            }
-        }
+        Destination.STATUS -> Status(models, addFolder)
         Destination.EMULATORS -> {
             val state by models.emulators.state.collectAsStateWithLifecycle()
             state?.let {
@@ -157,9 +151,13 @@ private fun Destinations(
 }
 
 @Composable
-private fun Status(models: AppModels) {
+private fun Status(
+    models: AppModels,
+    addFolder: () -> Unit,
+) {
     val context = LocalContext.current
     val state by models.status.state.collectAsStateWithLifecycle()
+    val mode by models.settings.syncMode.collectAsStateWithLifecycle()
     val elsewhere by models.status.panelElsewhere.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         models.status.shown(true)
@@ -170,27 +168,18 @@ private fun Status(models: AppModels) {
             current,
             StatusActions(
                 onFocusGame = models.status::focus,
-                onOpen = { row -> ask(models.asks, row) },
-                onAnswerNext = { current.needs.firstOrNull()?.let { ask(models.asks, it) } },
+                onOpen = models.asks::open,
+                onOlderSaves = models.asks::openOlder,
+                onAnswerNext = { current.needs.firstOrNull()?.let(models.asks::open) },
                 onUploadNow = models.status::uploadNow,
                 onStartHelper = models.status::startHelper,
                 onAllowFiles = { openFilesAccess(context) },
                 onAllowNotifications = { openNotificationSettings(context) },
+                onAddFolder = addFolder,
             ),
+            mode = mode,
             panelElsewhere = elsewhere,
         )
-    }
-}
-
-/** Opens the question a row asks, if it asks one. */
-private fun ask(
-    asks: Asks,
-    row: StatusRow,
-) {
-    when (row.kind) {
-        RowKind.WHICH_GAME -> asks.which.open(row.path)
-        RowKind.CONFLICT -> row.conflict?.let(asks.conflict::open)
-        else -> Unit
     }
 }
 

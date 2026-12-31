@@ -223,7 +223,7 @@ class PutBacksTest {
         File(root, "a.sav").writeText("played on")
         val done = pending()
         assertEquals(PutBacks.Done(replaced = listOf(GAME)), done)
-        assertTrue("a backup on the Versions screen" in done.note().orEmpty(), done.note())
+        assertTrue("under Older saves of the game" in done.note().orEmpty(), done.note())
         assertFalse(File(root, "a.sav").exists())
         val copy = safety.of(GAME).single()
         assertEquals("played on", File(copy.folder, "a.sav").readText())
@@ -239,7 +239,7 @@ class PutBacksTest {
         File(kept, "a.sav").writeText("\u0000".repeat("old a".length))
         assertEquals(PutBacks.Done(lost = listOf(GAME)), pending())
         assertEquals("half", File(root, "a.sav").readText())
-        // A short one isn't offered on the Versions screen either.
+        // A short one isn't offered under Older saves either.
         File(kept, "a.sav").writeText("ol")
         assertEquals(emptyList(), safety.of(GAME))
     }

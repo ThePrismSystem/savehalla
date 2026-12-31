@@ -26,6 +26,10 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 fun Modifier.bottomDivider() =
     drawBehind { drawLine(Tokens.Divider, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
 
+/** A 1 dp line over the content, as over a group of rows. */
+internal fun Modifier.topDivider() =
+    drawBehind { drawLine(Tokens.Divider, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+
 internal val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 /**

@@ -224,10 +224,6 @@ fun SyncRecords.game(
 /** This record, unless it's for another RomM game: a game matched to another one starts over. */
 fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == romId }
 
-/** The games, by path, of the [watched] packages whose saves can't be backed up, unless another package syncs them. */
-fun SyncRecords.leftOutOf(watched: Set<String>): Map<String, LeftOut> =
-    leftOut.filterKeys { it.pkg in watched && onlyThere(it) }.mapKeys { it.key.path }
-
 /**
  * The [watched] packages that have a save of each game, by its path: those that synced it, and those that can't
  * back it up. One that is left out only for its core or its ID counts when no other package syncs the game.
@@ -239,10 +235,6 @@ fun SyncRecords.packagesByGame(watched: Set<String>): Map<String, List<String>> 
         .distinct()
         .groupBy({ it.path }, { it.pkg })
 }
-
-/** How many games of the [watched] packages can't be backed up, those without a known core included. */
-fun SyncRecords.leftOutCount(watched: Set<String>): Int =
-    (leftOutOf(watched).keys + noCore.filter { it.pkg in watched && onlyThere(it) }.map { it.path }).size
 
 private fun SyncRecords.onlyThere(key: GameKey) = games.keys.none { it.path == key.path && it.pkg != key.pkg }
 

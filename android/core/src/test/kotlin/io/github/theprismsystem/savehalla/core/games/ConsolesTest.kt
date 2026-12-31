@@ -44,8 +44,13 @@ class ConsolesTest {
     }
 
     @Test
-    fun consolesAreInTheOrderOfTheirNames() {
-        val names = listOf("Wii", "", "dreamcast", "Wii").byConsole { it }.map { it.first }
-        assertEquals(listOf("dreamcast", "Wii", ""), names)
+    fun consolesAreInTheOrderOfTheirCompanyAndAge() {
+        val names = listOf("Wii", "", "snes", "Dreamcast", "GameCube", "Amiga", "Nintendo Switch 2", "Xbox")
+        assertEquals(
+            listOf("Xbox", "GameCube", "Wii", "Nintendo Switch 2", "Dreamcast", "Amiga", "snes", ""),
+            names.sortedWith(Consoles.ORDER),
+        )
+        assertEquals("Nintendo", Consoles.companyOf("Nintendo Switch 2"))
+        assertEquals("", Consoles.companyOf("snes"))
     }
 }

@@ -195,7 +195,7 @@ class ConflictScreenDeviceTest {
                 )
             }
         }
-        statusRow(context.getString(R.string.row_conflict, "Dolphin")).assertIsDisplayed().performClick()
+        statusRow(context.getString(R.string.state_conflict)).assertIsDisplayed().performClick()
         rule.runOnIdle { assertEquals(listOf(row), opened) }
     }
 
@@ -229,8 +229,8 @@ class ConflictScreenDeviceTest {
                 )
             }
         }
-        statusRow(context.getString(R.string.row_conflict, "Dolphin")).assertIsDisplayed()
-        statusRow(context.getString(R.string.row_state_conflict, "Dolphin", 3)).assertIsDisplayed()
+        statusRow(context.getString(R.string.state_conflict)).assertIsDisplayed()
+        statusRow(context.getString(R.string.state_conflict_slot, 3)).assertIsDisplayed()
     }
 
     private companion object {

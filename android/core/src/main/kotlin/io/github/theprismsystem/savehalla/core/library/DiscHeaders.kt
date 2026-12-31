@@ -1,6 +1,5 @@
 package io.github.theprismsystem.savehalla.core.library
 
-import java.io.EOFException
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -137,15 +136,17 @@ class DiscHeaders(
     }
 }
 
-private fun RandomAccessFile.readOrNull(
+/** [size] bytes at [offset], or null when the file ends before. */
+internal fun RandomAccessFile.readOrNull(
     offset: Long,
     size: Int,
 ): ByteArray? =
-    try {
+    // A damaged file can name any place, and seek fails for those that no file can have.
+    if (offset !in 0..length() - size) {
+        null
+    } else {
         seek(offset)
         ByteArray(size).also(::readFully)
-    } catch (_: EOFException) {
-        null
     }
 
 private fun ByteArray.int(at: Int): Long =

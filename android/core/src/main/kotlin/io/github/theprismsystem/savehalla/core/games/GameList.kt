@@ -13,8 +13,6 @@ import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.core.upload.noteFor
 
-enum class GameFilter { ALL, NEEDS_ANSWER, NOT_IN_ROMM }
-
 /**
  * A game with a save on the device or in RomM, under the emulator [pkg] that has the save. A game that several
  * emulators have a save of has a row for each save, and with [sharesSave] the emulators of the row play the
@@ -36,9 +34,11 @@ data class GameRow(
     val sharesSave: Boolean = false,
     /** What it's a game for, as [Consoles] has it. */
     val console: String = "",
-) {
-    val key: String get() = "${pkg.orEmpty()}:$path"
-}
+    /** The game's own ID, where its file gives one. */
+    val titleId: String = "",
+    /** The emulators of the row, [pkg] first. */
+    val packages: List<String> = emptyList(),
+)
 
 /**
  * What rows go by beside their match: the [records] of the [watched] emulators, what [nameOf] calls each, and
@@ -96,7 +96,9 @@ object GameList {
                 val having = packages[game.path] ?: game.savedIn.filter { it in notes.watched }
                 val row = { group: List<String> ->
                     val keys = group.map { GameKey(it, game.path) }
-                    val leftOut = keys.firstNotNullOfOrNull { notes.records.leftOut[it] }
+                    // While one emulator syncs the save they share, it's backed up.
+                    val stays = keys.all { it in notes.records.leftOut || it in notes.records.noCore }
+                    val leftOut = keys.firstNotNullOfOrNull { notes.records.leftOut[it] }.takeIf { stays }
                     val names = group.map(notes.nameOf).sortedBy { it.lowercase() }
                     GameRow(
                         game.path,
@@ -104,12 +106,14 @@ object GameList {
                         names.joinToString(" + ").ifEmpty { emulators[PlatformSlugs.canonical(platform)] ?: platform },
                         match,
                         // Playing it only helps when nothing else is in the way.
-                        noCore = keys.any { it in notes.records.noCore } && leftOut == null,
+                        noCore = stays && leftOut == null && keys.isNotEmpty(),
                         leftOut = leftOut,
                         upload = upload,
                         pkg = group.firstOrNull(),
                         sharesSave = group.size > 1,
                         console = Consoles.nameOf(game, rom),
+                        titleId = game.titleId,
+                        packages = group,
                     )
                 }
                 notes.records
@@ -118,15 +122,4 @@ object GameList {
                     .map(row)
             }.sortedWith(compareBy<GameRow> { it.title.lowercase() }.thenBy { it.group.lowercase() })
     }
-
-    /** The [rows] that [filter] shows. */
-    fun filtered(
-        rows: List<GameRow>,
-        filter: GameFilter,
-    ): List<GameRow> =
-        when (filter) {
-            GameFilter.ALL -> rows
-            GameFilter.NEEDS_ANSWER -> rows.filter { it.match is MatchResult.Several }
-            GameFilter.NOT_IN_ROMM -> rows.filter { it.match == MatchResult.NotInRomm }
-        }
 }

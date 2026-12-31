@@ -35,13 +35,11 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /**
  * One save in RomM: [atMs] when it was made, [device] the device that sent it, or null for this one.
- * [shared] when it's in the slot two-way sync uses, and not in this device's own.
  */
 data class VersionRow(
     val id: Int,
     val atMs: Long,
     val device: String?,
-    val shared: Boolean,
 )
 
 /** A safety copy on this device, made at [atMs] of the game's save, or of the state in [slot]. */
@@ -150,9 +148,8 @@ private fun Saves(
             item { Note(stringResource(R.string.versions_empty)) }
         }
         items(rows.orEmpty(), key = { it.id }) { row ->
-            val device = row.device ?: stringResource(R.string.this_device)
-            val slot = stringResource(if (row.shared) R.string.versions_slot_shared else R.string.versions_slot_own)
-            Save(stringResource(R.string.versions_row, time(row.atMs), device, slot), enabled) {
+            val device = row.device ?: stringResource(R.string.this_device_inline)
+            Save(stringResource(R.string.versions_row, time(row.atMs), device), enabled) {
                 onAsk(Confirming(row.atMs, R.string.versions_confirm_body) { actions.onRestore(row.id) })
             }
         }

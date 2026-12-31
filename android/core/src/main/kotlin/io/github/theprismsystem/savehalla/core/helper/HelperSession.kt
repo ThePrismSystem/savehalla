@@ -28,13 +28,13 @@ sealed class HelperUnavailable(
 /** The helper didn't answer a call within [timeoutMs]. */
 class HelperTimeout(
     timeoutMs: Long,
-) : HelperUnavailable("The helper didn't answer within $timeoutMs ms")
+) : HelperUnavailable("The root helper didn't answer within $timeoutMs ms")
 
 class HelperGone(
     cause: Throwable? = null,
 ) : HelperUnavailable(MESSAGE, cause) {
     companion object {
-        const val MESSAGE = "The helper isn't answering"
+        const val MESSAGE = "The root helper isn't answering"
     }
 }
 

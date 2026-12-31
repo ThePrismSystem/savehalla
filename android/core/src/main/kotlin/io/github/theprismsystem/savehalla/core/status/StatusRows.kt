@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -14,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.question
+import io.github.theprismsystem.savehalla.core.upload.UploadNote
 
 /**
  * One game on the status screen, as the emulator package [pkg] plays it. [candidates] is how many
@@ -35,6 +37,16 @@ data class StatusRow(
     val problem: String? = null,
     /** What it's a game for, as [io.github.theprismsystem.savehalla.core.games.Consoles] has it. */
     val console: String = "",
+    /** Why a game that isn't backed up stays on this device. */
+    val reason: NotBackedUp? = null,
+    /** How the game was found in RomM. */
+    val matchedBy: MatchedBy? = null,
+    /** The game's own ID, for one found by it. */
+    val titleId: String = "",
+    /** While uploads of games are on, why this one or a part of it isn't in RomM yet. */
+    val upload: UploadNote? = null,
+    /** The emulators of the row play the same save. */
+    val sharesSave: Boolean = false,
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -55,10 +67,26 @@ enum class RowKind {
 
     /** Its emulator's sync hasn't run since the emulator closed, so what changed isn't known yet. */
     QUEUED,
+
+    /** The game may be in RomM, but its saves can't be backed up. */
+    LEFT_OUT,
     ;
+
+    /** The saves stay on this device until the player changes something. */
+    val notBackedUp: Boolean get() = this == NOT_IN_ROMM || this == LEFT_OUT
 
     /** The row asks the player something: which game it is, or which save to keep. */
     val asks: Boolean get() = this == WHICH_GAME || this == CONFLICT
+}
+
+/** Why the saves of a game stay on this device. */
+enum class NotBackedUp {
+    NO_ID,
+    HISTORY_UNREADABLE,
+    NO_CORE_INFO,
+    SHARED_FOLDER,
+    NO_CORE,
+    NOT_IN_ROMM,
 }
 
 /**
@@ -113,6 +141,93 @@ object StatusRows {
                 compareBy<StatusRow> { it.kind != RowKind.UPLOADING }.thenByDescending { it.atMs ?: Long.MIN_VALUE },
             )
     }
+
+    /**
+     * Every game with a save but those in [needs], by title: the [synced] ones, and those of [games] that no sync
+     * has a record of. Emulators that play the same save share a row, which shows the one that most needs a look.
+     */
+    fun all(
+        synced: List<StatusRow>,
+        needs: List<StatusRow>,
+        games: List<GameRow>,
+    ): List<StatusRow> {
+        val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
+        val conflicts = needs.filter { it.kind == RowKind.CONFLICT }.map { it.path to it.pkg }.toSet()
+        val byPath = synced.groupBy { it.path }
+        val used = mutableSetOf<StatusRow>()
+        val known =
+            games
+                .filter { game -> game.path !in unmatched && game.packages.none { game.path to it in conflicts } }
+                .flatMap { game ->
+                    val saved = byPath[game.path].orEmpty()
+                    // The emulators of its saves are turned off now, so the game names none of them.
+                    if (game.packages.isEmpty() && saved.isNotEmpty()) {
+                        used += saved
+                        return@flatMap saved.map { of(game.copy(group = it.emulator), it) }
+                    }
+                    val own = saved.filter { it.pkg in game.packages }
+                    used += own
+                    val state =
+                        own.minWithOrNull(
+                            compareBy<StatusRow> { row ->
+                                URGENCY.indexOf(row.kind).takeIf { it >= 0 }
+                                    ?: URGENCY.lastIndex
+                            }.thenByDescending { it.atMs },
+                        )
+                    listOf(of(game, state))
+                }
+        return (known + synced.filter { it !in used })
+            .sortedWith(compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.emulator.lowercase() })
+    }
+
+    private fun of(
+        game: GameRow,
+        synced: StatusRow?,
+    ): StatusRow {
+        val match = game.match as? MatchResult.Matched
+        val row = synced ?: StatusRow(game.path, game.pkg, game.title, game.group, RowKind.QUEUED, null, null)
+        // A game that synced before can be left out since. What happens now, or went wrong, comes first.
+        val settled = synced == null || synced.kind in SETTLED
+        val reason =
+            reasonOf(game)?.takeIf { settled && (synced == null || it != NotBackedUp.NOT_IN_ROMM) }
+                ?: NotBackedUp.NOT_IN_ROMM.takeIf { row.kind.notBackedUp }
+        return row.copy(
+            emulator = game.group,
+            kind =
+                when {
+                    reason == null -> row.kind
+                    reason == NotBackedUp.NOT_IN_ROMM -> RowKind.NOT_IN_ROMM
+                    else -> RowKind.LEFT_OUT
+                },
+            console = game.console,
+            reason = reason,
+            matchedBy = match?.by,
+            titleId = match?.rom?.titleId ?: game.titleId,
+            upload = game.upload,
+            sharesSave = game.sharesSave,
+        )
+    }
+
+    private fun reasonOf(game: GameRow): NotBackedUp? =
+        when {
+            game.leftOut != null -> NotBackedUp.valueOf(game.leftOut.name)
+            game.noCore -> NotBackedUp.NO_CORE
+            game.match == MatchResult.NotInRomm -> NotBackedUp.NOT_IN_ROMM
+            else -> null
+        }
+
+    private val SETTLED = setOf(RowKind.UPLOADED, RowKind.DOWNLOADED, RowKind.QUEUED, RowKind.NOT_IN_ROMM)
+
+    /** Of several emulators' states of one save, the first of these is shown. The others count as the same. */
+    private val URGENCY =
+        listOf(
+            RowKind.UPLOADED,
+            RowKind.NOT_IN_ROMM,
+            RowKind.QUEUED,
+            RowKind.WAITING,
+            RowKind.FAILED,
+            RowKind.UPLOADING,
+        ).reversed()
 
     /** Games whose files could be several of RomM's, and saves or states that changed on both sides. */
     private fun needingAnswers(

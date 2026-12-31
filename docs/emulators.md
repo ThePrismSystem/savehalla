@@ -80,6 +80,11 @@ Sources:
 - src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/\<user ID>/\<title ID>/0 and user/save/device/\<title ID>/0 are used when they exist
 - src/core/loader/loader.cpp: Switch 2 games are not supported
 - src/common/fs/path_util.cpp and src/core/crypto/key_manager.cpp: prod.keys is in the user folder's keys folder, and header_key in it reads the header of a game's NCA files
+- src/core/file_sys/submission_package.cpp: an NSP is a list of files, and those that end in .tik are tickets
+- NSP files on a device: the name of a ticket starts with the title ID
+- src/core/file_sys/card_image.cpp: an XCI has a HFS0 list of partitions, and the game is in the one named secure
+- src/core/file_sys/common_funcs.h: the title IDs of a game's DLC start at the game's ID plus 0x1000
+- src/core/crypto/aes_util.cpp: an NCA header is encrypted with AES-XTS in sectors of 0x200 bytes, with the sector number in big-endian order
 
 ## Azahar
 
@@ -396,7 +401,7 @@ playlists, and the name of the core's folder in the core's `.info` file. If a ga
 core, the core of the playlist applies. The `.info` files of Mupen64Plus-Next give a different name from
 the core itself, so SaveHalla uses the name from the core.
 
-If you did not play a game in RetroArch yet, the game has no core, so it waits. The Games screen tells
+If you did not play a game in RetroArch yet, the game has no core, so it waits. The Status screen tells
 you this. It also tells you if SaveHalla cannot read the history or the `.info` file. The setting
 `content_history_path` names the history file.
 
@@ -436,7 +441,7 @@ A shared memory card of these systems does not always say which game a save is f
 - Saturn, if you turn on the shared memory of Beetle Saturn, or use Yaba Sanshiro
 
 SaveHalla then backs up only the saves of the few games that sigil knows by name. For the other games,
-Games shows the names of the saves that have no known game. To back up a game, choose one memory card for
+Status shows the names of the saves that have no known game. To back up a game, choose one memory card for
 each game in the core's options. The game then starts with an empty card, so first copy its save to the
 new card in the console's memory screen, if the core has one.
 

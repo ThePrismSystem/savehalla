@@ -137,8 +137,9 @@ class PutBacks(
 
         /** Marks a copy whose restore's files were kept too, as they could be the player's. */
         const val UNSURE = "unsure"
-        const val COPY_MIXED = "A restore stopped partway, and the copy from before it also holds saves of other games"
-        const val COPY_LOST = "A restore stopped partway, and the copy of the save from before it is gone"
+        const val COPY_MIXED =
+            "A restore stopped partway, and the backup from before it also holds saves of other games"
+        const val COPY_LOST = "A restore stopped partway, and the backup of the save from before it is gone"
         val JSON = Json
         val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)
     }

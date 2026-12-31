@@ -1,0 +1,108 @@
+package io.github.theprismsystem.savehalla.work
+
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.games.Consoles
+import io.github.theprismsystem.savehalla.core.games.GameList
+import io.github.theprismsystem.savehalla.core.games.GameRow
+import io.github.theprismsystem.savehalla.core.games.RowNotes
+import io.github.theprismsystem.savehalla.core.match.MatchResult
+import io.github.theprismsystem.savehalla.core.match.Matcher
+import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.core.status.StatusRows
+import io.github.theprismsystem.savehalla.core.status.SyncActivity
+import io.github.theprismsystem.savehalla.core.store.Remembered
+
+/** Every game with a save: the questions in [needs], and the other [games]. */
+@DeviceOnly
+class StatusData(
+    val needs: List<StatusRow>,
+    val games: List<StatusRow>,
+    val catalog: RommCatalog,
+) {
+    /** How many games the headline says aren't backed up, which are those the list shows for it. */
+    val notBackedUp: Int get() = games.filter { it.kind.notBackedUp }.distinctBy { it.path }.size
+}
+
+/**
+ * What Status makes from the stores alone. The screen and the notification ask every few seconds, and a large
+ * library takes a while, so each part is only made again once a store it's from changed.
+ */
+@DeviceOnly
+class StatusCache(
+    private val graph: SyncGraph,
+) {
+    private val lastCatalog = Remembered<RommCatalog>()
+    private val lastGames = Remembered<List<GameRow>>()
+    private val lastCount = Remembered<Int>()
+
+    fun catalog(): RommCatalog {
+        val cache = graph.catalog.read()
+        return lastCatalog.from(listOf(cache)) { cache.catalog() }
+    }
+
+    /** How many games aren't backed up, whatever syncs now. */
+    fun notBackedUp(): Int = lastCount.from(stores() + graph.pending.read()) { graph.statusData().notBackedUp }
+
+    /** The games with saves and each one's match, without hashing. */
+    fun games(): List<GameRow> =
+        lastGames.from(stores()) {
+            val records = graph.records.read()
+            val games = graph.library.read().withSaves(records)
+            val answers = graph.answers.read()
+            val settings = graph.settings.read()
+            val catalog = catalog()
+            val matcher = Matcher { it }
+            // Before RomM's games are read every game would look missing from RomM.
+            val matches =
+                if (catalog.size == 0) {
+                    emptyMap()
+                } else {
+                    games.associate { it.path to matcher.match(it, catalog, answers) }
+                }
+            val names = GameList.emulatorNames(graph.definitions, settings.watched)
+            GameList.rows(
+                games,
+                matches,
+                names,
+                RowNotes(records, settings.watched, graph.uploads.read(), graph::nameOf),
+            )
+        }
+
+    private fun stores(): List<Any> =
+        listOf(
+            graph.records.read(),
+            graph.library.read(),
+            graph.catalog.read(),
+            graph.answers.read(),
+            graph.settings.read(),
+            graph.uploads.read(),
+        )
+}
+
+/** What the Status screen lists and counts, with [activity] for what the stores don't hold. */
+@DeviceOnly
+fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
+    val records = records.read()
+    val catalog = statusCache.catalog()
+    val asking =
+        pending
+            .read()
+            .byEmulator
+            .flatMap { (pkg, paths) -> paths.map { it to pkg } }
+            .toMap()
+    val library = library.read().games.associateBy { it.path }
+    val matches =
+        StatusRows
+            .matches(records, asking.keys.mapNotNull(library::get), catalog, answers.read())
+            .filterValues { catalog.size > 0 || it != MatchResult.NotInRomm }
+    val (needs, synced) =
+        StatusRows.from(records, matches, activity, asking, ::nameOf).toList().map { rows ->
+            rows.map { row ->
+                val rom = (matches[row.path] as? MatchResult.Matched)?.rom
+                row.copy(console = Consoles.nameOf(library[row.path], rom))
+            }
+        }
+    return StatusData(needs, StatusRows.all(synced, needs, statusCache.games()), catalog)
+}

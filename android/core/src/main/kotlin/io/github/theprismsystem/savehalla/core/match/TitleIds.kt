@@ -38,6 +38,9 @@ object TitleIds {
         return id.length == ID_LENGTH && (offset == UPDATE || offset >= DLC)
     }
 
+    /** The ID of the game that the Switch ID [id] is of: the game itself, or what the update or DLC is for. */
+    fun gameOf(id: String): String = "%016X".format((id.toULong(HEX) / GAME_STEP * GAME_STEP).toLong())
+
     /** Whether [rom]'s file is an update or DLC, going by the ID in its name. RomM gives these their game's ID. */
     fun isAddOn(rom: CatalogRom): Boolean = gameOfAddOn(rom) != null
 
@@ -50,7 +53,7 @@ object TitleIds {
             .findAll(rom.fsName)
             .map { it.groupValues[1].replace('x', '0', ignoreCase = true) }
             .firstOrNull(::isOfAddOn)
-            ?.let { "%016X".format((it.toULong(HEX) / GAME_STEP * GAME_STEP).toLong()) }
+            ?.let(::gameOf)
     }
 
     /** Whether every game on [platform] has an ID. */

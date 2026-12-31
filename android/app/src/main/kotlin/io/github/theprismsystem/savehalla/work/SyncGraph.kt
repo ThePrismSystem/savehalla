@@ -12,7 +12,6 @@ import io.github.theprismsystem.savehalla.account.TokenVault
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
-import io.github.theprismsystem.savehalla.core.backup.leftOutCount
 import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.data.DataChoice
 import io.github.theprismsystem.savehalla.core.data.DataFolder
@@ -25,6 +24,7 @@ import io.github.theprismsystem.savehalla.core.library.GameKeys
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
+import io.github.theprismsystem.savehalla.core.library.SwitchFiles
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.CatalogProgress
 import io.github.theprismsystem.savehalla.core.match.CatalogReads
@@ -234,7 +234,7 @@ class SyncGraph private constructor(
         definitions,
         LibraryScanner(
             definitions,
-            DiscHeaders(SigilGameIdentifier(keys)),
+            DiscHeaders(SwitchFiles(SigilGameIdentifier(keys), keys)),
             filesAccess = Environment::isExternalStorageManager,
             onProgress = { scanning.value = it },
             keys = keys,
@@ -284,10 +284,14 @@ class SyncGraph private constructor(
     /** What to call the emulator, as [InstalledEmulators.nameOf]. */
     fun nameOf(pkg: String): String = InstalledEmulators.nameOf(pkg, definitions, labelOf)
 
+    /** Shared, as the Status screen and the notification both count from it. */
+    val statusCache = StatusCache(this)
+
     /** What the summary sentence needs. [uploading] names the games in flight, else the running emulators. */
     fun statusInput(
         sync: List<WorkInfo>,
         uploading: List<String> = emptyList(),
+        notBackedUp: Int = statusCache.notBackedUp(),
     ): StatusInput {
         val running =
             sync
@@ -305,7 +309,7 @@ class SyncGraph private constructor(
             failing = StatusModel.failing(records.read(), settings.read().watched),
             noted = StatusModel.noted(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
-            leftOut = records.read().leftOutCount(settings.read().watched),
+            leftOut = notBackedUp,
             scanned =
                 library
                     .read()

@@ -22,10 +22,10 @@ Many emulators keep their saves in `Android/data` or in their private folder, an
 read those folders. SaveHalla reads them with root, through a small helper process that accepts
 requests only from SaveHalla. In Back up only mode, SaveHalla changes a save on the device only when
 you restore an older one. In two-way sync, it writes the saves from RomM to the device. Before each
-write, it keeps a copy of the files that it replaces. You can restore this copy on the Versions
-screen. SaveHalla deletes these copies after 30 days, unless you set it to keep them. They are also
+write, it makes a backup of the files that it replaces. You can restore this backup under Older
+saves. SaveHalla deletes these backups after 30 days, unless you set it to keep them. They are also
 gone if you uninstall SaveHalla, clear its data or reset the device. To prevent this, choose a folder
-of your own for the settings and these copies.
+of your own for the settings and these backups.
 
 > [!WARNING]
 > Keep your own copy of each save that you cannot lose. SaveHalla needs root, and its helper runs as
@@ -33,7 +33,7 @@ of your own for the settings and these copies.
 > use SaveHalla at your own risk, and it has no warranty.
 >
 > RomM keeps only one copy of each save state. The newest upload replaces it, also in Back up only and
-> also from a different device. For saves, RomM keeps older versions.
+> also from a different device. For saves, RomM keeps older ones.
 >
 > Download SaveHalla only from the
 > [Releases](https://github.com/ThePrismSystem/savehalla/releases) page of this repository.
@@ -44,12 +44,12 @@ of your own for the settings and these copies.
 
 The screenshots show sample games. The screen has the same size as the top screen of the AYN Thor.
 
-| Status | Games |
+| Status | A game that is not backed up |
 |---|---|
-| ![Status screen. It shows that every save is in RomM, the saves in groups by console, and the selected game's copies on the device and in RomM](docs/screenshots/status.png) | ![Games screen. It lists the games in groups by console and shows how each game matches a RomM game](docs/screenshots/games.png) |
+| ![Status screen. It lists the games by console, and shows for the selected game when its saves on the device and in RomM were made](docs/screenshots/status.png) | ![Status screen with the filter Not backed up. The details tell why the save of the selected game stays on the device](docs/screenshots/not-backed-up.png) |
 | Emulators | Settings |
-| ![Emulators screen. It lists the version, game count and save folder of each emulator, with a switch for its backup](docs/screenshots/emulators.png) | ![Settings screen with the sync mode, notification, versions to keep, game folders and the helper's status](docs/screenshots/settings.png) |
-| Two different saves | Versions |
+| ![Emulators screen. It lists the version, game count and save folder of each emulator, with a switch for its backup](docs/screenshots/emulators.png) | ![Settings screen with the sync mode, notification, older saves to keep, game folders and the helper's status](docs/screenshots/settings.png) |
+| Two different saves | Older saves |
 | ![Question about a save that changed on the device and in RomM. It asks which save to keep](docs/screenshots/conflict.png) | ![A game's earlier saves in RomM, each with the device it came from and a Restore button](docs/screenshots/versions.png) |
 
 ## What it needs
@@ -160,13 +160,13 @@ before it copies a newer save.
 ## If something goes wrong
 
 - The notification or the Status screen tells you that the helper stopped. SaveHalla does not upload
-  saves until the helper runs again. Open SaveHalla and press Start helper on the Status screen.
+  saves until the helper runs again. Open SaveHalla and press Start root helper on the Status screen.
 - Uploads wait for RomM. SaveHalla keeps the uploads and sends them when it can connect to RomM. Open
   RomM in a browser on the same device. If RomM opens there, make sure that no VPN or firewall app
   blocks SaveHalla.
 - RomM did not accept the sign-in of the device. Open SaveHalla and sign in again. The saves that are
   already in RomM stay there.
-- A game shows as not in RomM. Its saves stay on the device until the game is in RomM. Add the game to
+- The row of a game says "Not in RomM". Its saves stay on the device until the game is in RomM. Add the game to
   RomM, or turn on Upload games RomM doesn't have in Settings.
 - An emulator shows as not supported yet. SaveHalla does not know where this emulator keeps its saves.
   Ask for the emulator in
@@ -180,7 +180,7 @@ The form asks for your SaveHalla version, device, root method and emulator.
 [docs/how-it-works.md](docs/how-it-works.md) explains these subjects:
 
 - the helper, how it starts, and what it can read and write
-- two-way sync and older versions
+- two-way sync and older saves
 - how SaveHalla finds the game of a file
 - game uploads
 - the data that SaveHalla sends to RomM
@@ -192,7 +192,7 @@ saves.
 
 SaveHalla is an alpha version, and it can have bugs. All three phases of the design are complete.
 SaveHalla backs up saves and save states to RomM, and copies newer ones to the device with two-way
-sync. It restores older versions, and it can upload games that RomM does not have.
+sync. It restores older saves, and it can upload games that RomM does not have.
 
 Start in Back up only mode. This mode does not change the saves on the device unless you restore one.
 Use it until you know that SaveHalla works correctly with your emulators.

@@ -13,7 +13,6 @@ import io.github.theprismsystem.savehalla.ui.SaveHallaRoot
 import io.github.theprismsystem.savehalla.ui.bottom.BottomScreenController
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
-import io.github.theprismsystem.savehalla.ui.games.GamesViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
 import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
@@ -29,7 +28,6 @@ import kotlinx.coroutines.launch
 @DeviceOnly
 class MainActivity : ComponentActivity() {
     private val status: StatusViewModel by viewModels()
-    private val games: GamesViewModel by viewModels()
     private val emulators: EmulatorsViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val which: WhichGameViewModel by viewModels()
@@ -46,9 +44,18 @@ class MainActivity : ComponentActivity() {
             SyncStatusService.startIfWanted(this@MainActivity)
             SyncEmulatorWorker.enqueuePutBacks(applicationContext)
         }
-        val models = AppModels(status, games, emulators, settings, Asks(which, conflict, versions, uploads), setup)
+        val models = AppModels(status, emulators, settings, Asks(which, conflict, versions, uploads), setup)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
-        val bottom = BottomScreenController(this, status.focused, StatusActions(onUploadNow = status::uploadNow))
+        val bottom =
+            BottomScreenController(
+                this,
+                status.focused,
+                StatusActions(
+                    onOpen = models.asks::open,
+                    onOlderSaves = models.asks::openOlder,
+                    onUploadNow = status::uploadNow,
+                ),
+            )
         lifecycleScope.launch { bottom.showing.collect { status.panelElsewhere.value = it } }
     }
 }

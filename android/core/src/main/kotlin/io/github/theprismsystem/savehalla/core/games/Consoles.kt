@@ -9,38 +9,60 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 object Consoles {
     private const val SWITCH = "switch"
     private const val SWITCH_2 = "Nintendo Switch 2"
+    private const val MICROSOFT = "Microsoft"
+    private const val NINTENDO = "Nintendo"
+    private const val SEGA = "Sega"
+    private const val SONY = "Sony"
 
     /** How the IDs of Switch 2 games start. Sigil, and RomM for some files, count them as Switch games. */
     private const val SWITCH_2_ID = "0400"
 
-    /** By every sigil and RomM slug that a definition's platforms can have, aliases left out. */
-    private val NAMES =
-        mapOf(
-            "3ds" to "Nintendo 3DS",
-            "dreamcast" to "Dreamcast",
-            "gamecube" to "GameCube",
-            "gamegear" to "Game Gear",
-            "gb" to "Game Boy",
-            "gba" to "Game Boy Advance",
-            "gbc" to "Game Boy Color",
-            "genesis" to "Mega Drive / Genesis",
-            "n64" to "Nintendo 64",
-            "nds" to "Nintendo DS",
-            "ps2" to "PlayStation 2",
-            "ps3" to "PlayStation 3",
-            "psp" to "PSP",
-            "psvita" to "PS Vita",
-            "psx" to "PlayStation",
-            "saturn" to "Sega Saturn",
-            "segacd" to "Sega CD",
-            "sega32" to "Sega 32X",
-            "sms" to "Master System",
-            SWITCH to "Nintendo Switch",
-            "wii" to "Wii",
-            "wiiu" to "Wii U",
-            "xbox" to "Xbox",
-            "xbox360" to "Xbox 360",
-        ).mapKeys { PlatformSlugs.canonical(it.key) }
+    private class Console(
+        val slug: String,
+        val name: String,
+        val company: String,
+    )
+
+    /** By company, then in the order they came out. Each slug is sigil's or RomM's, aliases left out. */
+    private val ALL =
+        listOf(
+            Console("xbox", "Xbox", MICROSOFT),
+            Console("xbox360", "Xbox 360", MICROSOFT),
+            Console("gb", "Game Boy", NINTENDO),
+            Console("n64", "Nintendo 64", NINTENDO),
+            Console("gbc", "Game Boy Color", NINTENDO),
+            Console("gba", "Game Boy Advance", NINTENDO),
+            Console("gamecube", "GameCube", NINTENDO),
+            Console("nds", "Nintendo DS", NINTENDO),
+            Console("wii", "Wii", NINTENDO),
+            Console("3ds", "Nintendo 3DS", NINTENDO),
+            Console("wiiu", "Wii U", NINTENDO),
+            Console(SWITCH, "Nintendo Switch", NINTENDO),
+            Console("", SWITCH_2, NINTENDO),
+            Console("sms", "Master System", SEGA),
+            Console("genesis", "Mega Drive / Genesis", SEGA),
+            Console("gamegear", "Game Gear", SEGA),
+            Console("segacd", "Sega CD", SEGA),
+            Console("sega32", "Sega 32X", SEGA),
+            Console("saturn", "Sega Saturn", SEGA),
+            Console("dreamcast", "Dreamcast", SEGA),
+            Console("psx", "PlayStation", SONY),
+            Console("ps2", "PlayStation 2", SONY),
+            Console("psp", "PSP", SONY),
+            Console("ps3", "PlayStation 3", SONY),
+            Console("psvita", "PS Vita", SONY),
+        )
+
+    private val NAMES = ALL.filter { it.slug.isNotEmpty() }.associate { PlatformSlugs.canonical(it.slug) to it.name }
+
+    private val PLACES = ALL.withIndex().associate { (place, console) -> console.name to place }
+
+    /** Names of consoles by company, then age. Others follow by name, and games without a console come last. */
+    val ORDER: Comparator<String> =
+        compareBy<String> { it.isEmpty() }.thenBy { PLACES[it] ?: ALL.size }.thenBy { it.lowercase() }
+
+    /** The company that made the console called [name], or empty for one that isn't known here. */
+    fun companyOf(name: String): String = PLACES[name]?.let { ALL[it].company }.orEmpty()
 
     /** The console of [game], going by its RomM game [rom] first. Empty when neither tells. */
     fun nameOf(
@@ -57,7 +79,3 @@ object Consoles {
         }
     }
 }
-
-/** These rows by the console that [name] gives each, in the order of the names. Those without one come last. */
-fun <T> List<T>.byConsole(name: (T) -> String): List<Pair<String, List<T>>> =
-    groupBy(name).toList().sortedWith(compareBy({ it.first.isEmpty() }, { it.first.lowercase() }))

@@ -13,27 +13,35 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.core.status.NotBackedUp
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
@@ -79,7 +87,7 @@ class StatusScreenDeviceTest {
     ) = row(title, kind).copy(console = console)
 
     private val needs = listOf(row("Pokemon XG", RowKind.WHICH_GAME))
-    private val recent = listOf(row("Luigi's Mansion", RowKind.UPLOADED), row("Crazy Taxi", RowKind.UPLOADED))
+    private val recent = listOf(row("Crazy Taxi", RowKind.UPLOADED), row("Luigi's Mansion", RowKind.UPLOADED))
 
     private fun show(
         summary: Summary = Summary.AllInRomm,
@@ -166,14 +174,19 @@ class StatusScreenDeviceTest {
                 text(R.string.group_other),
             ).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionDown) }
-        gameRow("Luigi's Mansion").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
-        gameRow("Crazy Taxi").assertIsFocused()
+        gameRow("Crazy Taxi").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        gameRow("Luigi's Mansion").assertIsFocused()
     }
 
     @Test
-    fun legendShowsThreeButtons() {
+    fun legendSaysWhatTheButtonsDo() {
         show()
-        listOf(R.string.legend_open, R.string.legend_answer_next, R.string.legend_upload_now).forEach {
+        listOf(
+            R.string.action_older_saves,
+            R.string.legend_answer_next,
+            R.string.action_upload_now,
+            R.string.legend_consoles,
+        ).forEach {
             rule
                 .onNode(
                     hasText(text(it), substring = true) and hasAnyAncestor(hasTestTag(LEGEND_TAG)),
@@ -207,10 +220,10 @@ class StatusScreenDeviceTest {
                 )
             }
         }
-        gameRow("Luigi's Mansion").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        header("").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         gameRow("Crazy Taxi").assertIsFocused()
-        games = listOf(row("Pikmin", RowKind.UPLOADED)) + recent
-        gameRow("Pikmin").assertIsDisplayed()
+        games = listOf(row("Astro Boy", RowKind.UPLOADED)) + recent
+        gameRow("Astro Boy").assertIsDisplayed()
         gameRow("Crazy Taxi").assertIsFocused()
     }
 
@@ -226,8 +239,9 @@ class StatusScreenDeviceTest {
                 )
             }
         }
-        rule.onNode(hasScrollAction()).performScrollToIndex(20)
+        list.performScrollToIndex(20)
         rule.waitForIdle()
+        gameRow("Game 20").assertIsDisplayed()
         asked = needs
         gameRow("Pokemon XG").assertIsDisplayed()
     }
@@ -319,125 +333,264 @@ class StatusScreenDeviceTest {
         assertEquals(listOf("Pokemon XG"), opened.map { it.title })
     }
 
-    private fun shows(recent: List<StatusRow>) =
-        rule.setContent {
-            SaveHallaTheme {
-                StatusScreen(
-                    StatusUiState(Summary.AllInRomm, emptyList(), recent, emptyMap(), false, now, now),
-                    StatusActions(),
-                )
-            }
+    private fun shows(
+        games: List<StatusRow>,
+        asks: List<StatusRow> = emptyList(),
+        rommRead: Boolean = true,
+        actions: StatusActions = StatusActions(),
+    ) = rule.setContent {
+        SaveHallaTheme {
+            StatusScreen(
+                StatusUiState(Summary.AllInRomm, asks, games, emptyMap(), false, now, now, rommRead = rommRead),
+                actions,
+            )
+        }
+    }
+
+    /** The line of a console, not the details of a game on it. */
+    private fun header(console: String) =
+        rule.onNode(hasText(console.ifEmpty { text(R.string.group_other) }) and IS_HEADER)
+
+    /** On a small screen, the lower ones aren't there until the list scrolls to them. */
+    private fun toHeader(console: String) =
+        header(console).also {
+            list.performScrollToNode(
+                hasText(console) and IS_HEADER,
+            )
         }
 
-    private fun saves(count: Int) =
-        InstrumentationRegistry
-            .getInstrumentation()
-            .targetContext.resources
-            .getQuantityString(R.plurals.group_saves, count, count)
+    private fun toRow(title: String) =
+        gameRow(title).also {
+            list.performScrollToNode(hasText(title) and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+        }
 
-    @Test
-    fun aClosedConsoleSaysHowItsSavesStand() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        shows(
-            listOf(
-                row("Rhythm Heaven", "Nintendo DS"),
-                row("Hades", "Nintendo Switch"),
-                row("Celeste", "Nintendo Switch", RowKind.WAITING),
-                row("Persona", "PS Vita", RowKind.NOT_IN_ROMM),
-                row("Daxter", "PSP"),
-            ),
+    private fun count(
+        id: Int,
+        count: Int,
+    ) = InstrumentationRegistry
+        .getInstrumentation()
+        .targetContext.resources
+        .getQuantityString(id, count, count)
+
+    private fun filter(id: Int) =
+        rule.onNode(hasText(text(id)) and isSelectable()).performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun press(key: Key) = rule.onRoot().performKeyInput { pressKey(key) }
+
+    private val library =
+        listOf(
+            row("Celeste", "Nintendo Switch", RowKind.WAITING),
+            row("Daxter", "PSP"),
+            row("Fable", "Xbox"),
+            row("Hades", "Nintendo Switch"),
+            row("Persona", "PS Vita", RowKind.LEFT_OUT).copy(reason = NotBackedUp.SHARED_FOLDER),
         )
-        gameRow("Rhythm Heaven").assertIsFocused()
+
+    @Test
+    fun consolesAreClosedAndSayHowTheirSavesStand() {
+        shows(library)
+        header("Xbox").assertIsFocused().assert(hasText(text(R.string.group_in_romm)))
+        header("Nintendo Switch").assert(hasText(count(R.plurals.group_under_way, 1)))
         gameRow("Hades").assertDoesNotExist()
-        rule
-            .onNodeWithText(
-                context.resources.getQuantityString(R.plurals.group_under_way, 1, saves(2), 1),
-            ).assertIsDisplayed()
-        rule
-            .onNodeWithText(
-                context.resources.getQuantityString(R.plurals.group_not_in_romm, 1, saves(1), 1),
-            ).assertIsDisplayed()
-        list.performScrollToNode(hasText("PSP"))
-        list.performScrollToNode(hasText("Nintendo Switch"))
-        rule.onNodeWithText("Nintendo Switch").performClick()
+        toHeader("PS Vita").assert(hasText(count(R.plurals.group_not_backed_up, 1)))
+        toHeader("Nintendo Switch")
+        header("Nintendo Switch").performClick()
         gameRow("Hades").assertIsDisplayed()
-        rule.onNodeWithText("Nintendo Switch").performClick()
+        gameRow("Fable").assertDoesNotExist()
+        header("Nintendo Switch").performClick()
         gameRow("Hades").assertDoesNotExist()
     }
 
     @Test
-    fun aConsoleWithAFailedSaveIsFirstAndOpen() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        shows(listOf(row("Hades", "Nintendo Switch"), row("Ico", "PlayStation 2", RowKind.FAILED)))
-        gameRow("Ico").assertIsFocused()
-        rule
-            .onNodeWithText(
-                context.resources.getQuantityString(R.plurals.group_failed, 1, saves(1), 1),
-            ).assertIsDisplayed()
+    fun failedSavesAreAboveTheConsoles() {
+        shows(library + row("Ico", "PlayStation 2", RowKind.FAILED))
+        gameRow("Ico").assertIsFocused().assert(hasText(text(R.string.state_failed)))
         gameRow("Hades").assertDoesNotExist()
     }
 
     @Test
-    fun theGamepadOpensAndClosesAConsole() {
-        shows(listOf(row("Rhythm Heaven", "Nintendo DS"), row("Hades", "Nintendo Switch")))
-        gameRow("Rhythm Heaven").assertIsFocused()
-        rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        rule.onNodeWithText("Nintendo Switch").assertIsFocused()
-        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+    fun theGamepadOpensAConsoleAndGoesToTheNext() {
+        val opened = mutableListOf<String>()
+        shows(library, actions = StatusActions(onOpen = { opened += it.title }))
+        header("Xbox").assertIsFocused()
+        press(Key.ButtonA)
+        press(Key.DirectionDown)
+        gameRow("Fable").assertIsFocused()
+        press(Key.ButtonA)
+        assertEquals(listOf("Fable"), opened)
+        press(Key.ButtonR1)
+        header("Nintendo Switch").assertIsFocused()
+        press(Key.DirectionCenter)
         gameRow("Hades").assertIsDisplayed()
-        rule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        press(Key.ButtonL1)
+        header("Xbox").assertIsFocused()
+        press(Key.ButtonL1)
+        header("Xbox").assertIsFocused()
+    }
+
+    /** Far more games than fit, so the next console isn't on the screen and its line stays over its games. */
+    @Test
+    fun aLongConsoleKeepsItsLineInView() {
+        val many = List(200) { row("Game %03d".format(it), "GameCube") }
+        shows(many + row("Daxter", "PSP"))
+        press(Key.ButtonA)
+        repeat(20) { press(Key.DirectionDown) }
+        gameRow("Game 019").assertIsFocused().assertIsDisplayed()
+        header("GameCube").assertIsDisplayed()
+        repeat(15) { press(Key.DirectionUp) }
+        gameRow("Game 004").assertIsFocused()
+        val line = header("GameCube").getUnclippedBoundsInRoot()
+        assertTrue(gameRow("Game 004").getUnclippedBoundsInRoot().top >= line.bottom - 1.dp)
+        press(Key.ButtonR1)
+        header("PSP").assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test
+    fun aSearchFindsGamesOfClosedConsoles() {
+        shows(library, needs)
+        rule.onNodeWithContentDescription(text(R.string.status_search)).performTextInput("ha")
+        gameRow("Hades").assertIsDisplayed()
+        gameRow("Pokemon XG").assertDoesNotExist()
+        rule.onNodeWithContentDescription(text(R.string.status_search)).performTextInput("lo")
+        val text =
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(
+                R.string.games_empty_search,
+                "halo",
+            )
+        rule.onNodeWithText(text).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_add_folder)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theFiltersShowTheirGames() {
+        shows(library, needs)
+        filter(R.string.filter_not_backed_up)
+        toRow("Persona").assertIsDisplayed().assert(hasText(text(R.string.reason_shared_folder)))
+        gameRow("Pokemon XG").assertDoesNotExist()
+        filter(R.string.filter_recent)
+        toRow("Hades").assertIsDisplayed()
+        gameRow("Persona").assertDoesNotExist()
+        filter(R.string.status_needs_header)
+        gameRow("Pokemon XG").assertIsDisplayed()
         gameRow("Hades").assertDoesNotExist()
     }
 
     @Test
-    fun aConsoleStaysOpenWhenAnotherSyncsAfterIt() {
-        var games by mutableStateOf(listOf(row("Rhythm Heaven", "Nintendo DS")))
-        rule.setContent {
-            SaveHallaTheme {
-                StatusScreen(
-                    StatusUiState(Summary.AllInRomm, emptyList(), games, emptyMap(), false, now, now),
-                    StatusActions(),
-                )
-            }
+    fun aGameThatIsntBackedUpSaysWhyInItsDetails() {
+        val reasons =
+            mapOf(
+                NotBackedUp.NO_ID to R.string.games_no_id,
+                NotBackedUp.HISTORY_UNREADABLE to R.string.games_history_unreadable,
+                NotBackedUp.NO_CORE_INFO to R.string.games_no_core_info,
+                NotBackedUp.SHARED_FOLDER to R.string.games_shared_folder,
+                NotBackedUp.NO_CORE to R.string.games_no_core,
+                NotBackedUp.NOT_IN_ROMM to R.string.game_not_in_romm_detail,
+            )
+        shows(reasons.keys.map { row(it.name, RowKind.LEFT_OUT).copy(reason = it) })
+        reasons.forEach { (reason, text) ->
+            list.performScrollToNode(hasText(reason.name))
+            gameRow(reason.name).performClick()
+            rule.onNodeWithText(text(text)).assertExists()
+            rule.onNodeWithText(text(R.string.slot_empty)).assertDoesNotExist()
         }
-        gameRow("Rhythm Heaven").assertIsDisplayed()
-        rule.runOnIdle { games = listOf(row("Hades", "Nintendo Switch")) + games }
-        gameRow("Hades").assertIsDisplayed()
-        gameRow("Rhythm Heaven").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDetailsSayHowTheGameWasFoundAndWhoSharesItsSave() {
+        val found =
+            mapOf(
+                MatchedBy.HASH to text(R.string.found_by_file),
+                MatchedBy.ID to text(R.string.found_by_id).format("0100"),
+                MatchedBy.TITLE to text(R.string.found_by_title),
+                MatchedBy.ANSWER to text(R.string.found_by_answer),
+            )
+        shows(
+            found.keys.map {
+                row(it.name, RowKind.UPLOADED)
+                    .copy(matchedBy = it, titleId = "0100", emulator = "Asterwake + Peanuts", sharesSave = true)
+            },
+        )
+        found.forEach { (by, text) ->
+            toRow(by.name).performClick()
+            rule.onNodeWithText(text).assertExists()
+        }
+        rule.onNodeWithText(text(R.string.games_same_save).format("Asterwake and Peanuts")).assertExists()
+    }
+
+    @Test
+    fun olderSavesOpenFromTheDetailsAndTheRow() {
+        val opened = mutableListOf<Pair<String?, String>>()
+        val rows =
+            listOf(
+                "org.dolphin",
+                "org.ishiiruka",
+            ).map { row("Kirby", RowKind.UPLOADED).copy(pkg = it, emulator = it) }
+        val open = { row: StatusRow -> opened += row.pkg to row.title }
+        shows(rows, actions = StatusActions(onOpen = open, onOlderSaves = open))
+        val second = rule.onNode(hasText("org.ishiiruka") and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+        list.performScrollToNode(hasText("org.ishiiruka"))
+        second.performClick()
+        rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
+        list.performScrollToNode(hasText("org.ishiiruka"))
+        second.performClick()
+        assertEquals(List(2) { "org.ishiiruka" to "Kirby" }, opened.toList())
+    }
+
+    @Test
+    fun aGameWithTwoDifferentSavesStillHasItsOlderOnes() {
+        var older = 0
+        val asks = listOf(row("Kirby", RowKind.CONFLICT))
+        shows(emptyList(), asks, actions = StatusActions(onOlderSaves = { older++ }))
+        rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(1, older) }
+    }
+
+    @Test
+    fun noGameIsSaidToBeMissingBeforeRommsGamesAreRead() {
+        shows(emptyList(), rommRead = false)
+        rule.onNodeWithText(text(R.string.games_romm_not_read)).assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutGamesTheScreenOffersToAddAFolder() {
+        var adds = 0
+        shows(emptyList(), actions = StatusActions(onAddFolder = { adds++ }))
+        rule.onNodeWithText(text(R.string.games_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_add_folder)).performClick()
+        rule.runOnIdle { assertEquals(1, adds) }
     }
 
     @Test
     fun aConsoleCountsTheSaveThatNeedsAnAnswer() {
-        rule.setContent {
-            SaveHallaTheme {
-                val asked = listOf(row("Hades", "Nintendo Switch", RowKind.CONFLICT))
-                val synced = listOf(row("Celeste", "Nintendo Switch"))
-                StatusScreen(
-                    StatusUiState(Summary.NeedsAnswer(1), asked, synced, emptyMap(), false, now, now),
-                    StatusActions(),
-                )
-            }
-        }
-        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
-        rule.onNodeWithText(resources.getQuantityString(R.plurals.group_asking, 1, saves(2), 1)).assertIsDisplayed()
+        shows(listOf(row("Celeste", "Nintendo Switch")), listOf(row("Hades", "Nintendo Switch", RowKind.CONFLICT)))
+        header("Nintendo Switch").assert(hasText(count(R.plurals.group_asking, 1)))
+        header(
+            "Nintendo Switch",
+        ).assert(hasText(count(R.plurals.group_games, 2)))
     }
 
     @Test
-    fun openConsolesSurviveARecreatedScreen() {
+    fun whatIsOpenSurvivesARecreatedScreen() {
         val restorer = StateRestorationTester(rule)
-        val games = listOf(row("Rhythm Heaven", "Nintendo DS"), row("Hades", "Nintendo Switch"))
         restorer.setContent {
             SaveHallaTheme {
                 StatusScreen(
-                    StatusUiState(Summary.AllInRomm, emptyList(), games, emptyMap(), false, now, now),
+                    StatusUiState(Summary.AllInRomm, emptyList(), library, emptyMap(), false, now, now),
                     StatusActions(),
                 )
             }
         }
-        rule.onNodeWithText("Nintendo Switch").performClick()
-        rule.onNodeWithText("Nintendo DS").performClick()
+        header("Nintendo Switch").performClick()
+        gameRow("Hades").performClick()
         restorer.emulateSavedInstanceStateRestore()
-        gameRow("Hades").assertIsDisplayed()
-        gameRow("Rhythm Heaven").assertDoesNotExist()
+        // The game chosen before has the focus again.
+        gameRow("Hades").assertIsFocused()
+        gameRow("Fable").assertDoesNotExist()
+    }
+
+    private companion object {
+        val IS_HEADER =
+            SemanticsMatcher.keyIsDefined(SemanticsActions.Expand) or
+                SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse)
     }
 }

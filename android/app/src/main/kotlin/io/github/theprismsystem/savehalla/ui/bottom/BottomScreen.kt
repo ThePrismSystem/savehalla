@@ -6,8 +6,8 @@ import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,8 +65,9 @@ fun BottomScreenContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         LargeSlotMeter(device, romm, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-        FocusPanel(focus.row, focus.state, actions, Modifier.fillMaxWidth())
-        Spacer(Modifier.weight(1f))
+        Box(Modifier.weight(1f)) {
+            FocusPanel(focus.row, focus.state, actions, Modifier.fillMaxWidth(), scrolls = true)
+        }
         ButtonLegend(statusLegend(), null)
     }
 }

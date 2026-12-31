@@ -382,7 +382,7 @@ class PullRunner(
         private const val WRONG_SAVE = "RomM sent something other than the save, so it wasn't restored"
         private const val OTHERS =
             "RomM's save of this game also holds saves of other games, so it wasn't restored. " +
-                "Delete that save in RomM, or restore an older version."
+                "Delete that save in RomM, or restore an older save."
         private const val UNNAMED_CARD =
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
