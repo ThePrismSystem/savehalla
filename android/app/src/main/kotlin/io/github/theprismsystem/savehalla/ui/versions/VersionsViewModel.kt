@@ -200,7 +200,12 @@ class VersionsViewModel(
                 val session = launched.session
                 val tools = EmulatorTools(graph, client, session, game.pkg)
                 val versions =
-                    Versions(tools.puller, tools.access, { tools.sync.glance(it, tools.access) }) { pkg ->
+                    Versions(
+                        tools.puller,
+                        tools.access,
+                        { tools.sync.glance(it, tools.access) },
+                        tools.collector::subdirs,
+                    ) { pkg ->
                         session.sees(graph.sharing(pkg))
                     }
                 when (val outcome = versions.how()) {

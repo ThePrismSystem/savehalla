@@ -122,17 +122,18 @@ class SafetyCopies(
 
     /**
      * [copy] in a folder below [temp], where no other app can change it between the check and the restore, and
-     * it can't move meanwhile. Null when it isn't whole. The caller deletes the folder.
+     * it can't move meanwhile. Null when it isn't whole, or not [game]'s. The caller deletes the folder.
      */
     internal fun brought(
         copy: SafetyCopy,
+        game: String,
         temp: File,
     ): SafetyCopy? {
         val into = File(temp, copy.folder.name).also { it.deleteRecursively() }
         val kept = KeptCopy(into)
         return try {
             copy.folder.copyRecursively(into, overwrite = true)
-            kept.whole(read = true)?.takeIf { it.staysInside }?.let {
+            kept.whole(read = true)?.takeIf { it.staysInside && it.game == game }?.let {
                 val trusted = shared?.trusts(kept, copy.shared) ?: true
                 copy.copy(folder = into, root = it.root, paths = it.paths, moved = it.moved, trusted = trusted)
             }
@@ -144,7 +145,8 @@ class SafetyCopies(
     /**
      * Deletes the copies [keepMs] old or older, unless they are kept for good. Those in [pending] stay,
      * as a stopped restore still needs them. A copy named with a time no clock should have shown gets
-     * the present one. Its age can't be told, so it's kept [keepMs] from now.
+     * the present one. Its age can't be told, so it's kept [keepMs] from now. One from before a reset stays:
+     * the player chose for how long back then.
      */
     fun prune(pending: Set<String> = emptySet()) {
         val now = now()
@@ -153,7 +155,8 @@ class SafetyCopies(
         if (now < EARLIEST || keep == null) return
         (folders(dir) + folders(shared?.dir))
             .filter { (folder, _) ->
-                folder.path !in pending
+                val known = shared?.trusts(KeptCopy(folder), isShared = folder.parentFile != dir) ?: true
+                folder.path !in pending && known
             }.forEach { (folder, atMs) ->
                 if (atMs !in EARLIEST..now) {
                     folder.renameTo(freeName("$now-${folder.name.substringAfter('-')}", folder.parentFile))

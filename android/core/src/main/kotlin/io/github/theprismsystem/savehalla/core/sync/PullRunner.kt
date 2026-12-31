@@ -401,8 +401,12 @@ internal suspend fun PullRunner.withPrivate(
     val safety = environment.safety
     return try {
         val brought =
-            safety.brought(copy, temp)
-                ?: safety.of(game).firstOrNull { it.folder.name == copy.folder.name }?.let { safety.brought(it, temp) }
+            safety.brought(copy, game, temp)
+                ?: safety
+                    .of(
+                        game,
+                    ).firstOrNull { it.folder.name == copy.folder.name }
+                    ?.let { safety.brought(it, game, temp) }
         brought?.let { restore(it) } ?: PullOutcome.Failed(PullRunner.COPY_GONE)
     } finally {
         temp.deleteRecursively()

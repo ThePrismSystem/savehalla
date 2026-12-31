@@ -161,7 +161,7 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         version: RommSave,
     ): RestoreOutcome {
         val sync = glanceSync(definitions)
-        val versions = Versions(twoWay().puller, access, { sync.glance(it, access) }, { false })
+        val versions = Versions(twoWay().puller, access, { sync.glance(it, access) }, { emptyList() }, { false })
         return runBlocking { versions.restore(game.path, version, pkg) }
     }
 

@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.data
 
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.store.readAtMost
 import io.github.theprismsystem.savehalla.core.store.replaceWith
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.folders
@@ -18,6 +19,8 @@ data class DataChoice(
     val path: String? = null,
     /** The player has answered the question of the first start. */
     val answered: Boolean = false,
+    /** A restore is under way. One cut short starts again, though the settings are back by then. */
+    val restoring: Boolean = false,
 )
 
 /** SaveHalla's data in a folder the player picked: whose it was, and how many save backups are there. */
@@ -43,12 +46,24 @@ class DataFolder(
     val current: File? get() = choice.read().path?.let(::File)
     val answered: Boolean get() = choice.read().answered
 
+    /**
+     * Whether there is nothing to ask at the first start. An app set up before there was a choice, as
+     * [settings] and [signedIn] tell, stays private.
+     */
+    fun isSettled(
+        settings: Settings,
+        signedIn: Boolean,
+    ): Boolean {
+        val setUpBefore = signedIn || settings.backupStarted || settings.lastDeviceId != null
+        return choice.read().let { it.answered || (setUpBefore && !it.restoring) }
+    }
+
     /** The folder in use, when it can't be opened now, as with its SD card out. */
     val missing: File? get() = current?.takeUnless { File(it, MARKER).isFile }
 
     /** The data an earlier install left in [picked], or in the folder SaveHalla made there. */
     fun find(picked: File): FoundData? =
-        listOf(picked, File(picked, OWN)).firstOrNull { File(it, MARKER).isFile }?.let { folder ->
+        listOf(picked, File(picked, OWN)).firstOrNull(::isOurs)?.let { folder ->
             val settings = StoredData.read(File(folder, SETTINGS), Settings.serializer())
             FoundData(folder, settings?.serverUrl, settings?.deviceName, folders(File(folder, SAFETY)).size)
         }
@@ -68,6 +83,24 @@ class DataFolder(
         }
     }
 
+    /**
+     * Goes on with the data in [folder], which [take] puts in the private folder first. Throws when it can't
+     * be used. Until this is done, the player is asked again.
+     */
+    fun restore(
+        folder: File,
+        take: (StoredData) -> Unit,
+    ) {
+        synchronized(lock) {
+            choice.update { it.copy(restoring = true) }
+            take(StoredData.of(folder))
+            use(folder)
+        }
+    }
+
+    /** Whether [folder] has SaveHalla's data. Its backups tell when the marker is lost. */
+    private fun isOurs(folder: File) = File(folder, MARKER).isFile || folders(File(folder, SAFETY)).isNotEmpty()
+
     /** Copies what changed to the folder. Throws when it can't be written. */
     fun copyOut() {
         synchronized(lock) {
@@ -75,22 +108,22 @@ class DataFolder(
             FILES.map { File(privateDir, it) }.filter { it.isFile }.forEach { file ->
                 val bytes = file.readBytes()
                 val there = File(folder, file.name)
-                if (!there.isFile || !there.readBytes().contentEquals(bytes)) there.replaceWith(bytes)
+                if (!there.isFile || !bytes.contentEquals(there.readAtMost(bytes.size))) there.replaceWith(bytes)
             }
         }
     }
 
-    /** As [SafetyCopies.moveOut]. */
-    fun moveBackups(pending: Set<String>): Boolean = synchronized(lock) { copies.moveOut(pending) }
+    /** As [SafetyCopies.moveOut]. [pending] is asked only once no other move is under way. */
+    fun moveBackups(pending: () -> Set<String>): Boolean = synchronized(lock) { copies.moveOut(pending()) }
 
     /** The folder for the data in [picked]: itself when it is empty or SaveHalla's, else one of its own in it. */
     private fun homeIn(picked: File): File {
         val inside = picked.list() ?: throw IOException("Can't open $picked")
-        val folder = if (inside.isEmpty() || MARKER in inside) picked else File(picked, OWN)
+        val folder = if (inside.isEmpty() || isOurs(picked)) picked else File(picked, OWN)
         Files.createDirectories(folder.toPath())
         val settings = File(folder, SETTINGS)
         // The settings of another device, or from before a reset, that the player didn't restore.
-        if (folder != current && settings.isFile) {
+        if (folder != current && !choice.read().restoring && settings.isFile) {
             Files.move(settings.toPath(), File(folder, OLD_SETTINGS).toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
         File(folder, MARKER).replaceWith("{\"version\":$VERSION}\n".toByteArray())

@@ -73,7 +73,7 @@ class VersionsTest {
             } else {
                 LaunchGlances(emptyList(), problem)
             }
-        }) { if (helperGone) throw HelperGone() else running }
+        }, { listOf("GC") }) { if (helperGone) throw HelperGone() else running }
 
     init {
         File(root, gci(gshe)).also { it.parentFile.mkdirs() }.writeText("old save")
@@ -237,7 +237,7 @@ class VersionsTest {
         val copies = SafetyCopies(safetyDir, { NOW + SafetyCopies.SETTLED_MS }, SharedCopies({ card }, trust))
         val puller =
             PullRunner(source, restorer, records, { settings }, PullEnvironment(copies, { NOW }, File(dir, "tmp")))
-        val over = Versions(puller, LocalRootAccess(), { LaunchGlances(listOf(glance)) }) { running }
+        val over = Versions(puller, LocalRootAccess(), { LaunchGlances(listOf(glance)) }, { listOf("GC") }) { running }
         runBlocking { over.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
         safetyDir.listFiles().orEmpty().forEach { File(it, "manifest.json").setLastModified(1) }
         val before = copies.of(gshe.game.path).single()
@@ -299,6 +299,19 @@ class VersionsTest {
         assertEquals("version 2", File(root, gci(gshe)).readText())
     }
 
+    /** The game's ID is in the name of its settings and cheats too. */
+    @Test
+    fun aChangedBackupCannotWriteTheGamesSettings() {
+        val outcome =
+            restoreShared { folder ->
+                val manifest = File(folder, "manifest.json")
+                manifest.writeText(manifest.readText().replace(gci(gshe), "GameSettings/GSHE01.ini"))
+                File(folder, gci(gshe)).copyTo(File(folder, "GameSettings/GSHE01.ini"))
+            }
+        assertIs<RestoreOutcome.Failed>(outcome)
+        assertFalse(File(root, "GameSettings/GSHE01.ini").exists())
+    }
+
     @Test
     fun safetyCopyLeavesACardMadeSince() {
         runBlocking { versions.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
@@ -307,7 +320,7 @@ class VersionsTest {
         File(root, card).writeText("this game and others")
         val files = mapOf(gci(gshe) to entry, card to FileEntry(card, false, 20, 1))
         val now = LaunchGlance(run, listOf(gshe), BackupPlan(emptyList(), emptyList(), mapOf(gshe.game.path to files)))
-        val over = Versions(runner, LocalRootAccess(), { LaunchGlances(listOf(now)) }) { false }
+        val over = Versions(runner, LocalRootAccess(), { LaunchGlances(listOf(now)) }, { listOf("GC") }) { false }
         assertEquals(RestoreOutcome.Restored, restoreCopy(over))
         assertEquals("old save", File(root, gci(gshe)).readText())
         assertEquals("this game and others", File(root, card).readText())
@@ -328,7 +341,7 @@ class VersionsTest {
             }
         assertEquals(
             RestoreOutcome.Incomplete,
-            restoreCopy(Versions(runner, broken, { LaunchGlances(listOf(glance)) }) { false }),
+            restoreCopy(Versions(runner, broken, { LaunchGlances(listOf(glance)) }, { listOf("GC") }) { false }),
         )
     }
 
@@ -496,7 +509,12 @@ class VersionsTest {
     @Test
     fun anIoErrorWithoutAMessageSaysTheHelperStoppedAnswering() {
         val quiet =
-            Versions(runner, LocalRootAccess(), { LaunchGlances(listOf(glance)) }) { throw java.io.IOException() }
+            Versions(
+                runner,
+                LocalRootAccess(),
+                { LaunchGlances(listOf(glance)) },
+                { listOf("GC") },
+            ) { throw java.io.IOException() }
         assertEquals(
             RestoreOutcome.Failed(HelperGone.MESSAGE),
             runBlocking { quiet.restore(gshe.game.path, save(2, "x"), PKG) },

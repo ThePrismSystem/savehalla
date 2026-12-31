@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.upgraded
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.store.readAtMost
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import kotlinx.serialization.KSerializer
 import java.io.File
@@ -22,13 +23,15 @@ class StoredData private constructor(
     val uploads: UploadRecords,
 ) {
     companion object {
+        private const val MAX_BYTES = 32 * 1024 * 1024
+
         /** The data in [folder]. A damaged or missing file counts as one with nothing in it. */
         fun of(folder: File): StoredData =
             StoredData(
                 (read(File(folder, DataFolder.SETTINGS), Settings.serializer()) ?: Settings()).withoutSignIn(),
                 read(File(folder, "answers.json"), MatchAnswers.serializer()) ?: MatchAnswers(),
                 history(read(File(folder, "records.json"), SyncRecords.serializer())?.upgraded() ?: SyncRecords()),
-                read(File(folder, "uploads.json"), UploadRecords.serializer()) ?: UploadRecords(),
+                sent(read(File(folder, "uploads.json"), UploadRecords.serializer()) ?: UploadRecords()),
             )
 
         internal fun <T> read(
@@ -36,10 +39,18 @@ class StoredData private constructor(
             serializer: KSerializer<T>,
         ): T? =
             try {
-                file.takeIf { it.isFile }?.let { JsonFileStore.decode(serializer, it.readText()) }
+                file
+                    .takeIf { it.isFile }
+                    ?.readAtMost(
+                        MAX_BYTES,
+                    )?.let { JsonFileStore.decode(serializer, it.decodeToString()) }
             } catch (_: IOException) {
                 null
             }
+
+        /** The games sent in full. One with files left to send names them, so it is looked at again instead. */
+        private fun sent(uploads: UploadRecords) =
+            UploadRecords(games = uploads.games.filterValues { it.rest.isEmpty() })
 
         /** The player signs in and starts again. RomM still sees the same device by its install ID. */
         private fun Settings.withoutSignIn() =

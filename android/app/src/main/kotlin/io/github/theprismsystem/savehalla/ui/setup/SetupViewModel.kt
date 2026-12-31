@@ -112,8 +112,7 @@ class SetupViewModel(
         hello?.starter?.takeIf { it != settings.starter }?.let { starter ->
             graph.settings.update { it.copy(starter = starter) }
         }
-        // One set up before there was a choice stays private, and isn't asked.
-        val dataChosen = graph.data.answered || signedIn || settings.backupStarted || settings.lastDeviceId != null
+        val dataChosen = graph.data.isSettled(settings, signedIn)
         return SetupState.next(settings, signedIn, hello != null, Environment.isExternalStorageManager(), dataChosen)
     }
 

@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.isOnlyOf
@@ -43,6 +44,8 @@ class Versions(
     private val pulls: PullRunner,
     private val access: SaveRootAccess,
     private val glance: suspend (String) -> LaunchGlances,
+    /** The folders below the save root that a layout's saves are in, as [SaveCollector.subdirs] has them. */
+    private val saveFolders: (String) -> List<String>,
     private val running: suspend (String) -> Boolean,
 ) {
     /** Puts [version] in place of the save of the game at [gamePath], which [pkg] plays, while [pkg] is closed. */
@@ -129,8 +132,13 @@ class Versions(
         moved.isEmpty() &&
             paths.all { path ->
                 val folder = path.substringBeforeLast('/', "")
-                isOnlyOf(target, path) || definition.stateSlot(path.substringAfterLast('/'), target, folder) != null
+                (isOnlyOf(target, path) && definition.savesIn(path)) ||
+                    definition.stateSlot(path.substringAfterLast('/'), target, folder) != null
             }
+
+    /** Whether [path] is in a save folder. The ID can also be in the name of a game's settings or cheats. */
+    private fun EmulatorDefinition.savesIn(path: String): Boolean =
+        saveModel != SaveModel.Plain || saveFolders(layout).any { it.isEmpty() || path.startsWith("$it/") }
 
     companion object {
         private const val NOT_OWN =

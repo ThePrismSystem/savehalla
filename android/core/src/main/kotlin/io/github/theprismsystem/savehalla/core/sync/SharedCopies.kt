@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.store.forceNames
 import io.github.theprismsystem.savehalla.core.store.forceToStorage
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -48,8 +49,10 @@ class SharedCopies(
             }
         val (old, new) = done.partition { now - KeptCopy(it).madeAtMs >= SafetyCopies.SETTLED_MS }
         old.forEach { folder ->
+            // Of the private copy: another app can change the one in the player's folder at any time.
+            val seal = KeptCopy(folder).seal()
             val trusted = trusts(KeptCopy(folder), isShared = false)
-            move(folder, to) { copy -> if (trusted) trust.update { it.copy(shared = it.shared + copy.seal()) } }
+            move(folder, to, seal) { if (trusted) trust.update { it.copy(shared = it.shared + seal) } }
         }
         return new.isNotEmpty()
     }
@@ -60,28 +63,39 @@ class SharedCopies(
         to: File,
     ) {
         folders(from).map { it.first }.filter { KeptCopy(it).whole(read = true) != null }.forEach { folder ->
-            val trusted = trusts(KeptCopy(folder), isShared = true)
-            move(folder, to) { copy -> if (!trusted) trust.update { it.copy(doubtful = it.doubtful + copy.seal()) } }
+            move(folder, to) { arrived ->
+                // Asked of the private copy, for the same reason.
+                if (!trusts(arrived, isShared = true)) {
+                    trust.update { it.copy(doubtful = it.doubtful + arrived.seal()) }
+                }
+            }
         }
         from.delete()
     }
 
-    /** Copies [folder] into [to], tells [arrived], and only then deletes it. */
+    /**
+     * Copies [folder] into [to], tells [arrived], and only then deletes it. With a [seal], what arrives must
+     * have it.
+     */
     private fun move(
         folder: File,
         to: File,
+        seal: String? = null,
         arrived: (KeptCopy) -> Unit,
     ) {
         Files.createDirectories(to.toPath())
         val partial = File(to, "$PARTIAL${folder.name}").also { it.deleteRecursively() }
         try {
             folder.copyRecursively(partial, overwrite = true)
-            partial.walkTopDown().filter { it.isFile }.forEach { it.forceToStorage() }
+            partial.walkTopDown().forEach { if (it.isFile) it.forceToStorage() else it.forceNames() }
             val kept = KeptCopy(partial)
             kept.madeAtMs = KeptCopy(folder).madeAtMs
-            if (kept.whole(read = true) == null) throw IOException("Couldn't copy ${folder.name} to $to")
+            if (kept.whole(read = true) == null || (seal != null && kept.seal() != seal)) {
+                throw IOException("Couldn't copy ${folder.name} to $to")
+            }
             arrived(kept)
             if (!partial.renameTo(freeName(folder.name, to))) throw IOException("Couldn't name ${folder.name} in $to")
+            to.forceNames()
         } finally {
             partial.deleteRecursively()
         }

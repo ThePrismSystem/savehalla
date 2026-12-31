@@ -2,7 +2,6 @@ package io.github.theprismsystem.savehalla.work
 
 import android.util.Log
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.core.data.StoredData
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.forLog
 import kotlinx.coroutines.delay
@@ -35,26 +34,26 @@ internal fun SyncGraph.keepData() {
 private fun SyncGraph.copyData(): Boolean =
     try {
         data.copyOut()
-        data.moveBackups(
+        data.moveBackups {
             records
                 .read()
                 .pendingPutBacks.values
-                .toSet(),
-        )
+                .toSet()
+        }
     } catch (e: IOException) {
         // The next change tries again. Status says when the folder can't be opened.
         Log.w("data", "Couldn't copy to the data folder: ${e.forLog()}")
         false
     }
 
-/** Takes the settings, answers and sync history from [folder], as [StoredData] does. The player signs in again. */
+/** Takes the settings, answers and sync history from [folder], and goes on with it. The player signs in again. */
 @DeviceOnly
-internal fun SyncGraph.restoreData(folder: File) {
-    val stored = StoredData.of(folder)
-    answers.write(stored.answers)
-    records.write(stored.records)
-    uploads.write(stored.uploads)
-    settings.write(stored.settings)
-}
+internal fun SyncGraph.restoreData(folder: File) =
+    data.restore(folder) { stored ->
+        answers.write(stored.answers)
+        records.write(stored.records)
+        uploads.write(stored.uploads)
+        settings.write(stored.settings)
+    }
 
 private const val BURST_MS = 5_000L

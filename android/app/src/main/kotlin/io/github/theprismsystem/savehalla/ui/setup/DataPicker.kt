@@ -80,11 +80,7 @@ class DataPicker(
     }
 
     /** Takes the settings from the data that was found, and goes on keeping it there. */
-    fun restore() =
-        withFound {
-            graph.restoreData(it)
-            graph.data.use(it)
-        }
+    fun restore() = withFound(graph::restoreData)
 
     fun startFresh() = withFound { graph.data.use(it) }
 

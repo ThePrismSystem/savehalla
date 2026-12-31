@@ -10,10 +10,12 @@ import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
+import io.github.theprismsystem.savehalla.core.upload.UploadRecord
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -95,7 +97,7 @@ class DataFolderTest {
     fun backupsMoveOnceTheirRestoreIsDone() {
         val first = copyOf()
         data.use(card)
-        assertFalse(data.moveBackups(setOf(first.path)))
+        assertFalse(data.moveBackups { setOf(first.path) })
         assertTrue(first.exists())
         File(first, "manifest.json").setLastModified(now)
         assertTrue(move())
@@ -148,13 +150,14 @@ class DataFolderTest {
         data.use(card)
         move()
         val shown = kept()
-        val inside = assertNotNull(copies.brought(shown, File(dir, "temp")))
+        val inside = assertNotNull(copies.brought(shown, GAME, File(dir, "temp")))
+        assertNull(copies.brought(shown, "/another", File(dir, "temp")))
         assertTrue(inside.trusted)
         assertEquals("old", File(inside.folder, "GSHE.gci").readText())
         File(shown.folder, "GSHE.gci").writeText("bad")
-        assertNull(copies.brought(shown, File(dir, "temp")))
+        assertNull(copies.brought(shown, GAME, File(dir, "temp")))
         shown.folder.deleteRecursively()
-        assertNull(copies.brought(shown, File(dir, "temp")))
+        assertNull(copies.brought(shown, GAME, File(dir, "temp")))
     }
 
     @Test
@@ -236,7 +239,7 @@ class DataFolderTest {
         val alone = SafetyCopies(File(privateDir, "safety"), { now })
         assertFalse(alone.moveOut(emptySet()))
         assertEquals(1, alone.of(GAME).size)
-        assertFalse(data.moveBackups(emptySet()))
+        assertFalse(data.moveBackups { emptySet() })
         assertFalse(kept().shared)
     }
 
@@ -279,6 +282,108 @@ class DataFolderTest {
         assertTrue(File(card, "settings.old.json").isFile)
         assertFalse(File(card, "settings.json").exists())
         assertEquals(1, after.find(card)?.backups)
+    }
+
+    /** The one the app may not touch after a reset: the player could have kept backups forever. */
+    @Test
+    fun backupsFromBeforeAResetAreNotDeleted() {
+        copyOf()
+        data.use(card)
+        move()
+        trust.write(CopyTrust())
+        now += 2 * SafetyCopies.KEEP_MS
+        copies.prune()
+        assertEquals(1, copies.of(GAME).size)
+        data.use(null)
+        copies.prune()
+        assertEquals(1, copies.of(GAME).size)
+    }
+
+    /** Another app can have changed it since it moved there. */
+    @Test
+    fun aBackupChangedInTheFolderStaysUntrustedOnItsWayBack() {
+        copyOf()
+        data.use(card)
+        move()
+        val manifest = File(kept0(), "manifest.json")
+        manifest.writeText(manifest.readText().replace(saves.path, "/data"))
+        data.use(null)
+        assertFalse(kept().shared)
+        assertFalse(kept().trusted)
+    }
+
+    @Test
+    fun aFolderThatLostItsMarkerIsStillKnown() {
+        copyOf()
+        data.use(card)
+        move()
+        File(card, "savehalla.json").delete()
+        assertEquals(card, data.missing)
+        assertEquals(1, data.find(card)?.backups)
+        data.use(card)
+        assertEquals(card, data.current)
+        assertNull(data.missing)
+        assertTrue(kept().trusted)
+    }
+
+    @Test
+    fun aHugeFileInTheFolderIsNotRead() {
+        settings.write(Settings(deviceName = "Thor"))
+        copyOf()
+        data.use(card)
+        move()
+        val huge = 3L * 1024 * 1024 * 1024
+        listOf(File(card, "settings.json"), File(kept0(), "manifest.json")).forEach { file ->
+            RandomAccessFile(file, "rw").use { it.setLength(huge) }
+        }
+        assertEquals(FoundData(card, null, null, 1), data.find(card))
+        assertEquals(emptyList(), copies.of(GAME))
+        data.copyOut()
+        assertEquals("Thor", data.find(card)?.deviceName)
+    }
+
+    @Test
+    fun aRestoreCutShortIsAskedAboutAgain() {
+        settings.write(Settings(serverUrl = "https://romm.example", deviceId = "d1"))
+        data.use(card)
+        listOf("choice.json", "settings.json").forEach { name -> File(privateDir, name).delete() }
+        listOf("choice.json.bak", "settings.json.bak").forEach { name -> File(privateDir, name).delete() }
+        val fresh = File(dir, "fresh").apply { mkdirs() }
+        val back = JsonFileStore(File(fresh, "settings.json"), Settings.serializer()) { Settings() }
+        val chosen = JsonFileStore(File(fresh, "choice.json"), DataChoice.serializer()) { DataChoice() }
+        val after = DataFolder(fresh, chosen, SafetyCopies(File(fresh, "safety"), { now }))
+        assertFailsWith<IOException> {
+            after.restore(card) {
+                back.write(it.settings)
+                throw IOException("full")
+            }
+        }
+        assertEquals("d1", back.read().lastDeviceId)
+        assertFalse(after.isSettled(back.read(), signedIn = false))
+        after.restore(card) { back.write(it.settings) }
+        assertTrue(after.isSettled(back.read(), signedIn = false))
+        assertEquals(card, after.current)
+        assertFalse(File(card, "settings.old.json").exists())
+        assertEquals("https://romm.example", after.find(card)?.server)
+    }
+
+    @Test
+    fun onlyANewInstallIsAsked() {
+        assertFalse(data.isSettled(Settings(), signedIn = false))
+        assertTrue(data.isSettled(Settings(), signedIn = true))
+        assertTrue(data.isSettled(Settings(backupStarted = true), signedIn = false))
+        assertTrue(data.isSettled(Settings(lastDeviceId = "d"), signedIn = false))
+        data.use(null)
+        assertTrue(data.isSettled(Settings(), signedIn = false))
+    }
+
+    @Test
+    fun anUploadWithFilesLeftToSendIsLookedAtAgain() {
+        val whole = UploadRecord(1, 2, 3, "a.iso")
+        val games = mapOf("/a" to whole, "/b" to whole.copy(rest = listOf("../../secret")))
+        JsonFileStore(File(card, "uploads.json"), UploadRecords.serializer()) { UploadRecords() }
+            .write(UploadRecords(games))
+        assertEquals(UploadRecords(mapOf("/a" to whole)), StoredData.of(card).uploads)
     }
 
     @Test

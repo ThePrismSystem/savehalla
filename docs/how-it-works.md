@@ -166,7 +166,7 @@ these files there:
 - The safety copies. They move there one minute or more after the restore is complete.
 
 If the folder is not empty, SaveHalla makes a `SaveHalla` folder in it. Your RomM sign-in, unfinished
-work and temporary files stay in the private folder.
+work and temporary files stay in the private folder. Use a different folder for each device.
 
 Other apps with access to your files can read and change your folder. Thus SaveHalla continues to
 work from its private folder, and reads your folder only when you restore from it:
@@ -176,6 +176,7 @@ work from its private folder, and reads your folder only when you restore from i
   makes the list of games again.
 - After such a restore, SaveHalla cannot know which save is newer. If a save on the device is
   different from the save in RomM, two-way sync asks you which one to keep.
+- SaveHalla does not delete safety copies from before a reset. You can delete them from the folder.
 - SaveHalla knows the safety copies that it made since the last reset. If a safety copy is older, or
   if another app changed it, SaveHalla restores only files that belong to that one game.
 

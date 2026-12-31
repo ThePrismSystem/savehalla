@@ -204,7 +204,7 @@
     <string name="setup_data_found">%1$s already has SaveHalla data, with %2$s.</string>
     <plurals name="setup_data_backups"><item quantity="one">%d save backup</item><item quantity="other">%d save backups</item></plurals>
     <string name="setup_data_restore">Its settings are for the RomM server %s. Restore them only if that is your server. You then sign in again.</string>
-    <string name="setup_data_fresh">If you start fresh, the save backups stay, and SaveHalla renames the old settings file.</string>
+    <string name="setup_data_fresh">If you start fresh, the save backups stay. SaveHalla renames the old settings file and replaces its other files.</string>
     <string name="action_keep_private">Keep them private</string>
     <string name="action_choose_folder">Choose a folder</string>
     <string name="action_choose_another">Choose another folder</string>

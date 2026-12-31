@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.forceNames
 import io.github.theprismsystem.savehalla.core.store.forceToStorage
+import io.github.theprismsystem.savehalla.core.store.readAtMost
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
@@ -83,12 +84,14 @@ internal class KeptCopy(
         describe(manifest)
     }
 
-    fun manifest(): Manifest =
-        try {
-            JSON.decodeFromString(Manifest.serializer(), File(folder, MANIFEST).readText())
+    fun manifest(): Manifest {
+        val text = File(folder, MANIFEST).readAtMost(MAX_MANIFEST)?.decodeToString()
+        return try {
+            JSON.decodeFromString(Manifest.serializer(), text ?: throw IOException("$folder has no usable manifest"))
         } catch (e: SerializationException) {
             throw IOException("The safety copy in $folder is damaged", e)
         }
+    }
 
     /**
      * The manifest of a copy that holds the files it names, each as long as it was. [read] also compares
@@ -165,6 +168,7 @@ internal class KeptCopy(
 
     private companion object {
         const val MANIFEST = "manifest.json"
+        const val MAX_MANIFEST = 16 * 1024 * 1024
         const val WRITES = "writes.txt"
 
         /** The folder for copies of files from outside the save root. */
