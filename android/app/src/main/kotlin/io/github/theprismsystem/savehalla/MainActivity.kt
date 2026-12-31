@@ -44,7 +44,11 @@ class MainActivity : ComponentActivity() {
             SyncStatusService.startIfWanted(this@MainActivity)
             SyncEmulatorWorker.enqueuePutBacks(applicationContext)
         }
-        val models = AppModels(status, emulators, settings, Asks(which, conflict, versions, uploads), setup)
+        val panel = status.panel
+        panel.onRestore = versions::restore
+        panel.onClose = versions::close
+        lifecycleScope.launch { versions.state.collect { panel.older = it } }
+        val models = AppModels(status, emulators, settings, Asks(which, conflict, versions, uploads, panel), setup)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
         val bottom =
             BottomScreenController(
@@ -54,6 +58,7 @@ class MainActivity : ComponentActivity() {
                     onOpen = models.asks::open,
                     onOlderSaves = models.asks::openOlder,
                     onUploadNow = status::uploadNow,
+                    panel = panel,
                 ),
             )
         lifecycleScope.launch { bottom.showing.collect { status.panelElsewhere.value = it } }

@@ -56,6 +56,8 @@ data class RetroArchConfig(
     val historyFile: String,
     val playlistDir: String,
     val infoDir: String,
+    /** The folder of the installed cores. */
+    val coresDir: String,
     val cloudSync: CloudSync?,
     val overridesDir: String,
     /** The system folder, or null for the content's own. */
@@ -122,6 +124,7 @@ data class RetroArchConfig(
                     ?: "${settings.folder("content_history_directory", appData) ?: appData}/$HISTORY",
                 settings.folder("playlist_directory", "$home/playlists") ?: "$home/playlists",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
+                settings.folder("libretro_directory", "$appData/cores") ?: "$appData/cores",
                 cloudSync(values, settings),
                 // Empty means the folder retroarch.cfg is in.
                 settings.folder("rgui_config_directory", "$home/config") ?: root,

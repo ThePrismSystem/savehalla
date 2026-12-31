@@ -11,13 +11,19 @@ internal object SaveClaims {
     /** Files under the save folders of every Wii that belong to its system. */
     private val WII_SYSTEM = Regex("""^Wii/(?!title/0001000[0145]/).*""", RegexOption.IGNORE_CASE)
 
+    /**
+     * What an Xbox 360 profile keeps for itself, under the dashboard's title ID. It has a file of achievements
+     * for each game, named after the game's ID.
+     */
+    private val XBOX_PROFILE = Regex("""^content/[^/]+/FFFE07D1/.*""", RegexOption.IGNORE_CASE)
+
     /** The files among [files] that some game's saves can be, each card once per game on it. */
     fun unclaimed(
         files: List<String>,
         cardIds: (String) -> List<String>,
     ): Set<SaveClaim> =
         files
-            .filterNot(WII_SYSTEM::matches)
+            .filterNot { WII_SYSTEM.matches(it) || XBOX_PROFILE.matches(it) }
             .flatMap { path ->
                 if (SaveLocator.isCard(path)) cardIds(path).map { SaveClaim(path, it) } else listOf(SaveClaim(path))
             }.toSet()

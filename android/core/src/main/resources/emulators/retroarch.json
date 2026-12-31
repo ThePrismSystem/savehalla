@@ -111,7 +111,9 @@
     "runloop.c runloop_path_set_basename: a game in an archive names its saves after the file in it, in the archive's folder",
     "playlist.c: an entry with no core of its own (DETECT) plays with the playlist's default_core_path",
     "configuration.c auto_overrides_enable: off, no override file is loaded",
-    "frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in <shared>/RetroArch"
+    "frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in <shared>/RetroArch",
+    "configuration.c libretro_directory: the folder of the installed cores",
+    "core_info.c: the .info file of a core names it in corename, and the systems it plays in database"
   ],
   "zipped": [
     "gb",

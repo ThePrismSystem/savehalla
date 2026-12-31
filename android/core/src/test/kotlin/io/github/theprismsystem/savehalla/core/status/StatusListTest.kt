@@ -257,4 +257,16 @@ class StatusListTest {
     fun rowsKnowTheirPlaceInTheList() {
         assertEquals(listOf("Pokemon XG", "Hades", "Rayman", "Halo"), shown().rows.take(4).map { it.title })
     }
+
+    @Test
+    fun aSaveOnlyRommHasDoesNotWait() {
+        val matched = MatchResult.Matched(rom, MatchedBy.HASH)
+        val away = game("Pikmin", matched).copy(onlyInRomm = true, stopped = "Gone")
+        val row = StatusRows.all(emptyList(), emptyList(), listOf(away)).single()
+        assertEquals(RowKind.ONLY_IN_ROMM, row.kind)
+        assertFalse(row.kind.notBackedUp)
+        assertNull(row.problem)
+        val here = StatusRows.all(emptyList(), emptyList(), listOf(away.copy(onlyInRomm = false))).single()
+        assertEquals(RowKind.QUEUED to "Gone", here.kind to here.problem)
+    }
 }

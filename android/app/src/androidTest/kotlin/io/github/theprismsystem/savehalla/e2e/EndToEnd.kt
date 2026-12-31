@@ -3,8 +3,10 @@ package io.github.theprismsystem.savehalla.e2e
 import android.app.Application
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToLog
 import androidx.test.platform.app.InstrumentationRegistry
@@ -122,6 +125,8 @@ class EndToEnd(
     fun exists(matcher: SemanticsMatcher) = rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
     fun click(matcher: SemanticsMatcher) {
+        val scrolls = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)
+        if (exists(matcher and hasAnyAncestor(scrolls))) rule.onNode(matcher).performScrollTo()
         rule.onNode(matcher).performClick()
     }
 

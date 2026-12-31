@@ -8,7 +8,6 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
-import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
@@ -16,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.lostState
+import io.github.theprismsystem.savehalla.core.backup.recordOf
 import io.github.theprismsystem.savehalla.core.backup.settled
 import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.backup.syncedWith
@@ -363,7 +363,7 @@ class PullRunner(
                     it
                         .withState(
                             state.path,
-                            StateRecord(state.slot, sha, state.remote.version, run.stateFolder(state.path)),
+                            state.remote.recordOf(state.slot, sha, run.stateFolder(state.path)),
                         ).copy(
                             snapshot = it.snapshot + written,
                             pulledAtMs = environment.now(),

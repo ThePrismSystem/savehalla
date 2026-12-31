@@ -18,6 +18,8 @@ class GroupStateTest {
         assertEquals(RowKind.NOT_IN_ROMM, of(RowKind.LEFT_OUT, RowKind.NOT_IN_ROMM).kind)
         val underWay = of(RowKind.NOT_IN_ROMM, RowKind.WAITING, RowKind.QUEUED, RowKind.UPLOADING)
         assertEquals(RowKind.WAITING to 3, underWay.kind to underWay.underWay)
+        assertEquals(RowKind.ONLY_IN_ROMM, of(RowKind.ONLY_IN_ROMM).kind)
+        assertEquals(RowKind.UPLOADED to 1, of(RowKind.ONLY_IN_ROMM, RowKind.UPLOADED).let { it.kind to it.onlyInRomm })
         val asked = of(RowKind.FAILED, RowKind.WHICH_GAME)
         assertEquals(RowKind.CONFLICT to 2, asked.kind to asked.games)
         assertEquals(RowKind.FAILED, of(RowKind.WAITING, RowKind.FAILED).kind)

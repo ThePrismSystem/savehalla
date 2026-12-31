@@ -62,7 +62,8 @@ internal class SavedGames(
         // A game synced before counts even while its save is away.
         val synced = stores.records.read().games
         shelf.all.filter { GameKey(pkg, it.path) in synced }.forEach(shelf::open)
-        shelf.save(pkg, both.map { it.path }.toSet())
+        val paths = both.map { it.path }.toSet()
+        shelf.save(pkg, paths, away = paths - here.map { it.path }.toSet())
         noteWithoutFile(areas.filterIsInstance<SaveArea.ById>())
     }
 
@@ -107,8 +108,14 @@ internal class SavedGames(
                 .filter { pkg in it.savedIn }
                 .map { it.path }
                 .toSet()
-        val fresh = gamesIn(area).filter { it.path !in noted }.mapNotNull(shelf::open)
-        shelf.save(pkg, noted + fresh.map { it.path })
+        val fresh = gamesIn(area).filter { it.path !in noted || pkg in it.onlyInRomm }.mapNotNull(shelf::open)
+        val away =
+            shelf.all
+                .filter { pkg in it.onlyInRomm }
+                .map { it.path }
+                .toSet()
+        val now = fresh.map { it.path }.toSet()
+        shelf.save(pkg, noted + now, away - now)
     }
 
     private fun gamesIn(area: SaveArea): List<LocalGame> =

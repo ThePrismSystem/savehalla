@@ -1,9 +1,7 @@
 package io.github.theprismsystem.savehalla.e2e
 
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -83,12 +81,13 @@ class EndToEndDeviceTest {
 
             val older = hasText(e2e.text(R.string.action_older_saves)) and hasClickAction()
             e2e.await("the game's details") { e2e.exists(older) }
-            rule.onNode(older).performScrollTo().performClick()
+            e2e.click(older)
             val restore = hasText(e2e.text(R.string.versions_restore)) and hasClickAction()
             e2e.await("both versions") { rule.onAllNodes(restore).fetchSemanticsNodes().size == 2 }
             // Newest first, so the older version is the second.
-            rule.onAllNodes(restore)[1].performClick()
-            e2e.click(hasText(e2e.text(R.string.versions_restore)) and hasAnyAncestor(isDialog()))
+            rule.onAllNodes(restore)[1].performScrollTo().performClick()
+            e2e.showing(R.string.versions_confirm_title)
+            e2e.click(restore)
             e2e.showing(R.string.versions_restored)
             assertContentEquals(data(first), e2e.read(SAVE)?.let(::data))
 

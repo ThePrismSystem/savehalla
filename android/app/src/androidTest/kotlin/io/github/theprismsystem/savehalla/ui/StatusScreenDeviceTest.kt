@@ -47,6 +47,8 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.ui.shell.LEGEND_TAG
 import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
+import io.github.theprismsystem.savehalla.ui.status.PanelPage
+import io.github.theprismsystem.savehalla.ui.status.PanelState
 import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
@@ -178,20 +180,28 @@ class StatusScreenDeviceTest {
         gameRow("Luigi's Mansion").assertIsFocused()
     }
 
+    private fun inLegend(id: Int) =
+        rule.onNode(hasText(" ${text(id)}", substring = true) and hasAnyAncestor(hasTestTag(LEGEND_TAG)))
+
+    @Test
+    fun withoutQuestionsXIsNotOffered() {
+        shows(recent)
+        inLegend(R.string.action_details).assertIsDisplayed()
+        inLegend(R.string.legend_answer_next).assertDoesNotExist()
+    }
+
     @Test
     fun legendSaysWhatTheButtonsDo() {
         show()
+        rule.onNodeWithText("A ${text(R.string.action_answer)}").assertIsDisplayed()
+        inLegend(R.string.legend_answer_next).assertIsDisplayed()
+        gameRow("Crazy Taxi").performClick()
         listOf(
             R.string.action_older_saves,
+            R.string.action_details,
             R.string.legend_answer_next,
             R.string.action_upload_now,
-            R.string.legend_consoles,
-        ).forEach {
-            rule
-                .onNode(
-                    hasText(text(it), substring = true) and hasAnyAncestor(hasTestTag(LEGEND_TAG)),
-                ).assertIsDisplayed()
-        }
+        ).forEach { inLegend(it).assertIsDisplayed() }
     }
 
     @Test
@@ -252,11 +262,13 @@ class StatusScreenDeviceTest {
         rule.setContent {
             SaveHallaTheme {
                 StatusScreen(
-                    StatusUiState(Summary.AllInRomm, emptyList(), emptyList(), emptyMap(), false, now, now),
+                    StatusUiState(Summary.AllInRomm, needs, emptyList(), emptyMap(), false, now, now),
                     StatusActions(onAnswerNext = { answered++ }),
                 )
             }
         }
+        // Its list is empty, so no row can have the focus.
+        filter(R.string.filter_not_backed_up)
         rule.waitForIdle()
         // As the system sends it: only a key from the window's own queue counts as unhandled.
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_X)
@@ -418,14 +430,11 @@ class StatusScreenDeviceTest {
         gameRow("Fable").assertIsFocused()
         press(Key.ButtonA)
         assertEquals(listOf("Fable"), opened)
-        press(Key.ButtonR1)
+        press(Key.DirectionDown)
         header("Nintendo Switch").assertIsFocused()
         press(Key.DirectionCenter)
-        gameRow("Hades").assertIsDisplayed()
-        press(Key.ButtonL1)
-        header("Xbox").assertIsFocused()
-        press(Key.ButtonL1)
-        header("Xbox").assertIsFocused()
+        press(Key.DirectionDown)
+        gameRow("Celeste").assertIsFocused().assertIsDisplayed()
     }
 
     /** Far more games than fit, so the next console isn't on the screen and its line stays over its games. */
@@ -441,8 +450,6 @@ class StatusScreenDeviceTest {
         gameRow("Game 004").assertIsFocused()
         val line = header("GameCube").getUnclippedBoundsInRoot()
         assertTrue(gameRow("Game 004").getUnclippedBoundsInRoot().top >= line.bottom - 1.dp)
-        press(Key.ButtonR1)
-        header("PSP").assertIsFocused().assertIsDisplayed()
     }
 
     @Test
@@ -491,7 +498,7 @@ class StatusScreenDeviceTest {
             list.performScrollToNode(hasText(reason.name))
             gameRow(reason.name).performClick()
             rule.onNodeWithText(text(text)).assertExists()
-            rule.onNodeWithText(text(R.string.slot_empty)).assertDoesNotExist()
+            rule.onNodeWithText(text(R.string.slot_none)).assertDoesNotExist()
         }
     }
 
@@ -504,17 +511,31 @@ class StatusScreenDeviceTest {
                 MatchedBy.TITLE to text(R.string.found_by_title),
                 MatchedBy.ANSWER to text(R.string.found_by_answer),
             )
-        shows(
+        val rows =
             found.keys.map {
                 row(it.name, RowKind.UPLOADED)
                     .copy(matchedBy = it, titleId = "0100", emulator = "Asterwake + Peanuts", sharesSave = true)
-            },
-        )
+            }
+        val panel = PanelState()
+        shows(rows, actions = StatusActions(panel = panel))
         found.forEach { (by, text) ->
             toRow(by.name).performClick()
+            rule.runOnIdle { panel.show(rows.single { it.title == by.name }, PanelPage.DETAILS) }
             rule.onNodeWithText(text).assertExists()
+            rule.runOnIdle(panel::close)
         }
+        rule.runOnIdle { panel.show(rows.last(), PanelPage.DETAILS) }
         rule.onNodeWithText(text(R.string.games_same_save).format("Asterwake and Peanuts")).assertExists()
+    }
+
+    /** On a small screen the buttons are below what fits, and on a large one nothing scrolls. */
+    private fun tapOlder() {
+        val older = hasText(text(R.string.action_older_saves)) and hasClickAction()
+        val scrolls = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)
+        if (rule.onAllNodes(older and hasAnyAncestor(scrolls)).fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNode(older).performScrollTo()
+        }
+        rule.onNode(older).performClick()
     }
 
     @Test
@@ -530,7 +551,7 @@ class StatusScreenDeviceTest {
         val second = rule.onNode(hasText("org.ishiiruka") and SemanticsMatcher.keyIsDefined(NeedsAnswer))
         list.performScrollToNode(hasText("org.ishiiruka"))
         second.performClick()
-        rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
+        tapOlder()
         list.performScrollToNode(hasText("org.ishiiruka"))
         second.performClick()
         assertEquals(List(2) { "org.ishiiruka" to "Kirby" }, opened.toList())
@@ -541,7 +562,7 @@ class StatusScreenDeviceTest {
         var older = 0
         val asks = listOf(row("Kirby", RowKind.CONFLICT))
         shows(emptyList(), asks, actions = StatusActions(onOlderSaves = { older++ }))
-        rule.onNode(hasText(text(R.string.action_older_saves)) and hasClickAction()).performScrollTo().performClick()
+        tapOlder()
         rule.runOnIdle { assertEquals(1, older) }
     }
 

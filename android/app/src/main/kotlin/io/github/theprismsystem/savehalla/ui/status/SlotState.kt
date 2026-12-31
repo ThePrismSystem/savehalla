@@ -15,5 +15,6 @@ fun slotsOf(kind: RowKind): Pair<SlotState, SlotState> =
         RowKind.UPLOADING, RowKind.WAITING, RowKind.QUEUED -> SlotState.FILLED to SlotState.WAITING
         RowKind.FAILED -> SlotState.FILLED to SlotState.ERROR
         RowKind.NOT_IN_ROMM, RowKind.LEFT_OUT -> SlotState.QUIET to SlotState.EMPTY
+        RowKind.ONLY_IN_ROMM -> SlotState.EMPTY to SlotState.FILLED
         RowKind.WHICH_GAME, RowKind.CONFLICT -> SlotState.FILLED to SlotState.NEEDS_ANSWER
     }

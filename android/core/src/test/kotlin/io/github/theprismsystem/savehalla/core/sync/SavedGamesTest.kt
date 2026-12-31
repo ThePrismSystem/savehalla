@@ -408,6 +408,39 @@ class SavedGamesTest : ShippedSyncFixture() {
         sync(definitions, hashLimit = 1, forPackage = dolphinPkg)
         assertTrue(SyncStep.Reading(twin.name) in steps)
     }
+
+    @Test
+    fun aSaveOnlyRommHasIsToldFromOneThatIsHere() {
+        disc("Game 1.iso", "GX01")
+        disc("Game 2.iso", "GX02")
+        roms += rom(9, "Game 1.iso", "ngc", titleId = "GX01")
+        roms += rom(8, "Game 2.iso", "ngc", titleId = "GX02")
+        remoteSaves = listOf(inRomm(9), inRomm(8))
+        gci("GX02")
+        syncDolphin(SyncMode.BACKUP_ONLY)
+        assertEquals(setOf(dolphinPkg), listed("Game 1.iso").onlyInRomm)
+        assertEquals(emptySet(), listed("Game 2.iso").onlyInRomm)
+        gci("GX01")
+        syncDolphin(SyncMode.BACKUP_ONLY)
+        assertEquals(emptySet(), listed("Game 1.iso").onlyInRomm)
+    }
+
+    /** The profile's own folder has a file of achievements for each game played. */
+    @Test
+    fun anXboxProfileHoldsNoSaves() {
+        val xendroid = "xendroid.compose"
+        val content = "$SHARED/Android/data/$xendroid/files/compose/content/E03000003B7328F0"
+        File(games, "Halo.iso").writeText("disc")
+        identities["Halo.iso"] = GameIdentity("xbox360", "4D5307E6", "4D5307E6", "4D5307E6", 0)
+        roms += rom(9, "Halo.iso", "xbox360", titleId = "4D5307E6")
+        settings.update { it.copy(watched = setOf(xendroid)) }
+        put("$content/FFFE07D1/00010000/E03000003B7328F0/4D5307E6.gpd")
+        sync(definitions, forPackage = xendroid)
+        assertEquals(emptySet(), found().keys)
+        put("$content/4D5307E6/00000001/save")
+        sync(definitions, forPackage = xendroid)
+        assertEquals(setOf("Halo.iso"), found().keys)
+    }
 }
 
 private const val MINUTE = 60_000L

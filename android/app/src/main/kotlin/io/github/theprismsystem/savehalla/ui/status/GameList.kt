@@ -86,7 +86,6 @@ internal fun GameList(
     AsksInView(
         shown.asking.isNotEmpty(),
     ) { list.animateScrollToItem(if (lines.problems.open) lines.problems.items else 0) }
-    LaunchedEffect(lines.jumpTo) { current.jumpTo?.let { list.scrollToItem(current.placeOf(it)) } }
     val header = with(LocalDensity.current) { LIST_ROW_HEIGHT.toPx() }
     val spec = remember(header) { UnderHeader(header) }
     BoxWithConstraints(modifier) {
@@ -116,10 +115,9 @@ internal fun GameList(
                     SectionHeader(company, state.onThor, first && !above)
                 }
                 consoles(shown.consoles, lines.consoles, heading, row) { group ->
-                    val takesFocus = lines.jumpTo == group.name || (!focused && "console:${group.name}" == first)
+                    val takesFocus = !focused && "console:${group.name}" == first
                     ConsoleLine(group, lines.consoles, columns, takesFocus) {
                         focused = true
-                        current.jumpTo = null
                     }
                 }
             }
@@ -216,6 +214,7 @@ private fun detailOf(state: GroupState): String {
             state.failed > 0 -> R.plurals.group_failed to state.failed
             state.underWay > 0 -> R.plurals.group_under_way to state.underWay
             state.notBackedUp > 0 -> R.plurals.group_not_backed_up to state.notBackedUp
+            state.onlyInRomm > 0 -> R.plurals.group_only_in_romm to state.onlyInRomm
             else -> return stringResource(R.string.group_in_romm)
         }
     return pluralStringResource(text, count, count)

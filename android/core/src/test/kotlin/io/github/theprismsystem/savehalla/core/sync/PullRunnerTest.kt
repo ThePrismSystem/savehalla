@@ -25,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -350,7 +351,9 @@ class PullRunnerTest : PullRunnerFixture() {
         assertEquals("state from RomM", File(root, STATE).readText())
         assertEquals("old state", File(kept().single(), STATE).readText())
         val folder = File(root, STATE).parent
-        val recorded = StateRecord(1, sha256("state from RomM"), md5(STATE_BODY), folder)
+        val recorded =
+            StateRecord(1, sha256("state from RomM"), md5(STATE_BODY), folder, record().states[STATE]?.rommAtMs)
+        assertNotNull(recorded.rommAtMs)
         assertEquals(mapOf(STATE to recorded), record().states)
         assertEquals(listOf("state 5"), source.downloads)
     }

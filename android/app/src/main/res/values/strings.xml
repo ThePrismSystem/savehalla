@@ -7,10 +7,12 @@
     <string name="this_thor">This Thor</string>
     <string name="this_device">This device</string>
     <string name="this_device_inline">this device</string>
+    <string name="this_thor_inline">this Thor</string>
     <string name="romm">RomM</string>
 
     <!-- Status: summary sentence -->
-    <string name="status_all_in_romm">Every save for your RomM games is in RomM.</string>
+    <string name="status_all_in_romm">Every save on this device is in RomM.</string>
+    <string name="status_all_in_romm_thor">Every save on this Thor is in RomM.</string>
     <plurals name="status_left_out"><item quantity="one">One game isn\'t backed up. The others are in RomM.</item><item quantity="other">%d games aren\'t backed up. The others are in RomM.</item></plurals>
     <string name="status_uploading_one">Uploading %1$s.</string>
     <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
@@ -44,6 +46,7 @@
     <plurals name="group_failed"><item quantity="one">%d failed</item><item quantity="other">%d failed</item></plurals>
     <plurals name="group_under_way"><item quantity="one">%d waiting to sync</item><item quantity="other">%d waiting to sync</item></plurals>
     <plurals name="group_asking"><item quantity="one">%d needs an answer</item><item quantity="other">%d need an answer</item></plurals>
+    <plurals name="group_only_in_romm"><item quantity="one">%d only in RomM</item><item quantity="other">%d only in RomM</item></plurals>
     <plurals name="group_not_backed_up"><item quantity="one">%d not backed up</item><item quantity="other">%d not backed up</item></plurals>
     <string name="status_col_slots">%1$s · RomM</string>
     <plurals name="state_which_game"><item quantity="one">Same as another file</item><item quantity="other">%d matches, pick one</item></plurals>
@@ -51,6 +54,7 @@
     <string name="state_uploading">Uploading</string>
     <string name="state_waiting">Waiting for RomM</string>
     <string name="state_queued">Waiting to sync</string>
+    <string name="state_only_in_romm">Only in RomM</string>
     <string name="state_failed">Sync failed</string>
     <string name="state_conflict">Two saves, pick one</string>
     <string name="state_conflict_slot">State %d: pick one</string>
@@ -66,21 +70,45 @@
     <string name="detail_synced">Your latest save is in RomM.</string>
     <string name="detail_uploading">SaveHalla is sending your latest save to RomM.</string>
     <string name="detail_waiting">Your latest save isn\'t in RomM yet. SaveHalla sends it once it can reach RomM.</string>
-    <string name="detail_queued">Your latest save is waiting to sync.</string>
+    <string name="detail_synced_state">Your latest save state is in RomM. This game has no save on this device.</string>
+    <string name="detail_synced_both">Your latest saves are in RomM.</string>
+    <string name="detail_queued">Your latest save waits for the next sync of %s. The sync starts by itself.</string>
+    <string name="detail_not_sent">This device has a save of this game that isn\'t in RomM yet. SaveHalla sends it at the next sync of %s. To sync now, choose Upload now.</string>
+    <string name="detail_stopped">This device has a save of this game that isn\'t in RomM yet. The last sync of %s stopped:</string>
+    <string name="detail_away">RomM has a save of this game, but this device has none. In Back up only, SaveHalla doesn\'t copy it here by itself. To get it, open Older saves and choose Restore.</string>
+    <string name="detail_away_two_way">RomM has a save of this game, but this device has none. SaveHalla copies it here at the next sync, if this emulator can read it.</string>
+    <string name="detail_away_unreadable">RomM has saves or save states of this game, but none that SaveHalla can restore to this emulator.</string>
     <string name="detail_failed">The last sync of this game failed.</string>
     <string name="detail_failed_retry">The last sync of this game failed. The next try is at %s.</string>
-    <string name="detail_saved_with">Saved with %1$s %2$s.</string>
-    <plurals name="detail_states"><item quantity="one">Save state: slot %s.</item><item quantity="other">Save states: slots %s.</item></plurals>
-    <string name="found_label">How SaveHalla found this game in RomM</string>
     <string name="found_by_file">Both have the same game file.</string>
     <string name="found_by_id">Both have the same game ID (%s).</string>
     <string name="found_by_title">Both have the same name.</string>
     <string name="found_by_answer">You picked it.</string>
     <string name="action_answer">Answer</string>
+    <string name="action_details">Details</string>
+    <string name="action_back">Back</string>
+    <string name="details_found">How it was found</string>
+    <string name="details_name">Name in RomM</string>
+    <string name="details_save">Save on %s</string>
+    <string name="details_states">Save states on %s</string>
+    <string name="details_file">Game file</string>
+    <string name="details_version">Saved with</string>
+    <string name="details_core">Core</string>
+    <string name="details_shared">Shared save</string>
+    <string name="details_slot">Slot in RomM</string>
+    <string name="details_last">Last sync</string>
+    <string name="details_sent">%s. Sent to RomM.</string>
+    <string name="details_came_down">%s. Copied from RomM.</string>
+    <string name="details_never">Never</string>
     <string name="action_older_saves">Older saves</string>
-    <string name="legend_consoles">Change console</string>
-    <plurals name="slot_versions"><item quantity="one">%d save</item><item quantity="other">%d saves</item></plurals>
     <string name="slot_empty">No save</string>
+    <string name="slot_none">None</string>
+    <string name="slot_unread">Not read yet</string>
+    <string name="slot_in_romm">In RomM</string>
+    <string name="slot_save">Save</string>
+    <plurals name="slot_save_kept"><item quantity="one">Save · %d kept</item><item quantity="other">Save · %d kept</item></plurals>
+    <string name="slot_state">Save state</string>
+    <string name="slot_state_in">Save state, slot %d</string>
     <string name="action_upload_now">Upload now</string>
     <string name="legend_answer_next">Answer next</string>
     <string name="last_check">RomM\'s games last read %s</string>
@@ -102,19 +130,21 @@
     <string name="upload_no_platform">%2$s can\'t be uploaded because RomM has no %1$s platform. SaveHalla tries again once you add the platform in RomM.</string>
     <string name="upload_failed_again">Couldn\'t upload %1$s: %2$s. SaveHalla will try again.</string>
     <string name="upload_failed">Couldn\'t upload %1$s: %2$s. SaveHalla tries again once the file changes.</string>
-    <string name="versions_title">Older saves of %s</string>
-    <string name="versions_row">%1$s · from %2$s</string>
     <string name="versions_empty">RomM has no older saves of this game.</string>
     <string name="versions_restore">Restore</string>
-    <string name="versions_confirm_title">Restore the save from %1$s?</string>
+    <string name="versions_in_romm">In RomM</string>
+    <string name="versions_from">From %s</string>
+    <string name="versions_from_newest">From %s · newest</string>
+    <string name="versions_working">Restoring the save</string>
+    <string name="versions_confirm_title">Restore this save?</string>
     <string name="versions_confirm_body">It replaces the save on this device and becomes the newest save in RomM. SaveHalla backs up your current save first, so you can undo this.</string>
     <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
     <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
     <string name="versions_failed">SaveHalla couldn\'t restore this save. The save on this device didn\'t change. %1$s</string>
     <string name="versions_incomplete">The restore stopped partway, and the save on this device is damaged. The next sync puts back the save from before. Don\'t play this game until then.</string>
     <string name="versions_copies_title">Backups on this device</string>
+    <string name="versions_copies_thor">Backups on this Thor</string>
     <string name="versions_copies_help">SaveHalla made these before it replaced a save. You choose in Settings how long it keeps them.</string>
-    <string name="versions_copy_state">%1$s · save state, slot %2$d</string>
     <string name="versions_confirm_copy_body">It replaces the save on this device and becomes the newest save in RomM. SaveHalla backs up your current save first, so you can undo this. If games share this memory card, their saves on it go back too.</string>
     <string name="versions_sign_in">RomM didn\'t accept this device\'s sign-in. Sign in again to see this game\'s saves.</string>
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
@@ -160,6 +190,8 @@
 
     <!-- Emulators -->
     <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game with saves</item><item quantity="other">Version %1$s · %2$d games with saves</item></plurals>
+    <string name="emu_on">%1$d of %2$d on</string>
+    <string name="emu_turn_on_all">Turn on all</string>
     <string name="emu_row_version">Version %s</string>
     <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up.</string>
     <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up.</item></plurals>
@@ -308,7 +340,7 @@
     <string name="channel_status_desc">Shows whether your saves are in RomM.</string>
     <string name="channel_attention">Questions and problems</string>
     <string name="channel_attention_desc">Questions SaveHalla has for you, and problems that stop a sync.</string>
-    <string name="notif_all_in_romm">Every save for your RomM games is in RomM</string>
+    <string name="notif_all_in_romm">Every save on this device is in RomM</string>
     <string name="notif_uploading">Uploading %s</string>
     <string name="notif_waiting">Waiting for RomM</string>
     <string name="notif_helper_stopped_title">Root helper stopped</string>

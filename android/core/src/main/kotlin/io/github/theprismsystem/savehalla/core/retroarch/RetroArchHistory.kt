@@ -76,7 +76,8 @@ object RetroArchHistory {
 
     private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull
 
-    private fun coreName(corePath: String): String? {
+    /** The core in the file at [corePath], or null for another file. */
+    fun coreName(corePath: String): String? {
         val file = corePath.substringAfterLast('/')
         return SUFFIXES.firstOrNull { file.endsWith(it) }?.let { file.removeSuffix(it) }
     }

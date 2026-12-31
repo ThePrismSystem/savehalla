@@ -87,10 +87,14 @@ internal class GameShelf(
         return games[read.path]
     }
 
-    /** Writes what was read, and with [savedIn], that [pkg] has saves of just the games at these paths. */
+    /**
+     * Writes what was read, and with [savedIn], that [pkg] has saves of just the games at these paths. RomM has
+     * the saves of the ones that are [away], and this device has none.
+     */
     fun save(
         pkg: String = "",
         savedIn: Set<String>? = null,
+        away: Set<String> = emptySet(),
     ) {
         val ids =
             games.values
@@ -99,7 +103,7 @@ internal class GameShelf(
                 .toSet()
         val now = { games: List<LocalGame> ->
             games.map { stored ->
-                val game = marked(read(stored), pkg, savedIn)
+                val game = marked(read(stored), pkg, savedIn, away)
                 if (game.standsIn && game.titleId in ids) game.copy(standsIn = false) else game
             }
         }
@@ -115,19 +119,35 @@ internal class GameShelf(
         unsaved[stored.path]
             ?.takeIf { it.size == stored.size && it.mtimeMs == stored.mtimeMs }
             // Another emulator's sync may have taken it for its game meanwhile.
-            ?.let { it.copy(savedIn = stored.savedIn, standsIn = it.standsIn || stored.standsIn) }
+            ?.let {
+                it.copy(
+                    savedIn = stored.savedIn,
+                    onlyInRomm = stored.onlyInRomm,
+                    standsIn = it.standsIn || stored.standsIn,
+                )
+            }
             ?: stored
 
     private fun marked(
         game: LocalGame,
         pkg: String,
         savedIn: Set<String>?,
-    ): LocalGame =
-        when {
-            savedIn == null || (game.path in savedIn) == (pkg in game.savedIn) -> game
-            game.path in savedIn -> game.copy(savedIn = game.savedIn + pkg)
-            else -> game.copy(savedIn = game.savedIn - pkg)
+        away: Set<String>,
+    ): LocalGame {
+        if (savedIn == null) return game
+        val here = game.savedIn.with(pkg, game.path in savedIn)
+        val inRomm = game.onlyInRomm.with(pkg, game.path in away)
+        return if (here == game.savedIn && inRomm == game.onlyInRomm) {
+            game
+        } else {
+            game.copy(savedIn = here, onlyInRomm = inRomm)
         }
+    }
+
+    private fun Set<String>.with(
+        pkg: String,
+        has: Boolean,
+    ) = if (has) this + pkg else this - pkg
 
     private companion object {
         /** How many IDs are read between two writes. */

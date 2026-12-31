@@ -25,6 +25,8 @@ data class LocalGame(
     val contentSize: Long? = null,
     /** The emulator packages that have a save of it, or play a game RomM has a save of that this file is. */
     val savedIn: Set<String> = emptySet(),
+    /** Those of [savedIn] that have no save of it on this device. RomM has one. */
+    val onlyInRomm: Set<String> = emptySet(),
     /** An update or DLC file taken for its game, as no other file is known to have that game's ID. */
     val standsIn: Boolean = false,
     /** It gave no ID with the emulator's key either, so the key is no reason to open it again. */
@@ -100,7 +102,12 @@ data class LibraryIndex(
                 when {
                     later == null -> game
                     later.identity != null && !later.hasNoRealId -> later
-                    else -> game.copy(hashes = game.hashes ?: later.hashes, savedIn = later.savedIn)
+                    else ->
+                        game.copy(
+                            hashes = game.hashes ?: later.hashes,
+                            savedIn = later.savedIn,
+                            onlyInRomm = later.onlyInRomm,
+                        )
                 }
             }
         val installed = now.games.filter { it.installedBy != null }
