@@ -101,9 +101,17 @@ class ConflictScreenDeviceTest {
     @Test
     fun aSaveFromAnotherEmulatorHereNamesIt() {
         val conflict = Conflict(KIRBY.game.path, 1, DOLPHIN)
-        show(ConflictUiState(conflict, "Kirby Air Ride", null, now, now, "Odin", "Peanuts", "Asterwake"))
+        show(ConflictUiState(conflict, "Kirby Air Ride", null, now, now, null, "Peanuts", "Asterwake"))
         rule.onNodeWithText(context.getString(R.string.save_played_in, "Peanuts")).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.save_played_in, "Asterwake")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.save_upload_date_note)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSavePlayedOnAnotherDeviceNamesBoth() {
+        val conflict = Conflict(KIRBY.game.path, 1, DOLPHIN)
+        show(ConflictUiState(conflict, "Kirby Air Ride", null, now, now, "Odin", "Dolphin", "Dolphin"))
+        rule.onNodeWithText(context.getString(R.string.save_played_on, "Dolphin", "Odin")).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.save_upload_date_note)).assertDoesNotExist()
     }
 
