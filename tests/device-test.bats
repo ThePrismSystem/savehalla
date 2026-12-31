@@ -62,3 +62,28 @@ raw_run() {
   run wifi_is_default "Active default network: none"$'\n'"$mobile"
   [ "$status" -ne 0 ]
 }
+
+@test "become_root tries again while adb has no connection yet" {
+  local calls="$BATS_TEST_TMPDIR/calls"
+  # shellcheck disable=SC2329 # wait_until calls it
+  sleep() { :; }
+  fake_adb() {
+    if [ "$1" = root ]; then
+      echo x >>"$calls"
+      [ "$(wc -l <"$calls")" -ge 3 ]
+    elif [ "$1" = shell ]; then
+      echo 0
+    fi
+  }
+  ADB=fake_adb run become_root
+  [ "$status" -eq 0 ]
+  [ "$(wc -l <"$calls")" -eq 3 ]
+}
+
+@test "become_root fails when adb never gets root" {
+  # shellcheck disable=SC2329 # wait_until calls it
+  sleep() { :; }
+  never_root() { [ "$1" != root ]; }
+  ADB=never_root run become_root
+  [ "$status" -ne 0 ]
+}
