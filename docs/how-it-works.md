@@ -155,7 +155,7 @@ format and its own save in RomM.
 
 Peanuts Native and Eden do not play Switch 2 games, so SaveHalla ignores those games for them.
 
-The Games screen has a row for each emulator that has a save of a game. If two emulators use the same
+The Status screen has a row for each emulator that has a save of a game. If two emulators use the same
 save file in the same folder, the game has one row with the names of both.
 
 In Peanuts Native, Asterwake and Banana Native, you can choose a save folder for each game. Choose a
@@ -163,22 +163,22 @@ folder that holds only the saves of that game. If the folder also holds other sa
 SaveHalla cannot tell which files are the save. It then leaves the save of that game alone. The
 Status screen tells you which folder to change.
 
-### Safety copies
+### Backups on the device
 
-Before SaveHalla writes a save from RomM, it copies the device's files for that save to its
-private folder. The setup and the Settings screen call these copies save backups. If the write fails, SaveHalla restores these files and removes the files that the
-write added. If you start the emulator during a long write, SaveHalla does the same.
+Before SaveHalla writes a save from RomM, it makes a backup: it copies the device's files for that
+save to its private folder. If the write fails, SaveHalla restores these files and removes the files
+that the write added. If you start the emulator during a long write, SaveHalla does the same.
 
 If the app stops before the write is complete, the next sync restores the files first. You can
-play the game before that sync. Thus SaveHalla first makes a safety copy of the files as they are,
-and tells you.
+play the game before that sync. Thus SaveHalla first makes a backup of the files as they are, and
+tells you.
 
-The Versions screen lists the copies and can restore them. SaveHalla deletes them after 30 days,
-unless you set "Keep save backups" to Forever in Settings.
+Older saves lists the backups of a game and can restore them. SaveHalla deletes them after 30 days,
+unless you set "Keep backups" to Forever in Settings.
 
 ### Your data folder
 
-SaveHalla keeps its settings and safety copies in its private folder. Only SaveHalla and apps with
+SaveHalla keeps its settings and backups in its private folder. Only SaveHalla and apps with
 root can open that folder. If you uninstall SaveHalla, clear its data or reset the device, Android
 deletes the folder.
 
@@ -187,7 +187,7 @@ these files there:
 
 - A copy of its settings, your answers, the sync history, the list of your games, the list of RomM's
   games, and the list of uploaded games. SaveHalla updates this copy after each change.
-- The safety copies. They move there one minute or more after the restore is complete.
+- The backups. They move there one minute or more after the restore is complete.
 
 If the folder is not empty, SaveHalla makes a `SaveHalla` folder in it. Your RomM sign-in, unfinished
 work and temporary files stay in the private folder. Use a different folder for each device.
@@ -200,12 +200,12 @@ work from its private folder, and reads your folder only when you restore from i
   makes the list of games again.
 - After such a restore, SaveHalla cannot know which save is newer. If a save on the device is
   different from the save in RomM, two-way sync asks you which one to keep.
-- SaveHalla does not delete safety copies from before a reset. You can delete them from the folder.
-- SaveHalla knows the safety copies that it made since the last reset. If a safety copy is older, or
-  if another app changed it, SaveHalla restores only files that belong to that one game.
+- SaveHalla does not delete backups from before a reset. You can delete them from the folder.
+- SaveHalla knows the backups that it made since the last reset. If a backup is older, or if another
+  app changed it, SaveHalla restores only files that belong to that one game.
 
 If SaveHalla cannot open the folder, for example because the SD card is out, the Status screen tells
-you. Saves continue to sync, and new safety copies stay in the private folder until the folder is
+you. Saves continue to sync, and new backups stay in the private folder until the folder is
 back.
 
 ### Shared memory cards
@@ -232,12 +232,12 @@ The question shows a date for each save:
 
 You then have three choices:
 
-- Press A to keep RomM's save. SaveHalla keeps a safety copy of the device's save.
-- Press B to keep the device's save. RomM keeps its save as an older version, up to your version
-  limit.
+- Press A to keep RomM's save. SaveHalla makes a backup of the device's save.
+- Press B to keep the device's save. RomM's save stays in RomM as an older save, up to the number
+  that you set.
 - Press X to decide later.
 
-RomM has no older versions of save states. If you keep the device's state, it replaces RomM's
+RomM keeps no older save states. If you keep the device's state, it replaces RomM's
 state permanently.
 
 There is also a conflict when RomM refuses an upload because a different device saved to the slot
@@ -264,33 +264,46 @@ The discs of one game can be separate files, such as `Game (Disc 1).chd` and `Ga
 SaveHalla syncs them as one game. If each disc has its own save file, SaveHalla syncs the newest
 file. This occurs, for example, in RetroArch without a playlist.
 
-## Older versions
+## The Status screen
 
-RomM keeps each upload as a version of the game's save. "Keep previous versions" sets the maximum
-number of versions, and the default is 10. The limit applies to each slot, so in Back up only each
-device has its own limit. With No limit, RomM uses its own limit. That is 50 versions for each
-slot, unless the RomM administrator changed it.
+The Status screen lists every game that has a save, in groups by console. The consoles are in order of
+their company, and then of their year. All of them are closed at first.
 
-To see the versions of a game that RomM has, tap the game on the Games screen, or press Y on it.
-The list shows the newest version first, with the time and the device of each one. It contains the
-versions of both sync modes, and each row shows its mode. "Backup" is a version in this device's own
-slot, and "Two-way sync" is one in the slot `autosave`. If two emulators have a save of the game, the
-list shows the saves of the emulator in the row that you opened.
+- "Find a game" searches the names of the games.
+- Recent shows the last 20 games that synced. Needs an answer shows the questions. Not backed up shows
+  the games whose saves stay on the device.
+- The two marks at the end of a row are this device and RomM. A filled mark has the latest save.
+- If SaveHalla cannot back up a game, its row is grey and gives a short reason. The details give the
+  full reason and tell you what to do.
+- With a gamepad, L1 and R1 go to the previous and the next console.
 
-Restore copies a version to the device. Close the emulator first. SaveHalla then does these steps:
+## Older saves
 
-1. It copies the current save to its safety folder, as in two-way sync.
-2. It writes the version to the device.
-3. It uploads the version, which becomes the newest save in RomM. In two-way sync, your other
+RomM keeps the earlier saves of a game. "Older saves to keep" sets the maximum number, and the default
+is 10. The limit applies to each slot, so in Back up only each device has its own limit. With No
+limit, RomM uses its own limit. That is 50 saves for each slot, unless the RomM administrator changed
+it.
+
+To see the older saves of a game, select the game on the Status screen and press A, or tap "Older
+saves" in its details. The list shows the newest save first, with the time and the device of each one.
+It contains the saves of both sync modes: those in this device's own slot, and those in the slot
+`autosave` of two-way sync. If two emulators have a save of the game, the list shows the saves of the
+emulator in the row that you opened.
+
+Restore copies a save to the device. Close the emulator first. SaveHalla then does these steps:
+
+1. It makes a backup of the current save, as in two-way sync.
+2. It writes the older save to the device.
+3. It uploads that save, which becomes the newest save in RomM. In two-way sync, your other
    devices also get it.
 
-SaveHalla writes the version of a RetroArch game to the save folder of its core. It writes the
-version of a WatermelonDS game to the folder of the game, or to the folder that you chose in
+SaveHalla writes the save of a RetroArch game to the save folder of its core. It writes the save
+of a WatermelonDS game to the folder of the game, or to the folder that you chose in
 WatermelonDS.
 
-Below RomM's versions, the screen lists the safety copies of that game on this device. Restore
-works the same way for them. If games share a memory card, a copy of the card also restores the
-saves of the other games on it.
+Below RomM's saves, the screen lists the backups of that game on this device. Restore works the same
+way for them. If games share a memory card, a backup of the card also restores the saves of the other
+games on it.
 
 ## The helper
 
@@ -385,7 +398,7 @@ each save on the device and in RomM:
 
 If a save has the ID of a RomM game, but SaveHalla cannot find the file of that game, the Emulators
 screen gives the name of the game. An update or DLC file of a Switch game is not a game of its own.
-SaveHalla shows only the base game. If SaveHalla does not find a file of the base game, it uses the
+SaveHalla finds this out from the ID in the file, and shows only the base game. If SaveHalla does not find a file of the base game, it uses the
 update or DLC file for the save.
 
 SaveHalla cannot always find a game that you renamed if its only save is in RomM. This occurs when
@@ -408,8 +421,9 @@ SaveHalla matches a file to a RomM game in this order:
    name of the file, on the device and in RomM. This applies to the systems whose games all have an ID.
 4. By name: the name of the file agrees with the name of a RomM game for that system. SaveHalla
    ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
-   regions must agree. If SaveHalla knows both game IDs, the IDs must also agree. The Games screen
-   shows "Matched by name" for these games.
+   regions must agree. If SaveHalla knows both game IDs, the IDs must also agree.
+
+The details of a game on the Status screen tell you how SaveHalla found it in RomM.
 
 If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. You
 can also answer that the game is not in RomM. Its saves then stay on the device.
@@ -417,7 +431,7 @@ can also answer that the game is not in RomM. Its saves then stay on the device.
 SaveHalla matches a save to a game by the ID in the save's file name or header. It matches a save
 state by the name that the emulator gives it. If SaveHalla cannot read the ID of a game from its
 file or from another place, the game can still match a RomM game by file or by name. But SaveHalla
-cannot back up its saves, and the Games screen tells you.
+cannot back up its saves, and the Status screen tells you.
 
 Some games do not need an ID in their file. The saves of RetroArch and WatermelonDS have the name of
 the game's file. For a Switch or Wii U game, SaveHalla can also get the ID from one of these places:
@@ -428,8 +442,9 @@ the game's file. For a Switch or Wii U game, SaveHalla can also get the ID from 
 
 Only one file on the device can have that title.
 
-The header of most Switch games is encrypted, and it contains the ID. If you gave Eden or Peanuts Native
-a `prod.keys` file, SaveHalla reads the key for game headers (`header_key`) from it. It uses no other
+A Switch file (NSP or XCI) is a list of smaller files. SaveHalla reads only the names and the headers
+of these. In many NSP files, the name of the ticket contains the ID. If not, the headers contain it,
+and they are encrypted. If you gave Eden or Peanuts Native a `prod.keys` file, SaveHalla reads the key for game headers (`header_key`) from it. It uses no other
 key. The key stays in memory: SaveHalla does not write it to a file or a log, and does not send it.
 
 ## Games that RomM does not have
@@ -441,7 +456,7 @@ uses only Wi-Fi or a different unmetered network. Before it sends a game, SaveHa
 of the file with RomM's files, so that RomM does not get a game two times.
 
 - SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already
-  have the system. If RomM does not have it, the Games screen shows a note. SaveHalla tries again
+  have the system. If RomM does not have it, the details of the game show a note. SaveHalla tries again
   after you add the system.
 - SaveHalla does not upload these games:
   - games for which you answered "Which game is this?"
@@ -450,9 +465,9 @@ of the file with RomM's files, so that RomM does not get a game two times.
   - playlists with more than one disc
 - SaveHalla uploads a cue or gdi sheet first. It uploads the track files after RomM lists the game.
 - After the upload, SaveHalla asks RomM to scan that system, so that RomM shows the game. It looks
-  again after 15 minutes. If RomM does not allow the scan, the Games screen shows that the upload
+  again after 15 minutes. If RomM does not allow the scan, the details of the game show that the upload
   is complete and that the game waits for RomM's next scan.
-- If SaveHalla cannot upload a game, the Games screen shows the cause. SaveHalla tries again on the
+- If SaveHalla cannot upload a game, its details show the cause. SaveHalla tries again on the
   next run. If RomM refused the file, SaveHalla tries again only after the file changes.
 - A notification shows during the upload of a game, so that Android lets a large upload complete. If
   an upload stops, it starts again from the beginning, after the other games.
@@ -487,8 +502,8 @@ nothing changes.
 - For each upload, it sends the save or save state file, its RomM game, the emulator and its version,
   and the ID of this device. For a Dolphin or PlayStation 2 save state, RomM also gets the name of the
   emulator that made it, in the field for the core. For a save, it also sends the slot and the hash of the file. The slot is
-  the name of the device, or `autosave` in two-way sync. If "Keep previous versions" is a number, RomM
-  deletes the versions above that number.
+  the name of the device, or `autosave` in two-way sync. If "Older saves to keep" is a number, RomM
+  deletes the saves above that number.
 - In two-way sync and for restores, it asks for a game's saves and save states and their files. It also
   asks for the name of the device that made a save.
 - With game uploads on, it sends each game file that RomM does not have, in parts of 8 MiB, and the

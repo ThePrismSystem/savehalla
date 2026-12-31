@@ -47,17 +47,11 @@ class GameListTest {
         )
     private val emulators = mapOf("gamecube" to "Dolphin", "psp" to "PPSSPP")
 
-    private fun rows(filter: GameFilter) = GameList.filtered(GameList.rows(games, matches, emulators), filter)
-
-    @Test
-    fun filtersNeedsAnswer() = assertEquals(listOf("/g/xd.iso"), rows(GameFilter.NEEDS_ANSWER).map { it.path })
-
-    @Test
-    fun filtersNotInRomm() = assertEquals(listOf("/g/homebrew.dol"), rows(GameFilter.NOT_IN_ROMM).map { it.path })
+    private fun rows() = GameList.rows(games, matches, emulators)
 
     @Test
     fun eachRowNamesItsEmulator() {
-        val all = rows(GameFilter.ALL)
+        val all = rows()
         assertEquals(listOf("PPSSPP") + List(4) { "Dolphin" }, all.map { it.group })
         // RomM's game is a GameCube one in this test, and RomM knows better than the file's extension.
         val crisis = GameRow("/p/crisis.cso", "file4.iso", "PPSSPP", matches["/p/crisis.cso"], console = "GameCube")
@@ -68,7 +62,7 @@ class GameListTest {
     fun sortsByName() =
         assertEquals(
             listOf("homebrew", "The Wind Waker", "unscanned", "xd"),
-            rows(GameFilter.ALL).filter { it.group == "Dolphin" }.map { it.title },
+            rows().filter { it.group == "Dolphin" }.map { it.title },
         )
 
     @Test
@@ -188,7 +182,7 @@ class GameListTest {
         val rows = GameList.rows(listOf(game), emptyMap(), switch, notes)
         assertEquals(listOf("asterwake", "peanuts"), rows.map { it.group })
         assertEquals(listOf(LeftOut.SHARED_FOLDER, null), rows.map { it.leftOut })
-        assertEquals(listOf("org.asterwake:$path", "org.peanuts:$path"), rows.map { it.key })
+        assertEquals(listOf(listOf("org.asterwake"), listOf("org.peanuts")), rows.map { it.packages })
         // A game not in RomM has no record. The emulator whose save it is was noted with the file.
         val unsent = GameList.rows(listOf(game), emptyMap(), switch, RowNotes(watched = watched)).single()
         assertEquals("org.banana", unsent.pkg)

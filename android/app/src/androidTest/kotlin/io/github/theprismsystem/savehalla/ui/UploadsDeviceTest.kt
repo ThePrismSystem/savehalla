@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasScrollAction
@@ -8,19 +9,16 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
-import io.github.theprismsystem.savehalla.core.games.GameFilter
-import io.github.theprismsystem.savehalla.core.games.GameRow
-import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.status.RowKind
+import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
-import io.github.theprismsystem.savehalla.ui.games.GamesActions
-import io.github.theprismsystem.savehalla.ui.games.GamesScreen
-import io.github.theprismsystem.savehalla.ui.games.GamesUiState
 import io.github.theprismsystem.savehalla.ui.settings.HelperCardState
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
@@ -29,6 +27,7 @@ import io.github.theprismsystem.savehalla.ui.settings.UploadGamesUi
 import io.github.theprismsystem.savehalla.ui.settings.UploadSignInScreen
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
 import io.github.theprismsystem.savehalla.ui.setup.SignInUi
+import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
 import io.github.theprismsystem.savehalla.ui.status.StatusUiState
@@ -103,42 +102,25 @@ class UploadsDeviceTest {
 
     @Test
     fun gameRommLacksSaysWhereItsUploadStands() {
+        fun missing(
+            title: String,
+            upload: UploadNote,
+        ) = StatusRow("/roms/$title", null, title, "mGBA", RowKind.NOT_IN_ROMM, null, null, upload = upload)
         val rows =
-            listOf(
-                GameRow(
-                    "/roms/gba/Quest.gba",
-                    "Quest",
-                    "mGBA",
-                    MatchResult.NotInRomm,
-                    upload = UploadNote.WaitingForScan,
-                ),
-                GameRow(
-                    "/roms/ps2/Disc.iso",
-                    "Disc",
-                    "NetherSX2",
-                    MatchResult.NotInRomm,
-                    upload = UploadNote.NoPlatform("ps2"),
-                ),
-                GameRow(
-                    "/roms/gba/Big.gba",
-                    "Big",
-                    "mGBA",
-                    MatchResult.NotInRomm,
-                    upload = UploadNote.Failed("RomM answered 413", again = false),
-                ),
+            mapOf(
+                missing("Quest", UploadNote.WaitingForScan) to
+                    context.getString(R.string.upload_waiting_for_scan, "Quest"),
+                missing("Disc", UploadNote.NoPlatform("ps2")) to
+                    context.getString(R.string.upload_no_platform, "ps2", "Disc"),
+                missing("Big", UploadNote.Failed("RomM answered 413", again = false)) to
+                    context.getString(R.string.upload_failed, "Big", "RomM answered 413"),
             )
-        rule.setContent {
-            SaveHallaTheme {
-                GamesScreen(
-                    GamesUiState(GameFilter.ALL, rows, emptyMap()),
-                    GamesActions(),
-                )
-            }
+        val state = StatusUiState(Summary.LeftOut(3), emptyList(), rows.keys.toList(), emptyMap(), false, now, now)
+        rule.setContent { SaveHallaTheme { StatusScreen(state, StatusActions()) } }
+        rows.forEach { (row, note) ->
+            rule.onNode(hasText(row.title) and SemanticsMatcher.keyIsDefined(NeedsAnswer)).performClick()
+            rule.onNodeWithText(note).performScrollTo().assertIsDisplayed()
         }
-        rule.onNodeWithText(context.getString(R.string.upload_waiting_for_scan, "Quest")).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.upload_no_platform, "ps2", "Disc")).assertIsDisplayed()
-        val failed = context.getString(R.string.upload_failed, "Big", "RomM answered 413")
-        rule.onNodeWithText(failed).assertIsDisplayed()
     }
 
     @Test

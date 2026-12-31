@@ -192,32 +192,6 @@ class SyncRecordsTest {
     }
 
     @Test
-    fun aGameIsLeftOutOnlyInWatchedPackagesAndWhenNoOtherSyncsIt() {
-        val synced = SyncRecords().withGame(path, 5, "org.b") { it }
-        val records =
-            synced.copy(
-                leftOut =
-                    mapOf(
-                        GameKey("org.a", path) to LeftOut.NO_ID,
-                        GameKey("org.a", "/g/other.gba") to LeftOut.NO_CORE_INFO,
-                        GameKey("org.gone", "/g/third.gba") to LeftOut.NO_ID,
-                    ),
-            )
-        assertEquals(mapOf("/g/other.gba" to LeftOut.NO_CORE_INFO), records.leftOutOf(setOf("org.a", "org.b")))
-        val noCore =
-            records.copy(
-                noCore =
-                    setOf(
-                        GameKey("org.a", path),
-                        GameKey("org.a", "/g/other.gba"),
-                        GameKey("org.a", "/g/fourth.gba"),
-                        GameKey("org.gone", "/g/fifth.gba"),
-                    ),
-            )
-        assertEquals(2, noCore.leftOutCount(setOf("org.a", "org.b")))
-    }
-
-    @Test
     fun aSharedVolumesErrorFromAlphaThreeIsLookedAtAgain() {
         val volume = "saves/Genesis Plus GX/scd_U.brm"
         val own = "saves/mGBA/Quest.srm"

@@ -15,14 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
-import io.github.theprismsystem.savehalla.core.games.GameFilter
-import io.github.theprismsystem.savehalla.core.games.GameRow
-import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.MatchedBy
-import io.github.theprismsystem.savehalla.core.romm.CatalogRom
-import io.github.theprismsystem.savehalla.ui.games.GamesActions
-import io.github.theprismsystem.savehalla.ui.games.GamesScreen
-import io.github.theprismsystem.savehalla.ui.games.GamesUiState
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 import io.github.theprismsystem.savehalla.ui.versions.CopyRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionRow
@@ -49,8 +41,8 @@ class VersionsScreenDeviceTest {
             VersionsUiState(
                 "Kirby Air Ride",
                 listOf(
-                    VersionRow(7, 1_766_400_000_000L, "Living room", true),
-                    VersionRow(5, 1_766_300_000_000L, null, false),
+                    VersionRow(7, 1_766_400_000_000L, "Living room"),
+                    VersionRow(5, 1_766_300_000_000L, null),
                 ),
             ),
         )
@@ -61,9 +53,7 @@ class VersionsScreenDeviceTest {
         }
         rule.onNodeWithText(context.getString(R.string.versions_title, "Kirby Air Ride")).assertIsDisplayed()
         rule.onNodeWithText("Living room", substring = true).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.versions_slot_shared), substring = true).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.versions_slot_own), substring = true).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.this_device), substring = true).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.this_device_inline), substring = true).assertIsDisplayed()
         rule.onAllNodesWithText(context.getString(R.string.versions_restore)).onFirst().performClick()
         assertEquals(emptyList<Int>(), restored)
         rule.onNodeWithText(context.getString(R.string.versions_confirm_body)).assertIsDisplayed()
@@ -124,28 +114,5 @@ class VersionsScreenDeviceTest {
             }
         }
         rule.onNodeWithText(context.getString(R.string.versions_sign_in)).assertIsDisplayed()
-    }
-
-    @Test
-    fun matchedGameOpensItsVersions() {
-        val opened = mutableListOf<Pair<String, String?>>()
-        val rom = CatalogRom(4, "Kirby Air Ride", "kirby.rvz", "ngc", null, emptyList(), null, emptySet())
-        val matched = MatchResult.Matched(rom, MatchedBy.HASH)
-        // Two emulators can have a save of one game.
-        val rows =
-            listOf("Dolphin", "Ishiiruka").map {
-                GameRow("/roms/gc/kirby.rvz", "Kirby Air Ride", it, matched, pkg = "org.$it")
-            }
-        rule.setContent {
-            SaveHallaTheme {
-                GamesScreen(
-                    GamesUiState(GameFilter.ALL, rows, emptyMap()),
-                    GamesActions(onVersions = { path, pkg -> opened += path to pkg }),
-                )
-            }
-        }
-        rule.onNodeWithText(context.getString(R.string.games_versions), substring = true).assertIsDisplayed()
-        rule.onAllNodesWithText("Kirby Air Ride")[1].performClick()
-        assertEquals(listOf<Pair<String, String?>>("/roms/gc/kirby.rvz" to "org.Ishiiruka"), opened)
     }
 }

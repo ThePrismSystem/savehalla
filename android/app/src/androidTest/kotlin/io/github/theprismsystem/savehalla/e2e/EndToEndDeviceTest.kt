@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.savehalla.MainActivity
@@ -80,10 +81,9 @@ class EndToEndDeviceTest {
             e2e.playOnce()
             e2e.await("the second save in RomM", UPLOAD_TIMEOUT_MS) { inSlot().size == 2 }
 
-            e2e.click(hasText(e2e.text(R.string.nav_games)) and hasClickAction())
-            val game = hasText(GAME, substring = true) and hasClickAction()
-            e2e.await("the game in the list") { e2e.exists(game) }
-            e2e.click(game)
+            val older = hasText(e2e.text(R.string.action_older_saves)) and hasClickAction()
+            e2e.await("the game's details") { e2e.exists(older) }
+            rule.onNode(older).performScrollTo().performClick()
             val restore = hasText(e2e.text(R.string.versions_restore)) and hasClickAction()
             e2e.await("both versions") { rule.onAllNodes(restore).fetchSemanticsNodes().size == 2 }
             // Newest first, so the older version is the second.

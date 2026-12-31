@@ -3,12 +3,13 @@ package io.github.theprismsystem.savehalla.ui.shell
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,12 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,71 +48,23 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /**
- * Which groups of a list are open. One the player opened or closed stays that way, and [atFirst] opens others
- * by itself.
- */
-internal class GroupsState(
-    private val atFirst: Set<String>,
-    chosen: MutableState<Map<String, Boolean>>,
-    focus: MutableState<String?>,
-) {
-    private var chosen by chosen
-
-    /** The group whose header has the focus. */
-    var focused by focus
-        private set
-
-    fun isOpen(name: String): Boolean = chosen[name] ?: (name in atFirst)
-
-    /** Keeps the groups that opened by themselves open once another one takes their place in [atFirst]. */
-    fun keepOpen() {
-        val new = atFirst - chosen.keys
-        if (new.isNotEmpty()) chosen = chosen + new.associateWith { true }
-    }
-
-    fun toggle(name: String) {
-        chosen = chosen + (name to !isOpen(name))
-    }
-
-    fun onFocus(
-        name: String,
-        has: Boolean,
-    ) {
-        if (has) {
-            focused = name
-        } else if (focused == name) {
-            focused = null
-        }
-    }
-}
-
-@Composable
-internal fun rememberGroups(atFirst: Set<String>): GroupsState {
-    val chosen = rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
-    val focus = remember { mutableStateOf<String?>(null) }
-    val groups = remember(atFirst) { GroupsState(atFirst, chosen, focus) }
-    LaunchedEffect(groups) { groups.keepOpen() }
-    return groups
-}
-
-/**
- * The line over the group [name], which opens and closes it. [title] is what it's called, with [detail] under it.
- * With [takesFocus] it asks for the focus once and says so with [onTaken]. [end] is drawn at the end of the line.
+ * The line over the group [name], which opens and closes it, with [title] and then [end].
+ * With [takesFocus] it asks for the focus once and says so with [onTaken].
  */
 @Composable
 internal fun GroupHeader(
     name: String,
     title: String,
-    detail: GroupDetail,
     groups: GroupsState,
     takesFocus: Boolean = false,
     onTaken: () -> Unit = {},
-    end: @Composable () -> Unit = {},
+    end: @Composable RowScope.() -> Unit = {},
 ) {
     val current by rememberUpdatedState(groups)
     val requester = remember { FocusRequester() }
@@ -125,11 +75,13 @@ internal fun GroupHeader(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .bottomDivider()
+            .heightIn(min = LIST_ROW_HEIGHT)
+            // Its games scroll under it.
+            .background(Tokens.Ground)
+            .topDivider()
             .focusRequester(requester)
             .onFocusChanged { current.onFocus(name, it.isFocused) }
-            .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(8.dp)) else Modifier)
+            .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(6.dp)) else Modifier)
             // Unlike a clickable, this takes the focus from a gamepad while Android is in touch mode too.
             .focusable()
             .onKeyEvent { event ->
@@ -140,15 +92,19 @@ internal fun GroupHeader(
                     current.toggle(name)
                 }
             }.opens(open) { current.toggle(name) }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(CHEVRON_GAP),
+            .padding(horizontal = LIST_ROW_PADDING, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(LIST_ROW_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Chevron(open, Tokens.Link)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = Tokens.Text)
-            Text(detail.text, style = MaterialTheme.typography.bodySmall, color = detail.color)
-        }
+        Text(
+            title,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            color = Tokens.Text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         end()
     }
     if (takesFocus) {
@@ -159,11 +115,13 @@ internal fun GroupHeader(
     }
 }
 
-private val CHEVRON_SIZE = 16.dp
-private val CHEVRON_GAP = 12.dp
+internal val LIST_ROW_HEIGHT = 40.dp
+internal val LIST_ROW_PADDING = 10.dp
+internal val LIST_ROW_GAP = 12.dp
+private val CHEVRON_SIZE = 12.dp
 
 /** How far a game in a group is set in, so that its title starts under the group's. */
-internal val GROUP_INDENT = CHEVRON_SIZE + CHEVRON_GAP
+internal val GROUP_INDENT = CHEVRON_SIZE + LIST_ROW_GAP
 
 /** Points right at a closed group and down at an open one. */
 @Composable
@@ -197,12 +155,6 @@ internal fun Modifier.opens(
         if (open) collapse { true.also { toggle() } } else expand { true.also { toggle() } }
     }
 }
-
-/** The second line of a [GroupHeader]. */
-internal class GroupDetail(
-    val text: String,
-    val color: Color = Tokens.TextSecondary,
-)
 
 /** What a group of games that no console is known for is called. */
 @Composable

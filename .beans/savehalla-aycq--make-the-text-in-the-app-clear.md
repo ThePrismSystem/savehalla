@@ -1,22 +1,22 @@
 ---
 # savehalla-aycq
 title: Make the text in the app clear
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-31T10:13:37Z
-updated_at: 2026-12-31T10:14:30Z
+updated_at: 2026-12-31T10:55:26Z
 parent: savehalla-s4gj
 ---
 
 The player couldn't tell what "The copies match. Matched by file." means: it says two separate things and doesn't explain either.
 
-- [ ] Give each text one subject, and say what it means for the player's saves
-- [ ] Use one word for each thing in the whole app
-- [ ] Remove references to the Games screen
-- [ ] Review the messages in core that the app shows, such as the reasons for a failed restore
-- [ ] Notifications and setup too
-- [ ] Update the docs and the screenshots that quote the old text
+- [x] Give each text one subject, and say what it means for the player's saves
+- [x] Use one word for each thing in the whole app
+- [x] Remove references to the Games screen
+- [x] Review the messages in core that the app shows, such as the reasons for a failed restore
+- [x] Notifications and setup too
+- [x] Update the docs and the screenshots that quote the old text
 
 
 ## Words
@@ -56,5 +56,9 @@ The player couldn't tell what "The copies match. Matched by file." means: it say
 | RomM keeps the last %d saves of each game per slot. In Back up only, each device has its own slot. | RomM keeps the last %d saves of each game. In Back up only, it keeps that many for each device. |
 | Needs you (notification channel) | Questions and problems |
 
-- [ ] The confirmation for a backup keeps its line about a shared memory card
-- [ ] Check the rest of the messages in core
+- [x] The confirmation for a backup keeps its line about a shared memory card
+- [x] Check the rest of the messages in core
+
+## Summary of Changes
+
+The changes in the table are in the app, with the messages in core, setup and the notifications.

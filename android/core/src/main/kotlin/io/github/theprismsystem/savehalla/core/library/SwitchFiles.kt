@@ -55,13 +55,7 @@ class SwitchFiles(
         val listed = lists.mapNotNull { idOfList(file, it) }
         val ids =
             listed +
-                parts.mapNotNull {
-                    TICKET
-                        .matchEntire(it.name)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.uppercase()
-                }
+                parts.mapNotNull { part -> TICKET.matchEntire(part.name)?.let { it.groupValues[1].uppercase() } }
         val game = ids.filterNot(TitleIds::isOfAddOn).minOrNull()
         // One of several lists that can't be read may be the game's own.
         val mayHoldGame = lists.size > 1 && listed.size < lists.size
@@ -76,16 +70,14 @@ class SwitchFiles(
         val key =
             keys.header
                 ?.substringAfterLast(' ')
-                ?.chunked(2)
-                ?.map { it.toInt(HEX).toByte() }
-                ?.toByteArray()
+                ?.let { hex -> hex.chunked(2).map { it.toInt(HEX).toByte() }.toByteArray() }
         val encrypted = key?.let { file.readOrNull(part.at + SECTOR, HEADER) } ?: return null
         val header = decrypted(encrypted, key)
         val isList = String(header, 0, NCA.length, Charsets.ISO_8859_1) == NCA && header[TYPE_AT].toInt() == META
         return if (isList) "%016X".format(header.little().getLong(ID_AT)) else null
     }
 
-    /** The start of an NCA's second sector of 512 bytes. It's AES-XTS, with the sector's number as a big-endian tweak. */
+    /** The start of an NCA's second sector of 512 bytes: AES-XTS, with the sector's number as a big-endian tweak. */
     private fun decrypted(
         encrypted: ByteArray,
         key: ByteArray,
@@ -131,9 +123,7 @@ class SwitchFiles(
             file
                 .readOrNull(start + CARTRIDGE_AT, CARTRIDGE)
                 ?.takeIf { String(it, 0, Int.SIZE_BYTES, Charsets.ISO_8859_1) == "HEAD" }
-                ?.little()
-                ?.getLong(PARTITIONS_AT)
-                ?.let { partsAt(file, start + it, PARTITION, XCI_ENTRY) }
+                ?.let { partsAt(file, start + it.little().getLong(PARTITIONS_AT), PARTITION, XCI_ENTRY) }
                 ?.firstOrNull { it.name == "secure" }
                 ?.let { partsAt(file, it.at, PARTITION, XCI_ENTRY) }
         }
@@ -145,22 +135,26 @@ class SwitchFiles(
         magic: String,
         entrySize: Int,
     ): List<Part>? {
-        val head = if (start < 0) null else file.readOrNull(start, LIST_HEAD)
-        if (head == null || String(head, 0, Int.SIZE_BYTES, Charsets.ISO_8859_1) != magic) return null
-        val count = head.little().getInt(COUNT_AT)
-        val namesSize = head.little().getInt(NAMES_SIZE_AT)
-        if (count !in 1..MAX_PARTS || namesSize !in 1..MAX_NAMES) return null
-        val names = file.readOrNull(start + LIST_HEAD + count * entrySize, namesSize) ?: return null
-        val entries = file.readOrNull(start + LIST_HEAD, count * entrySize)?.little() ?: return null
-        val data = start + LIST_HEAD + count * entrySize + namesSize
+        val head =
+            file
+                .takeIf { start >= 0 }
+                ?.readOrNull(start, LIST_HEAD)
+                ?.takeIf { String(it, 0, Int.SIZE_BYTES, Charsets.ISO_8859_1) == magic }
+                ?.little()
+        val count = head?.getInt(COUNT_AT)?.takeIf { it in 1..MAX_PARTS } ?: 0
+        val namesSize = head?.getInt(NAMES_SIZE_AT)?.takeIf { it in 1..MAX_NAMES } ?: 0
+        val entriesSize = count * entrySize
+        val listed = count > 0 && namesSize > 0
+        // The entries, then the names. The parts themselves follow.
+        val table = file.takeIf { listed }?.readOrNull(start + LIST_HEAD, entriesSize + namesSize) ?: return null
+        val data = start + LIST_HEAD + table.size
+        val entries = table.little()
+        val names = String(table, entriesSize, namesSize, Charsets.ISO_8859_1)
         return (0 until count).mapNotNull { i ->
             val nameAt = entries.getInt(i * entrySize + NAME_AT)
             val at = data + entries.getLong(i * entrySize)
-            if (nameAt !in names.indices || at < data) {
-                null
-            } else {
-                Part(String(names, nameAt, namesSize - nameAt, Charsets.UTF_8).substringBefore('\u0000'), at)
-            }
+            val name = names.takeIf { nameAt in it.indices && at >= data }?.substring(nameAt)
+            name?.let { Part(it.substringBefore('\u0000'), at) }
         }
     }
 

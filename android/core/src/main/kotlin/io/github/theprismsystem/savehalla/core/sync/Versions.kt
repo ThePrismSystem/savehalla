@@ -145,7 +145,7 @@ class Versions(
             "SaveHalla can't tell that this backup holds only this game's save. It is from before a reset, " +
                 "or another app changed it."
         private const val NOT_FOUND = "The emulator doesn't list this game."
-        private const val OTHER_FOLDER = "This copy is from another emulator's save folder, or from before it moved."
+        private const val OTHER_FOLDER = "This backup is from another emulator's save folder, or from before it moved."
         private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
         private const val SIGNED_OUT = "Sign in to RomM again."
         private const val CHANGED_HERE =

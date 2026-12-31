@@ -89,7 +89,7 @@ internal class KeptCopy(
         return try {
             JSON.decodeFromString(Manifest.serializer(), text ?: throw IOException("$folder has no usable manifest"))
         } catch (e: SerializationException) {
-            throw IOException("The safety copy in $folder is damaged", e)
+            throw IOException("The backup in $folder is damaged", e)
         }
     }
 

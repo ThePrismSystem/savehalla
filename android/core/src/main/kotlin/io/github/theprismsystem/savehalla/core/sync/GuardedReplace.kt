@@ -51,7 +51,7 @@ internal class GuardedReplace(
             } catch (e: HelperUnavailable) {
                 throw e
             } catch (e: IOException) {
-                val message = "Couldn't copy the save before replacing it: ${e.message}"
+                val message = "Couldn't back up the save before replacing it: ${e.message}"
                 return records.failed(target, pass.run.pkg, message)
             }
         return if (pass.proceed()) {

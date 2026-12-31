@@ -75,6 +75,9 @@
     }
   ],
   "sources": [
+    "Eden src/core/file_sys/submission_package.cpp and src/core/file_sys/card_image.cpp: an NSP is a list of files with its tickets (.tik), and an XCI holds the same list in its secure partition",
+    "Eden src/core/file_sys/common_funcs.h: the title IDs of a game's DLC start at the game's ID plus 0x1000",
+    "Eden src/core/crypto/aes_util.cpp: the headers of NCA files are AES-XTS sectors of 0x200 bytes with a big-endian sector number",
     "Eden src/common/fs/path_util.cpp and src/core/crypto/key_manager.cpp: prod.keys is in the user folder's keys folder, and header_key in it reads the header of a game's NCA files",
     "Eden src/core/loader/loader.cpp: Switch 2 games are not supported",
     "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",

@@ -178,7 +178,7 @@ class SafetyCopies(
                 // Another copy of the same game in the same moment. Try the next name.
             }
         }
-        throw IOException("Couldn't make a folder for the safety copy in $dir")
+        throw IOException("Couldn't make a folder for the backup in $dir")
     }
 
     companion object {

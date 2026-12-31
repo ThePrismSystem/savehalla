@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -74,14 +75,18 @@ fun AppShell(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
                 .padding(start = 24.dp, end = 24.dp, top = 14.dp),
         ) {
-            TitleRow(mode)
+            // Status has more on its title row, so it draws its own.
+            if (current != Destination.STATUS) TitleRow(mode)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }
 }
 
 @Composable
-private fun TitleRow(mode: SyncMode) {
+internal fun TitleRow(
+    mode: SyncMode,
+    end: @Composable RowScope.() -> Unit = {},
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 34.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -100,5 +105,6 @@ private fun TitleRow(mode: SyncMode) {
                 color = Tokens.TextSecondary,
             )
         }
+        end()
     }
 }

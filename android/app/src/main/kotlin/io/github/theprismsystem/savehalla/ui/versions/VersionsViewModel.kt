@@ -19,7 +19,6 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.core.settings.Account
-import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
@@ -189,7 +188,7 @@ class VersionsViewModel(
                     null, deviceId -> null
                     else -> save.originDeviceName ?: device
                 }
-            VersionRow(save.id, RommTime.epochMs(save.updatedAt) ?: 0, name, save.slot == Settings.SHARED_SLOT)
+            VersionRow(save.id, RommTime.epochMs(save.updatedAt) ?: 0, name)
         }
 
     private suspend fun CoroutineScope.restoreWithHelper(

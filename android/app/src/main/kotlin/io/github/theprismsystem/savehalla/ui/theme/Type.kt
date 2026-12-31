@@ -51,7 +51,14 @@ val SaveHallaType =
                 fontSize = 17.sp,
                 lineHeight = 22.sp,
             ),
-        // A game row's title.
+        // A console over its games.
+        titleSmall =
+            TextStyle(
+                fontFamily = Figtree,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            ),
         bodyLarge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
         bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
         bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),

@@ -8,19 +8,22 @@ internal fun PutBacks.Done.note(): String? =
         lost.takeIf { it.isNotEmpty() }?.let(::lostCopiesNote),
         replaced.takeIf { it.isNotEmpty() }?.let(::replacedNote),
         mixed.takeIf { it.isNotEmpty() }?.let { games ->
-            "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. The copy from before it " +
+            "A restore of ${games.joinToString(
+                ", ",
+                transform = ::stemOf,
+            )} stopped partway. The backup from before it " +
                 "also holds saves of other games, so SaveHalla didn't put it back. Check that save in the game."
         },
     ).takeIf { it.isNotEmpty() }?.joinToString(" ")
 
 private fun replacedNote(games: List<String>): String =
     "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, so SaveHalla put back the " +
-        "save from before it. If you played since then, that save is a backup on the Versions screen."
+        "save from before it. If you played since then, you find that save in Status, under Older saves of the game."
 
 /** What to say of [games] whose restore stopped partway and whose safety copy can't be used any more. */
 private fun lostCopiesNote(games: List<String>): String =
-    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the copy kept of the " +
-        "save from before it is gone. Check that save, and restore an older version if it's damaged."
+    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the backup of the " +
+        "save from before it is gone. Check that save, and restore an older save if it's damaged."
 
 /** Which memory cards held up a run. [pulls] adds that two-way sync waits. */
 internal fun unreadableCardsNote(

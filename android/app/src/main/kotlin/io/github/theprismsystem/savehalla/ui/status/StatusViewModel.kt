@@ -13,15 +13,11 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stateSlots
-import io.github.theprismsystem.savehalla.core.games.Consoles
-import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
-import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
-import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.start.running
@@ -34,6 +30,7 @@ import io.github.theprismsystem.savehalla.work.clearSettled
 import io.github.theprismsystem.savehalla.work.packagesOf
 import io.github.theprismsystem.savehalla.work.queued
 import io.github.theprismsystem.savehalla.work.queuedPackages
+import io.github.theprismsystem.savehalla.work.statusData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -90,19 +87,6 @@ class StatusViewModel(
         uploading: Map<String, String>,
     ): StatusUiState {
         val records = graph.records.read()
-        val pending =
-            graph.pending
-                .read()
-                .byEmulator
-                .flatMap { (pkg, paths) -> paths.map { it to pkg } }
-                .toMap()
-        val catalog = graph.catalog.read().catalog()
-        val library =
-            graph.library
-                .read()
-                .games
-                .associateBy { it.path }
-        val matches = StatusRows.matches(records, pending.keys.mapNotNull(library::get), catalog, graph.answers.read())
         val waitingFor = graph.waiting.read().byEmulator
         val waiting =
             sync
@@ -115,19 +99,14 @@ class StatusViewModel(
         val inFlight = uploading.map { (pkg, path) -> GameKey(pkg, path) }.toSet()
         val activity =
             SyncActivity(inFlight, waiting, periodic.firstOrNull()?.nextScheduleTimeMillis, sync.queuedPackages())
-        val (needs, recent) =
-            StatusRows.from(records, matches, activity, pending, graph::nameOf).toList().map { rows ->
-                rows.map { row ->
-                    val rom = (matches[row.path] as? MatchResult.Matched)?.rom
-                    row.copy(console = Consoles.nameOf(library[row.path], rom))
-                }
-            }
-        val titles = recent.filter { it.kind == RowKind.UPLOADING }.map { it.title }
+        val data = graph.statusData(activity)
+        val titles = data.games.filter { it.kind == RowKind.UPLOADING }.map { it.title }
         return StatusUiState(
-            summary = StatusModel.summary(graph.statusInput(sync, titles)),
-            needs = needs,
-            recent = recent,
-            details = (needs + recent).associate { it.key to details(it, records, catalog, matches) },
+            summary = StatusModel.summary(graph.statusInput(sync, titles, data.notBackedUp)),
+            needs = data.needs,
+            games = data.games,
+            details = (data.needs + data.games).associate { it.key to details(it, records, data.catalog) },
+            rommRead = data.catalog.size > 0,
             onThor = Build.MODEL.contains(THOR, ignoreCase = true),
             lastCheckMs =
                 graph.times
@@ -152,14 +131,10 @@ class StatusViewModel(
         row: StatusRow,
         records: SyncRecords,
         catalog: RommCatalog,
-        matches: Map<String, MatchResult>,
     ): FocusDetails {
         val record = row.pkg?.let { records.game(it, row.path) }
         val rom = record?.let { catalog.byId(it.romId) }
-        // A game waiting for an answer has no RomM game yet. Its candidates share its platform.
-        val slug = (rom ?: (matches[row.path] as? MatchResult.Several)?.candidates?.firstOrNull())?.platformSlug
         return FocusDetails(
-            platform = slug?.let { catalog.platformName(it) ?: it },
             romId = rom?.id,
             layout = row.pkg?.let { Versions.layoutOf(it, row.path, records, graph.definitions) },
             deviceAtMs = record?.snapshot?.changedAtMs(),
@@ -172,13 +147,12 @@ class StatusViewModel(
 
     /**
      * The game the Status screen has focused while it's on screen. This is the one chosen last, or
-     * the first row, as the screen chooses before the player moves.
+     * the one the screen starts with.
      */
     val focused: StateFlow<FocusUi?> =
         combine(state, focusedKey, onScreen) { current, key, shown ->
             current?.takeIf { shown }?.let { status ->
-                val rows = status.needs + status.recent
-                (rows.firstOrNull { it.key == key } ?: rows.firstOrNull())?.let { FocusUi(it, status) }
+                status.focused(key)?.let { FocusUi(it, status) }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 

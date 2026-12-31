@@ -6,6 +6,30 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- You can search for a game on the Status screen. You can also show only the games that synced last,
+  the questions, or the games that are not backed up.
+- L1 and R1 go to the previous and the next console.
+
+### Changed
+
+- The Status screen now has all your games, so the Games screen is gone. The consoles are in order of
+  their company and their year, and they are closed until you open them. Each game takes one line.
+- If SaveHalla cannot back up a game, its line says why in short. The details give the full reason.
+- To see the older saves of a game and the backups on the device, and to restore one, press A on the
+  game or choose Older saves in its details. Before, they were under Versions on the Games screen.
+- The marks at the end of a line are now a handheld and a cloud, for this device and RomM.
+- The text in the app is clearer. It uses "older saves" for the saves in RomM and "backups" for the
+  ones that SaveHalla made on the device.
+
+### Fixed
+
+- SaveHalla listed many Switch updates and DLC as games that it cannot back up. It now reads the ID
+  from the file, so it can tell them from games. This also finds the ID of more games, for example of
+  cartridge files (`.xci`).
+- The number of games that are not backed up was different on the Status screen and the Games screen.
+
 ## [0.1.0-alpha.10] - 2026-12-31
 
 ### Added
