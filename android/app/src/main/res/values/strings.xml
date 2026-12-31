@@ -175,6 +175,8 @@
     <string name="detail_which_core">More than one of your RetroArch cores can play this game. To sync its save, choose the core that you use.</string>
     <string name="detail_away_core">RomM has a save of this game, but this device has none. To get it, first choose the core that you use for this game. Then open Older saves and choose Restore.</string>
     <string name="reason_no_core_folder">Not in a core\'s folder</string>
+    <string name="reason_card_save">No game for this save</string>
+    <string name="games_card_save">This save is on a shared memory card. You said that it is from none of your games, or its game has not synced since you answered. To change your answer, select Wrong game?</string>
     <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>
     <string name="which_title">Which game is this?</string>
     <string name="which_body">More than one RomM game matches %s. Pick the one this file is.</string>

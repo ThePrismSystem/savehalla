@@ -282,7 +282,10 @@ class BackupRunner(
             } finally {
                 unit.delete()
             }
-        val same = (result as? CollectResult.Collected)?.takeIf { it.contentHash == remote.contentHash }
+        val collected = result as? CollectResult.Collected
+        val unowned = collected?.unowned ?: (result as? CollectResult.NoSaves)?.unowned
+        unowned?.let { records.noteCard(emulator, target, it, hasSave = collected != null) }
+        val same = collected?.takeIf { it.contentHash == remote.contentHash }
         if (same != null) recordSame(emulator, plan, target, remote, same)
         return same != null
     }
@@ -417,6 +420,9 @@ class BackupRunner(
         private val version = environment.emulatorVersion(pkg)
         private val slot = settings.uploadSlot(deviceId, pkg.takeIf { emulator.hasTwin })
         private val profile = settings.profileOf(pkg, emulator.profile).orEmpty()
+
+        /** The saves on a shared card that the game being collected was given. */
+        private var claimed = emptyList<String>()
         private var uploaded = 0
         private var unchanged = 0
         private val undone = mutableListOf<String>()
@@ -464,6 +470,7 @@ class BackupRunner(
 
         private suspend fun collectOrUpload(target: GameTarget): Step {
             val identity = checkNotNull(target.game.identity)
+            claimed = records.read().claimedBy(emulator, target)
             val base = records.read().sigilStateFor(emulator.pkg, identity, layout)
             val unit = File(environment.tempDir, "unit-$layout-${target.romId}")
             return try {
@@ -475,7 +482,7 @@ class BackupRunner(
                                 identity,
                                 settings.profiles,
                                 base,
-                                records.read().claimedBy(emulator, target),
+                                claimed,
                             ),
                             unit,
                         )
@@ -540,7 +547,7 @@ class BackupRunner(
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {
                     it.copy(
-                        snapshot = it.snapshot + entries,
+                        snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
                         layout = layout,
                         saveFolders = emulator.foldersOf(target, entries.keys),
                         saveMissing = false,
@@ -583,7 +590,10 @@ class BackupRunner(
                                     .read()
                                     .game(pkg, target.game.path)
                                     .forRom(target.romId)
-                                    .playedIn(environment.emulatorName(pkg), entries),
+                                    .playedIn(
+                                        environment.emulatorName(pkg),
+                                        collector.datedFiles(emulator, target, entries),
+                                    ),
                         ),
                     )
                 val identity = checkNotNull(target.game.identity)
@@ -594,7 +604,7 @@ class BackupRunner(
                     (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
                         .withGame(target.game.path, target.romId, pkg) {
                             it.syncedWith(SyncedBase.Hash(result.contentHash), slot, stored.updatedAt).copy(
-                                snapshot = it.snapshot + entries,
+                                snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
                                 layout = layout,
                                 saveFolders = emulator.foldersOf(target, entries.keys),
                                 profile = profile,
@@ -705,12 +715,45 @@ private fun JsonFileStore<SyncRecords>.noteCard(
     hasSave: Boolean,
 ) = update { all ->
     val key = GameKey(emulator.pkg, target.game.path)
+    val layout = emulator.definition.layout
     val platform = target.game.platform?.takeIf { it in SaveLocator.SHARED_VOLUMES }
-    val noted = if (platform == null) all else all.withUnclaimed(emulator.pkg, platform, unowned)
-    noted.copy(withoutSave = if (hasSave) noted.withoutSave - key else noted.withoutSave + key)
+    val noted = if (platform == null) all else all.withUnclaimed(emulator.pkg, layout, platform, unowned)
+    noted.copy(withoutSave = if (hasSave) noted.withoutSave - key else noted.withoutSave + (key to layout))
+}
+
+/**
+ * [files] as seen for a collect that gave [target] the saves [claimed]. When the player answered since, its shared
+ * card counts as unseen, so the next sync collects again.
+ */
+private fun SyncRecords.seen(
+    emulator: EmulatorRun,
+    target: GameTarget,
+    claimed: List<String>,
+    files: Map<String, FileEntry>,
+) = if (claimedBy(emulator, target) == claimed) files else files.filterKeys { !SaveLocator.isSharedVolume(it) }
+
+/** [files], or none when one is a card with saves of other games too: its date is that of the last to save. */
+private fun SaveCollector.datedFiles(
+    emulator: EmulatorRun,
+    target: GameTarget,
+    files: Map<String, FileEntry>,
+): Map<String, FileEntry> {
+    val redirects =
+        Redirects(
+            target.game.identity
+                ?.let(emulator::redirectsFor)
+                .orEmpty(),
+        )
+    val owners = { path: String ->
+        cardIds(emulator.definition.layout, emulator.saveRoot, redirects.real(emulator.saveRoot, path)).size
+    }
+    val isShared = { path: String ->
+        SaveLocator.isSharedVolume(path) || (SaveLocator.isCard(path) && owners(path) > 1)
+    }
+    return if (files.keys.any(isShared)) emptyMap() else files
 }
 
 private fun SyncRecords.claimedBy(
     emulator: EmulatorRun,
     target: GameTarget,
-) = claimedBy(emulator.pkg, target.game.platform, target.game.path)
+) = claimedBy(emulator.pkg, emulator.definition.layout, target.game.path)

@@ -42,6 +42,14 @@ sealed interface Refusal {
         override val message get() = named("IO", problem)
     }
 
+    /** A shared card has saves with the [names] of those to restore, and nothing tells that they are the game's. */
+    data class Exists(
+        val names: List<String>,
+    ) : Refusal {
+        override val message get() =
+            "The shared card already has ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
+    }
+
     /** [code] is the name of any other of sigil's errors. */
     data class Other(
         val code: String,
@@ -62,6 +70,7 @@ sealed interface Refusal {
                 "AMBIGUOUS" -> if (profiles.size > 1) PickProfile(profiles) else AmbiguousFiles(problem)
                 "UNCOLLECTED" -> Uncollected(problem)
                 "IO" -> Io(problem, state)
+                "EXISTS" -> Exists(problem.orEmpty().lines().filter { it.isNotEmpty() })
                 else -> Other(code, problem)
             }
 

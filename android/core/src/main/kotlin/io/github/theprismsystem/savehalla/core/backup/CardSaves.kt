@@ -3,10 +3,14 @@ package io.github.theprismsystem.savehalla.core.backup
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import kotlinx.serialization.Serializable
 
-/** The save [name] on the card that the [platform]'s games share in the emulator [pkg], as sigil spells it. */
+/**
+ * The save [name], as sigil spells it, on the card that the [platform]'s games share in the emulator [pkg]. Each of
+ * RetroArch's cores, here its [layout], has a card of its own.
+ */
 @Serializable
 data class CardSave(
     val pkg: String,
+    val layout: String,
     val platform: String,
     val name: String,
 )
@@ -21,23 +25,30 @@ data class CardClaim(
     val path: String?,
 )
 
-/** The saves of [platform] that the game at [path] has on a shared card, as the player said. */
+/** The saves the player gave the game at [path] on the shared card of [layout]. */
 fun SyncRecords.claimedBy(
     pkg: String,
-    platform: String?,
+    layout: String,
     path: String,
 ): List<String> =
-    cardClaims.filter { it.path == path && it.save.pkg == pkg && it.save.platform == platform }.map { it.save.name }
+    cardClaims.filter { it.path == path && it.save.pkg == pkg && it.save.layout == layout }.map { it.save.name }
 
-/** Notes the saves on [platform]'s shared card that sigil gave no game, but those the player told of. */
+/**
+ * Notes the saves on [platform]'s card in [layout] that sigil gave no game, but those the player told of. They
+ * replace the ones noted before, unless they are only [more] of them.
+ */
 fun SyncRecords.withUnclaimed(
     pkg: String,
+    layout: String,
     platform: String,
     names: List<String>,
+    more: Boolean = false,
 ): SyncRecords {
     val told = cardClaims.map { it.save }.toSet()
-    val now = names.distinct().map { CardSave(pkg, platform, it) }.filter { it !in told }
-    val next = unclaimed.filterNot { it.pkg == pkg && it.platform == platform } + now
+    val now = names.map { CardSave(pkg, layout, platform, it) }.filter { it !in told }
+    val others =
+        unclaimed.filterNot { !more && it.pkg == pkg && it.layout == layout && it.platform == platform }
+    val next = (others + now).distinct()
     return if (next == unclaimed) this else copy(unclaimed = next)
 }
 
@@ -62,16 +73,30 @@ fun SyncRecords.withClaim(
     )
 }
 
-/** The [games] that [save] can be from: those of its platform, the last played first, then by name. */
+/**
+ * The [games] that [save] can be from: those a sync looked for on its card, so an answer backs the save up. The
+ * last played comes first, then by name.
+ */
 fun SyncRecords.ownersFor(
     save: CardSave,
     games: List<LocalGame>,
 ): List<LocalGame> {
     val played = lastPlayed[save.pkg].orEmpty()
     return games
-        .filter { it.platform == save.platform }
+        .filter { it.platform == save.platform && usesCard(GameKey(save.pkg, it.path), save.layout) }
         .sortedWith(
             compareBy<LocalGame> { played.indexOf(it.path).takeIf { at -> at >= 0 } ?: played.size }
                 .thenBy { stemOf(it.path).lowercase() },
         )
 }
+
+private fun SyncRecords.usesCard(
+    key: GameKey,
+    layout: String,
+): Boolean =
+    withoutSave[key] == layout ||
+        games[key]?.let { it.layout == layout && it.snapshot.keys.any(SaveLocator::isSharedVolume) } == true
+
+/** The answers that back nothing up: those for none of the player's games, or a game that hasn't synced. */
+val SyncRecords.idleClaims: List<CardSave>
+    get() = cardClaims.filter { it.path == null || GameKey(it.save.pkg, it.path) !in games }.map { it.save }

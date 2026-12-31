@@ -346,16 +346,13 @@ class RetroArchCoreTest : RetroArchSyncFixture() {
     @Test
     fun aForgottenAnswerIsAskedForAgain() {
         val game = LocalGame("/g", 1, 1, "gba", null, null)
-        val both = Settings().withCore(GameKey("ra", "/g"), "mgba", "gba").withCore(GameKey("ra", "/g"), "gpsp", null)
-        assertEquals(mapOf("gba" to "mgba"), both.withoutCore(game).coreAnswers.bySystem)
-        assertEquals(emptyMap(), both.withoutCore(game).coreAnswers.byGame)
-        assertTrue(both.withoutCore(game).coreAnswers.isFor(game))
-        assertFalse(
-            both
-                .withoutCore(game)
-                .withoutCore(game)
-                .coreAnswers
-                .isFor(game),
-        )
+        val key = GameKey("ra", "/g")
+        val both = Settings().withCore(key, "mgba", "gba").withCore(key, "gpsp", null)
+        assertTrue(both.coreAnswers.isFor(game))
+        val asked = both.withoutCore(game)
+        assertFalse(asked.coreAnswers.isFor(game))
+        // The answer still counts for the system's other games.
+        assertTrue(asked.coreAnswers.isFor(game.copy(path = "/other")))
+        assertTrue(asked.withCore(key, "mgba", "gba").coreAnswers.isFor(game))
     }
 }

@@ -492,6 +492,7 @@ class StatusScreenDeviceTest {
                 NotBackedUp.SHARED_FOLDER to R.string.games_shared_folder,
                 NotBackedUp.NO_CORE to R.string.games_no_core,
                 NotBackedUp.NO_CORE_FOLDER to R.string.games_no_core_folder,
+                NotBackedUp.CARD_SAVE to R.string.games_card_save,
                 NotBackedUp.NOT_IN_ROMM to R.string.game_not_in_romm_detail,
             )
         shows(reasons.keys.map { row(it.name, RowKind.LEFT_OUT).copy(reason = it) })

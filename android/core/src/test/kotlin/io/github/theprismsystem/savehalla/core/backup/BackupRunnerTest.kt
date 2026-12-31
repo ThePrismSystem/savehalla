@@ -312,7 +312,7 @@ class BackupRunnerTest {
         assertNull(record(sonic), "the card holds other games' saves, which is no error of this one")
         assertEquals(2, records.read().withoutSave.size)
         val asked = records.read().unclaimed
-        assertEquals(names.map { CardSave("org.dolphinemu.dolphinemu", "segacd", it) }, asked)
+        assertEquals(names.map { CardSave("org.dolphinemu.dolphinemu", dolphin.layout, "segacd", it) }, asked)
         assertEquals("LUNAR", asked.last().shownName)
         records.update { it.withClaim(asked.last(), lunar.game.path) }
         collector.requests.clear()
@@ -321,7 +321,63 @@ class BackupRunnerTest {
         assertEquals(listOf(listOf("LUNAR______"), emptyList()), collector.requests.map { it.claimed })
         assertEquals(emptyList(), records.read().unclaimed)
         assertEquals(1, romm.saves.size)
-        assertEquals(listOf(sonic.game.path), records.read().withoutSave.map { it.path })
+        assertEquals(
+            listOf(sonic.game.path),
+            records
+                .read()
+                .withoutSave.keys
+                .map { it.path },
+        )
+    }
+
+    @Test
+    fun aComparisonWithRommAlsoFindsSavesOfNoKnownGame() {
+        val lunar = onSharedCard(gale)
+        val remote = RommSave(70, "s.zip", "autosave", "2026-12-31T00:00:00Z", "content1", 1, dolphin.layout, null)
+        val run = EmulatorRun("org.dolphinemu.dolphinemu", dolphin, "/root", listOf("GC/x"), emptyMap())
+        val found = CollectResult.Collected("unit", "content1", SaveChange.CHANGED, byteArrayOf(1), listOf("SONIC"))
+        collector.answer(lunar, CollectResult.NoSaves(listOf("SONIC", "LUNAR")), found)
+        assertFalse(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(listOf("SONIC", "LUNAR"), records.read().unclaimed.map { it.name })
+        assertEquals(
+            listOf(dolphin.layout),
+            records
+                .read()
+                .withoutSave.values
+                .toList(),
+        )
+        assertTrue(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(listOf("SONIC"), records.read().unclaimed.map { it.name })
+        assertEquals(emptyMap(), records.read().withoutSave)
+    }
+
+    @Test
+    fun anAnswerDuringTheUploadIsActedOnByTheNextSync() {
+        val lunar = onSharedCard(gale)
+        val path = "saves/Genesis Plus GX/scd_U.brm"
+        val plan = plan(lunar).copy(entries = mapOf(lunar.game.path to mapOf(path to entry(path))))
+        val save = CardSave("org.dolphinemu.dolphinemu", dolphin.layout, "segacd", "LUNAR_2")
+        collector.answer(lunar, collected(1), collected(2), collected(3, SaveChange.UNCHANGED))
+        romm.failSave = { null.also { records.update { it.withClaim(save, lunar.game.path) } } }
+        run(plan)
+        assertEquals(emptySet(), record(lunar)?.snapshot?.keys)
+        romm.failSave = { null }
+        run(plan)
+        assertEquals(setOf(path), record(lunar)?.snapshot?.keys)
+        assertEquals(listOf(emptyList(), listOf("LUNAR_2")), collector.requests.map { it.claimed })
+    }
+
+    /** Its date is that of the last game to save on it, which can be another one. */
+    @Test
+    fun aSharedCardsDateSaysNothingOfTheGame() {
+        val card = "GC/MemoryCardA.USA.raw"
+        val planned = plan(gshe).copy(entries = mapOf(gshe.game.path to mapOf(card to entry(card))))
+        collector.answer(gshe, collected(1), collected(2))
+        collector.owners = listOf("GSHE", "GALE")
+        run(planned)
+        collector.owners = listOf("GSHE")
+        run(planned)
+        assertEquals(listOf(false, true), romm.saves.map { it.played != null })
     }
 
     @Test

@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
+import io.github.theprismsystem.savehalla.core.backup.idleClaims
 import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
 import io.github.theprismsystem.savehalla.core.backup.shownName
 import io.github.theprismsystem.savehalla.core.backup.stemOf
@@ -70,7 +71,10 @@ fun StatusRow.consoleIn(
     library: Collection<LocalGame>,
     rom: CatalogRom?,
 ): String {
-    val card = cardSaves.firstOrNull()?.platform.takeIf { kind == RowKind.WHICH_SAVE }
+    val card =
+        cardSaves.firstOrNull()?.platform.takeIf {
+            kind == RowKind.WHICH_SAVE || reason == NotBackedUp.CARD_SAVE
+        }
     return Consoles.nameOf(library.firstOrNull { if (card == null) it.path == path else it.platform == card }, rom)
 }
 
@@ -116,6 +120,9 @@ enum class NotBackedUp {
     NO_CORE_FOLDER,
     NO_CORE,
     NOT_IN_ROMM,
+
+    /** A save on a shared card that the player gave no game that syncs. */
+    CARD_SAVE,
 }
 
 /**
@@ -173,8 +180,12 @@ object StatusRows {
                     retryAtMs = null,
                 )
             }
+        val idle =
+            records.idleClaims.map {
+                whichSave(it, nameOf(it.pkg)).copy(kind = RowKind.LEFT_OUT, reason = NotBackedUp.CARD_SAVE)
+            }
         return needs to
-            (known + starting).sortedWith(
+            (known + starting + idle).sortedWith(
                 compareBy<StatusRow> { it.kind != RowKind.UPLOADING }.thenByDescending { it.atMs ?: Long.MIN_VALUE },
             )
     }
@@ -339,7 +350,7 @@ object StatusRows {
         save: CardSave,
         emulator: String,
     ) = StatusRow(
-        path = "${save.platform}/${save.name}",
+        path = "${save.layout}/${save.platform}/${save.name}",
         pkg = save.pkg,
         title = save.shownName,
         emulator = emulator,

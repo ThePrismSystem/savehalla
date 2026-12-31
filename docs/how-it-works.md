@@ -230,8 +230,8 @@ The question shows a date for each save:
 - Each save that SaveHalla uploads has a label in RomM with the time that you last played and the
   emulator, for example "Played 2026-12-31 17:05 UTC in Azahar". For a save from a different device, the
   question shows that time, the emulator and the device.
-- A save without this label came from an older version of SaveHalla or from a different app. Its date is
-  when RomM received it. The save can be older than that date.
+- A save has no label if it came from an older version of SaveHalla, from a different app, or from a
+  memory card with saves of more than one game. Its date is then when RomM received it. The save can be older than that date.
 
 You then have three choices:
 

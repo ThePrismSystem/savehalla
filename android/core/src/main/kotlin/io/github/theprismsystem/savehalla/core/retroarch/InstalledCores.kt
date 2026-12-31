@@ -151,7 +151,7 @@ internal class InstalledCores(
                 val known =
                     lastPlayedIn(game, able)
                         ?: named(answers.byGame[game.path])
-                        ?: named(answers.bySystem[game.platform])?.takeUnless(isShared)
+                        ?: named(answers.forSystemOf(game))?.takeUnless(isShared)
                         ?: able.singleOrNull()
                 known?.let(CoreGuess::Known) ?: able.takeIf { it.isNotEmpty() }?.let(CoreGuess::OneOf)
             }

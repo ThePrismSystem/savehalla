@@ -167,7 +167,10 @@ class GamePanelDeviceTest {
 
     @Test
     fun wrongAnswersCanBeChanged() {
-        show(row.copy(cardSaves = listOf(CardSave("ra", "segacd", "LUNAR")), coreAnswered = true), GameDetails())
+        show(
+            row.copy(cardSaves = listOf(CardSave("ra", "genesis_plus_gx", "segacd", "LUNAR")), coreAnswered = true),
+            GameDetails(),
+        )
         tap(R.string.action_move_save)
         tap(R.string.action_forget_core)
         assertEquals(listOf("save", "core"), changed)

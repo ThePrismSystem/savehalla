@@ -63,7 +63,8 @@ class StatusListTest {
                 game("g", MatchResult.NotInRomm),
             )
         val rows = StatusRows.all(emptyList(), emptyList(), reasons)
-        assertEquals(NotBackedUp.entries.toList(), rows.map { it.reason })
+        // A save the player gave no game has a row of its own.
+        assertEquals(NotBackedUp.entries - NotBackedUp.CARD_SAVE, rows.map { it.reason })
         assertTrue(rows.all { it.kind.notBackedUp })
         assertEquals(listOf(RowKind.LEFT_OUT, RowKind.NOT_IN_ROMM), rows.takeLast(2).map { it.kind })
     }
@@ -296,14 +297,18 @@ class StatusListTest {
 
     @Test
     fun aSaveOnASharedCardAsksWhichGameItIsFrom() {
-        val save = CardSave("ra", "segacd", "LUNAR______")
+        val save = CardSave("ra", "gpgx", "segacd", "LUNAR______")
         val key = GameKey("ra", "/g/Lunar.chd")
         val waiting = GameKey("ra", "/g/Quest.gba")
         val records =
             SyncRecords(
                 mapOf(key to GameRecord(1), waiting to GameRecord(2)),
                 unclaimed = listOf(save),
-                cardClaims = listOf(CardClaim(save.copy(name = "OTHER"), key.path)),
+                cardClaims =
+                    listOf(
+                        CardClaim(save.copy(name = "OTHER"), key.path),
+                        CardClaim(save.copy(name = "NONE"), null),
+                    ),
                 noCore = setOf(waiting),
                 coreQuestions = mapOf(waiting to listOf(CoreChoice("mgba", "mGBA"))),
             )
@@ -317,14 +322,17 @@ class StatusListTest {
         )
         assertEquals(listOf(save), needs.first().cardSaves)
         // Quest synced before, but its question stands in for that row. Lunar can give its save to another game.
-        assertEquals(listOf(key.path to listOf("OTHER")), synced.map { it.path to it.cardSaves.map(CardSave::name) })
+        val (idle, own) = synced.partition { it.reason == NotBackedUp.CARD_SAVE }
+        assertEquals(listOf(key.path to listOf("OTHER")), own.map { it.path to it.cardSaves.map(CardSave::name) })
+        // The player can still change their mind about this one.
+        assertEquals(listOf("NONE" to RowKind.LEFT_OUT), idle.map { it.title to it.kind })
     }
 
     @Test
     fun aRowNamesTheSystemOfItsGameOrCard() {
         val games =
             listOf(LocalGame("/a.gba", 1, 1, "gba", null, null), LocalGame("/b.chd", 1, 1, "segacd", null, null))
-        val asked = SyncRecords(unclaimed = listOf(CardSave("ra", "segacd", "LUNAR")))
+        val asked = SyncRecords(unclaimed = listOf(CardSave("ra", "gpgx", "segacd", "LUNAR")))
         val card = StatusRows.from(asked, emptyMap(), SyncActivity(), emptyMap()) { it }.first.single()
         assertEquals(Consoles.nameOf(games.last(), null), card.consoleIn(games, null))
         assertEquals(

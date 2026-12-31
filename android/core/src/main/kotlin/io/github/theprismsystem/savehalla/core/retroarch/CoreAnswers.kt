@@ -13,12 +13,16 @@ data class CoreChoice(
     val label: String,
 )
 
-/** The cores the player said they use: by a game's path, or by a system for its other games. */
+/** The cores the player said they use: by a game's path, or by a system for its games but those to [ask] about. */
 @Serializable
 data class CoreAnswers(
     val byGame: Map<String, String> = emptyMap(),
     val bySystem: Map<String, String> = emptyMap(),
-)
+    val ask: Set<String> = emptySet(),
+) {
+    /** The core said for the system of [game]. */
+    fun forSystemOf(game: LocalGame): String? = bySystem[game.platform].takeIf { game.path !in ask }
+}
 
 /** Keeps that [core] plays the game of [key], or every game of [system] when that is given. */
 fun Settings.withCore(
@@ -29,25 +33,18 @@ fun Settings.withCore(
     copy(
         coreAnswers =
             if (system == null) {
-                coreAnswers.copy(byGame = coreAnswers.byGame + (key.path to core))
+                coreAnswers.copy(byGame = coreAnswers.byGame + (key.path to core), ask = coreAnswers.ask - key.path)
             } else {
-                coreAnswers.copy(bySystem = coreAnswers.bySystem + (system to core))
+                coreAnswers.copy(bySystem = coreAnswers.bySystem + (system to core), ask = coreAnswers.ask - key.path)
             },
     )
 
 /** Whether an answer of the player's can name the core of [game]. */
-fun CoreAnswers.isFor(game: LocalGame): Boolean = game.path in byGame || game.platform in bySystem
+fun CoreAnswers.isFor(game: LocalGame): Boolean = game.path in byGame || forSystemOf(game) != null
 
-/** Forgets the answer for [game]: its own, or else that for its system. The next sync asks again. */
+/** Forgets the answer for [game], also that for its system. The next sync asks about it again. */
 fun Settings.withoutCore(game: LocalGame): Settings =
-    copy(
-        coreAnswers =
-            if (game.path in coreAnswers.byGame) {
-                coreAnswers.copy(byGame = coreAnswers.byGame - game.path)
-            } else {
-                coreAnswers.copy(bySystem = coreAnswers.bySystem - game.platform.orEmpty())
-            },
-    )
+    copy(coreAnswers = coreAnswers.copy(byGame = coreAnswers.byGame - game.path, ask = coreAnswers.ask + game.path))
 
 /** Without the questions that the answer for the game of [key] settles: its own, or those of the games [alike]. */
 fun SyncRecords.withoutCoreQuestion(

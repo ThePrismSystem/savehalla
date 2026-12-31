@@ -55,8 +55,8 @@ data class SyncRecords(
     val unclaimed: List<CardSave> = emptyList(),
     /** The player's answers to those. They are about this device's files, so they outlive a change of server. */
     val cardClaims: List<CardClaim> = emptyList(),
-    /** Games that only have a card with no save of theirs, so there is nothing to back up. */
-    val withoutSave: Set<GameKey> = emptySet(),
+    /** Games that only have a card with no save of theirs, so there is nothing to back up, by the card's layout. */
+    val withoutSave: Map<GameKey, String> = emptyMap(),
     /** The games in RetroArch's history by package, the last played first. */
     val lastPlayed: Map<String, List<String>> = emptyMap(),
 )

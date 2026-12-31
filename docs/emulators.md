@@ -471,7 +471,7 @@ A shared memory card of these systems does not always say which game a save is f
 SaveHalla knows the saves of some games by name. For each other save on the card, it asks you "Which game
 is this save from?" and shows your games for the system, the last played game first. It then backs up the
 save with that game and remembers your answer. To correct a wrong answer, select "Wrong game?" on the game
-that has the save.
+that has the save. A save that you gave no game stays in the list, and has "Wrong game?" too.
 
 You can also choose one memory card for each game in the core's options. SaveHalla then has no questions.
 The game starts with an empty card, so first copy its save to the new card in the console's memory screen,

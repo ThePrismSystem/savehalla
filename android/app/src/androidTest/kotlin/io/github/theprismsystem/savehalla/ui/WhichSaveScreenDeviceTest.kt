@@ -29,7 +29,7 @@ class WhichSaveScreenDeviceTest {
     private val answers = mutableListOf<String?>()
     private val state =
         WhichSaveUiState(
-            CardSave("ra", "segacd", "LUNAR______"),
+            CardSave("ra", "genesis_plus_gx", "segacd", "LUNAR______"),
             "Sega CD",
             listOf(SaveOwner("/g/Lunar (USA).chd", "Lunar"), SaveOwner("/g/Sonic CD.chd", "Sonic CD")),
         )

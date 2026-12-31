@@ -76,5 +76,6 @@ private fun fullReason(reason: NotBackedUp?): Int =
         NotBackedUp.SHARED_FOLDER -> R.string.games_shared_folder
         NotBackedUp.NO_CORE_FOLDER -> R.string.games_no_core_folder
         NotBackedUp.NO_CORE -> R.string.games_no_core
+        NotBackedUp.CARD_SAVE -> R.string.games_card_save
         NotBackedUp.NOT_IN_ROMM, null -> R.string.game_not_in_romm_detail
     }
