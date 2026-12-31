@@ -50,7 +50,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Emulators | Settings |
 | ![Emulators screen. It lists the version, game count and save folder of each emulator, with a switch for its backup](docs/screenshots/emulators.png) | ![Settings screen with the sync mode, notification, older saves to keep, game folders and the helper's status](docs/screenshots/settings.png) |
 | Two different saves | Older saves |
-| ![Question about a save that changed on the device and in RomM. It asks which save to keep](docs/screenshots/conflict.png) | ![A game's earlier saves in RomM, each with the device it came from and a Restore button](docs/screenshots/versions.png) |
+| ![Question about a save that changed on the device and in RomM. It asks which save to keep](docs/screenshots/conflict.png) | ![Status screen with the older saves of a game beside the list. Each has its date, the device it came from and a Restore button](docs/screenshots/versions.png) |
 
 ## What it needs
 
