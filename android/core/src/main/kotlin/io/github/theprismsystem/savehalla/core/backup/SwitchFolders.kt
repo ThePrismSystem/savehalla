@@ -14,6 +14,9 @@ internal object SwitchFolders {
     /** A folder named by a game's ID. Other 16 digits, such as a profile's or a hash, name no game. */
     private val TITLE_FOLDER = Regex("(0[1-9A-Fa-f]00[0-9A-Fa-f]{12})(?![0-9A-Za-z]).*")
 
+    /** Left out are extensions Switch games use too, such as sav and bin. */
+    private val OTHER_SAVES = setOf("srm", "gci", "mcd", "mcr", "ps2", "dsv", "eep", "sra", "fla", "mpk", "bkr", "bcr")
+
     /** The part of [path] that tells whose save it is. A folder inside a game's own names no other game. */
     fun ownerPart(path: String): String = GAME_FOLDER.find(path)?.value ?: path
 
@@ -28,6 +31,11 @@ internal object SwitchFolders {
 
     /** Whether one of [paths], below the save root, is another game's save inside a game's own folder. */
     fun holdOthers(paths: Collection<String>): Boolean = paths.any { othersIn(it) != null }
+
+    private fun idOf(path: String): String? = GAME_FOLDER.find(path)?.let { it.groupValues[1].uppercase() }
+
+    /** Whether [path] is a save as RetroArch and the emulators of older systems name them, even one never synced. */
+    private fun isOfOtherSystem(path: String) = path.substringAfterLast('.').lowercase() in OTHER_SAVES
 
     /** The ID, in capitals, of the game in whose folder [path] is another game's save. */
     private fun othersIn(path: String): String? =
@@ -50,7 +58,7 @@ internal object SwitchFolders {
     ): Map<String, String> {
         val holding =
             snapshot.entries.keys
-                .mapNotNull(::othersIn)
+                .mapNotNull { path -> othersIn(path) ?: idOf(path)?.takeIf { isOfOtherSystem(path) } }
                 .toSet()
         val all = redirects["saves"] ?: "$root/saves"
 

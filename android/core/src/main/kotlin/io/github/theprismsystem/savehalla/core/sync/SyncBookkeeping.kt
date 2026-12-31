@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
@@ -148,10 +149,12 @@ internal fun SyncStores.leaveAlone(
 
 /** What a game's own save folder can't also hold: the save folders of the emulators, and the game files. */
 internal fun SyncStores.foldersInUse(): Set<String> =
-    records
-        .read()
-        .saveRoots.values
-        .toSet() + settings.read().gameFolders + library.read().games.map { it.path }
+    records.read().let { all ->
+        // An emulator's settings can keep its saves far from its root. Those that keep them by title ID share a
+        // game's folder on purpose, and their own check is in SwitchFolders.
+        val real = all.games.values.filter { it.layout != null && it.layout != SwitchFolders.LAYOUT }
+        all.saveRoots.values.toSet() + real.flatMap { it.saveFolders }
+    } + settings.read().gameFolders + library.read().games.map { it.path }
 
 /** The games left out with [reasons], by path, in place of what was noted for [pkg] before. */
 internal fun SyncRecords.leftOutIn(

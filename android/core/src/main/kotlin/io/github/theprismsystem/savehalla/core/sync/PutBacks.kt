@@ -79,10 +79,13 @@ class PutBacks(
             if (manifest == null) {
                 lost += key.path
                 records.update { it.withoutPutBack(key, COPY_LOST) }
-            } else if (SwitchFolders.holdOthers(manifest.paths)) {
+            } else if (SwitchFolders.holdOthers(
+                    manifest.paths + kept.added().map { it.removePrefix("${manifest.root}/") },
+                )
+            ) {
                 // An earlier version took a folder of many games for one save. The others may be played since.
                 mixed += key.path
-                records.update { it.withoutPutBack(key) }
+                records.update { it.withoutPutBack(key, COPY_MIXED) }
             } else if (savedSince(kept, access)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
                 records.update { it.withoutPutBack(key) }
@@ -134,6 +137,7 @@ class PutBacks(
 
         /** Marks a copy whose restore's files were kept too, as they could be the player's. */
         const val UNSURE = "unsure"
+        const val COPY_MIXED = "A restore stopped partway, and the copy from before it also holds saves of other games"
         const val COPY_LOST = "A restore stopped partway, and the copy of the save from before it is gone"
         val JSON = Json
         val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)

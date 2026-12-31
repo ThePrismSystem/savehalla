@@ -113,8 +113,45 @@ class SharedSwitchFolderTest : ShippedSyncFixture() {
     fun aFolderThatHoldsAnotherEmulatorsSavesIsLeftAlone() {
         records.update { it.copy(saveRoots = mapOf("org.snes" to "$CARD/snes")) }
         picks(OCARINA to CARD)
-        put("$CARD/snes/Zelda.srm")
+        put("$CARD/snes/Zelda.bin")
         assertContains(assertNotNull(note(run(ASTERWAKE))), CARD)
+        assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
+    }
+
+    /** RetroArch's root is its own folder, whatever folder its settings name for the saves. */
+    @Test
+    fun aFolderRetroArchSavesInIsLeftAlone() {
+        val ra = "com.retroarch.aarch64"
+        val home = data(ra)
+        game("a.z64", GameIdentity("n64", "NZLE", "NZLE", "NZLE", 0), id = 23)
+        put("$home/retroarch.cfg", "savefile_directory = \"$CARD\"\n")
+        put("/data/data/$ra/info/mupen_libretro.info", "corename = \"Mupen\"\n")
+        val item = "{\"path\":\"${games.path}/a.z64\",\"core_path\":\"/cores/mupen_libretro_android.so\"}"
+        put("/data/data/$ra/content_history.lpl", "{\"items\":[$item]}")
+        put("$CARD/Mupen/a.srm")
+        run(ra)
+        val real =
+            records
+                .read()
+                .games
+                .filterKeys { it.pkg == ra }
+                .values
+                .single()
+                .saveFolders
+        assertEquals(setOf("$CARD/Mupen"), real)
+        // Only the folder tells, as this file could be a Switch game's.
+        File(at("$CARD/Mupen/a.srm")).delete()
+        put("$CARD/Mupen/a.bin")
+        picks(OCARINA to CARD)
+        assertNotNull(note(run(ASTERWAKE)))
+        assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
+    }
+
+    @Test
+    fun aFolderWithSavesOfAnEmulatorNeverSyncedIsLeftAlone() {
+        picks(OCARINA to CARD)
+        put("$CARD/snes/Zelda.srm")
+        assertNotNull(note(run(ASTERWAKE)))
         assertEquals(listOf(KIRBY), requests.map { it.game.titleId })
     }
 
