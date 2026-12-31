@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
@@ -293,6 +294,7 @@ class PullRunner(
                 save.identity,
                 settings().profiles,
                 state,
+                records.read().claimedBy(run.pkg, save.target.game.platform, save.target.game.path),
             )
         return replace.run(pass, save.target, save.here.paths, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()

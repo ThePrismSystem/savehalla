@@ -327,4 +327,17 @@ class GameListTest {
         assertEquals(2, rowsOf(listOf(away("a")), asked).single().cores)
         assertEquals(0, rowsOf(listOf(away("a"))).single().cores)
     }
+
+    /** Every game of a system can have a save on its shared card, until a sync looks. */
+    @Test
+    fun aGameWithoutASaveOnTheSharedCardIsNotListed() {
+        val game = game("/g/zelda.iso", "gamecube").copy(savedIn = setOf("a", "b"))
+        val none = SyncRecords(withoutSave = setOf(GameKey("a", game.path), GameKey("b", game.path)))
+        assertEquals(emptyList(), rowsOf(listOf(game), none))
+        val inOne = none.copy(withoutSave = setOf(GameKey("a", game.path)))
+        assertEquals(listOf("b"), rowsOf(listOf(game), inOne).map { it.pkg })
+        // One that synced before stays, as RomM has its save.
+        val synced = none.copy(games = mapOf(GameKey("a", game.path) to GameRecord(5)))
+        assertEquals(listOf("a"), rowsOf(listOf(game), synced).map { it.pkg })
+    }
 }

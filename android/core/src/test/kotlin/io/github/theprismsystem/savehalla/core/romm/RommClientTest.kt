@@ -626,4 +626,30 @@ class RommClientTest {
             )
             assertEquals("dev-1", server.takeRequest().url.queryParameter("device_id"))
         }
+
+    @Test
+    fun anUploadIsLabelledBesideThePlayersOwnLabels() =
+        runBlocking {
+            answer(200, SAVE.replaceFirst("{", """{"labels":["mine","Played 2020-01-01 00:00 UTC in Old"],"""))
+            answer(200, SAVE)
+            val played = Played(1_798_736_700_000, "Dolphin")
+            assertEquals(played, client.uploadSave(playedUpload(played)).played)
+            server.takeRequest()
+            val labels = server.takeRequest()
+            assertEquals("PUT", labels.method)
+            assertEquals("/api/saves/70/labels", labels.url.encodedPath)
+            assertEquals("""{"labels":["mine","${played.label}"]}""", requireNotNull(labels.body).utf8())
+        }
+
+    @Test
+    fun anUploadWhoseLabelFailsIsStillUploaded() =
+        runBlocking {
+            answer(200, SAVE)
+            answer(404, "{}")
+            val saved = client.uploadSave(playedUpload(Played(0, "Dolphin")))
+            assertEquals(70 to null, saved.id to saved.played)
+        }
+
+    private fun playedUpload(played: Played) =
+        SaveUpload(12, "l", "1", "Thor", "dev-9", "c0ffee", 10, "L.zip", file("l.zip", "save"), played = played)
 }

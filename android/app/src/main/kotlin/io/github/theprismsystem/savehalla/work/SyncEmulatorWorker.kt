@@ -159,6 +159,7 @@ class SyncEmulatorWorker(
                 System::currentTimeMillis,
                 { path -> graph.uploading.update { if (path == null) it - pkg else it + (pkg to path) } },
                 { step -> graph.steps.update { it + (pkg to step) } },
+                graph::nameOf,
             ) { path, into ->
                 tools.access.copy(path, into)
             }

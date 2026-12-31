@@ -38,6 +38,9 @@ data class Conflict(
     val local: Map<String, FileEntry> = emptyMap(),
     /** The state's file below the save root, or null for a save. */
     val statePath: String? = null,
+    /** When RomM's copy was last played, and in which emulator, where its upload said so. */
+    val remotePlayedAtMs: Long? = null,
+    val remoteEmulator: String? = null,
 ) {
     val key: ConflictKey get() = ConflictKey(GameKey(pkg, path), statePath)
 
@@ -55,7 +58,9 @@ data class Conflict(
     ) = copy(remoteId = id, remoteUpdatedAt = updatedAt, remoteDevice = device, remoteDeviceName = deviceName)
 
     /** This conflict with RomM's side being [save]. */
-    fun withRemote(save: RommSave) = withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
+    fun withRemote(save: RommSave) =
+        withRemote(save.id, save.updatedAt, save.originDeviceId, save.originDeviceName)
+            .copy(remotePlayedAtMs = save.played?.atMs, remoteEmulator = save.played?.emulator)
 
     /** This conflict with RomM's side being [state]. RomM doesn't name a state's device. */
     fun withRemote(state: RommState) = withRemote(state.id, state.updatedAt, state.originDeviceId)

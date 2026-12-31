@@ -298,21 +298,30 @@ class BackupRunnerTest {
         assertEquals(setOf(gci(gshe)), record(gshe)?.snapshot?.keys)
     }
 
+    private fun onSharedCard(target: GameTarget) = target.copy(game = target.game.copy(platform = "segacd"))
+
     @Test
-    fun aSharedVolumeIsReportedOnlyForSavesThatNameNoGame() {
-        val volume = mapOf("saves/Genesis Plus GX/scd_U.brm" to entry("saves/Genesis Plus GX/scd_U.brm"))
-        val plan = plan(gshe).copy(entries = mapOf(gshe.game.path to volume))
-        collector.owners = listOf("GAMEA")
-        collector.answer(gshe, CollectResult.NoSaves(), CollectResult.NoSaves(listOf("SONIC", "LUNAR")))
+    fun savesOfNoKnownGameOnASharedCardAreAskedAbout() {
+        val (sonic, lunar) = onSharedCard(gshe) to onSharedCard(gale)
+        val path = "saves/Genesis Plus GX/scd_U.brm"
+        val plan = plan(sonic, lunar).let { it.copy(entries = it.entries.mapValues { mapOf(path to entry(path)) }) }
+        val names = listOf("SONIC______", "LUNAR______")
+        collector.answer(sonic, CollectResult.NoSaves(names), CollectResult.NoSaves())
+        collector.answer(lunar, CollectResult.NoSaves(names), collected(1))
         run(plan)
-        assertNull(record(gshe), "the volume holds other games' saves, which is no error of this one")
+        assertNull(record(sonic), "the card holds other games' saves, which is no error of this one")
+        assertEquals(2, records.read().withoutSave.size)
+        val asked = records.read().unclaimed
+        assertEquals(names.map { CardSave("org.dolphinemu.dolphinemu", "segacd", it) }, asked)
+        assertEquals("LUNAR", asked.last().shownName)
+        records.update { it.withClaim(asked.last(), lunar.game.path) }
+        collector.requests.clear()
         run(plan)
-        assertEquals(
-            "The shared memory card has saves that SaveHalla can't match to a game: SONIC, LUNAR. " +
-                "In the core's options, choose one memory card for each game.",
-            record(gshe)?.problem,
-        )
-        assertEquals(volume.keys, record(gshe)?.snapshot?.keys)
+        // The game that got the save goes first, so that sigil takes it from the one before.
+        assertEquals(listOf(listOf("LUNAR______"), emptyList()), collector.requests.map { it.claimed })
+        assertEquals(emptyList(), records.read().unclaimed)
+        assertEquals(1, romm.saves.size)
+        assertEquals(listOf(sonic.game.path), records.read().withoutSave.map { it.path })
     }
 
     @Test

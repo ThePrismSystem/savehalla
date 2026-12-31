@@ -18,7 +18,7 @@ internal data class SavedFile(
 /** Finds files named after games among RetroArch's saves and states. Each folder is listed once. */
 internal class SavesByName(
     private val access: SaveRootAccess,
-    private val config: RetroArchConfig,
+    val config: RetroArchConfig,
 ) {
     private val listed = HashMap<String, List<FileEntry>>()
 

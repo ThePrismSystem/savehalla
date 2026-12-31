@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichCoreViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
+import io.github.theprismsystem.savehalla.ui.games.WhichSaveViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
 import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
@@ -24,13 +25,19 @@ class AppModels(
     val setup: SetupViewModel,
 )
 
-/**
- * What opens over the app: "Which game is this?", "Which core do you use for this game?", "Both saves changed",
- * and the sign-in that lets SaveHalla upload games. A game's older saves open in its [panel].
- */
-class Asks(
+/** What SaveHalla can't tell by itself: which game a file is, which core plays it, which game a save is from. */
+class Questions(
     val which: WhichGameViewModel,
     val core: WhichCoreViewModel,
+    val save: WhichSaveViewModel,
+)
+
+/**
+ * What opens over the app: the [questions], "Both saves changed", and the sign-in that lets SaveHalla upload
+ * games. A game's older saves open in its [panel].
+ */
+class Asks(
+    val questions: Questions,
     val conflict: ConflictViewModel,
     val versions: VersionsViewModel,
     val uploads: UploadGamesViewModel,
@@ -39,8 +46,9 @@ class Asks(
     /** Opens the question [row] asks, or else the older saves of its game. */
     fun open(row: StatusRow) {
         when (row.kind) {
-            RowKind.WHICH_GAME -> which.open(row.path)
-            RowKind.WHICH_CORE -> core.open(row)
+            RowKind.WHICH_GAME -> questions.which.open(row.path)
+            RowKind.WHICH_CORE -> questions.core.open(row)
+            RowKind.WHICH_SAVE -> questions.save.open(row)
             RowKind.CONFLICT -> row.conflict?.let(conflict::open)
             else -> openOlder(row)
         }

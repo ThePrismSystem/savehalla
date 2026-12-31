@@ -66,4 +66,15 @@ class DolphinCardsTest {
     }
 
     private fun folder(path: String) = FileEntry(path, isDirectory = true, size = 0, mtimeMs = 0)
+
+    @Test
+    fun aGamesOwnCardIsTheLastOneItsFilesName() {
+        val files = listOf("[Core]\nMemcardAPath = /sd/a.raw\n", "[Main.Core]\nMemcardAPath = /sd/own/b.EUR.raw\n")
+        val cards = DolphinCards.ofGame(files.map(IniFile::parse))
+        assertEquals("/sd/own/b.USA.raw", cards["GC/MemoryCardA.USA.raw"])
+        assertEquals("/sd/own/b.JAP.251.raw", cards["GC/MemoryCardA.JAP.251.raw"])
+        // Dolphin looks for a relative path in its own process's folder, which holds no cards.
+        assertEquals(emptyMap(), DolphinCards.ofGame(listOf(IniFile.parse("[Core]\nMemcardAPath = b.raw\n"))))
+        assertEquals(emptyMap(), DolphinCards.ofGame(emptyList()))
+    }
 }

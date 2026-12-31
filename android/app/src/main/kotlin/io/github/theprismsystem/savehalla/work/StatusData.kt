@@ -1,7 +1,8 @@
 package io.github.theprismsystem.savehalla.work
 
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.core.games.Consoles
+import io.github.theprismsystem.savehalla.core.backup.askingFor
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.games.RowNotes
@@ -9,9 +10,11 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.core.retroarch.isFor
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
+import io.github.theprismsystem.savehalla.core.status.consoleIn
 import io.github.theprismsystem.savehalla.core.store.Remembered
 
 /** Every game with a save: the questions in [needs], and the other [games]. */
@@ -84,7 +87,8 @@ class StatusCache(
 /** What the Status screen lists and counts, with [activity] for what the stores don't hold. */
 @DeviceOnly
 fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
-    val records = records.read()
+    val settings = settings.read()
+    val records = records.read().askingFor(settings.watched)
     val catalog = statusCache.catalog()
     val asking =
         pending
@@ -101,7 +105,12 @@ fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
         StatusRows.from(records, matches, activity, asking, ::nameOf).toList().map { rows ->
             rows.map { row ->
                 val rom = (matches[row.path] as? MatchResult.Matched)?.rom
-                row.copy(console = Consoles.nameOf(library[row.path], rom))
+                val game = library[row.path]
+                val perCore = row.pkg?.let(definitions::forPackage)?.perCore == true
+                row.copy(
+                    console = row.consoleIn(library.values, rom),
+                    coreAnswered = perCore && game != null && settings.coreAnswers.isFor(game),
+                )
             }
         }
     return StatusData(needs, StatusRows.all(synced, needs, statusCache.games()), catalog)

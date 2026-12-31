@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.e2e
 
 import android.app.Application
+import android.net.ConnectivityManager
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsActions
@@ -121,6 +122,17 @@ class EndToEnd(
             .AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
             .bufferedReader()
             .use { it.readText() }
+
+    val metered: Boolean get() =
+        checkNotNull(app.getSystemService(ConnectivityManager::class.java)).isActiveNetworkMetered
+
+    /** Turns Wi-Fi off and on again when the emulator isn't on it. */
+    fun useWifi() {
+        if (!metered) return
+        shell("svc wifi disable")
+        shell("svc wifi enable")
+        await("Wi-Fi") { !metered }
+    }
 
     fun exists(matcher: SemanticsMatcher) = rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 

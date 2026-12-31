@@ -107,13 +107,14 @@ private fun noteText(state: ConflictUiState): String =
         },
     )
 
-/** Where RomM's save is from: the emulator here that made it, else the device that uploaded it, if known. */
+/** Where RomM's save is from: the emulator and the device it was played in, else the device it came from. */
 @Composable
 internal fun rommFooter(
     emulator: String?,
     device: String?,
 ): String =
     when {
+        emulator != null && device != null -> stringResource(R.string.save_played_on, emulator, device)
         emulator != null -> stringResource(R.string.save_played_in, emulator)
         device != null -> stringResource(R.string.save_uploaded_from, device)
         else -> stringResource(R.string.save_uploaded)

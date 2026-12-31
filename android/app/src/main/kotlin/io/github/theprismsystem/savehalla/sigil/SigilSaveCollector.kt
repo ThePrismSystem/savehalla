@@ -47,7 +47,7 @@ class SigilSaveCollector(
                     request.options,
                     request.discIds,
                     request.state,
-                    emptyList(),
+                    request.claimed,
                     emptyList(),
                     false,
                     request.profile,
@@ -66,6 +66,7 @@ class SigilSaveCollector(
                         else -> SaveChange.UNCHANGED
                     },
                     result.state,
+                    result.unowned,
                 )
             }
         } catch (e: SigilException) {

@@ -35,6 +35,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
   It finds the core from the save's folder or RetroArch's play time logs, or uses the only installed
   core for the system.
 - RetroArch games without a RetroArch save are no longer in the list of games that are not backed up.
+- Dreamcast, Sega CD and Saturn games in RetroArch can share one memory card. For a save on it that has no
+  known game, SaveHalla now asks you which game it is from, and then backs it up.
+- If root access is denied, SaveHalla now tells you what to do in Magisk 31.1 and newer. These versions do
+  not ask you. You must turn on SaveHalla on Magisk's Superuser page.
+- SaveHalla now uploads each save with the time that you last played and the name of the emulator. Thus the
+  question about two saves shows the correct date for a save from a different device.
+- If you gave a game its own memory card file in Dolphin's settings for the game, SaveHalla now backs up
+  that card.
 - XenDroid's profile files no longer count as a save of a game, such as Halo 3.
 
 ## [0.1.0-alpha.11] - 2026-12-31

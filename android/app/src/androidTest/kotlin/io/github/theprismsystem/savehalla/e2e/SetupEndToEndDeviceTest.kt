@@ -80,6 +80,8 @@ class SetupEndToEndDeviceTest {
                     .games
                     .any { it.path == game.path && it.savedIn.isNotEmpty() }
             }
+            // The emulator can lose its Wi-Fi during the run. Mobile data is metered, so uploads would wait.
+            e2e.useWifi()
             UploadGamesWorker.schedule(e2e.app)
 
             var rom: JSONObject? = null
@@ -109,7 +111,7 @@ class SetupEndToEndDeviceTest {
                 .getWorkInfosByTag(UploadGamesWorker::class.java.name)
                 .get()
                 .map { "${it.state} after ${it.runAttemptCount} tries" }
-        return "$jobs ${e2e.graph.uploads.read()}"
+        return "$jobs, metered: ${e2e.metered} ${e2e.graph.uploads.read()}"
     }
 
     @Test

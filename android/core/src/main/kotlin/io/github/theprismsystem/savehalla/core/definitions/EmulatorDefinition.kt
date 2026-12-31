@@ -361,15 +361,19 @@ fun EmulatorDefinition.gameRedirects(
             move.file to if (value.startsWith("/")) value else "${folder(move.relativeTo)}/$value"
         }.toMap()
 
-/** The values [game]'s own settings give its [GameSettingsFiles.moves], the later file winning. */
+/**
+ * The values [game]'s own settings give its [GameSettingsFiles.moves] and its own Dolphin card, the later file
+ * winning.
+ */
 fun EmulatorDefinition.gameMoves(
     files: Map<String, String>,
     game: GameIdentity,
 ): Map<GameMove, String> {
     val moves = gameSettings?.moves.orEmpty()
-    if (moves.isEmpty()) return emptyMap()
+    if (moves.isEmpty() && dolphinCards == null) return emptyMap()
     val parsed = ownSettings(files, game)
+    val cards = if (dolphinCards == null) emptyMap() else DolphinCards.ofGame(parsed)
     return moves
         .mapNotNull { move -> parsed.mapNotNull { it[move.section]?.get(move.key) }.lastOrNull()?.let { move to it } }
-        .toMap()
+        .toMap() + cards.mapKeys { (file, _) -> GameMove(file, "Core", "MemcardAPath", "GC") }
 }

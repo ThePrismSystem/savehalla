@@ -91,6 +91,7 @@ object GameList {
         val romOf = { game: LocalGame -> (matches[game.path] as? MatchResult.Matched)?.rom?.id }
         val here = games.filter { it.path !in away }.mapNotNull(romOf).toSet()
         return games
+            .filterNot { it.path !in packages && it.path !in away && it.hasNoSave(notes) }
             // Another file of a game whose save is here, or one that RomM has no save of any more.
             .filterNot { it.path in away && (romOf(it) in here || matches[it.path] == MatchResult.NotInRomm) }
             .flatMap { game ->
@@ -104,13 +105,7 @@ object GameList {
                         .noteFor(
                             game.path,
                         ).takeIf { match == MatchResult.NotInRomm || it is UploadNote.Failed }
-                val having =
-                    packages[game.path]
-                        ?: if (game.path in away) {
-                            listOf(notes.records.mostUsed(game.onlyInRomm.filter { it in notes.watched }))
-                        } else {
-                            game.savedIn.filter { it in notes.watched && it !in game.onlyInRomm }
-                        }
+                val having = packages[game.path] ?: notes.havingSaveOf(game, game.path in away)
                 val row = { group: List<String> ->
                     val keys = group.map { GameKey(it, game.path) }
                     // While one emulator syncs the save they share, it's backed up.
@@ -147,6 +142,25 @@ object GameList {
                     .map(row)
             }.sortedWith(compareBy<GameRow> { it.title.lowercase() }.thenBy { it.group.lowercase() })
     }
+}
+
+/** The watched emulators with a save of [game], or when it is [away] in RomM, the one that would get it. */
+private fun RowNotes.havingSaveOf(
+    game: LocalGame,
+    away: Boolean,
+): List<String> =
+    if (away) {
+        listOf(records.mostUsed(game.onlyInRomm.filter { it in watched }))
+    } else {
+        game.savedIn.filter {
+            it in watched && it !in game.onlyInRomm && GameKey(it, game.path) !in records.withoutSave
+        }
+    }
+
+/** The card that a sync found for the game in each watched emulator only has saves of others. */
+private fun LocalGame.hasNoSave(notes: RowNotes): Boolean {
+    val playing = savedIn.filter { it in notes.watched }
+    return playing.isNotEmpty() && playing.all { GameKey(it, path) in notes.records.withoutSave }
 }
 
 /** Every one of the [watched] emulators that play it lacks the save RomM has. */

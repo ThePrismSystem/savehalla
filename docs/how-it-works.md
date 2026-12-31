@@ -227,8 +227,11 @@ The question shows a date for each save:
 
 - For the device's save, the date is when you last played, and the question names the emulator.
 - If a different emulator on this device made RomM's save, the date is also when you last played.
-- For all other saves in RomM, the date is when RomM received the save. The save can be older than
-  that date.
+- Each save that SaveHalla uploads has a label in RomM with the time that you last played and the
+  emulator, for example "Played 2026-12-31 17:05 UTC in Azahar". For a save from a different device, the
+  question shows that time, the emulator and the device.
+- A save without this label came from an older version of SaveHalla or from a different app. Its date is
+  when RomM received it. The save can be older than that date.
 
 You then have three choices:
 
@@ -360,7 +363,8 @@ package.
 SaveHalla starts the helper with one of these methods, which depends on the device:
 
 - su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and APatch. Your
-  root manager asks you to allow SaveHalla. Android hides the private folders of other apps from
+  root manager asks you to allow SaveHalla. Magisk 31.1 and newer do not ask: open Magisk, go to
+  Superuser and turn on SaveHalla. Android hides the private folders of other apps from
   each app, so SaveHalla asks su for a shell that can see them. If the folders are still hidden, the
   helper does not start, and SaveHalla tells you.
 - The Thor's root service. The AYN Thor's firmware supplies it to run commands as root.
@@ -497,10 +501,11 @@ RetroArch's saves and states for the systems that sigil can sync. The
 
 SaveHalla must know which core plays a game, because each core has its own save files. It gets the core
 from RetroArch's history and playlists. If they do not contain the game, SaveHalla uses the core whose
-folder has a save with the name of the game. If the save is not in the folder of a core, SaveHalla uses
-RetroArch's play time logs, or the only installed core for the system. If these do not give the core,
-SaveHalla asks "Which core do you use for this game?" and shows the cores that you have for the system.
-Your answer can count for all games of the system. SaveHalla does not guess, because a wrong core could
+folder has a save with the name of the game. If RetroArch does not sort saves by core, or the save is only
+in RomM, SaveHalla uses RetroArch's play time logs, or the only installed core for the system. If these do
+not give the core, SaveHalla asks "Which core do you use for this game?" and shows the cores that you have
+for the system. Your answer can count for all games of the system. To change it, select "Change core" on
+the game. SaveHalla does not guess, because a wrong core could
 mix up saves.
 
 ## Two screens

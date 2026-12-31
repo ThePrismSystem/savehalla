@@ -46,6 +46,8 @@ data class CollectRequest(
     val redirects: Map<String, String> = emptyMap(),
     /** For a game of several discs, the ID of each. */
     val discIds: List<String> = emptyList(),
+    /** The saves on a card that games share that the player said are this game's. */
+    val claimed: List<String> = emptyList(),
 ) {
     override fun equals(other: Any?): Boolean =
         other is CollectRequest &&
@@ -58,10 +60,11 @@ data class CollectRequest(
             profile == other.profile &&
             state.contentEqualsNullable(other.state) &&
             redirects == other.redirects &&
-            discIds == other.discIds
+            discIds == other.discIds &&
+            claimed == other.claimed
 
     override fun hashCode(): Int =
-        listOf(game, layout, contentPath, saveRoot, listing, options, profile, redirects, discIds).hashCode() *
+        listOf(game, layout, contentPath, saveRoot, listing, options, profile, redirects, discIds, claimed).hashCode() *
             HASH_STEP +
             state.contentHashCode()
 
@@ -77,15 +80,19 @@ sealed interface CollectResult {
         val change: SaveChange,
         /** Store it once the upload succeeded. */
         val state: ByteArray,
+        /** As in [NoSaves]. */
+        val unowned: List<String> = emptyList(),
     ) : CollectResult {
         override fun equals(other: Any?): Boolean =
             other is Collected &&
                 artifact == other.artifact &&
                 contentHash == other.contentHash &&
                 change == other.change &&
-                state.contentEquals(other.state)
+                state.contentEquals(other.state) &&
+                unowned == other.unowned
 
-        override fun hashCode(): Int = listOf(artifact, contentHash, change, state.contentHashCode()).hashCode()
+        override fun hashCode(): Int =
+            listOf(artifact, contentHash, change, state.contentHashCode(), unowned).hashCode()
     }
 
     /** None are the game's. [unowned] are the names of saves on a volume games share that name no game. */

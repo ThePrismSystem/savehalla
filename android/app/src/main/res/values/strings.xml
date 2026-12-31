@@ -159,6 +159,14 @@
     <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
 
     <!-- Which game is this? -->
+    <string name="save_title">Which game is this save from?</string>
+    <string name="save_body">The save \"%1$s\" is on the memory card that your %2$s games share. The card does not say which game it is from.</string>
+    <string name="save_current">Has the save now</string>
+    <string name="save_none">None of these games</string>
+    <string name="state_which_save">Which game?</string>
+    <string name="detail_which_save">This save is on a shared memory card, and SaveHalla does not know which game it is from. It is not backed up until you answer.</string>
+    <string name="action_forget_core">Change core</string>
+    <string name="action_move_save">Wrong game?</string>
     <string name="core_title">Which core do you use for this game?</string>
     <string name="core_body">SaveHalla needs this to find or restore the save of %s. These are the RetroArch cores on this device that play its system.</string>
     <string name="core_for_all">Use it for all %s games</string>
@@ -179,6 +187,7 @@
     <string name="conflict_body">%1$s has one save on this device and a different one in RomM. Which one do you want to keep?</string>
     <string name="conflict_state_body">Save state %2$d of %1$s on this device is different from the one in RomM. Which one do you want to keep?</string>
     <string name="save_played_in">Last played in %s</string>
+    <string name="save_played_on">Last played in %1$s on %2$s</string>
     <string name="save_uploaded_from">Uploaded from %s</string>
     <string name="save_uploaded">Uploaded</string>
     <string name="save_upload_date_note">RomM\'s date is when it got the save, not when you last played. The save itself can be older.</string>
@@ -310,7 +319,7 @@
     <string name="action_start_thor">Start with the Thor\'s root service</string>
     <string name="action_start_su">Start with root (su)</string>
     <string name="helper_no_root">SaveHalla can\'t find root on this device. It needs Magisk, KernelSU, APatch, a Thor\'s root service or a Run script as Root setting.</string>
-    <string name="helper_denied">Root access was denied. Allow SaveHalla in your root manager, then try again.</string>
+    <string name="helper_denied">Root access was denied. Turn on SaveHalla in your root manager, then try again. Magisk 31.1 and newer do not ask you: open Magisk, go to Superuser and turn on SaveHalla.</string>
     <string name="helper_no_reply">The root helper didn\'t answer within 10 seconds.</string>
     <string name="helper_failed">The root helper couldn\'t start: %s</string>
     <string name="helper_name_taken">Another app (%s) uses the name the root helper needs, so the helper can\'t start. Close or uninstall that app, then try again.</string>

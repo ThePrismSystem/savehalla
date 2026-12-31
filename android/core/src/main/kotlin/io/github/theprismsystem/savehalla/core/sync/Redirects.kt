@@ -90,7 +90,8 @@ suspend fun SaveRootAccess.redirectsFor(
     val kept = global?.let { keptInApp(root, it) }.orEmpty()
     val others =
         cards + moved + secondary + newerSaves(folders, moved, root) + kept +
-            SaveFolders.redirects(global, perGame.orEmpty()).folders + gameNands(definition, pkg, root)
+            SaveFolders.redirects(global, perGame.orEmpty()).folders + gameNands(definition, pkg, root) +
+            gameCards(definition, pkg, root)
     val own = definition.gameSettings
     val games =
         own
@@ -156,6 +157,23 @@ private suspend fun SaveRootAccess.gameNands(
     return nands
         .map { (id, nand) -> DolphinNands.redirects(id, nand, walk(DolphinNands.titlesIn(nand), 2)) }
         .fold(emptyMap()) { all, more -> all + more }
+}
+
+/** The memory cards of games' own that their Dolphin settings name, so the scan sees them. */
+private suspend fun SaveRootAccess.gameCards(
+    definition: EmulatorDefinition,
+    pkg: String,
+    root: String,
+): Map<String, String> {
+    if (definition.dolphinCards == null) return emptyMap()
+    val cards =
+        gameSettings(definition, pkg, root).flatMap { (file, text) ->
+            DolphinCards.ofGame(listOf(IniFile.parse(text))).map { (card, path) ->
+                DolphinCards.listedAs(card, file) to path
+            }
+        }
+    offMissingCard(cards.map { it.second })?.let { throw cardOut(definition, it) }
+    return cards.filter { (_, path) -> exists(path) }.toMap()
 }
 
 private fun cardOut(

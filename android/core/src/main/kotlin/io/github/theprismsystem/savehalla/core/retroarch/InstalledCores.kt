@@ -124,13 +124,15 @@ internal class InstalledCores(
 
     /**
      * The core that made the newest of the [saved] files of [game], by the folder it is in. Without core
-     * folders, the core of the player's [answers], the one a play time log names, or else the only installed one
-     * that plays the system. Null when nothing tells, and asking wouldn't help.
+     * folders, the one a play time log names, the core of the player's [answers], or else the only installed one
+     * that plays the system. Null when nothing tells, and asking wouldn't help. An answer for the whole system
+     * doesn't count for a core whose save under the game's name [isShared] with another game.
      */
     suspend fun coreOf(
         game: LocalGame,
         saved: List<SavedFile>,
         answers: CoreAnswers,
+        isShared: (InstalledCore) -> Boolean = { false },
     ): CoreGuess? {
         val able = all().filter { it.plays(game.platform) }
         val folders = saved.mapNotNull { it.coreFolder }
@@ -147,9 +149,9 @@ internal class InstalledCores(
             else -> {
                 val named = { name: String? -> able.firstOrNull { it.name == name } }
                 val known =
-                    named(answers.byGame[game.path])
-                        ?: lastPlayedIn(game, able)
-                        ?: named(answers.bySystem[game.platform])
+                    lastPlayedIn(game, able)
+                        ?: named(answers.byGame[game.path])
+                        ?: named(answers.bySystem[game.platform])?.takeUnless(isShared)
                         ?: able.singleOrNull()
                 known?.let(CoreGuess::Known) ?: able.takeIf { it.isNotEmpty() }?.let(CoreGuess::OneOf)
             }
@@ -189,7 +191,7 @@ internal class Namesakes(
             CoreGuess.OtherFolder -> guess
         }
 
-    private fun couldOwn(
+    fun couldOwn(
         game: LocalGame,
         core: InstalledCore,
     ): Boolean {

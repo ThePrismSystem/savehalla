@@ -1,9 +1,14 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.CardClaim
+import io.github.theprismsystem.savehalla.core.backup.CardSave
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.games.Consoles
 import io.github.theprismsystem.savehalla.core.games.GameRow
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
@@ -287,5 +292,44 @@ class StatusListTest {
         val several = mapOf(key.path to MatchResult.Several(listOf(rom, rom)))
         val asked = StatusRows.from(records, several, SyncActivity(), emptyMap()) { it }.first
         assertEquals(listOf(RowKind.WHICH_GAME), asked.map { it.kind })
+    }
+
+    @Test
+    fun aSaveOnASharedCardAsksWhichGameItIsFrom() {
+        val save = CardSave("ra", "segacd", "LUNAR______")
+        val key = GameKey("ra", "/g/Lunar.chd")
+        val waiting = GameKey("ra", "/g/Quest.gba")
+        val records =
+            SyncRecords(
+                mapOf(key to GameRecord(1), waiting to GameRecord(2)),
+                unclaimed = listOf(save),
+                cardClaims = listOf(CardClaim(save.copy(name = "OTHER"), key.path)),
+                noCore = setOf(waiting),
+                coreQuestions = mapOf(waiting to listOf(CoreChoice("mgba", "mGBA"))),
+            )
+        val (needs, synced) = StatusRows.from(records, emptyMap(), SyncActivity(), emptyMap()) { it }
+        assertEquals(
+            listOf("LUNAR" to RowKind.WHICH_SAVE, "Quest" to RowKind.WHICH_CORE),
+            needs.map {
+                it.title to
+                    it.kind
+            },
+        )
+        assertEquals(listOf(save), needs.first().cardSaves)
+        // Quest synced before, but its question stands in for that row. Lunar can give its save to another game.
+        assertEquals(listOf(key.path to listOf("OTHER")), synced.map { it.path to it.cardSaves.map(CardSave::name) })
+    }
+
+    @Test
+    fun aRowNamesTheSystemOfItsGameOrCard() {
+        val games =
+            listOf(LocalGame("/a.gba", 1, 1, "gba", null, null), LocalGame("/b.chd", 1, 1, "segacd", null, null))
+        val asked = SyncRecords(unclaimed = listOf(CardSave("ra", "segacd", "LUNAR")))
+        val card = StatusRows.from(asked, emptyMap(), SyncActivity(), emptyMap()) { it }.first.single()
+        assertEquals(Consoles.nameOf(games.last(), null), card.consoleIn(games, null))
+        assertEquals(
+            Consoles.nameOf(games.first(), null),
+            card.copy(path = "/a.gba", kind = RowKind.QUEUED).consoleIn(games, null),
+        )
     }
 }

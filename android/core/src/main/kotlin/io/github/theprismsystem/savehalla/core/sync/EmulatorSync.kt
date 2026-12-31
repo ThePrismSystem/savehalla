@@ -560,7 +560,7 @@ class EmulatorSync(
                 is CorePlan.Groups -> {
                     val (all, needsAnswer) =
                         matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
-                    noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } })
+                    noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
                     val results = mutableListOf<SyncResult.Ran>()
@@ -579,12 +579,17 @@ class EmulatorSync(
             }
         }
 
-        /** Notes the core [questions] about games in RomM, by path. */
-        private fun noteQuestions(questions: Map<String, List<CoreChoice>>) =
-            stores.records.update { all ->
-                val others = all.coreQuestions.filterKeys { it.pkg != pkg }
-                all.copy(coreQuestions = others + questions.mapKeys { GameKey(pkg, it.key) })
-            }
+        /** Notes the core [questions] about games in RomM, by path, and the games last [played]. */
+        private fun noteQuestions(
+            questions: Map<String, List<CoreChoice>>,
+            played: List<String> = emptyList(),
+        ) = stores.records.update { all ->
+            val others = all.coreQuestions.filterKeys { it.pkg != pkg }
+            all.copy(
+                coreQuestions = others + questions.mapKeys { GameKey(pkg, it.key) },
+                lastPlayed = all.lastPlayed + (pkg to played),
+            )
+        }
 
         private fun placesOf(plan: CorePlan): List<Place> =
             (plan as? CorePlan.Groups)?.groups.orEmpty().map { Place(it.definition, it.root, it) }

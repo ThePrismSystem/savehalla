@@ -207,12 +207,14 @@ class SyncRecordsTest {
                 mapOf(
                     GameKey("org.a", "/cd") to failed(volume),
                     GameKey("org.a", "/gba") to failed(own),
+                    GameKey("org.a", "/told") to failed(volume).copy(errors = GameErrors(save = "${UNOWNED}LUNAR")),
                     GameKey("org.a", "/none") to failed(own).copy(snapshot = emptyMap()),
                 ),
             ).upgraded().games
         assertEquals("${NOT_COLLECTED}x", now[GameKey("org.a", "/none")]?.problem)
         assertEquals(GameRecord(5), now[GameKey("org.a", "/cd")])
         assertEquals(failed(own), now[GameKey("org.a", "/gba")])
+        assertEquals(GameRecord(5), now[GameKey("org.a", "/told")])
     }
 
     @Test

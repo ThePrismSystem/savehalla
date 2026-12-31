@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.CardSave
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
@@ -7,7 +8,9 @@ import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
+import io.github.theprismsystem.savehalla.core.backup.shownName
 import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.games.Consoles
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -16,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.question
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 
 /**
@@ -49,12 +53,25 @@ data class StatusRow(
     val upload: UploadNote? = null,
     /** The emulators of the row play the same save. */
     val sharesSave: Boolean = false,
+    /** The saves on a shared card that a WHICH_SAVE row asks about, or that the player gave the game. */
+    val cardSaves: List<CardSave> = emptyList(),
+    /** The player told which core plays the game, or its system. */
+    val coreAnswered: Boolean = false,
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
      * plays it. It can also have one for each save and state of it that changed on both sides.
      */
     val key: String get() = conflict?.toString() ?: pkg?.let { GameKey(it, path).toString() } ?: path
+}
+
+/** The system the row is about: that of its game in [library], or of the games that share a card. */
+fun StatusRow.consoleIn(
+    library: Collection<LocalGame>,
+    rom: CatalogRom?,
+): String {
+    val card = cardSaves.firstOrNull()?.platform.takeIf { kind == RowKind.WHICH_SAVE }
+    return Consoles.nameOf(library.firstOrNull { if (card == null) it.path == path else it.platform == card }, rom)
 }
 
 enum class RowKind {
@@ -68,6 +85,9 @@ enum class RowKind {
 
     /** Nothing tells which RetroArch core plays the game. */
     WHICH_CORE,
+
+    /** Nothing tells which game a save on a shared card is from. */
+    WHICH_SAVE,
     CONFLICT,
 
     /** Its emulator's sync hasn't run since the emulator closed, so what changed isn't known yet. */
@@ -83,8 +103,8 @@ enum class RowKind {
     /** The saves stay on this device until the player changes something. */
     val notBackedUp: Boolean get() = this == NOT_IN_ROMM || this == LEFT_OUT
 
-    /** The row asks the player something: which game it is, which core plays it, or which save to keep. */
-    val asks: Boolean get() = this == WHICH_GAME || this == WHICH_CORE || this == CONFLICT
+    /** The row asks the player something: which game it is, its core or its save, or which save to keep. */
+    val asks: Boolean get() = this == WHICH_GAME || this == WHICH_CORE || this == WHICH_SAVE || this == CONFLICT
 }
 
 /** Why the saves of a game stay on this device. */
@@ -126,13 +146,21 @@ object StatusRows {
         // Which RomM game a file is concerns every emulator that plays it. A conflict concerns only
         // its own.
         val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
-        val conflicting = needs.mapNotNull { it.conflict?.game }.toSet()
+        val conflicting = needs.mapNotNull { it.conflict?.game }.toSet() + records.openCoreQuestions.keys
         val answered = { key: GameKey -> key.path in unmatched || key in conflicting }
         val known =
             records.games
                 // Nothing syncs a game with a shared folder, so its row would call an old copy current.
                 .filterKeys { !answered(it) && records.leftOut[it] != LeftOut.SHARED_FOLDER }
-                .map { (key, record) -> recent(key, record, matches[key.path], activity, nameOf(key.pkg)) }
+                .map { (key, record) ->
+                    recent(key, record, matches[key.path], activity, nameOf(key.pkg)).copy(
+                        cardSaves =
+                            records.cardClaims
+                                .filter {
+                                    it.path == key.path && it.save.pkg == key.pkg
+                                }.map { it.save },
+                    )
+                }
         val starting =
             activity.uploading.filter { it !in records.games && !answered(it) }.map {
                 StatusRow(
@@ -299,13 +327,27 @@ object StatusRows {
                     candidates = choices.size,
                 )
             }
-        return (which + cores + conflicts).sortedWith(
+        return (which + cores + records.unclaimed.map { whichSave(it, nameOf(it.pkg)) } + conflicts).sortedWith(
             compareBy<StatusRow> { it.title.lowercase() }.thenBy {
                 it.slot
                     ?: -1
             },
         )
     }
+
+    private fun whichSave(
+        save: CardSave,
+        emulator: String,
+    ) = StatusRow(
+        path = "${save.platform}/${save.name}",
+        pkg = save.pkg,
+        title = save.shownName,
+        emulator = emulator,
+        kind = RowKind.WHICH_SAVE,
+        atMs = null,
+        retryAtMs = null,
+        cardSaves = listOf(save),
+    )
 
     /**
      * Matches for the status screen. A recorded game is its RomM game, or not in RomM once RomM has

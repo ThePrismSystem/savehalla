@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.romm.Played
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,5 +104,20 @@ class ConflictsTest {
         // Played and sent up again since.
         assertEquals(PlayedHere("org.peanuts", 500), of(theirs.copy(pulledAtMs = 9_500, uploadedAtMs = 9_900)))
         assertNull(of(theirs.copy(snapshot = emptyMap())))
+    }
+
+    @Test
+    fun rommsSideSaysWhenAndInWhatItWasPlayed() {
+        val conflict = Conflict("/g", 7, "org.a")
+        val save =
+            RommSave(3, "s.zip", "shared", "2026-12-31T00:00:00Z", null, 7, "l", "dev", played = Played(5, "Azahar"))
+        assertEquals(5L to "Azahar", conflict.withRemote(save).let { it.remotePlayedAtMs to it.remoteEmulator })
+        assertEquals(
+            null to null,
+            conflict.withRemote(save.copy(played = null)).let {
+                it.remotePlayedAtMs to
+                    it.remoteEmulator
+            },
+        )
     }
 }

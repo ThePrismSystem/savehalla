@@ -51,6 +51,14 @@ data class SyncRecords(
     val notSetUp: Set<String> = emptySet(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
     val triedUploads: Map<GameKey, String> = emptyMap(),
+    /** The saves on cards that games share that no game is known for. The player is asked. */
+    val unclaimed: List<CardSave> = emptyList(),
+    /** The player's answers to those. They are about this device's files, so they outlive a change of server. */
+    val cardClaims: List<CardClaim> = emptyList(),
+    /** Games that only have a card with no save of theirs, so there is nothing to back up. */
+    val withoutSave: Set<GameKey> = emptySet(),
+    /** The games in RetroArch's history by package, the last played first. */
+    val lastPlayed: Map<String, List<String>> = emptyMap(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
@@ -80,6 +88,13 @@ enum class LeftOut {
 /** The questions which core plays a game that keep its save from syncing. */
 val SyncRecords.openCoreQuestions: Map<GameKey, List<CoreChoice>>
     get() = coreQuestions.filterKeys { it in noCore && it !in leftOut }
+
+/** Without the questions about emulators that aren't [watched]. Nothing would act on the answers. */
+fun SyncRecords.askingFor(watched: Set<String>): SyncRecords =
+    copy(
+        coreQuestions = coreQuestions.filterKeys { it.pkg in watched },
+        unclaimed = unclaimed.filter { it.pkg in watched },
+    )
 
 /** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */
 @Serializable

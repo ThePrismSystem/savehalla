@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.work
 import androidx.work.WorkInfo
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
+import io.github.theprismsystem.savehalla.core.backup.askingFor
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.setup.EmulatorProgress
@@ -10,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.setup.FirstSync
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
+import io.github.theprismsystem.savehalla.core.status.consoleIn
 
 /**
  * How far the first sync is, by its [scan] and [jobs]. Once it is [finished] it stays so, though each answer
@@ -45,7 +47,17 @@ internal fun SyncGraph.questions(): List<StatusRow> {
             .byEmulator
             .flatMap { (pkg, paths) -> paths.map { it to pkg } }
             .toMap()
-    val waiting = library.read().games.filter { it.path in asking }
-    val matches = StatusRows.matches(records.read(), waiting, catalog.read().catalog(), answers.read())
-    return StatusRows.from(records.read(), matches, SyncActivity(), asking, { nameOf(it) }).first
+    val games = library.read().games
+    val records = records.read().askingFor(settings.read().watched)
+    val matches =
+        StatusRows.matches(
+            records,
+            games.filter { it.path in asking },
+            catalog.read().catalog(),
+            answers.read(),
+        )
+    return StatusRows
+        .from(records, matches, SyncActivity(), asking, { nameOf(it) })
+        .first
+        .map { it.copy(console = it.consoleIn(games, null)) }
 }

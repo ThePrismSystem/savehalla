@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.retroarch.withCore
+import io.github.theprismsystem.savehalla.core.retroarch.withoutCore
 import io.github.theprismsystem.savehalla.core.retroarch.withoutCoreQuestion
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
@@ -27,6 +28,19 @@ class WhichCoreViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val choices = graph.records.read().coreQuestions[key] ?: return@launch
             current.value = WhichCoreUiState(key, row.title, row.console, choices)
+        }
+    }
+
+    /** Forgets the answer that the game of [row] goes by, and syncs again, which asks once more. */
+    fun forget(row: StatusRow) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val game =
+                graph.library
+                    .read()
+                    .games
+                    .firstOrNull { it.path == row.path } ?: return@launch
+            graph.settings.update { it.withoutCore(game) }
+            row.pkg?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
         }
     }
 

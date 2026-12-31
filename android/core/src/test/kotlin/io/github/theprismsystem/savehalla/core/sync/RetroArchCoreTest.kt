@@ -5,14 +5,19 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.retroarch.InstalledCore
+import io.github.theprismsystem.savehalla.core.retroarch.isFor
 import io.github.theprismsystem.savehalla.core.retroarch.withCore
+import io.github.theprismsystem.savehalla.core.retroarch.withoutCore
 import io.github.theprismsystem.savehalla.core.retroarch.withoutCoreQuestion
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Which core plays a RetroArch game that no history or playlist names. */
@@ -294,5 +299,63 @@ class RetroArchCoreTest : RetroArchSyncFixture() {
         assertEquals("ParaLLEl", InstalledCore.of("parallel_n64", info)?.label)
         val plain = "corename = \"Flycast\"\ndisplay_name = \"Sega Dreamcast\"\n"
         assertEquals("Sega Dreamcast", InstalledCore.of("flycast", plain)?.label)
+    }
+
+    /** RetroArch was played in it since the player answered. */
+    @Test
+    fun aPlayTimeLogCountsBeforeTheAnswer() {
+        val game = retroArchGame(history = false, config = flat)
+        twoCores()
+        write("saves/Quest (USA).srm", under = ra)
+        settings.update { it.withCore(GameKey(raPkg, game.path), "gpsp", null) }
+        write("playlists/logs/mGBA/Quest (USA).lrtl", under = ra)
+        raSync()
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    /** The history knows the core, so an answer could be the wrong one. */
+    @Test
+    fun nothingIsAskedWhileTheHistoryCantBeRead() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = flat).path)
+        twoCores()
+        File(raData, "content_history.lpl").writeText("{cut")
+        write("saves/Quest (USA).srm", under = ra)
+        raSync()
+        settings.update { it.withCore(key, "gpsp", "gba") }
+        raSync()
+        assertEquals(mapOf(key to LeftOut.HISTORY_UNREADABLE), records.read().leftOut)
+        assertEquals(emptyMap(), records.read().coreQuestions)
+        assertEquals(emptyList(), requests)
+    }
+
+    /** The Game Boy game's save in mGBA has the same name, so the answer for the system can't be meant for it. */
+    @Test
+    fun anAnswerForTheSystemLeavesOutACoreThatPlaysANamesake() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = withCores).path)
+        installCore("mgba", "mGBA")
+        installCore("gpsp", "gpSP", "Nintendo - Game Boy Advance")
+        File(games, "Quest (USA).gb").writeText("another game")
+        identities["Quest (USA).gb"] = GameIdentity("gb", "DMGQUEST", "DMGQUEST", "DMGQUEST", 0)
+        roms = mutableListOf(rom(9, "AGBQUEST", platform = "gba").copy(name = "Quest"))
+        remoteSaves = listOf(version(9, "mgba"))
+        settings.update { it.withCore(key, "mgba", "gba") }
+        raSync()
+        assertEquals(mapOf(key to listOf(choices.first())), records.read().coreQuestions)
+    }
+
+    @Test
+    fun aForgottenAnswerIsAskedForAgain() {
+        val game = LocalGame("/g", 1, 1, "gba", null, null)
+        val both = Settings().withCore(GameKey("ra", "/g"), "mgba", "gba").withCore(GameKey("ra", "/g"), "gpsp", null)
+        assertEquals(mapOf("gba" to "mgba"), both.withoutCore(game).coreAnswers.bySystem)
+        assertEquals(emptyMap(), both.withoutCore(game).coreAnswers.byGame)
+        assertTrue(both.withoutCore(game).coreAnswers.isFor(game))
+        assertFalse(
+            both
+                .withoutCore(game)
+                .withoutCore(game)
+                .coreAnswers
+                .isFor(game),
+        )
     }
 }

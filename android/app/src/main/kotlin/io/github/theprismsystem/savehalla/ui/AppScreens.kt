@@ -24,6 +24,7 @@ import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichCoreScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
+import io.github.theprismsystem.savehalla.ui.games.WhichSaveScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
 import io.github.theprismsystem.savehalla.ui.settings.UploadSignInScreen
@@ -101,12 +102,8 @@ fun AppScreens(models: AppModels) {
 @Composable
 private fun overlayShown(asks: Asks): Boolean {
     val upload by asks.uploads.state.collectAsStateWithLifecycle()
-    val question by asks.which.state.collectAsStateWithLifecycle()
-    val core by asks.core.state.collectAsStateWithLifecycle()
     val conflict by asks.conflict.state.collectAsStateWithLifecycle()
     val signIn = upload.signIn
-    val open = question
-    val coreAsked = core
     val choice = conflict
     when {
         signIn != null -> {
@@ -115,15 +112,38 @@ private fun overlayShown(asks: Asks): Boolean {
                 SetupActions(flow::address, flow::check, flow::newCode, flow::tryAgain, onUseHttp = flow::useHttp)
             Surface(color = Tokens.Ground) { UploadSignInScreen(signIn, actions, asks.uploads::close) }
         }
-        open != null -> Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
-        coreAsked != null ->
-            Surface(color = Tokens.Ground) { WhichCoreScreen(coreAsked, asks.core::answer, asks.core::close) }
         choice != null -> {
             val now = remember(choice.key) { System.currentTimeMillis() }
             Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
         }
     }
-    return listOfNotNull(signIn, open, coreAsked, choice).isNotEmpty()
+    return signIn != null || choice != null || questionShown(asks.questions)
+}
+
+/** Shows the first of the open [questions], if any, and says whether it did. */
+@Composable
+private fun questionShown(questions: Questions): Boolean {
+    val which by questions.which.state.collectAsStateWithLifecycle()
+    val core by questions.core.state.collectAsStateWithLifecycle()
+    val save by questions.save.state.collectAsStateWithLifecycle()
+    val game = which
+    val played = core
+    val owned = save
+    when {
+        game != null ->
+            Surface(color = Tokens.Ground) {
+                WhichGameScreen(game, questions.which::answer, questions.which::close)
+            }
+        played != null ->
+            Surface(color = Tokens.Ground) {
+                WhichCoreScreen(played, questions.core::answer, questions.core::close)
+            }
+        owned != null ->
+            Surface(color = Tokens.Ground) {
+                WhichSaveScreen(owned, questions.save::answer, questions.save::close)
+            }
+    }
+    return listOfNotNull(game, played, owned).isNotEmpty()
 }
 
 @Composable
@@ -169,7 +189,9 @@ private fun Status(
                 onOlderSaves = models.asks::openOlder,
                 onAnswerNext = { current.needs.firstOrNull()?.let(models.asks::open) },
                 onUploadNow = models.status::uploadNow,
-                onPickCore = models.asks.core::open,
+                onPickCore = models.asks.questions.core::open,
+                onMoveSave = models.asks.questions.save::open,
+                onForgetCore = models.asks.questions.core::forget,
                 onStartHelper = models.status::startHelper,
                 onAllowFiles = { openFilesAccess(context) },
                 onAllowNotifications = { openNotificationSettings(context) },

@@ -1,11 +1,11 @@
 ---
 # savehalla-u7k2
 title: 'Dolphin: follow a game''s own memory card file'
-status: todo
+status: completed
 type: bug
 priority: low
 created_at: 2026-12-24T22:33:25Z
-updated_at: 2026-12-31T19:00:41Z
+updated_at: 2026-12-31T19:36:52Z
 parent: savehalla-13q6
 ---
 
@@ -17,7 +17,11 @@ Found by: the PR 5 ruling on Dolphin's per-game card settings.
 
 ## Checklist
 
-- [ ] Confirm the setting in the emulator's source and cite it in the definition's sources
-- [ ] Write a test that fails because of this
-- [ ] Fix it and see the test pass
-- [ ] Add a line to CHANGELOG.md under Unreleased if a player would notice
+- [x] Confirm the setting in the emulator's source and cite it in the definition's sources
+- [x] Write a test that fails because of this
+- [x] Fix it and see the test pass
+- [x] Add a line to CHANGELOG.md under Unreleased if a player would notice
+
+## Summary of Changes
+
+A game's own [Core] MemcardAPath now replaces slot A's card for that game, and the scan lists that card.

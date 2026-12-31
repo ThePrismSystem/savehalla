@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.retroarch
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
@@ -31,6 +32,20 @@ fun Settings.withCore(
                 coreAnswers.copy(byGame = coreAnswers.byGame + (key.path to core))
             } else {
                 coreAnswers.copy(bySystem = coreAnswers.bySystem + (system to core))
+            },
+    )
+
+/** Whether an answer of the player's can name the core of [game]. */
+fun CoreAnswers.isFor(game: LocalGame): Boolean = game.path in byGame || game.platform in bySystem
+
+/** Forgets the answer for [game]: its own, or else that for its system. The next sync asks again. */
+fun Settings.withoutCore(game: LocalGame): Settings =
+    copy(
+        coreAnswers =
+            if (game.path in coreAnswers.byGame) {
+                coreAnswers.copy(byGame = coreAnswers.byGame - game.path)
+            } else {
+                coreAnswers.copy(bySystem = coreAnswers.bySystem - game.platform.orEmpty())
             },
     )
 

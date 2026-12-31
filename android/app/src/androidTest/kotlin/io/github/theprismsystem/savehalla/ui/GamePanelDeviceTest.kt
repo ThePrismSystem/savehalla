@@ -20,6 +20,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.CardSave
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.status.GameDetails
 import io.github.theprismsystem.savehalla.core.status.RowKind
@@ -53,6 +54,7 @@ class GamePanelDeviceTest {
     private val now = 1_766_400_000_000L
     private val restored = mutableListOf<OlderSave>()
     private var cores = 0
+    private val changed = mutableListOf<String>()
     private val panel = PanelState().also { it.onRestore = restored::add }
     private val row =
         StatusRow("/storage/emulated/0/roms/Quest.gba", "a", "Quest", "RetroArch", RowKind.UPLOADED, now, null)
@@ -83,6 +85,8 @@ class GamePanelDeviceTest {
                 ),
                 StatusActions(
                     onPickCore = { cores++ },
+                    onMoveSave = { changed += "save" },
+                    onForgetCore = { changed += "core" },
                     onOlderSaves = { panel.show(it, PanelPage.OLDER) },
                     panel = panel,
                 ),
@@ -159,6 +163,14 @@ class GamePanelDeviceTest {
         sees(text(R.string.detail_away_core))
         tap(R.string.action_choose_core)
         assertEquals(1, cores)
+    }
+
+    @Test
+    fun wrongAnswersCanBeChanged() {
+        show(row.copy(cardSaves = listOf(CardSave("ra", "segacd", "LUNAR")), coreAnswered = true), GameDetails())
+        tap(R.string.action_move_save)
+        tap(R.string.action_forget_core)
+        assertEquals(listOf("save", "core"), changed)
     }
 
     @Test
