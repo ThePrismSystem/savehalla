@@ -152,7 +152,15 @@ class VersionsTest {
             )
         assertEquals(
             listOf(3, 2, 1),
-            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT), "dev-1", LAYOUT) }.map { it.id },
+            runBlocking {
+                Versions.list(
+                    source,
+                    1,
+                    listOf(Settings.SHARED_SLOT),
+                    "dev-1",
+                    setOf(LAYOUT),
+                )
+            }.map { it.id },
         )
         assertEquals(listOf(listOf(1) to Settings.SHARED_SLOT), source.asked)
     }
@@ -432,7 +440,15 @@ class VersionsTest {
             listOf(save(1, "2026-12-20T10:00:00"), save(2, "2026-12-21T10:00:00").copy(emulator = "gambatte"))
 
         fun listed(layout: String?) =
-            runBlocking { Versions.list(source, 1, listOf(Settings.SHARED_SLOT), "dev-1", layout) }.map { it.id }
+            runBlocking {
+                Versions.list(
+                    source,
+                    1,
+                    listOf(Settings.SHARED_SLOT),
+                    "dev-1",
+                    layout?.let(::setOf),
+                )
+            }.map { it.id }
         assertEquals(listOf(1), listed(LAYOUT))
         assertEquals(listOf(2), listed("gambatte"))
         assertEquals(listOf(2, 1), listed(null))

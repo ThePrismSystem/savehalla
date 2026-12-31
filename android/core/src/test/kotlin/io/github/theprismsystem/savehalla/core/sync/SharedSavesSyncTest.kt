@@ -1,0 +1,151 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
+import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
+import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.share.SameSaves
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** A PlayStation game in two emulators with different layouts: this one syncs, the other made RomM's save. */
+class SharedSavesSyncTest : TwoWaySyncFixture() {
+    override val definition =
+        dolphin.copy(layout = "duckstation", platforms = listOf("psx"), states = emptyList())
+    override val game = gshe.copy(game = gshe.game.copy(platform = "psx"))
+
+    private fun keepTheSame(on: Boolean = true) = settings.update { it.copy(sameSaves = SameSaves(all = on)) }
+
+    private fun theirs(
+        hash: String,
+        id: Int = 70,
+    ) = remote(hash, id).copy(emulator = "armsx1")
+
+    @Test
+    fun anotherLayoutsNewerSaveComesDown() {
+        synced()
+        source.saves = listOf(theirs("newer"))
+        keepTheSame()
+        assertEquals(1, sync().pulled)
+        assertEquals("newer" to "armsx1", record().contentHash to record().syncedLayout)
+        assertTrue(uploads.isEmpty())
+    }
+
+    @Test
+    fun gamesNotKeptTheSameSeeTheirOwnLayoutOnly() {
+        synced()
+        source.saves = listOf(theirs("newer"))
+        assertEquals(0, sync().pulled)
+        assertEquals(listOf("duckstation"), uploads.map { it.emulator })
+    }
+
+    @Test
+    fun theSameSaveOfAnotherLayoutIsNotSentAgain() {
+        synced()
+        changeHere()
+        source.saves = listOf(theirs("local-hash"))
+        keepTheSame()
+        assertEquals(BackupOutcome.Done(0, 0), sync().outcome)
+        assertTrue(uploads.isEmpty() && records.read().conflicts.isEmpty())
+        assertEquals("local-hash", record().contentHash)
+    }
+
+    @Test
+    fun turningItOffSendsTheDevicesSave() {
+        synced()
+        records.update { all ->
+            all.withGame(gshe.game.path, 1, PKG) {
+                it.copy(syncedSaveAt = "2026-12-24T10:00:00", syncedLayout = "armsx1")
+            }
+        }
+        // The last one this emulator made is older than what was shared since.
+        source.saves = listOf(theirs("synced", 71), remote("ancient").copy(emulator = "duckstation"))
+        sync()
+        assertEquals(listOf("duckstation"), uploads.map { it.emulator })
+        assertTrue(records.read().conflicts.isEmpty())
+        assertEquals("duckstation", record().syncedLayout)
+    }
+
+    private fun backUpOnly() = settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
+
+    /** What the other emulator sent from this device. */
+    private fun sent(change: (GameRecord) -> GameRecord = { it }) =
+        records.update { all ->
+            all.withGame(gshe.game.path, 1, OTHER) {
+                change(
+                    it.copy(
+                        contentHash = "local-hash",
+                        slot = "Thor (dev-1)",
+                        layout = "armsx1",
+                        uploadedAtMs = 7,
+                        syncedLayout = "armsx1",
+                    ),
+                )
+            }
+        }
+
+    private fun backUp() =
+        runBlocking {
+            val (snapshot, plan) = scan()
+            runner.run(EmulatorRun(PKG, definition, root.path, snapshot.entries.keys.sorted(), emptyMap()), plan)
+        }
+
+    @Test
+    fun aBackupDoesNotSendWhatAnotherEmulatorSent() {
+        backUpOnly()
+        keepTheSame()
+        sent()
+        assertEquals(BackupOutcome.Done(0, 1), backUp())
+        assertTrue(uploads.isEmpty())
+        val record = record()
+        assertEquals("local-hash" to "Thor (dev-1)", record.contentHash to record.slot)
+        assertEquals("armsx1", record.syncedLayout)
+        assertEquals(7, record.uploadedAtMs)
+        // Its files count as seen.
+        assertEquals(emptyList(), runBlocking { scan() }.second.collect)
+    }
+
+    @Test
+    fun aSharedSaveThatRommLostGoesUpAgain() {
+        backUpOnly()
+        keepTheSame()
+        sent()
+        synced("local-hash", "Thor (dev-1)")
+        runBlocking {
+            val (snapshot, plan) = scan()
+            val run = EmulatorRun(PKG, definition, root.path, snapshot.entries.keys.sorted(), emptyMap())
+            runner.run(run, plan.sending(listOf(game)))
+        }
+        assertEquals(1, uploads.size)
+    }
+
+    @Test
+    fun aBackupSendsWhatTheOtherEmulatorDidNot() {
+        backUpOnly()
+        val others =
+            listOf<(GameRecord) -> GameRecord>(
+                { it.copy(contentHash = "other") },
+                { it.copy(slot = "autosave") },
+                { it.copy(slot = null) },
+                { it.copy(layout = "pcsx2_standalone") },
+                { GameRecord(2, contentHash = "local-hash", slot = "Thor (dev-1)", layout = "armsx1") },
+            )
+        keepTheSame()
+        others.forEach { change ->
+            records.update { it.copy(games = emptyMap()) }
+            sent(change)
+            backUp()
+        }
+        assertEquals(others.size, uploads.size)
+        keepTheSame(false)
+        records.update { it.copy(games = emptyMap()) }
+        sent()
+        backUp()
+        assertEquals(others.size + 1, uploads.size)
+    }
+}

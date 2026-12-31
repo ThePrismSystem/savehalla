@@ -151,6 +151,8 @@ data class GameRecord(
     val pulledSaveId: Int? = null,
     /** RomM's own time for the save last synced. An older one in RomM later on is no newer save to pull. */
     val syncedSaveAt: String? = null,
+    /** The layout RomM has the save last synced in. It can be another emulator's. Null in older records. */
+    val syncedLayout: String? = null,
     /**
      * The player put an older save back. Sigil then finds the save its last restore replaced and wants
      * that restore again, but this one is to go up.
@@ -197,19 +199,21 @@ val GameRecord.base: SyncedBase?
     get() = contentHash?.let { SyncedBase.Hash(it) } ?: pulledSaveId?.let { SyncedBase.RommId(it) }
 
 /**
- * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt], are
- * the same. The only way these fields change, so they always tell of one save.
+ * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt] and [madeIn]
+ * a layout, are the same. The only way these fields change, so they always tell of one save.
  */
 fun GameRecord.syncedWith(
     base: SyncedBase,
     slot: String,
     updatedAt: String?,
+    madeIn: String?,
 ): GameRecord =
     copy(
         contentHash = (base as? SyncedBase.Hash)?.hash,
         pulledSaveId = (base as? SyncedBase.RommId)?.id,
         slot = slot,
         syncedSaveAt = updatedAt,
+        syncedLayout = madeIn,
         saveMissing = false,
         errors = errors.saveSynced(),
     )

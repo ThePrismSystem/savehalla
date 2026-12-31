@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
@@ -20,6 +21,17 @@ data class SameSaves(
         path: String,
         keep: Boolean,
     ): SameSaves = copy(games = if (keep == all) games - path else games + (path to keep))
+}
+
+/** For each RomM game of [targets], the layouts whose saves count as those of an emulator with [layout]. */
+internal fun Settings.layoutsByRom(
+    targets: List<GameTarget>,
+    layout: String,
+): (romId: Int) -> Set<String> {
+    val games = targets.groupBy { it.romId }
+    return { rom ->
+        games[rom].orEmpty().flatMap { layoutsOf(it.game.path, it.game.platform, layout) }.toSet() + layout
+    }
 }
 
 /** The layouts whose saves in RomM count as those of the game at [path] in an emulator with [layout]. */

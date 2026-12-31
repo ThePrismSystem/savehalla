@@ -35,6 +35,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 import io.github.theprismsystem.savehalla.core.share.SharedUnit
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
@@ -153,7 +154,9 @@ class PullRunner(
         version: RommSave,
         located: List<String>,
     ): PullOutcome =
-        if (version.emulator == pass.run.definition.layout) {
+        if (version.emulator in
+            SaveFamilies.layoutsWith(pass.run.definition.layout, target.game.platform.orEmpty())
+        ) {
             downloadAndRestore(pass, target, version) { identity, unit ->
                 SaveRestore(target, identity, NamedUnit(unit, version.fileName), SaveFiles(located), true, null)
             }
@@ -539,11 +542,17 @@ private fun restored(
             if (pulled == null) {
                 restored
             } else {
-                restored.syncedWith(SyncedBase.of(pulled), Settings.SHARED_SLOT, pulled.updatedAt).copy(
-                    layout = run.definition.layout,
-                    saveFolders = run.foldersOf(save.target, save.here.paths.toSet()),
-                    pulledAtMs = nowMs,
-                )
+                restored
+                    .syncedWith(
+                        SyncedBase.of(pulled),
+                        Settings.SHARED_SLOT,
+                        pulled.updatedAt,
+                        pulled.emulator,
+                    ).copy(
+                        layout = run.definition.layout,
+                        saveFolders = run.foldersOf(save.target, save.here.paths.toSet()),
+                        pulledAtMs = nowMs,
+                    )
             }
         }
     val known = recorded.withSigilState(run.pkg, save.identity, run.definition.layout, result.state)

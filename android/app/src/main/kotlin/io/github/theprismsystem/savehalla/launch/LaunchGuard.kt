@@ -119,6 +119,7 @@ class LaunchGuard(
                             found.forEach { graph.records.noteMissing(pkg, it.targets, it.plan) }
                         }
                 },
+                settings = graph.settings::read,
                 log = { Log.i(TAG, it) },
             )
         val decision = LongReads.pausedFor { check.check(held.pkg, deviceId) }

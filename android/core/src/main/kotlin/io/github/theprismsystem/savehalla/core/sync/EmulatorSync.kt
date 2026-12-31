@@ -489,7 +489,7 @@ class EmulatorSync(
             } else {
                 val known = stores.records.read().forPackage(pkg)
                 val source = runner.twoWay?.source?.takeUnless { pulls }
-                val all = plan.withLost(source, scanned.targets, known, settings)
+                val all = plan.withLost(source, scanned.targets, known, settings, run.definition.layout)
                 TwoWayResult(runner.backup.run(run, all.withoutOld(run, known)))
             }
         val outcome = result.outcome

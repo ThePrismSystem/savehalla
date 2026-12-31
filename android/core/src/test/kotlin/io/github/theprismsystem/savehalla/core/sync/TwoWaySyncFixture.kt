@@ -54,6 +54,8 @@ abstract class TwoWaySyncFixture {
             )
         }
     protected val access = LocalRootAccess()
+    protected open val definition = dolphin
+    protected open val game = gshe
 
     /** What pulls write through. A test swaps it to lose the helper mid-pull. */
     protected var pullAccess: SaveRootAccess = access
@@ -242,7 +244,7 @@ abstract class TwoWaySyncFixture {
         val plan =
             BackupPlanner {
                 access.sha256("${from.path}/$it")
-            }.plan(dolphin, listOf(gshe), located, snapshot, records.read().forPackage(pkg))
+            }.plan(definition, listOf(game), located, snapshot, records.read().forPackage(pkg))
         return snapshot to plan
     }
 
@@ -252,10 +254,10 @@ abstract class TwoWaySyncFixture {
     ): TwoWayResult =
         runBlocking {
             val (snapshot, plan) = scan(from, pkg)
-            val run = EmulatorRun(pkg, dolphin, from.path, snapshot.entries.keys.sorted(), emptyMap())
+            val run = EmulatorRun(pkg, definition, from.path, snapshot.entries.keys.sorted(), emptyMap())
             val pass = PullPass(run, pullAccess) { pkg !in running }
             twoWay.run(
-                TwoWayInput(pass, listOf(gshe), plan, snapshot) { scan(from, pkg) },
+                TwoWayInput(pass, listOf(game), plan, snapshot) { scan(from, pkg) },
                 runner,
                 DEVICE,
             )

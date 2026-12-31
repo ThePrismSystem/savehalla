@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.layoutsByRom
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** What two-way sync needs besides the backup: RomM's lists, pulls, and which emulators run now. */
@@ -101,7 +102,8 @@ class TwoWaySync(
         val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT, deviceId)
         val definition = input.pass.run.definition
         val maker = definition.stateMakers[input.pass.run.pkg]
-        return RemoteView.of(saves, twoWay.source.states(ids), definition.layout, maker)
+        val layouts = twoWay.puller.settings().layoutsByRom(input.targets, definition.layout)
+        return RemoteView.of(saves, twoWay.source.states(ids), definition.layout, maker, layouts)
     }
 
     private suspend fun synced(
