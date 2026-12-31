@@ -23,6 +23,7 @@ import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import io.github.theprismsystem.savehalla.ui.update.UpdateViewModel
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private val versions: VersionsViewModel by viewModels()
     private val setup: SetupViewModel by viewModels()
     private val uploads: UploadGamesViewModel by viewModels()
+    private val updates: UpdateViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -54,7 +56,7 @@ class MainActivity : ComponentActivity() {
         panel.onClose = versions::close
         lifecycleScope.launch { versions.state.collect { panel.older = it } }
         val asks = Asks(Questions(which, core, save), conflict, versions, uploads, panel)
-        val models = AppModels(status, emulators, settings, asks, setup)
+        val models = AppModels(status, emulators, settings, asks, setup, updates)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
         val bottom =
             BottomScreenController(

@@ -48,8 +48,7 @@ class AppUpdates(
     val mayInstall: Boolean get() = context.packageManager.canRequestPackageInstalls()
 
     /** Whether Android will ask before it installs an update. Android 12 and later let an app update itself. */
-    val asks: Boolean
-        get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || installer() != context.packageName
+    val asks: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
 
     private fun installer(): String? =
         try {

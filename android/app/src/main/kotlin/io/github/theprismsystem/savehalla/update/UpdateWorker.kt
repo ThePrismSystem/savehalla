@@ -49,7 +49,7 @@ class UpdateWorker(
         return if (state.newer.isEmpty() || state.waitsForPlayer) Result.success() else Result.retry()
     }
 
-    /** Whether an install would interrupt nothing: no sync, no game upload, and no emulator that would lose its watch. */
+    /** Whether an install would interrupt nothing: no sync, no game upload, and no emulator that runs. */
     private suspend fun isFree(): Boolean =
         graph.uploadingGame.value == null && graph.steps.value.isEmpty() && !emulatorRuns()
 

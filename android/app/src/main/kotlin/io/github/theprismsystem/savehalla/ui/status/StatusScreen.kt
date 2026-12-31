@@ -115,6 +115,8 @@ fun StatusScreen(
     mode: SyncMode = SyncMode.BACKUP_ONLY,
     /** The second screen shows the chosen game and what the buttons do, so this screen drops both. */
     panelElsewhere: Boolean = false,
+    /** Opens the changelog of a new version of SaveHalla. Null without one that waits for the player. */
+    onUpdate: (() -> Unit)? = null,
 ) {
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = state.focused(selectedKey)
@@ -133,7 +135,7 @@ fun StatusScreen(
         remember(state.needs, state.games, filter, query) { StatusList.of(state.needs, state.games, filter, query) }
     val lines = rememberLines(state.failures, shown, filter, query)
     Column(modifier.fillMaxSize().gamepad(state, selected, actions).focusedWhile(open)) {
-        StatusTitle(mode, filter, { filter = it }, query, { query = it })
+        StatusTitle(mode, FilterChoice(filter) { filter = it }, query, { query = it }, onUpdate)
         Headline(state, actions)
         val list = @Composable { listModifier: Modifier ->
             val empty = if (shown.isEmpty) emptyText(state, filter, query) else null

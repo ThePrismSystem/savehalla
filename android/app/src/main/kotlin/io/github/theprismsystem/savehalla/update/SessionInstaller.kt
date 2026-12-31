@@ -35,10 +35,7 @@ class SessionInstaller(
             val id = installer.createSession(params(apk))
             try {
                 installer.openSession(id).use { session ->
-                    session.openWrite(apk.name, 0, apk.length()).use { out ->
-                        apk.inputStream().use { it.copyTo(out) }
-                        session.fsync(out)
-                    }
+                    write(apk, session)
                     answer(session, id, mayAsk)
                 }
             } catch (e: IOException) {
@@ -52,6 +49,14 @@ class SessionInstaller(
             Log.w(TAG, "Android refused the update", e)
             InstallResult.FAILED
         }
+
+    private fun write(
+        apk: File,
+        session: PackageInstaller.Session,
+    ) = session.openWrite(apk.name, 0, apk.length()).use { out ->
+        apk.inputStream().use { it.copyTo(out) }
+        session.fsync(out)
+    }
 
     private fun params(apk: File) =
         SessionParams(SessionParams.MODE_FULL_INSTALL).apply {

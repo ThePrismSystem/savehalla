@@ -126,7 +126,11 @@ slsa-verifier verify-artifact savehalla-<version>.apk \
   --source-tag v<version>
 ```
 
-[Obtainium](https://obtainium.imranr.dev/) can install SaveHalla and keep it up to date:
+From version 0.1.0-alpha.13, SaveHalla can update itself. In Settings, select "Check now", or turn on
+Automatic updates. [Updates](docs/how-it-works.md#updates) tells what SaveHalla checks before it
+installs a version.
+
+[Obtainium](https://obtainium.imranr.dev/) can also install SaveHalla and keep it up to date:
 
 1. Add `https://github.com/ThePrismSystem/savehalla` as an app in Obtainium.
 2. Turn on Include prereleases, because all alpha versions are prereleases.

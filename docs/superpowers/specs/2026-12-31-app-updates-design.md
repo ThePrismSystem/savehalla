@@ -13,7 +13,7 @@ the update if automatic updates are off, and after it if they are on.
   "Check now". If there is a new version, the button is "See what's new". The row also shows the
   download and any error.
 - **Before an update.** A full screen shows the new version, the installed version, the release date,
-  the size and the changelog. The buttons are "Update" (A) and "Later" (B). The right stick scrolls.
+  the size and the changelog. The buttons are "Update" (A) and "Later" (B). The D-pad and the left stick scroll.
 - **Settings, "Automatic updates" switch.** It is off by default.
 - **After an automatic update.** The same screen with the title "What's new" shows one time, when the
   player next opens SaveHalla. It also tells if the root helper runs.
