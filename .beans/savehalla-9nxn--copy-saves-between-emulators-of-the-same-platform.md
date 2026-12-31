@@ -3,9 +3,10 @@
 title: Copy saves between emulators of the same platform
 status: draft
 type: feature
+priority: normal
 created_at: 2026-12-31T19:39:52Z
-updated_at: 2026-12-31T19:39:52Z
-parent: savehalla-c0fr
+updated_at: 2026-12-31T21:18:27Z
+parent: savehalla-wfo5
 ---
 
 If a player has two emulators for one platform, for example Eden and Peanuts Native, each can have its own save of a game. This feature copies a save from one emulator to the other, in the direction that the player chooses.

@@ -3,9 +3,10 @@
 title: Check for updates and update from within the app
 status: todo
 type: feature
+priority: normal
 created_at: 2026-12-31T19:51:27Z
-updated_at: 2026-12-31T19:51:27Z
-parent: savehalla-c0fr
+updated_at: 2026-12-31T21:18:27Z
+parent: savehalla-wfo5
 ---
 
 The player can update SaveHalla without a browser.
@@ -39,3 +40,7 @@ The player can update SaveHalla without a browser.
 - [ ] Write the design and get the user's approval
 - [ ] Build it, with tests for a wrong checksum, a wrong certificate, a lower version and a download that stops
 - [ ] Update docs/how-it-works.md, the README and CHANGELOG.md
+
+## Design
+
+docs/superpowers/specs/2026-12-31-app-updates-design.md
