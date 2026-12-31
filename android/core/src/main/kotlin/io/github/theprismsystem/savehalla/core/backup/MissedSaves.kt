@@ -3,6 +3,9 @@ package io.github.theprismsystem.savehalla.core.backup
 /** Starts the error of a game whose files sigil found no save in. */
 internal const val NOT_COLLECTED = "Found save files for this game but couldn't back them up: "
 
+/** Started the error on a game while a shared card had saves of no known game. The player is asked now. */
+internal const val UNOWNED = "The shared memory card has saves that SaveHalla can't match to a game: "
+
 /** Says why nothing was backed up from the files found for a game. [cardIds] gives the title IDs on a card. */
 internal class MissedSaves(
     private val cardIds: (String) -> List<String>,
@@ -10,15 +13,11 @@ internal class MissedSaves(
     /**
      * What to tell the player when sigil found none of the game's saves in [files]. That's something when
      * they are cards holding only other games' saves, or files where the emulator keeps saves. An installed
-     * game's own files and blank cards are no saves. A volume that every game shares says nothing of this
-     * one, unless it has saves that name no game, the [unowned].
+     * game's own files and blank cards are no saves. A volume that every game shares says nothing of this one.
      */
-    fun why(
-        files: Set<String>,
-        unowned: List<String>,
-    ): String? {
+    fun why(files: Set<String>): String? {
         val own = files.filterNot(SaveLocator::isSharedVolume)
-        return if (unowned.isNotEmpty()) UNOWNED.format(unowned.joinToString(", ")) else onCards(own) ?: inFiles(own)
+        return onCards(own) ?: inFiles(own)
     }
 
     private fun onCards(files: List<String>): String? {
@@ -44,8 +43,5 @@ internal class MissedSaves(
     private companion object {
         const val OTHERS_CARD = "The memory card found for this game only holds saves of other games: "
         const val UNREADABLE = "SaveHalla can't read the memory card %s (%s)."
-        const val UNOWNED =
-            "The shared memory card has saves that SaveHalla can't match to a game: %s. " +
-                "In the core's options, choose one memory card for each game."
     }
 }

@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.upload.UploadFailure
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
@@ -317,5 +318,32 @@ class GameListTest {
         assertEquals("The folder is gone", rowsOf(here, stopped).single().stopped)
         val ran = SyncRecords(emulatorErrors = mapOf("a" to EmulatorError("A note", 1, ran = true)))
         assertEquals(null, rowsOf(here, ran).single().stopped)
+    }
+
+    @Test
+    fun aSaveOnlyRommHasSaysHowManyCoresCouldPlayIt() {
+        val cores = listOf(CoreChoice("mgba", "mGBA"), CoreChoice("gpsp", "gpSP"))
+        val asked = SyncRecords(coreQuestions = mapOf(GameKey("a", "/g/zelda.iso") to cores))
+        assertEquals(2, rowsOf(listOf(away("a")), asked).single().cores)
+        assertEquals(0, rowsOf(listOf(away("a"))).single().cores)
+    }
+
+    /** Every game of a system can have a save on its shared card, until a sync looks. */
+    @Test
+    fun aGameWithoutASaveOnTheSharedCardIsNotListed() {
+        val game = game("/g/zelda.iso", "gamecube").copy(savedIn = setOf("a", "b"))
+        val none = SyncRecords(withoutSave = mapOf(GameKey("a", game.path) to "l", GameKey("b", game.path) to "l"))
+        assertEquals(emptyList(), rowsOf(listOf(game), none))
+        val inOne = none.copy(withoutSave = mapOf(GameKey("a", game.path) to "l"))
+        assertEquals(listOf("b"), rowsOf(listOf(game), inOne).map { it.pkg })
+        // Nothing looks for its save now, so a new one would stay hidden.
+        assertEquals(1, rowsOf(listOf(game), none, mapOf(game.path to MatchResult.NotInRomm)).size)
+        assertEquals(
+            listOf("a"),
+            rowsOf(listOf(game), none.copy(noCore = setOf(GameKey("a", game.path)))).map { it.pkg },
+        )
+        // One that synced before stays, as RomM has its save.
+        val synced = none.copy(games = mapOf(GameKey("a", game.path) to GameRecord(5)))
+        assertEquals(listOf("a"), rowsOf(listOf(game), synced).map { it.pkg })
     }
 }

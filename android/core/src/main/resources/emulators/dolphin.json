@@ -122,6 +122,7 @@
     }
   ],
   "sources": [
+    "Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp MapINIToRealLocation: [Core] and [Main.Core] in a game's settings are the main settings' [Core], so MemcardAPath there gives the game a memory card file of its own",
     "Source/Core/DiscIO/Blob.cpp CreateBlobReader: a CISO file is opened by its magic, whichever console the disc in it is for",
     "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",
     "Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini",

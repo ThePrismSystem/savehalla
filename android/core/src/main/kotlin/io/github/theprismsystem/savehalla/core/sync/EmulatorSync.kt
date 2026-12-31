@@ -38,6 +38,7 @@ import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchPlanner
@@ -538,10 +539,9 @@ class EmulatorSync(
         /** [cut] holds the folders whose listing stopped short before this. */
         suspend fun run(cut: Set<String>): SyncResult {
             val watch = WalkWatch(access)
-            val plan = corePlan(stores, model, at, watch, findWaiting = true)
+            val plan = planWithNewGames(watch)
             val short = cut + watch.cut
-            val places = (plan as? CorePlan.Groups)?.groups.orEmpty().map { Place(it.definition, it.root, it) }
-            if (plan is CorePlan.Groups) findGames(places, plan.waiting)
+            val places = placesOf(plan)
             val saved = (plan as? CorePlan.Groups)?.waiting.orEmpty() + gamesToPull()
             stores.records.update { all ->
                 val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty().filter { it in saved }
@@ -556,10 +556,11 @@ class EmulatorSync(
                 )
             }
             return when (plan) {
-                CorePlan.SyncsItself -> SyncResult.Skipped(SkipReason.SYNCS_ITSELF)
+                CorePlan.SyncsItself -> SyncResult.Skipped(SkipReason.SYNCS_ITSELF).also { noteQuestions(emptyMap()) }
                 is CorePlan.Groups -> {
                     val (all, needsAnswer) =
                         matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
+                    noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
                     val results = mutableListOf<SyncResult.Ran>()
@@ -578,18 +579,42 @@ class EmulatorSync(
             }
         }
 
+        /** Notes the core [questions] about games in RomM, by path, and the games last [played]. */
+        private fun noteQuestions(
+            questions: Map<String, List<CoreChoice>>,
+            played: List<String> = emptyList(),
+        ) = stores.records.update { all ->
+            val others = all.coreQuestions.filterKeys { it.pkg != pkg }
+            all.copy(
+                coreQuestions = others + questions.mapKeys { GameKey(pkg, it.key) },
+                lastPlayed = all.lastPlayed + (pkg to played),
+            )
+        }
+
+        private fun placesOf(plan: CorePlan): List<Place> =
+            (plan as? CorePlan.Groups)?.groups.orEmpty().map { Place(it.definition, it.root, it) }
+
+        /** The plan, made again when the search for the games' saves found some that only RomM has. */
+        private suspend fun planWithNewGames(watch: SaveRootAccess): CorePlan {
+            val plan = corePlan(stores, model, at, watch, findWaiting = true)
+            if (plan !is CorePlan.Groups) return plan
+            val before = savedGames()
+            findGames(placesOf(plan), plan.waiting)
+            val new = savedGames() - before - plan.waiting
+            return if (plan.noCore.any { it in new }) corePlan(stores, model, at, watch, findWaiting = true) else plan
+        }
+
+        /** The games with a save here or in RomM. */
+        private fun savedGames(): Set<String> =
+            stores.library
+                .read()
+                .games
+                .filter { pkg in it.savedIn }
+                .map { it.path }
+                .toSet()
+
         /** The games whose save in RomM comes down once their core is known. */
-        private fun gamesToPull(): Set<String> =
-            if (stores.settings.read().pullsFor(pkg)) {
-                stores.library
-                    .read()
-                    .games
-                    .filter { pkg in it.savedIn }
-                    .map { it.path }
-                    .toSet()
-            } else {
-                emptySet()
-            }
+        private fun gamesToPull(): Set<String> = if (stores.settings.read().pullsFor(pkg)) savedGames() else emptySet()
 
         private suspend fun findGames(
             places: List<Place>,
@@ -755,6 +780,7 @@ private suspend fun corePlan(
             RetroArchPlanner(
                 access,
                 findWaiting,
+                stores.settings.read().coreAnswers,
             ).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, games)
     }
 }

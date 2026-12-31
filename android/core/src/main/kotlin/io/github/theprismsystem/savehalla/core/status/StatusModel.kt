@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
 
@@ -94,9 +95,9 @@ sealed interface Summary {
 /** The one sentence that sums up the sync state. What stops uploads comes first. */
 object StatusModel {
     /**
-     * What the player has to settle: games that match several RomM games, and saves that changed on
-     * both sides. Also watched emulators with several profiles where the player hasn't chosen one,
-     * or chose one that's gone.
+     * What the player has to settle: games that match several RomM games, games whose core nothing tells,
+     * saves on a shared card of no known game, and saves that changed on both sides. Also watched emulators with
+     * several profiles where the player hasn't chosen one, or chose one that's gone.
      */
     fun needsAnswer(
         pending: PendingAnswers,
@@ -104,6 +105,8 @@ object StatusModel {
         settings: Settings = Settings(),
     ): Int =
         pending.count + records.conflicts.size +
+            records.openCoreQuestions.keys.count { it.pkg in settings.watched } +
+            records.unclaimed.count { it.pkg in settings.watched } +
             records.profileChoices.count { (pkg, choices) ->
                 pkg in settings.watched && settings.profiles[pkg] !in choices
             }

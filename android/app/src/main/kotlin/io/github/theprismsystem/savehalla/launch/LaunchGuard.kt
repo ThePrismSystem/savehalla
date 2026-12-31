@@ -170,10 +170,10 @@ class LaunchGuard(
                 LaunchGameUi(
                     gameTitle(catalog.byId(game.target.romId), path),
                     game.hereMs,
-                    played?.atMs ?: RommTime.epochMs(game.remote.updatedAt),
+                    played?.atMs ?: game.remote.played?.atMs ?: RommTime.epochMs(game.remote.updatedAt),
                     game.conflict,
-                    played?.let { graph.nameOf(it.pkg) },
-                    game.remote.originDeviceName,
+                    played?.let { graph.nameOf(it.pkg) } ?: game.remote.played?.emulator,
+                    game.remote.originDeviceName.takeIf { played == null },
                 )
             },
             graph.settings.read().keepBackups,

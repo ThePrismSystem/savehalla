@@ -25,7 +25,7 @@ the sync of that emulator.
   - all other values: `{android_data}/files`. If that folder is empty, the old `{shared}/dolphin-emu`
 - Game folders: `[General] ISOPath0`, `ISOPath1` and so on in `Config/Dolphin.ini`
 - Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names the file of memory card A, and `GCIFolderAPath` names its GCI folder. Dolphin adds the game's region to each of these. `GCIFolderAPathOverride` names the GCI folder without a change.
-- Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
+- Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game, and `MemcardAPath` gives the game a card file of its own. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
 - Not backed up: a memory card in slot B. If there is one, the Status screen tells you.
 - Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.0.0 cannot. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
 - Save layout in sigil: `dolphin_standalone`
@@ -33,6 +33,7 @@ the sync of that emulator.
 
 Sources:
 
+- Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp MapINIToRealLocation: [Core] and [Main.Core] in a game's settings are the main settings' [Core], so MemcardAPath there gives the game a memory card file of its own
 - Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
 - Source/Core/Core/Config/MainSettings.cpp: [Core] SlotA and MemoryCardSize in Dolphin.ini
 - Source/Core/Core/State.cpp: states are StateSaves/\<game ID>.s\<slot, two digits>
@@ -410,19 +411,24 @@ core, the core of the playlist applies. The `.info` files of Mupen64Plus-Next gi
 the core itself, so SaveHalla uses the name from the core.
 
 If RetroArch's history and playlists do not contain a game, SaveHalla looks for a save with the name of
-the game. It uses the core whose folder contains the newest of those saves. If the save is not in the
-folder of a core, SaveHalla looks in RetroArch's play time logs, which have a folder for each core.
+the game. It uses the core whose folder contains the newest of those saves. If RetroArch does not
+sort saves by core, or the save is only in RomM, SaveHalla looks in RetroArch's play time logs, which have a folder for each core.
 RetroArch writes a log when you close the game in its menu. If there is no log, SaveHalla uses the only
 installed core that plays the system. SaveHalla gets the installed cores from the folder in
 `libretro_directory`, and their systems from the `.info` files.
 
-In these cases, the game waits until you play it in RetroArch, and the Status screen tells you this:
+If two or more installed cores play the system and nothing above names one, SaveHalla asks you which one
+you use. It uses your answer until RetroArch's history, playlists or play time logs name a core. To change
+an answer, select "Change core" on the game. In Back up only, it asks
+about a save that is only in RomM when you want to restore it.
 
-- Two or more installed cores play the system, and nothing above names one.
-- The core that made the newest save is not installed.
+SaveHalla does not ask in these cases, and the Status screen tells you what to do:
+
+- RetroArch sorts saves by core, and the save is not in the folder of an installed core. RetroArch does
+  not read such a save. Move it to the folder of your core, or download the core that made it.
 - A game with the same file name could own the save, for example a Game Boy and a Game Boy Advance game
-  that you play in mGBA.
-- The game is in a zip file and has no save.
+  that you play in mGBA. Play the game once.
+- The game is in a zip file and has no save. Play the game once.
 
 The Status screen also tells you if SaveHalla cannot read the history or the `.info` file. The setting
 `content_history_path` names the history file.
@@ -462,10 +468,14 @@ A shared memory card of these systems does not always say which game a save is f
 - Sega CD, with the default options of Genesis Plus GX
 - Saturn, if you turn on the shared memory of Beetle Saturn, or use Yaba Sanshiro
 
-SaveHalla then backs up only the saves of the few games that sigil knows by name. For the other games,
-Status shows the names of the saves that have no known game. To back up a game, choose one memory card for
-each game in the core's options. The game then starts with an empty card, so first copy its save to the
-new card in the console's memory screen, if the core has one.
+SaveHalla knows the saves of some games by name. For each other save on the card, it asks you "Which game
+is this save from?" and shows your games for the system, the last played game first. It then backs up the
+save with that game and remembers your answer. To correct a wrong answer, select "Wrong game?" on the game
+that has the save. A save that you gave no game stays in the list, and has "Wrong game?" too.
+
+You can also choose one memory card for each game in the core's options. SaveHalla then has no questions.
+The game starts with an empty card, so first copy its save to the new card in the console's memory screen,
+if the core has one.
 
 SaveHalla scans a cartridge game in a `.zip` or `.7z` if the archive holds one game. The saves have the
 name of the file that RetroArch opened, which is the file in the archive or the archive itself.
@@ -483,6 +493,7 @@ Pocket, WonderSwan and Lynx, but cannot sync them. Thus this page does not list 
 
 Sources:
 
+- argosy-sigil 2.0.0 docs/sync.md "Unclaimed saves": a client passes the names that the player gave a game in claimed, and a later claim for another game moves the save
 - configuration.c config_load_file: savefile_directory and savestate_directory count only if path_is_directory accepts them, and system_directory has no such check
 - pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir
 - frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder

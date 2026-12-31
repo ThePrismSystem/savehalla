@@ -156,6 +156,23 @@ class RommIntegrationTest {
         }
 
     @Test
+    fun aSaveSaysWhenItWasPlayed() =
+        runBlocking {
+            val device = shared(0)
+            val rom = disc(device.client)
+            val slot = "played-$unique"
+            val played = Played(1_798_736_700_000, "Dolphin")
+            val sent = device.client.uploadSave(save(rom, device, slot, "played", keep = 2).copy(played = played))
+            assertEquals(played, sent.played)
+            val listed =
+                device.client.sync
+                    .saves(listOf(rom), slot, device.id)
+                    .single()
+            // The label leaves the save's own time alone, which two-way sync compares.
+            assertEquals(played to sent.updatedAt, listed.played to listed.updatedAt)
+        }
+
+    @Test
     fun secondDeviceSlotIsSeparate() =
         runBlocking {
             val first = shared(0)

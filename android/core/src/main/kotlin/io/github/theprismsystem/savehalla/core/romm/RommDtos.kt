@@ -120,6 +120,7 @@ internal data class SaveDto(
     @SerialName("origin_device_id") val originDeviceId: String? = null,
     /** Each device that synced the save, listed when the request names a device. */
     @SerialName("device_syncs") val deviceSyncs: List<DeviceSyncDto> = emptyList(),
+    val labels: List<String>? = null,
 ) {
     fun toSave() =
         RommSave(
@@ -133,8 +134,14 @@ internal data class SaveDto(
             originDeviceId,
             deviceSyncs.firstOrNull { it.deviceId == originDeviceId }?.deviceName,
             sizeBytes,
+            Played.from(labels.orEmpty()),
         )
 }
+
+@Serializable
+internal data class LabelsDto(
+    val labels: List<String>,
+)
 
 @Serializable
 internal data class DeviceSyncDto(

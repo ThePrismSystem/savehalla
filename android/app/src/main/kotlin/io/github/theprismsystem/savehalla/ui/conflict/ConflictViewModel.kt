@@ -28,8 +28,9 @@ import kotlinx.coroutines.launch
 
 /**
  * A save, or the state in [slot], that changed on both sides. [hereMs] is when it changed on this
- * device, in [emulator]. When another emulator here made RomM's copy, [rommMs] is when it was played in
- * [rommEmulator]. Else [rommMs] and [rommDevice] are when and from where it was uploaded, where known.
+ * device, in [emulator]. When SaveHalla knows when RomM's copy was played, [rommMs] is that time and
+ * [rommEmulator] the emulator, on [rommDevice] unless it was this one. Else [rommMs] and [rommDevice] are when
+ * and from where it was uploaded, where known.
  */
 data class ConflictUiState(
     val conflict: Conflict,
@@ -107,10 +108,10 @@ class ConflictViewModel(
             gameTitle(rom, conflict.path),
             conflict.slot,
             conflict.localChangedAtMs,
-            played?.atMs ?: conflict.remoteUpdatedAt?.let(RommTime::epochMs),
-            conflict.remoteDeviceName,
+            played?.atMs ?: conflict.remotePlayedAtMs ?: conflict.remoteUpdatedAt?.let(RommTime::epochMs),
+            conflict.remoteDeviceName.takeIf { played == null },
             graph.nameOf(conflict.pkg),
-            played?.let { graph.nameOf(it.pkg) },
+            played?.let { graph.nameOf(it.pkg) } ?: conflict.remoteEmulator,
             graph.settings.read().keepBackups,
         )
     }

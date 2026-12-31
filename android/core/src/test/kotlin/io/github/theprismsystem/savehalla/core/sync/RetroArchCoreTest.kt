@@ -2,11 +2,22 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
+import io.github.theprismsystem.savehalla.core.retroarch.InstalledCore
+import io.github.theprismsystem.savehalla.core.retroarch.isFor
+import io.github.theprismsystem.savehalla.core.retroarch.withCore
+import io.github.theprismsystem.savehalla.core.retroarch.withoutCore
+import io.github.theprismsystem.savehalla.core.retroarch.withoutCoreQuestion
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Which core plays a RetroArch game that no history or playlist names. */
@@ -203,5 +214,145 @@ class RetroArchCoreTest : RetroArchSyncFixture() {
         raSync()
         assertTrue(GameKey(raPkg, game.path) in records.read().noCore)
         assertEquals(emptyList(), requests)
+    }
+
+    private val flat = withCores + "sort_savefiles_enable = \"false\"\nsort_savestates_enable = \"false\"\n"
+    private val choices = listOf(CoreChoice("gpsp", "gpSP"), CoreChoice("mgba", "mGBA"))
+
+    private fun twoCores() {
+        installCore("mgba", "mGBA")
+        installCore("gpsp", "gpSP")
+    }
+
+    @Test
+    fun thePlayerIsAskedWhichOfTwoCoresTheyUse() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = flat).path)
+        twoCores()
+        write("saves/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(mapOf(key to choices), records.read().openCoreQuestions)
+        settings.update { it.withCore(key, "gpsp", null) }
+        records.update { it.withoutCoreQuestion(key, emptySet()) }
+        assertEquals(emptyMap(), records.read().coreQuestions)
+        raSync()
+        assertEquals("gpsp", requests.single().layout)
+        assertEquals(emptyMap(), records.read().coreQuestions)
+    }
+
+    @Test
+    fun anAnswerForTheSystemCountsUntilALogNamesAnotherCore() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = flat).path)
+        twoCores()
+        write("saves/Quest (USA).srm", under = ra)
+        settings.update { it.withCore(key, "gpsp", "gba") }
+        raSync()
+        assertEquals("gpsp", requests.single().layout)
+        write("playlists/logs/mGBA/Quest (USA).lrtl", under = ra)
+        write("saves/Quest (USA).srm", "a longer save", under = ra)
+        raSync()
+        assertEquals("mgba", requests.last().layout)
+    }
+
+    @Test
+    fun aGameOnlyInRommIsAskedAboutWithoutWaiting() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = withCores).path)
+        twoCores()
+        roms = mutableListOf(rom(9, "AGBQUEST", platform = "gba").copy(name = "Quest"))
+        remoteSaves = listOf(version(9, "mgba"))
+        raSync()
+        assertEquals(mapOf(key to choices), records.read().coreQuestions)
+        // Back up only leaves it in RomM, so nothing waits for the answer.
+        assertEquals(emptyMap(), records.read().openCoreQuestions)
+    }
+
+    /** RetroArch doesn't read a save outside its core folders. */
+    @Test
+    fun aSaveOutsideTheCoreFoldersSaysSo() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = withCores).path)
+        twoCores()
+        write("saves/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(mapOf(key to LeftOut.NO_CORE_FOLDER), records.read().leftOut)
+        assertEquals(emptyMap(), records.read().coreQuestions)
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        File(ra, "saves/mGBA/Quest (USA).srm").setLastModified(1_000)
+        raSync()
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    /** Nothing tells whose save it is, so an answer would not either. */
+    @Test
+    fun aCoreThatAlsoPlaysANamesakeIsNotOffered() {
+        retroArchGame(history = false, config = flat)
+        twoCores()
+        File(games, "Quest (USA).gb").writeText("another game")
+        identities["Quest (USA).gb"] = GameIdentity("gb", "DMGQUEST", "DMGQUEST", "DMGQUEST", 0)
+        write("saves/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals(emptyMap(), records.read().coreQuestions)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun aCoreHasTheNameThatRetroArchListsItUnder() {
+        val info = "corename = \"ParaLLEl N64\"\ndisplay_name = \"Nintendo - Nintendo 64 (ParaLLEl)\"\n"
+        assertEquals("ParaLLEl", InstalledCore.of("parallel_n64", info)?.label)
+        val plain = "corename = \"Flycast\"\ndisplay_name = \"Sega Dreamcast\"\n"
+        assertEquals("Sega Dreamcast", InstalledCore.of("flycast", plain)?.label)
+    }
+
+    /** RetroArch was played in it since the player answered. */
+    @Test
+    fun aPlayTimeLogCountsBeforeTheAnswer() {
+        val game = retroArchGame(history = false, config = flat)
+        twoCores()
+        write("saves/Quest (USA).srm", under = ra)
+        settings.update { it.withCore(GameKey(raPkg, game.path), "gpsp", null) }
+        write("playlists/logs/mGBA/Quest (USA).lrtl", under = ra)
+        raSync()
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    /** The history knows the core, so an answer could be the wrong one. */
+    @Test
+    fun nothingIsAskedWhileTheHistoryCantBeRead() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = flat).path)
+        twoCores()
+        File(raData, "content_history.lpl").writeText("{cut")
+        write("saves/Quest (USA).srm", under = ra)
+        raSync()
+        settings.update { it.withCore(key, "gpsp", "gba") }
+        raSync()
+        assertEquals(mapOf(key to LeftOut.HISTORY_UNREADABLE), records.read().leftOut)
+        assertEquals(emptyMap(), records.read().coreQuestions)
+        assertEquals(emptyList(), requests)
+    }
+
+    /** The Game Boy game's save in mGBA has the same name, so the answer for the system can't be meant for it. */
+    @Test
+    fun anAnswerForTheSystemLeavesOutACoreThatPlaysANamesake() {
+        val key = GameKey(raPkg, retroArchGame(history = false, config = withCores).path)
+        installCore("mgba", "mGBA")
+        installCore("gpsp", "gpSP", "Nintendo - Game Boy Advance")
+        File(games, "Quest (USA).gb").writeText("another game")
+        identities["Quest (USA).gb"] = GameIdentity("gb", "DMGQUEST", "DMGQUEST", "DMGQUEST", 0)
+        roms = mutableListOf(rom(9, "AGBQUEST", platform = "gba").copy(name = "Quest"))
+        remoteSaves = listOf(version(9, "mgba"))
+        settings.update { it.withCore(key, "mgba", "gba") }
+        raSync()
+        assertEquals(mapOf(key to listOf(choices.first())), records.read().coreQuestions)
+    }
+
+    @Test
+    fun aForgottenAnswerIsAskedForAgain() {
+        val game = LocalGame("/g", 1, 1, "gba", null, null)
+        val key = GameKey("ra", "/g")
+        val both = Settings().withCore(key, "mgba", "gba").withCore(key, "gpsp", null)
+        assertTrue(both.coreAnswers.isFor(game))
+        val asked = both.withoutCore(game)
+        assertFalse(asked.coreAnswers.isFor(game))
+        // The answer still counts for the system's other games.
+        assertTrue(asked.coreAnswers.isFor(game.copy(path = "/other")))
+        assertTrue(asked.withCore(key, "mgba", "gba").coreAnswers.isFor(game))
     }
 }

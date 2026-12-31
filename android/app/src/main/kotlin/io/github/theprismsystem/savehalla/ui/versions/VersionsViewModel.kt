@@ -191,7 +191,7 @@ class VersionsViewModel(
                     null, deviceId -> null
                     else -> save.originDeviceName ?: device
                 }
-            VersionRow(save.id, RommTime.epochMs(save.updatedAt) ?: 0, name)
+            VersionRow(save.id, save.played?.atMs ?: RommTime.epochMs(save.updatedAt) ?: 0, name)
         }
 
     private suspend fun CoroutineScope.restoreWithHelper(

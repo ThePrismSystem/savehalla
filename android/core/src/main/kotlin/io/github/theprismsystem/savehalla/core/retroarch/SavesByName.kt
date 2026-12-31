@@ -6,7 +6,10 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 
-/** A save or state last changed at [mtimeMs]. RetroArch named the folder it is in after the core, if any. */
+/**
+ * A save or state last changed at [mtimeMs]. RetroArch names the folder of each after the core, unless the
+ * player turned that off, when [coreFolder] is null. It is empty for a file outside those folders.
+ */
 internal data class SavedFile(
     val mtimeMs: Long,
     val coreFolder: String?,
@@ -15,7 +18,7 @@ internal data class SavedFile(
 /** Finds files named after games among RetroArch's saves and states. Each folder is listed once. */
 internal class SavesByName(
     private val access: SaveRootAccess,
-    private val config: RetroArchConfig,
+    val config: RetroArchConfig,
 ) {
     private val listed = HashMap<String, List<FileEntry>>()
 
@@ -36,7 +39,7 @@ internal class SavesByName(
             val folders = sorting.folder?.takeUnless { sorting.inContentDir }?.let(::listOf) ?: own
             folders.distinct().flatMap { filesIn(it) }.forEach { file ->
                 val parent = file.path.substringBeforeLast('/', "").substringAfterLast('/')
-                val found = SavedFile(file.mtimeMs, parent.takeIf { sorting.byCore && it.isNotEmpty() })
+                val found = SavedFile(file.mtimeMs, parent.takeIf { sorting.byCore })
                 SaveClaims.stemsIn(file.path).forEach { byName.getOrPut(it) { mutableListOf() } += found }
             }
         }

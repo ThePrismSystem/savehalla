@@ -1,7 +1,8 @@
 package io.github.theprismsystem.savehalla.ui.versions
 
 /**
- * One save in RomM: [atMs] when it was made, [device] the device that sent it, or null for this one.
+ * One save in RomM: [atMs] when it was played, or else uploaded. [device] is the device that sent it, or null for
+ * this one.
  */
 data class VersionRow(
     val id: Int,

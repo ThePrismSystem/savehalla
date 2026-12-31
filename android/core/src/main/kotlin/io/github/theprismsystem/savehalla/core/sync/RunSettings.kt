@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.NetherSx2Games
@@ -43,7 +44,8 @@ internal suspend fun EmulatorDefinition.runOf(
         gameSettings.values
             .map(IniFile::parse)
             .flatMap { ini ->
-                moves.mapNotNull { move -> ini[move.section]?.get(move.key)?.let { move.below(root, it) } }
+                val card = if (definition.dolphinCards == null) emptyList() else DolphinCards.ofGame(listOf(ini)).values
+                moves.mapNotNull { move -> ini[move.section]?.get(move.key)?.let { move.below(root, it) } } + card
             }.distinct()
             .filter { access.exists(it) }
             .toSet()

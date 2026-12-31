@@ -81,6 +81,10 @@ data class StatusActions(
     val onOpen: (StatusRow) -> Unit = {},
     val onOlderSaves: (StatusRow) -> Unit = {},
     val onAnswerNext: () -> Unit = {},
+    /** Asks which core plays a game whose save is only in RomM. */
+    val onPickCore: (StatusRow) -> Unit = {},
+    val onMoveSave: (StatusRow) -> Unit = {},
+    val onForgetCore: (StatusRow) -> Unit = {},
     val onUploadNow: (StatusRow) -> Unit = {},
     val onStartHelper: () -> Unit = {},
     val onAllowFiles: () -> Unit = {},

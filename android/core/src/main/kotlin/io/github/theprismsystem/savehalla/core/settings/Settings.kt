@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.settings
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.core.retroarch.CoreAnswers
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -39,6 +40,8 @@ data class Settings(
     val uploadGames: Boolean = false,
     /** What RomM allowed at the last sign-in. */
     val scopes: Set<String> = emptySet(),
+    /** The RetroArch cores the player said they use. */
+    val coreAnswers: CoreAnswers = CoreAnswers(),
 ) {
     /** The platforms of the emulators the player watches. */
     fun watchedPlatforms(definitions: List<EmulatorDefinition>): Set<String> =

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
@@ -36,6 +37,8 @@ data class SyncRecords(
     val ownSync: Set<String> = emptySet(),
     /** Games a per-core emulator has no core for yet. */
     val noCore: Set<GameKey> = emptySet(),
+    /** The cores that could play a game with a save here or in RomM, when nothing tells which one does. */
+    val coreQuestions: Map<GameKey, List<CoreChoice>> = emptyMap(),
     /** Games whose saves can't be backed up, and why. */
     val leftOut: Map<GameKey, LeftOut> = emptyMap(),
     /** The save root a run found in place of the one in [saveRoots] when no setting named it. The next run uses it. */
@@ -48,6 +51,14 @@ data class SyncRecords(
     val notSetUp: Set<String> = emptySet(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
     val triedUploads: Map<GameKey, String> = emptyMap(),
+    /** The saves on cards that games share that no game is known for. The player is asked. */
+    val unclaimed: List<CardSave> = emptyList(),
+    /** The player's answers to those. They are about this device's files, so they outlive a change of server. */
+    val cardClaims: List<CardClaim> = emptyList(),
+    /** Games that only have a card with no save of theirs, so there is nothing to back up, by the card's layout. */
+    val withoutSave: Map<GameKey, String> = emptyMap(),
+    /** The games in RetroArch's history by package, the last played first. */
+    val lastPlayed: Map<String, List<String>> = emptyMap(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
@@ -68,7 +79,22 @@ enum class LeftOut {
     /** Its save folder also holds other saves, so none can be told to be only its own. */
     @SerialName("SHARED_FOLDER")
     SHARED_FOLDER,
+
+    /** Its save isn't in the folder of an installed core, so RetroArch doesn't read it. */
+    @SerialName("NO_CORE_FOLDER")
+    NO_CORE_FOLDER,
 }
+
+/** The questions which core plays a game that keep its save from syncing. */
+val SyncRecords.openCoreQuestions: Map<GameKey, List<CoreChoice>>
+    get() = coreQuestions.filterKeys { it in noCore && it !in leftOut }
+
+/** Without the questions about emulators that aren't [watched]. Nothing would act on the answers. */
+fun SyncRecords.askingFor(watched: Set<String>): SyncRecords =
+    copy(
+        coreQuestions = coreQuestions.filterKeys { it.pkg in watched },
+        unclaimed = unclaimed.filter { it.pkg in watched },
+    )
 
 /** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */
 @Serializable

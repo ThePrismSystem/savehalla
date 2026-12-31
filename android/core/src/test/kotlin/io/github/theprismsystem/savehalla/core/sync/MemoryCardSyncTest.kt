@@ -4,6 +4,8 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
+import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.OptionFormat
 import io.github.theprismsystem.savehalla.core.definitions.duckStationWithPreferencesInRoot
 import io.github.theprismsystem.savehalla.core.definitions.writePreferences
@@ -308,5 +310,22 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         val request = requests.single()
         assertEquals("Shared", request.options["Card1Type"])
         assertEquals(card.path, request.redirects["memcards/shared_card_1.mcd"])
+    }
+
+    /** Its settings file, edited by hand, gives the game a card that no other game uses. */
+    @Test
+    fun aDolphinGameUsesTheCardItsOwnSettingsName() {
+        val own = File(dir, "sd/sunshine.USA.raw").apply { parentFile.mkdirs() }.apply { writeText("card") }
+        cards[own.path] = listOf("47534845")
+        write("GC/MemoryCardA.USA.raw", "the other games' card")
+        cards["GC/MemoryCardA.USA.raw"] = listOf("47534845")
+        write("GameSettings/GSHE01.ini", "[Core]\nMemcardAPath = \"${own.path}\"\n")
+        val dolphin = dolphin.copy(gameSettings = GameSettingsFiles("GameSettings", GameSettingsNaming.DOLPHIN))
+        val withCards = dolphin.copy(dolphinCards = "{root}/Config/Dolphin.ini")
+        sync(listOf(withCards))
+        val request = requests.single()
+        assertEquals(own.path, request.redirects["GC/MemoryCardA.USA.raw"])
+        assertContains(request.listing, "GC/MemoryCardA.USA.raw")
+        assertFalse("GC/MemoryCardA.EUR.raw" in request.listing)
     }
 }

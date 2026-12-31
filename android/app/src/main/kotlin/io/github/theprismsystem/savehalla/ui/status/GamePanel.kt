@@ -149,6 +149,15 @@ private fun Buttons(
     if (!row.kind.asks) {
         Quiet(stringResource(R.string.action_details)) { actions.panel.show(row, PanelPage.DETAILS) }
     }
+    if (row.kind == RowKind.ONLY_IN_ROMM && row.candidates > 0) {
+        Button({ actions.onPickCore(row) }) { Text(stringResource(R.string.action_choose_core)) }
+    }
+    if (!row.kind.asks && row.cardSaves.isNotEmpty()) {
+        Quiet(stringResource(R.string.action_move_save)) { actions.onMoveSave(row) }
+    }
+    if (!row.kind.asks && row.coreAnswered) {
+        Quiet(stringResource(R.string.action_forget_core)) { actions.onForgetCore(row) }
+    }
     if (hasOlderSaves(row)) Quiet(stringResource(R.string.action_older_saves)) { actions.onOlderSaves(row) }
 }
 

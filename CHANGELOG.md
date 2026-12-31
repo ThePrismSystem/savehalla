@@ -6,9 +6,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.12] - 2026-12-31
+
 ### Added
 
 - "Turn on all" turns on every emulator at once, during setup and on the Emulators screen.
+- If SaveHalla cannot tell which RetroArch core plays a game, it now asks you. You can choose from the
+  cores that you have for the system, for one game or for all games of the system.
 - The Details button of a game shows how SaveHalla found the game in RomM and where its save, save
   states and game file are. It also shows the emulator's version or core, and the last sync.
 
@@ -33,6 +37,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
   It finds the core from the save's folder or RetroArch's play time logs, or uses the only installed
   core for the system.
 - RetroArch games without a RetroArch save are no longer in the list of games that are not backed up.
+- Dreamcast, Sega CD and Saturn games in RetroArch can share one memory card. For a save on it that has no
+  known game, SaveHalla now asks you which game it is from, and then backs it up.
+- If root access is denied, SaveHalla now tells you what to do in Magisk 31.1 and newer. These versions do
+  not ask you. You must turn on SaveHalla on Magisk's Superuser page.
+- SaveHalla now uploads each save with the time that you last played and the name of the emulator. Thus the
+  question about two saves shows the correct date for a save from a different device.
+- If you gave a game its own memory card file in Dolphin's settings for the game, SaveHalla now backs up
+  that card.
 - XenDroid's profile files no longer count as a save of a game, such as Halo 3.
 
 ## [0.1.0-alpha.11] - 2026-12-31
@@ -714,7 +726,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.11...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.12...HEAD
+[0.1.0-alpha.12]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.11...v0.1.0-alpha.12
 [0.1.0-alpha.11]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
 [0.1.0-alpha.10]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
 [0.1.0-alpha.9]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.8...v0.1.0-alpha.9

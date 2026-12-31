@@ -57,7 +57,9 @@ class HelperStartDeviceTest {
             )
             helper.shell("su 0 sh ${oldStart.path}")
             helper.await("the old helper") { helper.socket in helper.shell("cat /proc/net/unix") }
-            val old = helper.ids().single()
+            // For a moment, the process that becomes the helper's logcat has the helper's name too.
+            var old = ""
+            helper.await("one old helper") { helper.ids().singleOrNull()?.also { old = it } != null }
             assertNull(launcher.running(), "an old helper counted as this version's")
 
             helper.startFromTheStartFile(launcher)

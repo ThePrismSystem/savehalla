@@ -21,14 +21,15 @@ private fun SyncRecords.withPulledIdsApart(): SyncRecords =
             },
     )
 
-/** Drops the error alpha.3 noted on a game without a save on a volume that all games share, to look at it again. */
+/** Drops the errors that versions before alpha.12 noted for volumes that all games share, to look at them again. */
 private fun SyncRecords.withoutSharedVolumeErrors(): SyncRecords =
     copy(
         games =
             games.mapValues { (_, record) ->
                 val files = record.snapshot.keys
-                val wrong = record.errors.save?.startsWith(NOT_COLLECTED) == true
-                if (wrong && files.isNotEmpty() && files.all(SaveLocator::isSharedVolume)) {
+                val shared = files.isNotEmpty() && files.all(SaveLocator::isSharedVolume)
+                val error = record.errors.save.orEmpty()
+                if (error.startsWith(UNOWNED) || (shared && error.startsWith(NOT_COLLECTED))) {
                     record.copy(snapshot = emptyMap(), errors = record.errors.copy(save = null))
                 } else {
                     record

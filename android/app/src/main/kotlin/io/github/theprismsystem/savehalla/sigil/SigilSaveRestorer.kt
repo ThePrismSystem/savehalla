@@ -36,7 +36,7 @@ class SigilSaveRestorer(
                     collect.discIds,
                     collect.state,
                     request.overwriteLocal,
-                    emptyList(),
+                    collect.claimed,
                     emptyList(),
                     false,
                     collect.profile,

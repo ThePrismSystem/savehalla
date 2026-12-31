@@ -80,6 +80,7 @@ data class SaveUpload(
     val body: File,
     /** Replace the slot's save even when another device saved to it since this one last synced. */
     val overwrite: Boolean = false,
+    val played: Played? = null,
 )
 
 data class StateUpload(
@@ -107,6 +108,8 @@ data class RommSave(
     val originDeviceName: String? = null,
     /** The size of the uploaded file. */
     val sizeBytes: Long? = null,
+    /** When and where it was played, where the upload said so. */
+    val played: Played? = null,
 )
 
 /** RomM keeps one state per file name and game, and replaces it when that name is uploaded again. */

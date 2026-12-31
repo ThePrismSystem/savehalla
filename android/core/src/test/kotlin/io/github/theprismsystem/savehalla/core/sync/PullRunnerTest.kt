@@ -210,6 +210,19 @@ class PullRunnerTest : PullRunnerFixture() {
         assertEquals("NO_SPACE", record().problem)
     }
 
+    /** On a shared card, nothing tells that the save of that name is this game's. */
+    @Test
+    fun aSaveInTheWayOfARestoreIsAskedAbout() {
+        restorer.result = RestoreResult.Refused(Refusal.of("EXISTS", "SONIC\nSONIC_2"))
+        restorer.writes = null
+        assertIs<PullOutcome.Failed>(pullSave())
+        assertEquals(
+            "The shared card already has SONIC, SONIC_2. Tell SaveHalla which game it is from.",
+            record().problem,
+        )
+        assertEquals(listOf("SONIC", "SONIC_2"), records.read().unclaimed.map { it.name })
+    }
+
     @Test
     fun failedDownloadChangesNothing() {
         source.fail = RommException.Http(404, "Save with ID 70 not found")

@@ -33,7 +33,8 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /**
  * A game RomM has another save for: when each side's save changed, and whether this device's did too. As in
- * the conflict question, [rommMs] is an upload's time unless [rommEmulator] here made that save.
+ * the conflict question, [rommMs] is an upload's time unless it's known when that save was played in
+ * [rommEmulator].
  */
 data class LaunchGameUi(
     val title: String,

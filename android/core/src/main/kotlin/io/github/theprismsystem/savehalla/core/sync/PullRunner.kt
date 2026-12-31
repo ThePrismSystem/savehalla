@@ -7,10 +7,12 @@ import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
@@ -22,6 +24,7 @@ import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.backup.withState
+import io.github.theprismsystem.savehalla.core.backup.withUnclaimed
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -293,6 +296,7 @@ class PullRunner(
                 save.identity,
                 settings().profiles,
                 state,
+                records.read().claimedBy(run.pkg, layout, save.target.game.path),
             )
         return replace.run(pass, save.target, save.here.paths, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
@@ -309,7 +313,13 @@ class PullRunner(
                     // Sigil writes from its own thread and waits for this.
                     runBlocking { note(run.pathFor(path, save.identity)) }
                 }
-            restorer.restore(request, save.unit.file)
+            restorer.restore(request, save.unit.file).also { result ->
+                val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()
+                val platform = save.target.game.platform
+                if (names.isNotEmpty() && platform != null) {
+                    records.update { it.withUnclaimed(run.pkg, layout, platform, names, more = true) }
+                }
+            }
         }
     }
 
