@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.status
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.stemOf
@@ -30,6 +31,8 @@ data class StatusRow(
     val slot: Int? = null,
     /** The conflict a CONFLICT row asks about. */
     val conflict: ConflictKey? = null,
+    /** Why the last sync of a FAILED row failed. */
+    val problem: String? = null,
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -90,7 +93,8 @@ object StatusRows {
         val answered = { key: GameKey -> key.path in unmatched || key in conflicting }
         val known =
             records.games
-                .filterKeys { !answered(it) }
+                // Nothing syncs a game with a shared folder, so its row would call an old copy current.
+                .filterKeys { !answered(it) && records.leftOut[it] != LeftOut.SHARED_FOLDER }
                 .map { (key, record) -> recent(key, record, matches[key.path], activity, nameOf(key.pkg)) }
         val starting =
             activity.uploading.filter { it !in records.games && !answered(it) }.map {
@@ -203,6 +207,7 @@ object StatusRows {
             kind = kind,
             atMs = pulled ?: record.uploadedAtMs,
             retryAtMs = retryAt,
+            problem = record.problem.takeIf { kind == RowKind.FAILED },
         )
     }
 

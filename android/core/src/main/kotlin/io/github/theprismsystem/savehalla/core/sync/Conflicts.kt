@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -97,7 +98,34 @@ data class Answer(
     }
 }
 
+/** An emulator on this device, by its package, that made a save in RomM, and when the game last wrote it. */
+data class PlayedHere(
+    val pkg: String,
+    val atMs: Long,
+)
+
 object Conflicts {
+    /**
+     * Which emulator on this device made RomM's save of [romId] from [updatedAt], when it isn't the one of
+     * [pkg]. RomM tells only when it got a save, which can be long after it was played. A save that came
+     * down from RomM has the time of the download, so it tells nothing.
+     */
+    fun playedHere(
+        records: SyncRecords,
+        romId: Int,
+        updatedAt: String?,
+        pkg: String,
+    ): PlayedHere? =
+        records.games
+            .filter { (key, record) ->
+                key.pkg != pkg &&
+                    record.romId == romId &&
+                    updatedAt != null &&
+                    record.syncedSaveAt == updatedAt &&
+                    // Uploaded last, or its files would have the time of a download.
+                    record.pulledAtMs.let { it == null || it < (record.uploadedAtMs ?: 0) }
+            }.firstNotNullOfOrNull { (key, record) -> record.snapshot.changedAtMs()?.let { PlayedHere(key.pkg, it) } }
+
     /**
      * Stores the player's [choice] about [shown] for the next sync and takes it off the list. Null
      * when that question no longer waits, or is now about other saves than the player saw.

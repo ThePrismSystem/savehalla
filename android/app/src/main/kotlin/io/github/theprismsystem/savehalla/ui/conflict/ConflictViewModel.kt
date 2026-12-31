@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 
 /**
  * A save, or the state in [slot], that changed on both sides. [hereMs] is when it changed on this
- * device. [rommMs] and [rommDevice] are when and where RomM's copy was saved, where known.
+ * device, in [emulator]. When another emulator here made RomM's copy, [rommMs] is when it was played in
+ * [rommEmulator]. Else [rommMs] and [rommDevice] are when and from where it was uploaded, where known.
  */
 data class ConflictUiState(
     val conflict: Conflict,
@@ -37,6 +38,8 @@ data class ConflictUiState(
     val hereMs: Long?,
     val rommMs: Long?,
     val rommDevice: String?,
+    val emulator: String,
+    val rommEmulator: String? = null,
 ) {
     val key: ConflictKey get() = conflict.key
 }
@@ -93,13 +96,19 @@ class ConflictViewModel(
                 .read()
                 .catalog()
                 .byId(conflict.romId)
+        val played =
+            Conflicts
+                .playedHere(graph.records.read(), conflict.romId, conflict.remoteUpdatedAt, conflict.pkg)
+                .takeIf { conflict.statePath == null }
         return ConflictUiState(
             conflict,
             gameTitle(rom, conflict.path),
             conflict.slot,
             conflict.localChangedAtMs,
-            conflict.remoteUpdatedAt?.let(RommTime::epochMs),
+            played?.atMs ?: conflict.remoteUpdatedAt?.let(RommTime::epochMs),
             conflict.remoteDeviceName,
+            graph.nameOf(conflict.pkg),
+            played?.let { graph.nameOf(it.pkg) },
         )
     }
 

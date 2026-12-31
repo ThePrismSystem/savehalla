@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -80,5 +81,27 @@ class ConflictsTest {
         val asked = save.withRemote(70, "monday", "dev-2")
         val now = SyncRecords(conflicts = mapOf(save.key to save.withRemote(71, "tuesday", "dev-3")))
         assertNull(Conflicts.answer(now, asked, Choice.KEEP_DEVICE))
+    }
+
+    @Test
+    fun aSaveInRommFromAnotherEmulatorHereTellsWhenItWasPlayed() {
+        val played = mapOf("saves/a" to FileEntry("saves/a", false, 1, 500))
+        val theirs = GameRecord(7, snapshot = played, uploadedAtMs = 9_000, syncedSaveAt = "t1")
+
+        fun of(
+            record: GameRecord,
+            updatedAt: String? = "t1",
+            pkg: String = "org.other",
+        ) = Conflicts.playedHere(SyncRecords(mapOf(GameKey("org.peanuts", "/g") to record)), 7, updatedAt, pkg)
+        assertEquals(PlayedHere("org.peanuts", 500), of(theirs))
+        assertNull(of(theirs, pkg = "org.peanuts"))
+        assertNull(of(theirs, updatedAt = "t2"))
+        assertNull(of(theirs.copy(syncedSaveAt = null), updatedAt = null))
+        assertNull(of(theirs.copy(romId = 8)))
+        // Its files carry the time of the download.
+        assertNull(of(theirs.copy(pulledAtMs = 9_500, uploadedAtMs = 9_000)))
+        // Played and sent up again since.
+        assertEquals(PlayedHere("org.peanuts", 500), of(theirs.copy(pulledAtMs = 9_500, uploadedAtMs = 9_900)))
+        assertNull(of(theirs.copy(snapshot = emptyMap())))
     }
 }

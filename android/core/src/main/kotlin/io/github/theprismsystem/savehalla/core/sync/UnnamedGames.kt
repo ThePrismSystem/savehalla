@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
+import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -87,4 +88,5 @@ internal class UnnamedGames(
 }
 
 /** Whether this save has [id] in its name. */
-internal fun SaveClaim.names(id: String): Boolean = (owner ?: path).contains(id, ignoreCase = true)
+internal fun SaveClaim.names(id: String): Boolean =
+    (owner ?: SwitchFolders.ownerPart(path)).contains(id, ignoreCase = true)

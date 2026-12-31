@@ -79,6 +79,9 @@ abstract class PullRunnerFixture {
         var fail: Exception? = null
         val downloads = mutableListOf<String>()
 
+        /** What RomM sends for a save. */
+        var unit = "unit from RomM".toByteArray()
+
         override suspend fun saves(
             romIds: List<Int>,
             slot: String,
@@ -94,7 +97,7 @@ abstract class PullRunnerFixture {
         ) {
             fail?.let { throw it }
             downloads += "save $id for $deviceId"
-            into.writeText("unit from RomM")
+            into.writeBytes(unit)
         }
 
         override suspend fun downloadState(

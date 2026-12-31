@@ -55,6 +55,9 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
+/** The rest is in the focus panel. */
+private const val PROBLEM_LINES = 3
+
 @Composable
 internal fun GameList(
     state: StatusUiState,
@@ -169,25 +172,7 @@ private fun GameRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                row.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = Tokens.Text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                rowLine(row, now),
-                style = MaterialTheme.typography.bodySmall,
-                color =
-                    when (row.kind) {
-                        RowKind.WHICH_GAME, RowKind.CONFLICT -> Tokens.NeedsAnswer
-                        RowKind.FAILED -> Tokens.Error
-                        else -> Tokens.TextSecondary
-                    },
-            )
-        }
+        RowTexts(row, now, Modifier.weight(1f))
         SlotMeter(device, romm)
     }
     if (takesFocus) {
@@ -199,6 +184,42 @@ private fun GameRow(
 }
 
 private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+
+@Composable
+private fun RowTexts(
+    row: StatusRow,
+    now: Long,
+    modifier: Modifier,
+) {
+    Column(modifier) {
+        Text(
+            row.title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = Tokens.Text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            rowLine(row, now),
+            style = MaterialTheme.typography.bodySmall,
+            color =
+                when (row.kind) {
+                    RowKind.WHICH_GAME, RowKind.CONFLICT -> Tokens.NeedsAnswer
+                    RowKind.FAILED -> Tokens.Error
+                    else -> Tokens.TextSecondary
+                },
+        )
+        row.problem?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = Tokens.TextSecondary,
+                maxLines = PROBLEM_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 @Composable
 internal fun rowLine(

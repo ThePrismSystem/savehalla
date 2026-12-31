@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.backup.QuietWaiter
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
@@ -280,9 +281,11 @@ class EmulatorSync(
         val root = place.root
         val saves = place.definition.copy(states = emptyList())
         val cards = CardReads(collector, saves.layout, root, place.redirects)
-        val scan = Scan(saves, root, access, place.matched(all), place.group?.saveFolder, cards::ids)
         val snapshot =
             place.look(place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
+        val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
+        if (shared.isNotEmpty()) problem(sharedFoldersNote(saves.name, shared))
+        val scan = Scan(saves, root, access, games, place.group?.saveFolder, cards::ids)
         val scanned = if (snapshot.truncated) null else scan.plan(snapshot, pkg)
         return if (scanned == null || cards.unreadable.isNotEmpty()) {
             val card = cards.unreadable.keys.firstOrNull()
@@ -334,6 +337,18 @@ class EmulatorSync(
                         .map { it.withStemIdentity(it.game.platform ?: platform) }
                 } ?: all,
             )
+
+        /** As [matched], without the games whose save folder holds more, as with those [inUse]. Theirs come by path. */
+        fun withoutShared(
+            all: List<GameTarget>,
+            snapshot: SaveSnapshot,
+            inUse: Set<String>,
+        ): Pair<List<GameTarget>, Map<String, String>> {
+            val games = matched(all)
+            if (definition.layout != SwitchFolders.LAYOUT) return games to emptyMap()
+            val shared = SwitchFolders.shared(games, snapshot, redirects.folders, root, inUse)
+            return games.filter { it.game.path !in shared } to shared
+        }
 
         /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
         fun runOf(run: EmulatorRun): EmulatorRun =
@@ -432,10 +447,11 @@ class EmulatorSync(
             .note(place.area(snapshot, collector, cards::ids), only = group == null)
         val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached())
         stores.giveAddOnsToTheirGames(pkg, all)
-        val games = place.matched(all)
+        val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
+        stores.leaveAlone(pkg, shared.keys)
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
-        if (group == null) stores.noteWithoutId(pkg, all)
+        if (group == null) stores.noteLeftOut(pkg, all, shared.keys)
         val scan = Scan(definition, root, access, games, group?.saveFolder, cards::ids)
         val scanned = scan.plan(snapshot, pkg)
         stores.dropQuestions(pkg, scanned.settled.leftOut)
@@ -475,12 +491,9 @@ class EmulatorSync(
             if (group == null) asked.copy(saveRoots = asked.saveRoots + (pkg to root)) else asked
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
-        val notes =
-            listOfNotNull(
-                short?.let { truncatedNote(it, pulls) },
-                cards.unreadable.takeIf { it.isNotEmpty() }?.let { unreadableCardsNote(it, pulls) },
-            ) + definition.unreadNotes(snapshot.files)
-        val fallback = notes.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
+        val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
+        val told = notes + definition.unreadNotes(snapshot.files)
+        val fallback = told.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
     }
 

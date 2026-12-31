@@ -7,6 +7,10 @@ internal fun PutBacks.Done.note(): String? =
     listOfNotNull(
         lost.takeIf { it.isNotEmpty() }?.let(::lostCopiesNote),
         replaced.takeIf { it.isNotEmpty() }?.let(::replacedNote),
+        mixed.takeIf { it.isNotEmpty() }?.let { games ->
+            "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. The copy from before it " +
+                "also holds saves of other games, so SaveHalla didn't put it back. Check that save in the game."
+        },
     ).takeIf { it.isNotEmpty() }?.joinToString(" ")
 
 private fun replacedNote(games: List<String>): String =
@@ -39,6 +43,30 @@ internal fun unusableFoldersNote(folders: Map<String, String>): String =
 internal fun missingCardsNote(cards: Set<String>): String =
     "RetroArch keeps saves or states on the SD card ${cards.joinToString(", ")}, which isn't in. They sync again " +
         "when it is."
+
+/** That the games with these save [folders], by game path, wait: other games save in the same folder. */
+internal fun sharedFoldersNote(
+    emulator: String,
+    folders: Map<String, String>,
+): String =
+    folders.entries.joinToString(" ") { (game, folder) ->
+        "The save folder of ${stemOf(game)}, $folder, is used for other games or files too. SaveHalla leaves " +
+            "this game's save alone until you choose a folder for only this game in $emulator."
+    }
+
+/** What kept a run from some of the saves: a [short] listing, [unreadable] cards, and [shared] folders. */
+internal fun placeNotes(
+    emulator: String,
+    short: String?,
+    unreadable: Map<String, String>,
+    shared: Map<String, String>,
+    pulls: Boolean,
+): List<String> =
+    listOfNotNull(
+        short?.let { truncatedNote(it, pulls) },
+        unreadable.takeIf { it.isNotEmpty() }?.let { unreadableCardsNote(it, pulls) },
+        shared.takeIf { it.isNotEmpty() }?.let { sharedFoldersNote(emulator, it) },
+    )
 
 internal fun unreadFolder(folder: String) = "SaveHalla couldn't read every file in $folder."
 

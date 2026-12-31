@@ -64,6 +64,10 @@ enum class LeftOut {
     /** The core's info file, which names its save folder, is missing or unreadable. */
     @SerialName("NO_CORE_INFO")
     NO_CORE_INFO,
+
+    /** Its save folder also holds other saves, so none can be told to be only its own. */
+    @SerialName("SHARED_FOLDER")
+    SHARED_FOLDER,
 }
 
 /** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */

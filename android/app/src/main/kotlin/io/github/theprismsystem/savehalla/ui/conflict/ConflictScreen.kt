@@ -65,15 +65,22 @@ fun ConflictScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Question(state)
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SlotCard(stringResource(R.string.this_device), state.hereMs, null, now, Modifier.weight(1f))
+                SlotCard(
+                    stringResource(R.string.this_device),
+                    state.hereMs,
+                    stringResource(R.string.save_played_in, state.emulator),
+                    now,
+                    Modifier.weight(1f),
+                )
                 SlotCard(
                     stringResource(R.string.romm),
                     state.rommMs,
-                    state.rommDevice?.let { stringResource(R.string.conflict_from, it) },
+                    rommFooter(state.rommEmulator, state.rommDevice),
                     now,
                     Modifier.weight(1f),
                 )
             }
+            if (state.rommEmulator == null) UploadDateNote()
             Choices(listOf(keepRomm, keepDevice, later), onAnswer, onLater)
             Text(
                 stringResource(if (state.slot == null) R.string.conflict_note else R.string.conflict_state_note),
@@ -86,6 +93,29 @@ fun ConflictScreen(
         Spacer(Modifier.padding(bottom = 4.dp))
     }
     LaunchedEffect(state.key) { focus.requestFocus() }
+}
+
+/** Where RomM's save is from: the emulator here that made it, else the device that uploaded it, if known. */
+@Composable
+internal fun rommFooter(
+    emulator: String?,
+    device: String?,
+): String =
+    when {
+        emulator != null -> stringResource(R.string.save_played_in, emulator)
+        device != null -> stringResource(R.string.save_uploaded_from, device)
+        else -> stringResource(R.string.save_uploaded)
+    }
+
+/** That RomM's date can be later than when the save was played. */
+@Composable
+internal fun UploadDateNote() {
+    Text(
+        stringResource(R.string.save_upload_date_note),
+        Modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = Tokens.NeedsAnswer,
+    )
 }
 
 /** The three answers, [labels] in the order keep RomM's, keep this device's, decide later. */

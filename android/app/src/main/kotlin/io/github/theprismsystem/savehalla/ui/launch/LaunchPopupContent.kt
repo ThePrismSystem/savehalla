@@ -24,17 +24,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.ui.conflict.UploadDateNote
+import io.github.theprismsystem.savehalla.ui.conflict.rommFooter
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
 import io.github.theprismsystem.savehalla.ui.status.SlotCard
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
-/** A game RomM has a newer save for: when each side's save changed, and whether this device's did too. */
+/**
+ * A game RomM has another save for: when each side's save changed, and whether this device's did too. As in
+ * the conflict question, [rommMs] is an upload's time unless [rommEmulator] here made that save.
+ */
 data class LaunchGameUi(
     val title: String,
     val hereMs: Long?,
     val rommMs: Long?,
     val conflict: Boolean,
+    val rommEmulator: String? = null,
+    val rommDevice: String? = null,
 )
 
 data class LaunchUi(
@@ -62,7 +69,11 @@ fun LaunchPopupContent(
         ) {
             Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState())) {
                 Text(
-                    pluralStringResource(R.plurals.launch_title, ui.games.size, ui.games.size),
+                    pluralStringResource(
+                        if (keeps) R.plurals.launch_title_differs else R.plurals.launch_title,
+                        ui.games.size,
+                        ui.games.size,
+                    ),
                     style = MaterialTheme.typography.headlineSmall,
                     color = Tokens.Text,
                 )
@@ -91,8 +102,15 @@ private fun Game(
     Text(game.title, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium, color = Tokens.Text)
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SlotCard(stringResource(R.string.this_device), game.hereMs, null, now, Modifier.weight(1f))
-        SlotCard(stringResource(R.string.romm), game.rommMs, null, now, Modifier.weight(1f))
+        SlotCard(
+            stringResource(R.string.romm),
+            game.rommMs,
+            rommFooter(game.rommEmulator, game.rommDevice),
+            now,
+            Modifier.weight(1f),
+        )
     }
+    if (game.conflict && game.rommEmulator == null) UploadDateNote()
     if (game.conflict) {
         Text(
             stringResource(R.string.launch_conflict_note),
