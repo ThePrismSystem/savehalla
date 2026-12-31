@@ -63,7 +63,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 
 | Emulator | Systems | Save states |
 |---|---|---|
-| Dolphin | GameCube, Wii | Yes |
+| Dolphin, including DolphinCS | GameCube, Wii | Yes |
 | Eden, including Eden Duo | Switch | No |
 | Azahar, including Azahar RF | 3DS | Yes |
 | DuckStation | PlayStation | Yes |
@@ -71,7 +71,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | NetherSX2 | PlayStation 2 | Yes |
 | ARMSX2 | PlayStation 2 | Yes |
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
-| Vita3K | PS Vita | No |
+| Vita3K, including Vita3K+ | PS Vita | No |
 | aPS3e | PS3 | No |
 | ARMSX3 | PS3 | No |
 | Cemu | Wii U | No |
@@ -145,9 +145,10 @@ After you install SaveHalla, open it and do the setup:
 7. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.
 8. Turn on the emulators that you want to back up.
-9. Start the backup. SaveHalla shows what it does for each emulator. The first sync can take several
-   minutes, and it goes on if you leave the screen.
-10. Answer the questions, if SaveHalla has any.
+9. Choose Back up only or Two-way sync. You can change this later in Settings.
+10. Start the backup. SaveHalla shows what it does for each emulator. The first sync can take several
+    minutes, and it goes on if you leave the screen.
+11. Answer the questions, if SaveHalla has any.
 
 After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads
 the save states of the emulators with Yes in the table above. The Status screen shows each game's copy
@@ -166,8 +167,8 @@ before it copies a newer save.
   blocks SaveHalla.
 - RomM did not accept the sign-in of the device. Open SaveHalla and sign in again. The saves that are
   already in RomM stay there.
-- The row of a game says "Not in RomM". Its saves stay on the device until the game is in RomM. Add the game to
-  RomM, or turn on Upload games RomM doesn't have in Settings.
+- The row of a game says "Not in RomM". Its saves stay on the device until the game is in RomM. Add the
+  game to RomM, or turn on Upload games RomM doesn't have in Settings.
 - An emulator shows as not supported yet. SaveHalla does not know where this emulator keeps its saves.
   Ask for the emulator in
   [Feature Requests](https://github.com/ThePrismSystem/savehalla/discussions/categories/feature-requests).
@@ -197,9 +198,10 @@ sync. It restores older saves, and it can upload games that RomM does not have.
 Start in Back up only mode. This mode does not change the saves on the device unless you restore one.
 Use it until you know that SaveHalla works correctly with your emulators.
 
-The design is in
+The first design is in
 [docs/superpowers/specs/2026-12-22-savehalla-design.md](docs/superpowers/specs/2026-12-22-savehalla-design.md)
-and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/).
+and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/). They are from before the work
+that they describe, and the app changed after that. For the current app, read the two guides above.
 
 ## Development
 
@@ -222,6 +224,9 @@ that changes the app without such a line, unless the pull request has the `skip-
 Before you tag a release, move those lines below a heading with the new version and its date. The
 release workflow publishes that section as the release notes. If the section is missing, the workflow
 stops.
+
+`scripts/check-android.sh all` does not run the integration tests and the instrumented tests.
+`scripts/check-android.sh integration` runs the RomM client against RomM 5.5.2 in Docker.
 
 `scripts/check-android.sh device` runs the instrumented tests on a google_apis emulator, with the
 helper started as root. To include an end-to-end test, first start the RomM test server with

@@ -21,6 +21,8 @@ test-results/
 # Agent config (per-contributor)
 CLAUDE.md
 .claude/
+.impeccable/
+PRODUCT.md
 
 # Temporary files
 .tmp/

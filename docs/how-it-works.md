@@ -61,18 +61,18 @@ can leave the screen, and the sync goes on.
 You choose a mode during setup, and you can change it in Settings.
 
 - Back up only is the default. It sends saves to RomM. It changes a save on the device only
-  when you restore an older version.
+  when you restore an older save.
 - Two-way sync also copies newer saves from RomM to the device.
 
 In two-way sync, all devices upload a game's save to the same slot in RomM, `autosave`. In Back
-up only, each device uses its own slot, which has the name of the device. If you watch two builds of
+up only, each device uses its own slot, which has the name of the device. If you turn on two builds of
 one emulator, such as PPSSPP and PPSSPP Gold, the slot also has the package name of the build. Thus
-the versions of one build do not push out those of the other build.
+the saves of one build do not push out those of the other build.
 
 In Back up only, each sync also compares the saves in RomM with the saves that the device sent. If
 RomM lost a save, SaveHalla uploads it again.
 
-Save states have no slots or versions in RomM. In both modes, the newest upload of a state
+Save states have no slots in RomM, and RomM keeps no older ones. In both modes, the newest upload of a state
 replaces the state before it, from this device or from a different one.
 
 Some emulators use the same names for save states, but cannot load each other's states. Examples are
@@ -267,7 +267,8 @@ file. This occurs, for example, in RetroArch without a playlist.
 ## The Status screen
 
 The Status screen lists every game that has a save, in groups by console. The consoles are in order of
-their company, and then of their year. All of them are closed at first.
+their company, and then of their year. They are closed at first, unless there is only one console, you
+search, or you show only the games that are not backed up.
 
 - "Find a game" searches the names of the games.
 - Recent shows the last 20 games that synced. Needs an answer shows the questions. Not backed up shows
@@ -381,12 +382,13 @@ The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 ## Which game a file is
 
 SaveHalla starts from the saves. One time each day, it lists the files in the game folders and reads
-RomM's list of games. The game folders are those that you added, and those that the settings of each
-watched emulator name. If a game with saves is not in RomM's list, SaveHalla reads the list again
-at the next sync, if the list is more than 15 minutes old. To do both immediately, use "Look for new games" in the settings.
+RomM's list of games. The game folders are those that you added, and those in the settings of the
+emulators that you turned on. If a game with saves is not in RomM's list, SaveHalla reads the list
+again at the next sync, if the list is more than 15 minutes old. To do both immediately, use "Look for
+new games" in the settings.
 
-SaveHalla does not open most of the files. When it syncs an emulator, it opens the files that it needs to find the game of
-each save on the device and in RomM:
+SaveHalla does not open most of the files. When it syncs an emulator, it opens the files that it needs
+to find the game of each save on the device and in RomM:
 
 - RetroArch and WatermelonDS give a save the name of the game's file, so this name identifies the
   game.
@@ -398,8 +400,8 @@ each save on the device and in RomM:
 
 If a save has the ID of a RomM game, but SaveHalla cannot find the file of that game, the Emulators
 screen gives the name of the game. An update or DLC file of a Switch game is not a game of its own.
-SaveHalla finds this out from the ID in the file, and shows only the base game. If SaveHalla does not find a file of the base game, it uses the
-update or DLC file for the save.
+SaveHalla finds this out from the ID in the file, and shows only the base game. If SaveHalla does not
+find a file of the base game, it uses the update or DLC file for the save.
 
 SaveHalla cannot always find a game that you renamed if its only save is in RomM. This occurs when
 the file has no ID and its size is different from RomM's. After the game has a save on the device,
@@ -444,8 +446,8 @@ Only one file on the device can have that title.
 
 A Switch file (NSP or XCI) is a list of smaller files. SaveHalla reads only the names and the headers
 of these. In many NSP files, the name of the ticket contains the ID. If not, the headers contain it,
-and they are encrypted. If you gave Eden or Peanuts Native a `prod.keys` file, SaveHalla reads the key for game headers (`header_key`) from it. It uses no other
-key. The key stays in memory: SaveHalla does not write it to a file or a log, and does not send it.
+and they are encrypted. If you gave Eden or Peanuts Native a `prod.keys` file, SaveHalla reads the key
+for game headers (`header_key`) from it. It uses no other key. The key stays in memory: SaveHalla does not write it to a file or a log, and does not send it.
 
 ## Games that RomM does not have
 
@@ -501,8 +503,8 @@ nothing changes.
   states in RomM. These show which games have saves.
 - For each upload, it sends the save or save state file, its RomM game, the emulator and its version,
   and the ID of this device. For a Dolphin or PlayStation 2 save state, RomM also gets the name of the
-  emulator that made it, in the field for the core. For a save, it also sends the slot and the hash of the file. The slot is
-  the name of the device, or `autosave` in two-way sync. If "Older saves to keep" is a number, RomM
+  emulator that made it, in the field for the core. For a save, it also sends the slot and the hash of
+  the file. The slot has the name of the device, or is `autosave` in two-way sync. If "Older saves to keep" is a number, RomM
   deletes the saves above that number.
 - In two-way sync and for restores, it asks for a game's saves and save states and their files. It also
   asks for the name of the device that made a save.

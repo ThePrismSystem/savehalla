@@ -51,6 +51,7 @@ Sources:
 - Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the old \<shared>/dolphin-emu folder is used while getExternalFilesDir(null) is empty
 - DolphinCS (JoeysRetroHandhelds/DolphinCS) DirectoryInitialization.kt getUserDirectoryPath: userDirectoryMode 1 is \<shared>/dolphin-emu and 2 is dolphin-emu on the first removable volume
 - Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the settings Dolphin ships for games are in filesDir/Sys/GameSettings, and Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp loads them before the player's
+- Source/Core/Core/Config/MainSettings.cpp: game folders are [General] ISOPath\<n> in Dolphin.ini, ISOPaths of them
 - Data/Sys/GameSettings: GDQ, GWT, GWL, GST, GDX, GDK, GQ4 and GPXJ01 set [Core] MemoryCardSize; Source/Core/Core/Config/MainSettings.cpp defaults it to -1 and GetMemcardPath adds .\<blocks> to a smaller card's name
 - Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp MapINIToRealLocation: a game's [Main.General] is the main settings' [General], so NANDRootPath there gives the game a Wii folder of its own
 - Source/Core/Core/Config/MainSettings.cpp: [Core] SlotB is a second memory card, GC/MemoryCardB.\<region>.raw or GC/\<region>/Card B
@@ -72,6 +73,7 @@ Sources:
 - src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)
 - argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title
 - src/android/app/src/main/jni/android_config.cpp: ReadUIValues reads Paths\nand_directory and Paths\save_directory under [UI] after Config::ReadDataStorageValues, a NAND folder only when set, and an empty save folder means the NAND folder
+- src/android/app/src/main/jni/android_config.cpp: game folders are the gamedirs array under [UI] Paths in config/config.ini
 - src/frontend_common/config.cpp: ReadDataStorageValues reads nand_directory under [Data%20Storage]; a path holding characters such as ! or = is written in quotes, which are dropped on reading
 - src/core/hle/service/filesystem/filesystem.cpp: save data is rooted at the save folder, so saves are under \<save folder>/user/save
 - src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/\<volume>/\<folder>
@@ -101,6 +103,8 @@ Sources:
 
 - argosy-sigil 2.0.0 docs/platforms/3ds.md: the extdata folder is the title ID shifted right 8 bits; a title with another ID or shared extdata syncs its data folder only
 - src/android/app/src/main/java/org/citra/citra_emu/utils/PermissionsHandler.kt: the user folder is CITRA_DIRECTORY in the default shared preferences, a document tree link
+- src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt: the game folder is game_path in the default preferences
+- rfandango/azahar-rf GameFolders.kt: Azahar RF keeps every game folder as game_paths, a JSON list in the default preferences, and the first one as game_path too
 - src/core/savestate.cpp: states are \<title ID, 16 hex digits>.\<slot, two digits>.cst
 - src/common/common_paths.h: STATES_DIR is states
 - argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc
@@ -189,6 +193,7 @@ Sources:
 - pcsx2/VMManager.cpp: states are \<serial> (\<CRC>).\<slot, two digits>.p2s in sstates
 - pcsx2/SaveState.h and SaveState.cpp: each state holds g_SaveVersion, and one of another version doesn't load
 - NetherSX2 v2.2n-4248, MemoryCardNamePreference.smali: its user folder is getExternalFilesDir(null) and its settings are shared preferences named \<section>/\<key>, such as MemoryCards/Slot1_Filename; it has no inis/PCSX2.ini
+- NetherSX2 v2.2n-4248: game folders are the string sets GameList/RecursivePaths and GameList/Paths in its preferences, as in DuckStation
 - NetherSX2 v2.2n-4248, NativeLibrary.smali: a game's own settings are gamesettings/\<CRC>.ini
 - NetherSX2 v2.2n-4248, cache/gamelist.cache: GLCE, a version, then for each game its path, serial and title as length and text, type, region, size, date, CRC and compatibility, all little-endian
 - argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards
@@ -217,6 +222,7 @@ Sources:
 - argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA
 - Core/System.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder
 - Common/File/Path.cpp GetFilename and Common/File/AndroidContentURI.cpp GetLastPart: the name of a folder from Android's picker is its whole path below the volume
+- PSP/SYSTEM/ppsspp.ini: the folder of the game browser is [General] CurrentDirectory
 - UI/NativeApp.cpp: without memstick_dir.txt, Android 10 and older use shared storage
 
 ## PPSSPP Duo
@@ -284,9 +290,10 @@ Sources:
 - Save layout in sigil: `cemu`
 - Save states: not backed up
 
-SaveHalla can back up the saves of `.wua` files only, because sigil can read the game ID only from
-these files. SaveHalla matches other Wii U files to a RomM game by hash or name, but it cannot find
-their saves.
+Sigil can read the game ID only from `.wua` files. For other Wii U files, SaveHalla can get the ID from
+the name of the file, or from a RomM game with the same title and region.
+[How SaveHalla works](how-it-works.md#which-game-a-file-is) explains this. If it finds no ID, it cannot
+back up the saves of that game, and the Status screen tells you.
 
 Sources:
 
@@ -465,6 +472,8 @@ Sources:
 - pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir
 - frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder
 - runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise
+- configuration.c: cloud_sync_enable, cloud_sync_driver and webdav_url say if and where RetroArch syncs
+- argosy-sigil 2.0.0: SNES, NES, PC Engine, Neo Geo Pocket, WonderSwan and Lynx are located but not synced
 - tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together
 - libretro-common/vfs/vfs_implementation_saf.c: a saf:// path is the document tree link with % and / escaped, then / and the path under the tree
 - configuration.c: content_history_path holds the history file; newer versions move it to playlists/builtin/. Without it, content_history_directory names the folder
