@@ -51,12 +51,19 @@ class UseViewModel(
         }
     }
 
-    fun keepSame(on: Boolean) {
+    /** Keeps the saves the same, or stops that. [onAsk] opens the question when the emulators have different saves. */
+    fun keepSame(
+        on: Boolean,
+        onAsk: () -> Unit,
+    ) {
         val game = opened ?: return
         work(game) {
-            val read = !on || graph.shares.keepSame(game.path, game.pkg)
-            if (!on) stop(game)
-            build(game)?.copy(sourceOpen = !read)
+            if (!on) {
+                stop(game)
+            } else if (graph.shares.keepSame(game.path, game.pkg)) {
+                onAsk()
+            }
+            build(game)
         }
     }
 
@@ -73,7 +80,7 @@ class UseViewModel(
         game: Opened,
         how: suspend () -> UseUiState?,
     ) {
-        current.update { it?.copy(working = true, sourceOpen = false) }
+        current.update { it?.copy(working = true) }
         graph.scope.launch { show(game, how) }
     }
 

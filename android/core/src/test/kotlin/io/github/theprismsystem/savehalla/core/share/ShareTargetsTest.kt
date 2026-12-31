@@ -142,4 +142,10 @@ class ShareTargetsTest {
         val targets = ShareTargets(settings, records, ShareRecords(), definitions)
         assertEquals(setOf(ARMS, DUCK), targets.playing(FF7, DUCK))
     }
+
+    @Test
+    fun anEmulatorThatIsNotKnownIsNotOffered() {
+        val watching = settings.copy(watched = settings.watched + "org.unknown")
+        assertEquals(setOf(ARMS, RETRO), offered(settings = watching).keys)
+    }
 }

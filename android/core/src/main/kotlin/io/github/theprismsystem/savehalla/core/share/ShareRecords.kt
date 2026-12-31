@@ -47,7 +47,20 @@ data class Member(
     val hash: String,
     val files: Map<String, FileEntry>,
     val version: Int,
+    val place: SavePlace = SavePlace(),
 )
+
+/** Where an emulator has a save: the [profile] it plays as and the real [folders] of the files. */
+@Serializable
+data class SavePlace(
+    val profile: String = "",
+    val folders: Set<String> = emptySet(),
+) {
+    /** Whether a save in [other] is another one than that here, and no newer state of it. */
+    fun isElsewhere(other: SavePlace): Boolean =
+        profile != other.profile ||
+            (folders.isNotEmpty() && other.folders.isNotEmpty() && folders.none { it in other.folders })
+}
 
 /** The emulators with different saves of one game, by package. */
 @Serializable
@@ -62,9 +75,10 @@ data class ShareChoice(
     val changedAtMs: Long?,
 )
 
-/** The player chose the save of [pkg], when it had [hash]. */
+/** The player chose the save of [pkg], when it had [hash], over those with the hashes in [over]. */
 @Serializable
 data class ShareAnswer(
     val pkg: String,
     val hash: String,
+    val over: Set<String> = emptySet(),
 )

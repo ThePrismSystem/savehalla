@@ -1,8 +1,16 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncedAs
+import io.github.theprismsystem.savehalla.core.backup.base
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.syncedWith
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.IOException
 
@@ -12,12 +20,13 @@ import java.io.IOException
  */
 class SaveSharer(
     private val records: JsonFileStore<ShareRecords>,
+    private val synced: JsonFileStore<SyncRecords>,
     private val settings: () -> Settings,
     private val definitions: List<EmulatorDefinition>,
     private val tools: ShareTools,
     private val exchange: SaveExchange,
 ) {
-    /** What a run did: the emulators that got a save, and the games it now asks about that it didn't before. */
+    /** What a run did: the emulators whose save is now for RomM, and the games it asks about only since then. */
     data class Ran(
         val changed: Set<String> = emptySet(),
         val asks: Set<String> = emptySet(),
@@ -49,8 +58,10 @@ class SaveSharer(
                 .flatMap { it.keys }
                 .distinct()
                 .associateWith { decide(it, seen, before) }
+        // Before the answer is gone from the records, as a run can end at any point.
+        val chosen = steps.mapNotNull { (path, plan) -> plan.source?.takeIf { choose(path, it, plan.saves.keys) } }
         records.update { it.after(steps, settings().sameSaves) }
-        val changed = copy(steps)
+        val changed = copy(steps) + chosen
         return Ran(changed, records.read().questions.keys - before.questions.keys)
     }
 
@@ -59,21 +70,40 @@ class SaveSharer(
         path: String,
         pkg: String,
         hash: String,
+        over: Set<String>,
     ) {
-        records.update { it.copy(answers = it.answers + (path to ShareAnswer(pkg, hash))) }
+        records.update { it.copy(answers = it.answers + (path to ShareAnswer(pkg, hash, over))) }
     }
 
     /**
-     * Makes the save that [pkg] has now of the game at [path] the one the others get. False while the emulator is
-     * open, or when it has none.
+     * Makes the save the player chose in [from] go to RomM as the newest, when RomM has a newer one of the
+     * [emulators]. All of them count that one as weighed, else the next sync would put it back. False when the
+     * chosen one is RomM's newest already.
      */
-    suspend fun prefer(
+    private fun choose(
         path: String,
-        pkg: String,
+        from: String,
+        emulators: Set<String>,
     ): Boolean {
-        val hash = tools.with(pkg) { it.look(emptyMap(), path::equals) }?.get(path)?.hash
-        if (hash != null) answer(path, pkg, hash)
-        return hash != null
+        val all = synced.read()
+        val inRomm =
+            emulators.mapNotNull { pkg -> SyncedAs.of(all.game(pkg, path))?.let { pkg to it } }.filter { (_, save) ->
+                settings().mode == SyncMode.BACKUP_ONLY || save.slot == Settings.SHARED_SLOT
+            }
+        val newest = inRomm.maxByOrNull { (_, save) -> save.updatedAt?.let(RommTime::epochMs) ?: 0 }
+        if (newest == null || newest.second.base == all.game(from, path)?.base) return false
+        synced.update { records ->
+            emulators.fold(records) { now, pkg ->
+                val record = now.game(pkg, path) ?: return@fold now
+                val (base, slot) = newest.second.let { it.base to it.slot }
+                now.withGame(path, record.romId, pkg) {
+                    it
+                        .syncedWith(base, slot, newest.second.updatedAt, newest.second.layout)
+                        .copy(putBackHere = it.putBackHere || pkg == from)
+                }
+            }
+        }
+        return true
     }
 
     /** Null while the emulator is open or can't be reached. It gets its turn in a later run. */
@@ -94,29 +124,36 @@ class SaveSharer(
         steps.copiesBySource().forEach { (from, wanted) ->
             exchange.copy(from, wanted, same = true).forEach { (pkg, outcomes) ->
                 val done = outcomes.filterValues { it == CopyOutcome.Copied }.keys
-                if (done.isNotEmpty()) {
-                    changed += pkg
-                    noteCopied(pkg, done)
-                }
+                if (done.isNotEmpty() && noteCopied(pkg, done)) changed += pkg
             }
         }
         return changed
     }
 
-    /** Reads what the emulator has now, so the next run doesn't take the copy for a save the player made. */
+    /**
+     * Reads what the emulator has now, so the next run doesn't take the copy for a save the player made. False
+     * when none of the saves can be found there.
+     */
     private suspend fun noteCopied(
         pkg: String,
         paths: Set<String>,
-    ) {
+    ): Boolean {
         val now =
             try {
-                tools.with(pkg) { it.look(emptyMap(), paths::contains) }.orEmpty()
+                tools.with(pkg) { it.look(emptyMap(), paths::contains) }
             } catch (_: IOException) {
-                emptyMap()
+                null
             }
         records.update { all ->
-            val reached = now.mapNotNull { (path, save) -> all.games[path]?.let { path to it.reached(pkg, save) } }
+            val reached =
+                now.orEmpty().mapNotNull { (path, save) ->
+                    all.games[path]?.let {
+                        path to
+                            it.reached(pkg, save)
+                    }
+                }
             all.copy(games = all.games + reached)
         }
+        return now == null || now.values.any { it.hash != null }
     }
 }

@@ -5,7 +5,12 @@ internal class SharePlan(
     val step: ShareStep,
     val saves: Map<String, SeenSave>,
     private val known: SharedSave?,
+    /** The player chose the save that [step] copies. */
+    val isAnswer: Boolean = false,
 ) {
+    /** The emulator whose save the player chose. */
+    val source: String? get() = (step as? ShareStep.Copy)?.from?.takeIf { isAnswer }
+
     /** The save that all are to have after [copy]. Those the copy is still to reach stay at the version they had. */
     fun sharedAfter(copy: ShareStep.Copy): SharedSave {
         val hash = saves.getValue(copy.from).hash.orEmpty()
@@ -29,7 +34,9 @@ internal fun SharedSave.reached(
 private fun SharedSave.with(
     pkg: String,
     save: SeenSave,
-) = if (save.hash == null) this else copy(members = members + (pkg to Member(save.hash, save.files, version)))
+) = save.hash?.let { hash ->
+    copy(members = members + (pkg to Member(hash, save.files, version, save.place)))
+} ?: this
 
 /** Decides the game at [path] from what each emulator has, by package and path. */
 internal fun decide(
@@ -39,9 +46,42 @@ internal fun decide(
 ): SharePlan {
     val saves = familyOf(seen.mapNotNull { (pkg, games) -> games[path]?.let { pkg to it } }.toMap())
     val known = before.games[path]
-    val answer = before.answers[path]?.takeIf { saves[it.pkg]?.hash == it.hash }?.pkg
-    val step = if (saves.size < 2) ShareStep.Nothing else decideShare(saves.mapValues { it.value.hash }, known, answer)
-    return SharePlan(step, saves, known)
+    val answer = before.answers[path]?.takeIf { it.covers(saves, known) }?.pkg
+    val unrelated = saves.filter { (pkg, save) -> save.isUnrelatedTo(known?.members?.get(pkg)) }.keys
+    val step =
+        if (saves.size < 2) {
+            ShareStep.Nothing
+        } else {
+            val related = known?.copy(members = known.members - unrelated)
+            decideShare(saves.mapValues { it.value.hash }, related, answer).orAsk(saves, unrelated, answer)
+        }
+    return SharePlan(step, saves, known, answer != null)
+}
+
+/** Whether the answer still holds: nothing was played since in an emulator whose save it was to replace. */
+private fun ShareAnswer.covers(
+    saves: Map<String, SeenSave>,
+    known: SharedSave?,
+): Boolean =
+    saves[pkg]?.hash == hash &&
+        saves.all { (other, save) ->
+            save.hash == null || save.hash in over + hash || save.hash == known?.members?.get(other)?.hash
+        }
+
+/** Another profile's save, one in another folder and one of a new game are no newer state of the [last] one. */
+private fun SeenSave.isUnrelatedTo(last: Member?): Boolean =
+    last != null && last.hash != hash && (afterGone || last.place.isElsewhere(place))
+
+/** This step, but asks when it would put an [unrelated] save over another one. */
+private fun ShareStep.orAsk(
+    saves: Map<String, SeenSave>,
+    unrelated: Set<String>,
+    answer: String?,
+): ShareStep {
+    val copy = this as? ShareStep.Copy
+    val over = copy?.to.orEmpty().filter { saves.getValue(it).hash != null }
+    val asks = answer == null && over.isNotEmpty() && copy?.from in unrelated
+    return if (copy != null && asks) ShareStep.Ask(listOf(copy.from) + over) else this
 }
 
 /** The emulators in [all] that can take one another's saves: the most there are of one family. */
@@ -80,8 +120,7 @@ private fun ShareStep.Ask.over(saves: Map<String, SeenSave>) =
 /** The copies to make: from each emulator, the games each other one gets, by path. */
 internal fun Map<String, SharePlan>.copiesBySource(): Map<String, Map<String, List<String>>> =
     entries
-        .flatMap { (path, plan) ->
-            val copy = plan.step as? ShareStep.Copy
-            copy?.to.orEmpty().map { Triple(checkNotNull(copy).from, it, path) }
-        }.groupBy { it.first }
+        .mapNotNull { (path, plan) -> (plan.step as? ShareStep.Copy)?.let { path to it } }
+        .flatMap { (path, copy) -> copy.to.map { Triple(copy.from, it, path) } }
+        .groupBy { it.first }
         .mapValues { (_, copies) -> copies.groupBy({ it.second }, { it.third }) }

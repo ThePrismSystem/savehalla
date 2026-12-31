@@ -39,7 +39,7 @@ class SharedUnit(
     val file: File,
     val name: String,
     val hash: String,
-    val layout: String = "",
+    val layout: String,
     /** What RomM has it as, once it went up or came down. */
     val synced: SyncedAs? = null,
 )
@@ -50,6 +50,9 @@ class SeenSave(
     val files: Map<String, FileEntry>,
     val layout: String,
     val platform: String?,
+    val place: SavePlace = SavePlace(),
+    /** It was made after the last one was gone from the device. */
+    val afterGone: Boolean = false,
 ) {
     val changedAtMs: Long? get() = files.changedAtMs()
 }
@@ -93,14 +96,32 @@ class ShareSide(
                 glance.targets.filter { wanted(it.game.path) }.mapNotNull { target ->
                     val path = target.game.path
                     val files = glance.plan.entries[path].orEmpty()
-                    val before = known[path]?.takeIf { it.files == files }
+                    val place = placeOf(glance, target, files.keys)
+                    val before = known[path]?.takeIf { it.files == files && !it.place.isElsewhere(place) }
                     val read = if (before == null) read(glance, path) else Read(before.hash)
-                    read?.let { path to SeenSave(it.hash, files, glance.run.definition.layout, target.game.platform) }
+                    read?.let {
+                        val gone =
+                            puller.records
+                                .read()
+                                .game(pkg, path)
+                                ?.saveMissing == true
+                        val layout = glance.run.definition.layout
+                        path to SeenSave(it.hash, files, layout, target.game.platform, place, gone)
+                    }
                 }
             }
         // Started meanwhile, it could have written half a save.
         return if (running()) null else seen.toMap()
     }
+
+    private fun placeOf(
+        glance: LaunchGlance,
+        target: GameTarget,
+        paths: Set<String>,
+    ) = SavePlace(
+        puller.settings().profileOf(pkg, glance.run.profile).orEmpty(),
+        glance.run.foldersOf(target, paths),
+    )
 
     private class Read(
         val hash: String?,
@@ -193,6 +214,8 @@ class ShareSide(
             val target = seen?.targetOf(path)
             if (seen == null || target == null) {
                 CopyOutcome.Failed(glances.problem ?: NOT_FOUND)
+            } else if (unit.layout !in familyOf(seen, target)) {
+                CopyOutcome.Failed(OTHER_FORMAT)
             } else {
                 val here = SaveFiles(seen.plan.entries[path].orEmpty())
                 val pass = seen.run.pullPass(access) { !running() }
@@ -206,22 +229,27 @@ class ShareSide(
             }
         }
     }
-
-    private fun PullOutcome.toCopy(): CopyOutcome =
-        when (this) {
-            PullOutcome.Pulled -> CopyOutcome.Copied
-            PullOutcome.Running -> CopyOutcome.Open
-            is PullOutcome.Failed -> CopyOutcome.Failed(reason)
-            is PullOutcome.Retry -> CopyOutcome.Failed(reason)
-            is PullOutcome.NeedsProfile -> CopyOutcome.Failed(PICK_PROFILE)
-            PullOutcome.Incomplete -> CopyOutcome.Failed(PullRunner.INCOMPLETE)
-            PullOutcome.Conflict, PullOutcome.SignedOut -> CopyOutcome.Failed(CHANGED)
-        }
-
-    private companion object {
-        const val NOT_FOUND =
-            "SaveHalla can't tell yet where this emulator keeps the save. Play the game in it once, then try again."
-        const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
-        const val CHANGED = "The save changed meanwhile, so it wasn't replaced. Try again."
-    }
 }
+
+private fun familyOf(
+    seen: LaunchGlance,
+    target: GameTarget,
+) = SaveFamilies.layoutsWith(seen.run.definition.layout, target.game.platform.orEmpty())
+
+/** What the player hears of a copy that ended as this. */
+internal fun PullOutcome.toCopy(): CopyOutcome =
+    when (this) {
+        PullOutcome.Pulled -> CopyOutcome.Copied
+        PullOutcome.Running -> CopyOutcome.Open
+        is PullOutcome.Failed -> CopyOutcome.Failed(reason)
+        is PullOutcome.Retry -> CopyOutcome.Failed(reason)
+        is PullOutcome.NeedsProfile -> CopyOutcome.Failed(PICK_PROFILE)
+        PullOutcome.Incomplete -> CopyOutcome.Failed(PullRunner.INCOMPLETE)
+        PullOutcome.Conflict, PullOutcome.SignedOut -> CopyOutcome.Failed(CHANGED)
+    }
+
+private const val NOT_FOUND =
+    "SaveHalla can't tell yet where this emulator keeps the save. Play the game in it once, then try again."
+private const val OTHER_FORMAT = "The emulator plays this game with a core that can't use this save."
+private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
+private const val CHANGED = "The save changed meanwhile, so it wasn't replaced. Try again."

@@ -53,7 +53,7 @@ An emulator that is open gets the save after it closes. This work does not need 
 - When a player turns the switch off, each emulator goes back to its own saves in RomM. The save on the device then goes up as the newest of that emulator.
 - "Older saves" lists the saves of all layouts in the family for such a game, and any of them can be restored.
 
-**The question.** One screen lists all games whose saves are different, with the time of each save. The save played last is selected. "Use these saves" copies them. "Decide later" leaves all saves as they are, and the Status screen keeps the question.
+**The question.** One screen lists all games whose saves are different, with the time of each save. The save that changed last is selected. The chosen save goes to RomM as the newest. "Use these saves" copies them. "Decide later" leaves all saves as they are, and the Status screen keeps the question.
 
 ## Left to the builder
 

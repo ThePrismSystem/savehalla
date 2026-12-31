@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.share.ShareTools
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -24,7 +25,8 @@ class SaveShares(
 ) {
     private val tools = HelperShareTools(graph)
     private val exchange = SaveExchange(tools, folder)
-    private val sharer = SaveSharer(graph.shared, graph.settings::read, graph.definitions, tools, exchange)
+    private val sharer =
+        SaveSharer(graph.shared, graph.records, graph.settings::read, graph.definitions, tools, exchange)
 
     /** Who can use which save, by what the stores say now. */
     fun targets() = ShareTargets(graph.settings.read(), graph.records.read(), graph.shared.read(), graph.definitions)
@@ -43,40 +45,44 @@ class SaveShares(
             onChange(outcomes.filterValues { it == CopyOutcome.Copied }.keys)
         }
 
-    /**
-     * Keeps the save of the game at [path] the same from now on, beginning with the one in [from]. False when
-     * that one can't be read now, as while the emulator is open.
-     */
+    /** Keeps the save of the game at [path] the same from now on. True when the player has to choose the save first. */
     suspend fun keepSame(
         path: String,
         from: String,
     ): Boolean {
-        graph.settings.update { it.copy(sameSaves = it.sameSaves.with(path, true)) }
-        val ran =
-            alone(sharer.emulators(from) + from) {
-                val read = sharer.prefer(path, from)
-                sharer.run(from).takeIf { read } to read
-            }
-        ran.first?.let { onChange(it.changed) }
-        return ran.second
+        val settings = graph.settings.update { it.copy(sameSaves = it.sameSaves.with(path, true)) }
+        run(from)
+        return path in graph.shared.read().openQuestions(settings)
     }
 
-    /** The player chose the save of [pkg], which had [hash], for the game at [path]. The next run copies it. */
+    /** The player chose the save of [pkg], which had [hash], for the game at [path] over those with
+     * the hashes in [over]. The next run copies it. */
     fun answer(
         path: String,
         pkg: String,
         hash: String,
-    ) = sharer.answer(path, pkg, hash)
+        over: Set<String>,
+    ) = sharer.answer(path, pkg, hash, over)
 
-    /** [block] while nothing else works on the saves of [packages], nor copies any. */
+    /**
+     * [block] while nothing else works on the saves of [packages], nor copies any. It takes all locks or none, as
+     * a long upload of one emulator must not hold up the start of another.
+     */
     private suspend fun <T> alone(
         packages: List<String>,
         block: suspend () -> T,
-    ): T = graph.locks.alone(packages.flatMap(graph::lockKeys).toSet() + SHARES, block)
+    ): T {
+        val keys = packages.flatMap(graph::lockKeys).toSet() + SHARES
+        while (true) {
+            graph.locks.aloneWithin(keys, 0) { listOf(block()) }?.let { return it.single() }
+            delay(RETRY_MS)
+        }
+    }
 
     private companion object {
         /** The lock of the folder that holds saves on their way. */
         const val SHARES = "shares"
+        const val RETRY_MS = 300L
     }
 }
 

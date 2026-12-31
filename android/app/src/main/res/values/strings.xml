@@ -72,7 +72,6 @@
     <string name="use_keep">Keep the saves the same</string>
     <string name="use_keep_detail">After you close one of these emulators, SaveHalla copies its new save to the others.</string>
     <string name="use_working">Copying the save…</string>
-    <string name="use_source_open">SaveHalla cannot read the %s save now. It compares the saves after you close the emulator.</string>
     <string name="use_states">Save states work only in the emulator that made them, so SaveHalla does not copy them.</string>
     <string name="use_copy">Copy</string>
     <plurals name="use_copy_to">
@@ -83,7 +82,7 @@
         <item quantity="one">%d game has different saves</item>
         <item quantity="other">%d games have different saves</item>
     </plurals>
-    <string name="saves_body">Choose the save to continue with. The last one that you played is selected. SaveHalla backs up the others, and you can restore them from Older saves.</string>
+    <string name="saves_body">Choose the save to continue with. The save that changed last is selected. SaveHalla backs up the others, and you can restore them from Older saves.</string>
     <string name="saves_use">Use these saves</string>
     <string name="emu_same">Same save in all emulators</string>
     <string name="emu_same_detail">Each game has the same save in all your emulators that can use it. After you close an emulator, SaveHalla copies the new save to the others and backs up the old ones.</string>

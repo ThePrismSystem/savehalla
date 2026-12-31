@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.share
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.sync.PullOutcome
+import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.test.Test
@@ -66,7 +68,7 @@ class SaveExchangeTest : ShareFixture() {
     fun aGameTheEmulatorDoesNotKnowFails() =
         runTest {
             play(DUCK, "far")
-            val unit = SharedUnit(file(DUCK, FF7), "FF7.sav", "h")
+            val unit = SharedUnit(file(DUCK, FF7), "FF7.sav", "h", "duckstation")
             assertIs<CopyOutcome.Failed>(side(ARMS).give(mapOf("/games/other.chd" to unit)).values.single())
             assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy("/games/other.chd", DUCK, listOf(ARMS)))
         }
@@ -131,5 +133,24 @@ class SaveExchangeTest : ShareFixture() {
             stale += ARMS
             assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
             assertEquals("mine", file(ARMS, FF7).readText())
+        }
+
+    @Test
+    fun eachEndOfARestoreIsTold() {
+        assertEquals(CopyOutcome.Failed("busy"), PullOutcome.Retry("busy").toCopy())
+        assertEquals(CopyOutcome.Failed(PullRunner.INCOMPLETE), PullOutcome.Incomplete.toCopy())
+        val texts =
+            listOf(PullOutcome.NeedsProfile(emptyList()), PullOutcome.Conflict, PullOutcome.SignedOut)
+                .map { assertIs<CopyOutcome.Failed>(it.toCopy()).message }
+        assertEquals(2, texts.toSet().size)
+    }
+
+    @Test
+    fun aSaveOfAnotherFormatIsRefused() =
+        runTest {
+            play(DUCK, "one")
+            layoutOfArms = "a core of its own"
+            assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
+            assertFalse(file(ARMS, FF7).exists())
         }
 }

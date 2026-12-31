@@ -38,7 +38,7 @@ class WhichSavesViewModel(
         graph.scope.launch {
             asked.forEach { game ->
                 game.saves.firstOrNull { it.pkg == chosen[game.path] }?.let {
-                    graph.shares.answer(game.path, it.pkg, it.hash)
+                    graph.shares.answer(game.path, it.pkg, it.hash, game.saves.map { save -> save.hash }.toSet())
                 }
             }
             ShareSavesWorker.enqueue(getApplication())

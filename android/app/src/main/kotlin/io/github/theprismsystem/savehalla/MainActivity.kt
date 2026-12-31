@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         }
         panel.use.onOpen = use::open
         panel.use.onCopy = use::copy
-        panel.use.onKeepSame = use::keepSame
+        panel.use.onKeepSame = { use.keepSame(it, saves::open) }
         lifecycleScope.launch { versions.state.collect { panel.older = it } }
         lifecycleScope.launch { use.state.collect { panel.use.state = it } }
         val asks = Asks(Questions(which, core, save, saves), conflict, versions, uploads, panel)

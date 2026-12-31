@@ -74,6 +74,9 @@ abstract class ShareFixture {
     /** The emulators for which the game gives no ID. */
     protected val withoutId = mutableSetOf<String>()
 
+    /** The profile each emulator plays as. */
+    protected val profiles = mutableMapOf<String, String>()
+
     /** Those whose saves changed since they were listed. */
     protected val stale = mutableSetOf<String>()
 
@@ -177,8 +180,19 @@ abstract class ShareFixture {
                     emptyMap()
                 }
             }
-        val run = EmulatorRun(pkg, definitionOf(pkg), root.path, emptyList(), emptyMap())
-        return LaunchGlance(run, targets, BackupPlan(targets.filter { pkg in unsent }, emptyList(), entries))
+        val run = EmulatorRun(pkg, definitionOf(pkg), root.path, emptyList(), emptyMap(), profile = profiles[pkg])
+        return LaunchGlance(
+            run,
+            targets,
+            BackupPlan(
+                targets.filter {
+                    pkg in unsent ||
+                        records.read().game(pkg, FF7)?.putBackHere == true
+                },
+                emptyList(),
+                entries,
+            ),
+        )
     }
 
     protected val collector =
@@ -242,7 +256,7 @@ abstract class ShareFixture {
     }
 
     protected val exchange by lazy { SaveExchange(tools, File(temp.root, "units")) }
-    protected val sharer by lazy { SaveSharer(shared, { settings }, definitions, tools, exchange) }
+    protected val sharer by lazy { SaveSharer(shared, records, { settings }, definitions, tools, exchange) }
 
     protected fun sent(pkg: String) =
         records.update { all ->

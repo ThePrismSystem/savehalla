@@ -27,8 +27,6 @@ data class UseUiState(
     /** SaveHalla keeps the saves of the game the same. */
     val same: Boolean = false,
     val working: Boolean = false,
-    /** The save couldn't be read when the player turned that on, as its emulator is open. */
-    val sourceOpen: Boolean = false,
 )
 
 /** The page where the player copies a game's save to other emulators, and what the gamepad does on it. */
@@ -58,7 +56,7 @@ class UsePanel {
                 .map { it.pkg }
 
     /** Whether the gamepad is on the switch. While the saves are kept the same, there is nothing else to choose. */
-    val onSwitch: Boolean get() = state?.let { it.same || picked >= it.rows.size } == true
+    val onSwitch: Boolean get() = state?.let { it.rows.isNotEmpty() && (it.same || picked >= it.rows.size) } == true
 
     fun open(row: StatusRow) {
         left = emptySet()
@@ -79,7 +77,7 @@ class UsePanel {
     fun accept() {
         val now = state ?: return
         when {
-            now.working -> Unit
+            now.working || now.rows.isEmpty() -> Unit
             onSwitch -> onKeepSame(!now.same)
             else -> toggle(now.rows[picked].pkg)
         }

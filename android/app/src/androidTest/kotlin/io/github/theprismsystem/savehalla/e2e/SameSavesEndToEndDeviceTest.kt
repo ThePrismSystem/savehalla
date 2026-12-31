@@ -1,15 +1,19 @@
 package io.github.theprismsystem.savehalla.e2e
 
+import android.content.Context
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.SameSaves
+import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -18,6 +22,8 @@ import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+
+private const val SECOND_MS = 1000
 
 /** Saves that go from the stand-in to a second emulator on the device, through the real helper and sigil. */
 @RunWith(AndroidJUnit4::class)
@@ -92,6 +98,9 @@ class SameSavesEndToEndDeviceTest {
             runBlocking {
                 e2e.graph.shares.copy(File(e2e.folder, DISC).path, STAND_IN_PACKAGE, listOf(SECOND_PACKAGE))
             }
+            // File times are whole seconds, so the copy and the next save could look equally old.
+            val copiedAt = System.currentTimeMillis() / SECOND_MS
+            e2e.await("the next second") { System.currentTimeMillis() / SECOND_MS > copiedAt }
             val newer = e2e.playOnce()
             e2e.graph.settings.update { it.copy(sameSaves = SameSaves(all = true)) }
             runBlocking { e2e.graph.shares.run() }
@@ -114,6 +123,53 @@ class SameSavesEndToEndDeviceTest {
             e2e.await("the chosen save in the second emulator", UPLOAD_TIMEOUT_MS, ::known) {
                 second()?.let(::data)?.contentEquals(data(newer)) == true
             }
+        }
+    }
+
+    @Test
+    fun theOlderSaveStaysOnceItIsChosen() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            start(SyncMode.TWO_WAY, same = false)
+            val shares = e2e.graph.shares
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val path = File(e2e.folder, DISC).path
+            val older = e2e.playOnce()
+            e2e.await("the first save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().isNotEmpty() }
+            runBlocking { shares.copy(path, STAND_IN_PACKAGE, listOf(SECOND_PACKAGE)) }
+            e2e.playOnce()
+            e2e.await("the newer save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().size == 2 }
+            e2e.graph.settings.update { it.copy(sameSaves = SameSaves(all = true)) }
+            runBlocking { shares.run() }
+
+            val question =
+                e2e.graph.shared
+                    .read()
+                    .questions
+                    .getValue(path)
+            val hashes = question.choices.mapValues { it.value.hash }
+            shares.answer(path, SECOND_PACKAGE, hashes.getValue(SECOND_PACKAGE), hashes.values.toSet())
+            runBlocking { shares.run() }
+            e2e.await("the older save as RomM's newest", UPLOAD_TIMEOUT_MS, ::known) {
+                val newest = rommSaves().maxBy { it.getInt("id") }
+                data(e2e.admin().content(newest.getInt("id"))).contentEquals(data(older))
+            }
+            // Neither emulator's next sync takes the other save back.
+            listOf(STAND_IN_PACKAGE, SECOND_PACKAGE).forEach { SyncEmulatorWorker.enqueue(context, it) }
+            e2e.await("both syncs", UPLOAD_TIMEOUT_MS, ::known) {
+                WorkManager
+                    .getInstance(context)
+                    .getWorkInfosByTag(SyncEmulatorWorker::class.java.name)
+                    .get()
+                    .all { it.state.isFinished }
+            }
+            assertContentEquals(data(older), data(checkNotNull(e2e.read(SAVE))))
+            assertContentEquals(data(older), second()?.let(::data))
+            assertEquals(
+                emptyMap(),
+                e2e.graph.records
+                    .read()
+                    .conflicts,
+            )
         }
     }
 }

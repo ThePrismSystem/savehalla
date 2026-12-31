@@ -99,7 +99,6 @@ private fun Choices(
     }
     KeepSame(state, use.onSwitch, use.onKeepSame)
     if (state.working) Small(stringResource(R.string.use_working))
-    if (state.sourceOpen) Small(stringResource(R.string.use_source_open, state.from), Tokens.NeedsAnswer)
     Small(stringResource(R.string.use_states))
 }
 

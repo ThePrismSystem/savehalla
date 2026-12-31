@@ -1,11 +1,11 @@
 ---
 # savehalla-9nxn
 title: Copy saves between emulators of the same platform
-status: todo
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-31T19:39:52Z
-updated_at: 2026-12-31T21:56:53Z
+updated_at: 2026-12-31T23:29:24Z
 parent: savehalla-wfo5
 ---
 
@@ -28,4 +28,12 @@ This needs a brainstorming round and an approved design before the work starts.
 
 - [x] Brainstorm with the user
 - [x] Write the design and get the user's approval
-- [ ] Build it
+- [x] Build it
+
+## Summary of Changes
+
+- "Use in another emulator" on the Status screen copies a game's save to the emulators that can use it, one time.
+- "Keep the saves the same", for one game or for all games, gives each new save to the others after an emulator closes.
+- If the emulators have different saves, one screen asks which save to continue with.
+- RomM keeps one save for these games, in Back up only and in two-way sync.
+- A device test copies a save through each pair of formats in both directions.

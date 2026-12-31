@@ -192,11 +192,13 @@ These emulators can use the saves of one another:
 
 The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or
 NetherSX2 and ARMSX2. Save states work only in the emulator that made them, so
-SaveHalla does not copy them. If you delete a save in one emulator, the others keep theirs.
+SaveHalla does not copy them. If you delete a save in one emulator, the others keep
+theirs. If their saves are kept the same, SaveHalla then puts the save back in that emulator.
 
 If the emulators have different saves when you turn this on, or if you played in two of them before
-SaveHalla could copy, SaveHalla asks which save to continue with. The save that you played last is
-selected. Until you answer, all saves stay as they are.
+SaveHalla could copy, SaveHalla asks which save to continue with. It also asks if an emulator now uses
+another profile or save folder. The save that changed last is selected. The save that you choose goes to
+RomM as the newest. Until you answer, all saves stay as they are.
 
 RomM keeps one save for a game whose saves are the same. If you turn this off, each emulator goes back to
 its own saves in RomM, and SaveHalla uploads the save that each has now.

@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,7 +91,7 @@ class SaveSharerTest : ShareFixture() {
                     .choices
                     .getValue(ARMS)
             assertEquals(ShareChoice("hash of mine", clock), choice)
-            sharer.answer(FF7, ARMS, choice.hash)
+            sharer.answer(FF7, ARMS, choice.hash, setOf("hash of one", choice.hash))
             assertEquals(setOf(DUCK, RETRO), sharer.run().changed)
             assertEquals(listOf("mine", "mine", "mine"), saves())
             assertEquals(ShareRecords(shared.read().games), shared.read())
@@ -101,7 +103,7 @@ class SaveSharerTest : ShareFixture() {
             play(DUCK, "one")
             play(ARMS, "two")
             sharer.run()
-            sharer.answer(FF7, ARMS, "hash of two")
+            sharer.answer(FF7, ARMS, "hash of two", setOf("hash of one"))
             play(ARMS, "three")
             sharer.run()
             assertEquals(listOf("one", "three", null), saves())
@@ -183,26 +185,6 @@ class SaveSharerTest : ShareFixture() {
         }
 
     @Test
-    fun thePreferredSaveGoesToTheOthers() =
-        runTest {
-            play(DUCK, "one")
-            play(ARMS, "two")
-            assertTrue(sharer.prefer(FF7, DUCK))
-            assertEquals(setOf(ARMS, RETRO), sharer.run().changed)
-            assertEquals(listOf("one", "one", "one"), saves())
-        }
-
-    @Test
-    fun aSaveOutOfReachIsNotPreferred() =
-        runTest {
-            assertFalse(sharer.prefer(FF7, DUCK))
-            play(DUCK, "one")
-            open += DUCK
-            assertFalse(sharer.prefer(FF7, DUCK))
-            assertTrue(shared.read().answers.isEmpty())
-        }
-
-    @Test
     fun aCopyWithAHashOfItsOwnIsStillTheSameSave() =
         runTest {
             rewriting += root(ARMS).path
@@ -233,5 +215,116 @@ class SaveSharerTest : ShareFixture() {
             play(DUCK, "two")
             sharer.run()
             assertTrue(record(ARMS).putBackHere)
+        }
+
+    @Test
+    fun anEmulatorThatIsNotKnownTakesNoPart() =
+        runTest {
+            settings = settings.copy(watched = settings.watched + "org.unknown")
+            assertEquals(layouts.keys, sharer.emulators().toSet())
+            assertEquals(emptyList(), sharer.emulators("org.unknown"))
+            assertEquals(layouts.keys, sharer.emulators(DUCK).toSet())
+        }
+
+    private fun inRomm(
+        pkg: String,
+        hash: String,
+        at: String,
+    ) = records.update { all ->
+        all.withGame(FF7, 1, pkg) { it.copy(contentHash = hash, slot = "autosave", syncedSaveAt = at) }
+    }
+
+    @Test
+    fun anOlderSaveThatIsChosenGoesToRommAsTheNewest() =
+        runTest {
+            settings = settings.copy(mode = SyncMode.TWO_WAY)
+            play(DUCK, "old")
+            play(ARMS, "new")
+            inRomm(DUCK, "hash of old", "2026-12-20T10:00:00")
+            inRomm(ARMS, "hash of new", "2026-12-21T10:00:00")
+            sharer.run()
+            sharer.answer(FF7, DUCK, "hash of old", setOf("hash of old", "hash of new"))
+            assertEquals(layouts.keys, sharer.run().changed)
+            assertEquals(listOf("old", "old", "old"), saves())
+            // RomM's newest counts as weighed by both, so neither sync takes it back or asks.
+            listOf(DUCK, ARMS).forEach {
+                assertEquals("hash of new" to true, record(it).contentHash to record(it).putBackHere)
+            }
+        }
+
+    @Test
+    fun theNewestSaveThatIsChosenIsNotSentAgain() =
+        runTest {
+            play(DUCK, "old")
+            play(ARMS, "new")
+            inRomm(DUCK, "hash of old", "2026-12-20T10:00:00")
+            inRomm(ARMS, "hash of new", "2026-12-21T10:00:00")
+            sharer.run()
+            sharer.answer(FF7, ARMS, "hash of new", setOf("hash of old", "hash of new"))
+            sharer.run()
+            assertEquals(listOf("new", "new", "new"), saves())
+            assertFalse(record(ARMS).putBackHere || record(DUCK).putBackHere)
+        }
+
+    @Test
+    fun anAnswerDoesNotCoverASaveMadeAfterIt() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "two")
+            sharer.run()
+            open += ARMS
+            open += RETRO
+            sharer.answer(FF7, DUCK, "hash of one", setOf("hash of one", "hash of two"))
+            sharer.run()
+            open.clear()
+            play(ARMS, "hours later")
+            assertEquals("hours later", file(ARMS, FF7).readText())
+            sharer.run()
+            assertEquals("hours later", file(ARMS, FF7).readText())
+            assertEquals(setOf(FF7), shared.read().questions.keys)
+        }
+
+    @Test
+    fun aSaveOfAnotherProfileOrAfterAnEmptyFolderIsAskedAbout() =
+        runTest {
+            play(DUCK, "one")
+            sharer.run()
+            profiles[DUCK] = "second"
+            play(DUCK, "of the second profile")
+            sharer.run()
+            assertEquals(listOf("of the second profile", "one", "one"), saves())
+            assertEquals(setOf(FF7), shared.read().questions.keys)
+            profiles.clear()
+            play(DUCK, "one")
+            sharer.run()
+            assertTrue(shared.read().questions.isEmpty())
+            records.update { all -> all.withGame(FF7, 1, DUCK) { it.copy(saveMissing = true) } }
+            play(DUCK, "a new game")
+            sharer.run()
+            assertEquals(listOf("a new game", "one", "one"), saves())
+        }
+
+    @Test
+    fun anUnrelatedSaveIsNotPutOverOneThatIsBehind() =
+        runTest {
+            settings = settings.copy(watched = setOf(DUCK, ARMS))
+            play(DUCK, "one")
+            sharer.run()
+            open += ARMS
+            play(DUCK, "two")
+            sharer.run()
+            open.clear()
+            profiles[DUCK] = "second"
+            play(DUCK, "other")
+            sharer.run()
+            assertEquals("one", file(ARMS, FF7).readText())
+            assertEquals(
+                setOf(DUCK, ARMS),
+                shared
+                    .read()
+                    .questions
+                    .getValue(FF7)
+                    .choices.keys,
+            )
         }
 }

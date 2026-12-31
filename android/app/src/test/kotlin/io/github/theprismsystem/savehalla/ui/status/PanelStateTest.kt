@@ -196,6 +196,14 @@ class PanelStateTest {
     }
 
     @Test
+    fun withoutOtherEmulatorsNothingCanBeTurnedOn() {
+        openUse()
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        assertTrue(kept.isEmpty() && copied.isEmpty())
+    }
+
+    @Test
     fun aSelectsAndXCopies() {
         openUse(ShareTarget.Has.NO_SAVE, ShareTarget.Has.OWN_SAVE, ShareTarget.Has.SAME_SAVE)
         assertEquals(listOf("org.0", "org.1"), panel.use.chosen)

@@ -148,4 +148,23 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
         backUp()
         assertEquals(others.size + 1, uploads.size)
     }
+
+    /** RetroArch plays the game with another core now, whose folder has an old save. */
+    @Test
+    fun aSaveThatIsNotTheSharedOneIsAskedAbout() {
+        synced()
+        records.update { all ->
+            all.withGame(gshe.game.path, 1, PKG) {
+                it.copy(
+                    syncedSaveAt = "2026-12-24T10:00:00",
+                    syncedLayout = "armsx1",
+                    saveFolders = setOf("/the other core's folder"),
+                )
+            }
+        }
+        source.saves = listOf(remote("theirs").copy(emulator = "duckstation"))
+        sync()
+        assertTrue(uploads.isEmpty())
+        assertEquals(1, records.read().conflicts.size)
+    }
 }
