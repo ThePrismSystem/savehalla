@@ -21,6 +21,8 @@ class LibraryScanner(
     private val hashLimit: Long = DEFAULT_HASH_LIMIT,
     /** Whether the app has All files access. Without it, Android lists the folders without the games. */
     private val filesAccess: () -> Boolean = { true },
+    /** Told how far a scan is, and null once it ends. */
+    private val onProgress: (ScanProgress?) -> Unit = {},
 ) {
     /** Lower-case extension to the platforms that open it, in the order the definitions list them. */
     private val platforms: Map<String, List<String>> =
@@ -61,12 +63,28 @@ class LibraryScanner(
         folders: List<File>,
         previous: LibraryIndex,
         soFar: (LibraryIndex) -> Unit = {},
+    ): LibraryIndex =
+        try {
+            list(folders, previous, soFar)
+        } finally {
+            onProgress(null)
+        }
+
+    private fun list(
+        folders: List<File>,
+        previous: LibraryIndex,
+        soFar: (LibraryIndex) -> Unit,
     ): LibraryIndex {
         val known = previous.games.associateBy { it.path }
         val (readable, missing) = folders.partition { filesAccess() && it.list() != null }
         val failed = missing.map { it.path }.toMutableSet()
-        val found = readable.flatMap { walk(it, failed, known) }.distinct()
-        val (gameFolders, files) = found.partition { it.isDirectory }
+        val gameFolders = mutableSetOf<File>()
+        val seen = readable.flatMap { walk(it, failed, gameFolders) }.distinct()
+        val files =
+            seen.filterIndexed { index, file ->
+                onProgress(ScanProgress(index, seen.size, reading = false))
+                isListed(file, known[file.path])
+            }
 
         fun <T> tried(
             file: File,
@@ -82,14 +100,20 @@ class LibraryScanner(
                 fresh[it.path] = it
                 if (fresh.size % SAVE_EVERY == 0) soFar(previous.with(fresh.values))
             }
+        val total = files.size + gameFolders.size
+        var read = 0
+
+        fun step() = onProgress(ScanProgress(read++, total, reading = true))
         val named = files.flatMap { file -> tried(file) { referencedBy(file) }.orEmpty() }.toSet()
         val games =
             files
                 .filter { it.canonicalPath !in named }
                 .mapNotNull { file ->
+                    step()
                     listed(known[file.path], file) ?: readNow(file) { list(file) }
                 } +
                 gameFolders.mapNotNull { folder ->
+                    step()
                     reuse(known[folder.path], folder) ?: readNow(folder) { readFolder(folder) }
                 }
         val scanned = games.map { it.path }.toSet()
@@ -102,15 +126,14 @@ class LibraryScanner(
     }
 
     /**
-     * The game files under [folder], and the folders that are games, without what's inside those. Folders that
-     * can't be listed go in [failed], but not the ones Android keeps from every app.
+     * The files under [folder], without what's inside the folders that are games, which go in [games]. Folders
+     * that can't be listed go in [failed], but not the ones Android keeps from every app.
      */
     private fun walk(
         folder: File,
         failed: MutableSet<String>,
-        known: Map<String, LocalGame>,
-    ): List<File> {
-        val games = mutableListOf<File>()
+        games: MutableSet<File>,
+    ): List<File> =
         folder
             .walkTopDown()
             .onEnter { dir ->
@@ -118,18 +141,21 @@ class LibraryScanner(
                 if (isGame) games += dir
                 (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
-            .filter { it.isFile && !it.name.startsWith(".") && (listed(known[it.path], it) != null || isGame(it)) }
-            .filter { listed(known[it.path], it)?.identity != null || !DiscImages.isUnsure(it) || isDisc(it) }
-            .forEach { games += it }
-        return games
+            .filter { it.isFile && !it.name.startsWith(".") }
+            .toList()
+
+    /** Whether [file] is a game, going by what is [known] of it or else by what's in it. */
+    private fun isListed(
+        file: File,
+        known: LocalGame?,
+    ): Boolean {
+        val listed = listed(known, file)
+        // One an emulator opens. A zip or 7z counts when it holds one game.
+        val isGame = { file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null }
+        return (listed != null || isGame()) &&
+            // A file that can't be read now may still be a disc.
+            (listed?.identity != null || !DiscImages.isUnsure(file) || readOrNull { DiscImages.holds(file) } != false)
     }
-
-    /** Whether an emulator opens [file]. A zip or 7z counts when it holds one game. */
-    private fun isGame(file: File): Boolean =
-        file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null
-
-    /** A file that can't be read now may still be a disc. */
-    private fun isDisc(file: File): Boolean = readOrNull { DiscImages.holds(file) } != false
 
     private fun marker(dir: File): String? = markers.keys.firstOrNull { File(dir, it).isFile }
 

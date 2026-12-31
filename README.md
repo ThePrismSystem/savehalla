@@ -141,7 +141,8 @@ After you install SaveHalla, open it and do the setup:
 6. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.
 7. Turn on the emulators that you want to back up.
-8. Start the backup.
+8. Start the backup. SaveHalla shows how far the first sync is.
+9. Answer the questions, if SaveHalla has any.
 
 After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads
 the save states of the emulators with Yes in the table above. The Status screen shows each game's copy

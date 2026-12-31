@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
 import io.github.theprismsystem.savehalla.ui.settings.UploadSignInScreen
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupRoute
+import io.github.theprismsystem.savehalla.ui.setup.SetupUiState
 import io.github.theprismsystem.savehalla.ui.shell.AppShell
 import io.github.theprismsystem.savehalla.ui.shell.Destination
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
@@ -47,7 +49,35 @@ fun SaveHallaRoot(models: AppModels) {
     when {
         current == null -> Surface(Modifier.fillMaxSize(), color = Tokens.Ground) {}
         current.step == SetupStep.DONE -> AppScreens(models)
+        current.step == SetupStep.FIRST_SYNC -> FirstSyncScreens(models, current)
         else -> SetupRoute(current, models.setup, models.emulators)
+    }
+}
+
+/** The first sync, then its questions one after another, then the app. */
+@Composable
+private fun FirstSyncScreens(
+    models: AppModels,
+    state: SetupUiState,
+) {
+    var asked by remember { mutableStateOf(emptySet<String>()) }
+    // The question that was opened and isn't on screen yet.
+    var opening by remember { mutableStateOf<String?>(null) }
+    val sync = state.firstSync
+    val asking = overlayShown(models.asks)
+    if (!asking) SetupRoute(state, models.setup, models.emulators)
+    LaunchedEffect(sync, asking, opening) {
+        val next = sync.nextAfter(asked)
+        when {
+            asking -> opening = null
+            !sync.finished || sync.questions.any { it.key == opening } -> Unit
+            next == null -> models.setup.proceed()
+            else -> {
+                asked += next.key
+                opening = next.key
+                ask(models.asks, next)
+            }
+        }
     }
 }
 

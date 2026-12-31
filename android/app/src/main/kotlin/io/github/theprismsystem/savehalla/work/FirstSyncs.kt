@@ -1,0 +1,41 @@
+package io.github.theprismsystem.savehalla.work
+
+import androidx.work.WorkInfo
+import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.library.ScanProgress
+import io.github.theprismsystem.savehalla.core.match.catalog
+import io.github.theprismsystem.savehalla.core.setup.FirstSync
+import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.core.status.StatusRows
+import io.github.theprismsystem.savehalla.core.status.SyncActivity
+
+/**
+ * How far the first sync is, by its [scan] and [jobs]. Once it is [finished] it stays so, though each answer
+ * starts a sync. Without [queued], the jobs may not be in the list yet.
+ */
+@DeviceOnly
+internal fun SyncGraph.firstSync(
+    scan: ScanProgress?,
+    jobs: List<WorkInfo>,
+    queued: Boolean,
+    finished: Boolean,
+): FirstSync {
+    val watched = settings.read().watched
+    val untried = jobs.untriedPackages() intersect watched
+    val done = finished || (queued && scan == null && untried.isEmpty())
+    return FirstSync(scan, watched.size, watched.size - untried.size, done, if (done) questions() else emptyList())
+}
+
+/** The games that wait for an answer: which RomM game one is, or which save to keep. */
+@DeviceOnly
+internal fun SyncGraph.questions(): List<StatusRow> {
+    val asking =
+        pending
+            .read()
+            .byEmulator
+            .flatMap { (pkg, paths) -> paths.map { it to pkg } }
+            .toMap()
+    val waiting = library.read().games.filter { it.path in asking }
+    val matches = StatusRows.matches(records.read(), waiting, catalog.read().catalog(), answers.read())
+    return StatusRows.from(records.read(), matches, SyncActivity(), asking, { nameOf(it) }).first
+}

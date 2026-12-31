@@ -25,6 +25,8 @@ class QueuedSyncsTest {
             )
         assertEquals(setOf("org.offline", "org.retry", "org.behind"), jobs.queuedPackages())
         assertEquals(3, jobs.queued().size)
+        // The first sync doesn't wait for a second try, which can be hours away.
+        assertEquals(setOf("org.offline", "org.behind", "org.running"), jobs.untriedPackages())
     }
 
     @Test

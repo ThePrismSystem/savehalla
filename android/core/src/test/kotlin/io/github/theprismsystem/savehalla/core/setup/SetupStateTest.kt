@@ -52,6 +52,13 @@ class SetupStateTest {
     }
 
     @Test
+    fun theFirstSyncShowsOnlyRightAfterStart() {
+        assertEquals(SetupStep.FIRST_SYNC, SetupState.shown(SetupStep.DONE, SetupStep.FIRST_SYNC))
+        assertEquals(SetupStep.DONE, SetupState.shown(SetupStep.DONE, SetupStep.DONE))
+        assertEquals(SetupStep.SIGN_IN, SetupState.shown(SetupStep.SIGN_IN, SetupStep.FIRST_SYNC))
+    }
+
+    @Test
     fun signedOutReturnsToSignIn() {
         assertEquals(SetupStep.SIGN_IN, next(ready.copy(backupStarted = true), signedIn = false))
     }

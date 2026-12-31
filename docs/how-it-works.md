@@ -360,12 +360,11 @@ can also answer that the game is not in RomM. Its saves then stay on the device.
 
 SaveHalla matches a save to a game by the ID in the save's file name or header. It matches a save
 state by the name that the emulator gives it. If SaveHalla cannot read the ID of a game from its
-file, the game can still match a RomM game by file or by name. But SaveHalla cannot back up its saves,
-and the Games screen tells you.
+file or from another place, the game can still match a RomM game by file or by name. But SaveHalla
+cannot back up its saves, and the Games screen tells you.
 
 Some games do not need an ID in their file. The saves of RetroArch and WatermelonDS have the name of
-the game's file. For a Switch game, SaveHalla can use the ID on the save if it finds that ID in one of
-these places:
+the game's file. For a Switch or Wii U game, SaveHalla can also get the ID from one of these places:
 
 - The name of the file, for example `Game [0100152000022000].xci`
 - A RomM game with the same title and region

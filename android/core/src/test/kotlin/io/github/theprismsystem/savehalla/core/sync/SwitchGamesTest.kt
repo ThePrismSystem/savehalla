@@ -429,6 +429,7 @@ class SwitchGamesTest : ShippedSyncFixture() {
         switchGame("13 Sentinels.xci", "")
         roms += rom(9, "13 Sentinels [$ZELDA]", "switch", titleId = ZELDA)
         remoteSaves += inRomm(9)
+        put("$peanutsSaves/0100152000022000/save.dat")
         syncPeanuts()
         assertEquals(ZELDA, found().getValue("13 Sentinels.xci").identity?.titleId)
         assertEquals(emptyMap(), records.read().leftOut)

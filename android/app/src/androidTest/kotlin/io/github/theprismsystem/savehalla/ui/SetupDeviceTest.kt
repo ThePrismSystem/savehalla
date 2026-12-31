@@ -20,8 +20,10 @@ import androidx.compose.ui.test.performImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.setup.FirstSync
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.core.start.StartFile
@@ -229,6 +231,20 @@ class SetupDeviceTest {
         rule.onAllNodes(startButton).assertCountEquals(1)
         rule.onNode(startButton).performClick()
         rule.runOnIdle { assertEquals(1, started) }
+    }
+
+    @Test
+    fun theFirstSyncShowsHowFarItIs() {
+        var sync by mutableStateOf(FirstSync(ScanProgress(300, 1200, reading = false), emulators = 3))
+        rule.setContent {
+            SaveHallaTheme {
+                val now = state(SetupStep.FIRST_SYNC).copy(firstSync = sync)
+                SetupFlow(now, SetupActions(), null, EmulatorsActions())
+            }
+        }
+        rule.onNodeWithText("Checked 300 of 1200 files").assertIsDisplayed()
+        rule.runOnIdle { sync = FirstSync(emulators = 3, synced = 1) }
+        rule.onNodeWithText("Synced 1 of 3 emulators").assertIsDisplayed()
     }
 
     @Test
