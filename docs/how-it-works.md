@@ -271,8 +271,8 @@ slot, unless the RomM administrator changed it.
 To see the versions of a game that RomM has, tap the game on the Games screen, or press Y on it.
 The list shows the newest version first, with the time and the device of each one. It contains the
 versions of both sync modes, and each row shows its mode. "Backup" is a version in this device's own
-slot, and "Two-way sync" is one in the slot `autosave`. If two emulators play the game, the list
-shows the saves of the emulator that synced it last.
+slot, and "Two-way sync" is one in the slot `autosave`. If two emulators have a save of the game, the
+list shows the saves of the emulator under which you opened it.
 
 Restore copies a version to the device. Close the emulator first. SaveHalla then does these steps:
 

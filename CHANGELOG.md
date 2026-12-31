@@ -15,8 +15,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 - The first sync is faster. SaveHalla scans each game folder once, also when the settings of several
   emulators name it. It also no longer syncs each emulator a second time when the helper starts.
-- In Back up only, SaveHalla no longer opens your game files to look for games that only RomM has a
-  save of. It does this in two-way sync, where it can copy those saves to the device.
+- In Back up only, SaveHalla opens fewer game files to find the games that only RomM has a save of. It
+  finds them by the name of the file. Only two-way sync also opens files with a different name, because
+  it can copy those saves to the device.
 - If RomM has two games with the same ID, SaveHalla uses the one with the same file name and size as
   your file. Before, it read the full file, which took a long time for a large disc.
 

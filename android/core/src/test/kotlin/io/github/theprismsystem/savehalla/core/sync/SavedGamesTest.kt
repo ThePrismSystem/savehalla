@@ -368,15 +368,22 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertNull(note())
     }
 
+    /** The player can put such a save on the device from the Games screen. */
     @Test
-    fun backUpOnlyDoesNotLookForGamesThatOnlyRommHasASaveOf() {
+    fun backUpOnlyFindsAGameThatOnlyRommHasASaveOfByItsTitle() {
         disc("Game 1.iso", "GX01")
+        disc("Renamed.iso", "GX02")
         roms += rom(9, "Game 1.iso", "ngc", titleId = "GX01")
-        remoteSaves = listOf(inRomm(9))
+        roms += rom(8, "Game 2.iso", "ngc", titleId = "GX02")
+        remoteSaves = listOf(inRomm(9), inRomm(8))
         syncDolphin(SyncMode.BACKUP_ONLY)
-        assertEquals(emptyList(), opened)
-        syncDolphin(SyncMode.TWO_WAY)
+        assertEquals(setOf("Game 1.iso"), opened.toSet())
         assertEquals(setOf("Game 1.iso"), found().keys)
+        syncDolphin(SyncMode.TWO_WAY)
+        assertEquals(setOf("Game 1.iso", "Renamed.iso"), found().keys)
+        // What was read then still counts.
+        syncDolphin(SyncMode.BACKUP_ONLY)
+        assertEquals(setOf("Game 1.iso", "Renamed.iso"), found().keys)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
@@ -527,6 +528,30 @@ class SwitchGamesTest : ShippedSyncFixture() {
         put("$peanutsSaves/$ZELDA/save.dat")
         syncPeanuts()
         assertEquals(emptySet(), found().keys)
+    }
+
+    @Test
+    fun whatAnOlderVersionNotedOfASwitch2GameGoes() {
+        val ocarina = "0400486024DEC000"
+        switchGame("Ocarina.nup", ocarina)
+        switchGame("Zelda.nsp", ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        val path = File(games, "Ocarina.nup").path
+        val key = GameKey(peanuts, path)
+        val other = GameKey("dev.asterwake.android", path)
+        val before = records.read()
+        records.update {
+            it.copy(
+                games = it.games + listOf(key, other).associateWith { GameRecord(20) },
+                leftOut = mapOf(key to LeftOut.SHARED_FOLDER),
+                conflicts = mapOf(ConflictKey(key) to Conflict(path, 20, peanuts)),
+            )
+        }
+        syncPeanuts()
+        assertEquals(before.games.keys + other, records.read().games.keys)
+        assertEquals(emptyMap(), records.read().leftOut)
+        assertEquals(emptyMap(), records.read().conflicts)
     }
 }
 

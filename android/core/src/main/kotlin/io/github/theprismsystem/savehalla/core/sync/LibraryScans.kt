@@ -59,7 +59,12 @@ internal class LibraryScans(
     ) {
         if (folders.isEmpty()) return
         val scanned = scan(folders, library, retry = false)
-        stores.library.update { library.withFolders(scanned, folders).keepingChangesIn(it) }
+        val apart =
+            library.folders
+                .orEmpty()
+                .filter { old -> folders.any { old.isApartFrom(it) } }
+                .toSet()
+        stores.library.update { library.withFolders(scanned, folders, apart).keepingChangesIn(it) }
         if (scanned.unavailable.isNotEmpty()) stores.times.looked(times) { it.copy(libraryMs = 0) }
         lastScan = Scan(stores.times, times.asked)
     }

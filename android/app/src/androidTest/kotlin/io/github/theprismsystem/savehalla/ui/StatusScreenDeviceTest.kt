@@ -281,4 +281,29 @@ class StatusScreenDeviceTest {
         rule.onNodeWithText(many[0]).assertDoesNotExist()
         assertEquals(emptyList(), opened)
     }
+
+    @Test
+    fun theProblemsHeaderAnswersAfterTheProblemsChanged() {
+        var failures by mutableStateOf(many.take(2))
+        val opened = mutableListOf<StatusRow>()
+        rule.setContent {
+            SaveHallaTheme {
+                val now =
+                    StatusUiState(Summary.Noted(2), needs, recent, emptyMap(), false, now, now, failures = failures)
+                StatusScreen(now, StatusActions(onOpen = { opened += it }))
+            }
+        }
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        rule.onNodeWithText(problems(2)).assertIsFocused()
+        rule.runOnIdle { failures = many.take(3) }
+        rule.onNodeWithText(problems(3)).assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        rule.onNodeWithText(many[0]).assertIsDisplayed()
+        // With the focus on a game again, A opens that game.
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        gameRow("Pokemon XG").assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        assertEquals(listOf("Pokemon XG"), opened.map { it.title })
+    }
 }

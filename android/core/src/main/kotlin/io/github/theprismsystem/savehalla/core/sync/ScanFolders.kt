@@ -17,4 +17,7 @@ private fun String.isScannedWith(above: String): Boolean =
         removePrefix("$above/").split('/').none { it.startsWith(".") } &&
         (!PRIVATE.containsMatchIn("$this/") || PRIVATE.containsMatchIn("$above/"))
 
+/** Whether this folder is below [above], but a scan of that one passes over it. */
+internal fun String.isApartFrom(above: String): Boolean = startsWith("$above/") && !isScannedWith(above)
+
 private val PRIVATE = Regex("/Android/(data|obb)/")

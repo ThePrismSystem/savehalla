@@ -116,7 +116,7 @@ fun StatusScreen(
     Column(
         modifier.fillMaxSize().onButtonPress {
             if (it == Key.ButtonA && problems.focused != null) {
-                problems.toggle()
+                if (problems.focused == 0) problems.toggle()
                 true
             } else {
                 faceButton(it, selected, actions)

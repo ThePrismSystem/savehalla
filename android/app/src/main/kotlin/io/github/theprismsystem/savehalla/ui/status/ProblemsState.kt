@@ -14,10 +14,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,12 +47,14 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 internal class ProblemsState(
     val texts: List<String>,
     opened: MutableState<Boolean>,
+    focus: MutableState<Int?>,
 ) {
     var open by opened
         private set
 
     /** The line that has the focus: 0 for the header, then the problems. Null while a game or nothing has it. */
-    var focused by mutableStateOf<Int?>(null)
+    var focused by focus
+        private set
 
     /** How many items the list has for them. */
     val items: Int get() = if (texts.isEmpty()) 0 else 1 + if (open) texts.size else 0
@@ -75,7 +79,9 @@ internal class ProblemsState(
 @Composable
 internal fun rememberProblems(texts: List<String>): ProblemsState {
     val open = rememberSaveable(texts) { mutableStateOf(texts.size == 1) }
-    return remember(texts, open) { ProblemsState(texts, open) }
+    // The header keeps the focus when the problems change, and hears nothing of it.
+    val focused = remember { mutableStateOf<Int?>(null) }
+    return remember(texts, open) { ProblemsState(texts, open, focused) }
 }
 
 internal fun LazyListScope.problems(state: ProblemsState) {
@@ -83,6 +89,7 @@ internal fun LazyListScope.problems(state: ProblemsState) {
     item(key = "problems") { ProblemsHeader(state) }
     if (state.open) {
         items(state.texts.size, key = { "problem:$it" }) { index ->
+            LeavesFocus(state, index + 1)
             // Takes the focus, so the D-pad scrolls through the texts too.
             Text(
                 state.texts[index],
@@ -101,6 +108,7 @@ internal fun LazyListScope.problems(state: ProblemsState) {
 
 @Composable
 private fun ProblemsHeader(state: ProblemsState) {
+    LeavesFocus(state, 0)
     val action = stringResource(if (state.open) R.string.status_problems_hide else R.string.status_problems_show)
     Row(
         Modifier
@@ -129,6 +137,16 @@ private fun ProblemsHeader(state: ProblemsState) {
         )
         Text(action, style = MaterialTheme.typography.labelLarge, color = Tokens.Link)
     }
+}
+
+/** A line that leaves the list while it has the focus tells nobody. */
+@Composable
+private fun LeavesFocus(
+    state: ProblemsState,
+    line: Int,
+) {
+    val current by rememberUpdatedState(state)
+    DisposableEffect(line) { onDispose { current.onFocus(line, has = false) } }
 }
 
 @Composable

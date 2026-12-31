@@ -454,4 +454,13 @@ class MatcherTest {
         assertEquals(MatchResult.Matched(same, MatchedBy.HASH), thorough.match(here, catalog, MatchAnswers(emptyMap())))
         assertEquals(1, hashed)
     }
+
+    /** An update can stand in for a game whose own file gives no ID. Its save is the game's all the same. */
+    @Test
+    fun anUpdateUnderItsOwnNameIsStillTheGames() {
+        val name = "Zelda [0100F2C0115B6800][v131072].nsp"
+        val base = switchRom(1, "Zelda [$zelda][v0].nsp", zelda)
+        val update = switchRom(2, name, zelda).copy(sizes = setOf(10))
+        assertEquals(MatchResult.Matched(base, MatchedBy.ID), match(switch(name, zelda), base, update))
+    }
 }

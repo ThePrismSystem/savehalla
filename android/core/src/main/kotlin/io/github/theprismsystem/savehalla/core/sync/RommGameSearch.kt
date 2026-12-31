@@ -27,9 +27,10 @@ internal class RommGameSearch(
     private val matcher = Matcher { it }
 
     /**
-     * The local files of the games [here] and, with [all], of RomM's saved games on [platforms], apart from
-     * [here] itself. The others are only of use when their saves can come down. Files with the same title as a
-     * game that was found count too, so the surest one can be chosen.
+     * The local files of the games [here] and of RomM's saved games on [platforms], apart from [here] itself.
+     * Without [all], when their saves can't come down by themselves, no other files are opened for the saved
+     * games than those of their title. Files with the same title as a game that was found count too, so the
+     * surest one can be chosen.
      */
     fun gamesFor(
         here: List<LocalGame>,
@@ -42,22 +43,37 @@ internal class RommGameSearch(
             platforms
                 .flatMap(catalog::onPlatform)
                 .distinct()
-                .filter { all && it.id in catalog.saved && it.id !in known && shelf.canPlay(it) }
+                .filter { it.id in catalog.saved && it.id !in known && shelf.canPlay(it) }
         val files =
             others.flatMapIndexed { index, rom ->
                 step(SyncStep.InRomm(index, others.size))
-                filesOf(rom)
+                filesOf(rom, all)
             }
         return (matched.flatMap(::titled) + files).distinctBy { it.path }
+    }
+
+    /** The files opened before this search, by the RomM games they are. */
+    private val opened: Map<Int, List<LocalGame>> by lazy {
+        shelf.all
+            .filterNot(shelf::isUnread)
+            .flatMap { game -> romsOf(game).map { it.id to game } }
+            .groupBy({ it.first }, { it.second })
     }
 
     /** Whether RomM has [game], or may have it. */
     fun has(game: LocalGame): Boolean = listOfNotNull(shelf.open(game)).any { romsOf(it).isNotEmpty() }
 
-    private fun filesOf(rom: CatalogRom): List<LocalGame> {
+    private fun filesOf(
+        rom: CatalogRom,
+        all: Boolean,
+    ): List<LocalGame> {
         val answered = shelf.all.filter { answers.byPath[it.path] == rom.id }.mapNotNull(shelf::open)
         return answered.ifEmpty { titled(rom) }.ifEmpty {
-            listOfNotNull(bySize(rom) ?: byId(rom) ?: byHash(rom) ?: shelf.standIn { rom in romsOf(it) })
+            if (all) {
+                listOfNotNull(bySize(rom) ?: byId(rom) ?: byHash(rom) ?: shelf.standIn { rom in romsOf(it) })
+            } else {
+                opened[rom.id].orEmpty()
+            }
         }
     }
 

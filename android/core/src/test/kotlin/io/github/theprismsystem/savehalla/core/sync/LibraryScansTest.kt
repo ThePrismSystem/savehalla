@@ -130,4 +130,17 @@ class LibraryScansTest : EmulatorSyncFixture() {
         assertEquals(setOf("/s/Android/data/app"), all(listOf("/s/Android/data/app", "/s/Android/data/app/roms")))
         assertEquals(setOf("/s/roms", "/s/roms2"), all(listOf("/s/roms", "/s/roms2")))
     }
+
+    /** The scan of a folder passes over the hidden ones in it, so what is known of those stays. */
+    @Test
+    fun aNewFolderAboveAHiddenOneKeepsItsGames() {
+        val hidden = File(dir, "all/.hidden").apply { mkdirs() }
+        File(hidden, "secret.iso").writeText("secret")
+        settings.update { it.copy(gameFolders = it.gameFolders + hidden.path) }
+        sync()
+        File(dir, "all/open.iso").writeText("open")
+        isoPath(File(dir, "all"))
+        sync(listOf(withFolders))
+        assertEquals(setOf(disc.name, "secret.iso", "open.iso"), names().toSet())
+    }
 }

@@ -61,13 +61,18 @@ data class LibraryIndex(
     fun retryingNameless(): LibraryIndex =
         copy(games = games.map { if (it.identity == null) it.copy(identifiedBy = null) else it })
 
-    /** This index with [scanned], what is in [more] folders, in place of what it had there. */
+    /**
+     * This index with [scanned], what is in [more] folders, in place of what it had there. The games in the [apart]
+     * folders stay, as a scan of the folder above doesn't reach them.
+     */
     fun withFolders(
         scanned: LibraryIndex,
         more: Set<String>,
+        apart: Set<String> = emptySet(),
     ): LibraryIndex {
+        val isIn = { game: LocalGame, folders: Set<String> -> folders.any { game.path.startsWith("$it/") } }
         val paths = scanned.games.map { it.path }.toSet()
-        val others = games.filter { game -> game.path !in paths && more.none { game.path.startsWith("$it/") } }
+        val others = games.filter { it.path !in paths && (!isIn(it, more) || isIn(it, apart)) }
         return copy(
             games = (scanned.games + others).sortedBy { it.path },
             unavailable = unavailable + scanned.unavailable,

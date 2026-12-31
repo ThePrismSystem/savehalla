@@ -675,6 +675,7 @@ class EmulatorSync(
         pkg: String,
     ) {
         val now = scans.scanWhenDue()
+        stores.forgetUnplayable(definition, pkg)
         // Another watched emulator's games missing from the copy don't stop this one's run.
         catalog.upToDate(
             stores.settings.read().watchedPlatforms(definitions),

@@ -60,7 +60,7 @@ class Matcher(
 
     /**
      * The only RomM game on [game]'s system whose file has the very name and size of this one, unless their IDs
-     * differ. So a disc of several GB needn't be read when RomM has two games with its ID.
+     * differ or it is an update or DLC. So a disc of several GB needn't be read when RomM has two games with its ID.
      */
     private fun sameFile(
         game: LocalGame,
@@ -71,7 +71,7 @@ class Matcher(
         val rom =
             platform
                 ?.let { catalog.titled(it, TitleKey.of(name)) }
-                ?.singleOrNull { it.fsName == name && it.hasSizeOf(game) }
+                ?.singleOrNull { it.fsName == name && it.hasSizeOf(game) && !TitleIds.isAddOn(it) }
                 ?: return null
         val id = idOf(game)
         val theirs = TitleIds.of(rom)
