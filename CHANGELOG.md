@@ -6,6 +6,34 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The first sync now shows each emulator with what SaveHalla does for it. For example, you see how many
+  files it opened to find the games, and how many saves it checked.
+
+### Changed
+
+- The first sync is faster. SaveHalla scans each game folder once, also when the settings of several
+  emulators name it. It also no longer syncs each emulator a second time when the helper starts.
+- In Back up only, SaveHalla no longer opens your game files to look for games that only RomM has a
+  save of. It does this in two-way sync, where it can copy those saves to the device.
+- If RomM has two games with the same ID, SaveHalla uses the one with the same file name and size as
+  your file. Before, it read the full file, which took a long time for a large disc.
+
+### Fixed
+
+- With many emulator problems, the red text on the Status screen filled the screen, and you could not
+  scroll to your games. Now the problems are in the list. You can open and close them.
+- SaveHalla used Switch 2 games as games of Peanuts Native and Eden, which cannot play them. Peanuts
+  Native could then show a problem with the save folder of such a game.
+- The Games screen showed each game under one emulator only, though its save could be from a different
+  one. For example, the games of Peanuts Native were under Asterwake. Now a game has a row under each
+  emulator that has a save of it, and its versions are those of that emulator.
+  If two emulators use the same save folder for a game, the game has one row with the names of both.
+- SaveHalla used the name Peanuts for Peanuts Native.
+- When a save is different on the device and in RomM, the question said that SaveHalla keeps a copy
+  for 30 days. It said this also when you chose to keep save backups forever.
+
 ## [0.1.0-alpha.8] - 2026-12-30
 
 ### Added

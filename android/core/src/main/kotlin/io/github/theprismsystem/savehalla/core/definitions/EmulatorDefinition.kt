@@ -70,6 +70,11 @@ data class EmulatorDefinition(
     val zipped: List<String> = emptyList(),
     /** A candidate save root with nothing in it is passed over, as the emulator itself does. */
     val skipEmptyRoots: Boolean = false,
+    /**
+     * How the IDs start of the games on [platforms] it can't play, as RomM and sigil count Switch 2 games as
+     * Switch games.
+     */
+    val unplayable: List<String> = emptyList(),
     /** Where each fact came from. */
     val sources: List<String> = emptyList(),
 ) {

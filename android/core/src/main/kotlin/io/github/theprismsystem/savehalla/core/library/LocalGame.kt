@@ -45,6 +45,8 @@ data class LibraryIndex(
     val unavailable: Set<String> = emptySet(),
     /** What listed the games, as [LibraryScanner.version] has it. */
     val listedBy: String? = null,
+    /** The folders these are the games of. Null when an older version listed them. */
+    val folders: Set<String>? = null,
 ) {
     /** The games with a save on the device or in RomM, those synced before included. */
     fun withSaves(records: SyncRecords): List<LocalGame> {
@@ -53,6 +55,24 @@ data class LibraryIndex(
                 .map { it.path }
                 .toSet()
         return games.filter { (it.savedIn.isNotEmpty() || it.path in synced) && !it.isAddOn }
+    }
+
+    /** This index, with the files that gave no ID counted as unopened, as one may give an ID now. */
+    fun retryingNameless(): LibraryIndex =
+        copy(games = games.map { if (it.identity == null) it.copy(identifiedBy = null) else it })
+
+    /** This index with [scanned], what is in [more] folders, in place of what it had there. */
+    fun withFolders(
+        scanned: LibraryIndex,
+        more: Set<String>,
+    ): LibraryIndex {
+        val paths = scanned.games.map { it.path }.toSet()
+        val others = games.filter { game -> game.path !in paths && more.none { game.path.startsWith("$it/") } }
+        return copy(
+            games = (scanned.games + others).sortedBy { it.path },
+            unavailable = unavailable + scanned.unavailable,
+            folders = folders.orEmpty() + more,
+        )
     }
 
     /** This index with [games] in place of the ones it has at their paths. */

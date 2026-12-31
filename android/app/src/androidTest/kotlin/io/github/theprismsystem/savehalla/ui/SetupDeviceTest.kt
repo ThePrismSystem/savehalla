@@ -21,12 +21,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.data.FoundData
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.setup.EmulatorProgress
 import io.github.theprismsystem.savehalla.core.setup.FirstSync
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
+import io.github.theprismsystem.savehalla.core.setup.SyncPhase
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
@@ -308,5 +311,52 @@ class SetupDeviceTest {
             mode = SyncMode.TWO_WAY
         }
         rule.onNodeWithText(text(R.string.mode_two_way_detail)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theFirstSyncShowsWhatEachEmulatorDoes() {
+        fun running(
+            name: String,
+            step: SyncStep?,
+        ) = EmulatorProgress(name, SyncPhase.RUNNING, step)
+        var sync by mutableStateOf(
+            FirstSync(
+                emulators = 8,
+                synced = 1,
+                progress =
+                    listOf(
+                        running("Azahar", null),
+                        running("RetroArch", SyncStep.Finding(120, 900)),
+                        running("Dolphin", SyncStep.InRomm(3, 28)),
+                        running("NetherSX2", SyncStep.Reading("Quest.iso")),
+                        running("Eden", SyncStep.Sending(3, 12)),
+                        EmulatorProgress("Cemu", SyncPhase.WAITING),
+                        EmulatorProgress("PPSSPP", SyncPhase.LATER),
+                        EmulatorProgress("Asterwake", SyncPhase.PROBLEM),
+                        EmulatorProgress("DuckStation", SyncPhase.DONE),
+                    ),
+            ),
+        )
+        rule.setContent {
+            SaveHallaTheme {
+                SetupFlow(state(SetupStep.FIRST_SYNC).copy(firstSync = sync), SetupActions(), null, EmulatorsActions())
+            }
+        }
+
+        fun shows(
+            emulator: String,
+            text: String,
+        ) = rule.onNode(hasText(emulator) and hasText(text)).performScrollTo().assertIsDisplayed()
+        shows("Azahar", text(R.string.first_sync_settings))
+        shows("RetroArch", "Finding the game of each save: 120 of 900 files")
+        shows("Dolphin", text(R.string.first_sync_in_romm, 3, 28))
+        shows("NetherSX2", text(R.string.first_sync_reading, "Quest.iso"))
+        shows("Eden", text(R.string.first_sync_sending, 3, 12))
+        shows("Cemu", text(R.string.first_sync_waiting))
+        shows("PPSSPP", text(R.string.first_sync_later))
+        shows("Asterwake", text(R.string.first_sync_problem))
+        shows("DuckStation", text(R.string.first_sync_done))
+        rule.runOnIdle { sync = sync.copy(scan = ScanProgress(1, 2, reading = true)) }
+        shows("Azahar", text(R.string.first_sync_scan))
     }
 }

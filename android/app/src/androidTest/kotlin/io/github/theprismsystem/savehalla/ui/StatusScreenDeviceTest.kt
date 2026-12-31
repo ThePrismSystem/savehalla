@@ -15,14 +15,17 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
@@ -232,5 +235,50 @@ class StatusScreenDeviceTest {
         // As the system sends it: only a key from the window's own queue counts as unhandled.
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_X)
         rule.runOnIdle { assertEquals(1, answered) }
+    }
+
+    private fun problems(count: Int) =
+        InstrumentationRegistry
+            .getInstrumentation()
+            .targetContext.resources
+            .getQuantityString(R.plurals.status_problems, count, count)
+
+    private val list get() = rule.onNode(hasScrollToNodeAction())
+
+    /** So many that they don't fit on the screen. */
+    private val many =
+        List(12) { "Emulator $it: ${"its save folder is used for other games or files too. ".repeat(4)}" }
+
+    @Test
+    fun severalProblemsStartClosedAndScrollWithTheGames() {
+        show(Summary.Noted(many.size), failures = many)
+        rule.onNodeWithText(many[0]).assertDoesNotExist()
+        gameRow("Pokemon XG").assertIsDisplayed()
+        rule.onNodeWithText(problems(many.size)).performClick()
+        rule.onNodeWithText(many[0]).assertIsDisplayed()
+        list.performScrollToNode(hasText(many.last()))
+        rule.onNodeWithText(many.last()).assertIsDisplayed()
+        list.performScrollToNode(hasText("Crazy Taxi") and SemanticsMatcher.keyIsDefined(NeedsAnswer))
+        gameRow("Crazy Taxi").assertIsDisplayed()
+        list.performScrollToNode(hasText(problems(many.size)))
+        rule.onNodeWithText(problems(many.size)).performClick()
+        rule.onNodeWithText(many[0]).assertDoesNotExist()
+    }
+
+    @Test
+    fun theGamepadOpensAndClosesTheProblems() {
+        val opened = mutableListOf<StatusRow>()
+        show(Summary.Noted(2), failures = many.take(2), actions = StatusActions(onOpen = { opened += it }))
+        gameRow("Pokemon XG").assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        rule.onNodeWithText(problems(2)).assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        rule.onNodeWithText(many[0]).assertIsDisplayed()
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        rule.onNodeWithText(many[0]).assertIsFocused()
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        rule.onNodeWithText(many[0]).assertDoesNotExist()
+        assertEquals(emptyList(), opened)
     }
 }

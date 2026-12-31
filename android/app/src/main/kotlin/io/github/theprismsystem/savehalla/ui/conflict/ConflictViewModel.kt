@@ -40,6 +40,8 @@ data class ConflictUiState(
     val rommDevice: String?,
     val emulator: String,
     val rommEmulator: String? = null,
+    /** The copy of a replaced save stays for good, not for 30 days. */
+    val keepsBackups: Boolean = false,
 ) {
     val key: ConflictKey get() = conflict.key
 }
@@ -109,6 +111,7 @@ class ConflictViewModel(
             conflict.remoteDeviceName,
             graph.nameOf(conflict.pkg),
             played?.let { graph.nameOf(it.pkg) },
+            graph.settings.read().keepBackups,
         )
     }
 

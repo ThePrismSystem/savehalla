@@ -111,9 +111,17 @@ fun StatusScreen(
         selectedKey = row.key
         actions.onFocusGame(row)
     }
+    val problems = rememberProblems(state.failures)
     AnswerNextFromAnywhere(actions)
     Column(
-        modifier.fillMaxSize().onButtonPress { faceButton(it, selected, actions) },
+        modifier.fillMaxSize().onButtonPress {
+            if (it == Key.ButtonA && problems.focused != null) {
+                problems.toggle()
+                true
+            } else {
+                faceButton(it, selected, actions)
+            }
+        },
     ) {
         Headline(state, actions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -124,11 +132,11 @@ fun StatusScreen(
             }
             if (maxWidth >= WIDE_DP.dp && !panelElsewhere) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    GameList(state, selected, select, actions, Modifier.weight(1f))
+                    GameList(state, problems, selected, select, actions, Modifier.weight(1f))
                     panel(Modifier.width(286.dp))
                 }
             } else {
-                GameList(state, selected, select, actions, Modifier.fillMaxSize()) {
+                GameList(state, problems, selected, select, actions, Modifier.fillMaxSize()) {
                     panel(Modifier.fillMaxWidth().padding(vertical = 12.dp))
                 }
             }
@@ -203,7 +211,7 @@ private fun Headline(
                 color = Tokens.TextSecondary,
             )
         }
-        state.failures.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Tokens.Error) }
+
         if (summary == Summary.HelperStopped) {
             Button(actions.onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
         }

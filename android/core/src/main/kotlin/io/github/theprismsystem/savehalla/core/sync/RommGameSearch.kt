@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
@@ -21,23 +22,33 @@ internal class RommGameSearch(
     private val shelf: GameShelf,
     private val catalog: RommCatalog,
     private val answers: MatchAnswers,
+    private val step: (SyncStep) -> Unit = {},
 ) {
     private val matcher = Matcher { it }
 
     /**
-     * The local files of the games [here] and of RomM's saved games on [platforms], apart from
-     * [here] itself. Files with the same title as a game that was found count too, so the surest
-     * one can be chosen.
+     * The local files of the games [here] and, with [all], of RomM's saved games on [platforms], apart from
+     * [here] itself. The others are only of use when their saves can come down. Files with the same title as a
+     * game that was found count too, so the surest one can be chosen.
      */
     fun gamesFor(
         here: List<LocalGame>,
         platforms: List<String>,
+        all: Boolean = true,
     ): List<LocalGame> {
         val matched = here.flatMap(::romsOf).distinct()
         val known = matched.map { it.id }.toSet()
         val others =
-            platforms.flatMap(catalog::onPlatform).distinct().filter { it.id in catalog.saved && it.id !in known }
-        return (matched.flatMap(::titled) + others.flatMap(::filesOf)).distinctBy { it.path }
+            platforms
+                .flatMap(catalog::onPlatform)
+                .distinct()
+                .filter { all && it.id in catalog.saved && it.id !in known && shelf.canPlay(it) }
+        val files =
+            others.flatMapIndexed { index, rom ->
+                step(SyncStep.InRomm(index, others.size))
+                filesOf(rom)
+            }
+        return (matched.flatMap(::titled) + files).distinctBy { it.path }
     }
 
     /** Whether RomM has [game], or may have it. */

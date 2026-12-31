@@ -1,12 +1,15 @@
 {
   "id": "peanuts",
-  "name": "Peanuts",
+  "name": "Peanuts Native",
   "packages": [
     "dev.nxnative.android.peanuts"
   ],
   "layout": "peanuts",
   "platforms": [
     "switch"
+  ],
+  "unplayable": [
+    "0400"
   ],
   "extensions": {
     "switch": [
@@ -32,6 +35,7 @@
     }
   },
   "sources": [
+    "Peanuts Native on a device: it does not play Switch 2 games, whose IDs start with 0400",
     "argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/<title id>/ and saves/<title id>_device/ in the app's files folder",
     "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none",
     "Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a <title id> folder per game",
@@ -42,7 +46,7 @@
   "unread": [
     {
       "pattern": "saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+",
-      "note": "Peanuts has saves of more than one user. SaveHalla backs up the first user's only."
+      "note": "Peanuts Native has saves of more than one user. SaveHalla backs up the first user's only."
     }
   ]
 }

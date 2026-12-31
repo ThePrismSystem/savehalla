@@ -1,12 +1,15 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.canPlay
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
+import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.TitleKey
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** One emulator's games while a run looks for those with saves. What it reads of a file is kept, so it's read once. */
@@ -22,6 +25,7 @@ internal class GameShelf(
             .filter(definition::plays)
             .associateByTo(LinkedHashMap()) { it.path }
     private val unsaved = mutableMapOf<String, LocalGame>()
+    private val reads = SharedReads(library, reader)
 
     /** The Switch updates and DLC among the files, by path. */
     private val addOns = mutableMapOf<String, LocalGame>()
@@ -50,17 +54,20 @@ internal class GameShelf(
             return updatesAndDlc.filter { it.titleId !in here }
         }
 
-    fun isUnread(game: LocalGame): Boolean = game.identifiedBy != reader.version && !game.isFolder
+    fun isUnread(game: LocalGame): Boolean = reads.isUnread(game)
+
+    /** Whether the emulator can play a RomM game. */
+    val canPlay: (CatalogRom) -> Boolean = { definition.canPlay(TitleIds.of(it)) }
 
     /** [game] with its ID read. Null when that shows it's of another system. */
     fun identify(game: LocalGame): LocalGame? =
-        keep(game, reader.identify(games[game.path] ?: game)).also { if (unsaved.size >= SAVE_EVERY) save() }
+        keep(game, reads.identify(games[game.path] ?: game)).also { if (unsaved.size >= SAVE_EVERY) save() }
 
     /** [game] with its ID and, unless it's too large for now, its hashes. Null when it's of another system. */
     fun open(game: LocalGame): LocalGame? {
         val before = games[game.path] ?: game
         // Reading a whole file takes long enough to be worth keeping at once.
-        return keep(before, reader.open(before)).also { if (before.hashes == null) save() }
+        return keep(before, reader.open(reads.identify(before))).also { if (before.hashes == null) save() }
     }
 
     private fun noteAddOn(file: LocalGame) {
@@ -100,6 +107,7 @@ internal class GameShelf(
         // Worked out again inside the update, as another emulator's sync may have noted something since.
         if (now(known) != known) library.update { it.copy(games = now(it.games)) }
         unsaved.clear()
+        reads.saved()
     }
 
     /** [stored] with what this run read of it, unless the file has changed since. */

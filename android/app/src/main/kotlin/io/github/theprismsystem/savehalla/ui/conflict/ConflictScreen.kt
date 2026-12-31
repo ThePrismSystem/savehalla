@@ -83,7 +83,7 @@ fun ConflictScreen(
             if (state.rommEmulator == null) UploadDateNote()
             Choices(listOf(keepRomm, keepDevice, later), onAnswer, onLater)
             Text(
-                stringResource(if (state.slot == null) R.string.conflict_note else R.string.conflict_state_note),
+                noteText(state),
                 Modifier.padding(top = 16.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = Tokens.TextSecondary,
@@ -94,6 +94,18 @@ fun ConflictScreen(
     }
     LaunchedEffect(state.key) { focus.requestFocus() }
 }
+
+/** What becomes of the save or state that isn't kept. */
+@Composable
+private fun noteText(state: ConflictUiState): String =
+    stringResource(
+        when {
+            state.slot == null && state.keepsBackups -> R.string.conflict_note_forever
+            state.slot == null -> R.string.conflict_note
+            state.keepsBackups -> R.string.conflict_state_note_forever
+            else -> R.string.conflict_state_note
+        },
+    )
 
 /** Where RomM's save is from: the emulator here that made it, else the device that uploaded it, if known. */
 @Composable

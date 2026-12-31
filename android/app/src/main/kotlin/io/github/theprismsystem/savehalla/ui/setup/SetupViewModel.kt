@@ -77,14 +77,14 @@ class SetupViewModel(
 
     /** What moves the first sync's step along. */
     private val syncing =
-        combine(graph.scanning, work.getWorkInfosByTagFlow(SyncEmulatorWorker.TAG)) { scan, jobs -> scan to jobs }
+        combine(graph.scanning, work.getWorkInfosByTagFlow(SyncEmulatorWorker.TAG), graph.steps, ::Triple)
 
     val state: StateFlow<SetupUiState?> =
-        combine(ticks, changes, local, signIn.state, syncing) { _, _, current, signIn, (scan, jobs) ->
+        combine(ticks, changes, local, signIn.state, syncing) { _, _, current, signIn, (scan, jobs, steps) ->
             val shown = build(current, signIn)
             if (shown?.step == SetupStep.FIRST_SYNC) {
                 val queued = System.currentTimeMillis() - current.startedAt > QUEUEING_MS
-                val sync = graph.firstSync(scan, jobs, queued, current.synced)
+                val sync = graph.firstSync(scan, jobs, steps, queued, current.synced)
                 if (sync.finished) local.update { it.copy(synced = true) }
                 shown.copy(firstSync = sync)
             } else {

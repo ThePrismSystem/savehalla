@@ -20,6 +20,9 @@
     <plurals name="status_scanning"><item quantity="one">Scanning your game folders. One game so far.</item><item quantity="other">Scanning your game folders. %d games so far.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
+    <plurals name="status_problems"><item quantity="one">%d problem to check</item><item quantity="other">%d problems to check</item></plurals>
+    <string name="status_problems_show">Show</string>
+    <string name="status_problems_hide">Hide</string>
     <string name="status_notifications_off">Notifications are off, so SaveHalla can\'t tell you when a game needs you. Check back here instead, or turn them on.</string>
     <string name="action_allow_notifications">Turn on notifications</string>
     <string name="status_no_files_access">All files access is off, so SaveHalla can\'t read saves in shared storage.</string>
@@ -99,6 +102,7 @@
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="games_shared_folder">This game\'s save folder is used for other games or files too, so SaveHalla leaves the save alone. Choose a folder for only this game in the emulator\'s settings.</string>
+    <string name="games_same_save">%s · same save</string>
     <string name="games_no_id">SaveHalla can\'t read this file\'s game ID, so it can\'t tell which saves belong to it. They stay on this device.</string>
     <string name="games_history_unreadable">SaveHalla can\'t read RetroArch\'s history, so it doesn\'t know which core plays this game. Its saves stay on this device.</string>
     <string name="games_no_core_info">This game\'s core has no info file, so SaveHalla can\'t find the saves. Update the core info files in RetroArch, then sync again.</string>
@@ -130,8 +134,11 @@
     <string name="launch_keep_here">Keep this one</string>
     <string name="launch_not_now">Not now</string>
     <string name="launch_conflict_note">This device\'s save changed too. If you use RomM\'s, SaveHalla keeps a copy of this one for 30 days. If you keep this one, it becomes the newest save in RomM.</string>
+    <string name="launch_conflict_note_forever">This device\'s save changed too. If you use RomM\'s, SaveHalla keeps a copy of this one. If you keep this one, it becomes the newest save in RomM.</string>
     <string name="conflict_note">If you keep RomM\'s, SaveHalla keeps a copy of this device\'s save for 30 days. If you keep this device\'s, RomM keeps its own as an older version, up to your version limit.</string>
+    <string name="conflict_note_forever">If you keep RomM\'s, SaveHalla keeps a copy of this device\'s save. If you keep this device\'s, RomM keeps its own as an older version, up to your version limit.</string>
     <string name="conflict_state_note">If you keep RomM\'s, SaveHalla keeps a copy of this device\'s state for 30 days. If you keep this device\'s, it replaces the one in RomM for good.</string>
+    <string name="conflict_state_note_forever">If you keep RomM\'s, SaveHalla keeps a copy of this device\'s state. If you keep this device\'s, it replaces the one in RomM for good.</string>
 
     <!-- Emulators -->
     <plurals name="emu_row_detail"><item quantity="one">Version %1$s · %2$d game with saves</item><item quantity="other">Version %1$s · %2$d games with saves</item></plurals>
@@ -259,10 +266,20 @@
     <string name="setup_start_body">When you close a game, SaveHalla uploads the saves that changed, and for some emulators the save states too.</string>
     <string name="setup_mode_title">How should SaveHalla sync?</string>
     <string name="setup_first_title">First sync</string>
-    <string name="setup_first_body">SaveHalla looks through your game folders, then syncs each emulator. If it has questions, it asks them when it\'s done. The sync needs a connection to RomM. It goes on if you leave this screen.</string>
+    <string name="setup_first_body">SaveHalla scans your game folders. Then it finds the game of each save and uploads the save. The first sync can take several minutes. You can leave this screen, and the sync goes on. It needs a connection to RomM. If SaveHalla has questions, it asks them at the end.</string>
     <plurals name="setup_first_files"><item quantity="one">Checked %1$d of %2$d file</item><item quantity="other">Checked %1$d of %2$d files</item></plurals>
     <plurals name="setup_first_games"><item quantity="one">Listed %1$d of %2$d game</item><item quantity="other">Listed %1$d of %2$d games</item></plurals>
     <plurals name="setup_first_emulators"><item quantity="one">Checked the saves of %1$d of %2$d emulator</item><item quantity="other">Checked the saves of %1$d of %2$d emulators</item></plurals>
+    <string name="first_sync_waiting">Waiting</string>
+    <string name="first_sync_settings">Reading its settings and saves</string>
+    <string name="first_sync_scan">Waiting for the scan of your game folders</string>
+    <plurals name="first_sync_finding"><item quantity="one">Finding the game of each save: %1$d of %2$d file</item><item quantity="other">Finding the game of each save: %1$d of %2$d files</item></plurals>
+    <string name="first_sync_in_romm">Finding the games of the saves in RomM: %1$d of %2$d</string>
+    <string name="first_sync_reading">Reading all of %1$s to find it in RomM</string>
+    <string name="first_sync_sending">Uploading new saves: checked %1$d of %2$d</string>
+    <string name="first_sync_later">Not finished. SaveHalla tries again later.</string>
+    <string name="first_sync_problem">There is a problem. The Status screen shows it.</string>
+    <string name="first_sync_done">Done</string>
     <string name="action_go_to_status">Go to Status</string>
     <string name="action_start_backing_up">Start backing up</string>
 

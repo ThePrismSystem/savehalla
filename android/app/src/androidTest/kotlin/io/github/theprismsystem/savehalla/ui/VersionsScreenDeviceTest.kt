@@ -128,22 +128,24 @@ class VersionsScreenDeviceTest {
 
     @Test
     fun matchedGameOpensItsVersions() {
-        val opened = mutableListOf<String>()
+        val opened = mutableListOf<Pair<String, String?>>()
         val rom = CatalogRom(4, "Kirby Air Ride", "kirby.rvz", "ngc", null, emptyList(), null, emptySet())
-        val row = GameRow("/roms/gc/kirby.rvz", "Kirby Air Ride", "Dolphin", MatchResult.Matched(rom, MatchedBy.HASH))
+        val matched = MatchResult.Matched(rom, MatchedBy.HASH)
+        // Two emulators can have a save of one game.
+        val rows =
+            listOf("Dolphin", "Ishiiruka").map {
+                GameRow("/roms/gc/kirby.rvz", "Kirby Air Ride", it, matched, pkg = "org.$it")
+            }
         rule.setContent {
             SaveHallaTheme {
                 GamesScreen(
-                    GamesUiState(GameFilter.ALL, listOf(row), emptyMap()),
-                    GamesActions(onVersions = {
-                        opened +=
-                            it
-                    }),
+                    GamesUiState(GameFilter.ALL, rows, emptyMap()),
+                    GamesActions(onVersions = { path, pkg -> opened += path to pkg }),
                 )
             }
         }
         rule.onNodeWithText(context.getString(R.string.games_versions), substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Kirby Air Ride").performClick()
-        assertEquals(listOf("/roms/gc/kirby.rvz"), opened)
+        rule.onAllNodesWithText("Kirby Air Ride")[1].performClick()
+        assertEquals(listOf<Pair<String, String?>>("/roms/gc/kirby.rvz" to "org.Ishiiruka"), opened)
     }
 }

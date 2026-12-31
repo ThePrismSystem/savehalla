@@ -57,15 +57,17 @@ class LibraryScanner(
      * is out, keeps its games from [previous]. So does a file that can't be read, and every folder
      * without [filesAccess]. All are named in [LibraryIndex.unavailable]. [soFar] is given what the
      * scan knows after every [SAVE_EVERY]
-     * games listed, so one that's cut short goes on from there.
+     * games listed, so one that's cut short goes on from there. With [retry], a file that was opened and gave
+     * no ID counts as unopened. It may give one now, as an encrypted game does once its keys are there.
      */
     fun scan(
         folders: List<File>,
         previous: LibraryIndex,
+        retry: Boolean = true,
         soFar: (LibraryIndex) -> Unit = {},
     ): LibraryIndex =
         try {
-            list(folders, previous, soFar)
+            list(folders, if (retry) previous.retryingNameless() else previous, soFar)
         } finally {
             onProgress(null)
         }
@@ -188,9 +190,8 @@ class LibraryScanner(
     ): LocalGame? = previous?.takeIf { it.identity != null && it.identifiedBy == version && isUnchanged(it, file) }
 
     /**
-     * What [previous] has of [file], when it hasn't changed. One that was opened and gave no ID may
-     * give one now, as an encrypted game does once its keys are there. So it counts as unopened. One whose ID
-     * was none, from an older version, starts over, as its system was wrong too.
+     * What [previous] has of [file], when it hasn't changed. One whose ID was none, from an older version,
+     * starts over, as its system was wrong too.
      */
     private fun listed(
         previous: LocalGame?,
@@ -201,7 +202,7 @@ class LibraryScanner(
                 !it.hasNoRealId &&
                     isUnchanged(it, file) &&
                     (it.platform != null || file.extension.lowercase() in platforms)
-            }?.let { if (it.identity == null) it.copy(identifiedBy = null) else it }
+            }
 
     /** [file] as a list has it: of the only system its extension can mean, or of none yet. */
     private fun list(file: File): LocalGame {

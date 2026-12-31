@@ -339,4 +339,14 @@ class ScreensDeviceTest {
             Intents.release()
         }
     }
+
+    @Test
+    fun aSaveOfTwoEmulatorsNamesBoth() {
+        val group = "Asterwake + Peanuts Native"
+        val rows = listOf(GameRow("/s/a.nsp", "Quest", group, null, pkg = "org.a", sharesSave = true))
+        rule.setContent {
+            SaveHallaTheme { GamesScreen(GamesUiState(GameFilter.ALL, rows, emptyMap()), GamesActions()) }
+        }
+        rule.onNodeWithText(text(R.string.games_same_save).format(group)).assertIsDisplayed()
+    }
 }

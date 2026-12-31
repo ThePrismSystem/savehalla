@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -54,5 +55,79 @@ class LibraryScansTest : EmulatorSyncFixture() {
     private companion object {
         const val WAIT_S = 10L
         const val LONG_ENOUGH_MS = 300L
+    }
+
+    private fun names() = library.read().games.map { File(it.path).name }
+
+    private fun isoPath(folder: File) = write("Config/Dolphin.ini", "[General]\nISOPath0 = ${folder.path}/\n")
+
+    @Test
+    fun aFolderInsideOneAlreadyScannedAsksForNoScan() {
+        val inside = File(games, "gc").apply { mkdirs() }
+        sync()
+        isoPath(inside)
+        File(inside, "late.iso").writeText("late")
+        sync(listOf(withFolders))
+        assertEquals(mapOf(pkg to listOf("${inside.path}/")), settings.read().emulatorFolders)
+        assertEquals(listOf(disc.name), names())
+        now += DAY
+        sync(listOf(withFolders))
+        assertEquals(setOf(disc.name, "late.iso"), names().toSet())
+    }
+
+    @Test
+    fun aNewFolderIsScannedAlone() {
+        sync()
+        val more = File(dir, "more").apply { mkdirs() }
+        File(more, "new.iso").writeText("new")
+        File(games, "late.iso").writeText("late")
+        isoPath(more)
+        sync(listOf(withFolders))
+        assertEquals(setOf(disc.name, "new.iso"), names().toSet())
+        assertEquals(setOf(games.path, more.path), library.read().folders)
+        // Once the settings name it no more, its games go.
+        write("Config/Dolphin.ini", "[General]\n")
+        sync(listOf(withFolders))
+        assertEquals(setOf(disc.name, "late.iso"), names().toSet())
+    }
+
+    @Test
+    fun aNewFolderThatCannotBeReadIsTriedAgain() {
+        sync()
+        val out = File(dir, "out")
+        isoPath(out)
+        sync(listOf(withFolders))
+        assertEquals(0, stores.times.read().libraryMs)
+        out.mkdirs()
+        File(out, "new.iso").writeText("new")
+        sync(listOf(withFolders))
+        assertEquals(setOf(disc.name, "new.iso"), names().toSet())
+        assertEquals(now, stores.times.read().libraryMs)
+    }
+
+    /** With an SD card out, each sync scans again. It doesn't open the same files each time. */
+    @Test
+    fun aFileWithoutAnIdIsOpenedOnceADay() {
+        identities.clear()
+        settings.update { it.copy(gameFolders = it.gameFolders + File(dir, "out").path) }
+        write(gci)
+        repeat(3) { sync() }
+        assertEquals(1, opened.size)
+        now += DAY
+        sync()
+        assertEquals(2, opened.size)
+        GameFolders(settings, stores.times).lookAgain()
+        sync()
+        assertEquals(3, opened.size)
+    }
+
+    @Test
+    fun hiddenAndPrivateFoldersAreScannedOnTheirOwn() {
+        val all = { folders: List<String> -> Settings(gameFolders = folders).scanFolders() }
+        assertEquals(setOf("/s"), all(listOf("/s", "/s/roms/", "/s/roms/gc")))
+        assertEquals(setOf("/s", "/s/.hidden/roms"), all(listOf("/s", "/s/.hidden/roms")))
+        assertEquals(setOf("/s", "/s/Android/data/app"), all(listOf("/s", "/s/Android/data/app")))
+        assertEquals(setOf("/s/Android/data/app"), all(listOf("/s/Android/data/app", "/s/Android/data/app/roms")))
+        assertEquals(setOf("/s/roms", "/s/roms2"), all(listOf("/s/roms", "/s/roms2")))
     }
 }

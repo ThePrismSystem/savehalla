@@ -4,8 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.leftOutOf
-import io.github.theprismsystem.savehalla.core.backup.withoutCore
 import io.github.theprismsystem.savehalla.core.games.GameFilter
 import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.RowNotes
@@ -95,7 +93,7 @@ class GamesViewModel(
         val watched = from.settings.watched
         val names = GameList.emulatorNames(graph.definitions, watched)
         val titleIds = games.filter { it.titleId.isNotEmpty() }.associate { it.path to it.titleId }
-        val notes = RowNotes(from.records.withoutCore(), from.uploads, from.records.leftOutOf(watched))
+        val notes = RowNotes(from.records, watched, from.uploads, graph::nameOf)
         return GamesUiState(
             GameFilter.ALL,
             GameList.rows(games, matches, names, notes),

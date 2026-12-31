@@ -61,6 +61,7 @@ private const val PROBLEM_LINES = 3
 @Composable
 internal fun GameList(
     state: StatusUiState,
+    problems: ProblemsState,
     selected: StatusRow?,
     select: (StatusRow) -> Unit,
     actions: StatusActions,
@@ -81,10 +82,11 @@ internal fun GameList(
     var asked by remember { mutableStateOf(asks) }
     LaunchedEffect(asks) {
         // The questions come in above the rows on screen, where the player wouldn't see them.
-        if (asks && !asked) list.animateScrollToItem(0)
+        if (asks && !asked) list.animateScrollToItem(if (problems.open) problems.items else 0)
         asked = asks
     }
     LazyColumn(modifier, list) {
+        problems(problems)
         section(R.string.status_needs_header, device, state.needs, "needs", row)
         section(R.string.status_recent_header, device, state.recent, "recent", row)
         footer?.let { item { it() } }
@@ -183,7 +185,7 @@ private fun GameRow(
     }
 }
 
-private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+internal val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 @Composable
 private fun RowTexts(

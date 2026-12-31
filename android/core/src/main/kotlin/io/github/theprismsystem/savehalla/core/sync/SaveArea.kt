@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.holds
+import io.github.theprismsystem.savehalla.core.definitions.isUnplayable
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.withStemIdentity
@@ -38,7 +39,10 @@ internal sealed class SaveArea(
         cardIds: (String) -> List<String>,
     ) : SaveArea(definition, snapshot, cardIds) {
         fun claims(): Set<SaveClaim> {
-            val saves = snapshot.files.filter { path -> folders.any { path.startsWith("$it/") } }
+            val saves =
+                snapshot.files.filter { path ->
+                    folders.any { path.startsWith("$it/") } && !definition.isUnplayable(path)
+                }
             val inStates = { path: String -> definition.states.any { path.startsWith("${it.folder}/") } }
             return SaveClaims.unclaimed(saves.filterNot(inStates), cardIds) + states.map { SaveClaim(it) }
         }

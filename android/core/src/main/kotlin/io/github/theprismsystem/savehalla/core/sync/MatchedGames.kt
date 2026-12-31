@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
@@ -36,15 +37,25 @@ internal class MatchedGames(
     /**
      * The matched games of [pkg]'s that have saves, and the paths of those that match several RomM
      * games. With [hash], hashes matching needs are read and kept. Without, as in a launch check, only
-     * the stored ones count, and so does a game that RomM has a save of and the last sync didn't know.
+     * the stored ones count, and so does a game that RomM has a save of and the last sync didn't know. [step] is
+     * told of a file read for its hashes.
      */
     fun targets(
         definition: EmulatorDefinition,
         pkg: String,
         catalog: RommCatalog,
         hash: Boolean = true,
+        step: (SyncStep) -> Unit = {},
     ): Pair<List<GameTarget>, List<String>> {
-        val matcher = if (hash) Matcher(ensureHashes = hashes::of) else Matcher { it }
+        val matcher =
+            if (hash) {
+                Matcher { game ->
+                    step(SyncStep.Reading(game.path.substringAfterLast('/')))
+                    hashes.of(game)
+                }
+            } else {
+                Matcher { it }
+            }
         val answers = stores.answers.read()
         val synced = stores.records.read().games
         val results =
