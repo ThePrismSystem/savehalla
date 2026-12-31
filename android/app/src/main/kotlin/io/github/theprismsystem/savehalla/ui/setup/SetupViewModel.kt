@@ -66,6 +66,13 @@ class SetupViewModel(
             { SignInScopes.of(graph.settings.read().uploadGames) },
         ) { refresh() }
 
+    /** The first step, where the data goes. Restored settings name the server to sign in to. */
+    val data =
+        DataPicker(graph, viewModelScope, offersRestore = true) {
+            signIn.prefill(graph.settings.read().serverUrl)
+            changes.update { it + 1 }
+        }
+
     private val work = WorkManager.getInstance(app)
 
     /** What moves the first sync's step along. */
@@ -83,7 +90,8 @@ class SetupViewModel(
             } else {
                 shown
             }
-        }.flowOn(Dispatchers.IO)
+        }.combine(data.state) { shown, data -> shown?.copy(data = data) }
+            .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     init {
@@ -92,6 +100,7 @@ class SetupViewModel(
             val next = next(settings)
             val starters = graph.availableStarters()
             signIn.prefill(settings.serverUrl)
+            data.refresh()
             local.update { it.copy(reached = next, helper = HelperUi(starters)) }
         }
     }
@@ -103,7 +112,9 @@ class SetupViewModel(
         hello?.starter?.takeIf { it != settings.starter }?.let { starter ->
             graph.settings.update { it.copy(starter = starter) }
         }
-        return SetupState.next(settings, signedIn, hello != null, Environment.isExternalStorageManager())
+        // One set up before there was a choice stays private, and isn't asked.
+        val dataChosen = graph.data.answered || signedIn || settings.backupStarted || settings.lastDeviceId != null
+        return SetupState.next(settings, signedIn, hello != null, Environment.isExternalStorageManager(), dataChosen)
     }
 
     private suspend fun build(
@@ -125,6 +136,7 @@ class SetupViewModel(
     /** Looks again at what changed outside the app, such as files access after returning from Android's settings. */
     fun refresh() {
         changes.update { it + 1 }
+        data.refresh()
         viewModelScope.launch(Dispatchers.IO) {
             // KernelSU shows apps its su only once the player has allowed them.
             val starters = graph.availableStarters()

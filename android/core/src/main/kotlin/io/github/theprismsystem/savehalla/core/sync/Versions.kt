@@ -62,7 +62,20 @@ class Versions(
         pkg: String,
     ): RestoreOutcome =
         whileClosed(gamePath, pkg) { pass, target, seen ->
-            if (copy.root != seen.run.saveRoot) return@whileClosed PullOutcome.Failed(OTHER_FOLDER)
+            pulls.withPrivate(copy, gamePath) { restoreFrom(it, pass, target, seen) }
+        }
+
+    private suspend fun restoreFrom(
+        copy: SafetyCopy,
+        pass: PullPass,
+        target: GameTarget,
+        seen: LaunchGlance,
+    ): PullOutcome =
+        if (copy.root != seen.run.saveRoot) {
+            PullOutcome.Failed(OTHER_FOLDER)
+        } else if (!copy.trusted && !copy.isOnlyOf(target, seen.run.definition)) {
+            PullOutcome.Failed(NOT_OWN)
+        } else {
             val isState = copy.fileNames.all { seen.run.definition.stateSlot(it, target) != null }
             // A memory card or another file that can hold other games' saves stays. Those games may not be
             // in RomM, so nothing here knows of them.
@@ -108,7 +121,21 @@ class Versions(
             PullOutcome.Conflict -> RestoreOutcome.Failed(CHANGED_HERE)
         }
 
+    /** Whether [copy] holds nothing but [target]'s own saves and states, all below the save root. */
+    private fun SafetyCopy.isOnlyOf(
+        target: GameTarget,
+        definition: EmulatorDefinition,
+    ): Boolean =
+        moved.isEmpty() &&
+            paths.all { path ->
+                val folder = path.substringBeforeLast('/', "")
+                isOnlyOf(target, path) || definition.stateSlot(path.substringAfterLast('/'), target, folder) != null
+            }
+
     companion object {
+        private const val NOT_OWN =
+            "SaveHalla can't tell that this backup holds only this game's save. It is from before a reset, " +
+                "or another app changed it."
         private const val NOT_FOUND = "The emulator doesn't list this game."
         private const val OTHER_FOLDER = "This copy is from another emulator's save folder, or from before it moved."
         private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."

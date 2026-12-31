@@ -29,6 +29,7 @@ import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
 import io.github.theprismsystem.savehalla.ui.settings.UploadSignInScreen
+import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupRoute
 import io.github.theprismsystem.savehalla.ui.setup.SetupUiState
@@ -202,6 +203,11 @@ private fun Settings(
     val uploads by models.asks.uploads.state
         .collectAsStateWithLifecycle()
     val settings = models.settings
+    val context = LocalContext.current
+    val pickDataFolder =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            uri?.let { settings.data.pick(it.toString()) }
+        }
     state?.let {
         SettingsScreen(
             it.copy(uploads = uploads),
@@ -219,6 +225,12 @@ private fun Settings(
                 settings::restartHelper,
                 settings::mode,
                 models.asks.uploads::turn,
+                settings.data::keepBackups,
+                DataActions(
+                    onKeepPrivate = settings.data::keepPrivate,
+                    onChoose = { pickDataFolder.launch(null) },
+                    onAllowFiles = { openFilesAccess(context) },
+                ),
             ),
         )
     }

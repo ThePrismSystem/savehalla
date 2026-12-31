@@ -35,6 +35,13 @@ internal class KeptCopy(
     ) {
         /** The name of each copy in the folder, and the full path of the file it's of. */
         val origins: Map<String, String> get() = paths.associateWith { "$root/$it" } + moved
+
+        /** Whether every copy it names is in its own folder. One changed by another app could name any file. */
+        val staysInside: Boolean
+            get() =
+                (paths + moved.keys).all { name ->
+                    name.split('/').none { it.isEmpty() || it == "." || it == ".." }
+                }
     }
 
     /** What a copied file held when it was made. */
@@ -139,6 +146,18 @@ internal class KeptCopy(
     suspend fun putBack(write: suspend (String, File) -> Unit) {
         manifest().origins.forEach { (name, origin) -> write(origin, File(folder, name)) }
     }
+
+    val isDescribed: Boolean get() = File(folder, MANIFEST).isFile
+
+    /** When the manifest was last written, which is once the files are all there. */
+    var madeAtMs: Long
+        get() = File(folder, MANIFEST).lastModified()
+        set(value) {
+            File(folder, MANIFEST).setLastModified(value)
+        }
+
+    /** Tells this copy from any other: the manifest holds the hash of each file. */
+    fun seal(): String = FileHasher.sha256(File(folder, MANIFEST))
 
     fun discard() {
         folder.deleteRecursively()

@@ -1,0 +1,76 @@
+package io.github.theprismsystem.savehalla.core.data
+
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.upgraded
+import io.github.theprismsystem.savehalla.core.match.MatchAnswers
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.upload.UploadRecords
+import kotlinx.serialization.KSerializer
+import java.io.File
+import java.io.IOException
+
+/**
+ * What a restore takes from a [DataFolder]. Other apps can write there, so nothing comes back that says where
+ * the helper writes or that signs in. The game list and RomM's games are read again instead.
+ */
+class StoredData private constructor(
+    val settings: Settings,
+    val answers: MatchAnswers,
+    val records: SyncRecords,
+    val uploads: UploadRecords,
+) {
+    companion object {
+        /** The data in [folder]. A damaged or missing file counts as one with nothing in it. */
+        fun of(folder: File): StoredData =
+            StoredData(
+                (read(File(folder, DataFolder.SETTINGS), Settings.serializer()) ?: Settings()).withoutSignIn(),
+                read(File(folder, "answers.json"), MatchAnswers.serializer()) ?: MatchAnswers(),
+                history(read(File(folder, "records.json"), SyncRecords.serializer())?.upgraded() ?: SyncRecords()),
+                read(File(folder, "uploads.json"), UploadRecords.serializer()) ?: UploadRecords(),
+            )
+
+        internal fun <T> read(
+            file: File,
+            serializer: KSerializer<T>,
+        ): T? =
+            try {
+                file.takeIf { it.isFile }?.let { JsonFileStore.decode(serializer, it.readText()) }
+            } catch (_: IOException) {
+                null
+            }
+
+        /** The player signs in and starts again. RomM still sees the same device by its install ID. */
+        private fun Settings.withoutSignIn() =
+            copy(
+                deviceId = null,
+                lastDeviceId = deviceId ?: lastDeviceId,
+                signedOut = false,
+                backupStarted = false,
+                scopes = emptySet(),
+                starter = null,
+                emulatorFolders = emptyMap(),
+                keepVersions = keepVersions.takeIf { it in Settings.KEEP_CHOICES } ?: Settings().keepVersions,
+                gameFolders = gameFolders.filter { it.startsWith("/storage/") && ".." !in it.split('/') },
+                profiles = profiles.filterValues { '/' !in it && it != ".." },
+            )
+
+        /**
+         * When each game last synced. Without what the saves held then, a save that differs from RomM's is
+         * asked about: the one on the device can be older than the last sync.
+         */
+        private fun history(records: SyncRecords) =
+            SyncRecords(
+                games =
+                    records.games.mapValues { (key, record) ->
+                        GameRecord(
+                            record.romId,
+                            uploadedAtMs = record.uploadedAtMs,
+                            pulledAtMs = record.pulledAtMs,
+                            pkg = key.pkg,
+                        )
+                    },
+            )
+    }
+}

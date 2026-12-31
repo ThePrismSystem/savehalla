@@ -13,6 +13,8 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.leftOutCount
 import io.github.theprismsystem.savehalla.core.backup.upgraded
+import io.github.theprismsystem.savehalla.core.data.DataChoice
+import io.github.theprismsystem.savehalla.core.data.DataFolder
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
@@ -34,12 +36,14 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.EmulatorLocks
 import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
 import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
+import io.github.theprismsystem.savehalla.core.sync.SharedCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
@@ -57,6 +61,7 @@ import io.github.theprismsystem.savehalla.start.ThorServiceStarter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -84,6 +89,9 @@ class SyncGraph private constructor(
     private val cacheDir = context.cacheDir
     private val packageName = context.packageName
     private val helperClient = HelperClient(context)
+
+    /** Hears of each change to the stores the player's folder has a copy of. */
+    val dataChanged = Channel<Unit>(Channel.CONFLATED)
 
     // Before the stores, which tell it when one of them had to start over.
     val notifier = Notifier(context)
@@ -166,7 +174,19 @@ class SyncGraph private constructor(
     }
 
     /** Copies of saves kept before a pull replaces them. */
-    val safety = SafetyCopies(File(filesDir, "safety"), System::currentTimeMillis)
+    val safety: SafetyCopies =
+        SafetyCopies(
+            File(filesDir, DataFolder.SAFETY),
+            System::currentTimeMillis,
+            SharedCopies(
+                { data.current?.takeIf { data.missing == null }?.let { File(it, DataFolder.SAFETY) } },
+                store("copy-trust.json", CopyTrust.serializer()) { CopyTrust() },
+            ),
+        ) { if (settings.read().keepBackups) null else SafetyCopies.KEEP_MS }
+
+    /** Where the player keeps SaveHalla's data. */
+    val dataChoice = store("data-folder.json", DataChoice.serializer()) { DataChoice() }
+    val data: DataFolder = DataFolder(filesDir, dataChoice, safety)
 
     /** Pulls for [pkg], restoring saves through [session]. */
     fun pullRunner(
@@ -284,6 +304,7 @@ class SyncGraph private constructor(
         serializer,
         upgrade,
         { notifier.attention(AttentionKind.STORE_RESET, null, it.name) },
+        { if (name in DataFolder.FILES) dataChanged.trySend(Unit) },
         default,
     )
 
@@ -296,6 +317,11 @@ class SyncGraph private constructor(
         private var instance: SyncGraph? = null
 
         fun get(context: Context): SyncGraph =
-            instance ?: synchronized(this) { instance ?: SyncGraph(context.applicationContext).also { instance = it } }
+            instance ?: synchronized(this) {
+                instance ?: SyncGraph(context.applicationContext).also {
+                    instance = it
+                    it.keepData()
+                }
+            }
     }
 }

@@ -3,7 +3,7 @@ package io.github.theprismsystem.savehalla.core.setup
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /** The steps of first setup, in order. */
-enum class SetupStep { SIGN_IN, HELPER, GAMES, EMULATORS, START, FIRST_SYNC, DONE }
+enum class SetupStep { DATA, SIGN_IN, HELPER, GAMES, EMULATORS, START, FIRST_SYNC, DONE }
 
 /** Which setup step comes next. */
 object SetupState {
@@ -13,8 +13,10 @@ object SetupState {
         signedIn: Boolean,
         helperRunning: Boolean,
         filesAccess: Boolean,
+        dataChosen: Boolean,
     ): SetupStep =
         when {
+            !dataChosen -> SetupStep.DATA
             !signedIn -> SetupStep.SIGN_IN
             settings.backupStarted -> SetupStep.DONE
             !helperRunning -> SetupStep.HELPER

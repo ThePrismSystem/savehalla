@@ -17,9 +17,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.data.FoundData
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -29,6 +31,8 @@ import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
+import io.github.theprismsystem.savehalla.ui.setup.DataActions
+import io.github.theprismsystem.savehalla.ui.setup.DataUi
 import io.github.theprismsystem.savehalla.ui.setup.GamesUi
 import io.github.theprismsystem.savehalla.ui.setup.HelperUi
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
@@ -39,6 +43,7 @@ import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -231,6 +236,40 @@ class SetupDeviceTest {
         rule.onAllNodes(startButton).assertCountEquals(1)
         rule.onNode(startButton).performClick()
         rule.runOnIdle { assertEquals(1, started) }
+    }
+
+    @Test
+    fun theFirstStepOffersAFolderForTheData() {
+        val pressed = mutableListOf<String>()
+        val actions = DataActions(onKeepPrivate = { pressed += "private" }, onChoose = { pressed += "choose" })
+        var data by mutableStateOf(DataUi(filesAccess = false))
+        rule.setContent {
+            SaveHallaTheme {
+                SetupFlow(
+                    state(SetupStep.DATA).copy(data = data),
+                    SetupActions(data = actions),
+                    null,
+                    EmulatorsActions(),
+                )
+            }
+        }
+        rule.onNodeWithText(text(R.string.setup_data_private)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_choose_folder)).assertDoesNotExist()
+        rule.runOnIdle { data = DataUi(filesAccess = true) }
+        rule.onNodeWithText(text(R.string.action_choose_folder)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.action_keep_private)).performClick()
+        rule.runOnIdle { assertEquals(listOf("choose", "private"), pressed) }
+    }
+
+    @Test
+    fun dataAlreadyInTheFolderShowsItsServerFirst() {
+        var restored = 0
+        val found = FoundData(File("/storage/emulated/0/Backup"), "https://romm.example", "Thor", 3)
+        val now = state(SetupStep.DATA).copy(data = DataUi(filesAccess = true, found = found))
+        show(now, SetupActions(data = DataActions(onRestore = { restored++ })))
+        rule.onNodeWithText(text(R.string.setup_data_restore, "https://romm.example")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_restore_settings)).performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(1, restored) }
     }
 
     @Test

@@ -29,6 +29,8 @@ class JsonFileStore<T>(
     private val serializer: KSerializer<T>,
     private val upgrade: (T) -> T = { it },
     private val onReset: (File) -> Unit = {},
+    /** Told after each write. */
+    private val onWrite: () -> Unit = {},
     private val default: () -> T,
 ) {
     private val lock = Any()
@@ -75,10 +77,11 @@ class JsonFileStore<T>(
         synchronized(lock) {
             file.parentFile?.mkdirs()
             val bytes = JSON.encodeToString(serializer, value).toByteArray()
-            replace(file, bytes)
-            replace(backup, bytes)
+            file.replaceWith(bytes)
+            backup.replaceWith(bytes)
             keep(value)
         }
+        onWrite()
     }
 
     /** Reads, changes and writes the value with no other update in between. Returns the new value. */
@@ -89,13 +92,7 @@ class JsonFileStore<T>(
             next
         }
 
-    private fun decoded(from: File): T? =
-        try {
-            upgrade(JSON.decodeFromString(serializer, from.readText()))
-        } catch (_: IllegalArgumentException) {
-            // Also a SerializationException, which extends it.
-            null
-        }
+    private fun decoded(from: File): T? = decode(serializer, from.readText(), upgrade)
 
     /** Sets the damaged file aside and puts the backup in its place, or reports the reset to the default. */
     private fun recovered(): T {
@@ -117,29 +114,35 @@ class JsonFileStore<T>(
         }
     }
 
-    private fun replace(
-        target: File,
-        bytes: ByteArray,
-    ) {
-        val temp = File(target.parentFile, "${target.name}.tmp")
-        FileOutputStream(temp).use { out ->
-            out.write(bytes)
-            out.fd.sync()
-        }
-        Files.move(
-            temp.toPath(),
-            target.toPath(),
-            StandardCopyOption.REPLACE_EXISTING,
-            StandardCopyOption.ATOMIC_MOVE,
-        )
-    }
-
-    private companion object {
-        val JSON =
+    companion object {
+        private val JSON =
             Json {
                 ignoreUnknownKeys = true
                 encodeDefaults = true
                 coerceInputValues = true
             }
+
+        /** The value in [text], read as a store does. Null when it doesn't parse. */
+        internal fun <T> decode(
+            serializer: KSerializer<T>,
+            text: String,
+            upgrade: (T) -> T = { it },
+        ): T? =
+            try {
+                upgrade(JSON.decodeFromString(serializer, text))
+            } catch (_: IllegalArgumentException) {
+                // Also a SerializationException, which extends it.
+                null
+            }
     }
+}
+
+/** Puts [bytes] in this file in one step, so a crash leaves the old content or the new. */
+internal fun File.replaceWith(bytes: ByteArray) {
+    val temp = File(parentFile, "$name.tmp")
+    FileOutputStream(temp).use { out ->
+        out.write(bytes)
+        out.fd.sync()
+    }
+    Files.move(temp.toPath(), toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }

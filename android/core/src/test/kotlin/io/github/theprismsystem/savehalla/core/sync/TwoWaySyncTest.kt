@@ -8,8 +8,10 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -529,6 +531,17 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         source.saves = listOf(remote("last night's", id = 60).copy(updatedAt = "2026-12-22T10:00:00"))
         assertEquals(0, sync().pulled)
         assertEquals(60, records.read().conflicts[saveKey]?.remoteId)
+    }
+
+    /** Settings restored after a reset say when the game last synced, not what its save held. */
+    @Test
+    fun aRestoredHistoryAsksAboutASaveThatDiffers() {
+        records.write(SyncRecords(mapOf(GameKey(PKG, gshe.game.path) to GameRecord(1, uploadedAtMs = 5, pkg = PKG))))
+        source.saves = listOf(remote("theirs"))
+        assertEquals(0, sync().pulled)
+        assertTrue(saveKey in records.read().conflicts)
+        assertEquals(emptyList(), uploads)
+        assertEquals(emptyList(), restores)
     }
 
     @Test

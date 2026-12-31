@@ -8,6 +8,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Added
 
+- You can choose a folder for SaveHalla's settings and save backups. You can then back up this folder
+  yourself, and restore the settings and backups after a reset of the device. SaveHalla asks at the
+  first start, and you can change your choice in Settings. If you do not choose a folder, the files
+  stay in SaveHalla's private folder. Your RomM sign-in always stays there.
+- In Settings, you can keep the save backups forever. The default is 30 days.
 - The setup now shows the first sync. You see how many files SaveHalla has checked and how many are
   left. Then SaveHalla asks its questions one after the other, so you can answer all of them at once.
 

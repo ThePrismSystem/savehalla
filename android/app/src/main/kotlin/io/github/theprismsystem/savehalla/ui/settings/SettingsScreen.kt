@@ -40,6 +40,8 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.ui.setup.DataActions
+import io.github.theprismsystem.savehalla.ui.setup.DataUi
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
 import io.github.theprismsystem.savehalla.ui.shell.ModeChoice
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
@@ -68,6 +70,7 @@ data class SettingsUiState(
     val uploads: UploadGamesUi = UploadGamesUi(),
     /** Game folders the last library scan couldn't read. */
     val unreadableFolders: Set<String> = emptySet(),
+    val data: DataUi = DataUi(),
 )
 
 data class SettingsActions(
@@ -81,6 +84,8 @@ data class SettingsActions(
     val onRestartHelper: () -> Unit = {},
     val onMode: (SyncMode) -> Unit = {},
     val onUploadGames: (Boolean) -> Unit = {},
+    val onKeepBackups: (Boolean) -> Unit = {},
+    val data: DataActions = DataActions(),
 )
 
 const val KOFI_URL = "https://ko-fi.com/theprismsystem"
@@ -123,6 +128,8 @@ private fun LazyListScope.rows(
         )
     }
     item { UploadGamesRow(state.uploads, actions.onUploadGames) }
+    item { DataFolderRow(state.data, actions.data) }
+    item { KeepBackupsRow(state.settings.keepBackups, actions.onKeepBackups) }
     state.server?.let { server -> item { AccountRow(server, actions.onSignOut) } }
     if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
     item { KofiRow() }

@@ -28,6 +28,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -216,11 +217,86 @@ class VersionsTest {
         assertEquals(RestoreOutcome.EmulatorRunning, restoreCopy())
         running = false
         assertIs<RestoreOutcome.Failed>(restoreCopy(game = "/games/other.iso"))
-        val elsewhere = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).last().copy(root = "/other/emulator")
-        assertIs<RestoreOutcome.Failed>(runBlocking { versions.restoreCopy(gshe.game.path, elsewhere, PKG) })
+        val manifest = File(SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).last().folder, "manifest.json")
+        val before = manifest.readText()
+        manifest.writeText(before.replace(root.path, "/other/emulator"))
+        assertIs<RestoreOutcome.Failed>(restoreCopy())
+        manifest.writeText(before)
         assertEquals("version 2", File(root, gci(gshe)).readText())
         assertEquals(RestoreOutcome.Restored, restoreCopy())
         assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    /** Restores the only copy after [change] was made to it in the player's folder. */
+    private fun restoreShared(
+        listed: ((SafetyCopies) -> Unit)? = null,
+        change: (File) -> Unit,
+    ): RestoreOutcome {
+        val card = File(dir, "card").apply { mkdirs() }
+        val trust = JsonFileStore(File(dir, "trust.json"), CopyTrust.serializer()) { CopyTrust() }
+        val copies = SafetyCopies(safetyDir, { NOW + SafetyCopies.SETTLED_MS }, SharedCopies({ card }, trust))
+        val puller =
+            PullRunner(source, restorer, records, { settings }, PullEnvironment(copies, { NOW }, File(dir, "tmp")))
+        val over = Versions(puller, LocalRootAccess(), { LaunchGlances(listOf(glance)) }) { running }
+        runBlocking { over.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
+        safetyDir.listFiles().orEmpty().forEach { File(it, "manifest.json").setLastModified(1) }
+        val before = copies.of(gshe.game.path).single()
+        listed?.invoke(copies)
+        copies.moveOut(emptySet())
+        val copy = copies.of(gshe.game.path).single()
+        assertTrue(copy.shared)
+        change(copy.folder)
+        // The screen can have listed it before it moved.
+        val shown = if (listed != null) before else copies.of(gshe.game.path).single()
+        return runBlocking { over.restoreCopy(gshe.game.path, shown, PKG) }
+    }
+
+    @Test
+    fun aBackupInThePlayersFolderRestores() {
+        assertEquals(RestoreOutcome.Restored, restoreShared {})
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        assertFalse(File(dir, "tmp/backup").exists())
+    }
+
+    /** As after a reset, when no backup there is known. */
+    @Test
+    fun anUnknownBackupRestoresTheGamesOwnFiles() {
+        val outcome = restoreShared { listOf("", ".bak").forEach { File(dir, "trust.json$it").delete() } }
+        assertEquals(RestoreOutcome.Restored, outcome)
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun aBackupThatMovedSinceItWasListedRestores() {
+        val listed = mutableListOf<SafetyCopy>()
+        val outcome =
+            restoreShared(listed = { copies ->
+                listed +=
+                    copies.of(gshe.game.path).single().also { assertFalse(it.shared) }
+            }) {
+                assertFalse(listed.single().folder.exists())
+            }
+        assertEquals(RestoreOutcome.Restored, outcome)
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun aBackupThatIsGoneSaysSo() {
+        assertIs<RestoreOutcome.Failed>(restoreShared(listed = {}) { it.deleteRecursively() })
+        assertEquals("version 2", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun aChangedBackupCannotWriteAnotherFile() {
+        val outcome =
+            restoreShared { folder ->
+                val manifest = File(folder, "manifest.json")
+                manifest.writeText(manifest.readText().replace(gci(gshe), "config/Dolphin.ini"))
+                File(folder, gci(gshe)).copyTo(File(folder, "config/Dolphin.ini"))
+            }
+        assertIs<RestoreOutcome.Failed>(outcome)
+        assertFalse(File(root, "config/Dolphin.ini").exists())
+        assertEquals("version 2", File(root, gci(gshe)).readText())
     }
 
     @Test
