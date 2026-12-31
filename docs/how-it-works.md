@@ -127,6 +127,18 @@ saves.
 At the start of a game, SaveHalla checks saves only. It copies newer save states after you close
 the game.
 
+### The same game in more than one emulator
+
+Peanuts, Asterwake and Banana Native use the same save format. Thus, with two-way sync, they share
+one save in RomM for each game. If you play the game in one of them, the other two get that save. If
+their saves are different, SaveHalla asks which one to keep. Eden has its own save format and its own
+save in RomM.
+
+In Peanuts, Asterwake and Banana Native, you can choose a save folder for each game. Choose a folder
+that holds only the saves of that game. If the folder also holds saves of other games, SaveHalla
+cannot tell them apart. It then leaves the save of that game alone, and the Status screen tells you
+which folder to change.
+
 ### Safety copies
 
 Before SaveHalla writes a save from RomM, it copies the device's files for that save to its
@@ -152,10 +164,17 @@ saves. If a write fails, SaveHalla restores the full card.
 ### Conflicts
 
 There is a conflict when a save changed on the device and also in RomM after the last sync.
-SaveHalla does not choose a save for you. The Status screen shows "Both saves changed" for the
+SaveHalla does not choose a save for you. The Status screen shows "Two different saves" for the
 game, and a notification tells you.
 
-The question shows the time and the device of each save:
+The question shows a date for each save:
+
+- For the device's save, the date is when you last played, and the question names the emulator.
+- If a different emulator on this device made RomM's save, the date is also when you last played.
+- For all other saves in RomM, the date is when RomM received the save. The save can be older than
+  that date.
+
+You then have three choices:
 
 - Press A to keep RomM's save. SaveHalla keeps a copy of the device's save for 30 days.
 - Press B to keep the device's save. RomM keeps its save as an older version, up to your version

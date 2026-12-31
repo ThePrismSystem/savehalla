@@ -40,6 +40,30 @@ internal fun missingCardsNote(cards: Set<String>): String =
     "RetroArch keeps saves or states on the SD card ${cards.joinToString(", ")}, which isn't in. They sync again " +
         "when it is."
 
+/** That the games with these save [folders], by game path, wait: other games save in the same folder. */
+internal fun sharedFoldersNote(
+    emulator: String,
+    folders: Map<String, String>,
+): String =
+    folders.entries.joinToString(" ") { (game, folder) ->
+        "The save folder of ${stemOf(game)}, $folder, also holds saves of other games. SaveHalla leaves this " +
+            "game's save alone until you choose a folder for only this game in $emulator."
+    }
+
+/** What kept a run from some of the saves: a [short] listing, [unreadable] cards, and [shared] folders. */
+internal fun placeNotes(
+    emulator: String,
+    short: String?,
+    unreadable: Map<String, String>,
+    shared: Map<String, String>,
+    pulls: Boolean,
+): List<String> =
+    listOfNotNull(
+        short?.let { truncatedNote(it, pulls) },
+        unreadable.takeIf { it.isNotEmpty() }?.let { unreadableCardsNote(it, pulls) },
+        shared.takeIf { it.isNotEmpty() }?.let { sharedFoldersNote(emulator, it) },
+    )
+
 internal fun unreadFolder(folder: String) = "SaveHalla couldn't read every file in $folder."
 
 /** Why some of [root]'s saves may be missing from a run. [pulls] adds that two-way sync waits. */

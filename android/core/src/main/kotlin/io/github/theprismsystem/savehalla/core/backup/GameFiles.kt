@@ -19,7 +19,7 @@ internal fun isNamedFor(
     target: GameTarget,
     path: String,
 ): Boolean =
-    idsOf(target).any { path.contains(it, ignoreCase = true) } ||
+    idsOf(target).any { SwitchFolders.ownerPart(path).contains(it, ignoreCase = true) } ||
         (target.game.platform == "3ds" && extdataOf(target).any { path.contains(it, ignoreCase = true) })
 
 /**

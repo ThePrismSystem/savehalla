@@ -104,7 +104,9 @@ private fun contents(
             RowKind.UPLOADED -> stringResource(R.string.focus_copies_match)
             RowKind.UPLOADING, RowKind.WAITING -> stringResource(R.string.focus_copy_waiting)
             RowKind.QUEUED -> stringResource(R.string.focus_queued)
-            RowKind.FAILED -> stringResource(R.string.focus_failed)
+            RowKind.FAILED ->
+                row.problem?.let { stringResource(R.string.focus_failed_why, it) }
+                    ?: stringResource(R.string.focus_failed)
             else -> null
         }
     return listOfNotNull(save, states, copies).joinToString(" ")

@@ -61,6 +61,7 @@ class ConflictScreenDeviceTest {
                 now - 60_000,
                 now - 120_000,
                 "Odin",
+                "Dolphin",
             ),
         width: Dp = Dp.Unspecified,
     ): Pair<MutableList<Choice>, MutableList<Unit>> {
@@ -84,8 +85,19 @@ class ConflictScreenDeviceTest {
         rule.onNodeWithText(context.getString(R.string.conflict_body, "Kirby Air Ride")).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.this_device)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.romm)).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.conflict_from, "Odin")).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.save_played_in, "Dolphin")).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.save_uploaded_from, "Odin")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.save_upload_date_note)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.conflict_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSaveFromAnotherEmulatorHereNamesIt() {
+        val conflict = Conflict(KIRBY.game.path, 1, DOLPHIN)
+        show(ConflictUiState(conflict, "Kirby Air Ride", null, now, now, "Odin", "Peanuts", "Asterwake"))
+        rule.onNodeWithText(context.getString(R.string.save_played_in, "Peanuts")).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.save_played_in, "Asterwake")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.save_upload_date_note)).assertDoesNotExist()
     }
 
     @Test
@@ -98,6 +110,7 @@ class ConflictScreenDeviceTest {
                 now - 60_000,
                 now - 120_000,
                 null,
+                "Dolphin",
             ),
         )
         rule.onNodeWithText(context.getString(R.string.conflict_state_body, "Kirby Air Ride", 2)).assertIsDisplayed()

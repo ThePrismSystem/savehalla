@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
+import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
@@ -35,7 +36,6 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
-import java.util.zip.ZipFile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -209,6 +209,7 @@ class PullRunner(
                     else ->
                         fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
                             ?: (if (isWhole(unit, save)) null else records.failed(target, pkg, WRONG_SAVE))
+                            ?: (if (pass.run.holdsOthers(unit, identity)) records.failed(target, pkg, OTHERS) else null)
                             ?: PullOutcome.Running.takeUnless { pass.proceed() }
                             ?: restoreOf(identity, unit).let { save ->
                                 if (pass.changedSince(save.here.seen)) PullOutcome.Conflict else restore(pass, save)
@@ -378,6 +379,9 @@ class PullRunner(
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
         private const val OTHER_EMULATOR = "Another emulator made this save, and this one can't read it."
         private const val WRONG_SAVE = "RomM sent something other than the save, so it wasn't restored"
+        private const val OTHERS =
+            "RomM's save of this game also holds saves of other games, so it wasn't restored. " +
+                "Delete that save in RomM, or restore an older version."
         private const val UNNAMED_CARD =
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
@@ -411,6 +415,14 @@ private fun isWhole(
     save: RommSave,
 ): Boolean = save.sizeBytes == null || save.sizeBytes == unit.length()
 
+/** Whether the save in [unit] has files of other Switch games than [game], as earlier versions could upload. */
+private fun EmulatorRun.holdsOthers(
+    unit: File,
+    game: GameIdentity,
+): Boolean =
+    definition.layout == SwitchFolders.LAYOUT &&
+        ZipNames.of(unit).orEmpty().any { SwitchFolders.isOfAnother(it, game.titleId) }
+
 /**
  * Whether [file] is the state RomM listed. RomM hashes a state as the MD5 of its bytes, or its own
  * way when the state is a zip archive. A zip, or a state listed without a hash, isn't checked.
@@ -420,7 +432,7 @@ private fun matchesRomm(
     hash: String?,
 ): Boolean =
     hash == null ||
-        runCatching { ZipFile(file).close() }.isSuccess ||
+        ZipNames.of(file) != null ||
         FileHasher.hash(file).md5.equals(hash, ignoreCase = true)
 
 /** A downloaded save and the name RomM has for it, by which sigil tells which of a console's memories it's for. */

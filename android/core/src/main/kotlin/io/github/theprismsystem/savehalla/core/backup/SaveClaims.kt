@@ -28,7 +28,8 @@ internal object SaveClaims {
         target: GameTarget,
     ): Boolean =
         idsOf(target).any {
-            claim.owner?.equals(it, ignoreCase = true) ?: claim.path.contains(it, ignoreCase = true)
+            claim.owner?.equals(it, ignoreCase = true)
+                ?: SwitchFolders.ownerPart(claim.path).contains(it, ignoreCase = true)
         }
 
     /** What games are called whose saves RetroArch's cores or melonDS keep at [path], going by its file name. */

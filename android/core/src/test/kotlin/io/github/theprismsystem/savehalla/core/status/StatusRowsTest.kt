@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class StatusRowsTest {
     private fun rom(id: Int) = CatalogRom(id, "Game $id", "game$id.iso", "ngc", null, emptyList(), null, emptySet())
@@ -112,7 +113,9 @@ class StatusRowsTest {
             )
         assertEquals(RowKind.WAITING, waiting.single().kind)
         val (_, plain) = rows(failed)
-        assertEquals(StatusRow("/g/a.iso", DOLPHIN, "a", "Dolphin", RowKind.FAILED, 5, null), plain.single())
+        val row = StatusRow("/g/a.iso", DOLPHIN, "a", "Dolphin", RowKind.FAILED, 5, null)
+        assertEquals(row.copy(problem = "RomM answered 400"), plain.single())
+        assertNull(waiting.single().problem)
     }
 
     @Test

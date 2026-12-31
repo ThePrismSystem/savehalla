@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import kotlinx.coroutines.runBlocking
@@ -272,6 +273,54 @@ class PullRunnerTest : PullRunnerFixture() {
         stateBody = "a state from an older RomM"
         assertEquals(PullOutcome.Pulled, pullState(unhashed))
         assertEquals("a state from an older RomM", File(root, STATE).readText())
+    }
+
+    @Test
+    fun aStateZippedInAWayJavaCannotReadIsWritten() {
+        // PCSX2 packs its states with Zstandard, zip method 93.
+        val zip = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(zip).use {
+            it.putNextEntry(java.util.zip.ZipEntry("state.bin"))
+            it.write(1)
+        }
+        val bytes = zip.toByteArray()
+        val directory = String(bytes, Charsets.ISO_8859_1).indexOf("PK\u0001\u0002")
+        bytes[8] = ZSTD
+        bytes[directory + 10] = ZSTD
+        stateBody = String(bytes, Charsets.ISO_8859_1)
+        assertEquals(PullOutcome.Pulled, pullState())
+    }
+
+    @Test
+    fun aSaveThatHoldsOtherGamesSavesIsNotRestored() {
+        val peanuts = PullPass(run.copy(definition = run.definition.copy(layout = "peanuts")), access) { true }
+        for ((entry, whole) in listOf(
+            "saves/0400486024DEC000/save.dat" to true,
+            "saves/0400486024DEC000/010074F013262000/save.dat" to false,
+            "010074F013262000/save.dat" to false,
+        )) {
+            restorer.requests.clear()
+            source.unit = zipOf(entry)
+            val outcome = runBlocking { runner.pullSave(peanuts, switchGame, remoteSave, here(), false) }
+            assertEquals(whole, restorer.requests.isNotEmpty(), "$entry: $outcome")
+        }
+    }
+
+    private val switchGame =
+        gshe.copy(
+            game =
+                gshe.game.copy(
+                    identity = GameIdentity("switch", "0400486024DEC000", "0400486024DEC000", "0400486024DEC000", 0),
+                ),
+        )
+
+    private fun zipOf(entry: String): ByteArray {
+        val zip = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(zip).use {
+            it.putNextEntry(java.util.zip.ZipEntry(entry))
+            it.write(1)
+        }
+        return zip.toByteArray()
     }
 
     @Test
@@ -582,5 +631,9 @@ class PullRunnerTest : PullRunnerFixture() {
         restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
         pullSave()
         assertEquals(emptyMap(), records.read().unfinished)
+    }
+
+    private companion object {
+        const val ZSTD: Byte = 93
     }
 }

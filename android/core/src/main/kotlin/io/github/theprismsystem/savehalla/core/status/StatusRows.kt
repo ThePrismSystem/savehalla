@@ -30,6 +30,8 @@ data class StatusRow(
     val slot: Int? = null,
     /** The conflict a CONFLICT row asks about. */
     val conflict: ConflictKey? = null,
+    /** Why the last sync of a FAILED row failed. */
+    val problem: String? = null,
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -203,6 +205,7 @@ object StatusRows {
             kind = kind,
             atMs = pulled ?: record.uploadedAtMs,
             retryAtMs = retryAt,
+            problem = record.problem.takeIf { kind == RowKind.FAILED },
         )
     }
 

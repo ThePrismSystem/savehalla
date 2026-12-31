@@ -6,6 +6,21 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- When the saves on the device and in RomM are different, the question now tells you more. It names
+  the emulator, and it tells you when the date is only the upload date. If the save in RomM came from
+  a different emulator on the same device, it shows when you last played there.
+- When a sync of a game fails, the Status screen now shows the reason.
+
+### Fixed
+
+- In Peanuts, Asterwake and Banana Native, you can choose a save folder for each game. If that folder
+  also held saves of other games, SaveHalla used all of them as the save of one game. A sync could
+  then replace or remove the saves of the other games. Now SaveHalla leaves such a folder alone and
+  tells you to choose a different one. It also refuses such a save from RomM.
+- SaveHalla refused PS2 save states from RomM, because Android cannot open them as an archive.
+
 ## [0.1.0-alpha.7] - 2026-12-30
 
 ### Changed

@@ -35,11 +35,11 @@
     <string name="row_uploading">%1$s · uploading</string>
     <string name="row_waiting">%1$s · waiting for RomM</string>
     <string name="row_queued">%1$s · waiting to sync</string>
-    <string name="row_failed">%1$s · sync failed, trying again at %2$s</string>
+    <string name="row_failed">%1$s · sync failed, next try: %2$s</string>
     <string name="row_not_in_romm">%1$s · not in RomM</string>
     <string name="row_downloaded">%1$s · downloaded %2$s</string>
-    <string name="row_conflict">%1$s · both changed, pick one</string>
-    <string name="row_state_conflict">%1$s · save state %2$d · both changed, pick one</string>
+    <string name="row_conflict">%1$s · two different saves, pick one</string>
+    <string name="row_state_conflict">%1$s · save state %2$d · two versions, pick one</string>
     <string name="focus_platform">%1$s · %2$s</string>
     <plurals name="slot_versions"><item quantity="one">%d version</item><item quantity="other">%d versions</item></plurals>
     <string name="slot_empty">No copy</string>
@@ -49,6 +49,7 @@
     <string name="focus_copy_waiting">This copy hasn\'t reached RomM yet.</string>
     <string name="focus_queued">This emulator\'s last changes haven\'t been synced yet.</string>
     <string name="focus_failed">The last sync of this game failed.</string>
+    <string name="focus_failed_why">The last sync of this game failed. %1$s</string>
     <string name="action_upload_now">Upload now</string>
     <string name="legend_open">Open</string>
     <string name="legend_answer_next">Answer next</string>
@@ -112,14 +113,18 @@
     <string name="which_pick">Pick</string>
     <string name="which_not_in_romm">It\'s not in RomM</string>
     <string name="which_later">Decide later</string>
-    <string name="conflict_title">Both saves changed</string>
-    <string name="conflict_body">%1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
-    <string name="conflict_state_body">Save state %2$d of %1$s changed on this device and in RomM since they last matched. Which one do you want to keep?</string>
-    <string name="conflict_from">Saved on %s</string>
+    <string name="conflict_title">Two different saves</string>
+    <string name="conflict_body">%1$s has one save on this device and a different one in RomM. Which one do you want to keep?</string>
+    <string name="conflict_state_body">Save state %2$d of %1$s on this device is different from the one in RomM. Which one do you want to keep?</string>
+    <string name="save_played_in">Last played in %s</string>
+    <string name="save_uploaded_from">Uploaded from %s</string>
+    <string name="save_uploaded">Uploaded</string>
+    <string name="save_upload_date_note">RomM\'s date is when it got the save, not when you last played. The save itself can be older.</string>
     <string name="conflict_keep_romm">Keep RomM\'s</string>
     <string name="conflict_keep_device">Keep this device\'s</string>
     <string name="conflict_later">Decide later</string>
     <plurals name="launch_title"><item quantity="one">RomM has a newer save</item><item quantity="other">RomM has newer saves for %1$d games</item></plurals>
+    <plurals name="launch_title_differs"><item quantity="one">RomM has a different save</item><item quantity="other">RomM has different saves for some of %1$d games</item></plurals>
     <string name="launch_use_romm">Use RomM\'s</string>
     <string name="launch_keep_here">Keep this one</string>
     <string name="launch_not_now">Not now</string>

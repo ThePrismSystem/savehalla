@@ -23,6 +23,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.status.Attention
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.attention
+import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.sync.forLog
@@ -123,7 +124,7 @@ class LaunchGuard(
         val decision = LongReads.pausedFor { check.check(held.pkg, deviceId) }
         val glances = seen
         if (decision is LaunchDecision.Offer) {
-            val shown = ui(decision)
+            val shown = ui(decision, held.pkg)
             if (mayPull(held) && overlayAllowed(held.session)) {
                 val outcomes =
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { game ->
@@ -156,16 +157,23 @@ class LaunchGuard(
         return !held.warm && (others.isEmpty() || !held.session.sees(others))
     }
 
-    private fun ui(offer: LaunchDecision.Offer): LaunchUi {
+    private fun ui(
+        offer: LaunchDecision.Offer,
+        pkg: String,
+    ): LaunchUi {
         val catalog = graph.catalog.read().catalog()
+        val records = graph.records.read()
         return LaunchUi(
             offer.games.map { game ->
                 val path = game.target.game.path
+                val played = Conflicts.playedHere(records, game.target.romId, game.remote.updatedAt, pkg)
                 LaunchGameUi(
                     gameTitle(catalog.byId(game.target.romId), path),
                     game.hereMs,
-                    RommTime.epochMs(game.remote.updatedAt),
+                    played?.atMs ?: RommTime.epochMs(game.remote.updatedAt),
                     game.conflict,
+                    played?.let { graph.nameOf(it.pkg) },
+                    game.remote.originDeviceName,
                 )
             },
         )
