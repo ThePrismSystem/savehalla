@@ -56,6 +56,8 @@
     <string name="state_queued">Waiting to sync</string>
     <string name="state_only_in_romm">Only in RomM</string>
     <string name="state_failed">Sync failed</string>
+    <string name="state_which_saves">Different saves</string>
+    <string name="detail_which_saves">These emulators have different saves of this game. Choose the save to continue with.</string>
     <string name="state_conflict">Two saves, pick one</string>
     <string name="state_conflict_slot">State %d: pick one</string>
     <string name="reason_no_id">Unknown game</string>
@@ -411,6 +413,8 @@
     <string name="notif_signed_out_title">Sign in to RomM again</string>
     <string name="notif_signed_out_text">RomM didn\'t accept this device\'s sign-in, so SaveHalla can\'t back up your saves.</string>
     <string name="notif_which_title">Which game is this?</string>
+    <string name="notif_saves_title">Which save do you want to keep?</string>
+    <string name="notif_saves_text">Your emulators have different saves of %s.</string>
     <string name="notif_which_text">Pick the RomM game for %s.</string>
     <string name="notif_failed_title">Couldn\'t sync %s</string>
     <string name="notif_failed_text">%s. SaveHalla will try again.</string>

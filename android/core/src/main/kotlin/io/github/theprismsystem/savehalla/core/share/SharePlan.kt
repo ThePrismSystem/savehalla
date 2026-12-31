@@ -17,11 +17,14 @@ internal class SharePlan(
     }
 }
 
-/** This save once [pkg] has it, as [save] shows. An emulator that already has another one stays behind. */
+/**
+ * This save once a copy of it is in [pkg], as [save] shows. Its hash can differ from the source's, since sigil
+ * writes parts of some saves anew.
+ */
 internal fun SharedSave.reached(
     pkg: String,
     save: SeenSave,
-): SharedSave = if (save.hash == hash) with(pkg, save) else this
+): SharedSave = with(pkg, save)
 
 private fun SharedSave.with(
     pkg: String,

@@ -73,6 +73,9 @@ class SaveSharerTest {
     /** Told of each restore before it writes, by package. */
     private var beforeWrite: (String) -> Unit = {}
     private val refusing = mutableSetOf<String>()
+
+    /** The save folders whose format gives a save a hash of its own. */
+    private val rewriting = mutableSetOf<String>()
     private val sessions = mutableListOf<String>()
     private var collected = 0
     private var games = listOf(FF7)
@@ -163,7 +166,8 @@ class SaveSharerTest {
                 val text = save.readText()
                 if (text == "locked") return CollectResult.Refused(Refusal.Io("locked"))
                 into.writeText(text)
-                return CollectResult.Collected(save.name, "hash of $text", SaveChange.CHANGED, byteArrayOf(1))
+                val hash = if (request.saveRoot in rewriting) "rewritten $text" else "hash of $text"
+                return CollectResult.Collected(save.name, hash, SaveChange.CHANGED, byteArrayOf(1))
             }
 
             override fun cardIds(
@@ -466,5 +470,20 @@ class SaveSharerTest {
             open += DUCK
             assertFalse(sharer.prefer(FF7, DUCK))
             assertTrue(shared.read().answers.isEmpty())
+        }
+
+    @Test
+    fun aCopyWithAHashOfItsOwnIsStillTheSameSave() =
+        runTest {
+            rewriting += root(ARMS).path
+            play(DUCK, "one")
+            assertEquals(setOf(ARMS, RETRO), sharer.run().changed)
+            assertEquals(SaveSharer.Ran(), sharer.run())
+            play(DUCK, "two")
+            assertEquals(setOf(ARMS, RETRO), sharer.run().changed)
+            play(ARMS, "three")
+            assertEquals(setOf(DUCK, RETRO), sharer.run().changed)
+            assertEquals(listOf("three", "three", "three"), saves())
+            assertTrue(shared.read().questions.isEmpty())
         }
 }

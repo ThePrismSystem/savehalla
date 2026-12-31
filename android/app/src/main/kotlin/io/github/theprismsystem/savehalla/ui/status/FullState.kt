@@ -17,7 +17,15 @@ internal fun fullState(
     details: GameDetails,
 ): String =
     when (row.kind) {
-        RowKind.WHICH_GAME, RowKind.WHICH_CORE, RowKind.WHICH_SAVE, RowKind.CONFLICT -> question(row)
+        RowKind.WHICH_GAME,
+        RowKind.WHICH_CORE,
+        RowKind.WHICH_SAVE,
+        RowKind.WHICH_SAVES,
+        RowKind.CONFLICT,
+        ->
+            question(
+                row,
+            )
         RowKind.UPLOADED, RowKind.DOWNLOADED -> stringResource(syncedText(details))
         RowKind.UPLOADING -> stringResource(R.string.detail_uploading)
         RowKind.WAITING -> stringResource(R.string.detail_waiting)
@@ -35,6 +43,7 @@ private fun question(row: StatusRow): String =
         RowKind.WHICH_GAME -> pluralStringResource(R.plurals.detail_which_game, row.candidates, row.candidates)
         RowKind.WHICH_CORE -> stringResource(R.string.detail_which_core)
         RowKind.WHICH_SAVE -> stringResource(R.string.detail_which_save)
+        RowKind.WHICH_SAVES -> stringResource(R.string.detail_which_saves)
         else ->
             row.slot?.let { stringResource(R.string.detail_conflict_slot, it) }
                 ?: stringResource(R.string.detail_conflict)

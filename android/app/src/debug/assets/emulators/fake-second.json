@@ -1,0 +1,23 @@
+{
+  "id": "fake-second",
+  "name": "SaveHalla second stand-in",
+  "packages": [
+    "com.android.htmlviewer"
+  ],
+  "layout": "dolphin_standalone",
+  "platforms": [
+    "gamecube"
+  ],
+  "extensions": {
+    "gamecube": [
+      "iso"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "states": [],
+  "sources": [
+    "android/app: the end-to-end test puts saves in Dolphin's paths under the Android/data folder of an app that every Android has and nothing opens"
+  ]
+}

@@ -163,7 +163,7 @@ class SyncEmulatorWorker(
             ) { path, into ->
                 tools.access.copy(path, into)
             }
-        val runner = BackupRunner(tools.collector, client, graph.records, graph.settings::read, environment)
+        val runner = BackupRunner(tools.collector, client, graph.records, graph.syncSettings, environment)
         graph.safety.prune(
             graph.records
                 .read()
@@ -186,6 +186,9 @@ class SyncEmulatorWorker(
         val (result, before) = ran
         if (result !is SyncResult.Ran) return Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
+        // The other emulators get what came down from RomM, or the first save of a game that was new to this sync.
+        val sent = (result.outcome as? BackupOutcome.Done)?.uploaded ?: 0
+        if (result.pulled + sent > 0) ShareSavesWorker.enqueue(applicationContext, pkg)
         val asked = graph.pending.read()
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
         val which = asked.firstNew(pkg, result.needsAnswer)
