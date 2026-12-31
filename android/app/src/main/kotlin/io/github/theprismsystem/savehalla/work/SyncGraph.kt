@@ -21,10 +21,13 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.DiscHeaders
+import io.github.theprismsystem.savehalla.core.library.GameKeys
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
+import io.github.theprismsystem.savehalla.core.match.CatalogProgress
+import io.github.theprismsystem.savehalla.core.match.CatalogReads
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
@@ -117,6 +120,15 @@ class SyncGraph private constructor(
     /** The scan of the game folders under way, if any. */
     val scanning = MutableStateFlow<ScanProgress?>(null)
 
+    /** The read of RomM's list of games under way, if any. */
+    val listing = MutableStateFlow<CatalogProgress?>(null)
+
+    /** Shared by all syncs, so they read RomM's list once between them. */
+    val catalogReads = CatalogReads(onProgress = { listing.value = it })
+
+    /** What encrypted games are read with, once a sync found it in an emulator. */
+    val keys = GameKeys()
+
     /** The game file being sent to RomM now, by path. */
     val uploadingGame = MutableStateFlow<String?>(null)
 
@@ -156,6 +168,7 @@ class SyncGraph private constructor(
             runBlocking {
                 locks.withAllIdle {
                     stores.forgetServer(catalog)
+                    catalogReads.forget()
                     pending.write(PendingAnswers())
                     waiting.write(WaitingUploads())
                     uploads.write(UploadRecords())
@@ -221,11 +234,12 @@ class SyncGraph private constructor(
         definitions,
         LibraryScanner(
             definitions,
-            DiscHeaders(SigilGameIdentifier()),
+            DiscHeaders(SigilGameIdentifier(keys)),
             filesAccess = Environment::isExternalStorageManager,
             onProgress = { scanning.value = it },
+            keys = keys,
         ),
-        CatalogSync(client, catalog),
+        CatalogSync(client, catalog, catalogReads),
         collector,
         SyncClock(System::currentTimeMillis) { delay(it) },
     )

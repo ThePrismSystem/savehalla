@@ -27,6 +27,8 @@ data class LocalGame(
     val savedIn: Set<String> = emptySet(),
     /** An update or DLC file taken for its game, as no other file is known to have that game's ID. */
     val standsIn: Boolean = false,
+    /** It gave no ID with the emulator's key either, so the key is no reason to open it again. */
+    val triedKey: Boolean = false,
 ) {
     /** Its ID, or an update's or DLC's game's. Empty when the file gives none. */
     val titleId: String get() = identity?.titleId.orEmpty()
@@ -59,7 +61,7 @@ data class LibraryIndex(
 
     /** This index, with the files that gave no ID counted as unopened, as one may give an ID now. */
     fun retryingNameless(): LibraryIndex =
-        copy(games = games.map { if (it.identity == null) it.copy(identifiedBy = null) else it })
+        copy(games = games.map { if (it.identity == null) it.copy(identifiedBy = null, triedKey = false) else it })
 
     /**
      * This index with [scanned], what is in [more] folders, in place of what it had there. The games in the [apart]

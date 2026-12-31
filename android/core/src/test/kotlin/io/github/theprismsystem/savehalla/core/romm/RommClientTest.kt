@@ -155,7 +155,7 @@ class RommClientTest {
     fun platformsAreListed() =
         runBlocking {
             answer(200, """[{"id":4,"slug":"ngc","name":"GameCube","fs_slug":"ngc","rom_count":1}]""")
-            assertEquals(listOf(RommPlatform(4, "ngc", "GameCube")), client.platforms())
+            assertEquals(listOf(RommPlatform(4, "ngc", "GameCube", romCount = 1)), client.platforms())
         }
 
     @Test

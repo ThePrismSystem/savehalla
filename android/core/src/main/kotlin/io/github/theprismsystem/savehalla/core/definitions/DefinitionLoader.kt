@@ -59,8 +59,9 @@ object DefinitionLoader {
     }
 }
 
-/** The definition that names [pkg] among its packages. */
-fun List<EmulatorDefinition>.forPackage(pkg: String): EmulatorDefinition? = firstOrNull { pkg in it.packages }
+/** The definition of the emulator [pkg], with the name of that very app where its definition is for several. */
+fun List<EmulatorDefinition>.forPackage(pkg: String): EmulatorDefinition? =
+    firstOrNull { pkg in it.packages }?.let { it.copy(name = it.names[pkg] ?: it.name) }
 
 /**
  * [pkg] and those of [watched] that keep their saves in its folder, as RetroArch's builds do. [saveRoots]

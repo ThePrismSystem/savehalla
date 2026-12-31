@@ -33,14 +33,12 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.ui.shell.CONFIRM_KEYS
+import io.github.theprismsystem.savehalla.ui.shell.Chevron
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.shell.opens
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The emulators' problems at the top of the Status list, which the player opens and closes. */
@@ -109,7 +107,6 @@ internal fun LazyListScope.problems(state: ProblemsState) {
 @Composable
 private fun ProblemsHeader(state: ProblemsState) {
     LeavesFocus(state, 0)
-    val action = stringResource(if (state.open) R.string.status_problems_hide else R.string.status_problems_show)
     Row(
         Modifier
             .fillMaxWidth()
@@ -122,20 +119,18 @@ private fun ProblemsHeader(state: ProblemsState) {
             .onKeyEvent { event ->
                 (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) state.toggle() }
             }.pointerInput(state) { detectTapGestures { state.toggle() } }
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                onClick(action) { true.also { state.toggle() } }
-            }.padding(horizontal = 10.dp, vertical = 6.dp),
+            .opens(state.open, state::toggle)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Chevron(state.open, Tokens.Error)
         Text(
             pluralStringResource(R.plurals.status_problems, state.texts.size, state.texts.size),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             color = Tokens.Error,
         )
-        Text(action, style = MaterialTheme.typography.labelLarge, color = Tokens.Link)
     }
 }
 

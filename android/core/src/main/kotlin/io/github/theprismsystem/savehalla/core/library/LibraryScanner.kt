@@ -23,6 +23,8 @@ class LibraryScanner(
     private val filesAccess: () -> Boolean = { true },
     /** Told how far a scan is, and null once it ends. */
     private val onProgress: (ScanProgress?) -> Unit = {},
+    /** What the emulators have to read encrypted games with. The [identifier] uses the same. */
+    val keys: GameKeys = GameKeys(),
 ) {
     /** Lower-case extension to the platforms that open it, in the order the definitions list them. */
     private val platforms: Map<String, List<String>> =
@@ -37,7 +39,7 @@ class LibraryScanner(
     private val zips = ZippedGames(definitions, hashLimit)
 
     /** Reads the games of this scanner's lists. */
-    val reader: GameReader by lazy { GameReader(platforms, zips, identifier, version, hashLimit) }
+    val reader: GameReader by lazy { GameReader(platforms, zips, identifier, version, hashLimit, keys) }
 
     /** Marker path to the platforms whose folder games it marks. */
     private val markers: Map<String, List<String>> =
@@ -141,7 +143,7 @@ class LibraryScanner(
             .onEnter { dir ->
                 val isGame = dir != folder && marker(dir) != null
                 if (isGame) games += dir
-                (dir == folder || !dir.name.startsWith(".")) && !isGame && !isPrivate(dir)
+                (dir == folder || !(dir.name.startsWith(".") || dir.name in NO_GAMES)) && !isGame && !isPrivate(dir)
             }.onFail { dir, _ -> failed += dir.path }
             .filter { it.isFile && !it.name.startsWith(".") }
             .toList()
@@ -248,6 +250,9 @@ private fun isUnchanged(
     game: LocalGame,
     file: File,
 ) = (game.isFolder || game.size == file.length()) && game.mtimeMs == file.lastModified()
+
+/** Folders that hold thousands of files and no game: a launcher's artwork and the PS3's firmware. */
+private val NO_GAMES = setOf("downloaded_media", "dev_flash")
 
 /** Folders in `Android` that Android lets no other app list. */
 private fun isPrivate(dir: File) = dir.parentFile?.name == "Android" && dir.name in setOf("data", "obb")

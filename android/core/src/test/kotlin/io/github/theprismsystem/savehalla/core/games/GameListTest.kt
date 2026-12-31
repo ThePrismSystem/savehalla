@@ -56,10 +56,12 @@ class GameListTest {
     fun filtersNotInRomm() = assertEquals(listOf("/g/homebrew.dol"), rows(GameFilter.NOT_IN_ROMM).map { it.path })
 
     @Test
-    fun groupsByEmulator() {
+    fun eachRowNamesItsEmulator() {
         val all = rows(GameFilter.ALL)
-        assertEquals(listOf("Dolphin", "Dolphin", "Dolphin", "Dolphin", "PPSSPP"), all.map { it.group })
-        assertEquals(GameRow("/p/crisis.cso", "file4.iso", "PPSSPP", matches["/p/crisis.cso"]), all.last())
+        assertEquals(listOf("PPSSPP") + List(4) { "Dolphin" }, all.map { it.group })
+        // RomM's game is a GameCube one in this test, and RomM knows better than the file's extension.
+        val crisis = GameRow("/p/crisis.cso", "file4.iso", "PPSSPP", matches["/p/crisis.cso"], console = "GameCube")
+        assertEquals(crisis, all.first())
     }
 
     @Test
@@ -93,7 +95,7 @@ class GameListTest {
                 emptyMap(),
                 emulators,
             )
-        assertEquals(GameRow("/n/mario.z64", "mario", "n64", null), rows.single())
+        assertEquals(GameRow("/n/mario.z64", "mario", "n64", null, console = "Nintendo 64"), rows.single())
     }
 
     @Test
@@ -251,5 +253,13 @@ class GameListTest {
 
     private companion object {
         const val SWITCH_ID = "0100606026F12000"
+    }
+
+    @Test
+    fun theAppThatIsWatchedNamesAGameWithoutASave() {
+        val names = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("com.armsx2"))
+        assertEquals("ARMSX2", names["ps2"])
+        val both = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("xyz.aethersx2.android", "com.armsx2"))
+        assertEquals("NetherSX2 and ARMSX2", both["ps2"])
     }
 }

@@ -33,6 +33,8 @@ data class StatusRow(
     val conflict: ConflictKey? = null,
     /** Why the last sync of a FAILED row failed. */
     val problem: String? = null,
+    /** What it's a game for, as [io.github.theprismsystem.savehalla.core.games.Consoles] has it. */
+    val console: String = "",
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -73,10 +75,8 @@ data class SyncActivity(
     val queued: Set<String> = emptySet(),
 )
 
-/** The status screen's two lists: games that need an answer, then failed games and the most recent backups. */
+/** The status screen's two lists: games that need an answer, then every other game that synced, newest first. */
 object StatusRows {
-    const val RECENT = 20
-
     /** [asking] gives the package whose run found each game of WHICH_GAME. [nameOf] names a package's emulator. */
     fun from(
         records: SyncRecords,
@@ -108,14 +108,10 @@ object StatusRows {
                     retryAtMs = null,
                 )
             }
-        val recent =
+        return needs to
             (known + starting).sortedWith(
                 compareBy<StatusRow> { it.kind != RowKind.UPLOADING }.thenByDescending { it.atMs ?: Long.MIN_VALUE },
             )
-        // A failed game stays listed however old it is. The rest fill the list up to RECENT.
-        val failed = recent.count { it.kind == RowKind.FAILED }
-        val newest = recent.filter { it.kind != RowKind.FAILED }.take((RECENT - failed).coerceAtLeast(0)).toSet()
-        return needs to recent.filter { it.kind == RowKind.FAILED || it in newest }
     }
 
     /** Games whose files could be several of RomM's, and saves or states that changed on both sides. */

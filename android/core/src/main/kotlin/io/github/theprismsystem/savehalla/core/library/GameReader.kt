@@ -10,23 +10,35 @@ class GameReader internal constructor(
     /** As [LibraryScanner.version]. */
     val version: String,
     private val hashLimit: Long,
+    private val keys: GameKeys,
 ) {
+    /**
+     * Whether [game]'s file is still to be opened for its ID: this version hasn't yet, or it gave none and an
+     * emulator's key is here since.
+     */
+    fun isUnread(game: LocalGame): Boolean =
+        !game.isFolder &&
+            (game.identifiedBy != version || (game.identity == null && !game.triedKey && keys.mayOpen(game.platform)))
+
     /** [game] with its ID read, if this version hasn't yet. As it was if the file can't be read. */
     fun identify(game: LocalGame): LocalGame =
-        if (game.identifiedBy == version || game.isFolder) {
-            game
-        } else {
-            readOrNull { read(game, File(game.path)) } ?: game
-        }
+        if (isUnread(game)) readOrNull { read(game, File(game.path)) } ?: game else game
 
     private fun read(
         game: LocalGame,
         file: File,
     ): LocalGame {
+        val hadKey = keys.header != null
         val zipped = zips.find(file)
         if (zipped != null) return zips.read(game, zipped, identifier).copy(identifiedBy = version)
         val (platform, identity) = identifier.firstMatch(file.path, platforms[file.extension.lowercase()].orEmpty())
-        return game.copy(platform = platform, identity = identity, identifiedBy = version)
+        return game.copy(
+            platform = platform,
+            identity = identity,
+            identifiedBy = version,
+            triedKey =
+                hadKey && identity == null,
+        )
     }
 
     /** [game] with its ID, and its hashes too unless it's over the limit and waits for a match to need them. */

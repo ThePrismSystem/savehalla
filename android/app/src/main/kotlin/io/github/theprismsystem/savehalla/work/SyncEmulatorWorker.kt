@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -20,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.match.covers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.attention
@@ -34,6 +36,7 @@ import io.github.theprismsystem.savehalla.core.sync.runFailureOf
 import io.github.theprismsystem.savehalla.service.Notifier
 import io.github.theprismsystem.savehalla.service.attention
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
@@ -54,6 +57,8 @@ class SyncEmulatorWorker(
 
     override suspend fun doWork(): Result {
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
+        val platforms = graph.settings.read().watchedPlatforms(graph.definitions)
+        if (!graph.catalog.read().covers(platforms)) keepGoing()
         return graph.locks.alone(graph.lockKeys(pkg)) {
             // Asked for once the lock is held, as a change of server waits for it.
             val client = graph.romm()
@@ -64,6 +69,28 @@ class SyncEmulatorWorker(
                     coroutineScope { withHelper(pkg, client) }
                 }.also { graph.clearSettled(applicationContext) }
             }
+        }
+    }
+
+    /**
+     * Shows the sync in the notification area while RomM's list is still to be read, as in the first sync
+     * or for a console new to SaveHalla.
+     * Android stops many ordinary jobs after 3 minutes, too short for a large RomM. From the background it can
+     * refuse this, and the sync then goes on as an ordinary job.
+     */
+    private suspend fun keepGoing() {
+        try {
+            setForeground(
+                ForegroundInfo(
+                    Notifier.EXPEDITED_ID,
+                    graph.notifier.expedited(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            Log.i(TAG, "Android keeps this sync in the background", e)
         }
     }
 

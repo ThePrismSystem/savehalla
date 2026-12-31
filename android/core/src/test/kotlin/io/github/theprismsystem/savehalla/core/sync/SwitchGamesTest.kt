@@ -553,6 +553,26 @@ class SwitchGamesTest : ShippedSyncFixture() {
         assertEquals(emptyMap(), records.read().leftOut)
         assertEquals(emptyMap(), records.read().conflicts)
     }
+
+    @Test
+    fun theEmulatorsOwnKeyHasAGameWithoutAnIdReadOnceMore() {
+        switchGame("mystery.nsp", "")
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        val before = identified
+        assertTrue(before > 0)
+        syncPeanuts()
+        assertEquals(before, identified)
+        put("/data/data/$peanuts/files/keys/prod.keys", "header_key = ${"0f".repeat(32)}")
+        switchGame("mystery.nsp", ZELDA)
+        roms += rom(9, "mystery.nsp", "switch", titleId = ZELDA)
+        syncPeanuts()
+        assertEquals(ZELDA, found().getValue("mystery.nsp").titleId)
+        val after = identified
+        syncPeanuts()
+        assertEquals(after, identified)
+        assertTrue("0f0f" !in File(dir, "library.json").takeIf { it.exists() }?.readText().orEmpty())
+    }
 }
 
 private const val ZELDA = "0100F2C0115B6000"

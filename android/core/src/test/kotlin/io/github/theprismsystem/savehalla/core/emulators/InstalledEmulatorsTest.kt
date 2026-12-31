@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlin.test.Test
@@ -22,6 +23,7 @@ class InstalledEmulatorsTest {
             other to InstalledApp("4.0", "Other"),
             "com.example.notes" to InstalledApp("1.0", "Notes"),
         )
+    private val shipped = DefinitionLoader.loadAll()
     private val catalog = mapOf(other to "Other Emu", dolphin to "Dolphin (catalog)")
 
     private fun rows(
@@ -121,12 +123,15 @@ class InstalledEmulatorsTest {
 
     @Test
     fun twoAppsOfOneEmulatorHaveTheirOwnNames() {
-        val both = installed + (dolphinCs to InstalledApp("1", "DolphinCS"))
-        assertEquals(listOf("Dolphin Emulator", "DolphinCS", "PPSSPP"), rows(apps = both).first.map { it.name })
-        val alike = installed + (dolphinCs to InstalledApp("1", "Dolphin Emulator"))
+        val both = installed + (dolphinCs to InstalledApp("1", "Dolphin Emulator"))
+        assertEquals(listOf("Dolphin", "DolphinCS", "PPSSPP"), rows(apps = both).first.map { it.name })
+        // One without a name of its own in the definition goes by the name Android shows.
+        val builds = mapOf("com.retroarch" to "RetroArch", "com.retroarch.aarch64" to "RetroArch (AArch64)")
+        assertEquals(builds.values.toList(), builds.keys.map { InstalledEmulators.nameOf(it, shipped, builds::get) })
+        val alike = builds.mapValues { "RetroArch" }
         assertEquals(
-            listOf("Dolphin Emulator ($dolphinCs)", "Dolphin Emulator ($dolphin)"),
-            rows(apps = alike).first.map { it.name }.dropLast(1),
+            alike.map { (pkg, name) -> "$name ($pkg)" },
+            alike.keys.map { InstalledEmulators.nameOf(it, shipped, alike::get) },
         )
         assertEquals("Dolphin", InstalledEmulators.nameOf(dolphin, definitions) { null })
         assertEquals("com.example", InstalledEmulators.nameOf("com.example", definitions) { "Example" })
@@ -136,5 +141,15 @@ class InstalledEmulatorsTest {
     fun emulatorThatSyncsWithRommItselfIsMarked() {
         val (supported, _) = rows(facts = EmulatorFacts(ownSync = setOf(ppsspp)))
         assertEquals(listOf(false, true), supported.map { it.syncsItself })
+    }
+
+    @Test
+    fun theAppsOfOneFamilyHaveTheirOwnNames() {
+        val ps2 = listOf("xyz.aethersx2.android", "com.armsx2", "com.armsx2.nightly")
+        val expected = listOf("NetherSX2", "ARMSX2", "ARMSX2 Nightly")
+        assertEquals(expected, ps2.map { InstalledEmulators.nameOf(it, shipped) { null } })
+        assertEquals(expected, ps2.map { InstalledEmulators.nameOf(it, shipped) { pkg -> "Label $pkg" } })
+        // Messages about its folders name the app too.
+        assertEquals(expected, ps2.map { shipped.forPackage(it)?.name })
     }
 }

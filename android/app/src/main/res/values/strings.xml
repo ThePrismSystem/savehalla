@@ -21,8 +21,6 @@
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
     <plurals name="status_problems"><item quantity="one">%d problem to check</item><item quantity="other">%d problems to check</item></plurals>
-    <string name="status_problems_show">Show</string>
-    <string name="status_problems_hide">Hide</string>
     <string name="status_notifications_off">Notifications are off, so SaveHalla can\'t tell you when a game needs you. Check back here instead, or turn them on.</string>
     <string name="action_allow_notifications">Turn on notifications</string>
     <string name="status_no_files_access">All files access is off, so SaveHalla can\'t read saves in shared storage.</string>
@@ -31,7 +29,17 @@
     <string name="status_empty">Nothing uploaded yet. Close a game in a watched emulator and its saves go to RomM.</string>
     <string name="action_start_helper">Start helper</string>
     <string name="status_needs_header">Needs an answer</string>
-    <string name="status_recent_header">Recent</string>
+    <string name="status_consoles_header">Synced saves</string>
+    <string name="group_show">Show</string>
+    <string name="group_hide">Hide</string>
+    <string name="group_other">Other games</string>
+    <plurals name="group_saves"><item quantity="one">%d save</item><item quantity="other">%d saves</item></plurals>
+    <plurals name="group_games"><item quantity="one">%d game</item><item quantity="other">%d games</item></plurals>
+    <string name="group_in_romm">%1$s · all in RomM</string>
+    <plurals name="group_failed"><item quantity="one">%1$s · %2$d failed</item><item quantity="other">%1$s · %2$d failed</item></plurals>
+    <plurals name="group_under_way"><item quantity="one">%1$s · %2$d waiting to sync</item><item quantity="other">%1$s · %2$d waiting to sync</item></plurals>
+    <plurals name="group_not_in_romm"><item quantity="one">%1$s · %2$d not in RomM</item><item quantity="other">%1$s · %2$d not in RomM</item></plurals>
+    <plurals name="group_asking"><item quantity="one">%1$s · %2$d needs an answer</item><item quantity="other">%1$s · %2$d need an answer</item></plurals>
     <string name="status_col_slots">%1$s · RomM</string>
     <plurals name="row_which_game"><item quantity="one">Another file is the same RomM game · pick one</item><item quantity="other">%d RomM games match · pick one</item></plurals>
     <string name="row_uploaded">%1$s · uploaded %2$s</string>
@@ -273,6 +281,8 @@
     <string name="first_sync_waiting">Waiting</string>
     <string name="first_sync_settings">Reading its settings and saves</string>
     <string name="first_sync_scan">Waiting for the scan of your game folders</string>
+    <string name="first_sync_listing">Waiting for RomM\'s list of games</string>
+    <plurals name="setup_first_listing"><item quantity="one">Read %1$d of %2$d game in RomM\'s list</item><item quantity="other">Read %1$d of %2$d games in RomM\'s list</item></plurals>
     <plurals name="first_sync_finding"><item quantity="one">Finding the game of each save: %1$d of %2$d file</item><item quantity="other">Finding the game of each save: %1$d of %2$d files</item></plurals>
     <string name="first_sync_in_romm">Finding the games of the saves in RomM: %1$d of %2$d</string>
     <string name="first_sync_reading">Reading all of %1$s to find it in RomM</string>

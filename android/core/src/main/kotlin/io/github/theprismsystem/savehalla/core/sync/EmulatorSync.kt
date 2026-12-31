@@ -46,6 +46,8 @@ import io.github.theprismsystem.savehalla.core.retroarch.withStemIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -416,6 +418,7 @@ class EmulatorSync(
                         ?.puller
                         ?.putBacks
                         ?.pending(pkg, routed) ?: PutBacks.Done()
+                scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 val result =
                     when (val model = definition.saveModel) {
@@ -674,11 +677,27 @@ class EmulatorSync(
         definition: EmulatorDefinition,
         pkg: String,
     ) {
-        val now = scans.scanWhenDue()
+        val platforms = stores.settings.read().watchedPlatforms(definitions)
+        val now =
+            coroutineScope {
+                // The first read of a large RomM takes minutes, so it goes on beside the scan.
+                if (!catalog.covers(platforms)) {
+                    launch {
+                        catalog.upToDate(
+                            platforms,
+                            stores.times,
+                            clock.now(),
+                            DAY_MS,
+                            definition.platforms.toSet(),
+                        )
+                    }
+                }
+                scans.scanWhenDue()
+            }
         stores.forgetUnplayable(definition, pkg)
         // Another watched emulator's games missing from the copy don't stop this one's run.
         catalog.upToDate(
-            stores.settings.read().watchedPlatforms(definitions),
+            platforms,
             stores.times,
             now,
             if (matched.anyMissing(definition, pkg, catalog.cached())) SOON_MS else DAY_MS,

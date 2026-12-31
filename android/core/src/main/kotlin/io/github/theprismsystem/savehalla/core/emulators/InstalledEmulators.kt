@@ -86,8 +86,9 @@ object InstalledEmulators {
     }
 
     /**
-     * What to call the emulator [pkg]: its definition's name, or the app's own when another app of the same
-     * definition is installed. [labelOf] gives an installed app's name, and null for one that isn't.
+     * What to call the emulator [pkg]: the name its definition has for it, else the definition's own. When
+     * another app without a name there is installed too, each goes by the name Android shows. [labelOf] gives
+     * that name, and null for an app that isn't installed.
      */
     fun nameOf(
         pkg: String,
@@ -96,9 +97,9 @@ object InstalledEmulators {
     ): String {
         val definition = definitions.forPackage(pkg) ?: return pkg
         val label = labelOf(pkg)
-        val others = (definition.packages - pkg).mapNotNull(labelOf)
+        val others = (definition.packages - pkg - definition.names.keys).mapNotNull(labelOf)
         return when {
-            label == null || others.isEmpty() -> definition.name
+            label == null || others.isEmpty() || pkg in definition.names -> definition.name
             label in others -> "$label ($pkg)"
             else -> label
         }

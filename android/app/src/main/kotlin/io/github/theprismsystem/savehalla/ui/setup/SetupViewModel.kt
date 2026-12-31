@@ -77,7 +77,13 @@ class SetupViewModel(
 
     /** What moves the first sync's step along. */
     private val syncing =
-        combine(graph.scanning, work.getWorkInfosByTagFlow(SyncEmulatorWorker.TAG), graph.steps, ::Triple)
+        combine(
+            // The read of RomM's list goes on when no scan does.
+            graph.scanning.combine(graph.listing) { scan, _ -> scan },
+            work.getWorkInfosByTagFlow(SyncEmulatorWorker.TAG),
+            graph.steps,
+            ::Triple,
+        )
 
     val state: StateFlow<SetupUiState?> =
         combine(ticks, changes, local, signIn.state, syncing) { _, _, current, signIn, (scan, jobs, steps) ->

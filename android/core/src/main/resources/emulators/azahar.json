@@ -6,6 +6,9 @@
     "io.github.rfandango.azahar",
     "io.github.lime3ds.android"
   ],
+  "names": {
+    "io.github.rfandango.azahar": "Azahar RF"
+  },
   "layout": "azahar",
   "platforms": [
     "3ds"

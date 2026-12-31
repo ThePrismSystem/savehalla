@@ -8,6 +8,9 @@
     "dev.eden.eden_emulator.nightly",
     "com.miHoYo.Yuanshen"
   ],
+  "names": {
+    "dev.igawa6.edenduo": "Eden Duo"
+  },
   "layout": "eden",
   "platforms": [
     "switch"
@@ -23,6 +26,7 @@
       "xcz"
     ]
   },
+  "keyFile": "{android_data}/files/keys/prod.keys",
   "saveRoot": [
     "{android_data}/files"
   ],
@@ -71,6 +75,7 @@
     }
   ],
   "sources": [
+    "Eden src/common/fs/path_util.cpp and src/core/crypto/key_manager.cpp: prod.keys is in the user folder's keys folder, and header_key in it reads the header of a game's NCA files",
     "Eden src/core/loader/loader.cpp: Switch 2 games are not supported",
     "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/DirectoryInitialization.kt: the user folder is getExternalFilesDir(null)",
     "argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title",

@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.files.Walked
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import java.io.IOException
 
 /** A file too large to be read as text. */
@@ -116,3 +117,16 @@ internal class WalkWatch(
         maxDepth: Int,
     ): Walked? = access.walk(root, maxDepth).also { if (it?.truncated == true) cut += root }
 }
+
+/** The text of [definition]'s key file, or null when there is none. One that can't be read doesn't stop a sync. */
+internal suspend fun SaveRootAccess.keysOf(
+    definition: EmulatorDefinition,
+    pkg: String,
+): String? =
+    try {
+        definition.keyFile?.let { readText(PathTemplate.resolve(it, pkg)) }
+    } catch (e: HelperUnavailable) {
+        throw e
+    } catch (_: IOException) {
+        null
+    }

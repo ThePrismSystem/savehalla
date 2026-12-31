@@ -100,6 +100,9 @@ class RommIntegrationTest {
             val platforms = client.platforms().associateBy { it.slug }
             val disc = client.roms(requireNotNull(platforms["ngc"]).id, 0, PAGE).items.single { it.fsName == DISC }
             assertEquals("47534845", disc.titleId)
+            for (platform in platforms.values.filter { it.slug in setOf("ngc", "gba") }) {
+                assertEquals(client.roms(platform.id, 0, PAGE).total, platform.romCount)
+            }
             val cartridge =
                 client.roms(requireNotNull(platforms["gba"]).id, 0, PAGE).items.single {
                     it.fsName ==

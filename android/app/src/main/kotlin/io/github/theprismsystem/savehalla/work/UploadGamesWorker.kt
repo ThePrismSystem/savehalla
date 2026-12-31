@@ -47,10 +47,15 @@ class UploadGamesWorker(
         val client = graph.romm()
         if (!settings.uploadGames || settings.signedIn == null || client == null) return Result.success()
         val platforms = settings.watchedPlatforms(graph.definitions)
-        val catalogs = CatalogSync(client, graph.catalog)
+        val catalogs = CatalogSync(client, graph.catalog, graph.catalogReads)
         // Read afresh every time: the games just sent should show up as RomM's.
         val catalog = suspend { catalogs.upToDate(platforms, graph.times, System.currentTimeMillis(), maxAgeMs = 0) }
-        val reader = LibraryScanner(graph.definitions, DiscHeaders(SigilGameIdentifier())).reader
+        val reader =
+            LibraryScanner(
+                graph.definitions,
+                DiscHeaders(SigilGameIdentifier(graph.keys)),
+                keys = graph.keys,
+            ).reader
         val uploader =
             GameUploader(
                 client.games,

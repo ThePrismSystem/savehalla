@@ -8,10 +8,14 @@ import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.upToDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.Collections
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +23,7 @@ import kotlin.test.assertFailsWith
 
 class CatalogSyncTest {
     private val dir: File = Files.createTempDirectory("catalog").toFile()
-    private val requests = mutableListOf<Triple<Int, Int, Int>>()
+    private val requests = Collections.synchronizedList(mutableListOf<Triple<Int, Int, Int>>())
 
     private fun rom(
         id: Int,
@@ -31,10 +35,11 @@ class CatalogSyncTest {
         private val sendTotal: Boolean = true,
         private val down: Boolean = false,
         private val saved: () -> Set<Int> = { emptySet() },
+        private val onRequest: suspend (Int) -> Unit = {},
     ) : CatalogSource {
         override suspend fun platforms(): List<RommPlatform> {
             if (down) throw RommException.Unreachable(IOException("connection refused"))
-            return counts.keys.toList()
+            return counts.map { (platform, count) -> platform.copy(romCount = count) }
         }
 
         override suspend fun roms(
@@ -43,6 +48,7 @@ class CatalogSyncTest {
             limit: Int,
         ): RomPage {
             requests += Triple(platformId, offset, limit)
+            onRequest(platformId)
             val platform = counts.keys.single { it.id == platformId }
             val count = counts.getValue(platform)
             val items = (offset until minOf(offset + limit, count)).map { rom(platformId * 10_000 + it, platform.slug) }
@@ -181,4 +187,134 @@ class CatalogSyncTest {
     fun cachedIsEmptyBeforeAnyRefresh() {
         assertEquals(0, CatalogSync(FakeRomm(emptyMap()), store()).cached().size)
     }
+
+    private fun times() = JsonFileStore(File(dir, "times.json"), RefreshTimes.serializer()) { RefreshTimes() }
+
+    private val both = setOf("gamecube", "ps2")
+
+    @Test
+    fun syncsAtTheSameTimeReadTheListOnce() =
+        runBlocking {
+            val reads = CatalogReads()
+            val times = times()
+            val romm = FakeRomm(mapOf(ngc to 2, ps2 to 3), onRequest = { delay(20) })
+            val sizes =
+                List(
+                    4,
+                ) { async { CatalogSync(romm, store(), reads).upToDate(both, times, START, DAY).size } }.awaitAll()
+            assertEquals(List(4) { 5 }, sizes)
+            assertEquals(listOf(1, 2), requests.map { it.first }.sorted())
+        }
+
+    @Test
+    fun syncsThatWaitedForAFailedReadFailWithIt() =
+        runBlocking<Unit> {
+            val reads = CatalogReads()
+            val times = times()
+            val romm =
+                FakeRomm(mapOf(ngc to 2), onRequest = {
+                    delay(50)
+                    throw RommException.Unreachable(IOException("gone"))
+                })
+            val results =
+                List(3) {
+                    async {
+                        runCatching {
+                            CatalogSync(
+                                romm,
+                                store(),
+                                reads,
+                            ).upToDate(setOf("ngc"), times, START, DAY)
+                        }
+                    }
+                }.awaitAll()
+            assertEquals(3, results.count { it.exceptionOrNull() is RommException.Unreachable })
+            assertEquals(1, requests.size)
+            // The next sync asks RomM again.
+            assertEquals(
+                2,
+                CatalogSync(FakeRomm(mapOf(ngc to 2)), store(), reads).upToDate(setOf("ngc"), times, START, DAY).size,
+            )
+        }
+
+    @Test
+    fun aStoppedReadGoesOnFromTheSystemsItFinished() =
+        runBlocking {
+            var clock = START
+            val reads = CatalogReads({ clock })
+            val counts = mapOf(ngc to 2, ps2 to 3)
+            val stops: suspend (Int) -> Unit = {
+                if (it == 2) {
+                    delay(50)
+                    throw RommException.Unreachable(IOException("gone"))
+                }
+            }
+
+            suspend fun stopped() {
+                assertFailsWith<RommException.Unreachable> {
+                    CatalogSync(FakeRomm(counts, onRequest = stops), store(), reads).refresh(both)
+                }
+                requests.clear()
+            }
+
+            suspend fun next(resume: Boolean = true): List<Int> {
+                assertEquals(5, CatalogSync(FakeRomm(counts), store(), reads).refresh(both, resume).size)
+                return requests.map { it.first }.sorted().also { requests.clear() }
+            }
+            stopped()
+            assertEquals(listOf(2), next())
+            // What was used once isn't used again.
+            assertEquals(listOf(1, 2), next())
+            stopped()
+            assertEquals(listOf(1, 2), next(resume = false))
+            stopped()
+            clock += HOUR
+            assertEquals(listOf(1, 2), next())
+            stopped()
+            reads.forget()
+            assertEquals(listOf(1, 2), next())
+        }
+
+    @Test
+    fun aReadTellsHowFarItIs() =
+        runBlocking {
+            val seen = Collections.synchronizedList(mutableListOf<CatalogProgress?>())
+            val reads = CatalogReads(onProgress = { seen += it })
+            CatalogSync(FakeRomm(mapOf(ngc to 1200)), store(), reads).refresh(setOf("ngc"))
+            assertEquals(listOf(500, 1000, 1200).map { CatalogProgress(it, 1200) } + null, seen)
+            assertEquals(0.5f, CatalogProgress(1, 2).fraction)
+            assertEquals(0f, CatalogProgress(0, 0).fraction)
+        }
+
+    @Test
+    fun aReadAskedForAfreshIsNeverTakenFromTheCopy() =
+        runBlocking {
+            val times = times()
+            val catalogs = CatalogSync(FakeRomm(mapOf(ngc to 2)), store())
+            repeat(2) { catalogs.upToDate(setOf("ngc"), times, START, maxAgeMs = 0) }
+            assertEquals(2, requests.size)
+        }
+
+    @Test
+    fun aReadAskedForAfreshAsksRommThoughAnotherFailed() =
+        runBlocking {
+            val reads = CatalogReads()
+            val times = times()
+            CatalogSync(FakeRomm(mapOf(ngc to 2)), store(), reads).upToDate(setOf("ngc"), times, START, DAY)
+            requests.clear()
+            val failing =
+                FakeRomm(mapOf(ngc to 2), onRequest = {
+                    delay(50)
+                    throw RommException.Unreachable(IOException("gone"))
+                })
+            val later = START + 2 * DAY
+            val sync = async { CatalogSync(failing, store(), reads).upToDate(setOf("ngc"), times, later, DAY) }
+            while (requests.isEmpty()) delay(1)
+            val upload =
+                async {
+                    val romm = FakeRomm(mapOf(ngc to 3))
+                    CatalogSync(romm, store(), reads).upToDate(setOf("ngc"), times, later, maxAgeMs = 0)
+                }
+            assertEquals(listOf(2, 3), listOf(sync.await().size, upload.await().size))
+        }
 }

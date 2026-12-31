@@ -24,6 +24,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.data.FoundData
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
+import io.github.theprismsystem.savehalla.core.match.CatalogProgress
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.setup.EmulatorProgress
@@ -358,5 +359,32 @@ class SetupDeviceTest {
         shows("DuckStation", text(R.string.first_sync_done))
         rule.runOnIdle { sync = sync.copy(scan = ScanProgress(1, 2, reading = true)) }
         shows("Azahar", text(R.string.first_sync_scan))
+    }
+
+    @Test
+    fun theFirstSyncShowsHowFarRommsListIs() {
+        val azahar = EmulatorProgress("Azahar", SyncPhase.RUNNING)
+        var sync by mutableStateOf(
+            FirstSync(listing = CatalogProgress(500, 18_027), emulators = 1, progress = listOf(azahar)),
+        )
+        rule.setContent {
+            SaveHallaTheme {
+                SetupFlow(state(SetupStep.FIRST_SYNC).copy(firstSync = sync), SetupActions(), null, EmulatorsActions())
+            }
+        }
+        val listed = "Read 500 of 18027 games in RomM's list"
+        rule.onNodeWithText(listed).performScrollTo().assertIsDisplayed()
+        rule
+            .onNode(
+                hasText("Azahar") and hasText(text(R.string.first_sync_listing)),
+            ).performScrollTo()
+            .assertIsDisplayed()
+        // The scan of the folders runs beside it.
+        rule.runOnIdle { sync = sync.copy(scan = ScanProgress(1, 2, reading = true)) }
+        rule.onNodeWithText(listed).performScrollTo().assertIsDisplayed()
+        rule.onNode(hasText("Azahar") and hasText(text(R.string.first_sync_scan))).performScrollTo().assertIsDisplayed()
+        // An older RomM doesn't say how many games it has.
+        rule.runOnIdle { sync = sync.copy(scan = null, listing = CatalogProgress(0, 0)) }
+        rule.onNodeWithText(listed).assertDoesNotExist()
     }
 }

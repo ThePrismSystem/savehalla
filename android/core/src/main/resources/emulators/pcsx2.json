@@ -6,6 +6,11 @@
     "com.armsx2",
     "com.armsx2.nightly"
   ],
+  "names": {
+    "xyz.aethersx2.android": "NetherSX2",
+    "com.armsx2": "ARMSX2",
+    "com.armsx2.nightly": "ARMSX2 Nightly"
+  },
   "layout": "pcsx2_standalone",
   "platforms": [
     "ps2"

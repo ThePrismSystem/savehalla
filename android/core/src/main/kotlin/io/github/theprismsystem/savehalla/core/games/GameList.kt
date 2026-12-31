@@ -34,6 +34,8 @@ data class GameRow(
     val upload: UploadNote? = null,
     val pkg: String? = null,
     val sharesSave: Boolean = false,
+    /** What it's a game for, as [Consoles] has it. */
+    val console: String = "",
 ) {
     val key: String get() = "${pkg.orEmpty()}:$path"
 }
@@ -62,7 +64,11 @@ object GameList {
         definitions
             .sortedBy { definition -> definition.packages.none { it in watched } }
             .forEach { definition ->
-                definition.platforms.forEach { names.putIfAbsent(PlatformSlugs.canonical(it), definition.name) }
+                val apps = definition.packages.filter { it in watched }.map { definition.names[it] ?: definition.name }
+                val name = apps.distinct().joinToString(" and ").ifEmpty { definition.name }
+                definition.platforms.forEach {
+                    names.putIfAbsent(PlatformSlugs.canonical(it), name)
+                }
             }
         return names
     }
@@ -103,13 +109,14 @@ object GameList {
                         upload = upload,
                         pkg = group.firstOrNull(),
                         sharesSave = group.size > 1,
+                        console = Consoles.nameOf(game, rom),
                     )
                 }
                 notes.records
                     .bySave(game, having)
                     .ifEmpty { listOf(emptyList()) }
                     .map(row)
-            }.sortedWith(compareBy<GameRow> { it.group.lowercase() }.thenBy { it.title.lowercase() })
+            }.sortedWith(compareBy<GameRow> { it.title.lowercase() }.thenBy { it.group.lowercase() })
     }
 
     /** The [rows] that [filter] shows. */

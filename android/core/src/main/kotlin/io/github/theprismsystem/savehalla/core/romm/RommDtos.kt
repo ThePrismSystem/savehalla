@@ -59,6 +59,7 @@ internal data class PlatformDto(
     val id: Int,
     val slug: String,
     val name: String,
+    @SerialName("rom_count") val romCount: Int = 0,
 )
 
 @Serializable

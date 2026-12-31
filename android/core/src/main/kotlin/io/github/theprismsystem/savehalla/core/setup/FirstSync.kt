@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.setup
 
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
+import io.github.theprismsystem.savehalla.core.match.CatalogProgress
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 
 /** Where the first sync of an emulator is, in the order a list shows them. */
@@ -18,6 +19,8 @@ data class EmulatorProgress(
 data class FirstSync(
     /** The scan of the game folders under way, if any. */
     val scan: ScanProgress? = null,
+    /** The read of RomM's list of games under way, if any. It can run beside the [scan]. */
+    val listing: CatalogProgress? = null,
     val emulators: Int = 0,
     /** How many of [emulators] have had their first try. One may try again later, as when RomM is down. */
     val synced: Int = 0,
