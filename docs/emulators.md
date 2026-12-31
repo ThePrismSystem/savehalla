@@ -410,11 +410,19 @@ core, the core of the playlist applies. The `.info` files of Mupen64Plus-Next gi
 the core itself, so SaveHalla uses the name from the core.
 
 If RetroArch's history and playlists do not contain a game, SaveHalla looks for a save with the name of
-the game. It uses the core whose folder contains that save. If the save is not in the folder of a core,
-SaveHalla uses the only installed core that plays the system. If two or more cores do, the game waits
-until you play it in RetroArch, and the Status screen tells you this. A game in a zip file without a
-save also waits. SaveHalla gets the installed cores from the folder in `libretro_directory`, and their
-systems from the `.info` files.
+the game. It uses the core whose folder contains the newest of those saves. If the save is not in the
+folder of a core, SaveHalla looks in RetroArch's play time logs, which have a folder for each core.
+RetroArch writes a log when you close the game in its menu. If there is no log, SaveHalla uses the only
+installed core that plays the system. SaveHalla gets the installed cores from the folder in
+`libretro_directory`, and their systems from the `.info` files.
+
+In these cases, the game waits until you play it in RetroArch, and the Status screen tells you this:
+
+- Two or more installed cores play the system, and nothing above names one.
+- The core that made the newest save is not installed.
+- A game with the same file name could own the save, for example a Game Boy and a Game Boy Advance game
+  that you play in mGBA.
+- The game is in a zip file and has no save.
 
 The Status screen also tells you if SaveHalla cannot read the history or the `.info` file. The setting
 `content_history_path` names the history file.
@@ -499,3 +507,4 @@ Sources:
 - frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in \<shared>/RetroArch
 - configuration.c libretro_directory: the folder of the installed cores
 - core_info.c: the .info file of a core names it in corename, and the systems it plays in database
+- runtime_file.c runtime_log_init: with content_runtime_log, on by default, closing a game writes \<runtime_log_directory, else playlists/logs>/\<corename>/\<game>.lrtl

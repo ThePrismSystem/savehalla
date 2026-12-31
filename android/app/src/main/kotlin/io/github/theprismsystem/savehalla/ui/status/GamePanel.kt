@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -166,7 +167,10 @@ internal fun Page(
     modifier: Modifier,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+) = Column(
+    modifier.onFocusChanged { panel.buttonFocused = it.hasFocus },
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp - BACK_INSET),

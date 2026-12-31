@@ -67,8 +67,11 @@ object RetroArchHistory {
     fun libraryName(
         core: String,
         info: String,
-    ): String? =
-        OWN_NAMES[core] ?: CORENAME
+    ): String? = OWN_NAMES[core] ?: infoName(info)
+
+    /** The `corename` in an [info] file. */
+    fun infoName(info: String): String? =
+        CORENAME
             .find(info)
             ?.groupValues
             ?.get(1)

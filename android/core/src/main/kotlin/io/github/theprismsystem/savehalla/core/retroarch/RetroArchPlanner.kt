@@ -83,7 +83,7 @@ class RetroArchPlanner(
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
         val (listed, historyRead) = cores(config)
         val saves = SavesByName(access, config)
-        val cores = listed + guessed(games.filter { it.path !in listed }, pkg, config, saves)
+        val cores = listed + guessed(games, listed, pkg, config, saves)
         val leftOut = mutableMapOf<String, LeftOut>()
         val libraries = Libraries(config.infoDir)
         val files = CoreFiles(config)
@@ -126,22 +126,28 @@ class RetroArchPlanner(
         }
 
     /**
-     * The cores of the [games] that no list names, where their saves or the installed cores tell. A launch
+     * The cores of the [all] games that aren't [listed], where their saves or the installed cores tell. A launch
      * check, which has to be quick, only asks for the games the last sync found a save of.
      */
     private suspend fun guessed(
-        games: List<LocalGame>,
+        all: List<LocalGame>,
+        listed: Map<String, PlayedWith>,
         pkg: String,
         config: RetroArchConfig,
         saves: SavesByName,
     ): Map<String, PlayedWith> {
+        val games = all.filter { it.path !in listed }
+        val namesakes = Namesakes(all, listed, config)
         val known = { game: LocalGame -> pkg in game.savedIn }
         val files = saves.of(if (findWaiting) games else games.filter(known))
         val installed = InstalledCores(access, config)
         return games
             .filter { it.path in files || known(it) }
             .mapNotNull { game ->
-                installed.coreOf(game, files[game.path].orEmpty())?.let { game.path to PlayedWith(it) }
+                installed
+                    .coreOf(game, files[game.path].orEmpty())
+                    ?.takeUnless { namesakes.couldOwn(game, it) }
+                    ?.let { game.path to PlayedWith(it.name) }
             }.toMap()
     }
 

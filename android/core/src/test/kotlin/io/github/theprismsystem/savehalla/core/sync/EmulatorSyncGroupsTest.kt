@@ -11,7 +11,6 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
@@ -23,7 +22,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Emulators synced one group of games at a time: RetroArch by core, melonDS by save folder. */
-class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
+class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
     private val melonPkg = "me.magnum.melondualds"
     private val melonPrefs = File(dir, "melon_preferences.xml")
     private val melon =
@@ -148,23 +147,6 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(listOf(game.path), offer.games.map { it.target.game.path })
     }
 
-    private fun version(
-        romId: Int,
-        layout: String,
-        hash: String = "older",
-    ) = RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", hash, romId, layout, "dev-2")
-
-    private fun restore(
-        definitions: List<EmulatorDefinition>,
-        pkg: String,
-        game: File,
-        version: RommSave,
-    ): RestoreOutcome {
-        val sync = glanceSync(definitions)
-        val versions = Versions(twoWay().puller, access, { sync.glance(it, access) }, { emptyList() }, { false })
-        return runBlocking { versions.restore(game.path, version, pkg) }
-    }
-
     private fun launchCheck(
         definitions: List<EmulatorDefinition>,
         pkg: String,
@@ -181,48 +163,6 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
 
     /** Whether a safety copy of [name] was kept before the restore. */
     private fun kept(name: String) = File(dir, "safety").walk().any { it.name == name }
-
-    private val raPkg = "com.retroarch.aarch64"
-    private val ra = File(dir, "retroarch").apply { mkdirs() }
-    private val raData = File(dir, "retroarch-data")
-    private val quest = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)
-    private val retroarch =
-        EmulatorDefinition(
-            "retroarch",
-            "RetroArch",
-            listOf(raPkg),
-            "libretro",
-            listOf("gba"),
-            mapOf("gba" to listOf("gba")),
-            listOf(ra.path),
-            states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)),
-            perCore = true,
-        )
-    private val raConfig =
-        "content_history_directory = \"${raData.path}\"\n" +
-            "libretro_info_path = \"${raData.path}/info\"\n"
-    private val webdav = "cloud_sync_enable = \"true\"\ncloud_sync_driver = \"webdav\"\n"
-
-    private fun retroArchGame(
-        history: Boolean = true,
-        config: String = raConfig,
-    ): File {
-        settings.update { it.copy(watched = setOf(raPkg), serverUrl = "https://romm.example") }
-        val game = File(games, "Quest (USA).gba").apply { writeText("rom") }
-        identities[game.name] = quest
-        roms += rom(9, "AGBQUEST", platform = "gba")
-        write("retroarch.cfg", config, ra)
-        File(raData, "info/mgba_libretro.info").apply { parentFile.mkdirs() }.writeText("corename = \"mGBA\"\n")
-        if (history) {
-            File(raData, "content_history.lpl")
-                .writeText(
-                    "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}]}",
-                )
-        }
-        return game
-    }
-
-    private fun raSync() = sync(listOf(dolphin, retroarch), forPackage = raPkg)
 
     @Test
     fun twoFilesOfOneRommGameInTwoCoresWaitForThePlayer() {
@@ -539,133 +479,5 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         write("Quest (USA).srm", under = games)
         raSync()
         assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
-    }
-
-    private val cores = File(raData, "cores")
-    private val withCores = raConfig + "libretro_directory = \"${cores.path}\"\n"
-
-    private fun installCore(
-        name: String,
-        library: String,
-        systems: String = "Nintendo - Game Boy|Nintendo - Game Boy Advance",
-    ) {
-        File(cores, "${name}_libretro_android.so").apply { parentFile.mkdirs() }.writeText("core")
-        File(raData, "info/${name}_libretro.info").writeText("corename = \"$library\"\ndatabase = \"$systems\"\n")
-    }
-
-    @Test
-    fun theFolderOfASaveNamesItsCore() {
-        retroArchGame(history = false, config = withCores)
-        installCore("mgba", "mGBA")
-        installCore("gpsp", "gpSP")
-        write("saves/mGBA/Quest (USA).srm", under = ra)
-        assertEquals(SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList()), raSync())
-        assertEquals("mgba", requests.single().layout)
-        assertEquals("${ra.path}/saves/mGBA", requests.single().saveRoot)
-        assertEquals(emptySet(), records.read().noCore)
-    }
-
-    @Test
-    fun theNewestOfTwoCoresSavesCounts() {
-        retroArchGame(history = false, config = withCores)
-        installCore("mgba", "mGBA")
-        installCore("gpsp", "gpSP")
-        write("saves/mGBA/Quest (USA).srm", under = ra)
-        write("saves/gpSP/Quest (USA).srm", under = ra)
-        File(ra, "saves/mGBA/Quest (USA).srm").setLastModified(1_000)
-        raSync()
-        assertEquals("gpsp", requests.single().layout)
-    }
-
-    @Test
-    fun aSaveInTheFolderOfACoreThatIsGoneWaits() {
-        val game = retroArchGame(history = false, config = withCores)
-        installCore("mgba", "mGBA")
-        write("saves/VBA/Quest (USA).srm", under = ra)
-        raSync()
-        assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
-        assertEquals(emptyList(), requests)
-    }
-
-    @Test
-    fun withoutCoreFoldersTheOnlyCoreForTheSystemCounts() {
-        val game = retroArchGame(history = false, config = withCores + "sort_savefiles_enable = \"false\"\n")
-        installCore("mgba", "mGBA")
-        installCore("snes9x", "Snes9x", "Nintendo - Super Nintendo Entertainment System")
-        write("saves/Quest (USA).srm", under = ra)
-        raSync()
-        assertEquals("mgba", requests.single().layout)
-        installCore("gpsp", "gpSP")
-        requests.clear()
-        write("saves/Quest (USA).srm", "a longer save", under = ra)
-        raSync()
-        assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
-        assertEquals(emptyList(), requests)
-    }
-
-    /** The save in RomM comes down to the one core that can play the game. */
-    @Test
-    fun aGameThatWasNeverPlayedHereRestoresToTheOnlyCore() {
-        val game = retroArchGame(history = false, config = withCores)
-        installCore("mgba", "mGBA")
-        roms = mutableListOf(rom(9, "AGBQUEST", platform = "gba").copy(name = "Quest"))
-        remoteSaves = listOf(version(9, "mgba"))
-        raSync()
-        assertEquals(emptySet(), records.read().noCore)
-        assertEquals(RestoreOutcome.Restored, restore(listOf(dolphin, retroarch), raPkg, game, version(9, "mgba")))
-        assertEquals("restored", File(ra, "saves/mGBA/Quest (USA).srm").readText())
-    }
-
-    /** Only the history tells what the file in the archive is called, which names the save. */
-    @Test
-    fun aGameInAnArchiveWaitsToBePlayed() {
-        val zipped = retroarch.copy(extensions = mapOf("gba" to listOf("gba", "zip")))
-        val game = retroArchGame(history = false, config = withCores)
-        val archive = File(games, "Quest (USA).zip").apply { writeText("zip") }
-        game.delete()
-        identities[archive.name] = quest
-        installCore("mgba", "mGBA")
-        remoteSaves = listOf(version(9, "mgba"))
-        val twoWaySync = { sync(listOf(dolphin, zipped), forPackage = raPkg, twoWay = twoWay()) }
-        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
-        twoWaySync()
-        twoWaySync()
-        assertEquals(setOf(GameKey(raPkg, archive.path)), records.read().noCore)
-        // In Back up only, nothing waits for the core.
-        settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
-        twoWaySync()
-        assertEquals(emptySet(), records.read().noCore)
-    }
-
-    @Test
-    fun aRecordSaysWhereTheSaveAndTheStatesAre() {
-        val game = retroArchGame()
-        write("saves/mGBA/Quest (USA).srm", under = ra)
-        write("states/mGBA/Quest (USA).state1", under = ra)
-        raSync()
-        val record = records.read().games.getValue(GameKey(raPkg, game.path))
-        assertEquals(listOf("${ra.path}/saves/mGBA/Quest (USA).srm"), record.savePlaces)
-        assertEquals(
-            "${ra.path}/states/mGBA",
-            record.states.values
-                .single()
-                .folder,
-        )
-    }
-
-    /** A core whose info file is missing, or says too little, is no guess. */
-    @Test
-    fun coresThatDontSayWhatTheyPlayAreLeftOut() {
-        retroArchGame(history = false, config = withCores)
-        installCore("mgba", "mGBA")
-        File(cores, "unknown_libretro_android.so").writeText("core")
-        File(cores, "nameless_libretro_android.so").writeText("core")
-        File(cores, "notes.txt").writeText("no core")
-        File(raData, "info/nameless_libretro.info").writeText("database = \"Nintendo - Game Boy Advance\"\n")
-        File(cores, "silent_libretro_android.so").writeText("core")
-        File(raData, "info/silent_libretro.info").writeText("corename = \"Silent\"\n")
-        write("saves/mGBA/Quest (USA).srm", under = ra)
-        raSync()
-        assertEquals("mgba", requests.single().layout)
     }
 }

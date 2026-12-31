@@ -134,4 +134,32 @@ class PanelStateTest {
         panel.chosen(game)
         assertEquals(1, closed)
     }
+
+    /** The keyboard went to Cancel, so Enter must not restore. */
+    @Test
+    fun enterPressesTheButtonThatHasTheFocus() {
+        openOlder()
+        panel.ask(0)
+        panel.buttonFocused = true
+        assertFalse(press(Key.Enter))
+        assertEquals(PanelPage.CONFIRM, panel.pageOf(game))
+        press(Key.ButtonA)
+        assertEquals(1, restored.size)
+        assertFalse(panel.buttonFocused)
+    }
+
+    @Test
+    fun whatTheSyncAfterARestoreSaysTakesOver() {
+        openOlder()
+        panel.older = VersionsUiState("Kirby", versions, VersionsMessage.Restored)
+        assertEquals(VersionsMessage.Restored, panel.messageFor(game.copy(kind = RowKind.DOWNLOADED, atMs = 2)))
+        assertNull(panel.messageFor(game.copy(atMs = 3)))
+        val failed = game.copy(kind = RowKind.FAILED, problem = "RomM is full")
+        assertNull(panel.messageFor(failed))
+        // It failed before the player tried this restore, whose own message counts.
+        panel.show(failed, PanelPage.OLDER)
+        panel.older = VersionsUiState("Kirby", versions, VersionsMessage.Unreachable)
+        assertEquals(VersionsMessage.Unreachable, panel.messageFor(failed))
+        assertNull(panel.messageFor(failed.copy(problem = "Another problem")))
+    }
 }

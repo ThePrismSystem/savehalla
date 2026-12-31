@@ -497,8 +497,9 @@ RetroArch's saves and states for the systems that sigil can sync. The
 
 SaveHalla must know which core plays a game, because each core has its own save files. It gets the core
 from RetroArch's history and playlists. If they do not contain the game, SaveHalla uses the core whose
-folder has a save with the name of the game. If RetroArch does not sort saves by core, SaveHalla uses
-the only installed core for the system. If there are two or more, play the game once in RetroArch.
+folder has a save with the name of the game. If the save is not in the folder of a core, SaveHalla uses
+RetroArch's play time logs, or the only installed core for the system. If these do not give the core,
+play the game once in RetroArch. SaveHalla does not guess, because a wrong core could mix up saves.
 
 ## Two screens
 

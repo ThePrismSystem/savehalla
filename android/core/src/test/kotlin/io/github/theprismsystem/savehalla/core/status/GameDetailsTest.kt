@@ -47,7 +47,9 @@ class GameDetailsTest {
         assertEquals(2_000L, GameDetails.of(old, copies).romm.stateAtMs)
         assertEquals(0, GameDetails.of(old, copies).kept)
         val unversioned = stateOnly.copy(states = mapOf(antz to StateRecord(1, "sha")))
-        assertEquals(SaveTimes(null, 500, 1), GameDetails.of(unversioned, copies).romm)
+        assertEquals(SaveTimes(null, 500, 1), GameDetails.of(unversioned, null).romm)
+        // Nothing tells which slot this one of RomM's is.
+        assertEquals(SaveTimes(null, 2_000), GameDetails.of(unversioned, copies).romm)
         assertNull(GameDetails.of(unversioned, copies).lastSyncMs)
     }
 
@@ -108,5 +110,20 @@ class GameDetailsTest {
         assertEquals(SaveTimes(null, 900, 2) to SaveTimes(null, 950, 2), details.device to details.romm)
         assertEquals(2, details.statePlaces.size)
         assertEquals(SaveTimes(), GameDetails.of(GameRecord(1), null).device)
+    }
+
+    @Test
+    fun aNewerStateOfAnotherDeviceIsRommsLatest() {
+        val states = listOf(remoteState("v1", "1970-01-01T00:00:01Z"), remoteState("v9", "1970-01-01T00:00:08Z"))
+        val copies = RommCopies.of(emptyList(), states, "mgba")
+        assertEquals(SaveTimes(null, 8_000), GameDetails.of(stateOnly, copies).romm)
+        assertEquals(SaveTimes(null, 8_000), GameDetails.of(GameRecord(1), copies).romm)
+    }
+
+    /** A state that came down moves the record's time, not that of the save. */
+    @Test
+    fun rommsOwnTimeOfTheSaveCounts() {
+        val record = stateOnly.copy(contentHash = "h", uploadedAtMs = 400, pulledAtMs = 900)
+        assertEquals(400L, GameDetails.of(record, RommCopies(1, 400)).romm.saveAtMs)
     }
 }

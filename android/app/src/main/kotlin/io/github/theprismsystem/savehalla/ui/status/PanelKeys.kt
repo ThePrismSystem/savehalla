@@ -23,6 +23,8 @@ class PanelKeys(
         return when {
             !down -> (key == held).also { if (it) held = null }
             page == PanelPage.OVERVIEW -> !repeats && opensDetails(key, row)
+            // A keyboard can go to a button of the page, which Enter then presses.
+            panel.buttonFocused && key in CLICKS -> false
             repeats && key !in STEPS -> true
             else -> inPage(key, page)
         }.also { if (it && down) held = key }
@@ -64,7 +66,8 @@ class PanelKeys(
         val MENU = setOf(Key.ButtonStart, Key.Menu)
         val BACK = setOf(Key.ButtonB, Key.Back, Key.Escape)
         val STEPS = mapOf(Key.DirectionUp to -1, Key.DirectionDown to 1)
-        val ACCEPT = setOf(Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+        val CLICKS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+        val ACCEPT = CLICKS + Key.ButtonA
 
         /** Buttons that would work the list behind an open page. */
         val IDLE = setOf(Key.ButtonX, Key.ButtonY, Key.DirectionLeft, Key.DirectionRight)

@@ -30,7 +30,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 ### Fixed
 
 - SaveHalla can now sync more RetroArch games that you have not played since you installed SaveHalla.
-  It finds the core from the save's folder, or uses the only installed core for the system.
+  It finds the core from the save's folder or RetroArch's play time logs, or uses the only installed
+  core for the system.
 - RetroArch games without a RetroArch save are no longer in the list of games that are not backed up.
 - XenDroid's profile files no longer count as a save of a game, such as Halo 3.
 

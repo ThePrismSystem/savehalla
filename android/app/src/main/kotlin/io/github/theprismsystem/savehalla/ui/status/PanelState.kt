@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.ui.versions.CopyRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionRow
@@ -35,6 +36,12 @@ class PanelState {
 
     /** The [StatusRow.key] of the game the open page is about. */
     private var about by mutableStateOf<String?>(null)
+
+    /** That game's row when the page opened. */
+    private var before: StatusRow? = null
+
+    /** A button in the panel has the focus, so that Enter is for the button. */
+    var buttonFocused = false
 
     /** The game's older saves once a page asked for them. */
     var older by mutableStateOf<VersionsUiState?>(null)
@@ -66,20 +73,26 @@ class PanelState {
 
     fun pageOf(row: StatusRow?): PanelPage = if (row != null && row.key == about) open else PanelPage.OVERVIEW
 
-    /** What became of the last restore of [row]'s game. */
-    fun messageFor(row: StatusRow): VersionsMessage? = older?.message?.takeIf { row.key == about }
+    /** What became of the last restore of [row]'s game, until its sync has more to tell. */
+    fun messageFor(row: StatusRow): VersionsMessage? =
+        older?.message?.takeIf {
+            row.key == about &&
+                !row.overtakes(it, before)
+        }
 
     fun show(
         row: StatusRow,
         page: PanelPage,
     ) {
         about = row.key
+        before = row
         turnTo(page)
         picked = 0
     }
 
     private fun turnTo(page: PanelPage) {
         open = page
+        buttonFocused = false
         scroll = ScrollState(0)
     }
 
@@ -129,3 +142,14 @@ class PanelState {
         const val STEP_PX = 120f
     }
 }
+
+/** Whether this row tells more than [message], which came after a restore that began at [before]. */
+private fun StatusRow.overtakes(
+    message: VersionsMessage,
+    before: StatusRow?,
+): Boolean =
+    when (kind) {
+        RowKind.FAILED -> before?.kind != RowKind.FAILED || before.problem != problem
+        RowKind.UPLOADED -> message == VersionsMessage.Restored && before?.atMs != atMs
+        else -> false
+    }

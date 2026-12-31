@@ -77,7 +77,18 @@ data class GameDetails(
                         ?: state.rommAtMs
                         ?: record.snapshot[path]?.mtimeMs
                 }
-            val newest = sent.entries.filter { it.value != null }.maxByOrNull { it.value ?: 0 }
+            val known = record.states.values.map { it.version }
+            // Another device's newer state, whose slot only a sync tells.
+            val others =
+                copies
+                    ?.stateTimes
+                    .orEmpty()
+                    .filterKeys { it !in known }
+                    .values
+            val newest =
+                (sent.map { (path, at) -> at to record.states.getValue(path).slot } + others.map { it to null })
+                    .filter { it.first != null }
+                    .maxByOrNull { it.first ?: 0 }
             val sentAt = record.sentAtMs
             val pulledAt = record.pulledAtMs
             return GameDetails(
@@ -87,9 +98,9 @@ data class GameDetails(
                     latest?.let { record.states.getValue(it.key).slot },
                 ),
                 SaveTimes(
-                    listOfNotNull(record.inRommAtMs.takeIf { record.base != null }, copies?.saveAtMs).maxOrNull(),
-                    newest?.value,
-                    newest?.let { record.states.getValue(it.key).slot },
+                    copies?.saveAtMs ?: record.inRommAtMs.takeIf { record.base != null },
+                    newest?.first,
+                    newest?.second,
                 ),
                 copies?.saves,
                 record.savePlaces.ifEmpty { record.saveFolders.sorted() }.map(::shownPath),
