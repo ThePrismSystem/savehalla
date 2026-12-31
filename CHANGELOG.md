@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.9] - 2026-12-31
+
 ### Added
 
 - The first sync now shows each emulator with what SaveHalla does for it. For example, you see how many
@@ -628,7 +630,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.8...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.9...HEAD
+[0.1.0-alpha.9]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
 [0.1.0-alpha.8]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
 [0.1.0-alpha.7]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
 [0.1.0-alpha.6]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
