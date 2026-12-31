@@ -3,16 +3,20 @@ package io.github.theprismsystem.savehalla.ui.bottom
 import android.hardware.display.DisplayManager
 import android.os.ParcelFileDescriptor
 import android.view.Display
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
@@ -51,6 +55,8 @@ class BottomScreenDeviceTest {
     private val state = StatusUiState(Summary.AllInRomm, emptyList(), listOf(row), emptyMap(), true, now, now)
     private val focused = MutableStateFlow<FocusUi?>(FocusUi(row, state))
 
+    private val actions = StatusActions()
+
     private fun shell(command: String) {
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
             it.readBytes()
@@ -77,10 +83,10 @@ class BottomScreenDeviceTest {
 
     private fun show(): BottomScreenController {
         lateinit var controller: BottomScreenController
-        rule.runOnUiThread { controller = BottomScreenController(rule.activity, focused, StatusActions()) }
+        rule.runOnUiThread { controller = BottomScreenController(rule.activity, focused, actions) }
         rule.setContent {
             val elsewhere by controller.showing.collectAsState()
-            SaveHallaTheme { StatusScreen(state, StatusActions(), panelElsewhere = elsewhere) }
+            SaveHallaTheme { StatusScreen(state, actions, panelElsewhere = elsewhere) }
         }
         return controller
     }
@@ -101,6 +107,22 @@ class BottomScreenDeviceTest {
         val controller = show()
         rule.waitUntil(WAIT_MS) { controller.showing.value }
         rule.onNodeWithTag(FOCUS_COLUMN_TAG).assertDoesNotExist()
+    }
+
+    /** The gamepad stays with the main screen, which has the focus, and drives the panel on the other. */
+    @Test
+    fun theDetailsOpenOnTheSecondDisplay() {
+        addDisplay()
+        val controller = show()
+        rule.waitUntil(WAIT_MS) { controller.showing.value }
+        val context = instrumentation.targetContext
+        val details = hasText(context.getString(R.string.action_details)) and hasClickAction()
+        rule.onNode(details).performClick()
+        val file = hasText(context.getString(R.string.details_file)) and hasAnyAncestorTagged(BOTTOM_SCREEN_TAG)
+        rule.onNode(file).assertIsDisplayed()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
+        rule.waitForIdle()
+        rule.onNode(details).assertIsDisplayed()
     }
 
     @Test

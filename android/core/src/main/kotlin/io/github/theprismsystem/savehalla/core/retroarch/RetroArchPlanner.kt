@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.core.retroarch
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
-import io.github.theprismsystem.savehalla.core.backup.SaveClaims
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -82,7 +81,9 @@ class RetroArchPlanner(
         }
         val config = parse(emptyList())
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
-        val (cores, historyRead) = cores(config)
+        val (listed, historyRead) = cores(config)
+        val saves = SavesByName(access, config)
+        val cores = listed + guessed(games, listed, pkg, config, saves)
         val leftOut = mutableMapOf<String, LeftOut>()
         val libraries = Libraries(config.infoDir)
         val files = CoreFiles(config)
@@ -108,7 +109,7 @@ class RetroArchPlanner(
             }
         val groups = groupsOf(placed, definition, folders)
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
-        val waiting = if (findWaiting) withSaves(noCore, config) else emptySet()
+        val waiting = if (findWaiting) saves.of(games.filter { it.path in noCore }).keys else emptySet()
         return CorePlan.Groups(groups, noCore, leftOut, waiting, folders.notes, folders.missingCards)
     }
 
@@ -125,26 +126,29 @@ class RetroArchPlanner(
         }
 
     /**
-     * Those of [games] with a file of their name among RetroArch's saves and states. Which core plays them isn't
-     * known, so neither is the exact folder.
+     * The cores of the [all] games that aren't [listed], where their saves or the installed cores tell. A launch
+     * check, which has to be quick, only asks for the games the last sync found a save of.
      */
-    private suspend fun withSaves(
-        games: Set<String>,
+    private suspend fun guessed(
+        all: List<LocalGame>,
+        listed: Map<String, PlayedWith>,
+        pkg: String,
         config: RetroArchConfig,
-    ): Set<String> {
-        val own = games.map { it.substringBeforeLast('/') }
-        val folders =
-            listOf(config.saves, config.states).flatMap { sorting ->
-                sorting.folder?.takeUnless { sorting.inContentDir }?.let(::listOf) ?: own
-            }
-        val names =
-            folders
-                .distinct()
-                .flatMap { access.walk(it, SORTED_DEPTH)?.entries.orEmpty() }
-                .filter { !it.isDirectory && SaveClaims.hasSaveName(it.path) }
-                .flatMap { SaveClaims.stemsIn(it.path) }
-                .toSet()
-        return games.filter { stemOf(it) in names }.toSet()
+        saves: SavesByName,
+    ): Map<String, PlayedWith> {
+        val games = all.filter { it.path !in listed }
+        val namesakes = Namesakes(all, listed, config)
+        val known = { game: LocalGame -> pkg in game.savedIn }
+        val files = saves.of(if (findWaiting) games else games.filter(known))
+        val installed = InstalledCores(access, config)
+        return games
+            .filter { it.path in files || known(it) }
+            .mapNotNull { game ->
+                installed
+                    .coreOf(game, files[game.path].orEmpty())
+                    ?.takeUnless { namesakes.couldOwn(game, it) }
+                    ?.let { game.path to PlayedWith(it.name) }
+            }.toMap()
     }
 
     /** The folders the settings name for saves and states, each looked at once. */
@@ -380,8 +384,6 @@ class RetroArchPlanner(
     private companion object {
         const val CONFIG = "retroarch.cfg"
 
-        /** `<content folder>/<core>/<file>`, as far as RetroArch sorts saves. */
-        const val SORTED_DEPTH = 3
         const val PLAYLIST = ".lpl"
         const val APP_DATA = "{app_data}"
         const val HOME = "RetroArch"

@@ -8,6 +8,8 @@ import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
 import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
+import io.github.theprismsystem.savehalla.ui.status.PanelPage
+import io.github.theprismsystem.savehalla.ui.status.PanelState
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.status.hasOlderSaves
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
@@ -22,14 +24,15 @@ class AppModels(
 )
 
 /**
- * What opens over the app: "Which game is this?", "Both saves changed", a game's older saves, and the
- * sign-in that lets SaveHalla upload games.
+ * What opens over the app: "Which game is this?", "Both saves changed", and the sign-in that lets SaveHalla
+ * upload games. A game's older saves open in its [panel].
  */
 class Asks(
     val which: WhichGameViewModel,
     val conflict: ConflictViewModel,
     val versions: VersionsViewModel,
     val uploads: UploadGamesViewModel,
+    private val panel: PanelState,
 ) {
     /** Opens the question [row] asks, or else the older saves of its game. */
     fun open(row: StatusRow) {
@@ -41,6 +44,8 @@ class Asks(
     }
 
     fun openOlder(row: StatusRow) {
-        if (hasOlderSaves(row)) versions.open(row.path, row.pkg)
+        if (!hasOlderSaves(row)) return
+        versions.open(row.path, row.pkg)
+        panel.show(row, PanelPage.OLDER)
     }
 }

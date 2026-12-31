@@ -122,6 +122,24 @@ data class EmulatorRun(
             }.toSet()
     }
 
+    /** Where [target]'s files at [paths] below the save root are: each folder's one file, or what holds its files. */
+    fun placesOf(
+        target: GameTarget,
+        paths: Set<String>,
+    ): List<String> {
+        val moved = Redirects(target.game.identity?.let(::redirectsFor) ?: redirects)
+        return paths
+            .groupBy { moved.folderOf(it) }
+            .values
+            .sortedByDescending { it.size }
+            .map { files ->
+                val real = files.map { moved.real(saveRoot, it).split('/') }
+                real
+                    .reduce { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }
+                    .joinToString("/")
+            }
+    }
+
     /** Where the file at [path], a full path as the layout has it, really is. */
     fun realPath(path: String): String = Redirects(redirects).realOf(path)
 

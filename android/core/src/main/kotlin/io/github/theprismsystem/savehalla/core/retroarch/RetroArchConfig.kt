@@ -55,7 +55,11 @@ data class RetroArchConfig(
     val states: Sorting,
     val historyFile: String,
     val playlistDir: String,
+    /** The folder of the play time logs, `<core>/<game>.lrtl`. */
+    val playLogDir: String,
     val infoDir: String,
+    /** The folder of the installed cores. */
+    val coresDir: String,
     val cloudSync: CloudSync?,
     val overridesDir: String,
     /** The system folder, or null for the content's own. */
@@ -105,6 +109,7 @@ data class RetroArchConfig(
                     .map { text -> values(text).filterNot { (key, value) -> key in SAVED_TO && value in unusable } }
                     .fold(emptyMap<String, String>()) { all, more -> all + more }
             val settings = Settings(values, root)
+            val playlists = settings.folder("playlist_directory", "$home/playlists") ?: "$home/playlists"
             return RetroArchConfig(
                 Sorting(
                     settings.folder("savefile_directory", "$home/saves"),
@@ -120,8 +125,10 @@ data class RetroArchConfig(
                 ),
                 settings.file("content_history_path")
                     ?: "${settings.folder("content_history_directory", appData) ?: appData}/$HISTORY",
-                settings.folder("playlist_directory", "$home/playlists") ?: "$home/playlists",
+                playlists,
+                settings.folder("runtime_log_directory", "$playlists/logs") ?: "$playlists/logs",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
+                settings.folder("libretro_directory", "$appData/cores") ?: "$appData/cores",
                 cloudSync(values, settings),
                 // Empty means the folder retroarch.cfg is in.
                 settings.folder("rgui_config_directory", "$home/config") ?: root,

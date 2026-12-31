@@ -1,0 +1,146 @@
+package io.github.theprismsystem.savehalla.core.retroarch
+
+import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.match.isArchive
+import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+
+/**
+ * A core in RetroArch's core folder, what it calls itself, and what its info file says: the [systems] it plays,
+ * and the [logName] that the folder of its play time logs has.
+ */
+internal data class InstalledCore(
+    val name: String,
+    val library: String,
+    val systems: Set<String>,
+    val logName: String = library,
+) {
+    fun plays(platform: String?): Boolean = SYSTEMS[platform] in systems
+
+    companion object {
+        /** What the info files call each system, by sigil's name for it. */
+        val SYSTEMS =
+            mapOf(
+                "gb" to "Nintendo - Game Boy",
+                "gbc" to "Nintendo - Game Boy Color",
+                "gba" to "Nintendo - Game Boy Advance",
+                "n64" to "Nintendo - Nintendo 64",
+                "nds" to "Nintendo - Nintendo DS",
+                "genesis" to "Sega - Mega Drive - Genesis",
+                "32x" to "Sega - 32X",
+                "sms" to "Sega - Master System - Mark III",
+                "gamegear" to "Sega - Game Gear",
+                "segacd" to "Sega - Mega-CD - Sega CD",
+                "psx" to "Sony - PlayStation",
+                "psp" to "Sony - PlayStation Portable",
+                "saturn" to "Sega - Saturn",
+                "dreamcast" to "Sega - Dreamcast",
+            )
+
+        private val DATABASE = Regex("""^database\s*=\s*"(.*)"\s*$""", RegexOption.MULTILINE)
+
+        fun of(
+            name: String,
+            info: String,
+        ): InstalledCore? {
+            val library = RetroArchHistory.libraryName(name, info) ?: return null
+            val systems =
+                DATABASE
+                    .find(info)
+                    ?.groupValues
+                    ?.get(1)
+                    .orEmpty()
+            return InstalledCore(name, library, systems.split('|').toSet(), RetroArchHistory.infoName(info) ?: library)
+        }
+    }
+}
+
+/** Tells which core plays a game that RetroArch's history and playlists don't name. */
+internal class InstalledCores(
+    private val access: SaveRootAccess,
+    private val config: RetroArchConfig,
+) {
+    private var read: List<InstalledCore>? = null
+    private var logs: List<FileEntry>? = null
+
+    private suspend fun all(): List<InstalledCore> =
+        read ?: access
+            .walk(config.coresDir, 1)
+            ?.entries
+            .orEmpty()
+            .mapNotNull { RetroArchHistory.coreName(it.path) }
+            .sorted()
+            .mapNotNull { core ->
+                access.readText("${config.infoDir}/${core}_libretro.info")?.let { InstalledCore.of(core, it) }
+            }.also { read = it }
+
+    /** The play time logs, newest first. RetroArch writes one when a game closes (runtime_file.c). */
+    private suspend fun playLogs(): List<FileEntry> =
+        logs ?: access
+            .walk(config.playLogDir, 2)
+            ?.entries
+            .orEmpty()
+            .filter { !it.isDirectory && it.path.endsWith(LOG_SUFFIX) }
+            .sortedByDescending { it.mtimeMs }
+            .also { logs = it }
+
+    /** The core of [able] in whose folder the newest play time log of [game] is. */
+    private suspend fun lastPlayedIn(
+        game: LocalGame,
+        able: List<InstalledCore>,
+    ): InstalledCore? {
+        val name = "/${stemOf(game.path)}$LOG_SUFFIX"
+        return playLogs().filter { "/${it.path}".endsWith(name) }.firstNotNullOfOrNull { log ->
+            able.lastOrNull { "/${log.path}".endsWith("/${it.logName}$name") }
+        }
+    }
+
+    /**
+     * The core that made the newest of the [saved] files of [game], by the folder it is in. Where no folder
+     * names one, the core that a play time log names, or else the only installed one that plays the system. Null
+     * when that doesn't settle it.
+     */
+    suspend fun coreOf(
+        game: LocalGame,
+        saved: List<SavedFile>,
+    ): InstalledCore? {
+        val able = all().filter { it.plays(game.platform) }
+        val folder = saved.mapNotNull { it.coreFolder }.firstOrNull()
+        return when {
+            // Builds of one core share a name, and the last is the newer one.
+            folder != null -> able.lastOrNull { it.library == folder }
+            // The file inside names the saves, and only the history tells which one that is.
+            saved.isEmpty() && isArchive(game.path) -> null
+            else -> lastPlayedIn(game, able) ?: able.singleOrNull()
+        }
+    }
+
+    private companion object {
+        const val LOG_SUFFIX = ".lrtl"
+    }
+}
+
+/**
+ * The [games], and those that RetroArch [listed] with their cores, by the names their saves get. Two of one name
+ * can share a save file, and then nothing tells whose it is.
+ */
+internal class Namesakes(
+    games: List<LocalGame>,
+    listed: Map<String, PlayedWith>,
+    config: RetroArchConfig,
+) {
+    private val sorted = config.saves.byCore && config.states.byCore
+    private val games = games.groupBy { stemOf(it.path) }
+    private val listed = listed.entries.groupBy { stemOf(it.key) }
+
+    /** Whether a save that [core] has under the name of [game] could be of another game. */
+    fun couldOwn(
+        game: LocalGame,
+        core: InstalledCore,
+    ): Boolean {
+        val stem = stemOf(game.path)
+        return games[stem].orEmpty().any { it.path != game.path && (!sorted || core.plays(it.platform)) } ||
+            listed[stem].orEmpty().any { it.key != game.path && (!sorted || it.value.core == core.name) }
+    }
+}

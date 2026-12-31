@@ -38,6 +38,10 @@ data class GameRow(
     val titleId: String = "",
     /** The emulators of the row, [pkg] first. */
     val packages: List<String> = emptyList(),
+    /** RomM has a save of it, and this device has none. */
+    val onlyInRomm: Boolean = false,
+    /** What stopped the last sync of its emulator. */
+    val stopped: String? = null,
 )
 
 /**
@@ -81,7 +85,12 @@ object GameList {
         notes: RowNotes = RowNotes(),
     ): List<GameRow> {
         val packages = notes.records.packagesByGame(notes.watched)
+        val away = games.filter { it.path !in packages && it.isAwayFor(notes.watched) }.map { it.path }.toSet()
+        val romOf = { game: LocalGame -> (matches[game.path] as? MatchResult.Matched)?.rom?.id }
+        val here = games.filter { it.path !in away }.mapNotNull(romOf).toSet()
         return games
+            // Another file of a game whose save is here, or one that RomM has no save of any more.
+            .filterNot { it.path in away && (romOf(it) in here || matches[it.path] == MatchResult.NotInRomm) }
             .flatMap { game ->
                 val match = matches[game.path]
                 val rom = (match as? MatchResult.Matched)?.rom
@@ -93,7 +102,13 @@ object GameList {
                         .noteFor(
                             game.path,
                         ).takeIf { match == MatchResult.NotInRomm || it is UploadNote.Failed }
-                val having = packages[game.path] ?: game.savedIn.filter { it in notes.watched }
+                val having =
+                    packages[game.path]
+                        ?: if (game.path in away) {
+                            listOf(notes.records.mostUsed(game.onlyInRomm.filter { it in notes.watched }))
+                        } else {
+                            game.savedIn.filter { it in notes.watched && it !in game.onlyInRomm }
+                        }
                 val row = { group: List<String> ->
                     val keys = group.map { GameKey(it, game.path) }
                     // While one emulator syncs the save they share, it's backed up.
@@ -114,6 +129,13 @@ object GameList {
                         console = Consoles.nameOf(game, rom),
                         titleId = game.titleId,
                         packages = group,
+                        onlyInRomm = game.path in away,
+                        stopped =
+                            group.firstNotNullOfOrNull { pkg ->
+                                notes.records.emulatorErrors[pkg]
+                                    ?.takeIf { !it.ran }
+                                    ?.message
+                            },
                     )
                 }
                 notes.records
@@ -123,3 +145,13 @@ object GameList {
             }.sortedWith(compareBy<GameRow> { it.title.lowercase() }.thenBy { it.group.lowercase() })
     }
 }
+
+/** Every one of the [watched] emulators that play it lacks the save RomM has. */
+private fun LocalGame.isAwayFor(watched: Set<String>): Boolean {
+    val playing = savedIn.filter { it in watched }
+    return playing.isNotEmpty() && playing.all { it in onlyInRomm }
+}
+
+/** The one of [packages] the player seems to play with: that with the most games, and not one never set up. */
+private fun SyncRecords.mostUsed(packages: List<String>): String =
+    packages.maxWith(compareBy({ it !in notSetUp }, { pkg -> games.keys.count { it.pkg == pkg } }))

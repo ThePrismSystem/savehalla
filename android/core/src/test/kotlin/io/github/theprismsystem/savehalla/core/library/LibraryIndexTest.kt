@@ -49,4 +49,12 @@ class LibraryIndexTest {
         val index = LibraryIndex(listOf(noted, synced, game("/g/c.gba")))
         assertEquals(listOf(noted, synced), index.withSaves(records))
     }
+
+    @Test
+    fun aScanKeepsWhichSavesAreOnlyInRomm() {
+        val before = LocalGame("/g/a.iso", 1, 1, null, null, null)
+        val noted = before.copy(savedIn = setOf("a"), onlyInRomm = setOf("a"))
+        val now = LibraryIndex(listOf(before)).keepingChangesIn(LibraryIndex(listOf(noted)))
+        assertEquals(setOf("a"), now.games.single().onlyInRomm)
+    }
 }

@@ -67,8 +67,11 @@ object RetroArchHistory {
     fun libraryName(
         core: String,
         info: String,
-    ): String? =
-        OWN_NAMES[core] ?: CORENAME
+    ): String? = OWN_NAMES[core] ?: infoName(info)
+
+    /** The `corename` in an [info] file. */
+    fun infoName(info: String): String? =
+        CORENAME
             .find(info)
             ?.groupValues
             ?.get(1)
@@ -76,7 +79,8 @@ object RetroArchHistory {
 
     private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull
 
-    private fun coreName(corePath: String): String? {
+    /** The core in the file at [corePath], or null for another file. */
+    fun coreName(corePath: String): String? {
         val file = corePath.substringAfterLast('/')
         return SUFFIXES.firstOrNull { file.endsWith(it) }?.let { file.removeSuffix(it) }
     }

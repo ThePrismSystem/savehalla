@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.ui.status.OlderSave
 import io.github.theprismsystem.savehalla.ui.versions.VersionsMessage
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
 import io.github.theprismsystem.savehalla.work.lockKeys
@@ -54,8 +55,10 @@ class VersionsEndToEndDeviceTest {
                     .orEmpty()
                     .any { it.id == version }
             }
+            val row = checkNotNull(open.state.value?.rows).single { it.id == version }
+            val asked = OlderSave.InRomm(row)
             val playing = e2e.read(SAVE)
-            rule.runOnUiThread { open.restore(version) }
+            rule.runOnUiThread { open.restore(asked) }
             e2e.await("the restore to be refused") { open.state.value?.message is VersionsMessage.Running }
             assertContentEquals(playing, e2e.read(SAVE))
             assertEquals(emptyList(), e2e.safetyCopies())
@@ -73,7 +76,7 @@ class VersionsEndToEndDeviceTest {
                 runBlocking { held.await() }
                 e2e.closeStandIn()
                 e2e.await("the stand-in to stop") { e2e.shell("pidof $STAND_IN_PACKAGE").isBlank() }
-                rule.runOnUiThread { open.restore(version) }
+                rule.runOnUiThread { open.restore(asked) }
                 Thread.sleep(LOCKED_MS)
                 assertIs<VersionsMessage.Working>(open.state.value?.message)
                 assertContentEquals(playing, e2e.read(SAVE))

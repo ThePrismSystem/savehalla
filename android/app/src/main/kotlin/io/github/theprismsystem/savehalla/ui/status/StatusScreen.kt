@@ -1,60 +1,47 @@
 package io.github.theprismsystem.savehalla.ui.status
 
-import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.view.ViewCompat
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.status.GameDetails
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusFilter
 import io.github.theprismsystem.savehalla.core.status.StatusList
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
-import io.github.theprismsystem.savehalla.ui.shell.LegendItem
-import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
-
-/** What the focus column shows for a game beyond its row. */
-data class FocusDetails(
-    val romId: Int?,
-    /** The sigil layout of the saves its versions are counted from, where known. */
-    val layout: String?,
-    val deviceAtMs: Long?,
-    val rommAtMs: Long?,
-    val emulatorVersion: String?,
-    val stateSlots: List<Int>,
-    val versions: Int?,
-)
 
 data class StatusUiState(
     val summary: Summary,
@@ -62,7 +49,7 @@ data class StatusUiState(
     /** Every other game with a save, by title. */
     val games: List<StatusRow>,
     /** By [StatusRow.key]. */
-    val details: Map<String, FocusDetails>,
+    val details: Map<String, GameDetails>,
     val onThor: Boolean,
     val lastCheckMs: Long?,
     val nowMs: Long,
@@ -74,6 +61,8 @@ data class StatusUiState(
     val notificationsOff: Boolean = false,
     /** SaveHalla has read RomM's games, so it knows which ones RomM lacks. */
     val rommRead: Boolean = true,
+    /** Saves also come down from RomM by themselves. */
+    val pulls: Boolean = false,
 ) {
     /** The game with [key], or the one the screen starts with. */
     fun focused(key: String?): StatusRow? =
@@ -97,6 +86,8 @@ data class StatusActions(
     val onAllowFiles: () -> Unit = {},
     val onAllowNotifications: () -> Unit = {},
     val onAddFolder: () -> Unit = {},
+    /** What the chosen game's panel shows, on whichever screen it is. */
+    val panel: PanelState = PanelState(),
 )
 
 /** Set on a game row that waits for the player's answer, which the row shows in amber. */
@@ -118,59 +109,66 @@ fun StatusScreen(
     actions: StatusActions,
     modifier: Modifier = Modifier,
     mode: SyncMode = SyncMode.BACKUP_ONLY,
-    /** The bottom screen shows the focused game and the face-button legend, so this screen drops both. */
+    /** The second screen shows the chosen game and what the buttons do, so this screen drops both. */
     panelElsewhere: Boolean = false,
 ) {
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = state.focused(selectedKey)
+    val panel = actions.panel
     val select = { row: StatusRow ->
         selectedKey = row.key
-        actions.onFocusGame(row)
+        panel.chosen(row)
     }
+    // A sync of it changes what RomM has.
+    LaunchedEffect(selected?.key, selected?.atMs) { selected?.let(actions.onFocusGame) }
+    val open = panel.pageOf(selected) != PanelPage.OVERVIEW
+    BackHandler(open, panel::back)
     var filter by rememberSaveable { mutableStateOf(StatusFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
     val shown =
         remember(state.needs, state.games, filter, query) { StatusList.of(state.needs, state.games, filter, query) }
     val lines = rememberLines(state.failures, shown, filter, query)
-    AnswerNextFromAnywhere(actions)
-    Column(
-        modifier.fillMaxSize().onButtonPress {
-            when (it) {
-                Key.ButtonX -> true.also { actions.onAnswerNext() }
-                Key.ButtonY -> selected?.takeIf(::canUpload)?.let(actions.onUploadNow) != null
-                else -> false
-            }
-        },
-    ) {
+    Column(modifier.fillMaxSize().gamepad(state, selected, actions).focusedWhile(open)) {
         StatusTitle(mode, filter, { filter = it }, query, { query = it })
         Headline(state, actions)
         val list = @Composable { listModifier: Modifier ->
             val empty = if (shown.isEmpty) emptyText(state, filter, query) else null
             GameList(state, shown, empty, lines, selected.takeIf { selectedKey != null }, select, actions, listModifier)
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val panel = @Composable { panelModifier: Modifier ->
-                selected?.takeUnless { panelElsewhere }?.let {
-                    FocusPanel(it, state, actions, panelModifier.testTag(FOCUS_COLUMN_TAG), scrolls = true)
-                }
-            }
-            if (maxWidth >= WIDE_DP.dp) {
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    list(Modifier.weight(1f))
-                    panel(Modifier.width(286.dp))
-                }
-            } else {
-                Column {
-                    list(Modifier.weight(1f))
-                    panel(Modifier.fillMaxWidth().heightIn(max = this@BoxWithConstraints.maxHeight * PANEL_SHARE))
-                }
-            }
+        val beside = selected.takeUnless { panelElsewhere }
+        ListAndPanel(open && !panelElsewhere, Modifier.weight(1f), list) { size, panelModifier ->
+            beside?.let { FramedPanel(it, state, actions, size, panelModifier.testTag(FOCUS_COLUMN_TAG)) }
         }
         ButtonLegend(
-            if (panelElsewhere) emptyList() else statusLegend(),
+            if (panelElsewhere) emptyList() else panelLegend(selected, panel, state.needs.isNotEmpty()),
             state.lastCheckMs?.let { stringResource(R.string.last_check, time(it, state.nowMs)) },
             Modifier.padding(top = 6.dp),
         )
+    }
+}
+
+/** The panel beside the list, or under it on a narrow screen, where a page that is [open] covers the list. */
+@Composable
+private fun ListAndPanel(
+    open: Boolean,
+    modifier: Modifier,
+    list: @Composable (Modifier) -> Unit,
+    panel: @Composable (PanelSize, Modifier) -> Unit,
+) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    if (maxWidth >= WIDE_DP.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            list(Modifier.weight(1f))
+            panel(PanelSize.COLUMN, Modifier.width(290.dp).fillMaxHeight())
+        }
+    } else {
+        // One height for all games, else a taller panel would cover the row that the player just went to.
+        val share = maxHeight * PANEL_SHARE
+        Column {
+            // Under an open page the list keeps its place and the focus.
+            list(Modifier.weight(1f).semantics { if (open) hideFromAccessibility() })
+            if (!open) panel(PanelSize.STRIP, Modifier.fillMaxWidth().height(share))
+        }
+        if (open) panel(PanelSize.STRIP, Modifier.fillMaxSize())
     }
 }
 
@@ -190,34 +188,11 @@ private fun emptyText(
         else -> stringResource(R.string.games_empty)
     }
 
-/** X opens the next question also while no row has the focus, as after a tap on the navigation rail. */
-@Composable
-private fun AnswerNextFromAnywhere(actions: StatusActions) {
-    val view = LocalView.current
-    val current by rememberUpdatedState(actions)
-    DisposableEffect(view) {
-        val listener =
-            ViewCompat.OnUnhandledKeyEventListenerCompat { _, event ->
-                val pressed = event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BUTTON_X
-                if (pressed && event.repeatCount == 0) current.onAnswerNext()
-                pressed
-            }
-        ViewCompat.addOnUnhandledKeyEventListener(view, listener)
-        onDispose { ViewCompat.removeOnUnhandledKeyEventListener(view, listener) }
-    }
-}
-
-/** What the face buttons do on the Status screen. */
-@Composable
-internal fun statusLegend(): List<LegendItem> =
-    listOf(
-        LegendItem("A", stringResource(R.string.action_older_saves)),
-        LegendItem("X", stringResource(R.string.legend_answer_next)),
-        LegendItem("Y", stringResource(R.string.action_upload_now)),
-        LegendItem("L1 R1", stringResource(R.string.legend_consoles)),
-    )
-
-internal fun canUpload(row: StatusRow) = !row.kind.asks && !row.kind.notBackedUp && row.kind != RowKind.UPLOADING
+internal fun canUpload(row: StatusRow) =
+    !row.kind.asks &&
+        !row.kind.notBackedUp &&
+        row.kind != RowKind.UPLOADING &&
+        row.kind != RowKind.ONLY_IN_ROMM
 
 /** RomM or this device can have older saves of [row], as RomM has its game. */
 internal fun hasOlderSaves(row: StatusRow) =
@@ -232,7 +207,7 @@ private fun Headline(
     val asks = summary is Summary.NeedsAnswer
     Column(Modifier.padding(top = 4.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            summaryText(summary),
+            summaryText(summary, state.onThor),
             Modifier.testTag(SUMMARY_TAG),
             style = MaterialTheme.typography.displaySmall,
             color = if (asks) Tokens.NeedsAnswer else Tokens.Text,
@@ -269,9 +244,13 @@ private fun uploadingText(games: List<String>): String =
         ?: pluralStringResource(R.plurals.status_uploading_many, games.size, games.size)
 
 @Composable
-private fun summaryText(summary: Summary): String =
+private fun summaryText(
+    summary: Summary,
+    onThor: Boolean,
+): String =
     when (summary) {
-        Summary.AllInRomm -> stringResource(R.string.status_all_in_romm)
+        Summary.AllInRomm ->
+            stringResource(if (onThor) R.string.status_all_in_romm_thor else R.string.status_all_in_romm)
         is Summary.Uploading -> uploadingText(summary.games)
         is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
         is Summary.Scanning -> pluralStringResource(R.plurals.status_scanning, summary.games, summary.games)

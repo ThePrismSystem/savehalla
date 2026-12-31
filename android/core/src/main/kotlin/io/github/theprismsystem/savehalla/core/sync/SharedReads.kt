@@ -22,7 +22,12 @@ internal class SharedReads(
         val read = READS.computeIfAbsent(file) { lazy { stored(game) ?: reader.identify(game) } }.value
         // A file without an ID may have one at the next try.
         if (read.identity == null) READS.remove(file) else mine += file
-        return read.copy(savedIn = game.savedIn, standsIn = game.standsIn, hashes = read.hashes ?: game.hashes)
+        return read.copy(
+            savedIn = game.savedIn,
+            onlyInRomm = game.onlyInRomm,
+            standsIn = game.standsIn,
+            hashes = read.hashes ?: game.hashes,
+        )
     }
 
     /** The library has what [identify] read by now. */

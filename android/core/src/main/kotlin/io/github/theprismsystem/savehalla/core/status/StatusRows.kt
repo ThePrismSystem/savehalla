@@ -33,7 +33,7 @@ data class StatusRow(
     val slot: Int? = null,
     /** The conflict a CONFLICT row asks about. */
     val conflict: ConflictKey? = null,
-    /** Why the last sync of a FAILED row failed. */
+    /** Why the last sync of a FAILED row failed, or that of the emulator of a QUEUED one. */
     val problem: String? = null,
     /** What it's a game for, as [io.github.theprismsystem.savehalla.core.games.Consoles] has it. */
     val console: String = "",
@@ -70,6 +70,9 @@ enum class RowKind {
 
     /** The game may be in RomM, but its saves can't be backed up. */
     LEFT_OUT,
+
+    /** RomM has a save of the game, and this device has none. */
+    ONLY_IN_ROMM,
     ;
 
     /** The saves stay on this device until the player changes something. */
@@ -185,7 +188,18 @@ object StatusRows {
         synced: StatusRow?,
     ): StatusRow {
         val match = game.match as? MatchResult.Matched
-        val row = synced ?: StatusRow(game.path, game.pkg, game.title, game.group, RowKind.QUEUED, null, null)
+        val first = if (game.onlyInRomm) RowKind.ONLY_IN_ROMM else RowKind.QUEUED
+        val row =
+            synced ?: StatusRow(
+                game.path,
+                game.pkg,
+                game.title,
+                game.group,
+                first,
+                null,
+                null,
+                problem = game.stopped.takeIf { first == RowKind.QUEUED },
+            )
         // A game that synced before can be left out since. What happens now, or went wrong, comes first.
         val settled = synced == null || synced.kind in SETTLED
         val reason =
@@ -298,7 +312,7 @@ object StatusRows {
         emulator: String,
     ): StatusRow {
         val retry = activity.waiting[key]
-        val pulled = record.pulledAtMs?.takeIf { it > (record.uploadedAtMs ?: Long.MIN_VALUE) }
+        val pulled = record.pulledAtMs?.takeIf { it > (record.sentAtMs ?: Long.MIN_VALUE) }
         val kind =
             when {
                 key in activity.uploading -> RowKind.UPLOADING
@@ -316,7 +330,7 @@ object StatusRows {
             title = title(key.path, match),
             emulator = emulator,
             kind = kind,
-            atMs = pulled ?: record.uploadedAtMs,
+            atMs = pulled ?: record.sentAtMs,
             retryAtMs = retryAt,
             problem = record.problem.takeIf { kind == RowKind.FAILED },
         )

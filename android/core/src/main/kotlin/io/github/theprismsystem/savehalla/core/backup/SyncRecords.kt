@@ -134,6 +134,8 @@ data class GameRecord(
     val sigilBehind: Boolean = false,
     /** The folders that held the save when it was last synced, as [EmulatorRun.foldersOf] gives them. */
     val saveFolders: Set<String> = emptySet(),
+    /** Where the save is, for the player: its file, or the folder of several, that with the most files first. */
+    val savePlaces: List<String> = emptyList(),
     /** The save was gone from the device after the last sync, so one that is there now is a new one. */
     val saveMissing: Boolean = false,
     /** The profile the save last synced is from, empty for none. Null in the records of alpha.3 and before. */
@@ -141,6 +143,9 @@ data class GameRecord(
 ) {
     /** What to tell the player of [errors]. */
     val problem: String? get() = errors.all.firstOrNull()
+
+    /** When a save or state last went to RomM. */
+    val sentAtMs: Long? get() = (states.values.map { it.rommAtMs } + uploadedAtMs).filterNotNull().maxOrNull()
 
     /** When a save or state last went to RomM or came from it, so when RomM's copy is known to be from. */
     val inRommAtMs: Long? get() = listOfNotNull(uploadedAtMs, pulledAtMs).maxOrNull()
@@ -213,6 +218,8 @@ data class StateRecord(
     val sha256: String,
     val version: String? = null,
     val folder: String? = null,
+    /** When RomM got it, by its own clock. Null where an older version noted the state. */
+    val rommAtMs: Long? = null,
 )
 
 /** [pkg]'s record of the game at [path]. */

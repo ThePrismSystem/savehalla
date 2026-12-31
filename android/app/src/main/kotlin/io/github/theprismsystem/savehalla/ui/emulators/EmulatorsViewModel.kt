@@ -71,11 +71,30 @@ class EmulatorsViewModel(
     fun watch(
         pkg: String,
         on: Boolean,
+    ) = change(setOf(pkg)) { if (on) it + pkg else it - pkg }
+
+    /** As [watch], for every supported emulator that is off. */
+    fun watchAll() {
+        val off =
+            state.value
+                ?.supported
+                .orEmpty()
+                .filter { !it.watched }
+                .map { it.pkg }
+                .toSet()
+        change(off) { it + off }
+    }
+
+    private fun change(
+        packages: Set<String>,
+        watched: (Set<String>) -> Set<String>,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val settings = graph.settings.update { it.copy(watched = if (on) it.watched + pkg else it.watched - pkg) }
+            val settings = graph.settings.update { it.copy(watched = watched(it.watched)) }
             if (settings.backupStarted) StartHelperWorker.enqueue(getApplication())
-            if (settings.backsUp(pkg)) SyncEmulatorWorker.enqueue(getApplication(), pkg, check = true)
+            packages.filter(settings::backsUp).forEach {
+                SyncEmulatorWorker.enqueue(getApplication(), it, check = true)
+            }
             changes.update { it + 1 }
         }
     }

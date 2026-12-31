@@ -71,12 +71,22 @@ fun SetupRoute(
                 ),
         ),
         emulatorState,
-        EmulatorsActions(
-            onWatch = { pkg, on ->
-                emulators.watch(pkg, on)
-                setup.refresh()
-            },
-            onProfile = emulators::profile,
-        ),
+        emulatorsActions(emulators, setup::refresh),
     )
 }
+
+/** What the player turns on counts for the step's button too. */
+private fun emulatorsActions(
+    emulators: EmulatorsViewModel,
+    refresh: () -> Unit,
+) = EmulatorsActions(
+    onWatch = { pkg, on ->
+        emulators.watch(pkg, on)
+        refresh()
+    },
+    onProfile = emulators::profile,
+    onWatchAll = {
+        emulators.watchAll()
+        refresh()
+    },
+)

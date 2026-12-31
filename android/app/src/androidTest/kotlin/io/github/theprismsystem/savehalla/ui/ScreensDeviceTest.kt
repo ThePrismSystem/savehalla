@@ -243,6 +243,27 @@ class ScreensDeviceTest {
     }
 
     @Test
+    fun allEmulatorsTurnOnAtOnce() {
+        val off = EmulatorRow(null, "org.ppsspp.ppsspp", "PPSSPP", "1.20", null, null, false, emptyList())
+        var rows by mutableStateOf(listOf(off, off.copy(pkg = "b", watched = true)))
+        var all = 0
+        rule.setContent {
+            SaveHallaTheme {
+                EmulatorsScreen(
+                    EmulatorsUiState(rows, emptyList(), emptyMap()),
+                    EmulatorsActions(onWatchAll = { all++ }),
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        rule.onNodeWithText(context.getString(R.string.emu_on, 1, 2)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.emu_turn_on_all)).performClick()
+        rule.runOnIdle { assertEquals(1, all) }
+        rows = rows.map { it.copy(watched = true) }
+        rule.onNodeWithText(text(R.string.emu_turn_on_all)).assertDoesNotExist()
+    }
+
+    @Test
     fun anEmulatorSaysWhichSavesHaveNoGameFile() {
         val row = EmulatorRow(null, "org.ppsspp.ppsspp", "PPSSPP", "1.20", null, null, true, emptyList())
         val titles = listOf("Daxter", "Patapon", "Lumines")

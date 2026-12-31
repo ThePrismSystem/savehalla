@@ -563,7 +563,10 @@ class BackupRunnerTest {
         assertEquals("dev-1", upload.deviceId)
         assertEquals("state at /root/$path", romm.bodies.last())
         val saved = assertNotNull(record(gshe))
-        assertEquals(StateRecord(1, "sha", "romm-GSHE01.s01", "/root/StateSaves"), saved.states.values.single())
+        assertEquals(
+            StateRecord(1, "sha", "romm-GSHE01.s01", "/root/StateSaves", 1_797_897_600_000),
+            saved.states.values.single(),
+        )
         assertEquals(entry(path), saved.snapshot[path])
         assertEquals(entry(gci(gshe)), saved.snapshot[gci(gshe)])
         assertEquals(emptyList(), tempDir.listFiles().orEmpty().toList())

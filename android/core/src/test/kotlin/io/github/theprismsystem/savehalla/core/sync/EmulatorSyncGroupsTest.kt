@@ -11,7 +11,6 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
@@ -23,7 +22,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Emulators synced one group of games at a time: RetroArch by core, melonDS by save folder. */
-class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
+class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
     private val melonPkg = "me.magnum.melondualds"
     private val melonPrefs = File(dir, "melon_preferences.xml")
     private val melon =
@@ -148,23 +147,6 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
         assertEquals(listOf(game.path), offer.games.map { it.target.game.path })
     }
 
-    private fun version(
-        romId: Int,
-        layout: String,
-        hash: String = "older",
-    ) = RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", hash, romId, layout, "dev-2")
-
-    private fun restore(
-        definitions: List<EmulatorDefinition>,
-        pkg: String,
-        game: File,
-        version: RommSave,
-    ): RestoreOutcome {
-        val sync = glanceSync(definitions)
-        val versions = Versions(twoWay().puller, access, { sync.glance(it, access) }, { emptyList() }, { false })
-        return runBlocking { versions.restore(game.path, version, pkg) }
-    }
-
     private fun launchCheck(
         definitions: List<EmulatorDefinition>,
         pkg: String,
@@ -181,48 +163,6 @@ class EmulatorSyncGroupsTest : EmulatorSyncFixture() {
 
     /** Whether a safety copy of [name] was kept before the restore. */
     private fun kept(name: String) = File(dir, "safety").walk().any { it.name == name }
-
-    private val raPkg = "com.retroarch.aarch64"
-    private val ra = File(dir, "retroarch").apply { mkdirs() }
-    private val raData = File(dir, "retroarch-data")
-    private val quest = GameIdentity("gba", "AGBQUEST", "AGBQUEST", "AGBQUEST", 0)
-    private val retroarch =
-        EmulatorDefinition(
-            "retroarch",
-            "RetroArch",
-            listOf(raPkg),
-            "libretro",
-            listOf("gba"),
-            mapOf("gba" to listOf("gba")),
-            listOf(ra.path),
-            states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)),
-            perCore = true,
-        )
-    private val raConfig =
-        "content_history_directory = \"${raData.path}\"\n" +
-            "libretro_info_path = \"${raData.path}/info\"\n"
-    private val webdav = "cloud_sync_enable = \"true\"\ncloud_sync_driver = \"webdav\"\n"
-
-    private fun retroArchGame(
-        history: Boolean = true,
-        config: String = raConfig,
-    ): File {
-        settings.update { it.copy(watched = setOf(raPkg), serverUrl = "https://romm.example") }
-        val game = File(games, "Quest (USA).gba").apply { writeText("rom") }
-        identities[game.name] = quest
-        roms += rom(9, "AGBQUEST", platform = "gba")
-        write("retroarch.cfg", config, ra)
-        File(raData, "info/mgba_libretro.info").apply { parentFile.mkdirs() }.writeText("corename = \"mGBA\"\n")
-        if (history) {
-            File(raData, "content_history.lpl")
-                .writeText(
-                    "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}]}",
-                )
-        }
-        return game
-    }
-
-    private fun raSync() = sync(listOf(dolphin, retroarch), forPackage = raPkg)
 
     @Test
     fun twoFilesOfOneRommGameInTwoCoresWaitForThePlayer() {

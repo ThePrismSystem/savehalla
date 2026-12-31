@@ -35,8 +35,6 @@ import io.github.theprismsystem.savehalla.ui.shell.Destination
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
-import io.github.theprismsystem.savehalla.ui.versions.VersionsActions
-import io.github.theprismsystem.savehalla.ui.versions.VersionsScreen
 
 /** First setup until backups have started, then the app's screens. */
 @Composable
@@ -79,7 +77,7 @@ private fun FirstSyncScreens(
     }
 }
 
-/** The three destinations, or what opens over them: a question, a game's versions, or a sign-in. */
+/** The three destinations, or what opens over them: a question or a sign-in. */
 @Composable
 fun AppScreens(models: AppModels) {
     val pickFolder =
@@ -88,7 +86,7 @@ fun AppScreens(models: AppModels) {
         }
     val addFolder = { pickFolder.launch(null) }
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
-    // Keeps what the player searched for and opened while a question or a game's older saves are over the screen.
+    // Keeps what the player searched for and opened while a question is over the screen.
     val screens = rememberSaveableStateHolder()
     if (!overlayShown(models.asks)) {
         val mode by models.settings.syncMode.collectAsStateWithLifecycle()
@@ -103,11 +101,9 @@ fun AppScreens(models: AppModels) {
 private fun overlayShown(asks: Asks): Boolean {
     val upload by asks.uploads.state.collectAsStateWithLifecycle()
     val question by asks.which.state.collectAsStateWithLifecycle()
-    val versions by asks.versions.state.collectAsStateWithLifecycle()
     val conflict by asks.conflict.state.collectAsStateWithLifecycle()
     val signIn = upload.signIn
     val open = question
-    val shown = versions
     val choice = conflict
     when {
         signIn != null -> {
@@ -117,19 +113,12 @@ private fun overlayShown(asks: Asks): Boolean {
             Surface(color = Tokens.Ground) { UploadSignInScreen(signIn, actions, asks.uploads::close) }
         }
         open != null -> Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
-        shown != null ->
-            Surface(color = Tokens.Ground) {
-                VersionsScreen(
-                    shown,
-                    VersionsActions(asks.versions::restore, asks.versions::close, asks.versions::restoreCopy),
-                )
-            }
         choice != null -> {
             val now = remember(choice.key) { System.currentTimeMillis() }
             Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
         }
     }
-    return signIn != null || open != null || shown != null || choice != null
+    return signIn != null || open != null || choice != null
 }
 
 @Composable
@@ -143,7 +132,10 @@ private fun Destinations(
         Destination.EMULATORS -> {
             val state by models.emulators.state.collectAsStateWithLifecycle()
             state?.let {
-                EmulatorsScreen(it, EmulatorsActions(models.emulators::watch, models.emulators::profile))
+                EmulatorsScreen(
+                    it,
+                    EmulatorsActions(models.emulators::watch, models.emulators::profile, models.emulators::watchAll),
+                )
             }
         }
         Destination.SETTINGS -> Settings(models, addFolder)
@@ -176,6 +168,7 @@ private fun Status(
                 onAllowFiles = { openFilesAccess(context) },
                 onAllowNotifications = { openNotificationSettings(context) },
                 onAddFolder = addFolder,
+                panel = models.status.panel,
             ),
             mode = mode,
             panelElsewhere = elsewhere,

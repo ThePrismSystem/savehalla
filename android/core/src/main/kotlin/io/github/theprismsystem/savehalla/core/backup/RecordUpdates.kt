@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import java.util.Base64
 
@@ -51,6 +52,13 @@ fun GameRecord.withState(
     state: StateRecord,
 ): GameRecord = copy(states = states + (path to state))
 
+/** What to note of the state in [slot] with the hash [sha256] in [folder], once it's the same as this one. */
+internal fun RommState.recordOf(
+    slot: Int,
+    sha256: String,
+    folder: String,
+) = StateRecord(slot, sha256, version, folder, RommTime.epochMs(updatedAt))
+
 /** These records with [state], as it is on the device, the same as [remote], and nothing left to ask about it. */
 internal fun SyncRecords.withSyncedState(
     pkg: String,
@@ -60,7 +68,7 @@ internal fun SyncRecords.withSyncedState(
 ): SyncRecords {
     val path = state.target.game.path
     return withGame(path, state.target.romId, pkg) {
-        it.withState(state.path, StateRecord(state.slot, state.sha256, remote.version, folder)).copy(
+        it.withState(state.path, remote.recordOf(state.slot, state.sha256, folder)).copy(
             snapshot = it.snapshot + (state.path to state.entry),
             errors = it.errors.stateSynced(state.path),
         )

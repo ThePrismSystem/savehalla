@@ -74,7 +74,9 @@ class RommCatalog(
 }
 
 /** RomM gives an archive's own size, though its hashes are those of the game inside. */
-val CatalogRom.isArchive: Boolean get() = fsName.substringAfterLast('.').lowercase() in ARCHIVES
+val CatalogRom.isArchive: Boolean get() = isArchive(fsName)
+
+internal fun isArchive(name: String): Boolean = name.substringAfterLast('.').lowercase() in ARCHIVES
 
 /** What a file of this game would be compared by, when only its name is known. */
 val CatalogRom.titleKeys: List<String>

@@ -339,6 +339,7 @@ Sources:
 - emulator-core/src/main/java/xendroid/compose/Application.java get_global_config_file: settings are xenia-canary.config.toml in the storage root, written by toml++
 - xenia/kernel/xam/content_manager.cc and content_manager.h SelectContentRoot: [Storage] content_root_secondary is a second content root; a \<XUID>/\<title id>/\<content type> folder is read from it while the content root has none
 - xenia/app/xenia_main.cc: [Storage] content_root moves the content folder, below the storage root when relative; XenDroid's storage root is getExternalFilesDir("compose") (Utils.get_storage_root_path)
+- xenia/kernel/title_id_utils.h and xenia/emulator.cc: content/\<XUID>/FFFE07D1/00010000/\<XUID> holds the profile of a player, with a file for each game played, and no save
 
 ## Peanuts Native
 
@@ -408,8 +409,22 @@ playlists, and the name of the core's folder in the core's `.info` file. If a ga
 core, the core of the playlist applies. The `.info` files of Mupen64Plus-Next give a different name from
 the core itself, so SaveHalla uses the name from the core.
 
-If you did not play a game in RetroArch yet, the game has no core, so it waits. The Status screen tells
-you this. It also tells you if SaveHalla cannot read the history or the `.info` file. The setting
+If RetroArch's history and playlists do not contain a game, SaveHalla looks for a save with the name of
+the game. It uses the core whose folder contains the newest of those saves. If the save is not in the
+folder of a core, SaveHalla looks in RetroArch's play time logs, which have a folder for each core.
+RetroArch writes a log when you close the game in its menu. If there is no log, SaveHalla uses the only
+installed core that plays the system. SaveHalla gets the installed cores from the folder in
+`libretro_directory`, and their systems from the `.info` files.
+
+In these cases, the game waits until you play it in RetroArch, and the Status screen tells you this:
+
+- Two or more installed cores play the system, and nothing above names one.
+- The core that made the newest save is not installed.
+- A game with the same file name could own the save, for example a Game Boy and a Game Boy Advance game
+  that you play in mGBA.
+- The game is in a zip file and has no save.
+
+The Status screen also tells you if SaveHalla cannot read the history or the `.info` file. The setting
 `content_history_path` names the history file.
 
 RetroArch keeps folders from Android's file picker as `saf://` links. SaveHalla reads each link as the
@@ -490,3 +505,6 @@ Sources:
 - playlist.c: an entry with no core of its own (DETECT) plays with the playlist's default_core_path
 - configuration.c auto_overrides_enable: off, no override file is loaded
 - frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in \<shared>/RetroArch
+- configuration.c libretro_directory: the folder of the installed cores
+- core_info.c: the .info file of a core names it in corename, and the systems it plays in database
+- runtime_file.c runtime_log_init: with content_runtime_log, on by default, closing a game writes \<runtime_log_directory, else playlists/logs>/\<corename>/\<game>.lrtl

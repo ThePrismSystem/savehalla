@@ -23,6 +23,7 @@ import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.ui.status.OlderSave
 import io.github.theprismsystem.savehalla.work.EmulatorTools
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -39,7 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The open Versions screen, if any: one game's saves in RomM and its safety copies, and restoring one of them. */
+/** The older saves the player looks at, if any: one game's in RomM and its safety copies. Restores them too. */
 class VersionsViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
@@ -75,16 +76,18 @@ class VersionsViewModel(
         current.value = null
     }
 
-    fun restore(id: Int) {
+    fun restore(save: OlderSave) {
         val game = opened ?: return
-        val version = game.saves.firstOrNull { it.id == id } ?: return
-        restore(game) { restore(game.path, version, game.pkg) }
-    }
-
-    fun restoreCopy(id: String) {
-        val game = opened ?: return
-        val copy = game.copies.firstOrNull { it.folder.name == id } ?: return
-        restore(game) { restoreCopy(game.path, copy, game.pkg) }
+        when (save) {
+            is OlderSave.InRomm ->
+                game.saves.firstOrNull { it.id == save.row.id }?.let { version ->
+                    restore(game) { restore(game.path, version, game.pkg) }
+                }
+            is OlderSave.Backup ->
+                game.copies.firstOrNull { it.folder.name == save.row.id }?.let { copy ->
+                    restore(game) { restoreCopy(game.path, copy, game.pkg) }
+                }
+        }
     }
 
     private fun restore(

@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ data class EmulatorsUiState(
 data class EmulatorsActions(
     val onWatch: (String, Boolean) -> Unit = { _, _ -> },
     val onProfile: (String, String) -> Unit = { _, _ -> },
+    val onWatchAll: () -> Unit = {},
 )
 
 @Composable
@@ -56,6 +58,8 @@ fun EmulatorsScreen(
                     color = Tokens.TextSecondary,
                 )
             }
+        } else {
+            item { TurnOn(state.supported, actions.onWatchAll) }
         }
         items(state.supported, key = { it.pkg }) { row -> Supported(row, state.chosenProfiles[row.pkg], actions) }
         if (state.unsupported.isNotEmpty()) {
@@ -85,6 +89,25 @@ fun EmulatorsScreen(
             }
         }
     }
+}
+
+/** How many of [rows] are on, and a way to turn on the others at once. */
+@Composable
+private fun TurnOn(
+    rows: List<EmulatorRow>,
+    onAll: () -> Unit,
+) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).bottomDivider(),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val on = rows.count { it.watched }
+    Text(
+        stringResource(R.string.emu_on, on, rows.size),
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Tokens.TextSecondary,
+    )
+    if (on < rows.size) TextButton(onAll) { Text(stringResource(R.string.emu_turn_on_all), color = Tokens.Link) }
 }
 
 @Composable

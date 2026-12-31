@@ -9,12 +9,15 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.GameKey
-import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.stateSlots
-import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.match.MatchResult
+import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.status.GameDetails
+import io.github.theprismsystem.savehalla.core.status.RommCopies
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
@@ -32,6 +35,8 @@ import io.github.theprismsystem.savehalla.work.queued
 import io.github.theprismsystem.savehalla.work.queuedPackages
 import io.github.theprismsystem.savehalla.work.statusData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +53,8 @@ class StatusViewModel(
 ) : AndroidViewModel(app) {
     private val graph = SyncGraph.get(app)
     private val work = WorkManager.getInstance(app)
-    private val versions = MutableStateFlow<Map<String, Int>>(emptyMap())
+    private val listed = MutableStateFlow<Map<String, RommCopies>>(emptyMap())
+    private var asking: Job? = null
     private val ticks = tickEvery(TICK_MS).map { System.currentTimeMillis() }
     private val focusedKey = MutableStateFlow<String?>(null)
     private val onScreen = MutableStateFlow(false)
@@ -63,6 +69,9 @@ class StatusViewModel(
     /** True while the bottom screen shows the focused game, so the Status screen leaves it out. */
     val panelElsewhere = MutableStateFlow(false)
 
+    /** What the panel shows, kept here so that a new activity shows the same. */
+    val panel = PanelState()
+
     val state: StateFlow<StatusUiState?> =
         combine(
             ticks,
@@ -73,8 +82,8 @@ class StatusViewModel(
         ) { now, sync, periodic, uploading, _ ->
             graph.clearSettled(getApplication<Application>())
             build(now, sync, periodic, uploading)
-        }.combine(versions) { state, counts ->
-            state.copy(details = state.details.mapValues { (key, d) -> d.copy(versions = counts[key]) })
+        }.combine(listed) { state, copies ->
+            state.copy(details = details(state.needs + state.games, copies))
         }.combine(graph.uploadingGame) { state, path ->
             state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
         }.flowOn(Dispatchers.IO)
@@ -105,7 +114,8 @@ class StatusViewModel(
             summary = StatusModel.summary(graph.statusInput(sync, titles, data.notBackedUp)),
             needs = data.needs,
             games = data.games,
-            details = (data.needs + data.games).associate { it.key to details(it, records, data.catalog) },
+            details = emptyMap(),
+            pulls = graph.settings.read().mode == SyncMode.TWO_WAY,
             rommRead = data.catalog.size > 0,
             onThor = Build.MODEL.contains(THOR, ignoreCase = true),
             lastCheckMs =
@@ -127,22 +137,17 @@ class StatusViewModel(
         )
     }
 
+    /** By [StatusRow.key], with what RomM [listed] for the games that had the focus. */
     private fun details(
-        row: StatusRow,
-        records: SyncRecords,
-        catalog: RommCatalog,
-    ): FocusDetails {
-        val record = row.pkg?.let { records.game(it, row.path) }
-        val rom = record?.let { catalog.byId(it.romId) }
-        return FocusDetails(
-            romId = rom?.id,
-            layout = row.pkg?.let { Versions.layoutOf(it, row.path, records, graph.definitions) },
-            deviceAtMs = record?.snapshot?.changedAtMs(),
-            rommAtMs = record?.inRommAtMs,
-            emulatorVersion = record?.emulatorVersion,
-            stateSlots = record?.stateSlots().orEmpty(),
-            versions = null,
-        )
+        rows: List<StatusRow>,
+        listed: Map<String, RommCopies>,
+    ): Map<String, GameDetails> {
+        val records = graph.records.read()
+        return rows.associate { row ->
+            val record = row.pkg?.let { records.game(it, row.path) }
+            val perCore = row.pkg?.let(graph.definitions::forPackage)?.perCore == true
+            row.key to GameDetails.of(record, listed[row.key]).copy(core = record?.layout?.takeIf { perCore })
+        }
     }
 
     /**
@@ -161,30 +166,36 @@ class StatusViewModel(
         onScreen.value = on
     }
 
-    /** Counts RomM's versions in the slot this device uploads to when a game gets focus. */
+    /** Asks RomM for the saves and save states of [row]'s game, once the focus has stayed on it for a moment. */
     fun focus(row: StatusRow) {
         focusedKey.value = row.key
-        val details = state.value?.details?.get(row.key)
-        val romId = details?.romId ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            val client = graph.romm() ?: return@launch
-            val settings = graph.settings.read()
-            val deviceId = settings.signedIn?.deviceId ?: return@launch
-            try {
-                val count =
-                    Versions
-                        .list(
-                            client.sync,
-                            romId,
-                            settings.versionSlots(deviceId, row.pkg),
-                            deviceId,
-                            details.layout,
-                        ).size
-                versions.update { it + (row.key to count) }
-            } catch (_: RommException) {
-                // The count waits for the next focus.
+        asking?.cancel()
+        asking =
+            viewModelScope.launch(Dispatchers.IO) {
+                delay(SETTLE_MS)
+                val client = graph.romm() ?: return@launch
+                val settings = graph.settings.read()
+                val deviceId = settings.signedIn?.deviceId ?: return@launch
+                val romId = romIdOf(row) ?: return@launch
+                val layout =
+                    row.pkg?.let { Versions.layoutOf(it, row.path, graph.records.read(), graph.definitions) }
+                try {
+                    val slots = settings.allVersionSlots(deviceId, row.pkg)
+                    val saves = Versions.list(client.sync, romId, slots, deviceId, layout)
+                    val copies = RommCopies.of(saves, client.sync.states(listOf(romId)), layout)
+                    listed.update { it + (row.key to copies) }
+                } catch (_: RommException) {
+                    // It waits for the next focus.
+                }
             }
-        }
+    }
+
+    private fun romIdOf(row: StatusRow): Int? {
+        val record = row.pkg?.let { graph.records.read().game(it, row.path) }
+        val library = graph.library.read().games
+        val match = { game: LocalGame -> Matcher { it }.match(game, graph.statusCache.catalog(), graph.answers.read()) }
+        return record?.romId
+            ?: (library.firstOrNull { it.path == row.path }?.let(match) as? MatchResult.Matched)?.rom?.id
     }
 
     fun uploadNow(row: StatusRow) {
@@ -196,6 +207,7 @@ class StatusViewModel(
     private companion object {
         const val TICK_MS = 5_000L
         const val STOP_MS = 5_000L
+        const val SETTLE_MS = 300L
         const val THOR = "Thor"
     }
 }

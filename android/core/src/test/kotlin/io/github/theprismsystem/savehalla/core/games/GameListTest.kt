@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.games
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
@@ -271,5 +272,50 @@ class GameListTest {
         assertEquals("ARMSX2", names["ps2"])
         val both = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("xyz.aethersx2.android", "com.armsx2"))
         assertEquals("NetherSX2 and ARMSX2", both["ps2"])
+    }
+
+    private fun away(
+        vararg packages: String,
+        path: String = "/g/zelda.iso",
+    ) = game(path, "gamecube").copy(savedIn = packages.toSet(), onlyInRomm = packages.toSet())
+
+    private fun rowsOf(
+        games: List<LocalGame>,
+        records: SyncRecords = SyncRecords(),
+        match: Map<String, MatchResult> = matches,
+    ) = GameList.rows(games, match, emulators, RowNotes(records, setOf("a", "b", "c")))
+
+    @Test
+    fun aSaveOnlyRommHasIsOneRowUnderTheEmulatorPlayedMost() {
+        val played = SyncRecords(games = mapOf(GameKey("b", "/g/other.iso") to GameRecord(5)))
+        val row = rowsOf(listOf(away("a", "b")), played).single()
+        assertEquals("b" to true, row.pkg to row.onlyInRomm)
+        // One that was never set up can't take the save.
+        val unset = played.copy(notSetUp = setOf("b"))
+        assertEquals("a", rowsOf(listOf(away("a", "b")), unset).single().pkg)
+    }
+
+    @Test
+    fun anEmulatorWithASaveHereHidesThoseWithout() {
+        val row = rowsOf(listOf(away("a", "b").copy(savedIn = setOf("a", "b", "c")))).single()
+        assertEquals("c" to false, row.pkg to row.onlyInRomm)
+    }
+
+    @Test
+    fun aGameWithNoSaveAnywhereOrOneUnderAnotherFileHasNoRow() {
+        assertEquals(emptyList(), rowsOf(listOf(away("a", path = "/g/homebrew.dol"))))
+        val twin = away("a", path = "/g/copy.iso")
+        val here = game("/g/zelda.iso", "gamecube").copy(savedIn = setOf("a"))
+        val match = matches + (twin.path to matches.getValue(here.path))
+        assertEquals(listOf(here.path), rowsOf(listOf(twin, here), match = match).map { it.path })
+    }
+
+    @Test
+    fun aGameThatWaitsNamesWhatStoppedItsEmulator() {
+        val here = listOf(game("/g/zelda.iso", "gamecube").copy(savedIn = setOf("a")))
+        val stopped = SyncRecords(emulatorErrors = mapOf("a" to EmulatorError("The folder is gone", 1)))
+        assertEquals("The folder is gone", rowsOf(here, stopped).single().stopped)
+        val ran = SyncRecords(emulatorErrors = mapOf("a" to EmulatorError("A note", 1, ran = true)))
+        assertEquals(null, rowsOf(here, ran).single().stopped)
     }
 }

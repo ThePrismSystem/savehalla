@@ -492,6 +492,7 @@ class EmulatorSync(
                 TwoWayResult(runner.backup.run(run, all.withoutOld(run, known)))
             }
         val outcome = result.outcome
+        stores.notePlaces(run, scanned.targets, plan)
         stores.records.update { all ->
             val asked = all.withProfileQuestion(pkg, outcome, settings.profiles[pkg])
             // A core's folder isn't the emulator's. Its run notes that one at the end.
@@ -541,12 +542,7 @@ class EmulatorSync(
             val short = cut + watch.cut
             val places = (plan as? CorePlan.Groups)?.groups.orEmpty().map { Place(it.definition, it.root, it) }
             if (plan is CorePlan.Groups) findGames(places, plan.waiting)
-            val saved =
-                stores.library
-                    .read()
-                    .withSaves(stores.records.read())
-                    .map { it.path }
-                    .toSet()
+            val saved = (plan as? CorePlan.Groups)?.waiting.orEmpty() + gamesToPull()
             stores.records.update { all ->
                 val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty().filter { it in saved }
                 all.copy(
@@ -581,6 +577,19 @@ class EmulatorSync(
                 }
             }
         }
+
+        /** The games whose save in RomM comes down once their core is known. */
+        private fun gamesToPull(): Set<String> =
+            if (stores.settings.read().pullsFor(pkg)) {
+                stores.library
+                    .read()
+                    .games
+                    .filter { pkg in it.savedIn }
+                    .map { it.path }
+                    .toSet()
+            } else {
+                emptySet()
+            }
 
         private suspend fun findGames(
             places: List<Place>,

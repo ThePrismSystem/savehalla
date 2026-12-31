@@ -6,6 +6,35 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Turn on all" turns on every emulator at once, during setup and on the Emulators screen.
+- The Details button of a game shows how SaveHalla found the game in RomM and where its save, save
+  states and game file are. It also shows the emulator's version or core, and the last sync.
+
+### Changed
+
+- Older saves now open on the second screen, or beside the list on a device with one screen. You can
+  use the gamepad to select a save and restore it.
+- A game now shows the time of its latest save and of its latest save state, for this device and for
+  RomM. Before, a game with only a save state showed "No save".
+- If only RomM has a save of a game, the game shows "Only in RomM" and tells you how to get the save.
+  Before, it showed "Waiting to sync", and could show one time for each emulator.
+- A save that waits to sync now gives the reason.
+- X goes to the next question only if there is a question.
+
+### Removed
+
+- L1 and R1 no longer go to a different console.
+
+### Fixed
+
+- SaveHalla can now sync more RetroArch games that you have not played since you installed SaveHalla.
+  It finds the core from the save's folder or RetroArch's play time logs, or uses the only installed
+  core for the system.
+- RetroArch games without a RetroArch save are no longer in the list of games that are not backed up.
+- XenDroid's profile files no longer count as a save of a game, such as Halo 3.
+
 ## [0.1.0-alpha.11] - 2026-12-31
 
 ### Added

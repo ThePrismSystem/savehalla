@@ -12,6 +12,8 @@ data class GroupState(
     val notBackedUp: Int = 0,
     /** Waiting for the player, in the list above the consoles. */
     val asking: Int = 0,
+    /** With a save in RomM and none on this device. */
+    val onlyInRomm: Int = 0,
 ) {
     /** What the console's own marks show: the state of its saves that most needs a look. */
     val kind: RowKind
@@ -20,6 +22,7 @@ data class GroupState(
                 asking > 0 -> RowKind.CONFLICT
                 failed > 0 -> RowKind.FAILED
                 underWay > 0 -> RowKind.WAITING
+                onlyInRomm == games -> RowKind.ONLY_IN_ROMM
                 // The others are in RomM.
                 notBackedUp == games -> RowKind.NOT_IN_ROMM
                 else -> RowKind.UPLOADED
@@ -34,6 +37,7 @@ data class GroupState(
                 rows.count { it.kind == RowKind.UPLOADING || it.kind == RowKind.WAITING || it.kind == RowKind.QUEUED },
                 rows.filter { it.kind.notBackedUp }.distinctBy { it.path }.size,
                 rows.count { it.kind.asks },
+                rows.filter { it.kind == RowKind.ONLY_IN_ROMM }.distinctBy { it.path }.size,
             )
     }
 }
