@@ -51,3 +51,14 @@ raw_run() {
   run helper_has_client "$connected" org.example.debug
   [ "$status" -ne 0 ]
 }
+
+@test "wifi_is_default tells Wi-Fi from mobile data that Android prefers" {
+  local mobile="  NetworkAgentInfo{network{100}  ni{MOBILE[HSPA] CONNECTED extra: x}"
+  local wifi="  NetworkAgentInfo{network{101}  ni{WIFI CONNECTED extra: }"
+  run wifi_is_default "Active default network: 100"$'\n'"$mobile"$'\n'"$wifi"
+  [ "$status" -ne 0 ]
+  run wifi_is_default "Active default network: 101"$'\n'"$mobile"$'\n'"$wifi"
+  [ "$status" -eq 0 ]
+  run wifi_is_default "Active default network: none"$'\n'"$mobile"
+  [ "$status" -ne 0 ]
+}

@@ -101,6 +101,28 @@ release_connected() {
   helper_has_client "$("$ADB" shell cat /proc/net/unix | tr -d '\r')" "$RELEASE_PKG"
 }
 
+# Whether Wi-Fi is the default network in $1, what `dumpsys connectivity` prints.
+wifi_is_default() {
+  awk '
+    /^Active default network: / { id = $4 }
+    /NetworkAgentInfo\{network\{/ && id != "" && index($0, "network{" id "}") && /ni\{WIFI / { found = 1 }
+    END { exit !found }
+  ' <<<"$1"
+}
+
+on_wifi() {
+  wifi_is_default "$("$ADB" shell dumpsys connectivity | tr -d '\r')"
+}
+
+# Makes Wi-Fi the emulator's default network. Android can fail to validate it there. It then prefers
+# mobile data, which is metered, and the game uploads wait for good.
+use_wifi() {
+  "$ADB" shell settings put global captive_portal_mode 0
+  "$ADB" shell svc wifi disable
+  "$ADB" shell svc wifi enable
+  wait_until "Wi-Fi is the default network" on_wifi
+}
+
 # Runs the minified release build: its helper has to start, and the app has to read its settings and
 # stay connected to the helper. R8 breaking a serializer or an entry point shows up nowhere else
 # before a release.
@@ -139,6 +161,7 @@ main() {
   "$ADB" wait-for-device
   # A run stopped halfway, or an earlier version of this script, may have left it permissive.
   "$ADB" shell setenforce 1
+  use_wifi
   gradle installDebug installDebugAndroidTest :fake-emulator:installDebug
 
   local apk
