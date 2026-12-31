@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.8] - 2026-12-30
+
 ### Added
 
 - You can choose a folder for SaveHalla's settings and save backups. You can then back up this folder
@@ -597,7 +599,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.8...HEAD
+[0.1.0-alpha.8]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
 [0.1.0-alpha.7]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
 [0.1.0-alpha.6]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
