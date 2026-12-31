@@ -5,15 +5,18 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.backup.SyncedAs
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
 import io.github.theprismsystem.savehalla.core.launch.holding
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
@@ -36,6 +39,9 @@ class SharedUnit(
     val file: File,
     val name: String,
     val hash: String,
+    val layout: String = "",
+    /** What RomM has it as, once it went up or came down. */
+    val synced: SyncedAs? = null,
 )
 
 /** An emulator's save of a game: its [hash], or null without one. */
@@ -153,14 +159,33 @@ class ShareSide(
         val units =
             paths.withIndex().mapNotNull { (i, path) ->
                 val file = File(folder, "$i.unit")
-                val taken = seen.holding(path)?.let { collect(it, path, file) } as? CollectResult.Collected
-                taken?.let { path to SharedUnit(file, it.artifact, it.contentHash) }
+                val from = seen.holding(path)
+                val taken = from?.let { collect(it, path, file) } as? CollectResult.Collected
+                taken?.let { path to unitOf(from, path, file, it) }
             }
         return if (running()) emptyMap() else units.toMap()
     }
 
-    /** Puts each of [units], by the game's path, in place of the emulator's save. The save from before is kept. */
-    suspend fun give(units: Map<String, SharedUnit>): Map<String, CopyOutcome> {
+    private fun unitOf(
+        from: LaunchGlance,
+        path: String,
+        file: File,
+        taken: CollectResult.Collected,
+    ): SharedUnit {
+        val record = puller.records.read().game(pkg, path)
+        val waits = from.plan.collect.any { it.game.path == path }
+        val synced = if (waits) null else SyncedAs.of(record)
+        return SharedUnit(file, taken.artifact, taken.contentHash, from.run.definition.layout, synced)
+    }
+
+    /**
+     * Puts each of [units], by the game's path, in place of the emulator's save. The save from before is kept.
+     * [same] says that the games are kept the same, so that RomM has one save for both emulators.
+     */
+    suspend fun give(
+        units: Map<String, SharedUnit>,
+        same: Boolean = false,
+    ): Map<String, CopyOutcome> {
         if (running()) return units.mapValues { CopyOutcome.Open }
         val glances = glance()
         return units.mapValues { (path, unit) ->
@@ -171,8 +196,12 @@ class ShareSide(
             } else {
                 val here = SaveFiles(seen.plan.entries[path].orEmpty())
                 val pass = seen.run.pullPass(access) { !running() }
+                // In two-way sync, emulators with one layout share their saves in RomM anyway.
+                val oneInRomm =
+                    puller.settings().mode == SyncMode.TWO_WAY && unit.layout == seen.run.definition.layout
+                val synced = unit.synced?.takeIf { same || oneInRomm }
                 puller.records
-                    .askedByPlayer(GameKey(pkg, path)) { puller.restoreUnit(pass, target, unit, here) }
+                    .askedByPlayer(GameKey(pkg, path)) { puller.restoreUnit(pass, target, unit, here, synced) }
                     .toCopy()
             }
         }

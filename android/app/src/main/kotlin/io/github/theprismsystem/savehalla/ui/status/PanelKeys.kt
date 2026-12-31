@@ -22,7 +22,7 @@ class PanelKeys(
         val page = panel.pageOf(row)
         return when {
             !down -> (key == held).also { if (it) held = null }
-            page == PanelPage.OVERVIEW -> !repeats && opensDetails(key, row)
+            page == PanelPage.OVERVIEW -> !repeats && opens(key, row)
             // A keyboard can go to a button of the page, which Enter then presses.
             panel.buttonFocused && key in CLICKS -> false
             repeats && key !in STEPS -> true
@@ -30,13 +30,16 @@ class PanelKeys(
         }.also { if (it && down) held = key }
     }
 
-    private fun opensDetails(
+    private fun opens(
         key: Key,
         row: StatusRow?,
     ): Boolean {
-        if (key !in MENU || row == null || row.kind.asks) return false
-        panel.show(row, PanelPage.DETAILS)
-        return true
+        if (row == null) return false
+        val details = key in MENU && !row.kind.asks
+        val use = key == Key.ButtonR1 && row.usable
+        if (details) panel.show(row, PanelPage.DETAILS)
+        if (use) panel.openUse(row)
+        return details || use
     }
 
     private fun inPage(
@@ -48,7 +51,7 @@ class PanelKeys(
             in STEPS -> panel.move(STEPS.getValue(key))
             in ACCEPT -> accept(page)
             in MENU -> if (page == PanelPage.DETAILS) panel.back()
-            in IDLE -> Unit
+            in IDLE -> if (page == PanelPage.USE && key == Key.ButtonX) panel.use.copy()
             else -> return false
         }
         return true
@@ -58,6 +61,7 @@ class PanelKeys(
         when (page) {
             PanelPage.OLDER -> panel.ask(panel.picked)
             PanelPage.CONFIRM -> panel.restore()
+            PanelPage.USE -> panel.use.accept()
             else -> Unit
         }
     }
@@ -70,6 +74,6 @@ class PanelKeys(
         val ACCEPT = CLICKS + Key.ButtonA
 
         /** Buttons that would work the list behind an open page. */
-        val IDLE = setOf(Key.ButtonX, Key.ButtonY, Key.DirectionLeft, Key.DirectionRight)
+        val IDLE = setOf(Key.ButtonX, Key.ButtonY, Key.ButtonR1, Key.DirectionLeft, Key.DirectionRight)
     }
 }

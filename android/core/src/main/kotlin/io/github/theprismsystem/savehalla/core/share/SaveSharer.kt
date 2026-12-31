@@ -92,7 +92,7 @@ class SaveSharer(
     private suspend fun copy(steps: Map<String, SharePlan>): Set<String> {
         val changed = mutableSetOf<String>()
         steps.copiesBySource().forEach { (from, wanted) ->
-            exchange.copy(from, wanted).forEach { (pkg, outcomes) ->
+            exchange.copy(from, wanted, same = true).forEach { (pkg, outcomes) ->
                 val done = outcomes.filterValues { it == CopyOutcome.Copied }.keys
                 if (done.isNotEmpty()) {
                     changed += pkg

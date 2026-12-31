@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
@@ -39,6 +40,17 @@ class ShareSavesWorker(
     companion object {
         private const val KEY_PACKAGE = "package"
         private const val NAME = "share-saves"
+
+        /**
+         * As [enqueue], after [pkg] closed without a network. With one, its sync queues the run once the save is in
+         * RomM, so that the others need not send it too.
+         */
+        fun enqueueOffline(
+            context: Context,
+            pkg: String,
+        ) {
+            if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) enqueue(context, pkg)
+        }
 
         /** Queues a run for the games of [pkg], or of all emulators, unless no game is kept the same. */
         fun enqueue(

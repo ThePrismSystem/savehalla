@@ -10,6 +10,8 @@ import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
@@ -21,6 +23,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
@@ -73,6 +76,9 @@ class SaveSharerTest {
     /** Told of each restore before it writes, by package. */
     private var beforeWrite: (String) -> Unit = {}
     private val refusing = mutableSetOf<String>()
+
+    /** The emulators whose saves are still to go to RomM. */
+    private val unsent = mutableSetOf<String>()
 
     /** The save folders whose format gives a save a hash of its own. */
     private val rewriting = mutableSetOf<String>()
@@ -135,6 +141,11 @@ class SaveSharerTest {
             { pkg in open },
         ) { LaunchGlances(listOf(glance(pkg))) }
 
+    private var layoutOfArms = "armsx1"
+
+    private fun definitionOf(pkg: String) =
+        definitions.single { it.id == pkg }.let { if (pkg == ARMS) it.copy(layout = layoutOfArms) else it }
+
     private fun glance(pkg: String): LaunchGlance {
         val root = root(pkg)
         val targets =
@@ -151,8 +162,8 @@ class SaveSharerTest {
                     emptyMap()
                 }
             }
-        val run = EmulatorRun(pkg, definitions.single { it.id == pkg }, root.path, emptyList(), emptyMap())
-        return LaunchGlance(run, targets, BackupPlan(emptyList(), emptyList(), entries))
+        val run = EmulatorRun(pkg, definitionOf(pkg), root.path, emptyList(), emptyMap())
+        return LaunchGlance(run, targets, BackupPlan(targets.filter { pkg in unsent }, emptyList(), entries))
     }
 
     private val collector =
@@ -485,5 +496,52 @@ class SaveSharerTest {
             assertEquals(setOf(DUCK, RETRO), sharer.run().changed)
             assertEquals(listOf("three", "three", "three"), saves())
             assertTrue(shared.read().questions.isEmpty())
+        }
+
+    private fun sent(pkg: String) =
+        records.update { all ->
+            all.withGame(FF7, 1, pkg) {
+                it.copy(
+                    contentHash = "in RomM",
+                    slot = "autosave",
+                    syncedSaveAt = "2026-12-24",
+                    syncedLayout = "duckstation",
+                )
+            }
+        }
+
+    private fun record(pkg: String) = checkNotNull(records.read().game(pkg, FF7))
+
+    @Test
+    fun aCopyOfASaveInRommIsNotSentAgain() =
+        runTest {
+            play(DUCK, "one")
+            sent(DUCK)
+            sharer.run()
+            val copy = record(ARMS)
+            assertEquals(
+                listOf("in RomM", "autosave", "duckstation"),
+                listOf(copy.contentHash, copy.slot, copy.syncedLayout),
+            )
+            assertFalse(copy.putBackHere)
+            unsent += DUCK
+            play(DUCK, "two")
+            sharer.run()
+            assertTrue(record(ARMS).putBackHere)
+        }
+
+    @Test
+    fun aSingleCopyIsSentUnlessBothShareTheirSavesInRomm() =
+        runTest {
+            play(DUCK, "one")
+            sent(DUCK)
+            exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertTrue(record(ARMS).putBackHere)
+            layoutOfArms = "duckstation"
+            exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertTrue(record(ARMS).putBackHere)
+            settings = settings.copy(mode = SyncMode.TWO_WAY)
+            exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertFalse(record(ARMS).putBackHere)
         }
 }

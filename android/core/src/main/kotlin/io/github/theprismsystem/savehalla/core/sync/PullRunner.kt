@@ -11,7 +11,7 @@ import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
-import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.SyncedAs
 import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.forRom
@@ -141,7 +141,7 @@ class PullRunner(
         overwriteLocal: Boolean,
     ): PullOutcome =
         downloadAndRestore(pass, target, remote) { identity, unit ->
-            SaveRestore(target, identity, NamedUnit(unit, remote.fileName), here, overwriteLocal, remote)
+            SaveRestore(target, identity, NamedUnit(unit, remote.fileName), here, overwriteLocal, SyncedAs.of(remote))
         }
 
     /**
@@ -165,21 +165,22 @@ class PullRunner(
         }
 
     /**
-     * Puts the save [unit] of another emulator in place of the game's files [here]. As after [restoreVersion],
-     * the next sync uploads it as the newest.
+     * Puts the save [unit] of another emulator in place of the game's files [here]. With [synced], RomM has that
+     * save already, for both emulators. Else the next sync uploads it as the newest, as after [restoreVersion].
      */
     suspend fun restoreUnit(
         pass: PullPass,
         target: GameTarget,
         unit: SharedUnit,
         here: SaveFiles,
+        synced: SyncedAs? = null,
     ): PullOutcome {
         val identity = target.game.identity
         return when {
             identity == null -> records.failed(target, pass.run.pkg, NO_ID)
             !pass.proceed() -> PullOutcome.Running
             pass.changedSince(here.seen) -> PullOutcome.Conflict
-            else -> restore(pass, SaveRestore(target, identity, NamedUnit(unit.file, unit.name), here, true, null))
+            else -> restore(pass, SaveRestore(target, identity, NamedUnit(unit.file, unit.name), here, true, synced))
         }
     }
 
@@ -510,7 +511,7 @@ private class SaveRestore(
     val unit: NamedUnit,
     val here: SaveFiles,
     val overwriteLocal: Boolean,
-    val pulled: RommSave?,
+    val pulled: SyncedAs?,
 )
 
 /** Whether any of the save files [seen], by path below the save root, is gone or changed. */
@@ -543,12 +544,8 @@ private fun restored(
                 restored
             } else {
                 restored
-                    .syncedWith(
-                        SyncedBase.of(pulled),
-                        Settings.SHARED_SLOT,
-                        pulled.updatedAt,
-                        pulled.emulator,
-                    ).copy(
+                    .syncedWith(pulled.base, pulled.slot, pulled.updatedAt, pulled.layout)
+                    .copy(
                         layout = run.definition.layout,
                         saveFolders = run.foldersOf(save.target, save.here.paths.toSet()),
                         pulledAtMs = nowMs,

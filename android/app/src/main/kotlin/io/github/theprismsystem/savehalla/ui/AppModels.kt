@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.ui.games.WhichSaveViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
 import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
+import io.github.theprismsystem.savehalla.ui.share.WhichSavesViewModel
 import io.github.theprismsystem.savehalla.ui.status.PanelPage
 import io.github.theprismsystem.savehalla.ui.status.PanelState
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
@@ -27,11 +28,15 @@ class AppModels(
     val update: UpdateViewModel,
 )
 
-/** What SaveHalla can't tell by itself: which game a file is, which core plays it, which game a save is from. */
+/**
+ * What SaveHalla can't tell by itself: which game a file is, which core plays it, which game a save is
+ * from, and which of several saves to keep.
+ */
 class Questions(
     val which: WhichGameViewModel,
     val core: WhichCoreViewModel,
     val save: WhichSaveViewModel,
+    val saves: WhichSavesViewModel,
 )
 
 /**
@@ -51,6 +56,7 @@ class Asks(
             RowKind.WHICH_GAME -> questions.which.open(row.path)
             RowKind.WHICH_CORE -> questions.core.open(row)
             RowKind.WHICH_SAVE -> questions.save.open(row)
+            RowKind.WHICH_SAVES -> questions.saves.open()
             RowKind.CONFLICT -> row.conflict?.let(conflict::open)
             else -> openOlder(row)
         }

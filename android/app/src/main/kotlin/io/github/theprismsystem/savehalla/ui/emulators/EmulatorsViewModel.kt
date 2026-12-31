@@ -61,7 +61,13 @@ class EmulatorsViewModel(
                 settings,
                 facts,
             )
-        return EmulatorsUiState(supported, unsupported, settings.profiles)
+        val targets = graph.shares.targets()
+        val partners =
+            supported
+                .associate { it.pkg to targets.partners(it.pkg).map(graph::nameOf).sorted() }
+                .filterValues { it.isNotEmpty() }
+        val same = settings.sameSaves.all.takeIf { partners.isNotEmpty() || it }
+        return EmulatorsUiState(supported, unsupported, settings.profiles, same, partners)
     }
 
     /**
@@ -96,6 +102,28 @@ class EmulatorsViewModel(
                 SyncEmulatorWorker.enqueue(getApplication(), it, check = true)
             }
             changes.update { it + 1 }
+        }
+    }
+
+    /**
+     * Keeps the save of every game the same in all emulators, or stops that. [onAsk] opens the question for the
+     * games whose emulators have different saves.
+     */
+    fun keepSame(
+        on: Boolean,
+        onAsk: () -> Unit,
+    ) {
+        // In the app's own scope: leaving the screen must not stop a copy between two files.
+        graph.scope.launch {
+            val settings = graph.settings.update { it.copy(sameSaves = it.sameSaves.copy(all = on)) }
+            changes.update { it + 1 }
+            graph.shares.run()
+            if (on) {
+                onAsk()
+            } else {
+                // Each goes back to its own saves in RomM, so what it has now goes up as its own.
+                graph.checkAll(settings)
+            }
         }
     }
 

@@ -40,6 +40,36 @@ class ShareTargets(
             .map { ShareTarget(it, hasOf(game, from, it)) }
     }
 
+    /** The emulators that can use saves of [pkg], for one of its consoles or more. */
+    fun partners(pkg: String): List<String> {
+        val own = definitions.forPackage(pkg)
+        val beside = definitions.sharingFolder(pkg, settings.watched, records.saveRoots)
+        return settings.watched.filter { other ->
+            val theirs = definitions.forPackage(other)
+            other !in beside && own != null && theirs != null && own.sharesWith(theirs)
+        }
+    }
+
+    private fun EmulatorDefinition.sharesWith(other: EmulatorDefinition): Boolean =
+        platforms.any { console ->
+            val family = SaveFamilies.layoutsWith(layout, console)
+            val theirs = SaveFamilies.layoutsWith(other.layout, console)
+            // RetroArch has the layout of the core that plays the game, so a console with a family is enough.
+            val known = if (perCore) theirs else family
+            console in other.platforms &&
+                if (perCore || other.perCore) known.size > 1 else other.layout in family
+        }
+
+    /** The emulators that have a save of the game at [path], as [from] does. */
+    fun playing(
+        path: String,
+        from: String,
+    ): Set<String> =
+        records.games.keys
+            .filter { it.path == path && it.pkg in settings.watched }
+            .map { it.pkg }
+            .toSet() + from
+
     /** When the save of the game at [path] in [pkg] last changed, as the last sync saw it. */
     fun changedAtMs(
         path: String,

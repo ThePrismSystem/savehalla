@@ -33,6 +33,7 @@ import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupRoute
 import io.github.theprismsystem.savehalla.ui.setup.SetupUiState
+import io.github.theprismsystem.savehalla.ui.share.WhichSavesScreen
 import io.github.theprismsystem.savehalla.ui.shell.AppShell
 import io.github.theprismsystem.savehalla.ui.shell.Destination
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
@@ -142,8 +143,10 @@ private fun questionShown(questions: Questions): Boolean {
     val which by questions.which.state.collectAsStateWithLifecycle()
     val core by questions.core.state.collectAsStateWithLifecycle()
     val save by questions.save.state.collectAsStateWithLifecycle()
+    val saves by questions.saves.state.collectAsStateWithLifecycle()
     val game = which
     val played = core
+    val different = saves
     val owned = save
     when {
         game != null ->
@@ -158,8 +161,14 @@ private fun questionShown(questions: Questions): Boolean {
             Surface(color = Tokens.Ground) {
                 WhichSaveScreen(owned, questions.save::answer, questions.save::close)
             }
+        different != null -> {
+            val now = remember(different) { System.currentTimeMillis() }
+            Surface(color = Tokens.Ground) {
+                WhichSavesScreen(different, now, questions.saves::answer, questions.saves::close)
+            }
+        }
     }
-    return listOfNotNull(game, played, owned).isNotEmpty()
+    return listOfNotNull(game, played, owned, different).isNotEmpty()
 }
 
 @Composable
@@ -175,7 +184,11 @@ private fun Destinations(
             state?.let {
                 EmulatorsScreen(
                     it,
-                    EmulatorsActions(models.emulators::watch, models.emulators::profile, models.emulators::watchAll),
+                    EmulatorsActions(
+                        models.emulators::watch,
+                        models.emulators::profile,
+                        models.emulators::watchAll,
+                    ) { on -> models.emulators.keepSame(on, models.asks.questions.saves::open) },
                 )
             }
         }

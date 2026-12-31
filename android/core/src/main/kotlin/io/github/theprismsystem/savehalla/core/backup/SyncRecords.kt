@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.backup
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -217,6 +218,29 @@ fun GameRecord.syncedWith(
         saveMissing = false,
         errors = errors.saveSynced(),
     )
+
+/** A save as RomM has it: its [base] to compare with, its [slot], when it last changed and the [layout] it's in. */
+class SyncedAs(
+    val base: SyncedBase,
+    val slot: String,
+    val updatedAt: String?,
+    val layout: String?,
+) {
+    companion object {
+        fun of(save: RommSave) = SyncedAs(SyncedBase.of(save), Settings.SHARED_SLOT, save.updatedAt, save.emulator)
+
+        /** The save [record] was last synced with, if any. */
+        fun of(record: GameRecord?): SyncedAs? {
+            val base = record?.base
+            val slot = record?.slot
+            return if (base == null || slot == null) {
+                null
+            } else {
+                SyncedAs(base, slot, record.syncedSaveAt, record.syncedLayout ?: record.layout)
+            }
+        }
+    }
+}
 
 /** Why each part of a game last failed to sync, until that part syncs: [states] by the file's path below the root. */
 @Serializable

@@ -118,4 +118,32 @@ class ShareTargetsTest {
         assertEquals(9, targets.changedAtMs(FF7, DUCK))
         assertNull(targets.changedAtMs(FF7, ARMS))
     }
+
+    @Test
+    fun partnersCanUseOneAnothersSaves() {
+        val retro = definition(RETRO, "retroarch", perCore = true).copy(platforms = listOf("psx", "gba"))
+        val gba = listOf("org.gba", "org.gba2").map { definition(it, "mgba", "gba") }
+        val all = definitions.filter { it.id != RETRO } + retro + gba
+        val watching = settings.copy(watched = settings.watched + "org.gba" + "org.gba2")
+        val targets = ShareTargets(watching, SyncRecords(), ShareRecords(), all)
+        assertEquals(listOf(ARMS, RETRO), targets.partners(DUCK).sorted())
+        assertEquals(listOf(ARMS, DUCK), targets.partners(RETRO).sorted())
+        assertEquals(listOf("org.gba2"), targets.partners("org.gba"))
+        assertEquals(emptyList(), targets.partners(PSP))
+        assertEquals(emptyList(), targets.partners("org.unknown"))
+    }
+
+    @Test
+    fun theEmulatorsThatHaveTheGameAreKnown() {
+        val records =
+            SyncRecords(
+                mapOf(
+                    GameKey(ARMS, FF7) to GameRecord(1),
+                    GameKey("org.off", FF7) to GameRecord(1),
+                    GameKey(RETRO, "/x") to GameRecord(2),
+                ),
+            )
+        val targets = ShareTargets(settings, records, ShareRecords(), definitions)
+        assertEquals(setOf(ARMS, DUCK), targets.playing(FF7, DUCK))
+    }
 }

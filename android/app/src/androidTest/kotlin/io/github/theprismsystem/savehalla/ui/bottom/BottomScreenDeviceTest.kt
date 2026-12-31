@@ -17,9 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.ui.share.UseRow
+import io.github.theprismsystem.savehalla.ui.share.UseUiState
 import io.github.theprismsystem.savehalla.ui.status.FOCUS_COLUMN_TAG
 import io.github.theprismsystem.savehalla.ui.status.FocusUi
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
@@ -149,5 +152,21 @@ class BottomScreenDeviceTest {
 
     private companion object {
         const val WAIT_MS = 10_000L
+    }
+
+    @Test
+    fun theOtherEmulatorsShowOnTheSecondDisplay() {
+        val usable = row.copy(usable = true)
+        focused.value = FocusUi(usable, state.copy(games = listOf(usable)))
+        addDisplay()
+        val controller = show()
+        rule.waitUntil(WAIT_MS) { controller.showing.value }
+        val context = instrumentation.targetContext
+        rule.onNode(hasText(context.getString(R.string.action_use)) and hasClickAction()).performClick()
+        rule.runOnIdle {
+            actions.panel.use.state =
+                UseUiState("Dolphin", now, listOf(UseRow("org.other", "Other", ShareTarget.Has.NO_SAVE)))
+        }
+        rule.onNode(hasText("Other") and hasAnyAncestorTagged(BOTTOM_SCREEN_TAG)).assertIsDisplayed()
     }
 }

@@ -1,9 +1,12 @@
 package io.github.theprismsystem.savehalla.e2e
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.savehalla.MainActivity
+import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.SameSaves
@@ -57,7 +60,9 @@ class SameSavesEndToEndDeviceTest {
                 }
                 e2e.await("save $round in RomM", UPLOAD_TIMEOUT_MS) {
                     val romm = e2e.admin()
-                    romm.saves(romm.romId(DISC)).any { data(romm.content(it.getInt("id"))).contentEquals(data(played)) }
+                    val saves = romm.saves(romm.romId(DISC))
+                    saves.size == round + 1 &&
+                        saves.any { data(romm.content(it.getInt("id"))).contentEquals(data(played)) }
                 }
             }
         }
@@ -75,6 +80,40 @@ class SameSavesEndToEndDeviceTest {
                 }
             assertEquals(mapOf<String, CopyOutcome>(SECOND_PACKAGE to CopyOutcome.Copied), copied)
             assertContentEquals(data(played), second()?.let(::data))
+        }
+    }
+
+    @Test
+    fun differentSavesWaitForTheAnswer() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            start(SyncMode.TWO_WAY, same = false)
+            val older = e2e.playOnce()
+            e2e.await("the first save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().isNotEmpty() }
+            runBlocking {
+                e2e.graph.shares.copy(File(e2e.folder, DISC).path, STAND_IN_PACKAGE, listOf(SECOND_PACKAGE))
+            }
+            val newer = e2e.playOnce()
+            e2e.graph.settings.update { it.copy(sameSaves = SameSaves(all = true)) }
+            runBlocking { e2e.graph.shares.run() }
+            e2e.await("the newer save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().size == 2 }
+            assertEquals(
+                emptyMap(),
+                e2e.graph.records
+                    .read()
+                    .conflicts,
+            )
+            assertContentEquals(data(older), second()?.let(::data))
+
+            val answer = hasText(e2e.text(R.string.action_answer)) and hasClickAction()
+            e2e.await("the question") { e2e.exists(answer) }
+            e2e.click(answer)
+            // The save of the stand-in, played last, is chosen.
+            val use = hasText(e2e.text(R.string.saves_use)) and hasClickAction()
+            e2e.await("the choice") { e2e.exists(use) }
+            e2e.click(use)
+            e2e.await("the chosen save in the second emulator", UPLOAD_TIMEOUT_MS, ::known) {
+                second()?.let(::data)?.contentEquals(data(newer)) == true
+            }
         }
     }
 }

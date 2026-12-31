@@ -4,13 +4,16 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -22,11 +25,16 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.CardSave
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.core.share.CopyOutcome
+import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.GameDetails
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.SaveTimes
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.ui.share.KEEP_SAME_TAG
+import io.github.theprismsystem.savehalla.ui.share.UseRow
+import io.github.theprismsystem.savehalla.ui.share.UseUiState
 import io.github.theprismsystem.savehalla.ui.shell.LEGEND_TAG
 import io.github.theprismsystem.savehalla.ui.status.OlderSave
 import io.github.theprismsystem.savehalla.ui.status.PanelPage
@@ -268,5 +276,64 @@ class GamePanelDeviceTest {
         rule.runOnIdle { assertEquals(listOf<OlderSave>(OlderSave.InRomm(versions[1])), restored) }
         // Letting go of the button doesn't open the older saves again.
         rule.runOnIdle { assertEquals(PanelPage.OVERVIEW, panel.pageOf(row)) }
+    }
+
+    private val copied = mutableListOf<List<String>>()
+
+    private fun openUse(state: UseUiState) {
+        panel.use.onCopy = copied::add
+        show(row.copy(usable = true))
+        tap(R.string.action_use)
+        rule.runOnIdle { panel.use.state = state }
+    }
+
+    private val others =
+        listOf(
+            UseRow("org.arms", "ARMSX1", ShareTarget.Has.NO_SAVE),
+            UseRow("org.retro", "RetroArch", ShareTarget.Has.OWN_SAVE, now - 100_000_000),
+        )
+
+    @Test
+    fun aSaveIsCopiedToTheChosenEmulators() {
+        openUse(UseUiState("DuckStation", now, others))
+        sees(text(R.string.use_starts))
+        sees(text(R.string.use_replaces))
+        rule.onNode(hasText("RetroArch") and isToggleable()).performScrollTo().performClick()
+        rule.onNodeWithText(context.resources.getQuantityString(R.plurals.use_copy_to, 1, 1)).performClick()
+        assertEquals(listOf(listOf("org.arms")), copied)
+        rule.runOnIdle {
+            panel.use.state =
+                UseUiState(
+                    "DuckStation",
+                    now,
+                    listOf(
+                        others[0].copy(has = ShareTarget.Has.SAME_SAVE, outcome = CopyOutcome.Copied),
+                        others[1].copy(outcome = CopyOutcome.Open),
+                    ),
+                )
+        }
+        sees(text(R.string.use_has))
+        sees(text(R.string.use_open, "RetroArch"))
+    }
+
+    @Test
+    fun theSwitchKeepsTheSavesTheSame() {
+        val kept = mutableListOf<Boolean>()
+        panel.use.onKeepSame = kept::add
+        openUse(UseUiState("DuckStation", now, others))
+        rule.onNodeWithTag(KEEP_SAME_TAG).performScrollTo().performClick()
+        assertEquals(listOf(true), kept)
+        rule.runOnIdle { panel.use.state = UseUiState("DuckStation", now, others, same = true) }
+        sees(text(R.string.use_same_body))
+        rule.onNodeWithText(text(R.string.use_copy), substring = true).assertDoesNotExist()
+        rule.onNodeWithTag(KEEP_SAME_TAG).performScrollTo().assertIsOn()
+    }
+
+    @Test
+    fun r1OpensThePage() {
+        show(row.copy(usable = true))
+        press(Key.ButtonR1)
+        rule.waitForIdle()
+        assertEquals(PanelPage.USE, panel.pageOf(row))
     }
 }

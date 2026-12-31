@@ -59,17 +59,18 @@ class SyncEmulatorWorker(
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
         val platforms = graph.settings.read().watchedPlatforms(graph.definitions)
         if (!graph.catalog.read().covers(platforms)) keepGoing()
-        return graph.locks.alone(graph.lockKeys(pkg)) {
-            // Asked for once the lock is held, as a change of server waits for it.
-            val client = graph.romm()
-            if (client == null || !graph.settings.read().backsUp(pkg)) {
-                Result.success()
-            } else {
-                withContext(Dispatchers.IO) {
-                    coroutineScope { withHelper(pkg, client) }
-                }.also { graph.clearSettled(applicationContext) }
-            }
-        }
+        return graph.locks
+            .alone(graph.lockKeys(pkg)) {
+                // Asked for once the lock is held, as a change of server waits for it.
+                val client = graph.romm()
+                if (client == null || !graph.settings.read().backsUp(pkg)) {
+                    Result.success()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        coroutineScope { withHelper(pkg, client) }
+                    }.also { graph.clearSettled(applicationContext) }
+                }
+            }.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
     }
 
     /**
@@ -186,9 +187,6 @@ class SyncEmulatorWorker(
         val (result, before) = ran
         if (result !is SyncResult.Ran) return Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
-        // The other emulators get what came down from RomM, or the first save of a game that was new to this sync.
-        val sent = (result.outcome as? BackupOutcome.Done)?.uploaded ?: 0
-        if (result.pulled + sent > 0) ShareSavesWorker.enqueue(applicationContext, pkg)
         val asked = graph.pending.read()
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
         val which = asked.firstNew(pkg, result.needsAnswer)

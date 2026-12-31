@@ -15,10 +15,14 @@ class SaveExchange(
         to: List<String>,
     ): Map<String, CopyOutcome> = copy(from, to.associateWith { listOf(path) }).mapValues { it.value.getValue(path) }
 
-    /** Copies the saves of [from] to the emulators in [games], each with the paths of the games it gets. */
+    /**
+     * Copies the saves of [from] to the emulators in [games], each with the paths of the games it gets. [same] is
+     * as in [ShareSide.give].
+     */
     suspend fun copy(
         from: String,
         games: Map<String, List<String>>,
+        same: Boolean = false,
     ): Map<String, Map<String, CopyOutcome>> {
         folder.deleteRecursively()
         return try {
@@ -27,7 +31,7 @@ class SaveExchange(
             games.mapValues { (pkg, wanted) ->
                 val there = units.found.filterKeys { it in wanted }
                 val given =
-                    if (there.isEmpty()) Attempt(emptyMap()) else attempt { tools.with(pkg) { it.give(there) } }
+                    if (there.isEmpty()) Attempt(emptyMap()) else attempt { tools.with(pkg) { it.give(there, same) } }
                 wanted.associateWith { units.failed ?: given.failed ?: given.found[it] ?: CopyOutcome.NoSave }
             }
         } finally {

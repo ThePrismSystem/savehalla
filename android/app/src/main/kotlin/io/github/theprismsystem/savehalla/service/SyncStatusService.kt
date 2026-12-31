@@ -179,7 +179,7 @@ class SyncStatusService : Service() {
         val settings = graph.settings.read()
         closed.filter { settings.backsUp(it) }.forEach {
             SyncEmulatorWorker.enqueue(this, it)
-            ShareSavesWorker.enqueue(this, it)
+            ShareSavesWorker.enqueueOffline(this, it)
         }
     }
 
