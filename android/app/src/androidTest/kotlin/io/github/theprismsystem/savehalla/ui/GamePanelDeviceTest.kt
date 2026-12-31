@@ -52,6 +52,7 @@ class GamePanelDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val now = 1_766_400_000_000L
     private val restored = mutableListOf<OlderSave>()
+    private var cores = 0
     private val panel = PanelState().also { it.onRestore = restored::add }
     private val row =
         StatusRow("/storage/emulated/0/roms/Quest.gba", "a", "Quest", "RetroArch", RowKind.UPLOADED, now, null)
@@ -80,7 +81,11 @@ class GamePanelDeviceTest {
                     now,
                     pulls = pulls,
                 ),
-                StatusActions(onOlderSaves = { panel.show(it, PanelPage.OLDER) }, panel = panel),
+                StatusActions(
+                    onPickCore = { cores++ },
+                    onOlderSaves = { panel.show(it, PanelPage.OLDER) },
+                    panel = panel,
+                ),
             )
         }
     }
@@ -146,6 +151,14 @@ class GamePanelDeviceTest {
         rule.onNodeWithText(context.resources.getQuantityString(R.plurals.slot_save_kept, 1, 1)).assertExists()
         button(R.string.action_upload_now).assertDoesNotExist()
         button(R.string.action_older_saves).assertExists()
+    }
+
+    @Test
+    fun aSaveOnlyInRommAsksForTheCoreFirst() {
+        show(row.copy(kind = RowKind.ONLY_IN_ROMM, atMs = null, candidates = 2), GameDetails(kept = 1))
+        sees(text(R.string.detail_away_core))
+        tap(R.string.action_choose_core)
+        assertEquals(1, cores)
     }
 
     @Test

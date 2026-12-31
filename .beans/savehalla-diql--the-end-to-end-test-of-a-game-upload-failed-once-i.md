@@ -5,8 +5,8 @@ status: todo
 type: bug
 priority: normal
 created_at: 2026-12-30T10:53:14Z
-updated_at: 2026-12-30T10:53:14Z
-parent: savehalla-c0fr
+updated_at: 2026-12-31T19:00:41Z
+parent: savehalla-13q6
 ---
 
 aGameRommLacksIsUploaded waited 60 seconds for the game in RomM, and it did not arrive (run 52730696560, pull request 46). The cause is not known.

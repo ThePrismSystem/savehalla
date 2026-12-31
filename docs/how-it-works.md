@@ -499,7 +499,9 @@ SaveHalla must know which core plays a game, because each core has its own save 
 from RetroArch's history and playlists. If they do not contain the game, SaveHalla uses the core whose
 folder has a save with the name of the game. If the save is not in the folder of a core, SaveHalla uses
 RetroArch's play time logs, or the only installed core for the system. If these do not give the core,
-play the game once in RetroArch. SaveHalla does not guess, because a wrong core could mix up saves.
+SaveHalla asks "Which core do you use for this game?" and shows the cores that you have for the system.
+Your answer can count for all games of the system. SaveHalla does not guess, because a wrong core could
+mix up saves.
 
 ## Two screens
 

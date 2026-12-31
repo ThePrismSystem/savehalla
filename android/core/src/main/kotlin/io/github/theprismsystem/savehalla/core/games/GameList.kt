@@ -28,6 +28,8 @@ data class GameRow(
     val noCore: Boolean = false,
     /** Why its saves can't be backed up, though the game is in RomM. */
     val leftOut: LeftOut? = null,
+    /** How many cores could play the game, while the player has to tell which one does. */
+    val cores: Int = 0,
     /** While uploads are on, why the game or a part of it isn't in RomM yet. */
     val upload: UploadNote? = null,
     val pkg: String? = null,
@@ -130,6 +132,7 @@ object GameList {
                         titleId = game.titleId,
                         packages = group,
                         onlyInRomm = game.path in away,
+                        cores = keys.firstNotNullOfOrNull { notes.records.coreQuestions[it] }?.size ?: 0,
                         stopped =
                             group.firstNotNullOfOrNull { pkg ->
                                 notes.records.emulatorErrors[pkg]

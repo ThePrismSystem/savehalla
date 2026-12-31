@@ -47,6 +47,8 @@ sealed interface CorePlan {
         val groups: List<CoreGroup>,
         val noCore: Set<String>,
         val leftOut: Map<String, LeftOut> = emptyMap(),
+        /** The cores to choose from for those of [noCore] that wait for the player to tell. */
+        val questions: Map<String, List<CoreChoice>> = emptyMap(),
         val waiting: Set<String> = emptySet(),
         /** The folders set for saves and states that RetroArch can't use, by the default one it uses for each. */
         val unusable: Map<String, String> = emptyMap(),
@@ -59,6 +61,7 @@ sealed interface CorePlan {
 class RetroArchPlanner(
     private val access: SaveRootAccess,
     private val findWaiting: Boolean = false,
+    private val answers: CoreAnswers = CoreAnswers(),
 ) {
     suspend fun plan(
         definition: EmulatorDefinition,
@@ -83,8 +86,10 @@ class RetroArchPlanner(
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
         val (listed, historyRead) = cores(config)
         val saves = SavesByName(access, config)
-        val cores = listed + guessed(games, listed, pkg, config, saves)
+        val guesses = guessed(games, listed, pkg, config, saves)
+        val cores = listed + guesses.known()
         val leftOut = mutableMapOf<String, LeftOut>()
+        guesses.filterValues { it == CoreGuess.OtherFolder }.keys.associateWithTo(leftOut) { LeftOut.NO_CORE_FOLDER }
         val libraries = Libraries(config.infoDir)
         val files = CoreFiles(config)
         val placed =
@@ -92,16 +97,18 @@ class RetroArchPlanner(
                 val played = cores[game.path]
                 val library = played?.let { libraries.nameOf(it.core) }
                 if (played == null) {
-                    if (!historyRead) leftOut[game.path] = LeftOut.HISTORY_UNREADABLE
+                    if (!historyRead &&
+                        guesses[game.path] !is CoreGuess.OneOf
+                    ) {
+                        leftOut[game.path] = LeftOut.HISTORY_UNREADABLE
+                    }
                     null
                 } else if (library == null) {
                     leftOut[game.path] = LeftOut.NO_CORE_INFO
                     null
                 } else {
                     // A game opened from a zip is named after the file in it, in the zip's folder.
-                    val content =
-                        played.inside?.let { "${game.path.substringBeforeLast('/')}/${it.substringAfterLast('/')}" }
-                            ?: game.path
+                    val content = played.contentOf(game.path)
                     val own = files.overrides(library, content)
                     val used = if (own.isEmpty()) config else parse(own)
                     Placed(game.path, content, placement(played.core, library, content, used, files))
@@ -110,7 +117,15 @@ class RetroArchPlanner(
         val groups = groupsOf(placed, definition, folders)
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
         val waiting = if (findWaiting) saves.of(games.filter { it.path in noCore }).keys else emptySet()
-        return CorePlan.Groups(groups, noCore, leftOut, waiting, folders.notes, folders.missingCards)
+        return CorePlan.Groups(
+            groups,
+            noCore,
+            leftOut,
+            guesses.questions(),
+            waiting,
+            folders.notes,
+            folders.missingCards,
+        )
     }
 
     /** [placed] by where their saves and states are, without what is on an SD card that isn't in. */
@@ -126,7 +141,7 @@ class RetroArchPlanner(
         }
 
     /**
-     * The cores of the [all] games that aren't [listed], where their saves or the installed cores tell. A launch
+     * What their saves and the installed cores tell of the cores of the [all] games that aren't [listed]. A launch
      * check, which has to be quick, only asks for the games the last sync found a save of.
      */
     private suspend fun guessed(
@@ -135,7 +150,7 @@ class RetroArchPlanner(
         pkg: String,
         config: RetroArchConfig,
         saves: SavesByName,
-    ): Map<String, PlayedWith> {
+    ): Map<String, CoreGuess> {
         val games = all.filter { it.path !in listed }
         val namesakes = Namesakes(all, listed, config)
         val known = { game: LocalGame -> pkg in game.savedIn }
@@ -145,9 +160,9 @@ class RetroArchPlanner(
             .filter { it.path in files || known(it) }
             .mapNotNull { game ->
                 installed
-                    .coreOf(game, files[game.path].orEmpty())
-                    ?.takeUnless { namesakes.couldOwn(game, it) }
-                    ?.let { game.path to PlayedWith(it.name) }
+                    .coreOf(game, files[game.path].orEmpty(), answers)
+                    ?.let { namesakes.settle(game, it) }
+                    ?.let { game.path to it }
             }.toMap()
     }
 
@@ -417,3 +432,7 @@ fun EmulatorRun.inFolder(folder: String): EmulatorRun =
                 }.map { it.removePrefix("$folder/") },
         sigilRoot = "$saveRoot/$folder",
     )
+
+/** The file whose name RetroArch gives the saves of the game at [path]. */
+private fun PlayedWith.contentOf(path: String): String =
+    inside?.let { "${path.substringBeforeLast('/')}/${it.substringAfterLast('/')}" } ?: path

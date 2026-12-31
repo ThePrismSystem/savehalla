@@ -159,6 +159,15 @@
     <string name="game_not_in_romm_detail">RomM has no game with this file or ID. Its saves stay on this device.</string>
 
     <!-- Which game is this? -->
+    <string name="core_title">Which core do you use for this game?</string>
+    <string name="core_body">SaveHalla needs this to find or restore the save of %s. These are the RetroArch cores on this device that play its system.</string>
+    <string name="core_for_all">Use it for all %s games</string>
+    <string name="action_choose_core">Choose core</string>
+    <string name="state_which_core">Choose its core</string>
+    <string name="detail_which_core">More than one of your RetroArch cores can play this game. To sync its save, choose the core that you use.</string>
+    <string name="detail_away_core">RomM has a save of this game, but this device has none. To get it, first choose the core that you use for this game. Then open Older saves and choose Restore.</string>
+    <string name="reason_no_core_folder">Not in a core\'s folder</string>
+    <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>
     <string name="which_title">Which game is this?</string>
     <string name="which_body">More than one RomM game matches %s. Pick the one this file is.</string>
     <string name="which_body_shared">Another file with its own saves matches the same RomM game as %s, and RomM can keep the saves of only one. Pick the game to sync this file.</string>

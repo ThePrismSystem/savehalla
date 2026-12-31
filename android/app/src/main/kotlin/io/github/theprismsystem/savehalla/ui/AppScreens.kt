@@ -22,6 +22,7 @@ import io.github.theprismsystem.savehalla.core.setup.SetupStep
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
+import io.github.theprismsystem.savehalla.ui.games.WhichCoreScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
@@ -101,9 +102,11 @@ fun AppScreens(models: AppModels) {
 private fun overlayShown(asks: Asks): Boolean {
     val upload by asks.uploads.state.collectAsStateWithLifecycle()
     val question by asks.which.state.collectAsStateWithLifecycle()
+    val core by asks.core.state.collectAsStateWithLifecycle()
     val conflict by asks.conflict.state.collectAsStateWithLifecycle()
     val signIn = upload.signIn
     val open = question
+    val coreAsked = core
     val choice = conflict
     when {
         signIn != null -> {
@@ -113,12 +116,14 @@ private fun overlayShown(asks: Asks): Boolean {
             Surface(color = Tokens.Ground) { UploadSignInScreen(signIn, actions, asks.uploads::close) }
         }
         open != null -> Surface(color = Tokens.Ground) { WhichGameScreen(open, asks.which::answer, asks.which::close) }
+        coreAsked != null ->
+            Surface(color = Tokens.Ground) { WhichCoreScreen(coreAsked, asks.core::answer, asks.core::close) }
         choice != null -> {
             val now = remember(choice.key) { System.currentTimeMillis() }
             Surface(color = Tokens.Ground) { ConflictScreen(choice, now, asks.conflict::answer, asks.conflict::close) }
         }
     }
-    return signIn != null || open != null || choice != null
+    return listOfNotNull(signIn, open, coreAsked, choice).isNotEmpty()
 }
 
 @Composable
@@ -164,6 +169,7 @@ private fun Status(
                 onOlderSaves = models.asks::openOlder,
                 onAnswerNext = { current.needs.firstOrNull()?.let(models.asks::open) },
                 onUploadNow = models.status::uploadNow,
+                onPickCore = models.asks.core::open,
                 onStartHelper = models.status::startHelper,
                 onAllowFiles = { openFilesAccess(context) },
                 onAllowNotifications = { openNotificationSettings(context) },

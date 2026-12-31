@@ -1,9 +1,12 @@
 package io.github.theprismsystem.savehalla.core.status
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import kotlin.test.Test
@@ -50,8 +53,9 @@ class StatusListTest {
                 game("b", leftOut = LeftOut.HISTORY_UNREADABLE),
                 game("c", leftOut = LeftOut.NO_CORE_INFO),
                 game("d", leftOut = LeftOut.SHARED_FOLDER),
-                game("e", noCore = true),
-                game("f", MatchResult.NotInRomm),
+                game("e", leftOut = LeftOut.NO_CORE_FOLDER),
+                game("f", noCore = true),
+                game("g", MatchResult.NotInRomm),
             )
         val rows = StatusRows.all(emptyList(), emptyList(), reasons)
         assertEquals(NotBackedUp.entries.toList(), rows.map { it.reason })
@@ -268,5 +272,20 @@ class StatusListTest {
         assertNull(row.problem)
         val here = StatusRows.all(emptyList(), emptyList(), listOf(away.copy(onlyInRomm = false))).single()
         assertEquals(RowKind.QUEUED to "Gone", here.kind to here.problem)
+    }
+
+    /** The emulator that has the question, while another one syncs the same game. */
+    @Test
+    fun aCoreQuestionStandsInForItsEmulatorsRow() {
+        val key = GameKey("ra", "/g/Quest")
+        val choices = listOf(CoreChoice("mgba", "mGBA"), CoreChoice("gpsp", "gpSP"))
+        val records = SyncRecords(noCore = setOf(key), coreQuestions = mapOf(key to choices))
+        val needs = StatusRows.from(records, emptyMap(), SyncActivity(), emptyMap()) { it }.first
+        assertEquals(RowKind.WHICH_CORE to 2, needs.single().let { it.kind to it.candidates })
+        assertTrue(needs.single().kind.asks)
+        // Which game it is comes first.
+        val several = mapOf(key.path to MatchResult.Several(listOf(rom, rom)))
+        val asked = StatusRows.from(records, several, SyncActivity(), emptyMap()) { it }.first
+        assertEquals(listOf(RowKind.WHICH_GAME), asked.map { it.kind })
     }
 }

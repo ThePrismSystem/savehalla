@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.upload.UploadFailure
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
@@ -317,5 +318,13 @@ class GameListTest {
         assertEquals("The folder is gone", rowsOf(here, stopped).single().stopped)
         val ran = SyncRecords(emulatorErrors = mapOf("a" to EmulatorError("A note", 1, ran = true)))
         assertEquals(null, rowsOf(here, ran).single().stopped)
+    }
+
+    @Test
+    fun aSaveOnlyRommHasSaysHowManyCoresCouldPlayIt() {
+        val cores = listOf(CoreChoice("mgba", "mGBA"), CoreChoice("gpsp", "gpSP"))
+        val asked = SyncRecords(coreQuestions = mapOf(GameKey("a", "/g/zelda.iso") to cores))
+        assertEquals(2, rowsOf(listOf(away("a")), asked).single().cores)
+        assertEquals(0, rowsOf(listOf(away("a"))).single().cores)
     }
 }

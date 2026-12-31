@@ -149,6 +149,9 @@ private fun Buttons(
     if (!row.kind.asks) {
         Quiet(stringResource(R.string.action_details)) { actions.panel.show(row, PanelPage.DETAILS) }
     }
+    if (row.kind == RowKind.ONLY_IN_ROMM && row.candidates > 0) {
+        Button({ actions.onPickCore(row) }) { Text(stringResource(R.string.action_choose_core)) }
+    }
     if (hasOlderSaves(row)) Quiet(stringResource(R.string.action_older_saves)) { actions.onOlderSaves(row) }
 }
 

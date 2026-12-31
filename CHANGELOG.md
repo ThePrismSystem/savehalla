@@ -9,6 +9,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 ### Added
 
 - "Turn on all" turns on every emulator at once, during setup and on the Emulators screen.
+- If SaveHalla cannot tell which RetroArch core plays a game, it now asks you. You can choose from the
+  cores that you have for the system, for one game or for all games of the system.
 - The Details button of a game shows how SaveHalla found the game in RomM and where its save, save
   states and game file are. It also shows the emulator's version or core, and the last sync.
 

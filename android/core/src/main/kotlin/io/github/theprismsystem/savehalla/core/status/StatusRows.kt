@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
+import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -18,8 +19,9 @@ import io.github.theprismsystem.savehalla.core.match.question
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 
 /**
- * One game on the status screen, as the emulator package [pkg] plays it. [candidates] is how many
- * RomM games match a WHICH_GAME row. [slot] is the state slot of a CONFLICT row over a save state.
+ * One game on the status screen, as the emulator package [pkg] plays it. [candidates] is how many RomM games match
+ * a WHICH_GAME row, or how many cores could play the game while the player has to tell. [slot] is the state slot
+ * of a CONFLICT row over a save state.
  */
 data class StatusRow(
     val path: String,
@@ -63,6 +65,9 @@ enum class RowKind {
     FAILED,
     NOT_IN_ROMM,
     WHICH_GAME,
+
+    /** Nothing tells which RetroArch core plays the game. */
+    WHICH_CORE,
     CONFLICT,
 
     /** Its emulator's sync hasn't run since the emulator closed, so what changed isn't known yet. */
@@ -78,8 +83,8 @@ enum class RowKind {
     /** The saves stay on this device until the player changes something. */
     val notBackedUp: Boolean get() = this == NOT_IN_ROMM || this == LEFT_OUT
 
-    /** The row asks the player something: which game it is, or which save to keep. */
-    val asks: Boolean get() = this == WHICH_GAME || this == CONFLICT
+    /** The row asks the player something: which game it is, which core plays it, or which save to keep. */
+    val asks: Boolean get() = this == WHICH_GAME || this == WHICH_CORE || this == CONFLICT
 }
 
 /** Why the saves of a game stay on this device. */
@@ -88,6 +93,7 @@ enum class NotBackedUp {
     HISTORY_UNREADABLE,
     NO_CORE_INFO,
     SHARED_FOLDER,
+    NO_CORE_FOLDER,
     NO_CORE,
     NOT_IN_ROMM,
 }
@@ -155,7 +161,7 @@ object StatusRows {
         games: List<GameRow>,
     ): List<StatusRow> {
         val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
-        val conflicts = needs.filter { it.kind == RowKind.CONFLICT }.map { it.path to it.pkg }.toSet()
+        val conflicts = needs.filter { it.kind != RowKind.WHICH_GAME }.map { it.path to it.pkg }.toSet()
         val byPath = synced.groupBy { it.path }
         val used = mutableSetOf<StatusRow>()
         val known =
@@ -219,6 +225,7 @@ object StatusRows {
             titleId = match?.rom?.titleId ?: game.titleId,
             upload = game.upload,
             sharesSave = game.sharesSave,
+            candidates = if (row.kind == RowKind.ONLY_IN_ROMM) game.cores else row.candidates,
         )
     }
 
@@ -279,7 +286,25 @@ object StatusRows {
                     conflict = it.key,
                 )
             }
-        return (which + conflicts).sortedWith(compareBy<StatusRow> { it.title.lowercase() }.thenBy { it.slot ?: -1 })
+        val cores =
+            records.openCoreQuestions.filterKeys { matches[it.path] !is MatchResult.Several }.map { (key, choices) ->
+                StatusRow(
+                    path = key.path,
+                    pkg = key.pkg,
+                    title = title(key.path, matches[key.path]),
+                    emulator = nameOf(key.pkg),
+                    kind = RowKind.WHICH_CORE,
+                    atMs = null,
+                    retryAtMs = null,
+                    candidates = choices.size,
+                )
+            }
+        return (which + cores + conflicts).sortedWith(
+            compareBy<StatusRow> { it.title.lowercase() }.thenBy {
+                it.slot
+                    ?: -1
+            },
+        )
     }
 
     /**

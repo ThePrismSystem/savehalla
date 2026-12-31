@@ -5,8 +5,8 @@ status: todo
 type: bug
 priority: low
 created_at: 2026-12-24T22:33:25Z
-updated_at: 2026-12-24T22:33:25Z
-parent: savehalla-c0fr
+updated_at: 2026-12-31T19:00:41Z
+parent: savehalla-13q6
 ---
 
 A game's own `GameSettings/<game ID>.ini` can set `[Core] MemcardAPath`, since Dolphin saves every Main setting per game (IsSettingSaveable). SaveHalla follows a game's own `SlotA` but not its card file, so a game given its own card file by hand doesn't get that card backed up. Dolphin's Android per-game settings don't offer a card path, so this only happens when someone edits the file.

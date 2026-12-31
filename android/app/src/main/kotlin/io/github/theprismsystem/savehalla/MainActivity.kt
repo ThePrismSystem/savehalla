@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.ui.SaveHallaRoot
 import io.github.theprismsystem.savehalla.ui.bottom.BottomScreenController
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsViewModel
+import io.github.theprismsystem.savehalla.ui.games.WhichCoreViewModel
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
 import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private val emulators: EmulatorsViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val which: WhichGameViewModel by viewModels()
+    private val core: WhichCoreViewModel by viewModels()
     private val conflict: ConflictViewModel by viewModels()
     private val versions: VersionsViewModel by viewModels()
     private val setup: SetupViewModel by viewModels()
@@ -48,7 +50,8 @@ class MainActivity : ComponentActivity() {
         panel.onRestore = versions::restore
         panel.onClose = versions::close
         lifecycleScope.launch { versions.state.collect { panel.older = it } }
-        val models = AppModels(status, emulators, settings, Asks(which, conflict, versions, uploads, panel), setup)
+        val asks = Asks(which, core, conflict, versions, uploads, panel)
+        val models = AppModels(status, emulators, settings, asks, setup)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
         val bottom =
             BottomScreenController(
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     onOpen = models.asks::open,
                     onOlderSaves = models.asks::openOlder,
                     onUploadNow = status::uploadNow,
+                    onPickCore = core::open,
                     panel = panel,
                 ),
             )

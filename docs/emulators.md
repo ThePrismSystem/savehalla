@@ -416,13 +416,17 @@ RetroArch writes a log when you close the game in its menu. If there is no log, 
 installed core that plays the system. SaveHalla gets the installed cores from the folder in
 `libretro_directory`, and their systems from the `.info` files.
 
-In these cases, the game waits until you play it in RetroArch, and the Status screen tells you this:
+If two or more installed cores play the system and nothing above names one, SaveHalla asks you which one
+you use. It uses your answer until RetroArch's history or playlists name a core. In Back up only, it asks
+about a save that is only in RomM when you want to restore it.
 
-- Two or more installed cores play the system, and nothing above names one.
-- The core that made the newest save is not installed.
+SaveHalla does not ask in these cases, and the Status screen tells you what to do:
+
+- RetroArch sorts saves by core, and the save is not in the folder of an installed core. RetroArch does
+  not read such a save. Move it to the folder of your core, or download the core that made it.
 - A game with the same file name could own the save, for example a Game Boy and a Game Boy Advance game
-  that you play in mGBA.
-- The game is in a zip file and has no save.
+  that you play in mGBA. Play the game once.
+- The game is in a zip file and has no save. Play the game once.
 
 The Status screen also tells you if SaveHalla cannot read the history or the `.info` file. The setting
 `content_history_path` names the history file.

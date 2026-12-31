@@ -5,8 +5,8 @@ status: todo
 type: task
 priority: low
 created_at: 2026-12-30T18:47:44Z
-updated_at: 2026-12-30T18:47:44Z
-parent: savehalla-c0fr
+updated_at: 2026-12-31T19:00:41Z
+parent: savehalla-13q6
 ---
 
 On a Thor with Magisk 31.1, su from SaveHalla gave 'request rejected' and Magisk showed no prompt. Magisk had no rule for the app and no setting for an automatic answer. The cause is not known. SaveHalla shows a clear message, and the root service of the Thor works, so players with a stock Thor are not affected.

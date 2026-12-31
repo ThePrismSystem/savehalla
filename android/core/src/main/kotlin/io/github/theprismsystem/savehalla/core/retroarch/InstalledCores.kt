@@ -15,6 +15,7 @@ internal data class InstalledCore(
     val library: String,
     val systems: Set<String>,
     val logName: String = library,
+    val label: String = library,
 ) {
     fun plays(platform: String?): Boolean = SYSTEMS[platform] in systems
 
@@ -38,6 +39,8 @@ internal data class InstalledCore(
                 "dreamcast" to "Sega - Dreamcast",
             )
 
+        private val DISPLAY_NAME = Regex("""^display_name\s*=\s*"(.+)"\s*$""", RegexOption.MULTILINE)
+        private val IN_BRACKETS = Regex("""\((.+)\)$""")
         private val DATABASE = Regex("""^database\s*=\s*"(.*)"\s*$""", RegexOption.MULTILINE)
 
         fun of(
@@ -51,9 +54,32 @@ internal data class InstalledCore(
                     ?.groupValues
                     ?.get(1)
                     .orEmpty()
-            return InstalledCore(name, library, systems.split('|').toSet(), RetroArchHistory.infoName(info) ?: library)
+            val shown = DISPLAY_NAME.find(info)?.groupValues?.get(1)
+            return InstalledCore(
+                name,
+                library,
+                systems.split('|').toSet(),
+                RetroArchHistory.infoName(info) ?: library,
+                // `Nintendo - Nintendo 64 (ParaLLEl N64)`
+                shown?.let { IN_BRACKETS.find(it)?.groupValues?.get(1) ?: it } ?: library,
+            )
         }
     }
+}
+
+/** What the installed cores and a game's saves tell of the core that plays it. */
+internal sealed interface CoreGuess {
+    data class Known(
+        val core: InstalledCore,
+    ) : CoreGuess
+
+    /** Any of [cores] could, so only the player knows. */
+    data class OneOf(
+        val cores: List<InstalledCore>,
+    ) : CoreGuess
+
+    /** The game's saves aren't in the folder of an installed core. */
+    data object OtherFolder : CoreGuess
 }
 
 /** Tells which core plays a game that RetroArch's history and playlists don't name. */
@@ -97,22 +123,36 @@ internal class InstalledCores(
     }
 
     /**
-     * The core that made the newest of the [saved] files of [game], by the folder it is in. Where no folder
-     * names one, the core that a play time log names, or else the only installed one that plays the system. Null
-     * when that doesn't settle it.
+     * The core that made the newest of the [saved] files of [game], by the folder it is in. Without core
+     * folders, the core of the player's [answers], the one a play time log names, or else the only installed one
+     * that plays the system. Null when nothing tells, and asking wouldn't help.
      */
     suspend fun coreOf(
         game: LocalGame,
         saved: List<SavedFile>,
-    ): InstalledCore? {
+        answers: CoreAnswers,
+    ): CoreGuess? {
         val able = all().filter { it.plays(game.platform) }
-        val folder = saved.mapNotNull { it.coreFolder }.firstOrNull()
+        val folders = saved.mapNotNull { it.coreFolder }
+        // RetroArch passes over a file outside the core folders when there is one in them.
+        val folder = folders.firstOrNull { it.isNotEmpty() } ?: folders.firstOrNull()
         return when {
             // Builds of one core share a name, and the last is the newer one.
-            folder != null -> able.lastOrNull { it.library == folder }
+            folder != null ->
+                able.lastOrNull { it.library == folder }?.let(CoreGuess::Known)
+                    // An installed core that doesn't say it plays the system, or no list of cores, proves nothing.
+                    ?: CoreGuess.OtherFolder.takeIf { all().isNotEmpty() && all().none { it.library == folder } }
             // The file inside names the saves, and only the history tells which one that is.
             saved.isEmpty() && isArchive(game.path) -> null
-            else -> lastPlayedIn(game, able) ?: able.singleOrNull()
+            else -> {
+                val named = { name: String? -> able.firstOrNull { it.name == name } }
+                val known =
+                    named(answers.byGame[game.path])
+                        ?: lastPlayedIn(game, able)
+                        ?: named(answers.bySystem[game.platform])
+                        ?: able.singleOrNull()
+                known?.let(CoreGuess::Known) ?: able.takeIf { it.isNotEmpty() }?.let(CoreGuess::OneOf)
+            }
         }
     }
 
@@ -134,8 +174,22 @@ internal class Namesakes(
     private val games = games.groupBy { stemOf(it.path) }
     private val listed = listed.entries.groupBy { stemOf(it.key) }
 
-    /** Whether a save that [core] has under the name of [game] could be of another game. */
-    fun couldOwn(
+    /** [guess] without the cores whose save under the name of [game] could be of another game. */
+    fun settle(
+        game: LocalGame,
+        guess: CoreGuess,
+    ): CoreGuess? =
+        when (guess) {
+            is CoreGuess.Known -> guess.takeUnless { couldOwn(game, it.core) }
+            is CoreGuess.OneOf ->
+                guess.cores
+                    .filterNot { couldOwn(game, it) }
+                    .takeIf { it.isNotEmpty() }
+                    ?.let(CoreGuess::OneOf)
+            CoreGuess.OtherFolder -> guess
+        }
+
+    private fun couldOwn(
         game: LocalGame,
         core: InstalledCore,
     ): Boolean {
@@ -144,3 +198,17 @@ internal class Namesakes(
             listed[stem].orEmpty().any { it.key != game.path && (!sorted || it.value.core == core.name) }
     }
 }
+
+/** The cores of the games, by path, that have one. */
+internal fun Map<String, CoreGuess>.known(): Map<String, PlayedWith> =
+    entries
+        .mapNotNull { (path, guess) ->
+            (guess as? CoreGuess.Known)?.let { path to PlayedWith(it.core.name) }
+        }.toMap()
+
+/** The cores to choose from for the games, by path, whose core only the player knows. */
+internal fun Map<String, CoreGuess>.questions(): Map<String, List<CoreChoice>> =
+    entries
+        .mapNotNull { (path, guess) ->
+            (guess as? CoreGuess.OneOf)?.let { path to it.cores.map { core -> CoreChoice(core.name, core.label) } }
+        }.toMap()

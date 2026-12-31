@@ -5,8 +5,8 @@ status: todo
 type: feature
 priority: normal
 created_at: 2026-12-30T17:35:30Z
-updated_at: 2026-12-30T18:25:26Z
-parent: savehalla-c0fr
+updated_at: 2026-12-31T19:00:41Z
+parent: savehalla-13q6
 ---
 
 In RetroArch, a save on a shared card of these systems does not name its game. SaveHalla backs up only the saves that sigil's table knows. Sigil 2.0.0 can also assign the other saves, but SaveHalla does not use this yet.

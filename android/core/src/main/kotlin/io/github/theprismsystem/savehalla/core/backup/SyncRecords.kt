@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
@@ -36,6 +37,8 @@ data class SyncRecords(
     val ownSync: Set<String> = emptySet(),
     /** Games a per-core emulator has no core for yet. */
     val noCore: Set<GameKey> = emptySet(),
+    /** The cores that could play a game with a save here or in RomM, when nothing tells which one does. */
+    val coreQuestions: Map<GameKey, List<CoreChoice>> = emptyMap(),
     /** Games whose saves can't be backed up, and why. */
     val leftOut: Map<GameKey, LeftOut> = emptyMap(),
     /** The save root a run found in place of the one in [saveRoots] when no setting named it. The next run uses it. */
@@ -68,7 +71,15 @@ enum class LeftOut {
     /** Its save folder also holds other saves, so none can be told to be only its own. */
     @SerialName("SHARED_FOLDER")
     SHARED_FOLDER,
+
+    /** Its save isn't in the folder of an installed core, so RetroArch doesn't read it. */
+    @SerialName("NO_CORE_FOLDER")
+    NO_CORE_FOLDER,
 }
+
+/** The questions which core plays a game that keep its save from syncing. */
+val SyncRecords.openCoreQuestions: Map<GameKey, List<CoreChoice>>
+    get() = coreQuestions.filterKeys { it in noCore && it !in leftOut }
 
 /** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */
 @Serializable
