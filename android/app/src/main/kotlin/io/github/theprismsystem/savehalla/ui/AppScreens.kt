@@ -27,6 +27,7 @@ import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichSaveScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
+import io.github.theprismsystem.savehalla.ui.settings.UpdateActions
 import io.github.theprismsystem.savehalla.ui.settings.UploadSignInScreen
 import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
@@ -37,6 +38,9 @@ import io.github.theprismsystem.savehalla.ui.shell.Destination
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.ui.update.UpdateScreen
+import io.github.theprismsystem.savehalla.ui.update.UpdateViewModel
+import io.github.theprismsystem.savehalla.ui.update.WhatsNewScreen
 
 /** First setup until backups have started, then the app's screens. */
 @Composable
@@ -90,12 +94,24 @@ fun AppScreens(models: AppModels) {
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
     // Keeps what the player searched for and opened while a question is over the screen.
     val screens = rememberSaveableStateHolder()
-    if (!overlayShown(models.asks)) {
+    if (!overlayShown(models.asks) && !updateShown(models.update)) {
         val mode by models.settings.syncMode.collectAsStateWithLifecycle()
         AppShell(destination, { destination = it }, mode) {
             screens.SaveableStateProvider(destination) { Destinations(models, destination, addFolder) }
         }
     }
+}
+
+/** Shows what the last automatic update changed, or the changelog of a new version, and says whether it did. */
+@Composable
+private fun updateShown(updates: UpdateViewModel): Boolean {
+    val state by updates.state.collectAsStateWithLifecycle()
+    val now = state
+    when {
+        now?.whatsNew != null -> Surface(color = Tokens.Ground) { WhatsNewScreen(now, updates::closeWhatsNew) }
+        now?.open == true -> Surface(color = Tokens.Ground) { UpdateScreen(now, updates::install, updates::later) }
+    }
+    return now != null && (now.whatsNew != null || now.open)
 }
 
 /** Shows the first of the open overlays, if any, and says whether it did. */
@@ -176,6 +192,7 @@ private fun Status(
     val state by models.status.state.collectAsStateWithLifecycle()
     val mode by models.settings.syncMode.collectAsStateWithLifecycle()
     val elsewhere by models.status.panelElsewhere.collectAsStateWithLifecycle()
+    val update by models.update.state.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         models.status.shown(true)
         onDispose { models.status.shown(false) }
@@ -200,6 +217,7 @@ private fun Status(
             ),
             mode = mode,
             panelElsewhere = elsewhere,
+            onUpdate = models.update::open.takeIf { update?.ready == true },
         )
     }
 }
@@ -212,6 +230,7 @@ private fun Settings(
     val state by models.settings.state.collectAsStateWithLifecycle()
     val uploads by models.asks.uploads.state
         .collectAsStateWithLifecycle()
+    val update by models.update.state.collectAsStateWithLifecycle()
     val settings = models.settings
     val context = LocalContext.current
     val pickDataFolder =
@@ -220,7 +239,7 @@ private fun Settings(
         }
     state?.let {
         SettingsScreen(
-            it.copy(uploads = uploads),
+            it.copy(uploads = uploads, update = update),
             SettingsActions(
                 settings::notification,
                 settings::keepVersions,
@@ -241,6 +260,7 @@ private fun Settings(
                     onChoose = { pickDataFolder.launch(null) },
                     onAllowFiles = { openFilesAccess(context) },
                 ),
+                UpdateActions(models.update::check, models.update::open, models.update::auto),
             ),
         )
     }

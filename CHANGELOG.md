@@ -6,6 +6,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SaveHalla can now update itself. In Settings, "Check now" looks for a new version, and SaveHalla shows
+  you what changed before you install it. SaveHalla also looks once a day, and shows "Update ready" on the
+  Status screen.
+- If you turn on Automatic updates in Settings, SaveHalla installs new versions without a question when no
+  emulator runs. It then shows you what changed.
+
 ## [0.1.0-alpha.12] - 2026-12-31
 
 ### Added

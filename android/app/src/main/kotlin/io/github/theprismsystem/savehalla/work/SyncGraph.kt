@@ -51,6 +51,7 @@ import io.github.theprismsystem.savehalla.core.sync.SharedCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
+import io.github.theprismsystem.savehalla.core.update.UpdateState
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperClient
 import io.github.theprismsystem.savehalla.service.Notifier
@@ -62,6 +63,7 @@ import io.github.theprismsystem.savehalla.start.ScriptStarter
 import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
 import io.github.theprismsystem.savehalla.start.ThorServiceStarter
+import io.github.theprismsystem.savehalla.update.AppUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -178,6 +180,11 @@ class SyncGraph private constructor(
         }
     val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
     private val http = OkHttpClient()
+
+    /** SaveHalla's own updates. */
+    val updates by lazy {
+        AppUpdates(context.applicationContext, store("updates.json", UpdateState.serializer()) { UpdateState() }, http)
+    }
 
     /** Queues a check of each emulator that backs up. One that runs is skipped. */
     val checkAll: (Settings) -> Unit = { now ->

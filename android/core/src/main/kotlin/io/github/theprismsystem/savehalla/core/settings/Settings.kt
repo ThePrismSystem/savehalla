@@ -42,6 +42,8 @@ data class Settings(
     val scopes: Set<String> = emptySet(),
     /** The RetroArch cores the player said they use. */
     val coreAnswers: CoreAnswers = CoreAnswers(),
+    /** Install new versions of SaveHalla without asking, and show what changed after. */
+    val autoUpdate: Boolean = false,
 ) {
     /** The platforms of the emulators the player watches. */
     fun watchedPlatforms(definitions: List<EmulatorDefinition>): Set<String> =

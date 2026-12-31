@@ -539,6 +539,43 @@ one screen, all of this is beside the list, or below it if the screen is narrow.
 
 SaveHalla uploads game files only if "Upload games RomM doesn't have" is on.
 
+## Updates
+
+SaveHalla looks for a new version on GitHub once a day, and when you select "Check now" in Settings.
+It asks GitHub for the list of releases, and does not send data about you or your device. As with each
+website, GitHub sees the address of your network.
+
+If you have an alpha, beta or release candidate, SaveHalla shows you all newer versions. If you have a
+stable version, it shows you stable versions only.
+
+To update, select "See what's new" in Settings or "Update ready" on the Status screen. SaveHalla shows
+what changed in each version that you missed. Then select "Update". The first time, you must permit
+SaveHalla to install apps. Android 11 also asks you to install each update.
+
+"Automatic updates" in Settings is off at first. If it is on, SaveHalla installs new versions without a
+question, and shows you what changed when you open it again. It does this only if:
+
+- The network is unmetered, such as Wi-Fi.
+- No emulator that you turned on runs.
+- SaveHalla does not sync, restore or upload at that time.
+- SaveHalla is not open on the screen.
+
+Automatic updates are not available in three cases:
+
+- You start the helper with Run script as Root. An update stops the helper, and SaveHalla does not
+  back up your saves until you start it again.
+- Obtainium or a store installed SaveHalla. Then only that app updates it automatically.
+- The device has Android 11, which asks you before each update.
+
+Before each install, SaveHalla makes these checks. If one fails, it deletes the download and keeps your
+version:
+
+1. The SHA-256 of the file is the one in the release.
+2. The app is SaveHalla, and its signing certificate is the certificate of the version that you have.
+3. The version is newer than yours, and is the version that the release names.
+
+SaveHalla downloads updates with HTTPS only. It does not install older versions.
+
 ## What stays on the device
 
 - The RomM token, which SaveHalla encrypts with a key in the Android Keystore.

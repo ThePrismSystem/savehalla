@@ -39,13 +39,7 @@ class EmulatorLocks {
         block: suspend () -> T,
     ): T? {
         val wanted = withTimeoutOrNull(waitMs + POLL_MS) { locksOf(keys) }.orEmpty()
-        val held = mutableListOf<Mutex>()
-        return try {
-            while (held.size < wanted.size && wanted[held.size].lockedWithin(waitMs)) held += wanted[held.size]
-            if (wanted.isNotEmpty() && held.size == wanted.size) block() else null
-        } finally {
-            held.forEach { it.unlock() }
-        }
+        return if (wanted.isEmpty()) null else heldWithin(wanted, waitMs, block)
     }
 
     /** Polls, as a wait cut off by a timeout could end holding the lock. */
@@ -63,6 +57,29 @@ class EmulatorLocks {
     /** [block] once no emulator's saves are being worked on. */
     suspend fun <T> withAllIdle(block: suspend () -> T): T =
         gate.withLock { holding(locks.toSortedMap().values.toList(), block) }
+
+    /**
+     * As [withAllIdle], or null when that takes longer than [waitMs]. New work waits meanwhile, so a long wait
+     * for an upload would hold up everything else.
+     */
+    suspend fun <T : Any> allIdleWithin(
+        waitMs: Long,
+        block: suspend () -> T?,
+    ): T? = gate.withLock { heldWithin(locks.toSortedMap().values.toList(), waitMs, block) }
+
+    private suspend fun <T : Any> heldWithin(
+        wanted: List<Mutex>,
+        waitMs: Long,
+        block: suspend () -> T?,
+    ): T? {
+        val held = mutableListOf<Mutex>()
+        return try {
+            while (held.size < wanted.size && wanted[held.size].lockedWithin(waitMs)) held += wanted[held.size]
+            if (held.size == wanted.size) block() else null
+        } finally {
+            held.forEach { it.unlock() }
+        }
+    }
 
     private suspend fun <T> holding(
         rest: List<Mutex>,

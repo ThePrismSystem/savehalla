@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -47,33 +49,56 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** From this width on, the search and the filters fit beside the app's name. */
 private const val ONE_LINE_DP = 720
+private const val SEARCH_DP = 150
+private const val NARROW_SEARCH_DP = 104
+
+/** The filter that is on, and how to pick another one. */
+internal class FilterChoice(
+    val filter: StatusFilter,
+    val onPick: (StatusFilter) -> Unit,
+)
+
+@Composable
+private fun UpdateReady(onClick: () -> Unit) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+        AssistChip(
+            onClick,
+            { Text(stringResource(R.string.action_update_ready), style = MaterialTheme.typography.labelMedium) },
+            shape = RoundedCornerShape(8.dp),
+            colors = AssistChipDefaults.assistChipColors(Tokens.Primary, Tokens.Ground),
+            border = null,
+        )
+    }
+}
 
 /** The app's title row with the search and the filters of the list. */
 @Composable
 internal fun StatusTitle(
     mode: SyncMode,
-    filter: StatusFilter,
-    onFilter: (StatusFilter) -> Unit,
+    filter: FilterChoice,
     query: String,
     onQuery: (String) -> Unit,
+    onUpdate: (() -> Unit)?,
 ) {
     BoxWithConstraints {
         if (maxWidth >= ONE_LINE_DP.dp) {
             TitleRow(mode) {
+                onUpdate?.let { UpdateReady(it) }
                 Spacer(Modifier.weight(1f))
-                Search(query, onQuery)
-                Filters(filter, onFilter)
+                // Gives way to the button, or the filters would run off the row.
+                Search(query, onQuery, if (onUpdate == null) SEARCH_DP else NARROW_SEARCH_DP)
+                Filters(filter)
             }
         } else {
             Column {
-                TitleRow(mode)
+                TitleRow(mode) { onUpdate?.let { UpdateReady(it) } }
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Search(query, onQuery)
-                    Filters(filter, onFilter, Modifier.horizontalScroll(rememberScrollState()))
+                    Search(query, onQuery, SEARCH_DP)
+                    Filters(filter, Modifier.horizontalScroll(rememberScrollState()))
                 }
             }
         }
@@ -84,6 +109,7 @@ internal fun StatusTitle(
 private fun Search(
     query: String,
     onQuery: (String) -> Unit,
+    width: Int,
 ) {
     val label = stringResource(R.string.status_search)
     val style = MaterialTheme.typography.labelLarge
@@ -93,7 +119,7 @@ private fun Search(
         query,
         onQuery,
         Modifier
-            .width(150.dp)
+            .width(width.dp)
             .onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = label },
         textStyle = style.copy(color = Tokens.Text),
@@ -127,16 +153,15 @@ private val FILTERS =
 
 @Composable
 private fun Filters(
-    current: StatusFilter,
-    onFilter: (StatusFilter) -> Unit,
+    choice: FilterChoice,
     modifier: Modifier = Modifier,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FILTERS.forEach { (filter, label) ->
                 FilterChip(
-                    selected = filter == current,
-                    onClick = { onFilter(filter) },
+                    selected = filter == choice.filter,
+                    onClick = { choice.onPick(filter) },
                     label = { Text(stringResource(label), style = MaterialTheme.typography.labelMedium) },
                     shape = RoundedCornerShape(8.dp),
                     colors =
@@ -146,7 +171,7 @@ private fun Filters(
                             selectedContainerColor = Tokens.Selected,
                             selectedLabelColor = Tokens.Text,
                         ),
-                    border = BorderStroke(1.dp, if (filter == current) Tokens.Selected else Tokens.Outline),
+                    border = BorderStroke(1.dp, if (filter == choice.filter) Tokens.Selected else Tokens.Outline),
                 )
             }
         }

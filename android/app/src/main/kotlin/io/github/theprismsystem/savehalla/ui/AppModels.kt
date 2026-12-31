@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.ui.status.PanelPage
 import io.github.theprismsystem.savehalla.ui.status.PanelState
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.status.hasOlderSaves
+import io.github.theprismsystem.savehalla.ui.update.UpdateViewModel
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
 
 /** The view model of each screen. */
@@ -23,6 +24,7 @@ class AppModels(
     val settings: SettingsViewModel,
     val asks: Asks,
     val setup: SetupViewModel,
+    val update: UpdateViewModel,
 )
 
 /** What SaveHalla can't tell by itself: which game a file is, which core plays it, which game a save is from. */

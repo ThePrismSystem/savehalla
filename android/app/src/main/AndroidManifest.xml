@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- The launch popup over a starting emulator. The helper grants it with appops. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- SaveHalla installs its own updates. The player allows it once. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Reads game files to match them with RomM. Lint flags this for Google Play, where the app isn't published. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"

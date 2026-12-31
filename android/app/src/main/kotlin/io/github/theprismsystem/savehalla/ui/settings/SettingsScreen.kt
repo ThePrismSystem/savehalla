@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import io.github.theprismsystem.savehalla.ui.shell.ModeChoice
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.shell.modeDetail
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.ui.update.UpdateUi
 
 /** What the helper card shows. [starter] and [startedAtMs] come from the running helper's greeting. */
 data class HelperCardState(
@@ -71,6 +73,7 @@ data class SettingsUiState(
     /** Game folders the last library scan couldn't read. */
     val unreadableFolders: Set<String> = emptySet(),
     val data: DataUi = DataUi(),
+    val update: UpdateUi? = null,
 )
 
 data class SettingsActions(
@@ -86,6 +89,13 @@ data class SettingsActions(
     val onUploadGames: (Boolean) -> Unit = {},
     val onKeepBackups: (Boolean) -> Unit = {},
     val data: DataActions = DataActions(),
+    val update: UpdateActions = UpdateActions(),
+)
+
+data class UpdateActions(
+    val onCheck: () -> Unit = {},
+    val onOpen: () -> Unit = {},
+    val onAuto: (Boolean) -> Unit = {},
 )
 
 const val KOFI_URL = "https://ko-fi.com/theprismsystem"
@@ -131,16 +141,21 @@ private fun LazyListScope.rows(
     item { DataFolderRow(state.data, actions.data) }
     item { KeepBackupsRow(state.settings.keepBackups, actions.onKeepBackups) }
     state.server?.let { server -> item { AccountRow(server, actions.onSignOut) } }
+    state.update?.let { update ->
+        item { UpdateRow(update, actions.update) }
+        item { AutoUpdateRow(update, actions.update.onAuto) }
+    }
     if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
     item { KofiRow() }
 }
 
-/** A setting's name and help, with its control beside it, or under it on a narrow screen. */
+/** A setting's name and help, what goes [below] them, and its control beside or, on a narrow screen, under them. */
 @Composable
 internal fun SettingRow(
     title: String,
     help: String?,
     modifier: Modifier = Modifier,
+    below: @Composable ColumnScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     BoxWithConstraints(
@@ -159,6 +174,7 @@ internal fun SettingRow(
                     color = Tokens.Text,
                 )
                 help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary) }
+                below()
             }
         }
         if (maxWidth < STACK_DP.dp) {

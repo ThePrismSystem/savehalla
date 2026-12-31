@@ -127,6 +127,26 @@ class StatusScreenDeviceTest {
     private fun gameRow(title: String) = rule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(NeedsAnswer))
 
     @Test
+    fun aNewVersionShowsInTheTitle() {
+        var opened = 0
+        rule.setContent {
+            SaveHallaTheme {
+                StatusScreen(
+                    StatusUiState(Summary.AllInRomm, emptyList(), emptyList(), emptyMap(), false, now, now),
+                    StatusActions(),
+                    onUpdate = { opened++ },
+                )
+            }
+        }
+        val button = rule.onNodeWithText(text(R.string.action_update_ready))
+        val bounds = button.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val screen = rule.onRoot().fetchSemanticsNode().size
+        assertTrue(bounds.left >= 0 && bounds.right <= screen.width, "$bounds in $screen")
+        button.performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun showsSummarySentence() {
         show()
         rule.onNodeWithTag(SUMMARY_TAG).assertTextEquals(text(R.string.status_all_in_romm))
