@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
@@ -408,6 +409,45 @@ class SwitchGamesTest : ShippedSyncFixture() {
         assertEquals(ZELDA, requests.single().game.titleId)
         assertEquals(setOf("Mario Kart 8 Deluxe.xci"), found().keys)
         assertNull(records.read().withoutFile[peanuts])
+    }
+
+    /** Another game's save is no reason to say that this one's saves can't be told. */
+    @Test
+    fun aGameWhoseIdOnlyRommKnowsIsNotSaidToBeUnreadable() {
+        switchGame("13 Sentinels.xci", "")
+        switchGame("Resident Evil.xci", "")
+        roms += rom(9, "13 Sentinels [$ZELDA]", "switch", titleId = ZELDA)
+        roms += rom(8, "Resident Evil", "switch")
+        put("$peanutsSaves/0100152000022000/save.dat")
+        syncPeanuts()
+        val unread = GameKey(peanuts, File(games, "Resident Evil.xci").path)
+        assertEquals(mapOf(unread to LeftOut.NO_ID), records.read().leftOut)
+    }
+
+    @Test
+    fun aSaveOnlyRommHasFindsItsGameByRommsId() {
+        switchGame("13 Sentinels.xci", "")
+        roms += rom(9, "13 Sentinels [$ZELDA]", "switch", titleId = ZELDA)
+        remoteSaves += inRomm(9)
+        syncPeanuts()
+        assertEquals(ZELDA, found().getValue("13 Sentinels.xci").identity?.titleId)
+        assertEquals(emptyMap(), records.read().leftOut)
+    }
+
+    @Test
+    fun aWiiUGameIsNamedByRommsIdToo() {
+        val cemu = "info.cemu.cemu"
+        File(games, "Bayonetta 2 (USA).wua").writeText("wua")
+        roms += rom(9, "Bayonetta 2 (US).wua", "wiiu", titleId = "10172600")
+        val saves = definitions.first { cemu in it.packages }
+        assertEquals("cemu", saves.layout)
+        settings.update { it.copy(watched = setOf(cemu)) }
+        put("${data(cemu)}/mlc01/usr/save/00050000/10172600/user/80000001/save.dat")
+        assertIs<SyncResult.Ran>(sync(definitions, forPackage = cemu))
+        assertEquals(
+            GameIdentity("wiiu", "10172600", "00050000/10172600", "0005000010172600", 0),
+            requests.single().game,
+        )
     }
 
     @Test

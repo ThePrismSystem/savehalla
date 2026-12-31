@@ -33,43 +33,91 @@ internal class UnnamedGames(
         left: Set<SaveClaim>,
         area: SaveArea.ById,
     ): Map<LocalGame, List<SaveClaim>> {
-        if (left.isEmpty() || definition.platforms.none { PlatformSlugs.same(it, SWITCH) }) return emptyMap()
-        val known = idsByTitle()
-        val titles =
-            shelf.all
-                .flatMap { titlesOf(it.fileName) }
-                .groupingBy { it }
-                .eachCount()
+        if (left.isEmpty()) return emptyMap()
         val named =
-            shelf.all.filter { it.identity == null && !shelf.isUnread(it) }.mapNotNull { file ->
-                val regions = TitleKey.regions(file.fileName)
-                val byTitle =
-                    titlesOf(file.fileName)
-                        .filter { titles[it] == 1 }
-                        .flatMap { known[it].orEmpty() }
-                        .filter { TitleKey.sameRegion(regions, it.regions) }
-                        .map { it.id }
-                (TitleIds.inName(SWITCH, file.fileName)?.let(::listOf) ?: byTitle)
-                    .map { it.uppercase() }
-                    .distinct()
-                    .singleOrNull { id -> id.isNotEmpty() && left.any { it.names(id) } }
-                    ?.let { file.copy(identity = GameIdentity(SWITCH, it, it, it, 0)) }
-                    ?.let { shelf.keep(file, it) }
+            shelf.all.filter(::isNameless).mapNotNull { file ->
+                idsFor(file)
+                    .singleOrNull { id -> left.any { it.names(id) } }
+                    ?.let { keep(file, it) }
             }
         return named.associateWith { area.claimsOf(it, left) }
     }
 
+    /** Whether [file], which gave no ID itself, has just one by its name or by RomM's game. */
+    fun isKnown(file: LocalGame): Boolean = isNameless(file) && idsFor(file).size == 1
+
+    /** [file], with the one ID it can have when it gave none itself. */
+    fun identified(file: LocalGame): LocalGame =
+        file
+            .takeIf(::isNameless)
+            ?.let(::idsFor)
+            ?.singleOrNull()
+            ?.let { keep(file, it) } ?: file
+
+    private fun isNameless(file: LocalGame) = file.identity == null && !shelf.isUnread(file)
+
+    private fun keep(
+        file: LocalGame,
+        id: String,
+    ): LocalGame? = platformOf(file)?.let { shelf.keep(file, file.copy(identity = identityOf(it, id))) }
+
+    /** The system whose saves are named after nothing but the ID, which is all sigil needs to know. */
+    private fun platformOf(file: LocalGame): String? =
+        PLATFORMS.firstOrNull { platform ->
+            PlatformSlugs.anyOf(definition.platforms, platform) &&
+                (file.platform == null || PlatformSlugs.same(file.platform, platform))
+        }
+
+    private fun identityOf(
+        platform: String,
+        id: String,
+    ): GameIdentity =
+        if (platform == WII_U) {
+            // As sigil gives it for a game it can read.
+            val low = id.lowercase()
+            GameIdentity(platform, low, "$WII_U_GAMES/$low", WII_U_GAMES + low, 0)
+        } else {
+            GameIdentity(platform, id, id, id, 0)
+        }
+
+    /** The IDs [file] can have, going by its name, else by its title. */
+    private fun idsFor(file: LocalGame): List<String> {
+        val platform = platformOf(file) ?: return emptyList()
+        val regions = TitleKey.regions(file.fileName)
+        val byTitle = {
+            titlesOf(file.fileName)
+                .filter { titles[it] == 1 }
+                .flatMap { known.getValue(platform)[it].orEmpty() }
+                .filter { TitleKey.sameRegion(regions, it.regions) }
+                .map { it.id }
+        }
+        return (TitleIds.inName(platform, file.fileName)?.let(::listOf) ?: byTitle())
+            .map { it.uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }
+
+    /** How many of the files have each title. */
+    private val titles by lazy {
+        shelf.all
+            .flatMap { titlesOf(it.fileName) }
+            .groupingBy { it }
+            .eachCount()
+    }
+
+    private val known by lazy { PLATFORMS.associateWith(::idsByTitle) }
+
     /** The IDs known for each title: RomM's games', and those of the games its and this device's add-ons are for. */
-    private fun idsByTitle(): Map<String, List<Known>> {
+    private fun idsByTitle(platform: String): Map<String, List<Known>> {
         val inRomm =
-            catalog.onPlatform(SWITCH).flatMap { rom ->
+            catalog.onPlatform(platform).flatMap { rom ->
                 val addOnOf = TitleIds.gameOfAddOn(rom)
                 val titles = titlesOf(rom.fsName) + if (addOnOf == null) rom.titleKeys else emptyList()
                 val id = addOnOf ?: TitleIds.of(rom).orEmpty()
                 titles.map { it to Known(id, rom.allRegions) }
             }
         val here =
-            shelf.updatesAndDlc.flatMap { file ->
+            shelf.updatesAndDlc.filter { PlatformSlugs.same(it.platform.orEmpty(), platform) }.flatMap { file ->
                 titlesOf(file.fileName).map { it to Known(file.titleId, TitleKey.regions(file.fileName)) }
             }
         return (inRomm + here).groupBy({ it.first }, { it.second })
@@ -82,8 +130,9 @@ internal class UnnamedGames(
     private val LocalGame.fileName get() = path.substringAfterLast('/')
 
     private companion object {
-        /** Its saves are named after nothing but the game's ID, which is all sigil needs to know. */
-        const val SWITCH = "switch"
+        const val WII_U = "wiiu"
+        const val WII_U_GAMES = "00050000"
+        val PLATFORMS = listOf("switch", WII_U)
     }
 }
 

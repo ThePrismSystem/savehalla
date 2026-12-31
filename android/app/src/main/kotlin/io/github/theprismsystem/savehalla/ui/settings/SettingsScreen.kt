@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.ui.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -210,18 +211,21 @@ private fun VersionsRow(
         keep?.let { pluralStringResource(R.plurals.settings_versions_help, it, it) }
             ?: stringResource(R.string.settings_versions_off_help)
     SettingRow(stringResource(R.string.settings_versions), help) {
-        OutlinedButton({
-            open = true
-        }, border = BorderStroke(1.dp, Tokens.Outline)) { Text(versionsLabel(keep), color = Tokens.Text) }
-        DropdownMenu(open, { open = false }, containerColor = Tokens.SurfaceHigh) {
-            Settings.KEEP_CHOICES.forEach { choice ->
-                DropdownMenuItem(
-                    text = { Text(versionsLabel(choice)) },
-                    onClick = {
-                        open = false
-                        onChange(choice)
-                    },
-                )
+        // The menu opens at its parent, which would be the whole row.
+        Box {
+            OutlinedButton({
+                open = true
+            }, border = BorderStroke(1.dp, Tokens.Outline)) { Text(versionsLabel(keep), color = Tokens.Text) }
+            DropdownMenu(open, { open = false }, containerColor = Tokens.SurfaceHigh) {
+                Settings.KEEP_CHOICES.forEach { choice ->
+                    DropdownMenuItem(
+                        text = { Text(versionsLabel(choice)) },
+                        onClick = {
+                            open = false
+                            onChange(choice)
+                        },
+                    )
+                }
             }
         }
     }

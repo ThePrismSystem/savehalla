@@ -18,6 +18,17 @@ class RommCatalog(
         roms.flatMap { rom -> rom.titleKeys.map { it to rom } }.groupBy({ it.first }, { it.second })
     }
 
+    private val byPlatform = roms.groupBy { PlatformSlugs.canonical(it.platformSlug) }
+
+    /** The games with an ID, by platform and ID. Updates and DLC have their game's, so they are left out. */
+    private val titleIdIndex: Map<Pair<String, String>, List<CatalogRom>> by lazy {
+        roms
+            .filterNot(TitleIds::isAddOn)
+            .mapNotNull { rom ->
+                TitleIds.of(rom)?.let { (PlatformSlugs.canonical(rom.platformSlug) to it.lowercase()) to rom }
+            }.groupBy({ it.first }, { it.second })
+    }
+
     val size: Int get() = roms.size
 
     /**
@@ -35,17 +46,12 @@ class RommCatalog(
     fun byTitleId(
         platform: String,
         titleId: String,
-    ): List<CatalogRom> =
-        roms.filter {
-            TitleIds.of(it).equals(titleId, ignoreCase = true) &&
-                PlatformSlugs.same(it.platformSlug, platform) &&
-                !TitleIds.isAddOn(it)
-        }
+    ): List<CatalogRom> = titleIdIndex[PlatformSlugs.canonical(platform) to titleId.lowercase()].orEmpty()
 
     fun byId(id: Int): CatalogRom? = idIndex[id]
 
     /** The ROMs on the RomM platform that is [platform] in sigil's names. */
-    fun onPlatform(platform: String): List<CatalogRom> = roms.filter { PlatformSlugs.same(it.platformSlug, platform) }
+    fun onPlatform(platform: String): List<CatalogRom> = byPlatform[PlatformSlugs.canonical(platform)].orEmpty()
 
     /** The ROMs on [platform] called [key], a [TitleKey]. */
     fun titled(
