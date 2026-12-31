@@ -102,6 +102,15 @@ class ShareTargetsTest {
         assertEquals(ShareTarget.Has.OWN_SAVE, offered(shares = ShareRecords(mapOf(FF7 to save)))[ARMS])
         val same = save.copy(members = save.members + (ARMS to Member("new", emptyMap(), 2)))
         assertEquals(ShareTarget.Has.SAME_SAVE, offered(shares = ShareRecords(mapOf(FF7 to same)))[ARMS])
+        val without =
+            save.copy(
+                members =
+                    mapOf(
+                        ARMS to Member("new", emptyMap(), 2),
+                        RETRO to Member("new", emptyMap(), 2),
+                    ),
+            )
+        assertEquals(ShareTarget.Has.OWN_SAVE, offered(shares = ShareRecords(mapOf(FF7 to without)))[ARMS])
         val asked = ShareRecords(mapOf(FF7 to same), mapOf(FF7 to ShareQuestion(emptyMap())))
         assertEquals(ShareTarget.Has.OWN_SAVE, offered(shares = asked)[ARMS])
     }
@@ -147,5 +156,9 @@ class ShareTargetsTest {
     fun anEmulatorThatIsNotKnownIsNotOffered() {
         val watching = settings.copy(watched = settings.watched + "org.unknown")
         assertEquals(setOf(ARMS, RETRO), offered(settings = watching).keys)
+        val targets = ShareTargets(watching, SyncRecords(), ShareRecords(), definitions)
+        assertEquals(listOf(ARMS, RETRO), targets.partners(DUCK).sorted())
+        val seen = SyncRecords(mapOf(GameKey(DUCK, FF7) to GameRecord(1)))
+        assertNull(ShareTargets(settings, seen, ShareRecords(), definitions).changedAtMs(FF7, DUCK))
     }
 }

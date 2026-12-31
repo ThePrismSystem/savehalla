@@ -89,8 +89,9 @@ private fun familyOf(all: Map<String, SeenSave>): Map<String, SeenSave> =
     all.entries
         .groupBy { (_, save) -> SaveFamilies.layoutsWith(save.layout, save.platform.orEmpty()) }
         .values
-        .maxByOrNull { it.size }
-        .orEmpty()
+        .sortedByDescending { it.size }
+        .take(1)
+        .flatten()
         .associate { it.key to it.value }
 
 /**

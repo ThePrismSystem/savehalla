@@ -223,6 +223,7 @@ class SaveSharerTest : ShareFixture() {
             settings = settings.copy(watched = settings.watched + "org.unknown")
             assertEquals(layouts.keys, sharer.emulators().toSet())
             assertEquals(emptyList(), sharer.emulators("org.unknown"))
+            assertEquals(emptyList(), sharer.emulators("org.not.watched"))
             assertEquals(layouts.keys, sharer.emulators(DUCK).toSet())
         }
 
@@ -326,5 +327,48 @@ class SaveSharerTest : ShareFixture() {
                     .getValue(FF7)
                     .choices.keys,
             )
+        }
+
+    @Test
+    fun aChosenSaveThatNeverSyncedGoesToRommToo() =
+        runTest {
+            play(DUCK, "never synced")
+            play(ARMS, "synced")
+            records.update { all ->
+                all.withGame(FF7, 1, ARMS) { it.copy(contentHash = "hash of synced", slot = "a device's slot") }
+            }
+            sharer.run()
+            sharer.answer(FF7, DUCK, "hash of never synced", setOf("hash of synced", "hash of never synced"))
+            assertTrue(DUCK in sharer.run().changed)
+            assertEquals("hash of synced" to true, record(DUCK).contentHash to record(DUCK).putBackHere)
+            assertEquals(1, record(DUCK).romId)
+            assertEquals(List(3) { "never synced" }, saves())
+        }
+
+    @Test
+    fun inTwoWaySyncOnlyTheSharedSavesInRommCount() =
+        runTest {
+            settings = settings.copy(mode = SyncMode.TWO_WAY)
+            play(DUCK, "one")
+            play(ARMS, "two")
+            records.update { all ->
+                all.withGame(FF7, 1, ARMS) { it.copy(contentHash = "hash of two", slot = "a backup's slot") }
+            }
+            sharer.run()
+            sharer.answer(FF7, DUCK, "hash of one", setOf("hash of one", "hash of two"))
+            assertFalse(DUCK in sharer.run().changed)
+            assertEquals(List(3) { "one" }, saves())
+        }
+
+    @Test
+    fun anAnswerForAnEmulatorWhoseSaveIsGoneIsNotUsed() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "two")
+            sharer.run()
+            sharer.answer(FF7, DUCK, "hash of one", setOf("hash of one", "hash of two"))
+            file(DUCK, FF7).delete()
+            sharer.run()
+            assertEquals("two", file(ARMS, FF7).readText())
         }
 }

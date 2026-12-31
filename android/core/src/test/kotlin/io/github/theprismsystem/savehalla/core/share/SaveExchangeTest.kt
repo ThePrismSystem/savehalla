@@ -153,4 +153,14 @@ class SaveExchangeTest : ShareFixture() {
             assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
             assertFalse(file(ARMS, FF7).exists())
         }
+
+    @Test
+    fun anEmulatorWithoutTheGameIsToldSo() =
+        runTest {
+            play(DUCK, "one")
+            games = emptyList()
+            assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            val unit = SharedUnit(file(DUCK, FF7), "FF7.sav", "h", "duckstation")
+            assertIs<CopyOutcome.Failed>(side(ARMS).give(mapOf(FF7 to unit)).getValue(FF7))
+        }
 }

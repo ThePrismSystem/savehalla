@@ -90,15 +90,17 @@ class SaveSharer(
             emulators.mapNotNull { pkg -> SyncedAs.of(all.game(pkg, path))?.let { pkg to it } }.filter { (_, save) ->
                 settings().mode == SyncMode.BACKUP_ONLY || save.slot == Settings.SHARED_SLOT
             }
-        val newest = inRomm.maxByOrNull { (_, save) -> save.updatedAt?.let(RommTime::epochMs) ?: 0 }
-        if (newest == null || newest.second.base == all.game(from, path)?.base) return false
+        val (pkgOfNewest, newest) =
+            inRomm
+                .maxByOrNull { (_, save) -> save.updatedAt?.let(RommTime::epochMs) ?: 0 }
+                ?.takeIf { (_, save) -> save.base != all.game(from, path)?.base } ?: return false
+        val romId = checkNotNull(all.game(pkgOfNewest, path)).romId
         synced.update { records ->
-            emulators.fold(records) { now, pkg ->
-                val record = now.game(pkg, path) ?: return@fold now
-                val (base, slot) = newest.second.let { it.base to it.slot }
-                now.withGame(path, record.romId, pkg) {
+            // The chosen save gets a record even if it never synced, else its first sync would ask again.
+            emulators.filter { it == from || records.game(it, path) != null }.fold(records) { now, pkg ->
+                now.withGame(path, romId, pkg) {
                     it
-                        .syncedWith(base, slot, newest.second.updatedAt, newest.second.layout)
+                        .syncedWith(newest.base, newest.slot, newest.updatedAt, newest.layout)
                         .copy(putBackHere = it.putBackHere || pkg == from)
                 }
             }
