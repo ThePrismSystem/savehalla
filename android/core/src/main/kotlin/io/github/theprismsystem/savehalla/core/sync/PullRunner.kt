@@ -35,6 +35,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SharedUnit
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -124,7 +125,7 @@ class PullRunner(
     private val client: SaveSource,
     private val restorer: SaveRestorer,
     internal val records: JsonFileStore<SyncRecords>,
-    private val settings: () -> Settings,
+    internal val settings: () -> Settings,
     internal val environment: PullEnvironment,
 ) {
     val putBacks = PutBacks(environment.safety, records)
@@ -159,6 +160,25 @@ class PullRunner(
         } else {
             PullOutcome.Failed(OTHER_EMULATOR)
         }
+
+    /**
+     * Puts the save [unit] of another emulator in place of the game's files [here]. As after [restoreVersion],
+     * the next sync uploads it as the newest.
+     */
+    suspend fun restoreUnit(
+        pass: PullPass,
+        target: GameTarget,
+        unit: SharedUnit,
+        here: SaveFiles,
+    ): PullOutcome {
+        val identity = target.game.identity
+        return when {
+            identity == null -> records.failed(target, pass.run.pkg, NO_ID)
+            !pass.proceed() -> PullOutcome.Running
+            pass.changedSince(here.seen) -> PullOutcome.Conflict
+            else -> restore(pass, SaveRestore(target, identity, NamedUnit(unit.file, unit.name), here, true, null))
+        }
+    }
 
     /**
      * Puts the files of a safety [copy] back in place of [replaced], the game's files now. As after
@@ -209,7 +229,7 @@ class PullRunner(
             val unit = File(environment.tempDir.apply { mkdirs() }, "pull-${save.id}.unit")
             try {
                 when (identity) {
-                    null -> records.failed(target, pkg, "The game has no ID to restore it by")
+                    null -> records.failed(target, pkg, NO_ID)
                     else ->
                         fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
                             ?: (if (isWhole(unit, save)) null else records.failed(target, pkg, WRONG_SAVE))
@@ -253,11 +273,6 @@ class PullRunner(
         val remote: RommState,
         val seen: FileEntry?,
     )
-
-    private suspend fun withDevice(block: suspend (String) -> PullOutcome): PullOutcome {
-        val deviceId = settings().signedIn?.deviceId
-        return if (deviceId == null) PullOutcome.SignedOut else block(deviceId)
-    }
 
     /** Runs a download: null once it is done, else what became of the pull. */
     private suspend fun fetch(
@@ -389,6 +404,7 @@ class PullRunner(
         const val INCOMPLETE =
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
         private const val OTHER_EMULATOR = "Another emulator made this save, and this one can't read it."
+        private const val NO_ID = "The game has no ID to restore it by"
         private const val WRONG_SAVE = "RomM sent something other than the save, so it wasn't restored"
         private const val OTHERS =
             "RomM's save of this game also holds saves of other games, so it wasn't restored. " +
@@ -399,6 +415,12 @@ class PullRunner(
         private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
         internal const val COPY_GONE = "That backup is gone or damaged"
     }
+}
+
+/** Runs [block] with this device's ID at RomM. */
+private suspend fun PullRunner.withDevice(block: suspend (String) -> PullOutcome): PullOutcome {
+    val deviceId = settings().signedIn?.deviceId
+    return if (deviceId == null) PullOutcome.SignedOut else block(deviceId)
 }
 
 /** Runs [restore] with a private copy of [copy], which is [game]'s and can have moved since it was listed. */

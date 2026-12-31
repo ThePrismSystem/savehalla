@@ -1,0 +1,29 @@
+package io.github.theprismsystem.savehalla.core.share
+
+import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
+
+/**
+ * The sigil layouts of each console whose saves sigil can put in one another's place.
+ * `SaveFamiliesDeviceTest` copies a save through each pair, so a layout goes in only with a case there.
+ */
+object SaveFamilies {
+    private val FAMILIES =
+        mapOf(
+            "psx" to
+                setOf("duckstation", "armsx1", "swanstation", "mednafen_psx_hw", "mednafen_psx", "pcsx_rearmed"),
+            "psp" to setOf("ppsspp_standalone", "ppsspp"),
+            "nds" to setOf("melonds", "libretro", "melondsds", "desmume"),
+            "ps3" to setOf("aps3e", "armsx3"),
+            "switch" to setOf("eden", "peanuts"),
+        )
+
+    /** The layouts whose saves of a [platform] game an emulator with [layout] can take, its own included. */
+    fun layoutsWith(
+        layout: String,
+        platform: String,
+    ): Set<String> =
+        FAMILIES.entries
+            .firstOrNull { (console, layouts) -> PlatformSlugs.same(console, platform) && layout in layouts }
+            ?.value
+            ?: setOf(layout)
+}
