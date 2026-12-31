@@ -1,0 +1,130 @@
+package io.github.theprismsystem.savehalla.core.update
+
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+
+/** What an update is doing now. */
+sealed interface UpdateStep {
+    data object Checking : UpdateStep
+
+    data class Downloading(
+        val bytes: Long,
+        val size: Long,
+    ) : UpdateStep
+
+    data object Installing : UpdateStep
+}
+
+enum class InstallResult { INSTALLED, NEEDS_PLAYER, CANCELLED, FAILED }
+
+/** Hands an APK to Android. [mayAsk] says whether Android's question can come up now. */
+fun interface UpdateInstaller {
+    suspend fun install(
+        apk: File,
+        mayAsk: Boolean,
+    ): InstallResult
+}
+
+/** Finds, checks and installs new versions of SaveHalla. One at a time, whoever asks. */
+class Updater(
+    private val state: JsonFileStore<UpdateState>,
+    private val source: GitHubReleases,
+    private val download: UpdateDownload,
+    private val installer: UpdateInstaller,
+    /** The version that runs now, and the time. */
+    private val installed: AppVersion,
+    private val now: () -> Long,
+) {
+    private val turn = Mutex()
+    private val doing = MutableStateFlow<UpdateStep?>(null)
+
+    val step: StateFlow<UpdateStep?> = doing.asStateFlow()
+
+    fun read(): UpdateState = state.read()
+
+    /** Settles the update that ended the last run of the app, if one did. */
+    fun started() {
+        val before = state.read()
+        val after = before.afterStart(installed.code, now())
+        if (after == before) return
+        state.update { it.afterStart(installed.code, now()) }
+        if (before.installing != null) download.clear()
+    }
+
+    /** The player has seen what the last automatic update changed. */
+    fun seen() {
+        state.update { it.copy(whatsNew = null) }
+    }
+
+    /** Asks GitHub for new versions. A failed check keeps those known. */
+    suspend fun check() =
+        doing(UpdateStep.Checking) {
+            val newer = source.list().newerThan(installed.code)
+            state.update { it.copy(checkedAtMs = now(), newer = newer, problem = null) }
+        }
+
+    /**
+     * Installs the newest version. An [automatic] update passes over one that failed a check and never has
+     * Android ask. [whenFree] runs the install itself once nothing would be interrupted, or gives null when
+     * something would.
+     */
+    suspend fun install(
+        automatic: Boolean,
+        whenFree: suspend (suspend () -> InstallResult) -> InstallResult?,
+    ): InstallResult? {
+        val known = state.read()
+        val newer = known.newer
+        val release = newer.firstOrNull()?.takeUnless { automatic && known.waitsForPlayer } ?: return null
+        var result: InstallResult? = null
+        doing(UpdateStep.Downloading(0, release.size)) {
+            when (val got = download.get(release) { doing.value = UpdateStep.Downloading(it, release.size) }) {
+                is UpdateDownload.Result.Refused ->
+                    state.update {
+                        it.copy(problem = UpdateProblem.of(got.problem), refused = it.refused + release.code)
+                    }
+                is UpdateDownload.Result.Ready ->
+                    result = whenFree { handOver(got.apk, Installing(installed.name, newer, automatic)) }
+            }
+        }
+        return result
+    }
+
+    private suspend fun handOver(
+        apk: File,
+        update: Installing,
+    ): InstallResult {
+        doing.value = UpdateStep.Installing
+        // Android ends the app as it installs, so this is noted first.
+        state.update { it.copy(installing = update, problem = null) }
+        val result = installer.install(apk, mayAsk = !update.automatic)
+        if (result != InstallResult.INSTALLED) {
+            val problem = UpdateProblem.NOT_INSTALLED.takeIf { result == InstallResult.FAILED }
+            val asksFor =
+                update.releases
+                    .first()
+                    .code
+                    .takeIf { result == InstallResult.NEEDS_PLAYER }
+            state.update { it.copy(installing = null, problem = problem, asksFor = asksFor) }
+        }
+        return result
+    }
+
+    private suspend fun doing(
+        first: UpdateStep,
+        block: suspend () -> Unit,
+    ) = turn.withLock {
+        doing.value = first
+        try {
+            block()
+        } catch (e: UpdateException) {
+            state.update { it.copy(problem = UpdateProblem.of(e)) }
+        } finally {
+            doing.value = null
+        }
+    }
+}
