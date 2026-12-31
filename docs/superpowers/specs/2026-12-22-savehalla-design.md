@@ -2,7 +2,9 @@
 
 SaveHalla is the app's name (chosen 2026-12-22, "for now").
 
-Visual direction: the Memory card direction from the design canvas. Product record: `PRODUCT.md` at the repository root. Status screen brief: `.impeccable/surfaces/statusscreen.md`.
+This is the design from before the app was built, and the app changed after that. [How SaveHalla works](../../how-it-works.md) describes the current app.
+
+Visual direction: the Memory card direction from the design canvas.
 
 ## Intent
 

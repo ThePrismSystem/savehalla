@@ -368,7 +368,7 @@ class SavedGamesTest : ShippedSyncFixture() {
         assertNull(note())
     }
 
-    /** The player can put such a save on the device from the Games screen. */
+    /** The player can put such a save on the device from the Status screen. */
     @Test
     fun backUpOnlyFindsAGameThatOnlyRommHasASaveOfByItsTitle() {
         disc("Game 1.iso", "GX01")

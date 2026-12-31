@@ -48,7 +48,7 @@
     "argosy-sigil docs/platforms/psp.md: ppsspp_standalone saves under PSP/SAVEDATA",
     "PPSSPP PSP/SYSTEM/ppsspp.ini: the game browser's folder is [General] CurrentDirectory",
     "PPSSPP Duo (a PPSSPP fork) android/build.gradle.kts: the duo flavor is org.ppsspp.ppssppduo; UI/NativeApp.cpp reads memstick_dir.txt as PPSSPP does",
-    "Common/File/PathUtil.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder",
+    "Core/System.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder",
     "UI/NativeApp.cpp: without memstick_dir.txt, Android 10 and older use shared storage"
   ],
   "saveRootHolds": "PSP"
