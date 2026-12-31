@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.core.library.GameKeys
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
+import io.github.theprismsystem.savehalla.core.library.SwitchFiles
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.CatalogProgress
 import io.github.theprismsystem.savehalla.core.match.CatalogReads
@@ -234,7 +235,7 @@ class SyncGraph private constructor(
         definitions,
         LibraryScanner(
             definitions,
-            DiscHeaders(SigilGameIdentifier(keys)),
+            DiscHeaders(SwitchFiles(SigilGameIdentifier(keys), keys)),
             filesAccess = Environment::isExternalStorageManager,
             onProgress = { scanning.value = it },
             keys = keys,

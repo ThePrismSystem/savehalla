@@ -137,7 +137,8 @@ class DiscHeaders(
     }
 }
 
-private fun RandomAccessFile.readOrNull(
+/** [size] bytes at [offset], or null when the file ends before. */
+internal fun RandomAccessFile.readOrNull(
     offset: Long,
     size: Int,
 ): ByteArray? =
