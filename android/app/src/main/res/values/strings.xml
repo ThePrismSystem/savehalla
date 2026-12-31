@@ -86,15 +86,15 @@
     <string name="versions_empty">RomM has no saves of this game from two-way sync or from this device\'s backups.</string>
     <string name="versions_restore">Restore</string>
     <string name="versions_confirm_title">Restore the save from %1$s?</string>
-    <string name="versions_confirm_body">This version goes to RomM as the newest save. SaveHalla keeps your current save as a safety copy for 30 days.</string>
+    <string name="versions_confirm_body">This version goes to RomM as the newest save. SaveHalla makes a backup of your current save first.</string>
     <string name="versions_running">SaveHalla can\'t restore a save while %1$s is running. Close it, then try again.</string>
     <string name="versions_restored">Save restored. SaveHalla is sending it to RomM.</string>
     <string name="versions_failed">Couldn\'t restore this save, so the one on this device is unchanged. %1$s</string>
     <string name="versions_incomplete">The restore stopped partway, and the save on this device is damaged. The next sync puts back the save from before. Don\'t play this game until then.</string>
-    <string name="versions_copies_title">Safety copies on this device</string>
-    <string name="versions_copies_help">Saves that SaveHalla replaced here in the last 30 days.</string>
+    <string name="versions_copies_title">Save backups on this device</string>
+    <string name="versions_copies_help">Saves that SaveHalla replaced here. Settings says how long it keeps them.</string>
     <string name="versions_copy_state">%1$s · save state, slot %2$d</string>
-    <string name="versions_confirm_copy_body">SaveHalla keeps what\'s here now as a new safety copy, then sends the restored save to RomM as the newest. If games share this memory card, their saves on it go back too.</string>
+    <string name="versions_confirm_copy_body">SaveHalla makes a new backup of what\'s here now, then sends the restored save to RomM as the newest. If games share this memory card, their saves on it go back too.</string>
     <string name="versions_sign_in">RomM didn\'t accept this device\'s sign-in. Sign in again to see this game\'s saves.</string>
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
@@ -197,6 +197,29 @@
 
     <!-- First setup -->
     <string name="setup_intro">SaveHalla uploads your emulators\' saves to RomM when you close a game.</string>
+    <string name="setup_data_title">Settings and save backups</string>
+    <string name="setup_data_private">SaveHalla keeps its settings and save backups in a private folder. Only SaveHalla and apps with root can open it. If you uninstall SaveHalla or reset the device, Android deletes them.</string>
+    <string name="setup_data_folder">You can also choose a folder of your own, so you can back them up and restore them after a reset. Other apps with access to your files can read that folder. Your RomM sign-in always stays private.</string>
+    <string name="setup_data_access">To use a folder of your own, SaveHalla needs access to your files.</string>
+    <string name="setup_data_found">%1$s already has SaveHalla data, with %2$s.</string>
+    <plurals name="setup_data_backups"><item quantity="one">%d save backup</item><item quantity="other">%d save backups</item></plurals>
+    <string name="setup_data_restore">Its settings are for the RomM server %s. Restore them only if that is your server. You then sign in again.</string>
+    <string name="setup_data_fresh">If you start fresh, the save backups stay. SaveHalla renames the old settings file and replaces its other files.</string>
+    <string name="action_keep_private">Keep them private</string>
+    <string name="action_choose_folder">Choose a folder</string>
+    <string name="action_choose_another">Choose another folder</string>
+    <string name="action_restore_settings">Restore settings</string>
+    <string name="action_start_fresh">Start fresh</string>
+    <string name="err_data_folder">SaveHalla can\'t use that folder. Pick another one on this device\'s storage or SD card, and check that it has free space.</string>
+    <string name="data_folder_missing">SaveHalla can\'t open its data folder %s. Saves still sync. New save backups stay in the private folder until it\'s back.</string>
+    <string name="settings_data">Settings and save backups</string>
+    <string name="settings_data_private">Kept in SaveHalla\'s private folder. Android deletes them if you uninstall SaveHalla or reset the device.</string>
+    <string name="settings_data_folder">Kept in %s. Other apps with access to your files can read them.</string>
+    <string name="settings_backups">Keep save backups</string>
+    <string name="settings_backups_30">30 days</string>
+    <string name="settings_backups_forever">Forever</string>
+    <string name="settings_backups_30_help">Before SaveHalla replaces a save, it backs it up. It deletes the backup after 30 days.</string>
+    <string name="settings_backups_forever_help">Before SaveHalla replaces a save, it backs it up. The backups stay until you delete them.</string>
     <string name="setup_signin_title">Sign in to RomM</string>
     <string name="field_server_label">RomM address</string>
     <string name="field_server_help">The address you open RomM at in a browser.</string>

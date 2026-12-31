@@ -132,7 +132,12 @@ class StatusViewModel(
             failures =
                 StatusModel.emulatorFailures(records, graph.settings.read().watched).map { (pkg, reason) ->
                     getApplication<Application>().getString(R.string.status_emulator_failed, graph.nameOf(pkg), reason)
-                },
+                } +
+                    listOfNotNull(
+                        graph.data.missing?.let {
+                            getApplication<Application>().getString(R.string.data_folder_missing, it.path)
+                        },
+                    ),
         )
     }
 

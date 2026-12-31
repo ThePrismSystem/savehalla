@@ -6,8 +6,15 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.8] - 2026-12-30
+
 ### Added
 
+- You can choose a folder for SaveHalla's settings and save backups. You can then back up this folder
+  yourself, and restore the settings and backups after a reset of the device. SaveHalla asks at the
+  first start, and you can change your choice in Settings. If you do not choose a folder, the files
+  stay in SaveHalla's private folder. Your RomM sign-in always stays there.
+- In Settings, you can keep the save backups forever. The default is 30 days.
 - The setup now shows the first sync. You see how many files SaveHalla has checked and how many are
   left. Then SaveHalla asks its questions one after the other, so you can answer all of them at once.
 
@@ -592,7 +599,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.8...HEAD
+[0.1.0-alpha.8]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
 [0.1.0-alpha.7]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
 [0.1.0-alpha.6]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.4...v0.1.0-alpha.5

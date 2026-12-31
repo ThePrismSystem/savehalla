@@ -26,6 +26,10 @@ fun SetupRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let { setup.addFolder(it.toString()) }
         }
+    val pickDataFolder =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            uri?.let { setup.data.pick(it.toString()) }
+        }
     // Backing up starts whatever the answer. Without the permission the status notification just
     // stays hidden.
     val askNotifications =
@@ -56,6 +60,15 @@ fun SetupRoute(
             onContinue = setup::proceed,
             onStart = start,
             onMode = setup::mode,
+            data =
+                DataActions(
+                    onKeepPrivate = setup.data::keepPrivate,
+                    onChoose = { pickDataFolder.launch(null) },
+                    onAllowFiles = { openFilesAccess(context) },
+                    onRestore = setup.data::restore,
+                    onStartFresh = setup.data::startFresh,
+                    onPickAnother = setup.data::pickAnother,
+                ),
         ),
         emulatorState,
         EmulatorsActions(

@@ -18,6 +18,10 @@ data class SafetyCopy(
     val root: String,
     val paths: List<String>,
     val moved: Map<String, String> = emptyMap(),
+    /** SaveHalla made it, and it is as SaveHalla left it. Other apps can change one that isn't private. */
+    val trusted: Boolean = true,
+    /** In the folder the player picked, not in SaveHalla's own. */
+    val shared: Boolean = false,
 ) {
     /** The file names of the copied files. */
     val fileNames: List<String> get() = (paths + moved.values).map { it.substringAfterLast('/') }
@@ -30,7 +34,9 @@ data class SafetyCopy(
 class SafetyCopies(
     private val dir: File,
     private val now: () -> Long,
-    private val keepMs: Long = KEEP_MS,
+    private val shared: SharedCopies? = null,
+    /** Null keeps the copies for good. */
+    private val keepMs: () -> Long? = { KEEP_MS },
 ) {
     /**
      * Copies [paths], relative to [root], with [copy] (which gets each file's full path) into a
@@ -89,45 +95,76 @@ class SafetyCopies(
 
     /** The copies kept of [game]'s files, newest first. */
     fun of(game: String): List<SafetyCopy> =
-        folders()
-            .mapNotNull { (folder, atMs) ->
-                KeptCopy(folder)
-                    .whole()
-                    ?.takeIf { it.game == game && it.origins.isNotEmpty() }
-                    ?.let { SafetyCopy(folder, atMs, it.root, it.paths, it.moved) }
-            }.sortedByDescending { it.atMs }
+        (folders(dir) + folders(shared?.dir))
+            .mapNotNull { (folder, atMs) -> describe(folder, atMs)?.takeIf { it.first == game }?.second }
+            .sortedByDescending { it.atMs }
+
+    /** The game of the copy in [folder], and the copy. Null when it isn't whole or holds nothing. */
+    private fun describe(
+        folder: File,
+        atMs: Long,
+    ): Pair<String, SafetyCopy>? {
+        val kept = KeptCopy(folder)
+        val isShared = folder.parentFile != dir
+        return kept.whole()?.takeIf { it.origins.isNotEmpty() && it.staysInside }?.let {
+            val trusted = shared?.trusts(kept, isShared) ?: true
+            it.game to SafetyCopy(folder, atMs, it.root, it.paths, it.moved, trusted, isShared)
+        }
+    }
+
+    /** As [SharedCopies.moveOut], for the copies that aren't in [pending]. */
+    fun moveOut(pending: Set<String>): Boolean = shared?.moveOut(dir, pending, now()) == true
+
+    /** As [SharedCopies.moveIn]. */
+    internal fun moveIn(from: File) {
+        shared?.moveIn(from, dir)
+    }
 
     /**
-     * Deletes the copies [keepMs] old or older, except those in [pending], which a stopped restore
-     * still needs. A copy named with a time no clock should have shown gets the present one. Its
-     * age can't be told, so it's kept [keepMs] from now.
+     * [copy] in a folder below [temp], where no other app can change it between the check and the restore, and
+     * it can't move meanwhile. Null when it isn't whole, or not [game]'s. The caller deletes the folder.
+     */
+    internal fun brought(
+        copy: SafetyCopy,
+        game: String,
+        temp: File,
+    ): SafetyCopy? {
+        val into = File(temp, copy.folder.name).also { it.deleteRecursively() }
+        val kept = KeptCopy(into)
+        return try {
+            copy.folder.copyRecursively(into, overwrite = true)
+            kept.whole(read = true)?.takeIf { it.staysInside && it.game == game }?.let {
+                val trusted = shared?.trusts(kept, copy.shared) ?: true
+                copy.copy(folder = into, root = it.root, paths = it.paths, moved = it.moved, trusted = trusted)
+            }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /**
+     * Deletes the copies [keepMs] old or older, unless they are kept for good. Those in [pending] stay,
+     * as a stopped restore still needs them. A copy named with a time no clock should have shown gets
+     * the present one. Its age can't be told, so it's kept [keepMs] from now. One from before a reset stays:
+     * the player chose for how long back then.
      */
     fun prune(pending: Set<String> = emptySet()) {
         val now = now()
         // Before the clock is set nothing's age can be told.
-        if (now < EARLIEST) return
-        folders().filter { (folder, _) -> folder.path !in pending }.forEach { (folder, atMs) ->
-            if (atMs !in EARLIEST..now) {
-                folder.renameTo(freeName("$now-${folder.name.substringAfter('-')}"))
-            } else if (atMs <= now - keepMs) {
-                folder.deleteRecursively()
+        val keep = keepMs()
+        if (now < EARLIEST || keep == null) return
+        (folders(dir) + folders(shared?.dir))
+            .filter { (folder, _) ->
+                val known = shared?.trusts(KeptCopy(folder), isShared = folder.parentFile != dir) ?: true
+                folder.path !in pending && known
+            }.forEach { (folder, atMs) ->
+                if (atMs !in EARLIEST..now) {
+                    folder.renameTo(freeName("$now-${folder.name.substringAfter('-')}", folder.parentFile))
+                } else if (atMs <= now - keep) {
+                    folder.deleteRecursively()
+                }
             }
-        }
     }
-
-    private fun freeName(base: String): File =
-        generateSequence(1) { it + 1 }
-            .map { File(dir, if (it == 1) base else "$base-$it") }
-            .first { !it.exists() }
-
-    /** The folders of copies, each with the time in its name. */
-    private fun folders(): List<Pair<File, Long>> =
-        dir.listFiles().orEmpty().mapNotNull { folder ->
-            folder.name
-                .substringBefore('-')
-                .toLongOrNull()
-                ?.let { folder to it }
-        }
 
     /** A new folder for [game]'s copy. Throws when it can't be made, as on a full or read-only card. */
     private fun newFolder(game: String): File {
@@ -144,11 +181,11 @@ class SafetyCopies(
         throw IOException("Couldn't make a folder for the safety copy in $dir")
     }
 
-    private fun sha256(text: String): String =
-        FileHasher.hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
-
     companion object {
         const val KEEP_MS = 30L * 24 * 60 * 60 * 1_000
+
+        /** How long a copy stays private after it is made. The restore it is for notes it well before. */
+        const val SETTLED_MS = 60_000L
 
         /** The start of 2025, before SaveHalla existed: a clock that shows an earlier time isn't set yet. */
         const val EARLIEST = 1_735_689_600_000L
@@ -158,3 +195,24 @@ class SafetyCopies(
         private const val MAX_TRIES = 100
     }
 }
+
+private fun sha256(text: String): String =
+    FileHasher.hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
+
+private val NAME = Regex("""(\d+)-[0-9a-f]{12}(-\d+)?""")
+
+/** The folders of copies in [dir], each with the time in its name. Nothing else there is SaveHalla's. */
+internal fun folders(dir: File?): List<Pair<File, Long>> =
+    dir?.listFiles().orEmpty().mapNotNull { folder ->
+        val time = NAME.matchEntire(folder.name)?.let { it.groupValues[1].toLongOrNull() }
+        if (time != null && KeptCopy(folder).isDescribed) folder to time else null
+    }
+
+/** [base], or [base] with a number when [within] has one of that name. */
+internal fun freeName(
+    base: String,
+    within: File,
+): File =
+    generateSequence(1) { it + 1 }
+        .map { File(within, if (it == 1) base else "$base-$it") }
+        .first { !it.exists() }

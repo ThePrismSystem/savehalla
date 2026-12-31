@@ -142,15 +142,47 @@ Status screen tells you which folder to change.
 ### Safety copies
 
 Before SaveHalla writes a save from RomM, it copies the device's files for that save to its
-private folder. If the write fails, SaveHalla restores these files and removes the files that the
+private folder. The setup and the Settings screen call these copies save backups. If the write fails, SaveHalla restores these files and removes the files that the
 write added. If you start the emulator during a long write, SaveHalla does the same.
 
 If the app stops before the write is complete, the next sync restores the files first. You can
 play the game before that sync. Thus SaveHalla first makes a safety copy of the files as they are,
 and tells you.
 
-SaveHalla deletes the copies after 30 days. Until then, the Versions screen lists them and can
-restore them. If you uninstall SaveHalla or clear its data, this also deletes the copies.
+The Versions screen lists the copies and can restore them. SaveHalla deletes them after 30 days,
+unless you set "Keep save backups" to Forever in Settings.
+
+### Your data folder
+
+SaveHalla keeps its settings and safety copies in its private folder. Only SaveHalla and apps with
+root can open that folder. If you uninstall SaveHalla, clear its data or reset the device, Android
+deletes the folder.
+
+You can choose a folder of your own, at the first start or later in Settings. SaveHalla then puts
+these files there:
+
+- A copy of its settings, your answers, the sync history, the list of your games, the list of RomM's
+  games, and the list of uploaded games. SaveHalla updates this copy after each change.
+- The safety copies. They move there one minute or more after the restore is complete.
+
+If the folder is not empty, SaveHalla makes a `SaveHalla` folder in it. Your RomM sign-in, unfinished
+work and temporary files stay in the private folder. Use a different folder for each device.
+
+Other apps with access to your files can read and change your folder. Thus SaveHalla continues to
+work from its private folder, and reads your folder only when you restore from it:
+
+- To restore the settings after a reset, choose the same folder in the setup. SaveHalla shows the
+  RomM server in these settings, so you can see that it is yours. Then sign in again. SaveHalla
+  makes the list of games again.
+- After such a restore, SaveHalla cannot know which save is newer. If a save on the device is
+  different from the save in RomM, two-way sync asks you which one to keep.
+- SaveHalla does not delete safety copies from before a reset. You can delete them from the folder.
+- SaveHalla knows the safety copies that it made since the last reset. If a safety copy is older, or
+  if another app changed it, SaveHalla restores only files that belong to that one game.
+
+If SaveHalla cannot open the folder, for example because the SD card is out, the Status screen tells
+you. Saves continue to sync, and new safety copies stay in the private folder until the folder is
+back.
 
 ### Shared memory cards
 
@@ -176,7 +208,7 @@ The question shows a date for each save:
 
 You then have three choices:
 
-- Press A to keep RomM's save. SaveHalla keeps a copy of the device's save for 30 days.
+- Press A to keep RomM's save. SaveHalla keeps a safety copy of the device's save.
 - Press B to keep the device's save. RomM keeps its save as an older version, up to your version
   limit.
 - Press X to decide later.
@@ -439,8 +471,9 @@ SaveHalla uploads game files only if "Upload games RomM doesn't have" is on.
 ## What stays on the device
 
 - The RomM token, which SaveHalla encrypts with a key in the Android Keystore.
-- The list of games, matches and uploads, in the app's private folder.
-- Copies of the saves that two-way sync and restores replaced, for 30 days.
+- The settings and the list of games, matches and uploads, in the app's private folder and in your
+  data folder, if you chose one.
+- Copies of the saves that two-way sync and restores replaced.
 
 The logs do not contain the RomM address or the token.
 

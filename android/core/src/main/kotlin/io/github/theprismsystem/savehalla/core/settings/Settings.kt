@@ -25,6 +25,8 @@ data class Settings(
     /** Versions RomM keeps per slot. Null leaves it to RomM's own limit. */
     val keepVersions: Int? = 10,
     val startAtBoot: Boolean = true,
+    /** Keep the save backups for good, not only for [SafetyCopies.KEEP_MS]. */
+    val keepBackups: Boolean = false,
     val starter: String? = null,
     val gameFolders: List<String> = emptyList(),
     /** The game folders each watched emulator's own settings name, as its last sync read them. */

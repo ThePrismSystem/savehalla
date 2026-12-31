@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.forceNames
 import io.github.theprismsystem.savehalla.core.store.forceToStorage
+import io.github.theprismsystem.savehalla.core.store.readAtMost
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
@@ -35,6 +36,13 @@ internal class KeptCopy(
     ) {
         /** The name of each copy in the folder, and the full path of the file it's of. */
         val origins: Map<String, String> get() = paths.associateWith { "$root/$it" } + moved
+
+        /** Whether every copy it names is in its own folder. One changed by another app could name any file. */
+        val staysInside: Boolean
+            get() =
+                (paths + moved.keys).all { name ->
+                    name.split('/').none { it.isEmpty() || it == "." || it == ".." }
+                }
     }
 
     /** What a copied file held when it was made. */
@@ -76,12 +84,14 @@ internal class KeptCopy(
         describe(manifest)
     }
 
-    fun manifest(): Manifest =
-        try {
-            JSON.decodeFromString(Manifest.serializer(), File(folder, MANIFEST).readText())
+    fun manifest(): Manifest {
+        val text = File(folder, MANIFEST).readAtMost(MAX_MANIFEST)?.decodeToString()
+        return try {
+            JSON.decodeFromString(Manifest.serializer(), text ?: throw IOException("$folder has no usable manifest"))
         } catch (e: SerializationException) {
             throw IOException("The safety copy in $folder is damaged", e)
         }
+    }
 
     /**
      * The manifest of a copy that holds the files it names, each as long as it was. [read] also compares
@@ -140,12 +150,25 @@ internal class KeptCopy(
         manifest().origins.forEach { (name, origin) -> write(origin, File(folder, name)) }
     }
 
+    val isDescribed: Boolean get() = File(folder, MANIFEST).isFile
+
+    /** When the manifest was last written, which is once the files are all there. */
+    var madeAtMs: Long
+        get() = File(folder, MANIFEST).lastModified()
+        set(value) {
+            File(folder, MANIFEST).setLastModified(value)
+        }
+
+    /** Tells this copy from any other: the manifest holds the hash of each file. */
+    fun seal(): String = FileHasher.sha256(File(folder, MANIFEST))
+
     fun discard() {
         folder.deleteRecursively()
     }
 
     private companion object {
         const val MANIFEST = "manifest.json"
+        const val MAX_MANIFEST = 16 * 1024 * 1024
         const val WRITES = "writes.txt"
 
         /** The folder for copies of files from outside the save root. */

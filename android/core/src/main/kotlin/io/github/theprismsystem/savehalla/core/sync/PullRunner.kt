@@ -122,7 +122,7 @@ class PullRunner(
     private val restorer: SaveRestorer,
     internal val records: JsonFileStore<SyncRecords>,
     private val settings: () -> Settings,
-    private val environment: PullEnvironment,
+    internal val environment: PullEnvironment,
 ) {
     val putBacks = PutBacks(environment.safety, records)
     private val replace = GuardedReplace(records, environment.safety, putBacks, environment.askEvery)
@@ -386,8 +386,30 @@ class PullRunner(
         private const val UNNAMED_CARD =
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
-        private const val COPY_MIXED = "That safety copy also holds saves of other games, so it wasn't restored"
-        private const val COPY_GONE = "That safety copy is gone or damaged"
+        private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
+        internal const val COPY_GONE = "That backup is gone or damaged"
+    }
+}
+
+/** Runs [restore] with a private copy of [copy], which is [game]'s and can have moved since it was listed. */
+internal suspend fun PullRunner.withPrivate(
+    copy: SafetyCopy,
+    game: String,
+    restore: suspend (SafetyCopy) -> PullOutcome,
+): PullOutcome {
+    val temp = File(environment.tempDir, "backup")
+    val safety = environment.safety
+    return try {
+        val brought =
+            safety.brought(copy, game, temp)
+                ?: safety
+                    .of(
+                        game,
+                    ).firstOrNull { it.folder.name == copy.folder.name }
+                    ?.let { safety.brought(it, game, temp) }
+        brought?.let { restore(it) } ?: PullOutcome.Failed(PullRunner.COPY_GONE)
+    } finally {
+        temp.deleteRecursively()
     }
 }
 

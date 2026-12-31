@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.setup.DataPicker
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -42,8 +43,14 @@ class SettingsViewModel(
     private val folderError = MutableStateFlow(false)
     private val ticks = tickEvery(TICK_MS)
 
+    /** The folder for SaveHalla's data. Whatever data is in a new one makes way. */
+    val data = DataPicker(graph, viewModelScope, offersRestore = false) { changes.update { it + 1 } }
+
     val state: StateFlow<SettingsUiState?> =
-        combine(ticks, changes, folderError) { _, _, error -> build().copy(folderError = error) }
+        combine(ticks, changes, folderError) { _, _, error ->
+            data.refresh()
+            build().copy(folderError = error)
+        }.combine(data.state) { state, data -> state.copy(data = data) }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 

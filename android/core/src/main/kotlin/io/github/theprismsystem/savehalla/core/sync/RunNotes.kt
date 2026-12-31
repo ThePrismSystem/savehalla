@@ -15,7 +15,7 @@ internal fun PutBacks.Done.note(): String? =
 
 private fun replacedNote(games: List<String>): String =
     "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, so SaveHalla put back the " +
-        "save from before it. If you played since then, that save is a safety copy on the Versions screen."
+        "save from before it. If you played since then, that save is a backup on the Versions screen."
 
 /** What to say of [games] whose restore stopped partway and whose safety copy can't be used any more. */
 private fun lostCopiesNote(games: List<String>): String =

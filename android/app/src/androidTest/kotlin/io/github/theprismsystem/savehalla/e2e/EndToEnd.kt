@@ -20,6 +20,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.data.DataChoice
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -173,6 +174,9 @@ class EndToEnd(
         shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
         folder.mkdirs()
         File(folder, DISC).writeBytes(disc)
+        val keepPrivate = hasText(text(R.string.action_keep_private)) and hasClickAction()
+        await("the choice of a data folder") { exists(keepPrivate) }
+        click(keepPrivate)
         await("the address field") { exists(hasSetTextAction()) }
         rule.onNode(hasSetTextAction()).performTextInput(romm.server)
         click(hasText(text(R.string.action_continue)) and hasClickAction())
@@ -343,6 +347,7 @@ class EndToEnd(
         SyncStatusService.stop(app)
         graph.account.signOut()
         graph.settings.write(Settings())
+        graph.dataChoice.write(DataChoice())
         graph.records.write(SyncRecords())
         graph.library.write(LibraryIndex(emptyList()))
         graph.answers.write(MatchAnswers())

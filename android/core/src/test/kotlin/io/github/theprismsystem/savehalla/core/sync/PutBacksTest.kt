@@ -223,7 +223,7 @@ class PutBacksTest {
         File(root, "a.sav").writeText("played on")
         val done = pending()
         assertEquals(PutBacks.Done(replaced = listOf(GAME)), done)
-        assertTrue("a safety copy on the Versions screen" in done.note().orEmpty(), done.note())
+        assertTrue("a backup on the Versions screen" in done.note().orEmpty(), done.note())
         assertFalse(File(root, "a.sav").exists())
         val copy = safety.of(GAME).single()
         assertEquals("played on", File(copy.folder, "a.sav").readText())

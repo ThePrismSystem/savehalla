@@ -18,7 +18,14 @@ class SetupStateTest {
         signedIn: Boolean = true,
         helperRunning: Boolean = true,
         filesAccess: Boolean = true,
-    ) = SetupState.next(settings, signedIn, helperRunning, filesAccess)
+        dataChosen: Boolean = true,
+    ) = SetupState.next(settings, signedIn, helperRunning, filesAccess, dataChosen)
+
+    @Test
+    fun whereTheDataGoesComesFirst() {
+        assertEquals(SetupStep.DATA, next(Settings(), signedIn = false, dataChosen = false))
+        assertEquals(SetupStep.DATA, SetupState.shown(SetupStep.DATA, SetupStep.DATA))
+    }
 
     @Test
     fun startsAtSignIn() {

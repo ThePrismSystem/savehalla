@@ -23,8 +23,9 @@ read those folders. SaveHalla reads them with root, through a small helper proce
 requests only from SaveHalla. In Back up only mode, SaveHalla changes a save on the device only when
 you restore an older one. In two-way sync, it writes the saves from RomM to the device. Before each
 write, it keeps a copy of the files that it replaces. You can restore this copy on the Versions
-screen. SaveHalla deletes these copies after 30 days. They are also gone if you uninstall SaveHalla or
-clear its data.
+screen. SaveHalla deletes these copies after 30 days, unless you set it to keep them. They are also
+gone if you uninstall SaveHalla, clear its data or reset the device. To prevent this, choose a folder
+of your own for the settings and these copies.
 
 > [!WARNING]
 > Keep your own copy of each save that you cannot lose. SaveHalla needs root, and its helper runs as
@@ -131,18 +132,20 @@ slsa-verifier verify-artifact savehalla-<version>.apk \
 
 After you install SaveHalla, open it and do the setup:
 
-1. Type your RomM address. This is the only text that you type on the device. SaveHalla shows a link
+1. Keep SaveHalla's settings and save backups private, or choose a folder of your own for them. If you
+   used SaveHalla on the device before, choose the same folder to restore them.
+2. Type your RomM address. This is the only text that you type on the device. SaveHalla shows a link
    and a QR code for RomM's approval page. If the address starts with `http://`, the connection has no
    encryption. Other people on the network can then read your sign-in and your saves.
-2. On a phone or computer that is signed in to RomM, open the link or scan the QR code.
-3. Approve SaveHalla on that page.
-4. Start the root helper with the root method that your device has.
-5. Allow access to files.
-6. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
+3. On a phone or computer that is signed in to RomM, open the link or scan the QR code.
+4. Approve SaveHalla on that page.
+5. Start the root helper with the root method that your device has.
+6. Allow access to files.
+7. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.
-7. Turn on the emulators that you want to back up.
-8. Start the backup. SaveHalla shows how far the first sync is.
-9. Answer the questions, if SaveHalla has any.
+8. Turn on the emulators that you want to back up.
+9. Start the backup. SaveHalla shows how far the first sync is.
+10. Answer the questions, if SaveHalla has any.
 
 After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads
 the save states of the emulators with Yes in the table above. The Status screen shows each game's copy

@@ -91,6 +91,7 @@ data class SetupUiState(
     val canContinue: Boolean,
     val mode: SyncMode = SyncMode.BACKUP_ONLY,
     val firstSync: FirstSync = FirstSync(),
+    val data: DataUi = DataUi(),
 )
 
 data class SetupActions(
@@ -106,10 +107,12 @@ data class SetupActions(
     val onStart: () -> Unit = {},
     val onMode: (SyncMode) -> Unit = {},
     val onUseHttp: () -> Unit = {},
+    val data: DataActions = DataActions(),
 )
 
 private val STEPS =
     listOf(
+        SetupStep.DATA to R.string.setup_data_title,
         SetupStep.SIGN_IN to R.string.setup_signin_title,
         SetupStep.HELPER to R.string.setup_helper_title,
         SetupStep.GAMES to R.string.setup_games_title,
@@ -222,6 +225,7 @@ private fun Page(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     when (state.step) {
+                        SetupStep.DATA -> DataStep(state.data, actions.data)
                         SetupStep.SIGN_IN -> SignInStep(state.signIn, actions)
                         SetupStep.HELPER -> HelperStep(state.helper, actions.onStartHelper)
                         SetupStep.GAMES -> GamesStep(state.games, actions)
