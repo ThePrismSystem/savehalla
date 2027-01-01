@@ -262,6 +262,28 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun emucorexReadsItsDataStoreAndEachGamesCards() {
+        val definition = definition("emucorex")
+        val read = { path: String ->
+            val file = File(fixture("emucorex"), path.substringAfter('/'))
+            PreferencesDataStore.decode(path, file.readBytes())
+        }
+        val options = definition.readOptions(read)
+        assertEquals(mapOf("Slot1_Filename" to "Shared.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
+        val root = definition.saveRootFrom.single().let { it.rootFrom(read(it.file)) }
+        assertTrue(root.orEmpty().endsWith("long folder name end"), root)
+        val folders = definition.gameFolders.flatMap { it.folders(read(it.file)) }
+        assertEquals(listOf("/storage/emulated/0/ROMs/ps2", "/storage/1234-5678/ps2"), folders)
+
+        val games = checkNotNull(definition.gamePreferences).let { it.read(read(it.file)) }
+        val run = EmulatorRun("com.sbro.emucorex", definition, "/r", emptyList(), options, gamePreferences = games)
+        val slot = { id: String -> run.optionsFor(GameIdentity("ps2", id, id, id, 0))["Slot1_Filename"] }
+        assertEquals("Ace.ps2", slot("SLUS-20152"))
+        assertEquals("Shared.ps2", slot("SLUS-20001"))
+        assertFailsWith<IOException> { definition.gamePreferences?.read("{") }
+    }
+
+    @Test
     fun armsx2PerGameCardsReplaceOnlyTheDefaultCard() {
         val pcsx2 = definition("armsx2")
         val game = GameIdentity("ps2", "SCUS-97199", "SCUS-97199", "SCUS-97199", 0)

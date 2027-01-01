@@ -147,6 +147,16 @@ stops, and the Status screen shows the cause.
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. SaveHalla does not back up the resume state, `<serial> (<CRC>).resume.p2s`. NetherSX2 and ARMSX2 do not get each other's states.
 
+## EmuCoreX
+
+- Packages: `com.sbro.emucorex`
+- Systems: PlayStation 2
+- Save folder: the folder that `emulator_data_path` names in `{app_data}/files/datastore/settings.preferences_pb`, else `{android_data}/files`
+- Game folders: `game_paths` and `game_path` in the same file
+- Memory cards: `memory_card_slot_1` and `memory_card_slot_2` in the same file name the cards in `memcards`. A game can have cards of its own, which `{android_data}/files/app-state/per-game-settings.json` names
+- Save layout in sigil: `pcsx2_standalone`
+- Save states: `sstates/<serial> (<CRC>).<slot>.p2s`. Other PlayStation 2 emulators do not get them
+
 ## PPSSPP
 
 - Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`, `org.ppsspp.ppsspplegacy`, `org.ppsspp.ppssppduo` (PPSSPP Duo)

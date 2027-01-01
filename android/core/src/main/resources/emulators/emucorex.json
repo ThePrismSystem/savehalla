@@ -1,0 +1,64 @@
+{
+  "id": "emucorex",
+  "name": "EmuCoreX",
+  "family": "pcsx2",
+  "packages": [
+    "com.sbro.emucorex"
+  ],
+  "saveRootFrom": [
+    {
+      "setting": {
+        "file": "{app_data}/files/datastore/settings.preferences_pb",
+        "format": "datastore",
+        "key": "emulator_data_path"
+      }
+    }
+  ],
+  "options": [
+    {
+      "setting": {
+        "file": "{app_data}/files/datastore/settings.preferences_pb",
+        "format": "datastore",
+        "key": "memory_card_slot_1"
+      },
+      "option": "Slot1_Filename"
+    },
+    {
+      "setting": {
+        "file": "{app_data}/files/datastore/settings.preferences_pb",
+        "format": "datastore",
+        "key": "memory_card_slot_2"
+      },
+      "option": "Slot2_Filename"
+    }
+  ],
+  "gameFolders": [
+    {
+      "file": "{app_data}/files/datastore/settings.preferences_pb",
+      "format": "datastore-list",
+      "key": "game_paths"
+    },
+    {
+      "file": "{app_data}/files/datastore/settings.preferences_pb",
+      "format": "datastore",
+      "key": "game_path"
+    }
+  ],
+  "gamePreferences": {
+    "file": "{android_data}/files/app-state/per-game-settings.json",
+    "list": "profiles",
+    "serial": "gameSerial",
+    "fields": {
+      "Slot1_Filename": "memoryCardSlot1",
+      "Slot2_Filename": "memoryCardSlot2"
+    }
+  },
+  "sources": [
+    "EmuCoreX at cd627cf, app/build.gradle.kts: the app is com.sbro.emucorex",
+    "EmuCoreX at cd627cf, data/AppPreferences.kt: the settings are the DataStore file settings, with emulator_data_path, memory_card_slot_1, memory_card_slot_2, and game_paths, a JSON list that game_path stands in for",
+    "EmuCoreX at cd627cf, core/EmulatorStorage.kt: the data folder is emulator_data_path, else getExternalFilesDir(null), with memcards and sstates in it; app-state is always in the second",
+    "EmuCoreX at cd627cf, data/PerGameSettingsRepository.kt: app-state/per-game-settings.json has each game's settings in profiles, with its gameSerial and the cards memoryCardSlot1 and memoryCardSlot2",
+    "EmuCoreX at cd627cf, ecx/VMManager.cpp GetSaveStateFileName: states are <serial> (<CRC>).<slot, two digits>.p2s",
+    "AndroidX DataStore preferences.proto: a map of names to values, each of one of eight types"
+  ]
+}

@@ -39,6 +39,7 @@ class DefinitionLoaderTest {
                 "dolphin",
                 "duckstation",
                 "eden",
+                "emucorex",
                 "fractal",
                 "hakux",
                 "lemon",

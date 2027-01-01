@@ -121,7 +121,7 @@ Today all apps with one layout share their states unless `stateMakers` says othe
 
 Some builds use the package name of a different app, to get a faster mode of the phone. `com.miHoYo.Yuanshen` is Eden Optimized, Lemon Optimized, or the real game. `com.antutu.ABenchMark` is Lemon Spoofed or the real benchmark.
 
-A definition gives the label that it expects for such a package. SaveHalla compares it one time, when it makes the list of emulators on the device, and leaves out a definition that does not match. If no label matches, SaveHalla does not touch the app. Two definitions can have the same package only if both give a label.
+A definition gives the label that it expects for such a package. SaveHalla compares it each time it needs the definitions, because the player can install an app while SaveHalla runs, and leaves out a definition that does not match. If no label matches, SaveHalla does not touch the app. Two definitions can have the same package only if both give a label.
 
 ### 9. Sources in one place
 
@@ -145,7 +145,7 @@ ScummVM and PICO-8: confirm the platform names against a RomM 5.5.2 server befor
 
 | App | Packages | What is different |
 |---|---|---|
-| Citron Neo | `org.citron.citron_emu`, and `.ea` | It ignores Eden's NAND and save folder settings on Android. The player's save folder is `global_custom_save_path` with `global_custom_save_path_enabled` in `config.ini`. `[CustomSavePaths]` gives one game its own folder, used only if it exists. `[MirroredSaves]` copies a game's save to a second folder: SaveHalla reads the main one. Newer save folders as in Eden. Sigil layout `citron`. |
+| Citron Neo | `org.citron.citron_emu`, and `.ea` | It ignores Eden's NAND and save folder settings on Android. The player's save folder is `global_custom_save_path` with `global_custom_save_path_enabled` in `config.ini`. `[CustomSavePaths]` gives one game its own folder, but the Android app has no screen that sets it, so SaveHalla does not read it. Newer save folders as in Eden. Sigil layout `citron`. |
 | Lemon | `dev.lemon.lemon_emulator`, `.lite`, `.nightly`, `.experimental`, `dev.legacy.lemon_emulator`, `com.antutu.ABenchMark`, `com.miHoYo.Yuanshen` | Same settings as Eden. Two package names need the label. Sigil layout `lemon`. |
 | Citra MMJ | `org.citra.emu` | The user folder is `data/citra-emu`. On Android 10 and older it can be `citra-emu` in shared storage. No setting moves it. No save states in the source. |
 | Fractal | `dev.dfd.fractal` | The data folder is `path` in `data_folder.xml`, when the app has access to all files and the folder is there. Else `data`, or `private`. `mlc_path` in `settings.xml` moves the saves, and Cemu's own definition must read it too. |

@@ -74,6 +74,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | ARMSX1 | PlayStation | No |
 | NetherSX2 | PlayStation 2 | Yes |
 | ARMSX2 | PlayStation 2 | Yes |
+| EmuCoreX | PlayStation 2 | Yes |
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
 | Vita3K, including Vita3K+ | PS Vita | No |
 | aPS3e | PS3 | No |

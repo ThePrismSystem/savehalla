@@ -57,7 +57,7 @@ data class EmulatorDefinition(
     val gameSettings: GameSettingsFiles? = null,
     /** Memory cards of each game's own that a preference turns on, as ARMSX2 has. */
     val ownCards: OwnCards? = null,
-    /** Each game's own settings kept as a preference, which override [options] of the same format. */
+    /** Each game's own settings kept as a preference, which override [options]. */
     val gamePreferences: GamePreferences? = null,
     /** Saves the emulator can have that SaveHalla doesn't back up, and what to tell the player of them. */
     val unread: List<UnreadSaves> = emptyList(),
@@ -136,12 +136,33 @@ data class OwnCards(
     val card: String,
 )
 
-/** The preference `<keyPrefix><serial>` in [file] (a [PathTemplate]) holds that game's settings as a JSON object. */
+/**
+ * Each game's own settings as a JSON object in [file] (a [PathTemplate]): either the preference `<keyPrefix><serial>`,
+ * or one of the objects in [list] of a JSON file, which has the game's serial in its field [serial]. [fields] are
+ * sigil's options and the field that changes each.
+ */
 @Serializable
 data class GamePreferences(
     val file: String,
-    val keyPrefix: String,
-)
+    val fields: Map<String, String>,
+    val keyPrefix: String? = null,
+    val list: String? = null,
+    val serial: String? = null,
+) {
+    init {
+        require((keyPrefix == null) == (list != null && serial != null)) { "Settings of a game are found in one way" }
+    }
+
+    /** Each game's settings in the file's [text], by its serial. */
+    fun read(text: String): Map<String, String> =
+        if (keyPrefix != null) {
+            preferencesFrom(text, keyPrefix)
+        } else {
+            jsonObjects(text, list.orEmpty())
+                .mapNotNull { game -> jsonField(game, serial.orEmpty())?.let { it to game } }
+                .toMap()
+        }
+}
 
 /**
  * Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player, `{name}` standing
@@ -221,9 +242,10 @@ fun EmulatorDefinition.preferredOptions(
     game: GameIdentity,
 ): Map<String, String> {
     val own = preferences[game.titleId] ?: return emptyMap()
-    return options
-        .filter { it.setting.format == SettingFormat.PREFS_OBJECT }
-        .mapNotNull { (setting, option) -> jsonField(own, setting.key.orEmpty())?.let { option to it } }
+    return gamePreferences
+        ?.fields
+        .orEmpty()
+        .mapNotNull { (option, field) -> jsonField(own, field)?.let { option to it } }
         .toMap()
 }
 

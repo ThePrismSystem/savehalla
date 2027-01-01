@@ -53,6 +53,7 @@
         <package android:name="me.magnum.melonds" />
         <package android:name="dev.dfd.fractal" />
         <package android:name="org.citra.emu" />
+        <package android:name="com.sbro.emucorex" />
         <package android:name="net.rpcsx" />
         <package android:name="org.ppsspp.ppsspplegacy" />
         <package android:name="com.retroarch.quest" />

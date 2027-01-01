@@ -1,0 +1,17 @@
+{
+  "profiles": [
+    {
+      "gameKey": "/storage/emulated/0/ROMs/ps2/a.iso",
+      "gameTitle": "A",
+      "gameSerial": "SLUS-20152",
+      "memoryCardSlot1": "Ace.ps2",
+      "dedicatedMemoryCards": [
+        "Ace.ps2"
+      ]
+    },
+    {
+      "gameKey": "/b.iso",
+      "gameTitle": "B"
+    }
+  ]
+}

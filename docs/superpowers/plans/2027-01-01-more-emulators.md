@@ -138,10 +138,10 @@ Each emulator below is one task with these steps:
 
 ## PR 3: relatives (`feat/emulator-relatives`)
 
-- [ ] **Labels.** `EmulatorDefinition.labels: Map<String, String>` and `List<EmulatorDefinition>.installed(label: (String) -> String?)`. Tests: the right label, a wrong one, no label, and two definitions for one package.
+- [x] **Labels.** `EmulatorDefinition.labels: Map<String, String>` and `List<EmulatorDefinition>.installed(label: (String) -> String?)`. Tests: the right label, a wrong one, no label, and two definitions for one package.
 - [x] **States.** An app without a name in `stateMakers` has its package as the name, so its states are its own. Apps that can load each other's states have the same name there. States that are in RomM keep their names.
 - [x] **Slots.** `uploadSlot(deviceId, pkg)` always names the package. Remove `hasTwin`.
-- [ ] **DataStore.** `C/definitions/PreferencesDataStore.kt`: `fun read(bytes: ByteArray): Map<String, Any>`, for strings, booleans, integers and string sets. Tests use bytes that the real library wrote, and a damaged file.
+- [x] **DataStore.** `C/definitions/PreferencesDataStore.kt`: `fun read(bytes: ByteArray): Map<String, Any>`, for strings, booleans, integers and string sets. Tests use bytes that the real library wrote, and a damaged file.
 - [ ] Emulators: Citron Neo, Lemon, Citra MMJ, Fractal (and `mlc_path` for Cemu), melonDS, NetherSX2-Turnip, EmuCoreX, RPCSX, Xbox-Mali, X360 Mobile, Alpine, Valhall Native.
 - [ ] Nightly versions: `dev.eden.eden_nightly`, `org.ppsspp.ppsspplegacy`, RetroArch's `.quest` build, and those in the other emulators' build files.
 

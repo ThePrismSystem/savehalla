@@ -35,6 +35,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             Plain("com.nanodata.armsx", "files", "psxlab/cards/card1.mcd", "a.pbp", psx),
             Plain("xyz.aethersx2.android", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("com.armsx2", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
+            Plain("com.sbro.emucorex", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("info.cemu.cemu", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
             Plain("dev.dfd.fractal", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
             Plain("org.citra.emu", "files/citra-emu", "$CONSOLE/title/00040000/00033500/data/s", "a.3ds", n3ds),
