@@ -79,7 +79,10 @@ fun UpdateState.afterStart(
     nowMs: Long,
 ): UpdateState {
     val done = installing?.takeIf { (it.releases.firstOrNull()?.code ?: Long.MAX_VALUE) <= installed }
+    // What went wrong with a version says nothing once that one or a later one runs.
+    val isPast = newer.none { it.code > installed }
     return copy(
+        problem = problem?.takeUnless { isPast && it.ofVersion },
         newer = newer.filter { it.code > installed },
         refused = refused.filter { it > installed }.toSet(),
         asksFor = asksFor?.takeIf { it > installed },

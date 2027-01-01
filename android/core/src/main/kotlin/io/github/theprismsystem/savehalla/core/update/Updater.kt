@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.update
 
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +31,9 @@ fun interface UpdateInstaller {
         apk: File,
         mayAsk: Boolean,
     ): InstallResult
+
+    /** Whether Android still installs an update that [install] was stopped for. It can't be held back then. */
+    fun isInstalling(): Boolean = false
 }
 
 /** Finds, checks and installs new versions of SaveHalla. One at a time, whoever asks. */
@@ -133,11 +137,12 @@ class Updater(
         doing.value = UpdateStep.Installing
         // Android ends the app as it installs, so this is noted first.
         state.update { it.copy(installing = update, problem = null) }
-        // The player can leave Android's question without an answer, and nothing syncs until this ends.
+        // The player can leave Android's question without an answer, and nothing syncs until this ends. After a late
+        // answer, Android installs the update all the same, and a sync that began by then would be cut off.
         val result =
             try {
                 withTimeoutOrNull(ANSWER_MS) { installer.install(apk, mayAsk = !update.automatic) }
-                    ?: InstallResult.FAILED
+                    ?: InstallResult.FAILED.also { awaitAndroid() }
             } catch (e: CancellationException) {
                 // The installer gave up its session, so no later start may take this update for done.
                 state.update { it.copy(installing = null) }
@@ -153,6 +158,10 @@ class Updater(
             state.update { it.copy(installing = null, problem = problem, asksFor = asksFor) }
         }
         return result
+    }
+
+    private suspend fun awaitAndroid() {
+        withTimeoutOrNull(INSTALL_MS) { while (installer.isInstalling()) delay(LOOK_MS) }
     }
 
     private suspend fun doing(
@@ -171,5 +180,7 @@ class Updater(
 
     private companion object {
         const val ANSWER_MS = 60_000L
+        const val INSTALL_MS = 120_000L
+        const val LOOK_MS = 1_000L
     }
 }

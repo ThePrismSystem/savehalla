@@ -328,7 +328,7 @@
     <string name="action_later">Later</string>
     <string name="action_update_ready">Update ready</string>
     <string name="legend_scroll">Scroll</string>
-    <string name="settings_auto_update_allow">Android does not let SaveHalla install apps. Turn this on again, then allow SaveHalla to install apps.</string>
+    <string name="settings_auto_update_allow">Android does not let SaveHalla install apps. Turn this off and on again, then allow SaveHalla to install apps.</string>
     <string name="settings_auto_update_asks">Not available on Android 11, because it asks you before each update.</string>
     <string name="update_start_helper">The update stops the root helper. Start it again with Run script as Root.</string>
     <string name="update_err_working">SaveHalla is busy with saves or a game upload. Try again when it is done.</string>

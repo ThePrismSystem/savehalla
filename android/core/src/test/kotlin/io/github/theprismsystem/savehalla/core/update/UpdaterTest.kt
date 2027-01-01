@@ -31,6 +31,7 @@ class UpdaterTest {
     private val asked = mutableListOf<Boolean>()
     private var answer = InstallResult.INSTALLED
     private var waits = false
+    private var looksLeft = 0
 
     @Before
     fun start() {
@@ -45,11 +46,21 @@ class UpdaterTest {
             store,
             github.releases,
             UpdateDownload(github.releases, updates, { facts }) { ApkFacts("own", 100_012, setOf("cert")) },
-            { _, mayAsk ->
-                assertTrue(store.read().installing != null, "noted before Android ends the app")
-                asked += mayAsk
-                if (waits) awaitCancellation()
-                answer
+            object : UpdateInstaller {
+                override suspend fun install(
+                    apk: File,
+                    mayAsk: Boolean,
+                ): InstallResult {
+                    assertTrue(store.read().installing != null, "noted before Android ends the app")
+                    asked += mayAsk
+                    if (waits) awaitCancellation()
+                    return answer
+                }
+
+                override fun isInstalling(): Boolean {
+                    if (looksLeft > 0) assertTrue(store.read().installing != null, "forgotten while Android installs")
+                    return looksLeft-- > 0
+                }
             },
             installed,
         ) { 7 }
@@ -183,6 +194,18 @@ class UpdaterTest {
             assertEquals(InstallResult.FAILED, install())
             assertNull(updater.read().installing)
             assertNull(updater.step.value)
+        }
+
+    @Test
+    fun anUpdateThatAndroidStillInstallsIsWaitedFor() =
+        runTest {
+            offer()
+            apk()
+            waits = true
+            looksLeft = 3
+            assertEquals(InstallResult.FAILED, install())
+            assertEquals(-1, looksLeft)
+            assertNull(updater.read().installing)
         }
 
     @Test

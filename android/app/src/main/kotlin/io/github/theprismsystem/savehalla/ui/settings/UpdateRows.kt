@@ -84,9 +84,9 @@ internal fun AutoUpdateRow(
             AutoBlock.NOT_ALLOWED -> R.string.settings_auto_update_allow
             null -> R.string.settings_auto_update_help
         }
-    val on = state.auto && state.block == null
-    // Selecting it asks for what is missing.
+    // Turning it on again asks for what is missing.
     val enabled = state.block == null || state.block == AutoBlock.NOT_ALLOWED
+    val on = state.auto && enabled
     SettingRow(
         stringResource(R.string.settings_auto_update),
         stringResource(help),

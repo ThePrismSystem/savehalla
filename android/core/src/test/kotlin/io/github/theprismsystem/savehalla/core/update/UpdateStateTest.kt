@@ -47,6 +47,15 @@ class UpdateStateTest {
     }
 
     @Test
+    fun whatWentWrongWithAVersionEndsOnceItRuns() {
+        val failed = UpdateState(newer = listOf(twelve), problem = UpdateProblem.NOT_OURS)
+        assertEquals(UpdateProblem.NOT_OURS, failed.afterStart(100_011, 5).problem)
+        assertNull(failed.afterStart(100_012, 5).problem)
+        val offline = failed.copy(problem = UpdateProblem.UNREACHABLE)
+        assertEquals(UpdateProblem.UNREACHABLE, offline.afterStart(100_012, 5).problem)
+    }
+
+    @Test
     fun obtainiumAndStoresUpdateItThemselves() =
         listOf("dev.imranr.obtainium", "com.android.vending", "org.fdroid.fdroid").forEach {
             assertEquals(AutoBlock.OTHER_INSTALLER, autoBlock(false, it, "own"), it)

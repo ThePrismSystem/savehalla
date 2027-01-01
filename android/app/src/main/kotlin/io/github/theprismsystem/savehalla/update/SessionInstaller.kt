@@ -27,12 +27,19 @@ class SessionInstaller(
 ) : UpdateInstaller {
     private val installer = context.packageManager.packageInstaller
 
+    /** The last session handed to Android. Android drops it once the install is over or given up. */
+    @Volatile
+    private var last: Int? = null
+
+    override fun isInstalling(): Boolean = last?.let(installer::getSessionInfo) != null
+
     override suspend fun install(
         apk: File,
         mayAsk: Boolean,
     ): InstallResult =
         try {
             val id = installer.createSession(params(apk))
+            last = id
             try {
                 installer.openSession(id).use { session ->
                     write(apk, session)
