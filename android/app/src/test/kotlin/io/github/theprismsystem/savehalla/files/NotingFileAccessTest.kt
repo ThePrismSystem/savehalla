@@ -6,16 +6,19 @@ import com.nendo.sigil.SigilFolderFileAccess
 import com.nendo.sigil.SigilPartFileAccess
 import com.nendo.sigil.SigilRenameFileAccess
 import com.nendo.sigil.SigilStreamFileAccess
+import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -63,11 +66,16 @@ class NotingFileAccessTest {
             val access = RootFileAccess(helper.session).noted()
             assertIs<SigilStreamFileAccess>(access)
             assertFalse(access is SigilRenameFileAccess)
-            assertFalse(access is SigilPartFileAccess)
             // A save's empty folders come back through the helper too.
             File(root, "data/data/org.pkg/files").mkdirs()
             assertTrue(assertIs<SigilFolderFileAccess>(access).makeFolder("/data/data/org.pkg/files", "empty"))
             assertTrue(File(root, "data/data/org.pkg/files/empty").isDirectory)
+            // So does a part of a drive image, in more than one request when it is large.
+            val drive = File(root, "data/data/org.pkg/files/hdd.img").apply { writeBytes(ByteArray(LARGE + 2)) }
+            val parts = assertIs<SigilPartFileAccess>(access)
+            assertTrue(parts.writeAt("/data/data/org.pkg/files", "hdd.img", 1, ByteArray(LARGE) { 7 }))
+            assertEquals(List(LARGE + 2) { if (it in 1..LARGE) 7 else 0 }, drive.readBytes().map { it.toInt() })
+            assertFailsWith<IOException> { parts.writeAt("/data/data/org.pkg/files", "gone.img", 0, byteArrayOf(1)) }
         } finally {
             helper.close()
             scope.cancel()
@@ -90,5 +98,10 @@ class NotingFileAccessTest {
         assertTrue(assertIs<SigilFolderFileAccess>(access).makeFolder(root.path, "saves/empty"))
         assertTrue(File(moved, "empty").isDirectory)
         assertEquals(1, noted.size)
+    }
+
+    private companion object {
+        /** More than one request to the helper holds. */
+        const val LARGE = FrameCodec.MAX_PAYLOAD + 10
     }
 }
