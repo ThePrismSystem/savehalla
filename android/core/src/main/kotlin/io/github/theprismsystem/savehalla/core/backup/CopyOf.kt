@@ -50,8 +50,10 @@ fun SyncRecords.withCopiesSettled(
 ): SyncRecords {
     val settled =
         games
-            .filter { (key, record) -> key.pkg == pkg && record.copyOf != null }
-            .mapValues { (key, record) -> record.settledCopy(this, key.path, settings, now) }
+            .filterKeys { it.pkg == pkg }
+            .mapNotNull { (key, record) ->
+                record.copyOf?.let { key to record.settledCopy(it, game(it.pkg, key.path), settings, key.path, now) }
+            }.toMap()
     return if (settled.isEmpty()) this else copy(games = games + settled)
 }
 
@@ -91,19 +93,19 @@ internal fun JsonFileStore<SyncRecords>.settledCopy(
 }
 
 private fun GameRecord.settledCopy(
-    all: SyncRecords,
-    path: String,
+    copy: CopyOf,
+    source: GameRecord?,
     settings: Settings,
+    path: String,
     now: () -> Long,
 ): GameRecord {
-    val copy = checkNotNull(copyOf)
-    val source = all.game(copy.pkg, path).forRom(romId)
-    val sent = SyncedAs.of(source)?.takeIf { source?.contentHash == copy.hash || source?.contentHash != copy.before }
+    val theirs = source.forRom(romId) ?: GameRecord(romId)
+    val sent = SyncedAs.of(theirs)?.takeIf { theirs.contentHash == copy.hash || theirs.contentHash != copy.before }
     // In two-way sync the emulators share RomM's save, also when they are no longer kept the same.
     val isShared = settings.sameSaves.keeps(path) || (sent != null && settings.mode == SyncMode.TWO_WAY)
     return when {
         !isShared -> copy(copyOf = null, putBackHere = true)
-        sent != null -> settledWith(copy, sent, source?.uploadedAtMs, settings.mode)
+        sent != null -> settledWith(copy, sent, theirs.uploadedAtMs, settings.mode)
         copy.isOverdue -> this
         !settings.backsUp(copy.pkg) || copy.isOver(now) ->
             copy(copyOf = copy.copy(isOverdue = true), putBackHere = true)
