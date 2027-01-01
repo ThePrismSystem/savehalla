@@ -24,6 +24,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - Android can keep an emulator in memory for hours after you close it. SaveHalla thought that it was still
   open, so downloads and restores had to wait. SaveHalla now ends what is left of the emulator before it
   writes a save. The emulator then loads that save at its next start.
+- If an emulator stopped and Android immediately started it again without the game, SaveHalla did not see that
+  the game was closed. SaveHalla now uploads the save a few seconds later.
 - While SaveHalla only looks for new saves, the Status screen no longer says that it uploads games.
 
 ## [0.1.0-alpha.12] - 2026-12-31

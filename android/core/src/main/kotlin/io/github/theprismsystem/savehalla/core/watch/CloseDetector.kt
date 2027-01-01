@@ -17,7 +17,7 @@ class CloseDetector(
         var pausedAt: Long? = null
         var closed = false
 
-        /** When its last activity to end did, until it starts again or is found to have ended. */
+        /** When an activity or one of its processes last ended, until it starts again or is found to have ended. */
         var destroyedAt = NEVER
     }
 
@@ -39,6 +39,8 @@ class CloseDetector(
             }
             EventType.DIED -> {
                 val wasAlive = state.pids.remove(event.pid)
+                // What remains can be a process that Android started anew, without the game.
+                if (wasAlive && state.pids.isNotEmpty()) state.destroyedAt = event.atMs
                 when {
                     state.pids.isNotEmpty() -> emptyList()
                     // What it wrote as it ended, and what waited for its end, still have to sync.
@@ -71,9 +73,9 @@ class CloseDetector(
         packages.filterValues { it.pids.isNotEmpty() }.mapValues { (_, state) -> state.pids.toSet() }
 
     /**
-     * The processes of each package that lost an activity a short time ago and may have ended with it. Android
-     * takes a moment to let go of them, and another activity of the app can still be there. The first seconds are
-     * left out, as the emulator can still write its save then.
+     * The processes of each package that lost an activity or another process a short time ago, and may have ended
+     * with it. Android takes a moment to let go of them, and another activity of the app can still be there. The
+     * first seconds are left out, as the emulator can still write its save then.
      */
     fun ending(nowMs: Long): Map<String, Set<Int>> =
         processes().filterKeys { nowMs - packages.getValue(it).destroyedAt in SETTLED_MS until ENDING_MS }

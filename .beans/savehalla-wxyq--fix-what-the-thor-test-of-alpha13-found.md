@@ -5,7 +5,7 @@ status: completed
 type: bug
 priority: high
 created_at: 2027-01-01T02:51:24Z
-updated_at: 2027-01-01T03:11:52Z
+updated_at: 2027-01-01T03:27:14Z
 parent: savehalla-wfo5
 ---
 
@@ -31,3 +31,5 @@ OpenApps tells open emulators from leftover processes, and the helper ends those
 - [x] A backup of an emulator that is turned off is no longer offered under another emulator
 - [x] A list of windows that Android cut off counts as unknown, so the emulator counts as open
 - [x] A close is dropped if the emulator started again meanwhile
+
+- [x] If Android starts an empty process right after the emulator died, the close was never reported. The helper now looks at what remains when one of an emulator's processes dies (found by the device tests)

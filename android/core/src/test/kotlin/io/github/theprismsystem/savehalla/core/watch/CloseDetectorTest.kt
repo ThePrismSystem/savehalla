@@ -179,6 +179,16 @@ class CloseDetectorTest {
     }
 
     @Test
+    fun anEmulatorWhoseProcessAndroidStartedAnewMayHaveEnded() {
+        event(EventType.STARTED, pid = 1)
+        // Android can start an empty process before the end of the first one is seen.
+        event(EventType.STARTED, pid = 2)
+        assertEquals(emptyList(), event(EventType.DIED, pid = 1, at = 1_000))
+        assertEquals(mapOf(PKG to setOf(2)), detector.ending(6_000))
+        assertEquals(listOf(PKG), event(EventType.ENDED, pid = 2, at = 6_000))
+    }
+
+    @Test
     fun anEmulatorThatCameBackIsNotEnding() {
         event(EventType.STARTED, pid = 1)
         event(EventType.DESTROYED, at = 0)
