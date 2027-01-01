@@ -99,7 +99,7 @@ data class EmulatorDefinition(
      * of the first slot when it isn't there, and refuses one card in two slots.
      */
     fun withCards(options: Map<String, String>): Map<String, String> {
-        val used = cardSlots.mapNotNull { options[it]?.ifEmpty { null } }
+        val used = cardSlots.mapNotNull { options[it]?.ifEmpty { null } }.distinctBy { it.lowercase() }
         return options + cardSlots.zip(used + List(cardSlots.size) { NO_CARD })
     }
 

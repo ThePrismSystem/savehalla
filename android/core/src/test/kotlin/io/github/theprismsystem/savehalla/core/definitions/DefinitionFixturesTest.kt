@@ -301,6 +301,9 @@ class DefinitionFixturesTest {
         val noFirst = mapOf(game.titleId to """{"memoryCardSlot1":""}""")
         assertEquals("B.ps2" to no, slots(mapOf(one to "A.ps2", two to "B.ps2"), noFirst))
         assertEquals(no to no, slots(emptyMap(), emptyMap()))
+        // EmuCoreX empties the second slot when both have the same card.
+        val same = mapOf(game.titleId to """{"memoryCardSlot1":"b.ps2"}""")
+        assertEquals("b.ps2" to no, slots(mapOf(one to "A.ps2", two to "B.ps2"), same))
     }
 
     @Test
