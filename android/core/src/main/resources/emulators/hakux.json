@@ -21,6 +21,13 @@
   "saveRoot": [
     "{app_data}/files/native/hdd/Partition1"
   ],
+  "packed": {
+    "files": [
+      "UDATA/{save_id}/",
+      "TDATA/{save_id}/"
+    ],
+    "lowerCase": true
+  },
   "sources": [
     "hakuX android/app/src/main/java/com/rfandango/haku_x/data/hdd/HddStore.kt and XboxHdd.kt: the core keeps the Xbox drive as folders in files/native/hdd, one Partition<n> folder per partition; E: is Partition1, with saves in UDATA/<title id>/ and a title's data in TDATA/<title id>/, names matched without case",
     "hakuX android/app/src/main/java/com/rfandango/haku_x/data/GameScanner.kt: games are .iso, .xiso, .cso and .cci files; SaveHalla reads the .iso and .xiso ones",

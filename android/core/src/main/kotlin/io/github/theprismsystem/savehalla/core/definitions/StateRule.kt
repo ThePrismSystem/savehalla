@@ -9,6 +9,9 @@ enum class IdForm {
     TITLE_ID,
     SAVE_ID,
 
+    /** The serial as the disc has it, such as SLUS_201.52. */
+    DISC_SERIAL,
+
     /** The title ID's hex read as ASCII: GameCube and Wii title ID 475A4C45 is GZLE. */
     ASCII_TITLE_ID,
 
@@ -42,6 +45,7 @@ fun StateRule.matches(
         when (id) {
             IdForm.TITLE_ID -> game.titleId
             IdForm.SAVE_ID -> game.saveId
+            IdForm.DISC_SERIAL -> game.rawSerial
             IdForm.ASCII_TITLE_ID -> asciiOfHex(game.titleId)
             IdForm.CONTENT_STEM -> stem
         }

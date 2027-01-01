@@ -55,12 +55,16 @@ data class EmulatorDefinition(
     val folderGames: List<String> = emptyList(),
     /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
     val installedGames: List<String> = emptyList(),
+    /** ScummVM's `scummvm.ini`, a [PathTemplate], which has its games with the folder of each. */
+    val gameList: String? = null,
     /** The emulator's setting naming the profile it plays as. `{root}` is the save root. */
     val profileFrom: Setting? = null,
     /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
     val perCore: Boolean = false,
     /** Saves named after each game's file, placed by the emulator's settings. */
     val fileSaves: FileSaves? = null,
+    /** The files of each game, for a [layout] of SaveHalla's own. */
+    val packed: PackedSaves? = null,
     /** Dolphin.ini (a [PathTemplate]), whose [Core] settings can move GameCube memory cards and GCI folders. */
     val dolphinCards: String? = null,
     /** Per-game INI files below the save root whose settings override [options]. */

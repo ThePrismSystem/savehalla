@@ -1,0 +1,44 @@
+{
+  "id": "play",
+  "name": "Play!",
+  "packages": [
+    "com.virtualapplications.play"
+  ],
+  "layout": "play",
+  "platforms": [
+    "ps2"
+  ],
+  "extensions": {
+    "ps2": [
+      "iso",
+      "mds",
+      "isz",
+      "cso",
+      "cue",
+      "chd"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}/files/Play Data Files"
+  ],
+  "packed": {
+    "files": [
+      "vfs/mc0/{save_id}*/",
+      "vfs/mc1/{save_id}*/"
+    ]
+  },
+  "states": [
+    {
+      "folder": "states",
+      "pattern": "(?<id>.+)\\.st(?<slot>\\d+)\\.zip",
+      "id": "DISC_SERIAL"
+    }
+  ],
+  "sources": [
+    "Play! at fcca0c4, Source/PS2VM.cpp: the memory cards are the folders vfs/mc0 and vfs/mc1, and a state is states/<executable>.st<slot>.zip. Only the Windows, macOS and Linux app has a screen that moves a card",
+    "Source/ui_android/java/com/virtualapplications/play/DataFilesImpExpProcess.java: on Android, all of it is in files/Play Data Files",
+    "Source/DiskUtils.cpp: the disc images it opens",
+    "Source/ee/PS2OS.cpp: the executable is the name in SYSTEM.CNF, such as SLUS_201.52",
+    "argosy-sigil 2.0.0 docs/platforms/ps2.md: a game's save folders start with its save ID"
+  ]
+}

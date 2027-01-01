@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -22,12 +23,11 @@ import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.PutBacks
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
-import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.RootFileAccess
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
+import io.github.theprismsystem.savehalla.packed.FolderRestorer
 import io.github.theprismsystem.savehalla.work.SyncGraph
-import io.github.theprismsystem.savehalla.xbox.XboxFolderRestorer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +54,7 @@ class HelperLossDeviceTest {
     private val records by lazy {
         JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
     }
-    private val definition = DefinitionLoader.loadAll().single { it.id == XboxSaveUnit.LAYOUT }
+    private val definition = DefinitionLoader.loadAll().single { it.id == "hakux" }
     private val identity = GameIdentity("xbox", SAVE_ID, SAVE_ID, SAVE_ID, 0)
     private val target = GameTarget(LocalGame(GAME, 1, 1, "xbox", identity, null), 1, GAME)
 
@@ -108,7 +108,7 @@ class HelperLossDeviceTest {
     private fun runner(session: HelperSession) =
         PullRunner(
             Romm(),
-            XboxFolderRestorer(DiesAfterOneFile(RootFileAccess(session))),
+            FolderRestorer(checkNotNull(definition.packed), DiesAfterOneFile(RootFileAccess(session))),
             records,
             { Settings(serverUrl = "https://romm.example", deviceId = "dev-1") },
             PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "temp")),
@@ -149,10 +149,10 @@ class HelperLossDeviceTest {
 
     private fun unit() =
         File(dir, "unit.zip").also { zip ->
-            XboxSaveUnit.write(FILES.map { XboxSaveUnit.Entry(it, "new".encodeToByteArray(), NOW) }, zip)
+            FolderUnit.write(FILES.map { FolderUnit.Entry(it, "new".encodeToByteArray(), NOW) }, zip)
         }
 
-    private fun save() = RommSave(1, "save.zip", "autosave", "now", "hash", 1, XboxSaveUnit.LAYOUT, null)
+    private fun save() = RommSave(1, "save.zip", "autosave", "now", "hash", 1, "hakux", null)
 
     private fun text(text: String) = File(dir, "text").apply { writeText(text) }
 

@@ -1,6 +1,5 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
-import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -51,11 +50,15 @@ class DefinitionLoaderTest {
                 "melonds",
                 "nethersx2",
                 "peanuts",
+                "pico8",
+                "play",
                 "pocket-native",
                 "ppsspp",
                 "retroarch",
                 "rpcsx",
+                "scummvm",
                 "seedlessds",
+                "vita-native",
                 "vita3k",
                 "watermelonds",
                 "wiids",
@@ -113,9 +116,9 @@ class DefinitionLoaderTest {
 
     @Test
     fun everyLayoutIsOneSigilOrSaveHallaReads() {
-        // hakuX's drive is folders, which SaveHalla reads itself. Sigil reads Xbox saves only from
-        // an image.
-        all.forEach { assertTrue(it.layout in SIGIL_LAYOUTS + XboxSaveUnit.LAYOUT, "${it.id} has layout ${it.layout}") }
+        all.forEach { assertTrue(it.packed != null || it.layout in SIGIL_LAYOUTS, "${it.id} has layout ${it.layout}") }
+        // A layout sigil has must not be packed in another way.
+        assertEquals(emptySet(), DefinitionLoader.packed.keys intersect SIGIL_LAYOUTS)
     }
 
     @Test

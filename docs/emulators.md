@@ -204,6 +204,15 @@ stops, and the Status screen shows the cause.
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates/<serial> (<CRC>).<slot>.p2s`. Other PlayStation 2 emulators do not get them
 
+## Play
+
+- Packages: `com.virtualapplications.play`
+- Systems: PlayStation 2
+- Save folder: the memory cards are the folders `mc0` and `mc1` in `{app_data}/files/Play Data Files/vfs`. The save folders of a game start with its region and serial, such as `BASLUS-20152`
+- Save layout: `play`, which SaveHalla packs itself
+- Save states: `<name on the disc>.st<slot>.zip` in `states`, in `Play Data Files`
+- Not tested on a device with real saves
+
 ## PPSSPP
 
 - Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`, `org.ppsspp.ppsspplegacy`, `org.ppsspp.ppssppduo` (PPSSPP Duo)
@@ -222,6 +231,17 @@ stops, and the Status screen shows the cause.
 - Profile: `user-id` in `config.yml` until you choose one in SaveHalla
 - Save layout in sigil: `vita3k`
 - Save states: not backed up
+
+## Vita Native
+
+- Packages: `dev.vitanative.library`
+- Systems: PS Vita
+- Save folder: `{app_data}/files/games/<title ID>/fs/savedata-<profile>`. SaveHalla uses the profile that is active in Vita Native
+- Save layout: `vitanative`, which SaveHalla packs itself. Vita3K keeps its files in a different form, so the two cannot use the same save
+- SaveHalla backs up and restores a game only after you start it one time in Vita Native
+- Not synced: saves of games that you start with a patch. Vita Native keeps them in `patch-sessions`
+- Save states: Vita Native has none
+- Not tested on a device with real saves
 
 ## aPS3e
 
@@ -382,6 +402,28 @@ These facts come from the app itself, and SaveHalla was not tested with it on a 
 - Save layout in sigil: the layout of the core that Lemuroid has for the system, as in RetroArch
 - Save states: `{android_data}/files/states/<core>`, `<game file>.slot1` to `.slot4`. SaveHalla does not back up the state that Lemuroid makes when you close a game, because Lemuroid can load it in place of a newer save. It also does not back up Nintendo DS states, which need a second file
 - Not synced: games in a zip, and PSP, PlayStation 2, GameCube and 3DS games
+
+## PICO-8
+
+- Packages: `io.wip.pico8`
+- Systems: PICO-8, from `.p8` and `.p8.png` files
+- Save folder: `{shared}/Documents/pico8/data/cdata`
+- The code of a cart gives the name of its save, with `cartdata("name")`. SaveHalla reads the cart to get that name. Carts with the same name have the same save. A cart that does not call `cartdata` has no save
+- Game folders: to sync the carts that you get in Splore, add `Documents/pico8/data` to the game folders in SaveHalla
+- Save layout: `pico8`, which SaveHalla packs itself
+- Save states: PICO-8 has none
+- Not tested on a device with real saves
+
+## ScummVM
+
+- Packages: `org.scummvm.scummvm`
+- Save folder: `{app_data}/files/saves`, or the folder that `savepath` in `scummvm.ini` names
+- SaveHalla finds your games in `{app_data}/files/scummvm.ini`, where ScummVM keeps its list. To match a game with RomM, give its folder the name that the game has in RomM, or select the game on the Status screen
+- A save is `<game ID>.<slot>`. The game ID is the name of the game's section in `scummvm.ini`. It can be different on each device
+- Save layout: `scummvm`, which SaveHalla packs itself
+- Not synced: a game with a save folder of its own, more than one game in the same folder (only the first one syncs), and the saves of engines that do not put the game ID in the file name
+- Save states: ScummVM has none
+- Not tested on a device with real saves
 
 ## RetroArch
 

@@ -13,6 +13,7 @@ object DocumentTree {
     /** ExternalStorageProvider's root for the primary volume's Documents folder (ROOT_ID_HOME). */
     private const val HOME = "home"
     private const val SAF = "saf://"
+    private const val SCUMMVM = "/saf/"
 
     /**
      * The path for [link]. A path is returned as it is. A link to another provider, or one with a
@@ -23,6 +24,7 @@ object DocumentTree {
         shared: String = PathTemplate.SHARED,
     ): String? =
         when {
+            link.startsWith(SCUMMVM) -> fromScummVm(link.removePrefix(SCUMMVM), shared)
             link.startsWith("/") -> link
             link.startsWith(SAF) -> fromSaf(link.removePrefix(SAF), shared)
             link.startsWith(
@@ -81,6 +83,15 @@ object DocumentTree {
         val tree = decoded(rest.substringBefore('/').replace("+", "%2B")) ?: return null
         val under = rest.substringAfter('/', "").trimEnd('/')
         return toPath(tree, shared)?.let { if (under.isEmpty()) it else "$it/$under" }
+    }
+
+    /** ScummVM's form: the escaped ID of the tree, then a `/` and the folder under it (android-saf-fs.cpp). */
+    private fun fromScummVm(
+        rest: String,
+        shared: String,
+    ): String? {
+        val tree = decoded(rest.substringBefore('/').replace("+", "%2B"))?.takeIf { ':' in it } ?: return null
+        return (fromTree(tree, shared).trimEnd('/') + "/" + rest.substringAfter('/', "")).trimEnd('/')
     }
 
     /** [text] with its `%` escapes decoded, or null when one is broken, as in a damaged settings file. */

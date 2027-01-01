@@ -39,11 +39,15 @@ object DefinitionLoader {
             "melonds",
             "nethersx2",
             "peanuts",
+            "pico8",
+            "play",
             "pocket-native",
             "ppsspp",
             "retroarch",
             "rpcsx",
+            "scummvm",
             "seedlessds",
+            "vita-native",
             "vita3k",
             "watermelonds",
             "wiids",
@@ -65,6 +69,11 @@ object DefinitionLoader {
             requireDistinct("package and label", labelled.map { "${it.key} ${it.value}" })
             require(labelled.none { it.key in own }) { "A package with a label needs one in each definition" }
         }
+
+    /** The layouts that SaveHalla packs itself. */
+    val packed: Map<String, PackedSaves> by lazy {
+        builtIn.mapNotNull { definition -> definition.packed?.let { definition.layout to it } }.toMap()
+    }
 
     private fun definition(own: JsonObject): EmulatorDefinition =
         json.decodeFromJsonElement(withFamily(own) { read("families/$it.json") })

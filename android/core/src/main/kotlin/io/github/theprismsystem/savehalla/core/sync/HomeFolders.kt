@@ -50,12 +50,19 @@ internal class HomeFolders(
     private suspend fun all(): List<Found> =
         homes.at
             .filterNot { isUnsure(it) }
-            .flatMap { home -> volumesOf(home).flatMap { foldersOf(it) } }
+            .flatMap { home -> volumesOf(ofProfile(home)).flatMap { foldersOf(it) } }
+
+    /** [home] for the profile that the app plays as. */
+    private suspend fun ofProfile(home: GameHome): GameHome {
+        if (PROFILE !in home.marker) return home
+        val profile = definition.profileFrom?.let { from -> read(from.file)?.let(from::value) } ?: homes.profile
+        return home.copy(marker = home.marker.replace(PROFILE, profile), path = home.path.replace(PROFILE, profile))
+    }
 
     private fun placesOf(found: Found): List<Pair<String, String>> =
         homes.places.mapNotNull { place ->
             val ends = listOf(place.at, place.path.orEmpty()).mapNotNull { GamePath(it).of(found.parts) }
-            if (ends.size == 2) ends[0] to "${found.folder}/${ends[1]}" else null
+            if (ends.size == 2) ends[0] to "${found.folder}/${ends[1]}".trimEnd('/') else null
         }
 
     private suspend fun isUnsure(home: GameHome): Boolean =
@@ -105,6 +112,7 @@ internal class HomeFolders(
 
     private companion object {
         const val VOLUME = "{volume}"
+        const val PROFILE = "{profile}"
     }
 }
 

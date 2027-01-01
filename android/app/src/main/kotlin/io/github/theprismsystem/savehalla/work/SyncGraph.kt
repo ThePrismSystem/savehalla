@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.installed
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.library.CartIdentifier
 import io.github.theprismsystem.savehalla.core.library.DiscHeaders
 import io.github.theprismsystem.savehalla.core.library.GameKeys
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
@@ -261,7 +262,7 @@ class SyncGraph private constructor(
         definitions,
         LibraryScanner(
             definitions,
-            DiscHeaders(SwitchFiles(SigilGameIdentifier(keys), keys)),
+            CartIdentifier(DiscHeaders(SwitchFiles(SigilGameIdentifier(keys), keys))),
             filesAccess = Environment::isExternalStorageManager,
             onProgress = { scanning.value = it },
             keys = keys,

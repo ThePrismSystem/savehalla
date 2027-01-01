@@ -1,0 +1,41 @@
+{
+  "id": "scummvm",
+  "name": "ScummVM",
+  "packages": [
+    "org.scummvm.scummvm"
+  ],
+  "layout": "scummvm",
+  "platforms": [
+    "scummvm"
+  ],
+  "extensions": {
+    "scummvm": []
+  },
+  "saveRoot": [
+    "{app_data}/files/saves"
+  ],
+  "saveRootFrom": [
+    {
+      "setting": {
+        "file": "{app_data}/files/scummvm.ini",
+        "format": "scummvm",
+        "key": "savepath",
+        "section": "scummvm"
+      }
+    }
+  ],
+  "gameList": "{app_data}/files/scummvm.ini",
+  "packed": {
+    "files": [
+      "{title_id}.*"
+    ],
+    "unitId": "game"
+  },
+  "sources": [
+    "ScummVM at d7d3aecee, backends/platform/android/org/scummvm/scummvm/ScummVMActivity.java: scummvm.ini and the saves folder are in the app's files. savepath in the ini moves the saves",
+    "backends/saves/default/default-saves.cpp: a game's own savepath goes first",
+    "common/path.cpp and common/punycode.cpp: how paths are written in the ini",
+    "backends/fs/android/android-saf-fs.cpp: a folder that the player picked is /saf/<tree ID>/<path>",
+    "engines/metaengine.cpp: a save is <target>.<slot>, and the target is the game's section in the ini"
+  ]
+}

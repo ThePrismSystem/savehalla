@@ -72,6 +72,10 @@
         <package android:name="org.citron.citron_emu" />
         <package android:name="dev.eden.eden_nightly" />
         <package android:name="io.github.pocketnative" />
+        <package android:name="com.virtualapplications.play" />
+        <package android:name="dev.vitanative.library" />
+        <package android:name="io.wip.pico8" />
+        <package android:name="org.scummvm.scummvm" />
         <package android:name="io.github.rfandango.azahar" />
         <package android:name="com.flycast.emulator" />
         <package android:name="io.github.gopher64.gopher64" />

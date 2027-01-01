@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.helper.Entries
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Failure
@@ -34,10 +35,9 @@ import io.github.theprismsystem.savehalla.core.helper.WriteFile
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
-import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.RootFileAccess
-import io.github.theprismsystem.savehalla.xbox.XboxFolderCollector
-import io.github.theprismsystem.savehalla.xbox.XboxFolderRestorer
+import io.github.theprismsystem.savehalla.packed.FolderCollector
+import io.github.theprismsystem.savehalla.packed.FolderRestorer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -211,13 +211,14 @@ class HelperDeviceTest {
             val access = RootFileAccess(session)
             val game = GameIdentity("xbox", "4D530064", "4D530064", "4D530064", 0)
             val listing = listOf("UDATA/4d530064/TitleMeta.xbx")
-            val request = CollectRequest(game, XboxSaveUnit.LAYOUT, "", drive.path, listing, emptyMap(), null, null)
+            val saves = DefinitionLoader.packed.getValue("hakux")
+            val request = CollectRequest(game, "hakux", "", drive.path, listing, emptyMap(), null, null)
             val unit = File(context.cacheDir, "hakux-unit.zip")
-            val collected = assertIs<CollectResult.Collected>(XboxFolderCollector(access).collect(request, unit))
+            val collected = assertIs<CollectResult.Collected>(FolderCollector(saves, access).collect(request, unit))
             meta.delete()
 
             val restored =
-                XboxFolderRestorer(access).restore(RestoreRequest(request.copy(state = collected.state), true), unit)
+                FolderRestorer(saves, access).restore(RestoreRequest(request.copy(state = collected.state), true), unit)
 
             assertIs<RestoreResult.Restored>(restored)
             assertEquals("meta", meta.readText())
