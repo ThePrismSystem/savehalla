@@ -150,7 +150,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         put("${data(pkg)}/data/states/${rom.saveName}.state3")
         val request = collected(pkg)
         assertEquals("${data(pkg)}/data/saves", request.saveRoot)
-        assertEquals(listOf("SUPER MARIO 64-${rom.md5.take(8)}.eep"), request.listing)
+        assertEquals(listOf("SUPER MARIO 64-${rom.hash.take(8)}.eep"), request.listing)
         assertEquals(rom, request.n64)
         assertEquals("NSME", request.game.titleId)
         assertEquals(listOf(20), states.map { it.romId })
