@@ -1,11 +1,11 @@
 ---
 # savehalla-b3sj
 title: Add support for more emulators
-status: todo
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-30T17:35:30Z
-updated_at: 2027-01-01T06:35:09Z
+updated_at: 2027-01-01T19:31:09Z
 parent: savehalla-ps7n
 ---
 
@@ -22,33 +22,33 @@ Most of these are probably forks. If a fork keeps its saves in the same way as a
 
 ## Emulators
 
-- [ ] Flycast (Dreamcast, see below)
-- [ ] Citra MMJ (3DS, compare with Azahar)
-- [ ] EmuCoreX
-- [ ] Fractal (Wii U, compare with Cemu)
-- [ ] Lemuroid (more than one system, uses libretro cores)
-- [ ] Pokedaisy
-- [ ] melonDS (DS, not the same app as WatermelonDS, but possibly the same folders)
-- [ ] SeedlessDS
-- [ ] xbox-mali (compare with hakuX)
-- [ ] ctrnative (native ports of 3DS games)
-- [ ] Valhall Native (possibly a fork of Peanuts Native)
-- [ ] Vita Native
-- [ ] Alpine (recompiled Switch 2 games)
-- [ ] Citron Neo (compare with Eden)
-- [ ] Gopher64 (Nintendo 64)
-- [ ] joey64
-- [ ] Lemon
-- [ ] nethersx2-turnip (PS2, compare with NetherSX2)
-- [ ] PICO-8 Android (one app can hold many games. Find out if RomM and sigil have the system)
-- [ ] Play! (PS2)
-- [ ] RPCSX
-- [ ] ScummVM (saves are for each game target, not for each game file)
-- [ ] X1 BOX (compare with hakuX)
-- [ ] X360 Mobile (compare with XenDroid)
-- [ ] WiiDS (native ports)
-- [ ] 3comp (native ports)
-- [ ] Pocket Native (native ports)
+- [x] Flycast (Dreamcast, see below)
+- [x] Citra MMJ (3DS, compare with Azahar)
+- [x] EmuCoreX
+- [x] Fractal (Wii U, compare with Cemu)
+- [x] Lemuroid (more than one system, uses libretro cores)
+- [x] Pokedaisy
+- [x] melonDS (DS, not the same app as WatermelonDS, but possibly the same folders)
+- [x] SeedlessDS
+- [x] xbox-mali (compare with hakuX)
+- [x] ctrnative (native ports of 3DS games)
+- [x] Valhall Native (possibly a fork of Peanuts Native)
+- [x] Vita Native
+- [x] Alpine (recompiled Switch 2 games)
+- [x] Citron Neo (compare with Eden)
+- [x] Gopher64 (Nintendo 64)
+- [x] joey64
+- [x] Lemon
+- [x] nethersx2-turnip (PS2, compare with NetherSX2)
+- [x] PICO-8 Android (one app can hold many games. Find out if RomM and sigil have the system)
+- [x] Play! (PS2)
+- [x] RPCSX
+- [x] ScummVM (saves are for each game target, not for each game file)
+- [x] X1 BOX (compare with hakuX)
+- [x] X360 Mobile (compare with XenDroid)
+- [x] WiiDS (native ports)
+- [x] 3comp (native ports)
+- [x] Pocket Native (native ports)
 
 The apps for native ports and recompiled games (ctrnative, Valhall Native, Vita Native, Alpine, WiiDS, 3comp and Pocket Native) probably work like Peanuts Native and Banana Native: one app that holds many games. Compare them with those two definitions first.
 
@@ -56,10 +56,10 @@ The apps for native ports and recompiled games (ctrnative, Valhall Native, Vita 
 
 SaveHalla must also support the nightly versions of each emulator that it has now.
 
-- [ ] For each definition, look in the emulator's build files for the package names of its nightly, beta and debug versions. A version with the same package name works already.
-- [ ] Add the other package names, each with its own name in `names`, for example "Dolphin Nightly"
-- [ ] Find out if a nightly version changes the save layout or the state format. If it does, use `stateMakers` to keep its states apart.
-- [ ] List the packages in docs/emulators.md
+- [x] For each definition, look in the emulator's build files for the package names of its nightly, beta and debug versions. A version with the same package name works already.
+- [x] Add the other package names, each with its own name in `names`, for example "Dolphin Nightly"
+- [x] Find out if a nightly version changes the save layout or the state format. If it does, use `stateMakers` to keep its states apart.
+- [x] List the packages in docs/emulators.md
 
 ## Make it easy to add emulators (design first)
 
@@ -82,8 +82,8 @@ Questions to answer in the design:
 - Do an emulator and its fork share a RomM slot, or does each have its own?
 - Can other people add an alias with one small pull request? Write the steps in CONTRIBUTING.md.
 
-- [ ] Write the design and get the user's approval
-- [ ] Build it, and change the forks that are in `packages` now
+- [x] Write the design and get the user's approval
+- [x] Build it, and change the forks that are in `packages` now
 
 ## Flycast
 
@@ -91,3 +91,7 @@ Questions to answer in the design:
 - Sigil 2.0.0 has a layout for it, `flycast_standalone`. Its save root is the VMU folder.
 - Since version 2.7, Flycast keeps one memory card for each game by default (`PerGameVmu` in the `[config]` section of emu.cfg). Up to 2.6, the default is one shared card. Sigil must get the value from emu.cfg, or `no` for version 2.6 or older when the file does not name it.
 - Source: argosy-sigil 2.0.0 docs/platforms/dreamcast.md
+
+## Summary of Changes
+
+All 27 emulators are supported, with their nightly versions, in PRs 75 to 80, the PokeDaisy PR and the guide. docs/emulators.md says which of them were not tested on a device. The test on the Thor is part of the release.

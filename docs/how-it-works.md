@@ -63,7 +63,7 @@ can leave the screen, and the sync goes on.
 You choose a mode during setup, and you can change it in Settings.
 
 - Back up only is the default. It sends saves to RomM. It changes a save on the device only
-  when you restore an older save.
+  when you restore an older save, or [use a save in another emulator](#use-a-save-in-another-emulator).
 - Two-way sync also copies newer saves from RomM to the device.
 
 In two-way sync, all devices upload a game's save to the same slot in RomM, `autosave`. In Back
@@ -125,7 +125,7 @@ seconds of that time for the download.
 Android 15 and later stop an app that does not start in 15 seconds. On these versions, the helper
 holds the emulator for a maximum of 13 seconds, and the popup closes 5 seconds before that.
 
-There is no popup if the emulator already runs in the background, or if another build that uses the
+There is no popup if the emulator already runs in the background, or if another emulator that uses the
 same save folder runs. Such a process can write the old save over the new one. A notification tells
 you to close the game. SaveHalla copies the save when the emulator stops.
 
@@ -141,26 +141,29 @@ notification tells you that RomM has a newer save.
 SaveHalla has 2 seconds for this check. While it runs, SaveHalla's own work on large game files
 for a different emulator or an upload waits.
 
-SaveHalla does the same check for RetroArch and WatermelonDS games, in the folder where each game
-saves.
+SaveHalla does the same check for emulators that name a save after the game's file, such as RetroArch
+and WatermelonDS. It looks in the folder where each game saves.
 
 At the start of a game, SaveHalla checks saves only. It copies newer save states after you close
 the game.
 
 ### The same game in more than one emulator
 
-Peanuts Native, Asterwake and Banana Native use the same save format. Thus, with two-way sync, they
-share one save in RomM for each game. If you play the game in one of them, the others that can play it
-get that save. If their saves are different, SaveHalla asks which one to keep. Eden has its own save
-format and its own save in RomM.
+Some emulators use the same save format. Examples are Azahar and 3comp, or Peanuts Native and Asterwake.
+Thus, with two-way sync, they share one save in RomM for each game. If you play the game in one of them,
+the others that can play it get that save. If their saves are different, SaveHalla asks which one to keep.
+An emulator with a different save format has its own save in RomM, for example Eden.
+[The emulators page](emulators.md) gives the save layout of each emulator. Emulators with the same layout
+use the same format.
 
-Peanuts Native and Eden do not play Switch 2 games, so SaveHalla ignores those games for them.
+Peanuts Native, Eden, Citron Neo and Lemon do not play Switch 2 games, so SaveHalla ignores those games
+for them.
 
 The Status screen has a row for each emulator that has a save of a game. If two emulators use the same
 save file in the same folder, the game has one row with the names of both. If SaveHalla keeps the saves of
 a game the same, the game also has one row.
 
-In Peanuts Native, Asterwake and Banana Native, you can choose a save folder for each game. Choose a
+In Peanuts Native, Asterwake, Banana Native and Alpine, you can choose a save folder for each game. Choose a
 folder that holds only the saves of that game. If the folder also holds other saves or your game files,
 SaveHalla cannot tell which files are the save. It then leaves the save of that game alone. The
 Status screen tells you which folder to change.
@@ -186,6 +189,7 @@ These emulators can use the saves of one another:
 | System | Emulators |
 |---|---|
 | PlayStation | DuckStation, ARMSX1, Lemuroid, RetroArch (SwanStation, Beetle PSX, Beetle PSX HW, PCSX ReARMed) |
+| PlayStation 2 | NetherSX2, ARMSX2, EmuCoreX |
 | PSP | PPSSPP, RetroArch (PPSSPP) |
 | Game Boy, Game Boy Color | PokeDaisy, Lemuroid, RetroArch (Gambatte, mGBA, SameBoy, VBA-M) |
 | Game Boy Advance | PokeDaisy, Lemuroid, RetroArch (mGBA, gpSP, VBA Next, VBA-M) |
@@ -194,12 +198,14 @@ These emulators can use the saves of one another:
 | 3DS | Azahar, 3comp, Pocket Native, ctrnative, PokeDaisy |
 | GameCube | Dolphin, PokeDaisy |
 | Wii | Dolphin, WiiDS |
+| Wii U | Cemu, Fractal |
 | PS3 | aPS3e, ARMSX3, RPCSX |
+| Xbox | hakuX, X1 BOX |
 | Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native |
-| Switch 2 | Asterwake, Banana Native |
+| Switch 2 | Asterwake, Banana Native, Alpine |
 
 The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or
-NetherSX2 and ARMSX2. Save states work only in the emulator that made them, so
+NetherSX2 and NetherSX2-Turnip. Save states work only in the emulator that made them, so
 SaveHalla does not copy them. If you delete a save in one emulator, the others keep
 theirs. If their saves are kept the same, SaveHalla then puts the save back in that emulator.
 
@@ -349,13 +355,13 @@ next question, if there is one.
 ## Older saves
 
 RomM keeps the earlier saves of a game. "Older saves to keep" sets the maximum number, and the default
-is 10. The limit applies to each slot, so in Back up only each device has its own limit. With No
-limit, RomM uses its own limit. That is 50 saves for each slot, unless the RomM administrator changed
+is 10. The limit applies to each slot, so in Back up only each emulator on each device has its own
+limit. With No limit, RomM uses its own limit. That is 50 saves for each slot, unless the RomM administrator changed
 it.
 
 To see the older saves of a game, select the game on the Status screen and press A, or tap "Older
 saves". The list shows the newest save first, with the time and the device of each one.
-It contains the saves of both sync modes: those in this device's own slot, and those in the slot
+It contains the saves of both sync modes: those in the slots of this device, and those in the slot
 `autosave` of two-way sync. If two emulators have a save of the game, the list shows the saves of the
 emulator in the row that you opened. If you keep their saves the same, it shows the saves of both.
 
@@ -366,9 +372,9 @@ Restore copies a save to the device. Close the emulator first. SaveHalla then do
 3. It uploads that save, which becomes the newest save in RomM. In two-way sync, your other
    devices also get it.
 
-SaveHalla writes the save of a RetroArch game to the save folder of its core. It writes the save
-of a WatermelonDS game to the folder of the game, or to the folder that you chose in
-WatermelonDS.
+SaveHalla writes the save to the folder where the emulator reads it. For a RetroArch game, that is the
+save folder of its core. For a WatermelonDS game, it is the folder of the game, or the folder that you
+chose in WatermelonDS.
 
 Below RomM's saves, SaveHalla lists the backups of that game on this device. Restore works the same
 way for them. If games share a memory card, a backup of the card also restores the saves of the other
@@ -399,6 +405,9 @@ package.
 - The helper writes the new data to a temporary file in the same folder. When that file is
   complete, it replaces the old file. If the write stops early, the old file does not change, and
   the helper deletes the temporary file when SaveHalla disconnects.
+- The drive image of X1 BOX is an exception. It has the saves of all games and a size of about 8 GB, so the
+  helper writes only the changed parts, in the file itself. If the write stops early, SaveHalla puts the
+  saves of that game back from its backup.
 - The new file gets the owner of the file that it replaces, or the owner of its folder. The files
   of an Xbox save also get the times that they had at the backup.
 - The helper reads and writes only in the folders of one emulator package. These are its private
@@ -462,8 +471,8 @@ new games" in the settings.
 SaveHalla does not open most of the files. When it syncs an emulator, it opens the files that it needs
 to find the game of each save on the device and in RomM:
 
-- RetroArch and WatermelonDS give a save the name of the game's file, so this name identifies the
-  game.
+- Some emulators give a save the name of the game's file, such as RetroArch and WatermelonDS. This name
+  identifies the game.
 - Other emulators give a save the ID of the game, or keep it on a memory card. SaveHalla reads the
   IDs of that system's games until it finds a game for each save. This is a small read for each
   game. SaveHalla keeps the IDs that it read.
@@ -507,8 +516,8 @@ state by the name that the emulator gives it. If SaveHalla cannot read the ID of
 file or from another place, the game can still match a RomM game by file or by name. But SaveHalla
 cannot back up its saves, and the Status screen tells you.
 
-Some games do not need an ID in their file. The saves of RetroArch and WatermelonDS have the name of
-the game's file. For a Switch or Wii U game, SaveHalla can also get the ID from one of these places:
+Some games do not need an ID in their file, because the emulator gives the save the name of that file.
+RetroArch and WatermelonDS do this. For a Switch or Wii U game, SaveHalla can also get the ID from one of these places:
 
 - The name of the file, for example `Game [0100152000022000].xci`
 - A RomM game with the same title and region
@@ -518,7 +527,7 @@ Only one file on the device can have that title.
 
 A Switch file (NSP or XCI) is a list of smaller files. SaveHalla reads only the names and the headers
 of these. In many NSP files, the name of the ticket contains the ID. If not, the headers contain it,
-and they are encrypted. If you gave Eden or Peanuts Native a `prod.keys` file, SaveHalla reads the key
+and they are encrypted. If you gave Eden, Citron Neo, Lemon or Peanuts Native a `prod.keys` file, SaveHalla reads the key
 for game headers (`header_key`) from it. It uses no other key. The key stays in memory: SaveHalla does not write it to a file or a log, and does not send it.
 
 ## Games that RomM does not have
@@ -583,9 +592,10 @@ one screen, all of this is beside the list, or below it if the screen is narrow.
 - To match games, it asks for the list of systems, the games with their files, and the saves and save
   states in RomM. These show which games have saves.
 - For each upload, it sends the save or save state file, its RomM game, the emulator and its version,
-  and the ID of this device. For a Dolphin or PlayStation 2 save state, RomM also gets the name of the
-  emulator that made it, in the field for the core. For a save, it also sends the slot and the hash of
-  the file. The slot has the name of the device, or is `autosave` in two-way sync. If "Older saves to keep" is a number, RomM
+  and the ID of this device. For a save state, RomM also gets the name of the emulator that made it, in the
+  field for the core. For a save, it also sends the slot and the hash of
+  the file. The slot has the name of the device and the
+  package name of the emulator, or is `autosave` in two-way sync. If "Older saves to keep" is a number, RomM
   deletes the saves above that number.
 - In two-way sync and for restores, it asks for a game's saves and save states and their files. It also
   asks for the name of the device that made a save.
@@ -649,3 +659,6 @@ finds and copies emulator saves. SaveHalla contains version 2.0.0 without change
 Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain
 folders, so SaveHalla makes the same zip for it that sigil makes from an image. X1 BOX has a drive
 image. Sigil has no list of the games in an image, so SaveHalla reads the names of their folders itself.
+
+Sigil does not know the saves of Play!, PICO-8, ScummVM, Vita Native and some games of WiiDS. SaveHalla
+packs the files of these saves itself, without a change to them.

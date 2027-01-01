@@ -46,3 +46,76 @@ type, add a fuzz target for it.
 
 CI refuses a pull request if tests cover less than 90% of the lines that it changes. It also refuses
 the pull request if the coverage of a module is less than 80%.
+
+## Add an emulator
+
+Each emulator has one JSON file in `android/core/src/main/resources/emulators/`. The fields are in
+[EmulatorDefinition.kt](android/core/src/main/kotlin/io/github/theprismsystem/savehalla/core/definitions/EmulatorDefinition.kt).
+Most forks need no Kotlin code.
+
+### A fork of a supported emulator
+
+If the fork keeps its saves in the same folders and format as the original, one short file is
+sufficient. Facts that more than one emulator has are in `families/`. The file of the fork names its
+family and gives only what is different. A field in the file of the fork replaces that of the family.
+
+```json
+{
+  "id": "my-fork",
+  "name": "My Fork",
+  "family": "yuzu",
+  "packages": ["org.example.my_fork"],
+  "layout": "eden",
+  "sources": [
+    "My Fork at 1a2b3c4, src/android/app/build.gradle.kts: the app is org.example.my_fork",
+    "My Fork at 1a2b3c4, src/common/fs/path_util.cpp: the save folders are those of Eden"
+  ]
+}
+```
+
+If the fork is only a different build of an emulator, for example a nightly version, add its package to
+`packages` of that emulator.
+
+### An emulator with its own folders or files
+
+Read the source code of the emulator, and find:
+
+- The package name of each build
+- The systems, and the file types that it opens for each one
+- The folder of the saves, and each setting that moves it. Examine folders for one game, for one profile
+  and on an SD card.
+- The name and the format of a save. If [argosy-sigil](https://github.com/rommapp/argosy-sigil) knows the
+  format, use the name of its layout.
+- The folder and the name of a save state, and which other versions can load it
+- When the emulator writes the save, and if it writes the save again when it closes
+- What SaveHalla cannot read
+
+Use only facts from the source code. Do not copy code, because most emulators have the GPL and SaveHalla
+has the MIT licence. For each fact, add a line to `sources` with the version, the file, and what it says.
+
+These fields describe most emulators:
+
+| Saves | Field |
+|---|---|
+| In one folder, as in a sigil layout | `saveRoot`, `saveRootFrom` |
+| In folders that a setting moves, or one folder for each game | `saveFolders` |
+| With the name of the game's file | `fileSaves` |
+| In a format that sigil does not know | `packed` |
+| In a place and a layout of their own, for one system or one game | `parts` |
+
+### Checklist
+
+1. Add the file, and its name to `BUILT_IN` in `DefinitionLoader.kt`. Add it to the list in
+   `DefinitionLoaderTest.kt` too. If the emulator is in `catalog.json`, remove it there.
+2. Add each package to `queries` in `android/app/src/main/AndroidManifest.xml`. Android hides the app
+   from SaveHalla without this.
+3. Add tests. The smallest is a case in `ShippedDefinitionsTest.kt`, which syncs one game with the
+   default settings. Add a test for each setting that moves the saves.
+4. If the layout is new in SaveHalla, add its folders to `SigilRoundTripDeviceTest.kt`.
+5. If its saves can be used by a different emulator, add the layout to `SaveFamilies.kt`, and a case to
+   `SaveFamiliesDeviceTest.kt`.
+6. Describe the emulator in [docs/emulators.md](docs/emulators.md). Say what does not sync, and if you
+   tested it on a device.
+7. Add it to the table in the [README](README.md), and to [CHANGELOG.md](CHANGELOG.md).
+
+Before you test with your own saves, make a copy of them.
