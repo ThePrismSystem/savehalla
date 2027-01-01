@@ -34,6 +34,7 @@ import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.core.watch.HoldTime
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
+import io.github.theprismsystem.savehalla.core.watch.OpenApps
 import io.github.theprismsystem.savehalla.core.watch.ProcessOwner
 import kotlinx.serialization.SerializationException
 import java.io.File
@@ -63,6 +64,7 @@ class HelperServer(
     private val startedAt = System.currentTimeMillis()
     private val clients = CopyOnWriteArrayList<Client>()
     private val detector = CloseDetector()
+    private val openApps = OpenApps(::adjOf, AppOps::activities)
     private val gate = LaunchGate(limitMs = HoldTime.on(Build.VERSION.SDK_INT).limitMs)
     private val owner =
         ProcessOwner(File("/proc")) { pkg ->
@@ -85,7 +87,8 @@ class HelperServer(
             override fun running(look: Collection<String>): Set<String> {
                 // Reads /proc each time. The event log can miss a start, as while logcat restarts.
                 watch(look.toSet())
-                return synchronized(detector) { detector.running() }
+                val processes = synchronized(detector) { detector.processes() }
+                return openApps.afterEnding(processes, look, AppOps::end)
             }
 
             override fun ack(
@@ -120,6 +123,8 @@ class HelperServer(
                 Thread.sleep(TICK_MS)
                 val closed = synchronized(detector) { detector.onTick(System.currentTimeMillis()) }
                 closed.forEach(::wakeUnlessWatched)
+                val now = System.currentTimeMillis()
+                openApps.ended(synchronized(detector) { detector.ending(now) }, now).forEach(::onEvent)
             }
         }
         thread(isDaemon = true, name = "hold-ticker") {
@@ -340,3 +345,12 @@ private object BootLine {
 
     private fun line() = StartCommand.bootLine(System.getProperty("java.class.path").orEmpty(), StartFile.STARTER)
 }
+
+/** How readily Android ends the process [pid], or null once it has gone. */
+@DeviceOnly
+private fun adjOf(pid: Int): Int? =
+    try {
+        File("/proc/$pid/oom_score_adj").readText().trim().toIntOrNull()
+    } catch (_: IOException) {
+        null
+    }

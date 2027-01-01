@@ -163,6 +163,28 @@ class CloseDetectorTest {
     }
 
     @Test
+    fun anEndWithALiveProcessIsReportedAfterABackgroundClose() {
+        event(EventType.STARTED, pid = 1)
+        event(EventType.PAUSED, at = 0)
+        assertEquals(listOf(PKG), detector.onTick(30_000))
+        assertEquals(emptyMap(), detector.ending(40_000))
+        assertEquals(emptyList(), event(EventType.DESTROYED, at = 40_000))
+        assertEquals(mapOf(PKG to setOf(1)), detector.ending(41_000))
+        assertEquals(emptyMap(), detector.ending(160_000))
+        assertEquals(listOf(PKG), event(EventType.ENDED, at = 42_000))
+        assertEquals(emptyMap(), detector.ending(43_000))
+        assertEquals(setOf(PKG), detector.closed())
+    }
+
+    @Test
+    fun anEmulatorThatCameBackIsNotEnding() {
+        event(EventType.STARTED, pid = 1)
+        event(EventType.DESTROYED, at = 0)
+        event(EventType.RESUMED, at = 1)
+        assertEquals(emptyMap(), detector.ending(2))
+    }
+
+    @Test
     fun launchAndHoldEventsChangeNothing() {
         event(EventType.STARTED, pid = 1)
         event(EventType.DIED, pid = 1)

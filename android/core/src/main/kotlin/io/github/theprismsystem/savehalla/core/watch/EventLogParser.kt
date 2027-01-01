@@ -43,6 +43,7 @@ class EventLogParser(
             "am_proc_died", "am_kill" -> process(fields, watched, atMs, EventType.DIED)
             "am_proc_bound" -> bound(fields, watched, atMs)
             "wm_create_activity" -> created(fields, watched, atMs)
+            "wm_destroy_activity", "am_destroy_activity" -> destroyed(fields, watched, atMs)
             "wm_on_resume_called", "am_on_resume_called" -> activity(fields, linePid, watched, atMs, EventType.RESUMED)
             "wm_on_paused_called", "am_on_paused_called" -> activity(fields, linePid, watched, atMs, EventType.PAUSED)
             else -> null
@@ -107,6 +108,21 @@ class EventLogParser(
         return if (pkg != null && pid != null) HelperEvent(EventType.CREATED, pkg, pid, atMs) else null
     }
 
+    /** `[user,token,task,component,reason]`. The process can be any of the package's. */
+    private fun destroyed(
+        fields: List<String>,
+        watched: Set<String>,
+        atMs: Long,
+    ): HelperEvent? {
+        val pkg = fields.getOrNull(CREATED_COMPONENT)?.substringBefore('/')?.trim()
+        val pid = packages.entries.firstOrNull { it.value == pkg }?.key
+        return if (pkg != null && pkg in watched && pid != null) {
+            HelperEvent(EventType.DESTROYED, pkg, pid, atMs)
+        } else {
+            null
+        }
+    }
+
     /** `[token,component,reason]`, logged by the activity's own process. */
     private fun activity(
         fields: List<String>,
@@ -137,7 +153,16 @@ class EventLogParser(
 
     private companion object {
         /** Lines only system_server writes. One from any other process is forged. */
-        val SYSTEM_TAGS = setOf("am_proc_start", "am_proc_died", "am_kill", "am_proc_bound", "wm_create_activity")
+        val SYSTEM_TAGS =
+            setOf(
+                "am_proc_start",
+                "am_proc_died",
+                "am_kill",
+                "am_proc_bound",
+                "wm_create_activity",
+                "wm_destroy_activity",
+                "am_destroy_activity",
+            )
 
         /** When the line was logged, in seconds and thousandths. */
         val STAMP = Regex("""^\s*(\d{1,12})\.(\d{3})\s""")

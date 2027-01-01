@@ -4,6 +4,8 @@ import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
+import io.github.theprismsystem.savehalla.core.watch.OpenApps
+import java.io.File
 import java.io.IOException
 
 /** What only root can grant or see of apps' permissions, run by the helper. */
@@ -20,6 +22,26 @@ internal object AppOps {
         return if (trees == null || op == null) null else FolderGrants(trees, "MANAGE_EXTERNAL_STORAGE: allow" in op)
     }
 
+    /** Every activity Android has, for [OpenApps]. Null when it doesn't say. */
+    fun activities(): String? = output("/system/bin/dumpsys", "activity", "activities")
+
+    /** Ends the processes [pids] of [pkg], unless Android finds that it is in use. False when one still runs. */
+    fun end(
+        pkg: String,
+        pids: Set<Int>,
+    ): Boolean {
+        output("/system/bin/cmd", "activity", "kill", "--user", "0", pkg)
+        val until = System.currentTimeMillis() + END_MS
+        while (pids.any(::runs)) {
+            if (System.currentTimeMillis() > until) return false
+            Thread.sleep(LOOK_MS)
+        }
+        return true
+    }
+
+    /** A process that is ending has no command line any more. */
+    private fun runs(pid: Int) = runCatching { File("/proc/$pid/cmdline").readText().isNotEmpty() }.getOrDefault(false)
+
     /** What [command] prints, or null when it fails. */
     private fun output(vararg command: String): String? =
         try {
@@ -34,4 +56,6 @@ internal object AppOps {
         }
 
     private const val TAG = HelperNames.LOG_TAG
+    private const val END_MS = 3_000L
+    private const val LOOK_MS = 50L
 }

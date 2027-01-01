@@ -36,6 +36,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -94,6 +95,22 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)
                 while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    @Test
+    fun whatIsLeftOfAnEmulatorThatClosedItselfEnds() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                session.call { Watch(it, listOf(FAKE)) }
+                val ended = next(EventType.ENDED)
+                shell("am start -n $FAKE/.WriteSavesActivity")
+                while (saveSize() == null) delay(POLL_MS)
+                assertEquals(FAKE, ended.await().pkg)
+                assertTrue(shell("pidof $FAKE").isNotBlank(), "Android ended the process itself")
+                // Before its saves are written, what is left of it ends.
+                assertFalse(session.sees(FAKE))
+                assertEquals("", shell("pidof $FAKE").trim())
             }
         }
 

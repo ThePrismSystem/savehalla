@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.SameSaves
+import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -53,6 +54,15 @@ class SameSavesEndToEndDeviceTest {
     /** What SaveHalla knows of the shared saves, for a failure's message. */
     private fun known() = "${e2e.graph.shared.read()} ${e2e.graph.records.read().games}"
 
+    /** Waits until no sync and no copy between the emulators runs or is to run. */
+    private fun awaitWork() =
+        e2e.await("the syncs and copies", UPLOAD_TIMEOUT_MS, ::known) {
+            val work = WorkManager.getInstance(ApplicationProvider.getApplicationContext())
+            listOf(SyncEmulatorWorker::class, ShareSavesWorker::class)
+                .flatMap { work.getWorkInfosByTag(it.java.name).get() }
+                .all { it.state.isFinished }
+        }
+
     private fun newestInRomm() = data(e2e.admin().content(rommSaves().maxOf { it.getInt("id") }))
 
     private fun rommSaves() = e2e.admin().let { it.saves(it.romId(DISC)) }
@@ -72,6 +82,8 @@ class SameSavesEndToEndDeviceTest {
                     saves.size == round + 1 &&
                         saves.any { data(romm.content(it.getInt("id"))).contentEquals(data(played)) }
                 }
+                // A save made while these still run can go to RomM from both emulators.
+                awaitWork()
             }
         }
     }
@@ -161,13 +173,7 @@ class SameSavesEndToEndDeviceTest {
             }
             // Neither emulator's next sync takes the other save back.
             listOf(STAND_IN_PACKAGE, SECOND_PACKAGE).forEach { SyncEmulatorWorker.enqueue(context, it) }
-            e2e.await("both syncs", UPLOAD_TIMEOUT_MS, ::known) {
-                WorkManager
-                    .getInstance(context)
-                    .getWorkInfosByTag(SyncEmulatorWorker::class.java.name)
-                    .get()
-                    .all { it.state.isFinished }
-            }
+            awaitWork()
             assertContentEquals(data(older), data(checkNotNull(e2e.read(SAVE))))
             assertContentEquals(data(older), second()?.let(::data))
             assertEquals(

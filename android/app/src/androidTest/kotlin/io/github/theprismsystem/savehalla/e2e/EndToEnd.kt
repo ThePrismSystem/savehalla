@@ -242,7 +242,7 @@ class EndToEnd(
 
     /** Starts the stand-in, which writes a new save and state, then closes itself. [moved] moves them to [MOVED]. */
     fun startStandIn(moved: Boolean = false) {
-        shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity --ez moved $moved")
+        shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity --ez moved $moved --ez stay true")
     }
 
     /** Closes the stand-in as a player leaving it would, so SaveHalla syncs it. */

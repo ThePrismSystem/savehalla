@@ -10,7 +10,7 @@ import java.io.IOException
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape. */
-    const val VERSION = 9
+    const val VERSION = 10
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -155,9 +155,10 @@ data class AllowOverlay(
 ) : ControlRequest
 
 /**
- * Which watched emulators have a process alive, answered with [RunningPackages]. The helper starts
+ * Which watched emulators are open, also in the background, answered with [RunningPackages]. The helper starts
  * watching [look] first, so a helper that has only just started sees those packages' processes. It
- * changes no client's watch and no launch holds.
+ * changes no client's watch and no launch holds. A package in [look] that closed but still has a process
+ * loses it, so that its saves can be written.
  */
 @Serializable
 @SerialName("running")
@@ -290,6 +291,7 @@ data class FileEntry(
 /**
  * What happened to a watched package's process. [BOUND] and [CREATED] mark a start the helper can
  * hold. [HELD] and [RELEASED] are the helper's own, when it pauses the process and lets it go.
+ * [DESTROYED] says that one of its activities ended, and [ENDED] that the app closed though its process stays.
  */
 @Serializable
 enum class EventType {
@@ -301,6 +303,8 @@ enum class EventType {
     CREATED,
     HELD,
     RELEASED,
+    DESTROYED,
+    ENDED,
 }
 
 @Serializable
