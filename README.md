@@ -21,7 +21,8 @@ to the device, and asks you first when you start a game.
 Many emulators keep their saves in `Android/data` or in their private folder, and other apps cannot
 read those folders. SaveHalla reads them with root, through a small helper process that accepts
 requests only from SaveHalla. In Back up only mode, SaveHalla changes a save on the device only when
-you restore an older one. In two-way sync, it writes the saves from RomM to the device. Before each
+you restore an older one, or use a save in another emulator. In two-way sync, it writes the saves from
+RomM to the device. Before each
 write, it makes a backup of the files that it replaces. You can restore this backup under Older
 saves. SaveHalla deletes these backups after 30 days, unless you set it to keep them. They are also
 gone if you uninstall SaveHalla, clear its data or reset the device. To prevent this, choose a folder
@@ -226,7 +227,8 @@ SaveHalla is an alpha version, and it can have bugs. All three phases of the des
 SaveHalla backs up saves and save states to RomM, and copies newer ones to the device with two-way
 sync. It restores older saves, and it can upload games that RomM does not have.
 
-Start in Back up only mode. This mode does not change the saves on the device unless you restore one.
+Start in Back up only mode. This mode does not change the saves on the device unless you restore one or
+use one in another emulator.
 Use it until you know that SaveHalla works correctly with your emulators.
 
 The first design is in

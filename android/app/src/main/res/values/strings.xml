@@ -280,7 +280,7 @@
     <string name="settings_versions">Older saves to keep</string>
     <string name="settings_versions_off">No limit</string>
     <string name="settings_versions_last">Last %d</string>
-    <plurals name="settings_versions_help"><item quantity="other">RomM keeps the last %d saves of each game. In Back up only, it keeps that many for each device.</item></plurals>
+    <plurals name="settings_versions_help"><item quantity="other">RomM keeps the last %d saves of each game. In Back up only, it keeps that many for each emulator on each device.</item></plurals>
     <string name="settings_versions_off_help">RomM keeps every save of each game, up to its own limit.</string>
     <string name="settings_start_at_boot">Start at boot</string>
     <string name="settings_start_at_boot_help">Starts the root helper after every restart. With Run script as Root, this works only if the firmware runs a script at boot.</string>
