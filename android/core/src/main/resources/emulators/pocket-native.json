@@ -1,0 +1,63 @@
+{
+  "id": "pocket-native",
+  "name": "Pocket Native",
+  "packages": [
+    "io.github.pocketnative"
+  ],
+  "layout": "azahar",
+  "platforms": [
+    "3ds"
+  ],
+  "extensions": {
+    "3ds": [
+      "3ds",
+      "cci",
+      "cia",
+      "zcci",
+      "zcia"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "saveFolders": {
+    "homes": {
+      "at": [
+        {
+          "marker": "{volume}/PocketNative/games/{title_id}",
+          "path": "{volume}/PocketNative/saves/{title_id}/user"
+        },
+        {
+          "marker": "{volume}/Android/data/{package}/files/games/{title_id}",
+          "path": "{volume}/Android/data/{package}/files/saves/{title_id}/user"
+        }
+      ],
+      "places": [
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001",
+          "path": "savedata/{title_id}"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001.metadata",
+          "path": "savedata/{title_id}.format"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/{extdata_id}/user",
+          "path": "extdata/00000000{extdata_id}"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/{extdata_id}/metadata",
+          "path": "extdata/00000000{extdata_id}.format"
+        }
+      ]
+    }
+  },
+  "sources": [
+    "Pocket Native at d16a3f8, android/app/build.gradle.kts: the app is io.github.pocketnative",
+    "android/app/java/io/github/pocketnative/Launcher.java: the folders are PocketNative on each volume, then the app's own folder on each. ROM_KINDS are the files it opens",
+    "recompiler/abi/src/folders.rs: games/<ID> is a game's build and saves/<ID> has its saves. IDs are 16 upper-case hex digits",
+    "engine/core/src/services/host_archive.rs: in saves/<ID>/user, a save is savedata/<ID> and extra data is extdata/<ID>, each with a .format file beside it",
+    "recompiler/src/migrate.rs: versions before 0.7.0 had saves in games/<ID>/data, which the app moves itself",
+    "argosy-sigil 2.0.0 docs/platforms/3ds.md: azahar save paths under sdmc, extdata by the title ID shifted right 8 bits"
+  ]
+}

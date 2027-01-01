@@ -74,7 +74,8 @@ suspend fun SaveRootAccess.redirectsFor(
             .orEmpty()
     val others =
         cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
-            gamePlaces(folders.places, file) + firstLooks(definition, read) + gameNands(definition, pkg, root) +
+            gamePlaces(folders.places, file) + homePlaces(folders.homes, file, read) + firstLooks(definition, read) +
+            gameNands(definition, pkg, root) +
             gameCards(definition, pkg, root)
     val own = definition.gameSettings
     val games =

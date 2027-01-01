@@ -36,6 +36,7 @@ class DefinitionLoaderTest {
                 "cemu",
                 "citra-mmj",
                 "citron",
+                "ctrnative",
                 "dolphin",
                 "duckstation",
                 "eden",
@@ -50,12 +51,14 @@ class DefinitionLoaderTest {
                 "melonds",
                 "nethersx2",
                 "peanuts",
+                "pocket-native",
                 "ppsspp",
                 "retroarch",
                 "rpcsx",
                 "seedlessds",
                 "vita3k",
                 "watermelonds",
+                "wiids",
                 "x360-mobile",
                 "xendroid",
             ),
@@ -224,7 +227,7 @@ class DefinitionLoaderTest {
         // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
         val known =
             setOf("shared", "android_data", "app_data", "package", "root", "above_root", "sd", "serial", "name") +
-                setOf("profile", "settings", "game") +
+                setOf("profile", "settings", "game", "volume") +
                 GamePart.entries.map { it.name.lowercase() }
         all.forEach { definition ->
             val paths =

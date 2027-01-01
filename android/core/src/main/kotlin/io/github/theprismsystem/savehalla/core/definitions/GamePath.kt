@@ -20,6 +20,9 @@ enum class GamePart(
     /** The name of the game's file without its ending. */
     STEM,
     PROFILE,
+
+    /** A folder with a name that says nothing of the game. */
+    FOLDER,
     ;
 
     internal fun holds(value: String): Boolean =

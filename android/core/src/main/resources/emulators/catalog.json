@@ -14,13 +14,6 @@
     ]
   },
   {
-    "id": "pocket-native",
-    "name": "Pocket Native",
-    "packages": [
-      "io.github.pocketnative"
-    ]
-  },
-  {
     "id": "ax360e",
     "name": "aX360e",
     "packages": [

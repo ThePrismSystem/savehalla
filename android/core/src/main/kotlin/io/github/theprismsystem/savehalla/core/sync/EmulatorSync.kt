@@ -348,7 +348,7 @@ class EmulatorSync(
                         .filter { it.game.path in core.paths && it.game.path !in leftOut }
                         .map { it.copy(contentPath = core.contents[it.game.path] ?: it.contentPath) }
                         .map { it.withStemIdentity(it.game.platform ?: platform) }
-                } ?: all,
+                } ?: definition.withHome(all, redirects.folders),
             )
 
         /** As [matched], without the games whose save folder holds more, as with those [inUse]. Theirs come by path. */
