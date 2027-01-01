@@ -6,6 +6,15 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The clock and icons at the top of the screen are now light in Android's light theme too, so you can read
+  them on SaveHalla's dark screens.
+- While a console's line has the focus on the Status screen, the button list now says that A opens or closes
+  it. The line also shows that it has the focus after you touch it.
+- If you keep the saves of a game the same in two emulators, SaveHalla no longer sends one save to RomM from
+  both of them.
+
 ## [0.1.0-alpha.13] - 2027-01-01
 
 ### Added

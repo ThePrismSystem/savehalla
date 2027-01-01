@@ -217,7 +217,7 @@ Add a pair only with a case in `SaveFamiliesDeviceTest` that copies a save in bo
 
 - **Status bar icons (w5jm):** `MainActivity` asks for the dark style of both system bars, so the icons are always light.
 - **A button label (j76s):** the legend gets what has the focus: a problem, a console heading or a game. A heading gives "A Open" or "A Close". The bottom screen uses the same value. A heading that the player touches takes the focus and shows it, as a game row does.
-- **Save sent twice (g28h):** SaveHalla notes a save that came as a copy from another emulator. The emulator that got it does not send it to RomM while it is unchanged: the first one does. This also works offline, because nothing waits. The device test then closes the game two times without a wait between them.
+- **Save sent twice (g28h):** SaveHalla notes a save that came as a copy from another emulator. While that copy is unchanged, it takes no part in the sync, and the emulator it came from sends it for both. If that emulator sends a newer save first, the copy never goes to RomM. If that emulator is turned off, or does not send the save within an hour of the first sync that waits, the next sync sends the copy. The device test closes the game two times without a wait between them.
 
 ## How each app is confirmed
 

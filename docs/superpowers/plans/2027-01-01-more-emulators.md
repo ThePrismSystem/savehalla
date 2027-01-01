@@ -57,13 +57,15 @@ Unit tests run with `cd android && nice timeout 600 ./gradlew :core:test --tests
 
 ### Task 1.3: A copied save goes up once (g28h)
 
-**Files:** Modify `C/backup/SyncRecords.kt`, `C/backup/BackupRunner.kt`, `C/sync/PullRunner.kt`, `C/share/ShareSide.kt`. Test: `T/sync/SharedSavesSyncTest.kt`, `T/share/SaveSharerTest.kt`, `SameSavesEndToEndDeviceTest.kt`.
+**Files:** Create `C/backup/CopiedSaves.kt`. Modify `C/share/SaveSharer.kt`, `C/share/ShareSide.kt`, `C/sync/TwoWayPlanner.kt`, `C/sync/EmulatorSync.kt`, `C/sync/LostSaves.kt`, `C/launch/LaunchCheck.kt`. Test: `T/sync/SharedSavesSyncTest.kt`, `T/share/SaveSharerTest.kt`, `SameSavesEndToEndDeviceTest.kt`.
 
-**Interfaces:** Produces `GameRecord.copyOf: CopyOf?` with `@Serializable data class CopyOf(val pkg: String, val hash: String)`. Only a copy with `same` and without `synced` sets it. `syncedWith` clears it.
+**Interfaces:** Produces `GameRecord.copyOf: CopyOf?` with `data class CopyOf(pkg, hash, before, here, sinceMs, isOverdue)`, `GameRecord?.waitsForSource(changed: Boolean): Boolean`, and `SyncRecords.withCopiesSettled(pkg, settings, now): SyncRecords`, which each sync and launch check applies first. `syncedWith` clears `copyOf`.
 
-- [ ] Tests: `aCopyWaitsForItsSourceToSendIt`, `aCopyIsNotedAsSentOnceItsSourceSentIt`, `aCopyGoesUpWhenItsSourceIsTurnedOff`, `aSaveMadeAfterTheCopyGoesUp`.
-- [ ] `BackupPlan.taken` gives the new `Taken.WAITS` when the collected hash is `copyOf.hash`, the source is turned on, and the source has not sent it. The game stays in the plan for the next sync.
-- [ ] Remove `awaitWork()` and its comment from `aCloseGivesTheSaveToTheOtherEmulator`.
+- [ ] `SaveSharer.noteCopied` notes a copy that RomM lacks, with the files as they are. While they stay so, the save takes no part in the sync.
+- [ ] `withCopiesSettled`: the source sent the copy, so both are synced. The source synced another save, so the copy never goes up. The source is off, or one hour passed since the first sync that waited, so this emulator sends it. `BackupRunner` looks at the source one more time before that upload.
+- [ ] `sourceOf`: a copy of a copy that waits names the first source.
+- [ ] Tests: `aCopyIsLeftToItsSource`, `aCopyOlderThanWhatItsSourceSentNeverGoesUp`, `aCopyInTwoWaySyncWaitsAndThenTakesTheNewerSave`, `anotherDevicesSaveDoesNotReplaceACopyThatWaits`, `aSaveMadeAfterTheCopyGoesUp`, `anOverdueCopyStaysBehindASourceThatSendsFirst`, `aCopyOfACopyWaitsForTheFirstSource`, `aCopyGoesUpWhenItsSourceWillNotSendIt`.
+- [ ] In `aCloseGivesTheSaveToTheOtherEmulator`, save again without a wait between the closes, and count RomM's saves at the end.
 
 ## PR 2: the shared parts (`refactor/definition-parts`)
 
@@ -81,7 +83,7 @@ Unit tests run with `cd android && nice timeout 600 ./gradlew :core:test --tests
 
 **Interfaces:** Produces `internal fun withFamily(own: JsonObject, family: (String) -> JsonObject): JsonObject`.
 
-- [ ] Tests: `aFieldReplacesTheFamilys`, `sourcesAreAddedTogether`, `aFamilyOfAFamilyFails`, `anUnknownFamilyFails`, `everyFileIsListed`.
+- [ ] Tests: `aFieldReplacesThatOfTheBase`, `sourcesAreAddedTogether`, `aFamilyOfAFamilyFails`, `anUnknownFamilyFails`, `everyFileIsListed`.
 - [ ] Move Eden, Azahar, Cemu, Peanuts Native, Banana Native, Asterwake, aPS3e and ARMSX3 to families. Eden Duo and Azahar RF get their own files.
 
 ### Task 2.3: `Setting`
