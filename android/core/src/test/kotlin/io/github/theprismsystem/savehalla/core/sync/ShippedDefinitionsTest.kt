@@ -577,6 +577,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "fr.portnatif.ctrnative",
                 "io.github.maddex712.wiids",
                 "com.rfandango.haku_x",
+                "com.izzy2lost.x1box",
                 "emu.x360mobile.com",
                 "me.magnum.melondualds",
                 "me.magnum.melonds",

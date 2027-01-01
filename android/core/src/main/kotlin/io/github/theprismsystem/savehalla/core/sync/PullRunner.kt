@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.backup.withState
 import io.github.theprismsystem.savehalla.core.backup.withUnclaimed
+import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -83,6 +84,8 @@ class PullEnvironment(
     val now: () -> Long,
     val tempDir: File,
     val askEvery: Duration = 500.milliseconds,
+    /** How to reach one game's saves on an Xbox drive image, which is too large to copy. */
+    val drives: DriveSaves? = null,
 )
 
 /**
@@ -129,7 +132,7 @@ class PullRunner(
     internal val settings: () -> Settings,
     internal val environment: PullEnvironment,
 ) {
-    val putBacks = PutBacks(environment.safety, records)
+    val putBacks = PutBacks(environment.safety, records, environment.drives)
     private val replace = GuardedReplace(records, environment.safety, putBacks, environment.askEvery)
 
     /** Puts RomM's save [remote] in place of the game's files [here]. */
@@ -195,6 +198,7 @@ class PullRunner(
         replaced: List<String>,
     ): PullOutcome {
         val root = pass.run.saveRoot
+        val onDrive = pass.onDrive(target, environment.drives)
         val files = copy.paths.associateWith { "$root/$it" } + copy.moved
         val there = copy.paths.filter { pass.access.exists("$root/$it") }
         return when {
@@ -202,18 +206,18 @@ class PullRunner(
             SwitchFolders.holdOthers(copy.paths) -> records.failed(target, pass.run.pkg, COPY_MIXED)
             !pass.proceed() -> PullOutcome.Running
             else ->
-                replace.run(pass, target, (there + replaced).distinct(), { all, _ ->
+                replace.run(onDrive, target, (there + replaced).distinct(), { all, _ ->
                     all.withGame(target.game.path, target.romId, pass.run.pkg) {
                         it.copy(errors = copy.restoredIn(it), putBackHere = true, copyOf = null)
                     }
                 }) { note ->
                     files.forEach { (name, path) ->
                         note(path)
-                        pass.access.write(path, File(copy.folder, name))
+                        onDrive.access.write(path, File(copy.folder, name))
                     }
                     (replaced - copy.paths.toSet()).forEach {
                         note("$root/$it")
-                        pass.access.remove("$root/$it")
+                        onDrive.access.remove("$root/$it")
                     }
                     RestoreResult.Restored(ByteArray(0))
                 }
@@ -317,7 +321,7 @@ class PullRunner(
                 state,
                 records.read().claimedBy(run.pkg, layout, save.target.game.path),
             )
-        return replace.run(pass, save.target, save.here.paths, { all, done ->
+        return replace.run(pass.onDrive(save.target, environment.drives), save.target, save.here.paths, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
                 now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }

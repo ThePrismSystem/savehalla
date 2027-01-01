@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
+import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 
 /** The save IDs and title IDs of every disc of [target]. Shorter ones could be part of another name. */
 internal fun idsOf(target: GameTarget): List<String> =
@@ -16,6 +17,10 @@ internal fun EmulatorDefinition.isOnlyOf(
     target: GameTarget,
     path: String,
 ): Boolean = packed?.isOf(target, path) ?: (isNamedFor(target, path) && !SaveLocator.isCard(path))
+
+/** The files of each game, unless the saves are all in the image of a drive among [files]. */
+internal fun EmulatorDefinition.packedIn(files: Collection<String>): PackedSaves? =
+    packed?.takeUnless { XboxDriveImage.isIn(files) }
 
 /** Whether the file at [path] is one of [target]'s. */
 internal fun PackedSaves.isOf(

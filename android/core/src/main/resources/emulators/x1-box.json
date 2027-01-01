@@ -1,0 +1,44 @@
+{
+  "id": "x1-box",
+  "name": "X1 BOX",
+  "packages": [
+    "com.izzy2lost.x1box"
+  ],
+  "layout": "x1box",
+  "platforms": [
+    "xbox"
+  ],
+  "extensions": {
+    "xbox": [
+      "iso",
+      "xiso"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}/files/hakux/hdd/Partition1",
+    "{android_data}/files/x1box",
+    "{app_data}/files/x1box"
+  ],
+  "saveRootHolds": "hdd.img",
+  "gameFolders": [
+    {
+      "file": "{app_data}/shared_prefs/x1box_prefs.xml",
+      "format": "prefs",
+      "key": "gamesFolderUri"
+    }
+  ],
+  "unfinished": "{app_data}/files/hakux/hdd/.x1box-sync",
+  "packed": {
+    "files": [
+      "UDATA/{save_id}/",
+      "TDATA/{save_id}/"
+    ],
+    "lowerCase": true
+  },
+  "sources": [
+    "X1 BOX at f03e92a4, SetupWizardActivity.kt: the drive image that the player picks is copied to x1box/hdd.img, in the app's folder on shared storage, or in its private folder",
+    "HakuxHddSync.kt: the saves of both cores are in the image. The hakuX core works on a copy in files/hakux/hdd/Partition1. While .x1box-sync is there, that copy can have saves that aren't in the image. Without an image, that folder is the drive",
+    "x1box_prefs: gamesFolderUri is the folder with the games",
+    "argosy-sigil 2.0.0 docs/platforms/xbox.md: layout x1box, and the form of the drive"
+  ]
+}

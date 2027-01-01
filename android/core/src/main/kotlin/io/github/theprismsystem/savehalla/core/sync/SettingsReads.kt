@@ -83,12 +83,24 @@ internal fun SyncStores.isDoubtful(
     return moved && known.movedRoots[pkg] != found.path
 }
 
+/** Throws while the app of [definition] still has saves to put in place. Nothing is read or written until then. */
+private suspend fun SaveRootAccess.requireFinished(
+    definition: EmulatorDefinition,
+    pkg: String,
+) {
+    val name = definition.name
+    if (definition.unfinished?.let { exists(PathTemplate.resolve(it, pkg)) } == true) {
+        throw IOException("$name has saves that it must still put in place. Open $name, close it, then sync again.")
+    }
+}
+
 /** The save root of a run, which throws when there was one and it's gone, or when it [isDoubtful]. */
 internal suspend fun SyncStores.rootOfRun(
     definition: EmulatorDefinition,
     pkg: String,
     access: SaveRootAccess,
 ): String? {
+    access.requireFinished(definition, pkg)
     val found = access.saveRoot(definition, pkg)
     val last = records.read().saveRoots[pkg]
     if (found == null) {

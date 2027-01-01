@@ -88,6 +88,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Cemu | Wii U | No |
 | Fractal | Wii U | No |
 | hakuX, including Xbox-Mali | Xbox | No |
+| X1 BOX | Xbox | No |
 | XenDroid | Xbox 360 | No |
 | X360 Mobile | Xbox 360 | No |
 | Peanuts Native, including Valhall Native | Switch | No |

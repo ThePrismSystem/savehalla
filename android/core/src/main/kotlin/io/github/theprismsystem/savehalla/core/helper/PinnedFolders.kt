@@ -40,8 +40,8 @@ interface PinnedFolders {
     ): File
 
     /**
-     * [name] in [dir] opened for reading, or with [forWriting] for writing in place, without following a link and without waiting on a pipe,
-     * or null when it isn't a regular file. A missing name throws [NoSuchFileException].
+     * [name] in [dir] opened for reading, or with [forWriting] for writing in place. This follows no link and doesn't
+     * wait on a pipe. It is null when it isn't a regular file. A missing name throws [NoSuchFileException].
      */
     fun openRegular(
         dir: Int,

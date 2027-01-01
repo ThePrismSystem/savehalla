@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveClaims
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.isOf
+import io.github.theprismsystem.savehalla.core.backup.packedIn
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -41,12 +42,13 @@ internal sealed class SaveArea(
         cardIds: (String) -> List<String>,
     ) : SaveArea(definition, snapshot, cardIds) {
         fun claims(): Set<SaveClaim> {
-            definition.packed?.let { packed ->
+            definition.packedIn(snapshot.files)?.let { packed ->
                 return (snapshot.files.filter(packed.ofAny::holds) + states).map { SaveClaim(it) }.toSet()
             }
             val saves =
                 snapshot.files.filter { path ->
-                    val isSave = folders.any { path.startsWith("$it/") } || FlycastCards.isCard(path)
+                    val isSave =
+                        folders.any { path.startsWith("$it/") } || FlycastCards.isCard(path) || SaveLocator.isCard(path)
                     isSave && !definition.isUnplayable(path)
                 }
             val inStates = { path: String -> definition.states.any { path.startsWith("${it.folder}/") } }
@@ -64,7 +66,7 @@ internal sealed class SaveArea(
         private fun isSaveOf(
             claim: SaveClaim,
             target: GameTarget,
-        ): Boolean = definition.packed?.isOf(target, claim.path) ?: SaveClaims.isOf(claim, target)
+        ): Boolean = definition.packedIn(snapshot.files)?.isOf(target, claim.path) ?: SaveClaims.isOf(claim, target)
 
         private val stateFiles = states.toSet()
     }

@@ -304,6 +304,27 @@ is a zip of the game's `UDATA/<title id>/` and `TDATA/<title id>/` folders, with
 A restore replaces both folders and sets the time of each file, because an Xbox game lists its saves by
 these times. If there is a title update in `TDATA/<title id>/$u`, the save includes it.
 
+## X1 BOX
+
+These facts come from the source code of the app. SaveHalla was not tested with it on a device. The
+restore was tested on an empty drive of the same size.
+
+- Packages: `com.izzy2lost.x1box`
+- Systems: Xbox, from `.iso` and `.xiso` files
+- Game folders: `gamesFolderUri` in `{app_data}/shared_prefs/x1box_prefs.xml`
+- Save folder: `{android_data}/files/x1box` or `{app_data}/files/x1box`, whichever has the drive image `hdd.img`. X1 BOX copies the image that you select to this file. If there is no image, the saves are in `{app_data}/files/hakux/hdd/Partition1`, as plain folders.
+- Save layout in sigil: `x1box`. The saves are the same as those of hakuX, so the two apps can use the same save.
+- Not synced: a drive image in a different folder, or with a different name
+- Save states: not backed up
+
+The drive image has the saves of all games and a size of about 8 GB. SaveHalla reads and writes only the
+saves of one game in it. The copy that SaveHalla keeps before a restore also has only that game. If the
+game had no save before the restore, SaveHalla cannot remove the new one from the image.
+
+The hakuX core of X1 BOX uses a copy of the saves, and X1 BOX puts them back in the image after you
+close the game. While X1 BOX still has to do this, SaveHalla does not sync. It asks you to open X1 BOX
+and close it again.
+
 ## XenDroid
 
 - Packages: `xendroid.compose`, `xendroid.compose.fork`

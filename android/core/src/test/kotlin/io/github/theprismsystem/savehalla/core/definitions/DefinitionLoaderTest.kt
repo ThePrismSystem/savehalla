@@ -62,6 +62,7 @@ class DefinitionLoaderTest {
                 "vita3k",
                 "watermelonds",
                 "wiids",
+                "x1-box",
                 "x360-mobile",
                 "xendroid",
             ),
@@ -118,7 +119,8 @@ class DefinitionLoaderTest {
     fun everyLayoutIsOneSigilOrSaveHallaReads() {
         all.forEach { assertTrue(it.packed != null || it.layout in SIGIL_LAYOUTS, "${it.id} has layout ${it.layout}") }
         // A layout sigil has must not be packed in another way.
-        assertEquals(emptySet(), DefinitionLoader.packed.keys intersect SIGIL_LAYOUTS)
+        // X1 BOX can have its drive as an image, for sigil, or as folders.
+        assertEquals(setOf("x1box"), DefinitionLoader.packed.keys intersect SIGIL_LAYOUTS)
     }
 
     @Test

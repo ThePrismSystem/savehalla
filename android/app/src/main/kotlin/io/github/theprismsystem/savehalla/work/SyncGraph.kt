@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.data.DataFolder
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.installed
+import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.CartIdentifier
@@ -250,7 +251,19 @@ class SyncGraph private constructor(
         SaveTools.restorer(session),
         records,
         syncSettings,
-        PullEnvironment(safety, System::currentTimeMillis, File(cacheDir, "pull/$pkg")),
+        PullEnvironment(
+            safety,
+            System::currentTimeMillis,
+            File(cacheDir, "pull/$pkg"),
+            drives =
+                DriveSaves(SaveTools.collector(session), SaveTools.restorer(session)) { path ->
+                    library
+                        .read()
+                        .games
+                        .firstOrNull { it.path == path }
+                        ?.identity
+                },
+        ),
     )
 
     /** One emulator's sync, reading its saves through [collector]. */

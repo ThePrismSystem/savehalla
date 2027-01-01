@@ -5,6 +5,7 @@ import com.nendo.sigil.SigilException
 import com.nendo.sigil.SigilFileAccess
 import com.nendo.sigil.SigilPartFileAccess
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
@@ -43,7 +44,7 @@ class SigilSaveRestorer(
                     false,
                     collect.profile,
                     files,
-                    files is SigilPartFileAccess && collect.layout == X1_BOX,
+                    files is SigilPartFileAccess && collect.layout == XboxDriveImage.LAYOUT,
                     request.unitName,
                 )
             RestoreResult.Restored(result.state)
@@ -54,10 +55,5 @@ class SigilSaveRestorer(
                 RestoreResult.Refused(SigilCodes.refusal(e))
             }
         }
-    }
-
-    private companion object {
-        /** A drive image of 8 GB, of which sigil writes only what changes. */
-        const val X1_BOX = "x1box"
     }
 }

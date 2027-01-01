@@ -168,8 +168,8 @@ Vita Native goes to PR 6. Its slot files have other names than those of Vita3K, 
 
 ## PR 7: X1 BOX (`feat/x1-box`)
 
-- [ ] Measure first: read and write one save in an 8 GB sparse image through the helper. If sigil or the helper copies the full image, stop this PR and ask the user.
-- [ ] The layout follows `hddPath`. The sync waits while `.x1box-sync` is there.
+- [x] Measure first: read and write one save in an 8 GB sparse image through the helper. If sigil or the helper copies the full image, stop this PR and ask the user.
+- [x] The save folder is the one with `hdd.img`. A safety copy is the save of one game. The sync waits while `.x1box-sync` is there.
 
 ## PR 8: PokeDaisy (`feat/pokedaisy`)
 
