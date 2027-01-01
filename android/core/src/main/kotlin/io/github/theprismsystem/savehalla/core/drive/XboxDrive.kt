@@ -15,14 +15,12 @@ class XboxDrive(
     private val head = bytes(E_AT, HEAD)
     private val cluster = head.getInt(SECTORS_AT).toLong() * SECTOR
     private val clusters: Long
-    private val wide: Boolean
     private val data: Long
 
     init {
         if (head.getInt(0) != MAGIC || cluster !in SECTOR..LARGEST_CLUSTER) throw IOException("No Xbox drive")
         clusters = E_SIZE / cluster + 1
-        wide = clusters >= WIDE_FROM
-        val table = clusters * if (wide) Int.SIZE_BYTES else Short.SIZE_BYTES
+        val table = clusters * Int.SIZE_BYTES
         data = E_AT + PAGE + (table + PAGE - 1) / PAGE * PAGE
     }
 
@@ -63,17 +61,9 @@ class XboxDrive(
             while (at != END) {
                 if (at !in 1 until clusters || count++ > LONGEST_CHAIN) throw IOException("The Xbox drive is damaged")
                 yield(at)
-                at = next(at)
+                at = bytes(E_AT + PAGE + at * Int.SIZE_BYTES, Int.SIZE_BYTES).getInt(0).toLong() and UNSIGNED
             }
         }
-
-    private fun next(at: Long): Long {
-        val size = if (wide) Int.SIZE_BYTES else Short.SIZE_BYTES
-        val entry = bytes(E_AT + PAGE + at * size, size)
-        if (wide) return entry.getInt(0).toLong() and UNSIGNED
-        val value = entry.getShort(0).toLong() and NARROW_END
-        return if (value == NARROW_END) END else value
-    }
 
     private fun bytes(
         at: Long,
@@ -85,7 +75,9 @@ class XboxDrive(
         const val E_SIZE = 0x1312D6000L
         const val PAGE = 4096L
         const val SECTOR = 512L
-        const val LARGEST_CLUSTER = 1L shl 20
+
+        /** With larger ones, the table would have 16 bits for each. The console itself uses 16 KB. */
+        const val LARGEST_CLUSTER = 1L shl 16
 
         /** "FATX", then the volume's ID, how many sectors a cluster has, and where the root folder starts. */
         const val MAGIC = 0x58544146
@@ -93,11 +85,8 @@ class XboxDrive(
         const val ROOT_AT = 12
         const val HEAD = 16
 
-        /** From this many clusters on, the table has 32 bits for each. */
-        const val WIDE_FROM = 0xFFF0L
         const val UNSIGNED = 0xFFFFFFFFL
         const val END = 0xFFFFFFFFL
-        const val NARROW_END = 0xFFFFL
         const val LONGEST_CHAIN = 4096
 
         /** An entry: the name's length, the attributes, the name, and the first cluster. */

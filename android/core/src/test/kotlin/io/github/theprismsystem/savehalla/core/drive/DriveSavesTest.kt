@@ -26,47 +26,10 @@ import kotlin.test.assertSame
 class DriveSavesTest {
     private val dir: File = Files.createTempDirectory("drive").toFile()
     private val game = GameIdentity("xbox", "MS-100", "4D530064", "MS-100", 0)
-    private var saved: String? = "old"
-    private var refusal: Refusal? = null
+    private val image = FakeImage()
+    private var saved by image::saved
+    private var refusal by image::refusal
     private val folders = mutableListOf<String>()
-
-    /** The image: one game's unit is the text [saved]. */
-    private val image =
-        object : SaveCollector, SaveRestorer {
-            override fun collect(
-                request: CollectRequest,
-                into: File,
-            ): CollectResult {
-                assertEquals(null, request.state)
-                val why = refusal
-                val unit = saved
-                return when {
-                    why != null -> CollectResult.Refused(why)
-                    unit == null -> CollectResult.NoSaves(emptyList())
-                    else -> collected(unit).also { into.writeText(unit) }
-                }
-            }
-
-            override fun cardIds(
-                layout: String,
-                saveRoot: String,
-                cardPath: String,
-            ) = emptyList<String>()
-
-            override fun subdirs(layout: String) = emptyList<String>()
-
-            override fun restore(
-                request: RestoreRequest,
-                unit: File,
-            ): RestoreResult {
-                refusal?.let { return RestoreResult.Refused(it) }
-                saved = unit.readText()
-                return RestoreResult.Restored(byteArrayOf(9))
-            }
-        }
-
-    private fun collected(unit: String) =
-        CollectResult.Collected("a.zip", "hash of $unit", SaveChange.CHANGED, byteArrayOf(9), emptyList())
 
     private val inFolders =
         object : SaveCollector by image, SaveRestorer {

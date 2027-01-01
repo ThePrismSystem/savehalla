@@ -26,7 +26,9 @@ class XboxDriveTest {
         assertFailsWith<IOException> { ids(loop) }
         assertFailsWith<IOException> { ids(SparseDrive.withGames().apply { link(2, 0x7FFFFFFF) }) }
         assertFailsWith<IOException> { ids(SparseDrive.withGames().apply { write(SparseDrive.E, ByteArray(4)) }) }
-        assertFailsWith<IOException> { ids(SparseDrive.withGames().apply { write(SparseDrive.E + 8, ByteArray(4)) }) }
+        listOf(byteArrayOf(0, 0, 0, 0), byteArrayOf(0, 1, 0, 0)).forEach { sectors ->
+            assertFailsWith<IOException> { ids(SparseDrive.withGames().apply { write(SparseDrive.E + 8, sectors) }) }
+        }
         assertFailsWith<IOException> { ids(SparseDrive.withGames().apply { size = SparseDrive.E + 100 }) }
     }
 
@@ -37,15 +39,23 @@ class XboxDriveTest {
         val image = DiskImage.of(Qcow2File(SparseDrive.withGames()))
         // Over the end of a cluster, from one that was never written.
         assertContentEquals(ByteArray(4) + "FATX".toByteArray(), image.read(SparseDrive.E - 4, 8))
+        assertContentEquals(ByteArray(8), image.read(0, 8))
+        // The form before has no features.
+        assertEquals(games, ids(Qcow2File(SparseDrive.withGames(), change = mapOf(7 to 2, 79 to 1))))
     }
 
     @Test
     fun aQcow2ImageOfAnUnknownFormThrows() {
         // A file it is based on, encryption, and a feature that changes how it is read.
         listOf(15, 35, 79).forEach { at ->
-            assertFailsWith<IOException>("$at") { ids(Qcow2File(SparseDrive.withGames(), change = at)) }
+            assertFailsWith<IOException>("$at") { ids(Qcow2File(SparseDrive.withGames(), change = mapOf(at to 1))) }
         }
-        assertFailsWith<IOException> { ids(Qcow2File(SparseDrive.withGames(), tables = 1)) }
+        listOf(8, 22).forEach { bits ->
+            assertFailsWith<IOException>(
+                "$bits",
+            ) { ids(Qcow2File(SparseDrive.withGames(), change = mapOf(23 to bits))) }
+        }
+        assertFailsWith<IOException> { ids(Qcow2File(SparseDrive.withGames(), change = mapOf(39 to 1))) }
         assertFailsWith<IOException> { ids(Qcow2File(SparseDrive.withGames(), packed = true, damaged = true)) }
     }
 }
@@ -55,8 +65,7 @@ private class Qcow2File(
     private val drive: SparseDrive,
     private val packed: Boolean = false,
     private val damaged: Boolean = false,
-    private val change: Int? = null,
-    private val tables: Int = 64,
+    change: Map<Int, Int> = emptyMap(),
 ) : ReadAt {
     private val parts = mutableMapOf<Long, ByteArray>()
     private var end = 3L * SIZE
@@ -64,8 +73,8 @@ private class Qcow2File(
     init {
         val head = ByteBuffer.allocate(SIZE)
         head.putInt(0, 0x514649FB).putInt(4, 3).putInt(20, 16)
-        head.putLong(24, drive.size).putInt(36, tables).putLong(40, SIZE.toLong())
-        change?.let { head.put(it, 1) }
+        head.putLong(24, drive.size).putInt(36, 64).putLong(40, SIZE.toLong())
+        change.forEach { (at, byte) -> head.put(at, byte.toByte()) }
         parts[0] = head.array()
         val first = ByteBuffer.allocate(SIZE)
         parts[SIZE.toLong()] = first.array()
