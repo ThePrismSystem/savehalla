@@ -19,7 +19,10 @@ enum class IdForm {
     CONTENT_STEM,
 }
 
-/** State files in [folder] (relative to the save root) whose names match [pattern], with groups `id` and `slot`. */
+/**
+ * State files in [folder] (relative to the save root) whose names match [pattern], with groups `id` and `slot`. An
+ * empty [folder] is the save root itself.
+ */
 @Serializable
 data class StateRule(
     val folder: String,
@@ -85,10 +88,13 @@ internal fun asciiOfHex(hex: String): String? {
 /**
  * Whether [path], relative to the save root, is a state rather than a save. That is any file in
  * [folder]. Where saves share the folder ([saveFolder], as RetroArch allows), only files named like
- * states count.
+ * states count. So do those in the save root itself, which has the emulator's other files too.
  */
 fun StateRule.holds(
     path: String,
     saveFolder: String?,
-): Boolean =
-    path.startsWith("$folder/") && (folder != saveFolder || Regex(pattern).matches(path.substringAfterLast('/')))
+): Boolean {
+    val isHere = if (folder.isEmpty()) '/' !in path else path.startsWith("$folder/")
+    val isShared = folder.isEmpty() || folder == saveFolder
+    return isHere && (!isShared || Regex(pattern).matches(path.substringAfterLast('/')))
+}

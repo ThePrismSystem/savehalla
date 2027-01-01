@@ -260,6 +260,16 @@ class SyncGraph private constructor(
         ),
     )
 
+    /** Lists and reads the games. Everything that reads them uses this, so that all know a game by the same ID. */
+    val scanner get() =
+        LibraryScanner(
+            definitions,
+            CartIdentifier(DiscHeaders(Ps3Packages(SwitchFiles(SigilGameIdentifier(keys), keys)))),
+            filesAccess = Environment::isExternalStorageManager,
+            onProgress = { scanning.value = it },
+            keys = keys,
+        )
+
     /** One emulator's sync, reading its saves through [collector]. */
     fun emulatorSync(
         client: RommClient,
@@ -267,13 +277,7 @@ class SyncGraph private constructor(
     ) = EmulatorSync(
         stores,
         definitions,
-        LibraryScanner(
-            definitions,
-            CartIdentifier(DiscHeaders(Ps3Packages(SwitchFiles(SigilGameIdentifier(keys), keys)))),
-            filesAccess = Environment::isExternalStorageManager,
-            onProgress = { scanning.value = it },
-            keys = keys,
-        ),
+        scanner,
         CatalogSync(client, catalog, catalogReads),
         collector,
         SyncClock(System::currentTimeMillis) { delay(it) },

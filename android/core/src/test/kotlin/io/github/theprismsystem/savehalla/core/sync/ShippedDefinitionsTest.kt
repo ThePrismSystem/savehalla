@@ -3,11 +3,13 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.N64Rom
 import io.github.theprismsystem.savehalla.core.library.n64Rom
 import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
@@ -270,6 +272,47 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             collected(pkg).redirects,
         )
     }
+
+    @Test
+    fun aNewerFlycastStateInRommIsNotReplaced() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        put("${data(pkg)}/data/MK-51000_vmu_save_A1.bin")
+        put("${data(pkg)}/data/Sonic.state", "old")
+        settings.update { it.copy(watched = setOf(pkg), mode = SyncMode.TWO_WAY) }
+        val sync = { sync(definitions, forPackage = pkg, twoWay = twoWay()) }
+        sync()
+        assertEquals(listOf("Sonic.state"), states.map { it.fileName })
+        assertEquals(
+            setOf("Sonic.state"),
+            records
+                .read()
+                .games.values
+                .single()
+                .states.keys,
+        )
+        val sent = states.single()
+        remoteStates = listOf(RommState(1, sent.fileName, "now", sent.romId, md5("old"), sent.emulator, "dev-1"))
+        sync()
+        assertEquals(1, states.size)
+        // Another device has played on since.
+        remoteStates = remoteStates.map { it.copy(id = 2, contentHash = md5("state 2"), originDeviceId = "dev-2") }
+        sync()
+        assertEquals(1, states.size)
+        assertEquals("state 2", File(at("${data(pkg)}/data/Sonic.state")).readText())
+    }
+
+    @Test
+    fun aFlycastGameWithOnlyAStateIsFound() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        put("${data(pkg)}/data/dc_nvmem.bin")
+        put("${data(pkg)}/data/Sonic_2.state")
+        run(pkg)
+        assertEquals(listOf("Sonic_2.state"), states.map { it.fileName })
+    }
+
+    private fun md5(text: String) = FileHasher.hash(File(dir, "hashed").apply { writeText(text) }).md5
 
     @Test
     fun citronReadsItsOwnSaveFolderAndNotThatOfEden() {

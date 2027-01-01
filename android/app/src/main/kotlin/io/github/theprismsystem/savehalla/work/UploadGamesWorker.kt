@@ -13,10 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.core.library.CartIdentifier
-import io.github.theprismsystem.savehalla.core.library.DiscHeaders
 import io.github.theprismsystem.savehalla.core.library.KeptHashes
-import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -25,7 +22,6 @@ import io.github.theprismsystem.savehalla.core.sync.upToDate
 import io.github.theprismsystem.savehalla.core.upload.GameReads
 import io.github.theprismsystem.savehalla.core.upload.GameUploader
 import io.github.theprismsystem.savehalla.service.Notifier
-import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -51,12 +47,7 @@ class UploadGamesWorker(
         val catalogs = CatalogSync(client, graph.catalog, graph.catalogReads)
         // Read afresh every time: the games just sent should show up as RomM's.
         val catalog = suspend { catalogs.upToDate(platforms, graph.times, System.currentTimeMillis(), maxAgeMs = 0) }
-        val reader =
-            LibraryScanner(
-                graph.definitions,
-                CartIdentifier(DiscHeaders(SigilGameIdentifier(graph.keys))),
-                keys = graph.keys,
-            ).reader
+        val reader = graph.scanner.reader
         val uploader =
             GameUploader(
                 client.games,

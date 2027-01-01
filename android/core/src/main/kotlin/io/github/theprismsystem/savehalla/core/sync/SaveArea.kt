@@ -55,7 +55,7 @@ internal sealed class SaveArea(
                         folders.any { path.startsWith("$it/") } || FlycastCards.isCard(path) || SaveLocator.isCard(path)
                     isSave && !definition.isUnplayable(path)
                 }
-            val inStates = { path: String -> definition.states.any { path.startsWith("${it.folder}/") } }
+            val inStates = { path: String -> definition.states.any { it.holds(path, null) } }
             return SaveClaims.unclaimed(saves.filterNot(inStates), cardIds) + states.map { SaveClaim(it) }
         }
 
