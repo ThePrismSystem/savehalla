@@ -67,6 +67,8 @@ data class EmulatorDefinition(
     val fileSaves: FileSaves? = null,
     /** The files of each game, for a [layout] of SaveHalla's own. */
     val packed: PackedSaves? = null,
+    /** Saves that the app has in places and layouts of their own. */
+    val parts: List<SavePart> = emptyList(),
     /** Dolphin.ini (a [PathTemplate]), whose [Core] settings can move GameCube memory cards and GCI folders. */
     val dolphinCards: String? = null,
     /** Per-game INI files below the save root whose settings override [options]. */
@@ -122,6 +124,7 @@ data class EmulatorDefinition(
             when {
                 fileSaves != null -> SaveModel.FileNamed(fileSaves)
                 perCore -> SaveModel.PerCore
+                parts.isNotEmpty() -> SaveModel.InParts
                 else -> SaveModel.Plain
             }
 }
@@ -136,6 +139,9 @@ sealed interface SaveModel {
 
     /** Each game's layout is the core that plays it, and its saves are named after its file, as in RetroArch. */
     data object PerCore : Grouped
+
+    /** As [Plain], beside the [EmulatorDefinition.parts]. */
+    data object InParts : Grouped
 
     /** Named after each game's file and placed by the emulator's settings, as melonDS Android does. */
     data class FileNamed(

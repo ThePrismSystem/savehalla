@@ -6,7 +6,8 @@
   ],
   "layout": "dolphin_standalone",
   "platforms": [
-    "wii"
+    "wii",
+    "gamecube"
   ],
   "extensions": {
     "wii": [
@@ -16,6 +17,14 @@
       "ciso",
       "wia",
       "rvz"
+    ],
+    "gamecube": [
+      "iso",
+      "gcm",
+      "gcz",
+      "rvz",
+      "wia",
+      "ciso"
     ]
   },
   "saveRoot": [
@@ -71,11 +80,101 @@
       ]
     }
   },
+  "parts": [
+    {
+      "platform": "wii",
+      "layout": "wiids-galaxy",
+      "root": "{app_data}/files/galaxy",
+      "packed": {
+        "files": [
+          "nand/title/",
+          "nand_slot1/title/",
+          "nand_slot2/title/",
+          "nand_slot3/title/",
+          "nand_quick/title/",
+          "saves/"
+        ],
+        "games": [
+          "524D4745"
+        ]
+      },
+      "folders": {
+        "saves": "{android_data}/files/galaxy/GalaxyData/saves"
+      }
+    },
+    {
+      "platform": "gamecube",
+      "layout": "wiids-sunshine",
+      "root": "{android_data}/files/sms/saves",
+      "packed": {
+        "files": [
+          "card-a/"
+        ],
+        "games": [
+          "474D5345"
+        ]
+      }
+    },
+    {
+      "platform": "gamecube",
+      "layout": "wiids-double-dash",
+      "root": "{android_data}/files/mkdd",
+      "packed": {
+        "files": [
+          "saves/"
+        ],
+        "games": [
+          "474D3445"
+        ]
+      }
+    },
+    {
+      "platform": "gamecube",
+      "layout": "wiids-pokemon-xd",
+      "root": "{android_data}/files/pokemon-xd",
+      "packed": {
+        "files": [
+          "saves/"
+        ],
+        "games": [
+          "47585845"
+        ]
+      }
+    },
+    {
+      "platform": "gamecube",
+      "layout": "wiids-pokemon-colosseum",
+      "root": "{android_data}/files/pokemon-colosseum",
+      "packed": {
+        "files": [
+          "saves/"
+        ],
+        "games": [
+          "47433645"
+        ]
+      }
+    },
+    {
+      "platform": "wii",
+      "layout": "wiids-city-folk",
+      "root": "{android_data}/files/city-folk",
+      "packed": {
+        "files": [
+          "saves/"
+        ],
+        "games": [
+          "52555550"
+        ]
+      }
+    }
+  ],
   "sources": [
     "WiiDS at 1519b79, docs/SAVE_MANAGER.md: the folders of Mario Kart Wii (PAL) and New Super Mario Bros. Wii (USA), and that saves of mods are apart",
     "driftdroid rom/GameCatalog.kt: the games are RMCP01, SMNE01 and RSBE01, each of one region",
     "driftdroid saves/DolphinSaveImport.java: rksys.dat and wiimj2d.sav are the files that Dolphin has",
     "runtime/include/nand_path.h: the NAND folder is NAND beside Config.toml, or [paths] nand_root. For New Super Mario Bros. Wii and Brawl, it is that of the files first played, which NAND/.game names by a hash. Other files of the game, such as a mod or another dump, have theirs in Saves/<hash>/NAND",
+    "driftdroid SaveManagerProfiles.kt and FrontendGame.java: the save folders of Super Mario Galaxy (five NAND folders and the copy in GalaxyData/saves, always together), Super Mario Sunshine, Mario Kart: Double Dash!!, Pokemon XD, Pokemon Colosseum and Animal Crossing: City Folk. GameCatalog.kt: each is of one region",
+    "driftdroid saves/DolphinSaveImport.java: Galaxy has its bytes in another order than on a Wii, and a GameCube game has a card of WiiDS's own form, so no other app can use them",
     "argosy-sigil 2.0.0 docs/platforms/wii.md: dolphin_standalone keeps a save in Wii/title/<type>/<ID>/data"
   ]
 }

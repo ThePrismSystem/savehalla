@@ -49,6 +49,10 @@ enum class SettingFormat(
     @SerialName("prefs")
     PREFS("key", "key section", "key onlyIf", "key section onlyIf", "onlyIf"),
 
+    /** An Android preference whose string has a value in each line. */
+    @SerialName("prefs-lines")
+    PREFS_LINES("key"),
+
     /** An Android preference whose string is a JSON list. */
     @SerialName("prefs-list")
     PREFS_LIST("key"),
@@ -105,7 +109,7 @@ data class Setting(
     /** Every value in the file's [text], those of a list that one line of an INI file holds included. */
     fun values(text: String): List<String> =
         raw(text)
-            .flatMap { if (format == SettingFormat.INI) it.split(';') else listOf(it) }
+            .flatMap { value -> SEPARATORS[format]?.let { value.split(it) } ?: listOf(value) }
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
@@ -120,7 +124,8 @@ data class Setting(
             SettingFormat.TOML -> lines(text).mapNotNull(::tomlString)
             SettingFormat.YAML -> listOfNotNull(yamlValue(text))
             SettingFormat.XML -> elements(text)
-            SettingFormat.PREFS -> PrefsXml(text).takeIf { isInUse(text) }?.let { it.texts(preference()) }.orEmpty()
+            SettingFormat.PREFS, SettingFormat.PREFS_LINES ->
+                PrefsXml(text).takeIf { isInUse(text) }?.let { it.texts(preference()) }.orEmpty()
             SettingFormat.PREFS_LIST ->
                 PrefsXml(text)
                     .value(preference())
@@ -180,6 +185,9 @@ data class Setting(
     }
 
     private companion object {
+        /** What is between the values of a list in one string. */
+        val SEPARATORS = mapOf(SettingFormat.INI to ';', SettingFormat.PREFS_LINES to '\n')
+
         /** The formats with lines of `key = value`. */
         val LINES = setOf(SettingFormat.INI, SettingFormat.SCUMMVM, SettingFormat.TOML)
     }

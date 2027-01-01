@@ -396,7 +396,7 @@ abstract class EmulatorSyncFixture {
                 val stem = File(collect.contentPath).nameWithoutExtension
                 val path =
                     when (collect.layout) {
-                        "melonds" -> "$stem.sav"
+                        "melonds", "mgba_standalone" -> "$stem.sav"
                         "desmume" -> "$stem.dsv"
                         "mupen64plus_standalone" -> checkNotNull(collect.n64).forSigil("$stem.eep")
                         "libretro", "mgba" -> "$stem.srm"

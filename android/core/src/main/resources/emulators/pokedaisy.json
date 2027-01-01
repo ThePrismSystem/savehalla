@@ -1,0 +1,124 @@
+{
+  "id": "pokedaisy",
+  "name": "PokeDaisy",
+  "packages": [
+    "com.pokedaisy.app"
+  ],
+  "layout": "mgba_standalone",
+  "platforms": [
+    "gba",
+    "gb",
+    "gbc",
+    "nds",
+    "3ds",
+    "gamecube"
+  ],
+  "extensions": {
+    "gba": [
+      "gba"
+    ],
+    "gb": [
+      "gb"
+    ],
+    "gbc": [
+      "gbc"
+    ],
+    "nds": [
+      "nds"
+    ],
+    "3ds": [
+      "3ds",
+      "cci",
+      "cxi",
+      "zcci"
+    ],
+    "gamecube": [
+      "iso",
+      "gcm",
+      "gcz",
+      "rvz",
+      "wia",
+      "ciso"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}/files",
+    "{android_data}/files"
+  ],
+  "saveRootHolds": "storage-internal",
+  "gameFolders": [
+    {
+      "file": "{app_data}/shared_prefs/pokedaisy.xml",
+      "format": "prefs-lines",
+      "key": "roms_folders"
+    },
+    {
+      "file": "{app_data}/shared_prefs/pokedaisy.xml",
+      "format": "prefs",
+      "key": "roms_folder"
+    }
+  ],
+  "fileSaves": {
+    "file": "{app_data}/shared_prefs/pokedaisy.xml",
+    "place": "APP",
+    "appFolder": "{root}/saves",
+    "archives": false,
+    "search": {
+      "ownKey": "romsavedir_",
+      "chosenKey": "saves_dir_override",
+      "moreKey": "extra_save_dirs",
+      "besideFirst": [
+        "nds"
+      ]
+    },
+    "cores": {
+      "gba": {
+        "layout": "mgba_standalone",
+        "orElse": "mgba"
+      },
+      "gb": {
+        "layout": "mgba_standalone",
+        "orElse": "mgba"
+      },
+      "gbc": {
+        "layout": "mgba_standalone",
+        "orElse": "mgba"
+      },
+      "nds": {
+        "layout": "melonds",
+        "orElse": "libretro"
+      }
+    }
+  },
+  "parts": [
+    {
+      "platform": "3ds",
+      "layout": "azahar",
+      "root": "{root}/n3ds",
+      "rootFrom": {
+        "file": "{app_data}/shared_prefs/pokedaisy.xml",
+        "format": "prefs",
+        "key": "n3ds_dir_override"
+      }
+    },
+    {
+      "platform": "gamecube",
+      "layout": "dolphin_standalone",
+      "root": "{root}/wii/user",
+      "options": {
+        "SlotA": "8"
+      }
+    }
+  ],
+  "sources": [
+    "PokeDaisy 1.7.4-beta.1, app/build.gradle.kts: the app is com.pokedaisy.app, and the builds with GameCube and 3DS games",
+    "SavesLocation.kt: the save of a game is in the folder set for it alone, else in the first of the saves folder and the other folders that has one. A DS game looks in its own folder before. In each folder, .sav comes before .srm. A new save goes to the saves folder that the player chose, else to the first folder",
+    "Prefs.kt: romsavedir_<file name>, saves_dir_override, extra_save_dirs (one folder in each line), roms_folders and the older roms_folder, in shared_prefs/pokedaisy.xml",
+    "AppStorage.kt: the app's files are in its folder on shared storage, or in its private one for good once files/storage-internal is there",
+    "RomArchive.kt: the save of a game in an archive has the name of the file in it",
+    "n3ds/N3dsSaves.kt: 3DS saves are as in Azahar, in n3ds or the folder in n3ds_dir_override while that is there",
+    "wii/WiiFiles.kt: GameCube saves are as in Dolphin, in wii/user, with a GCI folder as card A",
+    "SaveStates.kt: states are in a folder named by the CRC32 of the game",
+    "argosy-sigil 2.0.0 docs/platforms/gba.md: PokeDaisy has the saves of standalone mGBA, mgba_standalone"
+  ]
+}

@@ -42,6 +42,7 @@ object DefinitionLoader {
             "pico8",
             "play",
             "pocket-native",
+            "pokedaisy",
             "ppsspp",
             "retroarch",
             "rpcsx",
@@ -73,7 +74,10 @@ object DefinitionLoader {
 
     /** The layouts that SaveHalla packs itself. */
     val packed: Map<String, PackedSaves> by lazy {
-        builtIn.mapNotNull { definition -> definition.packed?.let { definition.layout to it } }.toMap()
+        builtIn
+            .flatMap { all -> all.parts.map { it.layout to it.packed } + (all.layout to all.packed) }
+            .mapNotNull { (layout, packed) -> packed?.let { layout to it } }
+            .toMap()
     }
 
     private fun definition(own: JsonObject): EmulatorDefinition =

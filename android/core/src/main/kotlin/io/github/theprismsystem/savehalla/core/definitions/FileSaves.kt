@@ -58,9 +58,27 @@ data class FileSaves(
     val cores: Map<String, PlatformCore> = emptyMap(),
     /** The app plays from copies in [appFolder] and puts them in the chosen folder. */
     val workingCopies: WorkingCopies? = null,
+    /** The app looks for each game's save in several folders. */
+    val search: SaveSearch? = null,
     val name: SaveName = SaveName.GAME_FILE,
     /** A game in an archive has saves named after the archive. If not, SaveHalla leaves those games alone. */
     val archives: Boolean = true,
+)
+
+/**
+ * The preferences with the folders where an app looks for a game's save. The first folder that has one is the one in
+ * use, and a new save goes to the chosen folder. Without one, it goes to the first.
+ */
+@Serializable
+data class SaveSearch(
+    /** Before the name of a game's file: the only folder for that game. */
+    val ownKey: String,
+    /** The folder in place of the app's own. */
+    val chosenKey: String,
+    /** More folders, one in each line. */
+    val moreKey: String,
+    /** The platforms whose games are looked for in the folder of the game first. */
+    val besideFirst: List<String> = emptyList(),
 )
 
 /**

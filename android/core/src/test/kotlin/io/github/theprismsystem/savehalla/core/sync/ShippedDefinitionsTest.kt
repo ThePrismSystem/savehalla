@@ -574,6 +574,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "org.azahar_emu.azahar",
                 "io.github.exaltds",
                 "io.github.pocketnative",
+                "com.pokedaisy.app",
                 "fr.portnatif.ctrnative",
                 "io.github.maddex712.wiids",
                 "com.rfandango.haku_x",

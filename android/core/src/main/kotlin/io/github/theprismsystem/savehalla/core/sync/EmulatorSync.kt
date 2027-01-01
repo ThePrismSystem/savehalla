@@ -239,9 +239,9 @@ class EmulatorSync(
             when (val model = definition.saveModel) {
                 SaveModel.Plain -> listOf(Place(definition, root, redirects = redirects))
                 is SaveModel.Grouped ->
-                    when (val plan = corePlan(stores, model, definition.at(pkg, root), routed)) {
+                    when (val plan = corePlan(stores, model, definition.at(pkg, root, redirects), routed)) {
                         CorePlan.SyncsItself -> emptyList()
-                        is CorePlan.Groups -> plan.groups.map { Place(it.definition, it.root, it) }
+                        is CorePlan.Groups -> plan.groups.map(Place::of)
                     }
             }
         watch.cut.firstOrNull()?.let { return LaunchGlances(emptyList(), unreadFolder(it)) }
@@ -271,9 +271,9 @@ class EmulatorSync(
         val files = HashMap<String, Set<String>>()
         sharing.filter { it.second.isNotEmpty() }.forEach { (place, games) ->
             val cards = CardReads(collector, place.definition.layout, place.root, place.redirects)
-            val scan = Scan(place.definition, place.root, access, games, place.group?.saveFolder, cards::ids)
+            val scan = Scan(place.definition, place.root, access, games, place.named, cards::ids)
             val (_, plan) =
-                scan.placed(place.look(place.folders(collector), access), pkg)
+                scan.placed(place.look(place.folders(collector), place.reach(access)), pkg)
             games.forEach { files[it.game.path] = plan.filesOf(it) }
         }
         return OneFilePerRom.settle(sharing.flatMap { it.second }) { files[it.game.path].orEmpty() }
@@ -283,17 +283,18 @@ class EmulatorSync(
         place: Place,
         all: List<GameTarget>,
         pkg: String,
-        access: SaveRootAccess,
+        routed: SaveRootAccess,
         problem: (String) -> Unit,
     ): LaunchGlance? {
         val root = place.root
+        val access = place.reach(routed)
         val saves = place.definition.copy(states = emptyList())
         val cards = CardReads(collector, saves.layout, root, place.redirects)
         val snapshot =
-            place.look(place.group?.let { listOf(it.saveFolder) } ?: collector.subdirs(saves.layout), access)
+            place.look(place.named?.let(::listOf) ?: collector.subdirs(saves.layout), access)
         val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
         if (shared.isNotEmpty()) problem(sharedFoldersNote(saves.name, shared))
-        val scan = Scan(saves, root, access, games, place.group?.saveFolder, cards::ids)
+        val scan = Scan(saves, root, access, games, place.named, cards::ids)
         val scanned = if (snapshot.truncated) null else scan.plan(snapshot, pkg)
         return if (scanned == null || cards.unreadable.isNotEmpty()) {
             val card = cards.unreadable.keys.firstOrNull()
@@ -328,11 +329,17 @@ class EmulatorSync(
         val leftOut: Set<String> = emptySet(),
         val cut: Set<String> = emptySet(),
     ) {
+        /** The folder of saves named after the games' files, for a group that has one. */
+        val named = group?.saveFolder
+
+        /** [access] with the folders that this place has somewhere else. */
+        fun reach(access: SaveRootAccess): SaveRootAccess = group?.redirects?.over(access, root) ?: access
+
         /** What is in [folders] now, and directly in the root unless that is only what a group's folders share. */
         suspend fun look(
             folders: List<String>,
             access: SaveRootAccess,
-        ): SaveSnapshot = snapshot(root, folders, access, withRoot = group == null)
+        ): SaveSnapshot = snapshot(root, folders, access, withRoot = named == null)
 
         /** As [look], after saves came down: one that was the first of its game has a place since then. */
         suspend fun lookAgain(
@@ -344,14 +351,17 @@ class EmulatorSync(
         /** The group's games, each with an identity sigil can take, and the discs of a set as one. */
         fun matched(all: List<GameTarget>): List<GameTarget> =
             DiscSets.join(
-                group?.let { core ->
+                group?.takeIf { named != null }?.let { core ->
                     val platform = definition.platforms.first()
                     all
                         .filter { it.game.path in core.paths && it.game.path !in leftOut }
                         .map { it.copy(contentPath = core.contents[it.game.path] ?: it.contentPath) }
                         .map { it.withStemIdentity(it.game.platform ?: platform) }
-                } ?: definition.withHome(all, redirects.folders),
+                } ?: definition.withHome(all.filter(::isHere), redirects.folders),
             )
+
+        private fun isHere(target: GameTarget) =
+            group == null || target.game.path in group.paths && target.game.path !in leftOut
 
         /** As [matched], without the games whose save folder holds more, as with those [inUse]. Theirs come by path. */
         fun withoutShared(
@@ -373,11 +383,13 @@ class EmulatorSync(
         fun runOf(
             run: EmulatorRun,
             games: List<GameTarget>,
-        ): EmulatorRun =
-            group?.let { run.copy(options = run.options + it.options, standsIn = it.standsIn).inFolder(it.saveFolder) }
-                ?: run.copy(
+        ): EmulatorRun {
+            val own = run.copy(options = run.options + group?.options.orEmpty(), standsIn = group?.standsIn == true)
+            return named?.let(own::inFolder)
+                ?: own.copy(
                     redirects = redirects.withGames(definition, run.pkg, root, games.map { it.game }).folders,
                 )
+        }
 
         /** [access], which has this place's redirects, with those that only [run] has. */
         fun over(
@@ -391,12 +403,16 @@ class EmulatorSync(
             collector: SaveCollector,
             cardIds: (String) -> List<String>,
         ): SaveArea =
-            group?.let { SaveArea.ByName(it, snapshot, cardIds) }
+            group?.takeIf { named != null }?.let { SaveArea.ByName(it, snapshot, cardIds) }
                 ?: SaveArea.ById(definition, snapshot, collector.subdirs(definition.layout), cardIds)
 
         fun folders(collector: SaveCollector): List<String> {
-            val saves = group?.let { listOf(it.saveFolder) } ?: collector.subdirs(definition.layout)
+            val saves = named?.let(::listOf) ?: collector.subdirs(definition.layout)
             return (saves + definition.states.map { it.folder }).distinct()
+        }
+
+        companion object {
+            fun of(group: CoreGroup) = Place(group.definition, group.root, group, group.redirects)
         }
     }
 
@@ -461,7 +477,7 @@ class EmulatorSync(
                         SaveModel.Plain ->
                             backUp(Place(definition, root, redirects = redirects, cut = watch.cut), pkg, routed, runner)
                         is SaveModel.Grouped ->
-                            CoreRun(model, definition.at(pkg, root), routed, runner).run(watch.cut)
+                            CoreRun(model, definition.at(pkg, root, redirects), routed, runner).run(watch.cut)
                     }
                 val notes =
                     listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote) +
@@ -497,7 +513,7 @@ class EmulatorSync(
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
         if (group == null) stores.noteLeftOut(pkg, all, shared.keys)
-        val scan = Scan(definition, root, access, games, group?.saveFolder, cards::ids)
+        val scan = Scan(definition, root, access, games, place.named, cards::ids)
         val scanned = scan.plan(snapshot, pkg)
         stores.dropQuestions(pkg, scanned.settled.leftOut)
         stores.forgetGoneStates(pkg, games, snapshot)
@@ -603,7 +619,7 @@ class EmulatorSync(
                     val waiting = places.map { it.copy(leftOut = settled.leftOut, cut = short) }.iterator()
                     // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
                     while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
-                        results += backUp(waiting.next(), pkg, access, runner)
+                        results += waiting.next().let { backUp(it, pkg, it.reach(access), runner) }
                     }
                     stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
                     val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
@@ -627,8 +643,7 @@ class EmulatorSync(
             )
         }
 
-        private fun placesOf(plan: CorePlan): List<Place> =
-            (plan as? CorePlan.Groups)?.groups.orEmpty().map { Place(it.definition, it.root, it) }
+        private fun placesOf(plan: CorePlan): List<Place> = (plan as? CorePlan.Groups)?.groups.orEmpty().map(Place::of)
 
         /** The plan, made again when the search for the games' saves found some that only RomM has. */
         private suspend fun planWithNewGames(watch: SaveRootAccess): CorePlan {
@@ -637,7 +652,9 @@ class EmulatorSync(
             val before = savedGames()
             findGames(placesOf(plan), plan.waiting)
             val new = savedGames() - before - plan.waiting
-            return if (plan.noCore.any { it in new }) corePlan(stores, model, at, watch, findWaiting = true) else plan
+            // The ID of a game can tell that it is of a part, and may have been read only now.
+            val again = plan.noCore.any { it in new } || definition.parts.isNotEmpty()
+            return if (again) corePlan(stores, model, at, watch, findWaiting = true) else plan
         }
 
         /** The games with a save here or in RomM. */
@@ -659,7 +676,7 @@ class EmulatorSync(
             val areas =
                 places.map { place ->
                     val cards = CardReads(collector, place.definition.layout, place.root, place.redirects)
-                    place.area(place.look(place.folders(collector), access), collector, cards::ids)
+                    place.area(place.look(place.folders(collector), place.reach(access)), collector, cards::ids)
                 }
             SavedGames(
                 stores,
@@ -787,12 +804,14 @@ private class Installed(
     val definition: EmulatorDefinition,
     val pkg: String,
     val root: String,
+    val redirects: Redirects,
 )
 
 private fun EmulatorDefinition.at(
     pkg: String,
     root: String,
-) = Installed(this, pkg, root)
+    redirects: Redirects,
+) = Installed(this, pkg, root, redirects)
 
 /** How an emulator of a grouped [model] groups the games of its platforms. */
 private suspend fun corePlan(
@@ -808,15 +827,26 @@ private suspend fun corePlan(
             .read()
             .games
             .filter(definition::plays)
-    return when (model) {
-        is SaveModel.FileNamed -> FileSavePlanner(access, definition, at.pkg).plan(games)
-        SaveModel.PerCore ->
-            RetroArchPlanner(
-                access,
-                findWaiting,
-                stores.settings.read().coreAnswers,
-            ).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, games)
-    }
+    val others = definition.outsideParts(games)
+    val plan =
+        when (model) {
+            is SaveModel.FileNamed -> FileSavePlanner(access, definition, at.pkg).plan(others, at.root)
+            SaveModel.InParts -> {
+                val paths = others.map { it.path }.toSet()
+                CorePlan.Groups(
+                    listOf(CoreGroup(definition, at.root, null, paths, redirects = at.redirects)),
+                    emptySet(),
+                )
+            }
+            SaveModel.PerCore ->
+                RetroArchPlanner(
+                    access,
+                    findWaiting,
+                    stores.settings.read().coreAnswers,
+                ).plan(definition, at.pkg, at.root, stores.settings.read().serverUrl, others)
+        }
+    val parts = access.partsOf(definition, at.pkg, at.root, games)
+    return if (plan is CorePlan.Groups) plan.copy(groups = plan.groups + parts) else plan
 }
 
 /** Asked again before each write, as the player can start the emulator meanwhile, or turn it off. */
