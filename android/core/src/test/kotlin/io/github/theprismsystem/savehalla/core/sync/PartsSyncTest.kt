@@ -18,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Apps that have some of their games in places and layouts of their own. */
@@ -60,6 +61,8 @@ class PartsSyncTest : ShippedSyncFixture() {
             files(saved.listing).filter { "touch" !in it }.toSet(),
         )
         assertEquals("GMSE", all.getValue("wiids-sunshine").game.saveId)
+        // Another emulator that saves there has to wait for this one.
+        assertContains(stores.records.read().foldersOf(WIIDS), "${data(WIIDS)}/galaxy/GalaxyData/saves")
         run(WIIDS)
         assertEquals(emptyList(), requests)
     }
@@ -112,6 +115,14 @@ class PartsSyncTest : ShippedSyncFixture() {
         assertEquals("before", File(at("$files/galaxy/$nand")).readText())
         assertEquals("before", File(at("${data(WIIDS)}/galaxy/GalaxyData/saves/GameData.bin")).readText())
         assertEquals(false, File(at("$files/galaxy/saves")).exists())
+
+        // A run that stops for new folders still tells what became of a copy.
+        kept.deleteRecursively()
+        stores.records.update { it.copy(pendingPutBacks = mapOf(key to kept.path), groupFolders = emptyMap()) }
+        newFoldersStop = true
+        val stopped = assertIs<SyncResult.Skipped>(sync(definitions, forPackage = WIIDS, twoWay = twoWay()))
+        assertEquals(SkipReason.NEW_FOLDERS, stopped.reason)
+        assertContains(stopped.note.orEmpty(), "is gone")
     }
 
     @Test

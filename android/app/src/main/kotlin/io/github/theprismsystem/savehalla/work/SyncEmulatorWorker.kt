@@ -64,12 +64,15 @@ class SyncEmulatorWorker(
         if (!graph.catalog.read().covers(platforms)) keepGoing()
         val first = runLocked(pkg)
         // The first run found more folders with saves, which are locked now too.
-        val result = if (foundFolders) runLocked(pkg) else first
+        val result = if (stopped != null) runLocked(pkg) else first
         return result.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
     }
 
-    /** Whether a run stopped for folders it had no locks of. The next one goes on whatever it finds. */
-    private var foundFolders = false
+    /**
+     * The run that stopped for folders it had no locks of, and the records before it. The next one goes on whatever it
+     * finds, and tells of both.
+     */
+    private var stopped: Pair<SyncResult.Skipped, SyncRecords>? = null
 
     private suspend fun runLocked(pkg: String): Result =
         graph.locks
@@ -186,12 +189,13 @@ class SyncEmulatorWorker(
         // Another build that runs can write its saves in the same folder.
         val sees: suspend (String) -> Boolean = { session.sees(graph.sharing(it)) }
         val twoWay = TwoWay(client.sync, tools.puller) { session.seesBeforeWrite(graph.sharing(it)) }
-        val before = graph.records.read()
+        val before = stopped?.second ?: graph.records.read()
         // A check, unlike a close, can find the emulator open and halfway through writing a save.
         val running = if (inputData.getBoolean(KEY_CHECK, false)) sees else null
-        val ran = tools.sync.sync(pkg, tools.access, runner, twoWay, StopWhen(running, !foundFolders))
-        if (ran == SyncResult.Skipped(SkipReason.NEW_FOLDERS)) foundFolders = true
-        return ran to before
+        val ran = tools.sync.sync(pkg, tools.access, runner, twoWay, StopWhen(running, stopped == null))
+        if (ran is SyncResult.Skipped && ran.reason == SkipReason.NEW_FOLDERS) stopped = ran to before
+        val note = stopped?.first?.note
+        return (if (ran is SyncResult.Ran && note != null) ran.telling(note) else ran) to before
     }
 
     private fun report(

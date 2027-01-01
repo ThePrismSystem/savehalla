@@ -13,17 +13,12 @@ class RedirectedRootAccess(
     private val root: String,
     private val redirects: Redirects,
 ) : SaveRootAccess by inner {
-    private fun relativeOf(path: String): String? =
-        when {
-            path == root -> ""
-            path.startsWith("$root/") -> path.removePrefix("$root/")
-            else -> null
-        }
-
     private fun real(path: String): String {
-        val relative = relativeOf(path)
+        val relative = path.below(root)
         return if (relative == null) path else redirects.real(root, relative)
     }
+
+    override fun realPath(path: String): String = inner.realPath(real(path))
 
     override suspend fun exists(path: String): Boolean = inner.exists(real(path))
 
@@ -33,7 +28,7 @@ class RedirectedRootAccess(
         root: String,
         maxDepth: Int,
     ): Walked? {
-        val relative = relativeOf(root) ?: return inner.walk(root, maxDepth)
+        val relative = root.below(this.root) ?: return inner.walk(root, maxDepth)
         val below = redirects.below(relative)
         val all = below.toSet()
         val tops = below.filter { sub -> sub.indices.none { sub[it] == '/' && sub.take(it) in all } }
@@ -95,4 +90,12 @@ internal suspend fun SaveRootAccess.fileAt(path: String): FileEntry? =
             it.path == path.substringAfterLast('/') &&
                 !it.isDirectory
         }
+    }
+
+/** This path relative to [root], or null when it is outside it. */
+private fun String.below(root: String): String? =
+    when {
+        this == root -> ""
+        startsWith("$root/") -> removePrefix("$root/")
+        else -> null
     }

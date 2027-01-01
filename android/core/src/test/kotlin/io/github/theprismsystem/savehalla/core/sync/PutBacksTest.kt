@@ -306,11 +306,51 @@ class PutBacksTest {
                 ) = access.write(at(path), from)
             }
         runBlocking { putBacks.noteLeft(KeptCopy(kept), onCard) }
+        assertFalse(File(kept, "left.json").exists())
         assertEquals(PutBacks.Done(), pending(onCard))
         assertTrue(stillWaiting())
         isIn = true
         pending(onCard)
         assertFalse(stillWaiting())
         assertEquals("old", File(root, "a.sav").readText())
+    }
+
+    /** A copy names a file below the save root, also when a setting has it on the card. */
+    @Test
+    fun aCopyOfAFolderThatASettingPutOnTheCardWaitsForItToo() {
+        File(root, "nand").mkdirs()
+        File(root, "nand/a.sav").writeText("old")
+        val kept = waiting("nand/a.sav")
+        val card = "/storage/1234-ABCD"
+        var isIn = false
+        val store = File(root, "nand")
+        val device =
+            object : SaveRootAccess by access {
+                private fun at(path: String) = path.replace("$card/nand", store.path)
+
+                override suspend fun exists(path: String) =
+                    if (path.startsWith(card)) isIn && (path == card || access.exists(at(path))) else false
+
+                override suspend fun sha256(path: String) = access.sha256(at(path))
+
+                override suspend fun copy(
+                    path: String,
+                    into: File,
+                ) = access.copy(at(path), into)
+
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) = access.write(at(path), from)
+            }
+        val routed = Redirects(mapOf("nand" to "$card/nand")).over(device, root.path)
+        File(store, "a.sav").writeText("half")
+        runBlocking { putBacks.noteLeft(KeptCopy(kept), routed) }
+        assertEquals(PutBacks.Done(), pending(routed))
+        assertTrue(stillWaiting())
+        isIn = true
+        pending(routed)
+        assertFalse(stillWaiting())
+        assertEquals("old", File(store, "a.sav").readText())
     }
 }

@@ -55,6 +55,9 @@ import java.io.File
 
 /** Reading and writing an emulator's save root: through the root helper, or directly for shared storage. */
 interface SaveRootAccess {
+    /** Where [path] really is, when settings of the emulator move it out of the save root. */
+    fun realPath(path: String): String = path
+
     suspend fun exists(path: String): Boolean
 
     suspend fun readText(path: String): String?
@@ -145,8 +148,10 @@ sealed interface SyncResult {
         fun telling(note: String) = copy(fallback = listOfNotNull(note, fallback).joinToString(" "))
     }
 
+    /** [note] is for the player all the same, as of a save that went back before the run stopped. */
     data class Skipped(
         val reason: SkipReason,
+        val note: String? = null,
     ) : SyncResult
 
     companion object {
@@ -457,8 +462,9 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
         runner: Runners,
-    ): SyncResult =
-        try {
+    ): SyncResult {
+        var putBack = PutBacks.Done()
+        return try {
             val root = stores.rootOfRun(definition, pkg, access)
             if (root == null) {
                 stores.records.update { it.copy(notSetUp = it.notSetUp + pkg) }
@@ -481,7 +487,7 @@ class EmulatorSync(
                         .pendingPutBacks.keys
                         .any { it.pkg == pkg }
                 val closed = runner.twoWay?.takeIf { waiting && !it.running(pkg) }
-                val putBack =
+                putBack =
                     closed
                         ?.puller
                         ?.putBacks
@@ -509,7 +515,7 @@ class EmulatorSync(
                 if (result is SyncResult.Ran) notes.foldRight(result) { note, ran -> ran.telling(note) } else result
             }
         } catch (_: NewFolders) {
-            SyncResult.Skipped(SkipReason.NEW_FOLDERS)
+            SyncResult.Skipped(SkipReason.NEW_FOLDERS, putBack.note())
         } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.
             SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
@@ -517,6 +523,7 @@ class EmulatorSync(
             // RomM refused the token before any upload could, as when reading its games.
             SyncResult.Ran(BackupOutcome.SignedOut, emptyList())
         }
+    }
 
     private suspend fun backUp(
         place: Place,
@@ -640,7 +647,8 @@ class EmulatorSync(
                         matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
                     stores.noteWithoutId(pkg, all, places.filter { it.named == null }.mapNotNull { it.group })
                     noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
-                    stores.noteFolders(pkg, places.map(Place::folder).toSet() + root, runner.stop)
+                    val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
+                    stores.noteFolders(pkg, places.map(Place::folder).toSet() + moved + root, runner.stop)
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
                     val results = mutableListOf<SyncResult.Ran>()
