@@ -1,0 +1,90 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/dev.asterwake.android/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.asterwake.android/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  }
+ },
+ {
+  "name": "default folder /data/data/dev.asterwake.android/files",
+  "folders": [
+   "/data/data/dev.asterwake.android/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/dev.asterwake.android/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/dev.asterwake.android/files"
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/data/data/dev.asterwake.android/files",
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  ],
+  "files": {
+   "/data/data/dev.asterwake.android/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  }
+ },
+ {
+  "name": "a folder of a game",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  ],
+  "files": {
+   "/data/data/dev.asterwake.android/shared_prefs/launcher.xml": "<map><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/own/</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.asterwake.android/files",
+   "redirects": {
+    "saves/0100F2C0115B6000": "/storage/1234-ABCD/own",
+    "saves/0100F2C0115B6000_device": "/storage/1234-ABCD/own_device"
+   }
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/data/data/dev.asterwake.android/files",
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  ],
+  "files": {
+   "/data/data/dev.asterwake.android/shared_prefs/launcher.xml": "<map><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/own/</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.asterwake.android/files",
+   "redirects": {
+    "saves/0100F2C0115B6000": "/storage/1234-ABCD/own",
+    "saves/0100F2C0115B6000_device": "/storage/1234-ABCD/own_device"
+   }
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/data/data/dev.asterwake.android/files",
+   "/storage/emulated/0/Android/data/dev.asterwake.android/files"
+  ],
+  "files": {
+   "/data/data/dev.asterwake.android/shared_prefs/launcher.xml": "<map><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/own/</string></map>"
+  },
+  "found": {
+   "error": "Can't find Asterwake's saves in /storage/1234-ABCD/own. Put back the SD card they're on, then sync again."
+  }
+ }
+]

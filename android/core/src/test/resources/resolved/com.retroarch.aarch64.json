@@ -1,0 +1,42 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/com.retroarch.aarch64/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.retroarch.aarch64/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/com.retroarch.aarch64/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.retroarch.aarch64/files"
+  }
+ },
+ {
+  "name": "default folder /data/data/com.retroarch.aarch64/files",
+  "folders": [
+   "/data/data/com.retroarch.aarch64/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/com.retroarch.aarch64/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/com.retroarch.aarch64/files"
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/data/data/com.retroarch.aarch64/files",
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.retroarch.aarch64/files"
+  ],
+  "files": {
+   "/data/data/com.retroarch.aarch64/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.retroarch.aarch64/files"
+  }
+ }
+]

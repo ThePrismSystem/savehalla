@@ -1,0 +1,15 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/aenu.aps3e/files/aps3e/config",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/aenu.aps3e/files/aps3e/config"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/aenu.aps3e/files/aps3e/config/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/aenu.aps3e/files/aps3e/config"
+  }
+ }
+]
