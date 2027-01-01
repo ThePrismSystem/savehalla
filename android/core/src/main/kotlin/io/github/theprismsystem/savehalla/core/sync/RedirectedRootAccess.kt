@@ -35,7 +35,8 @@ class RedirectedRootAccess(
     ): Walked? {
         val relative = relativeOf(root) ?: return inner.walk(root, maxDepth)
         val below = redirects.below(relative)
-        val tops = below.filter { sub -> below.none { sub.startsWith("$it/") } }
+        val all = below.toSet()
+        val tops = below.filter { sub -> sub.indices.none { sub[it] == '/' && sub.take(it) in all } }
         val walked = inner.walk(real(root), maxDepth)
         val own = walked?.entries?.filter { entry -> tops.none { entry.path == it || entry.path.startsWith("$it/") } }
         val moved = tops.map { moved(if (relative.isEmpty()) it else "$relative/$it", it, maxDepth) }

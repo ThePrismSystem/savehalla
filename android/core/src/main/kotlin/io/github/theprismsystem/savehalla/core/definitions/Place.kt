@@ -27,11 +27,18 @@ data class Place(
         require((path == null) == (GamePath(at).fixed == at)) { "Only a path of its own can depend on the game: $at" }
     }
 
-    /** What [path] has of the game that plays from [real], put into [at]. Null when no game does. */
+    /**
+     * What [path] has of the game that plays from [real], put into [at]. Null when no game does, and for extra data
+     * with the ID of another game, as sigil would take it for that one's.
+     */
     fun placeOf(
         path: GamePath,
         real: String,
-    ): String? = path.match(real)?.let { found -> GamePath(at).of(partsOf(found[GamePart.TITLE_ID].orEmpty()) + found) }
+    ): String? =
+        path.match(real)?.let { found ->
+            val parts = partsOf(found[GamePart.TITLE_ID].orEmpty())
+            GamePath(at).of(parts + found).takeIf { found.all { (part, value) -> parts[part] in setOf(null, value) } }
+        }
 }
 
 /** Where a game with [titleId] has its saves by these places, below the save root to the real path. */
@@ -41,7 +48,8 @@ fun List<Place>.ofGame(
 ): Map<String, String> {
     val parts = partsOf(titleId)
     return mapNotNull { place ->
-        val real = place.path?.let { GamePath(resolve(it)).of(parts) }
-        GamePath(place.at).of(parts)?.takeIf { real != null }?.let { it to real.orEmpty() }
+        place.path?.let { GamePath(resolve(it)).of(parts) }?.let { real ->
+            GamePath(place.at).of(parts)?.let { it to real }
+        }
     }.toMap()
 }

@@ -1,8 +1,33 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GamePath
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.Place
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
+import io.github.theprismsystem.savehalla.core.definitions.ofGame
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+
+/**
+ * These redirects, with the places that [games] have in [definition]'s own folder order. A game without a save gets
+ * them too, so a save that comes back to it goes where the emulator looks.
+ */
+internal fun Redirects.withGames(
+    definition: EmulatorDefinition,
+    pkg: String,
+    root: String,
+    games: List<LocalGame>,
+): Redirects {
+    val places =
+        definition.saveFolders
+            ?.places
+            .orEmpty()
+            .filter { it.path != null }
+    if (places.isEmpty()) return this
+    val titles = games.mapNotNull { it.identity }.filter { it.platform in definition.platforms }.map { it.titleId }
+    val own = titles.distinct().map { id -> places.ofGame(id) { PathTemplate.resolve(it, pkg, root = root) } }
+    return Redirects(own.fold(folders) { all, game -> all + game })
+}
 
 /** What is where a game's own [places] are, by where the layout has it. No other folder is looked through. */
 internal suspend fun SaveRootAccess.gamePlaces(
@@ -10,7 +35,10 @@ internal suspend fun SaveRootAccess.gamePlaces(
     file: (String) -> String,
 ): Map<String, String> {
     val own = places.mapNotNull { place -> place.path?.let { place to GamePath(file(it)) } }
-    val found = own.map { it.second.fixed }.distinct().associateWith { walk(it, SAVE_DEPTH)?.entries.orEmpty() }
+    val found =
+        own.map { it.second }.groupBy { it.fixed }.mapValues { (folder, paths) ->
+            walk(folder, paths.maxOf { it.depth })?.entries.orEmpty()
+        }
     return own
         .flatMap { (place, path) ->
             found.getValue(path.fixed).map { "${path.fixed}/${it.path}" }.mapNotNull { real ->

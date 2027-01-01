@@ -233,7 +233,8 @@ class EmulatorSync(
         access: SaveRootAccess,
     ): LaunchGlances {
         val watch = WalkWatch(access)
-        val redirects = watch.redirectsFor(definition, pkg, root)
+        val redirects =
+            watch.redirectsFor(definition, pkg, root).withGames(definition, pkg, root, stores.library.read().games)
         val routed = redirects.over(watch, root)
         val places =
             when (val model = definition.saveModel) {
@@ -358,6 +359,12 @@ class EmulatorSync(
             return games.filter { it.game.path !in shared } to shared
         }
 
+        /** This place once the ID of each of [all] is known, and with it where a save that comes down for it goes. */
+        fun withGames(
+            pkg: String,
+            all: List<GameTarget>,
+        ): Place = copy(redirects = redirects.withGames(definition, pkg, root, all.map { it.game }))
+
         /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
         fun runOf(run: EmulatorRun): EmulatorRun =
             group?.let { run.copy(options = run.options + it.options, standsIn = it.standsIn).inFolder(it.saveFolder) }
@@ -424,7 +431,10 @@ class EmulatorSync(
                     closed
                         ?.puller
                         ?.putBacks
-                        ?.pending(pkg, routed) ?: PutBacks.Done()
+                        ?.pending(
+                            pkg,
+                            redirects.withGames(definition, pkg, root, stores.library.read().games).over(access, root),
+                        ) ?: PutBacks.Done()
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 stores.records.update { it.withCopiesSettled(pkg, stores.settings.read(), clock.now) }
@@ -447,21 +457,23 @@ class EmulatorSync(
         }
 
     private suspend fun backUp(
-        place: Place,
+        here: Place,
         pkg: String,
-        access: SaveRootAccess,
+        found: SaveRootAccess,
         runner: Runners,
     ): SyncResult.Ran {
-        val definition = place.definition
-        val root = place.root
-        val group = place.group
-        val folders = place.folders(collector)
-        val snapshot = QuietWaiter({ place.look(folders, access) }, clock.sleep).await()
-        val cards = CardReads(collector, definition.layout, root, place.redirects)
+        val definition = here.definition
+        val root = here.root
+        val group = here.group
+        val folders = here.folders(collector)
+        val snapshot = QuietWaiter({ here.look(folders, found) }, clock.sleep).await()
+        val cards = CardReads(collector, definition.layout, root, here.redirects)
         SavedGames(stores, scanner.reader, definition, pkg, stores.searchFor(pkg, catalog.cached(), runner.backup.step))
-            .note(place.area(snapshot, collector, cards::ids), only = group == null)
+            .note(here.area(snapshot, collector, cards::ids), only = group == null)
         val (all, needsAnswer) = matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
         stores.giveAddOnsToTheirGames(pkg, all)
+        val place = here.withGames(pkg, all)
+        val access = if (place.redirects == here.redirects) found else place.redirects.over(found, root)
         val (games, shared) = place.withoutShared(all, snapshot, stores.foldersInUse())
         stores.leaveAlone(pkg, shared.keys)
         stores.keyStatesByFile(pkg, definition, games)
@@ -508,9 +520,8 @@ class EmulatorSync(
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
-        val told = notes + definition.unreadNotes(snapshot.files)
-        val fallback = told.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
-        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
+        val told = (notes + definition.unreadNotes(snapshot.files)).joinToString(" ").ifEmpty { result.fallback }
+        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told)
     }
 
     /** [scanned]'s plan, with the saves of the profile now in use where the last sync had another's. */

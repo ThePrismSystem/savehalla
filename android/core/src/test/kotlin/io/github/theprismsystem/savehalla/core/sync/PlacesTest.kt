@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.Setting
 import io.github.theprismsystem.savehalla.core.definitions.SettingFormat
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -57,6 +58,35 @@ class PlacesTest {
         val other = game.copy(titleId = "short")
         assertEquals("${root.path}/$data/00000001/main", run.pathFor("${root.path}/$data/00000001/main", other))
     }
+
+    /** Sigil would take it for the extra data of the game that the ID is from. */
+    @Test
+    fun extraDataOfAnotherGamesIdIsNoOnes() {
+        val other = "0004000000055E00"
+        listOf(ID, other).forEach {
+            File(root, "$it/user/extdata/000000000000055D/a").apply { parentFile.mkdirs() }.writeText(it)
+        }
+        assertEquals("${root.path}/$ID/user/extdata/000000000000055D", redirects().folders["$extra/user"])
+        val last = "0004000000055DFF"
+        val run = EmulatorRun("p", threeComp, root.path, emptyList(), emptyMap(), redirects = redirects().folders)
+        val game = GameIdentity("3ds", last, "00040000/00055dff", last, 0)
+        assertEquals(
+            "${root.path}/$last/user/extdata/000000000000055D/a",
+            run.pathFor("${root.path}/$extra/user/a", game),
+        )
+    }
+
+    @Test
+    fun aFileThatGoesBackToAGameWithoutASaveLandsInItsPlace() =
+        runBlocking {
+            val game = LocalGame("/a.3ds", 1, 1, "3ds", GameIdentity("3ds", ID, "00040000/00055d00", ID, 0), null)
+            val others = listOf(game.copy(identity = null), game.copy(identity = game.identity?.copy(platform = "psp")))
+            val all = redirects().withGames(threeComp, "p", root.path, others + game)
+            val from = File(root, "copy").apply { writeText("copy") }
+            all.over(LocalRootAccess(), root.path).write("${root.path}/$data/00000001/main", from)
+            assertEquals("copy", File(root, "$ID/user/savedata/$ID/main").readText())
+            assertEquals(4, all.folders.size)
+        }
 
     @Test
     fun aPlaceIsEitherFixedOrTheGames() {

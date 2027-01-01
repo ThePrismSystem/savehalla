@@ -109,12 +109,12 @@ data class EmulatorRun(
     }
 
     /**
-     * [redirects], with the places of [game]'s saves, which has none there before its first save, and the files its own
-     * settings point elsewhere.
+     * [redirects], with the places of [game]'s own saves, which win over those of a game with the same extra data, and
+     * the files its own settings point elsewhere.
      */
     fun redirectsFor(game: GameIdentity): Map<String, String> {
         val places = definition.saveFolders?.places.orEmpty()
-        return places.ofGame(game.titleId) { PathTemplate.resolve(it, pkg, root = saveRoot) } + redirects +
+        return redirects + places.ofGame(game.titleId) { PathTemplate.resolve(it, pkg, root = saveRoot) } +
             definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
     }
 

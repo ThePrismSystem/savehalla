@@ -73,6 +73,6 @@ class GamePathTest {
 
     @Test
     fun anUnknownPartFails() {
-        assertFailsWith<IllegalArgumentException> { GamePath("saves/{titel_id}") }
+        assertFailsWith<IllegalArgumentException> { GamePath("saves/{title}") }
     }
 }

@@ -58,6 +58,9 @@ class GamePath(
         parts.firstOrNull()?.let { (found, _) -> template.take(found.range.first).substringBeforeLast('/', "") }
             ?: template
 
+    /** How many levels below [fixed] the path ends. */
+    val depth: Int = template.removePrefix(fixed).trim('/').count { it == '/' } + 1
+
     private val longest by lazy { pattern("+") }
     private val shortest by lazy { pattern("+?") }
 

@@ -65,7 +65,7 @@ Some emulators can use the saves of one another. The list is in
 - Systems: 3DS, from `.3ds`, `.cci`, `.cia`, `.zcci` and `.zcia` files
 - Save folder: `{app_data}/files/savedata`. Each game has a folder there, with the name of its title ID. The save is in `user/savedata/<title ID>`, and the extra data is in `user/extdata`
 - Game folders: 3comp copies a game into its own folder. Keep the file of the game in a folder that you chose in SaveHalla, so that SaveHalla can find the game in RomM
-- Save layout in sigil: `azahar`. The files of a save are the same as in Azahar, so the two can use one save
+- Save layout in sigil: `azahar`. The files of a save are the same as in Azahar, so the two can use one save. As in Azahar, extra data with an ID that is not from the title ID of the game is not backed up
 - ROM hacks: not backed up. 3comp keeps the saves of a hack apart from those of the original game
 - Save states: not backed up
 
