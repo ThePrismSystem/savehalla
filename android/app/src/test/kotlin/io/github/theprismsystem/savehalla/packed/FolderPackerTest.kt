@@ -1,24 +1,28 @@
 package io.github.theprismsystem.savehalla.packed
 
-import com.nendo.sigil.SigilFileEntry
+import com.nendo.sigil.SigilReadable
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
+import io.github.theprismsystem.savehalla.files.PlainFileAccess
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
@@ -29,47 +33,8 @@ class FolderPackerTest {
     private val game = GameIdentity("xbox", "MS-100", "4D530064", "MS-100", 0)
     private val time = 1_766_000_000_000L
 
-    /** Plain files with their times, as the helper serves hakuX's drive. */
-    private object Folders : TimedFileAccess {
-        override fun list(
-            root: String,
-            path: String,
-        ): List<SigilFileEntry>? = File(root, path).listFiles()?.map { SigilFileEntry(it.name, it.isDirectory) }
-
-        override fun read(
-            root: String,
-            path: String,
-        ): ByteArray? = File(root, path).takeIf { it.isFile }?.readBytes()
-
-        override fun write(
-            root: String,
-            path: String,
-            data: ByteArray,
-        ): Boolean {
-            File(root, path).apply { parentFile.mkdirs() }.writeBytes(data)
-            return true
-        }
-
-        override fun write(
-            root: String,
-            path: String,
-            data: ByteArray,
-            mtimeMs: Long,
-        ): Boolean = write(root, path, data).also { File(root, path).setLastModified(mtimeMs) }
-
-        override fun remove(
-            root: String,
-            path: String,
-        ): Boolean = File(root, path).delete()
-
-        override fun mtime(
-            root: String,
-            path: String,
-        ): Long? = File(root, path).takeIf { it.isFile }?.lastModified()
-    }
-
-    private val collector = FolderCollector(saves, Folders)
-    private val restorer = FolderRestorer(saves, Folders)
+    private val collector = FolderCollector(saves) { PlainFileAccess }
+    private val restorer = FolderRestorer(saves) { PlainFileAccess }
 
     @AfterTest
     fun clean() {
@@ -131,13 +96,13 @@ class FolderPackerTest {
         val request =
             request().copy(game = ps2, listing = listing, redirects = mapOf("mc0" to moved.path))
         val unit = File(dir, "unit.zip")
-        val sent = assertIs<CollectResult.Collected>(FolderCollector(card, Folders).collect(request, unit))
+        val sent = assertIs<CollectResult.Collected>(FolderCollector(card) { PlainFileAccess }.collect(request, unit))
         assertEquals("baslus-20152.zip", sent.artifact)
         File(moved, "BASLUS-20152/data").writeText("changed")
         File(moved, "BASLUS-20152A/icon.sys").delete()
         val written = mutableListOf<String>()
         val restore = RestoreRequest(request, overwriteLocal = true, note = { written += it })
-        assertIs<RestoreResult.Restored>(FolderRestorer(card, Folders).restore(restore, unit))
+        assertIs<RestoreResult.Restored>(FolderRestorer(card) { PlainFileAccess }.restore(restore, unit))
         assertEquals("data", File(moved, "BASLUS-20152/data").readText())
         assertEquals("icon", File(moved, "BASLUS-20152A/icon.sys").readText())
         assertEquals("other", File(moved, "BASLUS-20999/data").readText())
@@ -156,13 +121,13 @@ class FolderPackerTest {
         FolderUnit.write(listOf(FolderUnit.Entry("game.s00", "new".encodeToByteArray(), time)), unit)
         val removed = mutableListOf<String>()
         val access =
-            object : TimedFileAccess by Folders {
+            object : TimedFileAccess by PlainFileAccess {
                 override fun remove(
                     root: String,
                     path: String,
                 ) = true.also { removed += path }
             }
-        assertIs<RestoreResult.Restored>(FolderRestorer(scumm, access).restore(RestoreRequest(request, true), unit))
+        assertIs<RestoreResult.Restored>(FolderRestorer(scumm) { access }.restore(RestoreRequest(request, true), unit))
         assertEquals("new", File(drive, "MONKEY.S00").readText())
         assertEquals(listOf("monkey.s01"), removed)
     }
@@ -177,7 +142,9 @@ class FolderPackerTest {
         val entry = FolderUnit.Entry("mc0/BASLUS-20152A/icon.sys", "new".encodeToByteArray(), time)
         FolderUnit.write(listOf(entry), unit)
         val request = request().copy(game = ps2)
-        assertIs<RestoreResult.Restored>(FolderRestorer(card, Folders).restore(RestoreRequest(request, true), unit))
+        assertIs<RestoreResult.Restored>(
+            FolderRestorer(card) { PlainFileAccess }.restore(RestoreRequest(request, true), unit),
+        )
         assertEquals(listOf("BASLUS-20152A"), File(drive, "mc0").list().orEmpty().toList())
     }
 
@@ -219,22 +186,22 @@ class FolderPackerTest {
         val unit = File(dir, "unit.zip").copyTo(File(dir, "from-romm.zip"))
         val written = mutableListOf<String>()
         val failing =
-            object : TimedFileAccess by Folders {
+            object : TimedFileAccess by PlainFileAccess {
                 override fun write(
                     root: String,
                     path: String,
-                    data: ByteArray,
+                    content: InputStream,
                     mtimeMs: Long,
-                ): Boolean {
+                ) {
                     if (written.isNotEmpty()) throw IOException("helper gone")
                     written += path
-                    return Folders.write(root, path, data, mtimeMs)
+                    PlainFileAccess.write(root, path, content, mtimeMs)
                 }
             }
         val noted = mutableListOf<String>()
         val request = RestoreRequest(request(synced.state), overwriteLocal = true) { noted += it }
 
-        val result = FolderRestorer(saves, failing).restore(request, unit)
+        val result = FolderRestorer(saves) { failing }.restore(request, unit)
 
         val refused = assertIs<RestoreResult.Refused>(result)
         assertEquals("helper gone", assertIs<Refusal.Io>(refused.why).problem)
@@ -339,5 +306,51 @@ class FolderPackerTest {
         assertIs<RestoreResult.Restored>(result)
         assertEquals("newer", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
         assertEquals("cache", File(drive, "TDATA/4d530064/cache.bin").readText())
+    }
+
+    @Test
+    fun aFileThatCantBeReadIsAProblemOfItsGameOnly() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val failing = { error: IOException ->
+            object : TimedFileAccess by PlainFileAccess {
+                override fun open(
+                    root: String,
+                    path: String,
+                ): SigilReadable = throw error
+            }
+        }
+        val unit = File(dir, "unit.zip")
+        val refused = FolderCollector(saves) { failing(IOException("busy")) }.collect(request(), unit)
+        assertEquals("busy", assertIs<Refusal.Io>(assertIs<CollectResult.Refused>(refused).why).problem)
+        // Without the helper, no game can be read.
+        val lost = FolderCollector(saves) { failing(HelperGone()) }
+        assertFailsWith<HelperGone> { lost.collect(request(), unit) }
+    }
+
+    @Test
+    fun eachFileIsReachedByWhereItReallyIs() {
+        val reached = mutableListOf<String>()
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val moved = File(dir, "moved").apply { mkdirs() }
+        File(moved, "cache.bin").writeText("cache")
+        val request =
+            request().copy(
+                listing = listOf("UDATA/4d530064/TitleMeta.xbx", "TDATA/4d530064/cache.bin"),
+                redirects = mapOf("TDATA/4d530064" to moved.path),
+            )
+        val collector = FolderCollector(saves) { PlainFileAccess.also { _ -> reached += it } }
+        assertIs<CollectResult.Collected>(collector.collect(request, File(dir, "unit.zip")))
+        assertEquals(setOf("${drive.path}/UDATA/4d530064/TitleMeta.xbx", "${moved.path}/cache.bin"), reached.toSet())
+    }
+
+    @Test
+    fun eachFolderKeepsTheSpellingItHas() {
+        file("udata/4D530064/Slot/save.bin", "old")
+        val unit = File(dir, "newer.zip")
+        val names = listOf("slot/save.bin", "slot/More/new.bin", "Other/new.bin").map { "UDATA/4d530064/$it" }
+        FolderUnit.write(names.map { FolderUnit.Entry(it, "new".encodeToByteArray(), time) }, unit)
+        assertIs<RestoreResult.Restored>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), unit))
+        val expected = listOf("Slot/save.bin", "Slot/More/new.bin", "Other/new.bin").map { "udata/4D530064/$it" }
+        assertEquals(expected.toSet(), listing().toSet())
     }
 }

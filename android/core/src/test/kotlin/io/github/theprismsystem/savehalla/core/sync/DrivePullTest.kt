@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** A pull for X1 BOX, whose drive has the saves of every game. The copy before it is only of the game's own. */
 class DrivePullTest : PullRunnerFixture() {
@@ -130,14 +131,55 @@ class DrivePullTest : PullRunnerFixture() {
         assertIs<PullOutcome.Failed>(runBlocking { puller.restoreCopy(over, unnamed, copy, listOf(drive.name)) })
     }
 
+    private val error get() =
+        records
+            .read()
+            .games[GameKey(PKG, target.game.path)]
+            ?.errors
+            ?.pull
+
+    @Test
+    fun aFirstSaveThatStaysHalfWrittenIsToldTo() {
+        image.saved = null
+        image.afterWrite = { throw IOException("stopped") }
+        assertIs<PullOutcome.Incomplete>(pull(drive.name))
+        runBlocking { puller.putBacks.pending(PKG, access) }
+        assertTrue("Restore the save again" in error.orEmpty(), "$error")
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
+    }
+
+    @Test
+    fun aFirstSaveThatNeverReachedTheDriveLeavesNoError() {
+        image.saved = null
+        image.beforeWrite = {
+            closed = false
+            throw IOException("stopped")
+        }
+        assertIs<PullOutcome.Incomplete>(pull(drive.name))
+        runBlocking { puller.putBacks.pending(PKG, access) }
+        assertEquals(null, error)
+    }
+
+    @Test
+    fun aCopyOfTheOtherKindOfDriveIsNotRestored() {
+        assertEquals(PullOutcome.Pulled, pull(drive.name))
+        val ofImage = safety.of(target.game.path).single()
+        val inFolders = PullPass(over.run.copy(listing = listOf("UDATA/4d530064/a")), access) { true }
+        assertIs<PullOutcome.Failed>(runBlocking { puller.restoreCopy(inFolders, target, ofImage, emptyList()) })
+        assertEquals("8 GB", drive.readText())
+        assertEquals("new", image.saved)
+    }
+
     @Test
     fun aFirstSaveCutOffWithTheAppIsNoLongerWaitedFor() {
         image.saved = null
         image.afterWrite = { throw OutOfMemoryError("killed") }
         assertFailsWith<OutOfMemoryError> { pull(drive.name) }
-        runBlocking { puller.putBacks.pending(PKG, access) }
+        val done = runBlocking { puller.putBacks.pending(PKG, access) }
         assertEquals("new", image.saved)
         assertEquals("8 GB", drive.readText())
         assertEquals(emptyMap(), records.read().pendingPutBacks)
+        assertEquals(listOf(target.game.path), done.onDrive)
+        assertTrue("restore the save again" in done.note().orEmpty())
     }
 }

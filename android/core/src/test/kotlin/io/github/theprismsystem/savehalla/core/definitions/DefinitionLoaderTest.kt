@@ -326,4 +326,12 @@ class DefinitionLoaderTest {
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, emptyMap()))
         assertEquals(setOf("com.example.unknown"), all.sharingFolder("com.example.unknown", watched, emptyMap()))
     }
+
+    @Test
+    fun oneLayoutIsPackedInOneWay() {
+        val hakux = DefinitionLoader.loadAll().first { it.layout == "hakux" }
+        val other = hakux.copy(packed = PackedSaves(listOf("UDATA/{save_id}/")))
+        assertEquals(setOf("hakux"), DefinitionLoader.packedOf(listOf(hakux, hakux)).keys)
+        assertFailsWith<IllegalArgumentException> { DefinitionLoader.packedOf(listOf(hakux, other)) }
+    }
 }

@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.helper
 
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
@@ -27,7 +29,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.io.RandomAccessFile
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -42,7 +47,16 @@ class XboxDriveDeviceTest {
     @Before
     fun connect() =
         runBlocking {
-            session = requireNotNull(HelperClient(context).connect(scope)) { "No helper; run scripts/device-test.sh" }
+            val socket = LocalSocket()
+            socket.connect(
+                LocalSocketAddress(HelperNames.socket(context.packageName), LocalSocketAddress.Namespace.ABSTRACT),
+            )
+            session =
+                HelperSession(Counted(socket.inputStream), socket.outputStream, scope) {
+                    runCatching { socket.shutdownInput() }
+                    runCatching { socket.shutdownOutput() }
+                    socket.close()
+                }
             val (hello, _) =
                 session.call {
                     Hello(
@@ -61,6 +75,21 @@ class XboxDriveDeviceTest {
         session.close()
         folder.deleteRecursively()
         scope.cancel()
+    }
+
+    /** How many bytes the helper sent, of files and of answers. */
+    private val sent = AtomicLong()
+
+    private inner class Counted(
+        input: InputStream,
+    ) : FilterInputStream(input) {
+        override fun read() = super.read().also { if (it >= 0) sent.incrementAndGet() }
+
+        override fun read(
+            buffer: ByteArray,
+            offset: Int,
+            length: Int,
+        ) = super.read(buffer, offset, length).also { if (it > 0) sent.addAndGet(it.toLong()) }
     }
 
     private val folder = File(context.filesDir, "x1")
@@ -103,6 +132,30 @@ class XboxDriveDeviceTest {
     fun savesOnTheDriveComeAndGoWithoutTheRestOfIt() {
         folder.mkdirs()
         emptyDrive()
+        comeAndGo()
+        assertEquals(DRIVE, drive.length())
+        assertTrue(sent.get() < MOST_READ, "It read ${sent.get()} bytes")
+    }
+
+    /** The form that X1 BOX makes a new drive in. It grows as the saves come. */
+    @Test
+    fun savesComeAndGoOnADriveThatGrows() {
+        folder.mkdirs()
+        Qcow2Drive.write(drive, DRIVE, blank())
+        val small = drive.length()
+        comeAndGo()
+        assertTrue(drive.length() > small, "The image didn't grow")
+    }
+
+    /** Nothing says that an image ends with a whole cluster. */
+    @Test
+    fun aDriveThatEndsInTheMiddleOfAClusterGrowsToo() {
+        folder.mkdirs()
+        Qcow2Drive.write(drive, DRIVE, blank(), cutEnd = true)
+        comeAndGo()
+    }
+
+    private fun comeAndGo() {
         val collector = SaveTools.collector(session)
         val restorer = SaveTools.restorer(session)
         val out = File(folder, "out.zip")
@@ -112,8 +165,6 @@ class XboxDriveDeviceTest {
         val hash = { game: GameIdentity ->
             assertIs<CollectResult.Collected>(collector.collect(request(game), out)).contentHash
         }
-        val start = System.nanoTime()
-
         assertIs<CollectResult.NoSaves>(collector.collect(request(halo), out))
         assertEquals(emptyList(), collector.cardIds(XboxDriveImage.LAYOUT, folder.path, drive.path))
 
@@ -126,7 +177,7 @@ class XboxDriveDeviceTest {
         )
         // The same hash as hakuX's folders give, so the two apps can share a save.
         assertEquals(
-            FolderUnit.contentHash(FolderUnit.read(first, DefinitionLoader.packed.getValue("hakux").of(halo))),
+            FolderUnit.read(first, DefinitionLoader.packed.getValue("hakux").of(halo), FolderUnit::contentHash),
             hash(halo),
         )
         val again = assertIs<CollectResult.Collected>(collector.collect(request(halo, state), out))
@@ -143,31 +194,33 @@ class XboxDriveDeviceTest {
         runBlocking { access.write(drive.path, kept) }
         assertEquals(again.contentHash, runBlocking { access.sha256(drive.path) })
         assertEquals(others, hash(other))
-        assertEquals(DRIVE, drive.length())
-
-        val seconds = (System.nanoTime() - start) / 1_000_000_000
-        assertTrue(seconds < LONGEST_SECONDS, "It took $seconds seconds")
     }
 
     /** A drive of 8 GB with nothing on E:, which takes only the space of what is written. */
     private fun emptyDrive() =
         RandomAccessFile(drive, "rw").use { drive ->
             drive.setLength(DRIVE)
-            drive.seek(E)
-            drive.write("FATX".toByteArray())
-            drive.write(byteArrayOf(1, 2, 3, 4, 32, 0, 0, 0, 1, 0, 0, 0))
-            drive.seek(E + PAGE)
-            drive.write(byteArrayOf(-8, -1, -1, -1, -1, -1, -1, -1))
-            val clusters = (E_SIZE / CLUSTER + 1) * 4
-            drive.seek(E + PAGE + (clusters + PAGE - 1) / PAGE * PAGE)
-            drive.write(ByteArray(CLUSTER.toInt()) { -1 })
+            blank().forEach { (at, bytes) ->
+                drive.seek(at)
+                drive.write(bytes)
+            }
         }
+
+    /** What a formatted E: without files has, by where it is on the drive. */
+    private fun blank(): Map<Long, ByteArray> {
+        val table = (E_SIZE / CLUSTER + 1) * 4
+        return mapOf(
+            E to "FATX".toByteArray() + byteArrayOf(1, 2, 3, 4, 32, 0, 0, 0, 1, 0, 0, 0),
+            E + PAGE to byteArrayOf(-8, -1, -1, -1, -1, -1, -1, -1),
+            E + PAGE + (table + PAGE - 1) / PAGE * PAGE to ByteArray(CLUSTER.toInt()) { -1 },
+        )
+    }
 
     private companion object {
         const val TIME = 1_766_000_000_000
 
-        /** To copy or hash the drive once takes longer. */
-        const val LONGEST_SECONDS = 15
+        /** Far less than the drive, and more than what the steps read of it. */
+        const val MOST_READ = 256L * 1024 * 1024
         const val DRIVE = 0x1DD156000L
         const val E = 0xABE80000L
         const val E_SIZE = 0x1312D6000L

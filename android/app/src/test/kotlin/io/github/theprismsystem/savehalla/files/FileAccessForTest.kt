@@ -44,4 +44,10 @@ class FileAccessForTest {
         assertSame(PosixFileAccess, pick("/storage/emulated/0/Android/database"))
         assertSame(PosixFileAccess, pick("/storage/emulated/0/database/x"))
     }
+
+    @Test
+    fun filesPackedHereAreReachedTheSameWay() {
+        assertSame(PlainFileAccess, FileAccessFor.timed("/storage/emulated/0/Documents/pico8/data/a", helper.session))
+        assertIs<RootFileAccess>(FileAccessFor.timed("/data/data/org.scummvm.scummvm/files/a", helper.session))
+    }
 }

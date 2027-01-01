@@ -47,6 +47,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
   update could both upload the same save.
 - If a download to a shared memory card fails, SaveHalla puts the card back. It no longer asks which save to
   keep for the other games on that card.
+- If SaveHalla cannot read a file of one hakuX game, it now skips only that game and shows an error for it.
+  Before, the sync of all hakuX games stopped.
+- SaveHalla no longer holds a full hakuX save in memory, so large saves do not fill the memory.
 
 ## [0.1.0-alpha.13] - 2027-01-01
 

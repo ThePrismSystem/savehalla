@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.packed
 import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.util.zip.ZipEntry
@@ -11,6 +12,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class FolderUnitTest {
     private val saves = PackedSaves(listOf("UDATA/{save_id}/", "TDATA/{save_id}/"), lowerCase = true)
@@ -67,11 +69,32 @@ class FolderUnitTest {
     @Test
     fun aWrittenUnitReadsBackWithItsTimes() {
         val unit = File(dir, "unit.zip")
-        FolderUnit.write(entries, unit)
-        val read = FolderUnit.read(unit, files)
-        assertEquals(entries.map { it.name }.sorted(), read.map { it.name })
-        assertEquals(entries.sortedBy { it.name }.map { it.mtimeMs }, read.map { it.mtimeMs })
-        assertEquals("save", read.single { it.name.endsWith("SaveMeta.xbx") }.bytes.decodeToString())
+        assertEquals(FolderUnit.contentHash(entries), FolderUnit.write(entries, unit))
+        FolderUnit.read(unit, files) { read ->
+            assertEquals(entries.map { it.name }.sorted(), read.map { it.name })
+            assertEquals(entries.sortedBy { it.name }.map { it.mtimeMs }, read.map { it.mtimeMs })
+            val save = read.single { it.name.endsWith("SaveMeta.xbx") }
+            assertEquals("save", save.open().use { it.readBytes() }.decodeToString())
+        }
+    }
+
+    /** A game can have more save files than fit in memory. */
+    @Test
+    fun onlyOneFileIsOpenAtATime() {
+        var isOpen = false
+        val watched =
+            entries.map { entry ->
+                FolderUnit.Entry(entry.name, entry.mtimeMs) {
+                    assertFalse(isOpen)
+                    isOpen = true
+                    object : FilterInputStream(entry.open()) {
+                        override fun close() = super.close().also { isOpen = false }
+                    }
+                }
+            }
+        val hash = FolderUnit.write(watched, File(dir, "unit.zip"))
+        assertEquals(hash, FolderUnit.contentHash(watched))
+        assertFalse(isOpen)
     }
 
     @Test
@@ -83,7 +106,7 @@ class FolderUnitTest {
                 it.write(1)
                 it.closeEntry()
             }
-            assertFailsWith<IOException>(name) { FolderUnit.read(unit, files) }
+            assertFailsWith<IOException>(name) { FolderUnit.read(unit, files) {} }
         }
     }
 
@@ -95,6 +118,6 @@ class FolderUnitTest {
             it.putNextEntry(ZipEntry("UDATA/4d530064/"))
             it.closeEntry()
         }
-        assertFailsWith<IOException> { FolderUnit.read(unit, files) }
+        assertFailsWith<IOException> { FolderUnit.read(unit, files) {} }
     }
 }

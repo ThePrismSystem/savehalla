@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.installed
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
+import io.github.theprismsystem.savehalla.core.files.Leftovers
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.CartIdentifier
 import io.github.theprismsystem.savehalla.core.library.DiscHeaders
@@ -76,6 +77,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import okhttp3.HttpUrl
@@ -188,6 +190,10 @@ class SyncGraph private constructor(
             }
         }
     private val shipped = DefinitionLoader.loadAll(extraDefinitions(context))
+
+    init {
+        scope.launch { Leftovers.clear(cacheDir, System.currentTimeMillis()) }
+    }
 
     /** Looked at anew each time, as the player can install an app while SaveHalla runs. */
     val definitions: List<EmulatorDefinition> get() = shipped.installed(labelOf)

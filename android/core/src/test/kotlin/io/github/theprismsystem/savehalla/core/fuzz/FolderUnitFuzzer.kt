@@ -22,14 +22,17 @@ object FolderUnitFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(input: ByteArray) {
         unit.writeBytes(input)
-        val entries =
+        val names =
             try {
-                FolderUnit.read(unit, files)
+                FolderUnit.read(unit, files) { entries ->
+                    FolderUnit.contentHash(entries)
+                    entries.map { it.name }
+                }
             } catch (_: IOException) {
                 return
             }
-        val outside = entries.map { it.name }.filterNot { it in files.among(listOf(it)) }
+        val outside = names.filterNot { it in files.among(listOf(it)) }
         check(outside.isEmpty()) { "read files outside the game's folders: $outside" }
-        check(entries.none { ".." in it.name.split('/') }) { "read a file that leads out of its folder" }
+        check(names.none { ".." in it.split('/') }) { "read a file that leads out of its folder" }
     }
 }

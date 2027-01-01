@@ -38,6 +38,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.InputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
@@ -108,7 +109,7 @@ class HelperLossDeviceTest {
     private fun runner(session: HelperSession) =
         PullRunner(
             Romm(),
-            FolderRestorer(checkNotNull(definition.packed), DiesAfterOneFile(RootFileAccess(session))),
+            FolderRestorer(checkNotNull(definition.packed)) { DiesAfterOneFile(RootFileAccess(session)) },
             records,
             { Settings(serverUrl = "https://romm.example", deviceId = "dev-1") },
             PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "temp")),
@@ -120,9 +121,9 @@ class HelperLossDeviceTest {
         override fun write(
             root: String,
             path: String,
-            data: ByteArray,
+            content: InputStream,
             mtimeMs: Long,
-        ): Boolean = access.write(root, path, data, mtimeMs).also { helper.kill() }
+        ) = access.write(root, path, content, mtimeMs).also { helper.kill() }
     }
 
     /** RomM with one save, both files of it newer. */

@@ -60,12 +60,14 @@ class PutBacks(
      * What became of the waiting safety copies, by game path. Those of [lost] are gone or damaged and
      * waited for no longer. Those of [replaced] went back over files the player may have saved since,
      * which are now a safety copy themselves. Those of [mixed] hold saves of other games too, so they
-     * didn't go back.
+     * didn't go back. Those of [onDrive] are empty, as the game had no save before, and what the restore wrote to
+     * the Xbox drive can't be removed.
      */
     data class Done(
         val lost: List<String> = emptyList(),
         val replaced: List<String> = emptyList(),
         val mixed: List<String> = emptyList(),
+        val onDrive: List<String> = emptyList(),
     )
 
     /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
@@ -76,6 +78,7 @@ class PutBacks(
         val lost = mutableListOf<String>()
         val replaced = mutableListOf<String>()
         val mixed = mutableListOf<String>()
+        val onDrive = mutableListOf<String>()
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
             val manifest = kept.whole(read = true)
@@ -90,7 +93,12 @@ class PutBacks(
                 // An earlier version took a folder of many games for one save. The others may be played since.
                 mixed += key.path
                 records.update { it.withoutPutBack(key, COPY_MIXED) }
-            } else if (files == null || savedSince(kept, files)) {
+            } else if (files == null) {
+                // Nothing was left there only when the note says so.
+                val isClean = left(kept)?.values?.all { it.isNullOrEmpty() } == true
+                if (!isClean) onDrive += key.path
+                records.update { it.withoutPutBack(key, if (isClean) null else LEFT_ON_DRIVE) }
+            } else if (savedSince(kept, files)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
                 records.update { it.withoutPutBack(key) }
             } else if (asLeft(kept, files) && write(kept, files)) {
@@ -98,7 +106,7 @@ class PutBacks(
                 records.update { it.withoutPutBack(key) }
             }
         }
-        return Done(lost, replaced, mixed)
+        return Done(lost, replaced, mixed, onDrive)
     }
 
     /**
@@ -161,6 +169,9 @@ class PutBacks(
         const val COPY_MIXED =
             "A restore stopped partway, and the backup from before it also holds saves of other games"
         const val COPY_LOST = "A restore stopped partway, and the backup of the save from before it is gone"
+        const val LEFT_ON_DRIVE =
+            "A restore stopped partway, and SaveHalla can't remove what it wrote to the Xbox drive. " +
+                "Restore the save again."
         val JSON = Json
         val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)
     }

@@ -75,12 +75,17 @@ object DefinitionLoader {
         }
 
     /** The layouts that SaveHalla packs itself. */
-    val packed: Map<String, PackedSaves> by lazy {
-        builtIn
+    val packed: Map<String, PackedSaves> by lazy { packedOf(builtIn) }
+
+    /** Saves are packed by their layout alone, so all that [definitions] say of one layout has to be the same. */
+    internal fun packedOf(definitions: List<EmulatorDefinition>): Map<String, PackedSaves> =
+        definitions
             .flatMap { all -> all.parts.map { it.layout to it.packed } + (all.layout to all.packed) }
             .mapNotNull { (layout, packed) -> packed?.let { layout to it } }
-            .toMap()
-    }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (layout, packed) ->
+                requireNotNull(packed.distinct().singleOrNull()) { "Two ways to pack the layout $layout" }
+            }
 
     private fun definition(own: JsonObject): EmulatorDefinition =
         json.decodeFromJsonElement(withFamily(own) { read("families/$it.json") })
