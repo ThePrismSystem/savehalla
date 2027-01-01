@@ -24,6 +24,14 @@ class StatusModelTest {
         )
 
     @Test
+    fun aGameOfAnEmulatorThatIsOffAsksNothing() {
+        val pending = PendingAnswers(mapOf("a.emu" to listOf("/g/1"), "b.emu" to listOf("/g/2")))
+        assertEquals(mapOf("a.emu" to listOf("/g/1")), pending.askingFor(setOf("a.emu")).byEmulator)
+        assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords(), Settings(watched = setOf("a.emu"))))
+        assertEquals(0, StatusModel.needsAnswer(pending, SyncRecords(), Settings()))
+    }
+
+    @Test
     fun pendingAnswersCountEachGameOnce() {
         assertEquals(0, PendingAnswers().count)
         assertEquals(2, PendingAnswers(mapOf("a.emu" to listOf("/g/1", "/g/2"), "b.emu" to listOf("/g/2"))).count)
@@ -182,8 +190,9 @@ class StatusModelTest {
         val pending = PendingAnswers(mapOf("org.dolphinemu.dolphinemu" to listOf("/g/a.iso")))
         val conflict = Conflict("/g/b.iso", 2, "org.dolphinemu.dolphinemu")
         val records = SyncRecords(conflicts = mapOf(conflict.key to conflict))
-        assertEquals(2, StatusModel.needsAnswer(pending, records))
-        assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords()))
+        val settings = Settings(watched = setOf("org.dolphinemu.dolphinemu"))
+        assertEquals(2, StatusModel.needsAnswer(pending, records, settings))
+        assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords(), settings))
     }
 
     @Test

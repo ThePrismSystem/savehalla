@@ -42,6 +42,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
   it. The line also shows that it has the focus after you touch it.
 - If you keep the saves of a game the same in two emulators, SaveHalla no longer sends one save to RomM from
   both of them.
+- If you turn off or remove an emulator, SaveHalla no longer asks which RomM game its games are.
 
 ## [0.1.0-alpha.13] - 2027-01-01
 

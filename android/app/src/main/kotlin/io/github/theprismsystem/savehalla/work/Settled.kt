@@ -12,7 +12,7 @@ fun SyncGraph.clearSettled(context: Context) =
         Unsettled(
             settings.read(),
             records.read(),
-            pending.read(),
+            pending.read().askingFor(settings.read().watched),
             helperRunning.value,
             shared.read(),
         )

@@ -102,6 +102,7 @@ fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
     val asking =
         pending
             .read()
+            .askingFor(settings.watched)
             .byEmulator
             .flatMap { (pkg, paths) -> paths.map { it to pkg } }
             .toMap()

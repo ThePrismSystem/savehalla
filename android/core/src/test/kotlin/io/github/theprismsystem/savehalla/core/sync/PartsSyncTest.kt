@@ -3,14 +3,18 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.foldersOf
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Apps that have some of their games in places and layouts of their own. */
 class PartsSyncTest : ShippedSyncFixture() {
@@ -238,6 +242,36 @@ class PartsSyncTest : ShippedSyncFixture() {
                 .single()
                 .savedIn,
         )
+    }
+
+    @Test
+    fun aGameInstalledInAPs3EmulatorIsForTheOthersToo() {
+        val id = GameIdentity("ps3", "NPUB31251", "NPUB31251", "NPUB31251", 0)
+        val installed =
+            LocalGame("/a/dev_hdd0/game/NPUB31251", 0, 0, "ps3", id, null, isFolder = true, installedBy = "aenu.aps3e")
+        val all = DefinitionLoader.loadAll()
+        assertTrue(listOf("aps3e", "rpcsx", "armsx3").all { name -> all.single { it.id == name }.plays(installed) })
+        val copied = LocalGame("/b/roms/Ruby.gba", 0, 0, "gba", null, null, installedBy = DAISY)
+        assertEquals(listOf("pokedaisy"), all.filter { it.plays(copied) }.map { it.id })
+    }
+
+    @Test
+    fun aChangedGameInTheAppsFolderKeepsItsMarks() {
+        put("$app/roms/Ruby (USA).gba")
+        run(DAISY)
+        stores.library.update { all ->
+            all.copy(games = all.games.map { it.copy(savedIn = setOf("x.y"), onlyInRomm = setOf("x.y")) })
+        }
+        put("$app/roms/Ruby (USA).gba", "a longer game")
+        run(DAISY)
+        val game =
+            stores.library
+                .read()
+                .games
+                .single()
+        assertEquals(13, game.size)
+        assertEquals(setOf("x.y"), game.savedIn)
+        assertEquals(setOf("x.y"), game.onlyInRomm)
     }
 
     @Test
