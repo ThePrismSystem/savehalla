@@ -21,12 +21,14 @@
     "homes": {
       "at": [
         {
-          "marker": "{android_data}/files/{folder}/user/savedata/{title_id}",
-          "path": "{android_data}/files/{folder}/user"
+          "marker": "{android_data}/files/{folder}/rom.3ds",
+          "path": "{android_data}/files/{folder}/user",
+          "games": "savedata/{title_id}"
         },
         {
-          "marker": "{android_data}/files/user/savedata/{title_id}",
-          "path": "{android_data}/files/user"
+          "marker": "{android_data}/files/rom.3ds",
+          "path": "{android_data}/files/user",
+          "games": "savedata/{title_id}"
         }
       ],
       "places": [

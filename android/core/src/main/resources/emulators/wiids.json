@@ -46,7 +46,8 @@
               "section": "paths",
               "key": "nand_root"
             }
-          }
+          },
+          "unless": "{android_data}/files/nsmbw/Saves"
         },
         {
           "marker": "{android_data}/files/brawl/NAND",
@@ -58,7 +59,8 @@
               "section": "paths",
               "key": "nand_root"
             }
-          }
+          },
+          "unless": "{android_data}/files/brawl/Saves"
         }
       ],
       "places": [
@@ -73,7 +75,7 @@
     "WiiDS at 1519b79, docs/SAVE_MANAGER.md: the folders of Mario Kart Wii (PAL) and New Super Mario Bros. Wii (USA), and that saves of mods are apart",
     "driftdroid rom/GameCatalog.kt: the games are RMCP01, SMNE01 and RSBE01, each of one region",
     "driftdroid saves/DolphinSaveImport.java: rksys.dat and wiimj2d.sav are the files that Dolphin has",
-    "runtime/include/nand_path.h: the NAND folder is NAND beside Config.toml, or [paths] nand_root. A mod played with the original's app has its saves in Saves/<key>",
+    "runtime/include/nand_path.h: the NAND folder is NAND beside Config.toml, or [paths] nand_root. For New Super Mario Bros. Wii and Brawl, it is that of the files first played, which NAND/.game names by a hash. Other files of the game, such as a mod or another dump, have theirs in Saves/<hash>/NAND",
     "argosy-sigil 2.0.0 docs/platforms/wii.md: dolphin_standalone keeps a save in Wii/title/<type>/<ID>/data"
   ]
 }

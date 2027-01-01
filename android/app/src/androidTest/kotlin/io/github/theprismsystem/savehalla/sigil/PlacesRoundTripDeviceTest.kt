@@ -67,7 +67,15 @@ class PlacesRoundTripDeviceTest {
     /** This definition with the folders of its games below the save root, where a test can write. */
     private fun EmulatorDefinition.below(): EmulatorDefinition {
         val homes = saveFolders?.homes ?: return this
-        val moved = homes.at.map { it.copy(marker = below(it.marker), path = below(it.path), from = null) }
+        val moved =
+            homes.at.map {
+                it.copy(
+                    marker = below(it.marker),
+                    path = below(it.path),
+                    from = null,
+                    unless = null,
+                )
+            }
         return copy(saveFolders = saveFolders?.copy(homes = homes.copy(at = moved)))
     }
 
@@ -75,15 +83,17 @@ class PlacesRoundTripDeviceTest {
         listOf("{volume}/Android/data/{package}/files", "{android_data}/files", "{app_data}/files", "{volume}")
             .fold(path) { at, folder -> at.replace(folder, "{root}") }
 
-    /** [setUp] has the folders by which an app shows that it has the game. */
+    /** [setUp] is the folder and [marker] the file by which an app shows that it has the game. */
     private fun roundTrip(
         pkg: String,
         game: GameIdentity,
         vararg files: String,
         setUp: String? = null,
+        marker: String? = null,
     ) {
         val here = File(work, "here")
         setUp?.let { folder -> listOf("here", "there").forEach { File(work, "$it/$folder").mkdirs() } }
+        marker?.let { file -> listOf("here", "there").forEach { File(work, "$it/$file").writeText("rom") } }
         files.forEach { File(here, it).apply { parentFile?.mkdirs() }.writeText(it) }
         val unit = File(work, "unit")
         val sent = assertIs<CollectResult.Collected>(collector.collect(request(pkg, here, game), unit))
@@ -91,7 +101,7 @@ class PlacesRoundTripDeviceTest {
         val pulled = restorer.restore(RestoreRequest(request(pkg, there, game), overwriteLocal = false), unit)
         assertIs<RestoreResult.Restored>(pulled, "$pulled")
         val written = there.walkTopDown().filter { it.isFile }.associate { it.relativeTo(there).path to it.readText() }
-        assertEquals(files.associateWith { it }, written)
+        assertEquals(files.associateWith { it }, written - listOfNotNull(marker))
         val again = assertIs<CollectResult.Collected>(collector.collect(request(pkg, there, game), File(work, "again")))
         assertEquals(sent.contentHash, again.contentHash)
     }
@@ -140,6 +150,7 @@ class PlacesRoundTripDeviceTest {
                 "${folder}user/extdata/game/0000000000000335/a/b",
                 "${folder}user/extdata/game/0000000000000335.format",
                 setUp = "${folder}user/savedata/$ID",
+                marker = "${folder}rom.3ds",
             )
         }
     }
@@ -152,6 +163,8 @@ class PlacesRoundTripDeviceTest {
         val unit = File(work, "unit")
         assertIs<CollectResult.Collected>(collector.collect(request("io.github.pocketnative", pocket, zelda), unit))
         val ctr = File(work, "ctr")
+        File(ctr, "Zelda").mkdirs()
+        File(ctr, "Zelda/rom.3ds").writeText("rom")
         val save = File(ctr, "Zelda/user/savedata/$ID/main").apply { parentFile?.mkdirs() }
         save.writeText("old")
         val values = File(ctr, "Zelda/user/savedata/$ID.secure").apply { writeText("old") }
