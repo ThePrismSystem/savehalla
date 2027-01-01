@@ -619,7 +619,10 @@ class DefinitionFixturesTest {
     @Test
     fun retroarchSyncsPerCore() {
         val retroarch = definition("retroarch")
-        assertEquals(listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"), retroarch.packages)
+        assertEquals(
+            listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32", "com.retroarch.quest"),
+            retroarch.packages,
+        )
         assertEquals(listOf("{android_data}/files", "{app_data}/files"), retroarch.saveRoot)
         assertTrue(retroarch.perCore)
         assertEquals(listOf("md", "gen", "smd"), retroarch.extensions["genesis"])

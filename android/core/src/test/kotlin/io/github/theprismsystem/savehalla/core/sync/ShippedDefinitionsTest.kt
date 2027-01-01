@@ -27,6 +27,8 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         listOf(
             Plain("org.dolphinemu.dolphinemu", "files", "GC/USA/Card A/01-GSHE-A.gci", "a.gcm", gshe),
             Plain("dev.eden.eden_emulator", "files", "$EDEN/$USER/$SWITCH/s", "a.xci", switch),
+            Plain("org.citron.citron_emu", "files", "$EDEN/$USER/$SWITCH/s", "a.xci", switch),
+            Plain("dev.lemon.lemon_emulator", "files", "$EDEN/$USER/$SWITCH/s", "a.nsz", switch),
             Plain("org.ppsspp.ppsspp", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
             Plain("org.ppsspp.ppssppduo", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
             Plain("com.github.stenzek.duckstation", "files", "memcards/A_1.mcd", "a.pbp", psx),
@@ -59,6 +61,14 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             ),
             Plain(
                 "com.armsx3",
+                "files/config",
+                "dev_hdd0/home/00000001/savedata/BLUS30443-A/s",
+                "PARAM.SFO",
+                ps3,
+                installed = "dev_hdd0/game/BLUS30443/PS3_GAME/PARAM.SFO",
+            ),
+            Plain(
+                "net.rpcsx",
                 "files/config",
                 "dev_hdd0/home/00000001/savedata/BLUS30443-A/s",
                 "PARAM.SFO",
@@ -105,6 +115,34 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             assertTrue("mlc01/usr/save/00050000/101C9500/user/80000001/s" in request.listing, app)
             stores.records.update { SyncRecords() }
         }
+    }
+
+    @Test
+    fun citronReadsItsOwnSaveFolderAndNotThatOfEden() {
+        game("a.xci", switch)
+        val config = "${data("org.citron.citron_emu")}/config/config.ini"
+        val eden = "[UI]\nPaths\\save_directory=$SHARED/Eden\nPaths\\nand_directory=$SHARED/Eden\n"
+        put(
+            config,
+            "$eden[Data%20Storage]\nglobal_custom_save_path_enabled=true\nglobal_custom_save_path=$SHARED/C/nand",
+        )
+        put("$SHARED/Eden/user/save/0000000000000000/$USER/$SWITCH/old")
+        put("$SHARED/C/nand/user/save/0000000000000000/$USER/$SWITCH/s")
+        val request = collected("org.citron.citron_emu")
+        assertEquals(mapOf("nand" to "$SHARED/C/nand"), request.redirects)
+        assertTrue("$EDEN/$USER/$SWITCH/s" in request.listing, "${request.listing}")
+        assertTrue(request.listing.none { it.endsWith("old") })
+    }
+
+    @Test
+    fun rpcsxSyncsTheUserInUse() {
+        val root = "${data("net.rpcsx")}/config"
+        put("$root/dev_hdd0/game/BLUS30443/PS3_GAME/PARAM.SFO")
+        identities["PARAM.SFO"] = ps3
+        roms += rom(20, ps3.titleId, "ps3")
+        prefs("net.rpcsx", text("active_user", "00000002"), "app_prefs")
+        listOf("00000001", "00000002").forEach { put("$root/dev_hdd0/home/$it/savedata/BLUS30443-A/s") }
+        assertEquals("00000002", collected("net.rpcsx").profile)
     }
 
     @Test

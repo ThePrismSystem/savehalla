@@ -1,0 +1,25 @@
+{
+  "id": "lemon",
+  "name": "Lemon",
+  "family": "yuzu",
+  "packages": [
+    "dev.lemon.lemon_emulator",
+    "dev.lemon.lemon_emulator.nightly",
+    "dev.lemon.lemon_emulator.experimental",
+    "dev.lemon.lemon_emulator.lite",
+    "dev.legacy.lemon_emulator",
+    "com.antutu.ABenchMark",
+    "com.miHoYo.Yuanshen"
+  ],
+  "labels": {
+    "com.antutu.ABenchMark": "Lemon Spoofed",
+    "com.miHoYo.Yuanshen": "Lemon Optimized"
+  },
+  "layout": "lemon",
+  "sources": [
+    "Lemon at d420dac, src/android/app/build.gradle.kts: the apps, the .nightly and .experimental endings, and the labels of the flavors with the package name of another app, from appNameBase",
+    "Lemon at d420dac, src/android/app/src/main/jni/android_config.cpp: gamedirs, nand_directory and save_directory are those of Eden",
+    "Lemon src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: the newer save folders are used when they exist",
+    "argosy-sigil 2.0.0 docs/platforms/switch.md: layout lemon is that of the yuzu forks"
+  ]
+}

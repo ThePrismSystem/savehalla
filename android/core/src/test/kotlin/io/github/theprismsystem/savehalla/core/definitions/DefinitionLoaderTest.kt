@@ -35,16 +35,19 @@ class DefinitionLoaderTest {
                 "banana-native",
                 "cemu",
                 "citra-mmj",
+                "citron",
                 "dolphin",
                 "duckstation",
                 "eden",
                 "fractal",
                 "hakux",
+                "lemon",
                 "melonds",
                 "nethersx2",
                 "peanuts",
                 "ppsspp",
                 "retroarch",
+                "rpcsx",
                 "vita3k",
                 "watermelonds",
                 "xendroid",
@@ -107,8 +110,44 @@ class DefinitionLoaderTest {
 
     @Test
     fun packagesAreUnique() {
-        val packages = all.flatMap { it.packages }
+        val packages = all.flatMap { it.packages - it.labels.keys }
         assertEquals(packages.size, packages.toSet().size)
+    }
+
+    @Test
+    fun aPackageOfAnotherAppIsToldByItsLabel() {
+        val game = "com.miHoYo.Yuanshen"
+
+        fun named(label: String?) = all.installed { pkg -> label.takeIf { pkg == game } }.forPackage(game)?.name
+        assertEquals("Eden", named("Eden Optimized"))
+        assertEquals("Lemon", named("Lemon Optimized"))
+        assertNull(named("Genshin Impact"))
+        assertNull(named(null))
+        val others = all.installed { null }
+        assertEquals("Eden", others.forPackage("dev.eden.eden_emulator")?.name)
+    }
+
+    @Test
+    fun aSharedPackageNeedsADifferentLabelInEachDefinition() {
+        fun definition(
+            id: String,
+            labels: String,
+        ) = """{"id":"$id","name":"X","packages":["com.x"],"layout":"x","platforms":["n64"],$labels""" +
+            """"extensions":{"n64":["z64"]},"saveRoot":["/x"]}"""
+
+        fun label(name: String) = """"labels":{"com.x":"$name"},"""
+        assertEquals(
+            all.size + 2,
+            DefinitionLoader.loadAll(listOf(definition("a", label("A")), definition("b", label("B")))).size,
+        )
+        listOf(label("A"), "").forEach { second ->
+            assertFailsWith<IllegalArgumentException> {
+                DefinitionLoader.loadAll(listOf(definition("a", label("A")), definition("b", second)))
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DefinitionLoader.loadAll(listOf(definition("a", """"labels":{"com.y":"Y"},""")))
+        }
     }
 
     @Test

@@ -13,8 +13,8 @@ object SaveFamilies {
                 setOf("duckstation", "armsx1", "swanstation", "mednafen_psx_hw", "mednafen_psx", "pcsx_rearmed"),
             "psp" to setOf("ppsspp_standalone", "ppsspp"),
             "nds" to setOf("melonds", "libretro", "melondsds", "desmume"),
-            "ps3" to setOf("aps3e", "armsx3"),
-            "switch" to setOf("eden", "peanuts"),
+            "ps3" to setOf("aps3e", "armsx3", "rpcs3"),
+            "switch" to setOf("eden", "citron", "lemon", "peanuts"),
         )
 
     /** The layouts whose saves of a [platform] game an emulator with [layout] can take, its own included. */

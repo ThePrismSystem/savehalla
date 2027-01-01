@@ -38,7 +38,7 @@ Some emulators can use the saves of one another. The list is in
 
 ## Eden
 
-- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which uses the ID of a game), `dev.igawa6.edenduo`
+- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.eden.eden_nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which has the package name of a game: SaveHalla uses it only if Android shows the name "Eden Optimized"), `dev.igawa6.edenduo`
 - Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
@@ -47,6 +47,22 @@ Some emulators can use the saves of one another. The list is in
 - Save layout in sigil: `eden`
 - Game IDs: the `header_key` in `keys/prod.keys` in the save folder, for games with an encrypted header
 - Save states: not backed up
+
+## Citron Neo
+
+- Packages: `org.citron.citron_emu`, `org.citron.citron_emu.ea`
+- Moved saves: `[Data%20Storage] global_custom_save_path` in `config/config.ini` names the folder that replaces `nand`. Citron Neo does not use the save folder and NAND folder settings of Eden
+- A save folder for one game: only Citron Neo on a computer can set it. SaveHalla does not read it
+- Save layout in sigil: `citron`
+- It does not open `.nsz` and `.xcz` files
+- All other facts are the same as for Eden.
+
+## Lemon
+
+- Packages: `dev.lemon.lemon_emulator`, `dev.lemon.lemon_emulator.lite`, `dev.lemon.lemon_emulator.nightly`, `dev.lemon.lemon_emulator.experimental`, `dev.legacy.lemon_emulator`
+- Packages with the name of a different app: `com.antutu.ABenchMark`, if Android shows the name "Lemon Spoofed", and `com.miHoYo.Yuanshen`, if Android shows the name "Lemon Optimized"
+- Save layout in sigil: `lemon`
+- All other facts are the same as for Eden.
 
 ## Azahar
 
@@ -133,7 +149,7 @@ stops, and the Status screen shows the cause.
 
 ## PPSSPP
 
-- Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`, `org.ppsspp.ppssppduo` (PPSSPP Duo)
+- Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`, `org.ppsspp.ppsspplegacy`, `org.ppsspp.ppssppduo` (PPSSPP Duo)
 - Systems: PSP
 - Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`. For a folder from Android's file picker, this applies only if the folder is at the top of its volume. Thus PPSSPP makes a `PSP` folder in a folder such as `roms/psp`.
 - Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, which is the last folder of the game browser
@@ -158,6 +174,14 @@ stops, and the Status screen shows the cause.
 - Installed games: each folder in `dev_hdd0/game` that holds `PS3_GAME/PARAM.SFO` or `PARAM.SFO`
 - Save layout in sigil: `aps3e`
 - Save states: not backed up
+
+## RPCSX
+
+- Packages: `net.rpcsx`
+- Save folder: `{android_data}/files/config`
+- Users: SaveHalla uses the user that `active_user` names in `{app_data}/shared_prefs/app_prefs.xml`
+- Save layout in sigil: `rpcs3`
+- All other facts are the same as for aPS3e.
 
 ## ARMSX3
 
@@ -250,7 +274,7 @@ these times. If there is a title update in `TDATA/<title id>/$u`, the save inclu
 
 ## RetroArch
 
-- Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`
+- Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`, `com.retroarch.quest`
 - Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast
 - Settings: `retroarch.cfg` in `{android_data}/files`, else `{app_data}/files`
 - Save layout in sigil: the library name of the game's core without `_libretro`, such as `mgba`

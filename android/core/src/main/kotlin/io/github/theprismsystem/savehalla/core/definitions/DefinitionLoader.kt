@@ -23,16 +23,19 @@ object DefinitionLoader {
             "banana-native",
             "cemu",
             "citra-mmj",
+            "citron",
             "dolphin",
             "duckstation",
             "eden",
             "fractal",
             "hakux",
+            "lemon",
             "melonds",
             "nethersx2",
             "peanuts",
             "ppsspp",
             "retroarch",
+            "rpcsx",
             "vita3k",
             "watermelonds",
             "xendroid",
@@ -46,7 +49,11 @@ object DefinitionLoader {
     fun loadAll(extra: List<String> = emptyList()): List<EmulatorDefinition> =
         (builtIn + extra.map { definition(json.parseToJsonElement(it).jsonObject) }).also { all ->
             requireDistinct("ID", all.map { it.id })
-            requireDistinct("package", all.flatMap { it.packages })
+            val labelled = all.flatMap { it.labels.entries }
+            val own = all.flatMap { it.packages - it.labels.keys }
+            requireDistinct("package", own)
+            requireDistinct("package and label", labelled.map { "${it.key} ${it.value}" })
+            require(labelled.none { it.key in own }) { "A package with a label needs one in each definition" }
         }
 
     private fun definition(own: JsonObject): EmulatorDefinition =
@@ -86,6 +93,17 @@ internal fun withFamily(
     val sources = listOf(shared, own).mapNotNull { it["sources"] }.flatMap { it.jsonArray }
     return JsonObject(shared + (own - "family") + ("sources" to JsonArray(sources)))
 }
+
+/**
+ * These definitions without the packages that are another app's on this device. Some builds take the package name of
+ * a well-known app, so such a package counts only while Android shows the label of the emulator. [label] gives that,
+ * or null for an app that isn't installed.
+ */
+fun List<EmulatorDefinition>.installed(label: (String) -> String?): List<EmulatorDefinition> =
+    map { definition ->
+        val others = definition.labels.filter { (pkg, expected) -> label(pkg) != expected }.keys
+        definition.copy(packages = definition.packages - others, labels = definition.labels - others)
+    }
 
 /** The definition of the emulator [pkg], with the name of that very app where its definition is for several. */
 fun List<EmulatorDefinition>.forPackage(pkg: String): EmulatorDefinition? =

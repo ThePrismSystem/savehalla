@@ -4,7 +4,8 @@
   "packages": [
     "org.ppsspp.ppsspp",
     "org.ppsspp.ppssppgold",
-    "org.ppsspp.ppssppduo"
+    "org.ppsspp.ppssppduo",
+    "org.ppsspp.ppsspplegacy"
   ],
   "names": {
     "org.ppsspp.ppssppduo": "PPSSPP Duo"
@@ -44,7 +45,8 @@
   "stateMakers": {
     "org.ppsspp.ppsspp": "ppsspp",
     "org.ppsspp.ppssppgold": "ppsspp",
-    "org.ppsspp.ppssppduo": "ppsspp"
+    "org.ppsspp.ppssppduo": "ppsspp",
+    "org.ppsspp.ppsspplegacy": "ppsspp"
   },
   "gameFolders": [
     {
@@ -62,7 +64,8 @@
     "Core/System.cpp GetSysDirectory: a memory stick folder that is itself named PSP, in any case, is the PSP folder",
     "UI/NativeApp.cpp: without memstick_dir.txt, Android 10 and older use shared storage",
     "PPSSPP Duo (a PPSSPP fork) android/build.gradle.kts: the duo flavor is org.ppsspp.ppssppduo; UI/NativeApp.cpp reads memstick_dir.txt as PPSSPP does",
-    "Common/File/Path.cpp GetFilename and Common/File/AndroidContentURI.cpp GetLastPart: the name of a folder from Android's picker is its whole path below the volume"
+    "Common/File/Path.cpp GetFilename and Common/File/AndroidContentURI.cpp GetLastPart: the name of a folder from Android's picker is its whole path below the volume",
+    "android/build.gradle.kts: the legacy flavor is org.ppsspp.ppsspplegacy, made for shared storage"
   ],
   "saveRootHolds": "PSP"
 }

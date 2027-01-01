@@ -21,13 +21,6 @@
     ]
   },
   {
-    "id": "rpcsx",
-    "name": "RPCSX",
-    "packages": [
-      "net.rpcsx"
-    ]
-  },
-  {
     "id": "ax360e",
     "name": "aX360e",
     "packages": [

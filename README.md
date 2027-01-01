@@ -65,6 +65,8 @@ The screenshots show sample games. The screen has the same size as the top scree
 |---|---|---|
 | Dolphin, including DolphinCS | GameCube, Wii | Yes |
 | Eden, including Eden Duo | Switch | No |
+| Citron Neo | Switch | No |
+| Lemon | Switch | No |
 | Azahar, including Azahar RF | 3DS | Yes |
 | 3comp | 3DS | No |
 | Citra MMJ | 3DS | No |
@@ -75,6 +77,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
 | Vita3K, including Vita3K+ | PS Vita | No |
 | aPS3e | PS3 | No |
+| RPCSX | PS3 | No |
 | ARMSX3 | PS3 | No |
 | Cemu | Wii U | No |
 | Fractal | Wii U | No |

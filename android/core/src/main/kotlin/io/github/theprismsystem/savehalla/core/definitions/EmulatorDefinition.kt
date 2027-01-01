@@ -67,6 +67,8 @@ data class EmulatorDefinition(
     val skipEmptyRoots: Boolean = false,
     /** What each package is called, where [name] is that of a family of apps or of another one in it. */
     val names: Map<String, String> = emptyMap(),
+    /** The label Android shows for a package whose name is that of another app, by which the two are told apart. */
+    val labels: Map<String, String> = emptyMap(),
     /** The key file the player gave the emulator, a [PathTemplate], which its encrypted games are read with. */
     val keyFile: String? = null,
     /**
@@ -79,6 +81,7 @@ data class EmulatorDefinition(
 ) {
     init {
         require(!(perCore && melonSaves != null)) { "$id can't both save per core and place saves as melonDS does" }
+        require(packages.containsAll(labels.keys)) { "$id has a label for a package it doesn't have" }
     }
 
     /** The name of [pkg] in [stateMakers]. */

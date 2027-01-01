@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.data.DataChoice
 import io.github.theprismsystem.savehalla.core.data.DataFolder
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.installed
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.DiscHeaders
@@ -183,7 +184,10 @@ class SyncGraph private constructor(
                 }
             }
         }
-    val definitions: List<EmulatorDefinition> = DefinitionLoader.loadAll(extraDefinitions(context))
+    private val shipped = DefinitionLoader.loadAll(extraDefinitions(context))
+
+    /** Looked at anew each time, as the player can install an app while SaveHalla runs. */
+    val definitions: List<EmulatorDefinition> get() = shipped.installed(labelOf)
     private val http = OkHttpClient()
 
     /** SaveHalla's own updates. */
