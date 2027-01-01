@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.update
 
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -134,7 +135,14 @@ class Updater(
         state.update { it.copy(installing = update, problem = null) }
         // The player can leave Android's question without an answer, and nothing syncs until this ends.
         val result =
-            withTimeoutOrNull(ANSWER_MS) { installer.install(apk, mayAsk = !update.automatic) } ?: InstallResult.FAILED
+            try {
+                withTimeoutOrNull(ANSWER_MS) { installer.install(apk, mayAsk = !update.automatic) }
+                    ?: InstallResult.FAILED
+            } catch (e: CancellationException) {
+                // The installer gave up its session, so no later start may take this update for done.
+                state.update { it.copy(installing = null) }
+                throw e
+            }
         if (result != InstallResult.INSTALLED) {
             val problem = UpdateProblem.NOT_INSTALLED.takeIf { result == InstallResult.FAILED }
             val asksFor =
@@ -162,6 +170,6 @@ class Updater(
     }
 
     private companion object {
-        const val ANSWER_MS = 3L * 60 * 1000
+        const val ANSWER_MS = 60_000L
     }
 }

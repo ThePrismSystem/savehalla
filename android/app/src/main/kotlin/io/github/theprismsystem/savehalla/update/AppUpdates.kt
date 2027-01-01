@@ -42,7 +42,13 @@ class AppUpdates(
 
     /** Why SaveHalla can't update itself without the player, or null when it can. */
     fun block(settings: Settings): AutoBlock? =
-        autoBlock(settings.starter == StartFile.STARTER, installer(), context.packageName, asks)
+        autoBlock(
+            settings.starter == StartFile.STARTER,
+            installer(),
+            context.packageName,
+            asks,
+            mayInstall || !settings.autoUpdate,
+        )
 
     /** Whether the player lets SaveHalla install apps. */
     val mayInstall: Boolean get() = context.packageManager.canRequestPackageInstalls()

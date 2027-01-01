@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
 /** A restore from the Versions screen waits its turn, and never writes a running emulator's save. */
@@ -81,6 +82,31 @@ class VersionsEndToEndDeviceTest {
                 done.complete(Unit)
             }
             e2e.await("the restore") { open.state.value?.message is VersionsMessage.Restored }
+            assertContentEquals(data(first), e2e.read(SAVE)?.let(::data))
+        }
+    }
+
+    /** What is left of a closed emulator could go on with the save it read, so a restore ends it first. */
+    @Test
+    fun aRestoreEndsWhatIsLeftOfTheEmulator() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val romm = e2e.admin()
+            e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
+            val first = e2e.playOnce()
+            val version = e2e.uploaded(romm, romm.romId(DISC), e2e.slot()).first.getInt("id")
+            e2e.playAndLeave()
+            val open = VersionsViewModel(e2e.app)
+            rule.runOnUiThread { open.open(File(e2e.folder, DISC).path) }
+            e2e.await("the version in the list") {
+                open.state.value
+                    ?.rows
+                    .orEmpty()
+                    .any { it.id == version }
+            }
+            val row = checkNotNull(open.state.value?.rows).single { it.id == version }
+            rule.runOnUiThread { open.restore(OlderSave.InRomm(row)) }
+            e2e.await("the restore") { open.state.value?.message is VersionsMessage.Restored }
+            assertFalse(e2e.isLeft(), "the restore left the process")
             assertContentEquals(data(first), e2e.read(SAVE)?.let(::data))
         }
     }

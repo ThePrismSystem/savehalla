@@ -69,6 +69,10 @@ internal const val STAND_IN_PACKAGE = "io.github.theprismsystem.savehalla.fakeem
 
 /** An app that every Android has and nothing opens, which stands in for a second emulator. */
 internal const val SECOND_PACKAGE = "com.android.htmlviewer"
+
+/** Longer than an emulator can still write its save after it closed. */
+private const val SETTLED_MS = 8_000L
+
 internal const val SECOND_FILES = "/storage/emulated/0/Android/data/$SECOND_PACKAGE/files"
 internal const val STATE = "GSHE01.s01"
 internal const val FILES = "/storage/emulated/0/Android/data/$STAND_IN_PACKAGE/files"
@@ -253,6 +257,22 @@ class EndToEnd(
     fun closeStandIn() {
         shell("am force-stop $STAND_IN_PACKAGE")
     }
+
+    /**
+     * Starts the stand-in, which writes a new save and closes itself. Android can keep its process, which [isLeft]
+     * tells. Waits until it can't be writing any more, and returns the save.
+     */
+    fun playAndLeave(): ByteArray {
+        val before = read(SAVE)
+        shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity")
+        await("the stand-in's new save") { read(SAVE)?.contentEquals(before) == false }
+        val closedAt = System.currentTimeMillis()
+        await("the stand-in to settle") { System.currentTimeMillis() - closedAt > SETTLED_MS }
+        return checkNotNull(read(SAVE))
+    }
+
+    /** Whether a process of the stand-in is there. A save must never be written beside one. */
+    fun isLeft(): Boolean = shell("pidof $STAND_IN_PACKAGE").isNotBlank()
 
     /**
      * Starts the stand-in and waits for its new save and state, running [check] each time it looks.

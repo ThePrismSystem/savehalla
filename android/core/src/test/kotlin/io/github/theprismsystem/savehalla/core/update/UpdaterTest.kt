@@ -3,6 +3,9 @@ package io.github.theprismsystem.savehalla.core.update
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -178,6 +181,19 @@ class UpdaterTest {
             apk()
             waits = true
             assertEquals(InstallResult.FAILED, install())
+            assertNull(updater.read().installing)
+            assertNull(updater.step.value)
+        }
+
+    @Test
+    fun anInstallThatIsCancelledIsNotTakenForDone() =
+        runTest {
+            offer()
+            apk()
+            waits = true
+            val job = launch { install() }
+            while (updater.read().installing == null) delay(1)
+            job.cancelAndJoin()
             assertNull(updater.read().installing)
             assertNull(updater.step.value)
         }

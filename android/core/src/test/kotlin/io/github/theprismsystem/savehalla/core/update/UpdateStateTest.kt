@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.update
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -59,8 +60,35 @@ class UpdateStateTest {
 
     @Test
     fun aHelperStartedByHandBlocks() {
-        assertEquals(AutoBlock.RUN_SCRIPT, autoBlock(true, null, "own"))
+        assertEquals(AutoBlock.RUN_SCRIPT, autoBlock(true, null, "own", mayInstall = false))
+        assertEquals(AutoBlock.NOT_ALLOWED, autoBlock(false, null, "own", mayInstall = false))
         assertEquals(AutoBlock.ANDROID_ASKS, autoBlock(true, null, "own", androidAsks = true))
         assertEquals(AutoBlock.OTHER_INSTALLER, autoBlock(true, "com.android.vending", "own"))
+    }
+
+    private fun turn(
+        on: Boolean = true,
+        block: AutoBlock? = null,
+        busy: InstallBlockers = blockers(),
+    ) = runBlocking { autoTurn(on, block, busy) }
+
+    private fun blockers(
+        isOnScreen: Boolean = false,
+        isUploading: Boolean = false,
+        isSyncing: Boolean = false,
+        emulatorRuns: Boolean = false,
+    ) = InstallBlockers(isOnScreen, isUploading, isSyncing) { emulatorRuns }
+
+    @Test
+    fun anAutomaticUpdateWaitsForEachThingItWouldInterrupt() {
+        assertEquals(AutoTurn.NOW, turn())
+        assertEquals(AutoTurn.LATER, turn(busy = blockers(isOnScreen = true)))
+        assertEquals(AutoTurn.LATER, turn(busy = blockers(isUploading = true)))
+        assertEquals(AutoTurn.LATER, turn(busy = blockers(isSyncing = true)))
+        assertEquals(AutoTurn.LATER, turn(busy = blockers(emulatorRuns = true)))
+        // The player can still allow it.
+        assertEquals(AutoTurn.LATER, turn(block = AutoBlock.NOT_ALLOWED))
+        assertEquals(AutoTurn.NONE, turn(on = false))
+        (AutoBlock.entries - AutoBlock.NOT_ALLOWED).forEach { assertEquals(AutoTurn.NONE, turn(block = it), "$it") }
     }
 }

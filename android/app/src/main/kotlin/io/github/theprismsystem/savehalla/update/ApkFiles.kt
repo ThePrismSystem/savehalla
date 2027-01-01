@@ -18,7 +18,10 @@ object ApkFiles {
         file: File,
     ): ApkFacts? {
         val manager = context.packageManager
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+
+        // The first versions of Android 13 read the signers of a file only for the old flag.
+        @Suppress("DEPRECATION")
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             manager.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
@@ -41,11 +44,8 @@ object ApkFiles {
     }
 
     private fun factsOf(info: PackageInfo): ApkFacts {
-        val signers =
-            info.signingInfo
-                ?.apkContentsSigners
-                .orEmpty()
-                .map { hex(it.toByteArray()) }
+        @Suppress("DEPRECATION")
+        val signers = (info.signingInfo?.apkContentsSigners ?: info.signatures).orEmpty().map { hex(it.toByteArray()) }
         return ApkFacts(info.packageName, info.longVersionCode, signers.toSet())
     }
 
