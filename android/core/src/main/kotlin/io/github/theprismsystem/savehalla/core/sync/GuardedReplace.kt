@@ -70,6 +70,7 @@ internal class GuardedReplace(
         private val pass: PullPass,
         private val kept: KeptCopy,
     ) {
+        val before = BeforeWrites(pass)
         private val copied = kept.origins().map(pass.run::realPath).toSet()
         private val noted = HashSet<String>()
         private var asked = TimeSource.Monotonic.markNow()
@@ -86,7 +87,10 @@ internal class GuardedReplace(
             if (stopped) throw IOException("The emulator started")
             if (!noted.add(path)) return
             val there = pass.access.exists(path)
-            if (there && pass.run.realPath(path) !in copied) kept.add(listOf(path), pass.access::copy)
+            if (there && pass.run.realPath(path) !in copied) {
+                kept.add(listOf(path), pass.access::copy)
+                before.note(listOf(path))
+            }
             kept.noteWrite(path, added = !there)
         }
     }
@@ -101,6 +105,7 @@ internal class GuardedReplace(
         val key = GameKey(pass.run.pkg, target.game.path)
         records.update { it.copy(pendingPutBacks = it.pendingPutBacks + (key to copy.folder.path)) }
         val writes = Writes(pass, copy)
+        writes.before.note(copy.origins())
         return when (val result = written(writes, write)) {
             is RestoreResult.Restored -> {
                 records.update { all -> done(all, result).let { it.copy(pendingPutBacks = it.pendingPutBacks - key) } }
@@ -109,7 +114,7 @@ internal class GuardedReplace(
                 PullOutcome.Pulled
             }
             RestoreResult.Conflict -> PullOutcome.Conflict.also { untouched(copy, key) }
-            is RestoreResult.Refused -> refused(pass, target, copy, result, writes.stopped)
+            is RestoreResult.Refused -> refused(pass, target, copy, result, writes)
         }
     }
 
@@ -129,7 +134,7 @@ internal class GuardedReplace(
         target: GameTarget,
         kept: KeptCopy,
         result: RestoreResult.Refused,
-        stopped: Boolean,
+        writes: Writes,
     ): PullOutcome {
         val pkg = pass.run.pkg
         val key = GameKey(pkg, target.game.path)
@@ -144,6 +149,7 @@ internal class GuardedReplace(
             records.failed(target, pkg, PullRunner.INCOMPLETE)
             return PullOutcome.Incomplete
         }
+        val back = writes.before.putBack(kept)
         if (touched) {
             records.update { it.copy(pendingPutBacks = it.pendingPutBacks - key) }
             if (kept.origins().isEmpty()) kept.discard()
@@ -151,13 +157,13 @@ internal class GuardedReplace(
             untouched(kept, key)
         }
         return when {
-            stopped -> PullOutcome.Running
+            writes.stopped -> PullOutcome.Running
             why is Refusal.PickProfile ->
                 PullOutcome
                     .NeedsProfile(
                         why.profiles,
                     ).also { records.failed(target, pkg, why.message) }
-            else -> records.failed(target, pkg, why.message)
+            else -> records.failed(target, pkg, why.message).let { PullOutcome.Failed(why.message, back) }
         }
     }
 

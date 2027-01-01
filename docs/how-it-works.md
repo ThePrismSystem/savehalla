@@ -480,8 +480,8 @@ to find the game of each save on the device and in RomM:
   hash, in that order.
 
 If a save has the ID of a RomM game, but SaveHalla cannot find the file of that game, the Emulators
-screen gives the name of the game. An update or DLC file of a Switch game is not a game of its own.
-SaveHalla finds this out from the ID in the file, and shows only the base game. If SaveHalla does not
+screen gives the name of the game. An update or DLC file of a Switch or PS3 game is not a game of its own.
+SaveHalla finds this out from the file, and shows only the base game. If SaveHalla does not
 find a file of the base game, it uses the update or DLC file for the save.
 
 SaveHalla cannot always find a game that you renamed if its only save is in RomM. This occurs when

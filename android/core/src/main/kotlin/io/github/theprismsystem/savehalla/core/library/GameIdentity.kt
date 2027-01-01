@@ -12,11 +12,11 @@ data class GameIdentity(
     val saveId: String,
     val rawSerial: String,
     val features: Int,
-    /** Whether sigil could read that it's a Switch update or DLC, which takes the console's keys. */
+    /** Whether its file says that it's an update or DLC. To read that of a Switch file, sigil needs the keys. */
     val addOn: Boolean = false,
     /** The two letters after the ID of a GameCube or Wii disc. A mod can have the ID of its game, but other letters. */
     val maker: String? = null,
 ) {
-    /** A Switch update or DLC. [titleId] is then that of the game it is for. */
+    /** A Switch or PS3 update or DLC. [titleId] is then that of the game it is for. */
     val isAddOn: Boolean get() = addOn || (PlatformSlugs.same(platform, "switch") && TitleIds.isOfAddOn(rawSerial))
 }

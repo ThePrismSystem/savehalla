@@ -95,7 +95,7 @@ Some emulators can use the saves of one another. The list is in
 - SaveHalla backs up and restores a game only after you add it to Pocket Native
 - Not synced: saves of Download Play. Versions before 0.7.0 kept saves in a different folder, so update Pocket Native and open it one time
 - Save states: Pocket Native has none
-- Not tested on a device with real saves
+- A backup was tested on an AYN Thor
 
 ## ctrnative
 
@@ -105,7 +105,7 @@ Some emulators can use the saves of one another. The list is in
 - Save layout in sigil: `azahar`. The files of a save are the same as in Azahar. `<title ID>.secure` goes with the save, because some games use its values to refuse an older save
 - SaveHalla backs up and restores a game only after you start it one time in ctrnative
 - Save states: ctrnative has none
-- Not tested on a device with real saves
+- A backup and a restore were tested on an AYN Thor, with a save that we made
 
 ## WiiDS
 
@@ -232,6 +232,7 @@ stops, and the Status screen shows the cause.
 - Memory cards: `memory_card_slot_1` and `memory_card_slot_2` in the same file name the cards in `memcards`. If one slot is empty, SaveHalla uses only the card in the other slot. A game can have cards of its own, which `{android_data}/files/app-state/per-game-settings.json` names
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates/<serial> (<CRC>).<slot>.p2s`. Other PlayStation 2 emulators do not get them
+- Not tested on a device with real saves
 
 ## Play
 
@@ -319,6 +320,7 @@ back up the saves of that game, and the Status screen tells you.
 - Packages: `dev.dfd.fractal`
 - Save folder: the folder that `path` names in `{app_data}/shared_prefs/data_folder.xml`, else as in Cemu. Fractal and SaveHalla use that folder only while Fractal has access to all files
 - All other facts are the same as for Cemu.
+- Not tested on a device with real saves
 
 ## hakuX
 
@@ -424,6 +426,7 @@ for the test.
 - Save layout in sigil: `flycast_standalone`
 - Save states: `<game file name>.state` and `<game file name>_<slot>.state`
 - Not synced: arcade games
+- Not tested on a device with real saves
 
 ## Gopher64
 

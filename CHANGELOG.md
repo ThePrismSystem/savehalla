@@ -45,6 +45,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If you keep the saves of a game the same in two emulators, SaveHalla no longer sends one save to RomM from
   both of them.
 - If you turn off or remove an emulator, SaveHalla no longer asks which RomM game its games are.
+- SaveHalla no longer shows the update and DLC packages of a PS3 game as more games. Before, a game and its
+  update could both upload the same save.
+- If a download to a shared memory card fails, SaveHalla puts the card back. It no longer asks which save to
+  keep for the other games on that card.
 
 ## [0.1.0-alpha.13] - 2027-01-01
 

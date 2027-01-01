@@ -37,7 +37,7 @@ data class LocalGame(
     /** Its ID, or an update's or DLC's game's. Empty when the file gives none. */
     val titleId: String get() = identity?.titleId.orEmpty()
 
-    /** A Switch update or DLC that is no game of its own. */
+    /** A Switch or PS3 update or DLC that is no game of its own. */
     val isAddOn: Boolean get() = identity?.isAddOn == true && !standsIn
 }
 
