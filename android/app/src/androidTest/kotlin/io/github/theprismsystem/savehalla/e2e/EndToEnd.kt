@@ -317,6 +317,9 @@ class EndToEnd(
     /** The copies SaveHalla kept of the stand-in's card file before pulls replaced it. */
     fun safetyCopies(): List<File> = File(app.filesDir, "safety").walkTopDown().filter { it.name == SAVE_NAME }.toList()
 
+    /** The slot a backup of the stand-in's saves goes to. */
+    fun slot(): String = graph.settings.read().let { it.uploadSlot(checkNotNull(it.deviceId), STAND_IN_PACKAGE) }
+
     /** Waits for RomM to hold one save of [romId] in [slot] and the stand-in's state. Returns both. */
     fun uploaded(
         romm: RommAdmin,

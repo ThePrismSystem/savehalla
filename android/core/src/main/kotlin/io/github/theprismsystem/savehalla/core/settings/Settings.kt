@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.settings
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.retroarch.CoreAnswers
 import io.github.theprismsystem.savehalla.core.share.SameSaves
@@ -82,8 +83,8 @@ data class Settings(
      * this device, with the start of its ID. So two devices with the same name don't share it, and
      * a backup never replaces a save another device made.
      *
-     * [build] is the emulator package when the player watches more than one of the same emulator. RomM
-     * keeps a number of versions per slot, so in one slot the builds would push out each other's.
+     * [build] is the emulator's package. RomM keeps a number of versions per slot, so in one slot two
+     * emulators would push out each other's. An earlier version left it out when only one was in use.
      */
     fun uploadSlot(
         deviceId: String,
@@ -98,7 +99,7 @@ data class Settings(
 
     /**
      * The slots this device's saves of a game [pkg] plays go to in the current mode. In a backup these
-     * are the device's slot, that of the build alone and, for alpha.1, the device name.
+     * are the device's slot of an earlier version, that of the build alone and, for alpha.1, the device name.
      */
     fun versionSlots(
         deviceId: String,
@@ -157,5 +158,14 @@ enum class SyncMode {
     TWO_WAY,
 }
 
-/** The watch that tells the helper these settings' emulators and holds. */
-fun Settings.watchRequest(id: Long): Watch = Watch(id, watched.toList(), holds)
+/**
+ * The watch that tells the helper these settings' emulators and holds. One that [definitions] don't have is left out:
+ * its package can be another app's now.
+ */
+fun Settings.watchRequest(
+    id: Long,
+    definitions: List<EmulatorDefinition>,
+): Watch {
+    val known = copy(watched = watched.filter { definitions.forPackage(it) != null }.toSet())
+    return Watch(id, known.watched.toList(), known.holds)
+}

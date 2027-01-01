@@ -14,7 +14,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -26,6 +25,7 @@ class DefinitionLoaderTest {
         assertEquals(
             listOf(
                 "3comp",
+                "alpine",
                 "aps3e",
                 "armsx1",
                 "armsx2",
@@ -34,16 +34,24 @@ class DefinitionLoaderTest {
                 "azahar",
                 "banana-native",
                 "cemu",
+                "citra-mmj",
+                "citron",
                 "dolphin",
                 "duckstation",
                 "eden",
+                "emucorex",
+                "fractal",
                 "hakux",
+                "lemon",
+                "melonds",
                 "nethersx2",
                 "peanuts",
                 "ppsspp",
                 "retroarch",
+                "rpcsx",
                 "vita3k",
                 "watermelonds",
+                "x360-mobile",
                 "xendroid",
             ),
             all.map { it.id }.sorted(),
@@ -104,8 +112,44 @@ class DefinitionLoaderTest {
 
     @Test
     fun packagesAreUnique() {
-        val packages = all.flatMap { it.packages }
+        val packages = all.flatMap { it.packages - it.labels.keys }
         assertEquals(packages.size, packages.toSet().size)
+    }
+
+    @Test
+    fun aPackageOfAnotherAppIsToldByItsLabel() {
+        val game = "com.miHoYo.Yuanshen"
+
+        fun named(label: String?) = all.installed { pkg -> label.takeIf { pkg == game } }.forPackage(game)?.name
+        assertEquals("Eden", named("Eden Optimized"))
+        assertEquals("Lemon", named("Lemon Optimized"))
+        assertNull(named("Genshin Impact"))
+        assertNull(named(null))
+        val others = all.installed { null }
+        assertEquals("Eden", others.forPackage("dev.eden.eden_emulator")?.name)
+    }
+
+    @Test
+    fun aSharedPackageNeedsADifferentLabelInEachDefinition() {
+        fun definition(
+            id: String,
+            labels: String,
+        ) = """{"id":"$id","name":"X","packages":["com.x"],"layout":"x","platforms":["n64"],$labels""" +
+            """"extensions":{"n64":["z64"]},"saveRoot":["/x"]}"""
+
+        fun label(name: String) = """"labels":{"com.x":"$name"},"""
+        assertEquals(
+            all.size + 2,
+            DefinitionLoader.loadAll(listOf(definition("a", label("A")), definition("b", label("B")))).size,
+        )
+        listOf(label("A"), "").forEach { second ->
+            assertFailsWith<IllegalArgumentException> {
+                DefinitionLoader.loadAll(listOf(definition("a", label("A")), definition("b", second)))
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DefinitionLoader.loadAll(listOf(definition("a", """"labels":{"com.y":"Y"},""")))
+        }
     }
 
     @Test
@@ -191,7 +235,7 @@ class DefinitionLoaderTest {
     @Test
     fun perCoreAndMelonSavesTogetherFailAtLoad() {
         // Either alone settles how saves are found. With both, one would win without a word.
-        val melon = all.single { it.melonSaves != null }
+        val melon = all.first { it.melonSaves != null }
         assertFails { melon.copy(perCore = true) }
         assertEquals(SaveModel.Melon(checkNotNull(melon.melonSaves)), melon.saveModel)
         assertEquals(SaveModel.PerCore, all.first { it.perCore }.saveModel)
@@ -266,14 +310,5 @@ class DefinitionLoaderTest {
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, roots - gold))
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, emptyMap()))
         assertEquals(setOf("com.example.unknown"), all.sharingFolder("com.example.unknown", watched, emptyMap()))
-    }
-
-    @Test
-    fun aTwinIsAnotherWatchedPackageWithTheSameLayout() {
-        val all = DefinitionLoader.loadAll()
-        val gold = "org.ppsspp.ppssppgold"
-        assertTrue(all.hasTwin("org.ppsspp.ppsspp", setOf("org.ppsspp.ppsspp", gold)))
-        assertFalse(all.hasTwin("org.ppsspp.ppsspp", setOf("org.ppsspp.ppsspp", "org.dolphinemu.dolphinemu")))
-        assertFalse(all.hasTwin("com.example.unknown", setOf(gold)))
     }
 }

@@ -38,10 +38,7 @@ class SyncWorkerEndToEndDeviceTest {
             // Setup doesn't read RomM's games, so this run has no copy of them to match against.
             offline { e2e.playOnce() }
 
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val slot = e2e.slot()
             e2e.uploaded(romm, romm.romId(DISC), slot)
             // This test's run, done on a later attempt.
             e2e.await("the retry to succeed") {
@@ -56,10 +53,7 @@ class SyncWorkerEndToEndDeviceTest {
             val romm = e2e.admin()
             e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
             val romId = romm.romId(DISC)
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val slot = e2e.slot()
             e2e.playOnce()
             e2e.uploaded(romm, romId, slot)
 

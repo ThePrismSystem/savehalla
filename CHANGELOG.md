@@ -9,13 +9,22 @@ All notable changes to SaveHalla are documented in this file. The format follows
 ### Added
 
 - SaveHalla now supports 3comp. Azahar and 3comp can use the same save.
+- SaveHalla now supports Alpine, Citra MMJ, Citron Neo, EmuCoreX, Fractal, Lemon, melonDS,
+  NetherSX2-Turnip, RPCSX, Valhall Native, X360 Mobile and Xbox-Mali.
+- SaveHalla now finds Eden Nightly, PPSSPP Legacy and RetroArch XR.
+- The app with the package name `com.miHoYo.Yuanshen` can be Eden, Lemon or a game. SaveHalla now uses the name
+  that Android shows to find which one it is.
 
 ### Changed
 
 - If more than one of your emulators can play a game that has no save, SaveHalla now names all of them.
+- In Back up only, each emulator now has its own slot in RomM. The slot has the name of the device and the
+  package name of the emulator. Your older saves stay in RomM and in "Older saves".
+- An emulator now gets only the save states that it made, or that an emulator it can share states with made.
 
 ### Fixed
 
+- SaveHalla now finds the saves of Cemu if you moved its `mlc01` folder.
 - The clock and icons at the top of the screen are now light in Android's light theme too, so you can read
   them on SaveHalla's dark screens.
 - While a console's line has the focus on the Status screen, the button list now says that A opens or closes

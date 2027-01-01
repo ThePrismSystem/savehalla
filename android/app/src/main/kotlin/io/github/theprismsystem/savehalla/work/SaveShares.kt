@@ -27,7 +27,7 @@ class SaveShares(
     private val tools = HelperShareTools(graph)
     private val exchange = SaveExchange(tools, folder)
     private val sharer =
-        SaveSharer(graph.shared, graph.records, graph.settings::read, graph.definitions, tools, exchange)
+        SaveSharer(graph.shared, graph.records, graph.settings::read, { graph.definitions }, tools, exchange)
 
     /** Who can use which save, by what the stores say now. */
     fun targets() = ShareTargets(graph.settings.read(), graph.records.read(), graph.shared.read(), graph.definitions)

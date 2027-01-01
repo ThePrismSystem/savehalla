@@ -121,7 +121,7 @@ Today all apps with one layout share their states unless `stateMakers` says othe
 
 Some builds use the package name of a different app, to get a faster mode of the phone. `com.miHoYo.Yuanshen` is Eden Optimized, Lemon Optimized, or the real game. `com.antutu.ABenchMark` is Lemon Spoofed or the real benchmark.
 
-A definition gives the label that it expects for such a package. SaveHalla compares it one time, when it makes the list of emulators on the device, and leaves out a definition that does not match. If no label matches, SaveHalla does not touch the app. Two definitions can have the same package only if both give a label.
+A definition gives the label that it expects for such a package. SaveHalla compares it each time it needs the definitions, because the player can install an app while SaveHalla runs, and leaves out a definition that does not match. If no label matches, SaveHalla does not touch the app. Two definitions can have the same package only if both give a label.
 
 ### 9. Sources in one place
 
@@ -145,18 +145,18 @@ ScummVM and PICO-8: confirm the platform names against a RomM 5.5.2 server befor
 
 | App | Packages | What is different |
 |---|---|---|
-| Citron Neo | `org.citron.citron_emu`, and `.ea` | It ignores Eden's NAND and save folder settings on Android. The player's save folder is `global_custom_save_path` with `global_custom_save_path_enabled` in `config.ini`. `[CustomSavePaths]` gives one game its own folder, used only if it exists. `[MirroredSaves]` copies a game's save to a second folder: SaveHalla reads the main one. Newer save folders as in Eden. Sigil layout `citron`. |
+| Citron Neo | `org.citron.citron_emu`, and `.ea` | It ignores Eden's NAND and save folder settings on Android. The player's save folder is `global_custom_save_path` with `global_custom_save_path_enabled` in `config.ini`. `[CustomSavePaths]` gives one game its own folder, but the Android app has no screen that sets it, so SaveHalla does not read it. Newer save folders as in Eden. Sigil layout `citron`. |
 | Lemon | `dev.lemon.lemon_emulator`, `.lite`, `.nightly`, `.experimental`, `dev.legacy.lemon_emulator`, `com.antutu.ABenchMark`, `com.miHoYo.Yuanshen` | Same settings as Eden. Two package names need the label. Sigil layout `lemon`. |
 | Citra MMJ | `org.citra.emu` | The user folder is `data/citra-emu`. On Android 10 and older it can be `citra-emu` in shared storage. No setting moves it. No save states in the source. |
 | Fractal | `dev.dfd.fractal` | The data folder is `path` in `data_folder.xml`, when the app has access to all files and the folder is there. Else `data`, or `private`. `mlc_path` in `settings.xml` moves the saves, and Cemu's own definition must read it too. |
 | melonDS | `me.magnum.melonds`, and `.nightly` | Same definition as WatermelonDS. It does not have the `.srm` setting, and a missing setting already means off. |
-| NetherSX2-Turnip | `xyz.aethersx2.tturnip` | As NetherSX2, whose source is closed. Confirm on a device. |
+| NetherSX2-Turnip | `xyz.aethersx2.tturnip` | As NetherSX2, whose source is closed. Its APK confirms the package name, which its preferences file has too. |
 | EmuCoreX | `com.sbro.emucorex` | `emulator_data_path`, `memory_card_slot_1` and `_2` in the DataStore file `settings`. Cards for one game are in its settings for each game (`memoryCardSlot1`, `dedicatedMemoryCards`). A card can be a folder. States: `<serial> (<CRC>).<slot>.p2s`. |
 | RPCSX | `net.rpcsx` | `data/config`. It has more than one user. SaveHalla uses the active one. |
 | Xbox-Mali | `com.xboxmali.emulator.debug` | Same definition as hakuX, after a check on a device. Its APK contains hakuX's storage code. The package name ends in `.debug` in all its releases. |
 | X360 Mobile | `emu.x360mobile.com` | Closed source, made from Xenia Edge. The APK names `xenia-edge.config.toml`, `content_root` and `storage_root`. Confirm the folders on a device. Sigil layout `xenia_edge`. |
 | Alpine | `dev.nxnative.android.thormesh` | Made from Banana Native. Switch 2 games. |
-| Valhall Native | the package of its release APK | Made from Peanuts Native. It runs only on Mali graphics chips. |
+| Valhall Native | the package of its release APK | `dev.nxnative.android.mali`. Made from Peanuts Native, without its global save folder. It runs only on Mali graphics chips. |
 
 ### Apps with a save format that sigil knows
 

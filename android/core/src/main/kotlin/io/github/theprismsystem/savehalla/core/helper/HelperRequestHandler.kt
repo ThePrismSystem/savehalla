@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.helper
 
+import io.github.theprismsystem.savehalla.core.definitions.PreferencesDataStore
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import io.github.theprismsystem.savehalla.core.files.attributes
 import io.github.theprismsystem.savehalla.core.files.entry
@@ -129,7 +130,7 @@ class HelperRequestHandler(
     private fun readText(request: ReadText): HelperResponse =
         files.reach(policy(), request.path) { dir, name ->
             files.openRegular(dir, name)?.use { channel ->
-                channel.readUpTo(MAX_TEXT)?.let { Text(request.id, it.decodeToString()) }
+                channel.readUpTo(MAX_TEXT)?.let { Text(request.id, PreferencesDataStore.decode(request.path, it)) }
                     ?: Failure(request.id, FailureCode.BAD_REQUEST, "${request.path} is too large to read as text")
             }
         } ?: Text(request.id, null)

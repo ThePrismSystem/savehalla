@@ -214,18 +214,27 @@ class SigilRoundTripDeviceTest {
                 .map { it.option }
         assertTrue("Slot1_Filename" in names, names.toString())
         val games = id("ps2", "SLUS-20152") to id("ps2", "SLUS-20312")
-        val case =
-            Case("pcsx2_standalone", games.first, games.second, mapOf("Slot1_Filename" to "Mine.ps2")) { root, saves ->
-                val card = File(root, "memcards/Mine.ps2").apply { mkdirs() }
-                // PCSX2's folder card is formatted once this file says so.
-                val formatted = ByteArray(0x2000).also { it[0x151] = 0x2B }
-                "Sony PS2 Memory Card Format 1.2.0.0".toByteArray().copyInto(formatted)
-                File(card, "_pcsx2_superblock").writeBytes(formatted)
-                saves.forEach { (of, fill) -> card.fill("$SAVE_PREFIX${of.titleId}/data.bin", fill) }
-            }
-        val made = case.roundTrip()
-        // With no card there, sigil makes the file card PCSX2 would.
-        assertEquals(setOf("memcards/Mine.ps2"), made)
+        // EmuCoreX can have only the second slot in use.
+        val second =
+            DefinitionLoader.loadAll().single { it.id == "emucorex" }.withCards(
+                mapOf(
+                    "Slot2_Filename" to "Mine.ps2",
+                ),
+            )
+        listOf(mapOf("Slot1_Filename" to "Mine.ps2"), second).forEach { options ->
+            clean()
+            val case =
+                Case("pcsx2_standalone", games.first, games.second, options) { root, saves ->
+                    val card = File(root, "memcards/Mine.ps2").apply { mkdirs() }
+                    // PCSX2's folder card is formatted once this file says so.
+                    val formatted = ByteArray(0x2000).also { it[0x151] = 0x2B }
+                    "Sony PS2 Memory Card Format 1.2.0.0".toByteArray().copyInto(formatted)
+                    File(card, "_pcsx2_superblock").writeBytes(formatted)
+                    saves.forEach { (of, fill) -> card.fill("$SAVE_PREFIX${of.titleId}/data.bin", fill) }
+                }
+            // With no card there, sigil makes the file card PCSX2 would.
+            assertEquals(setOf("memcards/Mine.ps2"), case.roundTrip(), "$options")
+        }
     }
 
     @Test
@@ -395,6 +404,8 @@ class SigilRoundTripDeviceTest {
         val ZEROS = "0".repeat(32)
         val CONSOLE = "sdmc/Nintendo 3DS/$ZEROS/$ZEROS"
 
+        val YUZU = setOf("nand/user/save/0000000000000000", "nand/system/save/8000000000000010/su/avators")
+
         /** Where each emulator keeps its saves, below the save folder of its definition. */
         val FOLDERS =
             mapOf(
@@ -405,19 +416,20 @@ class SigilRoundTripDeviceTest {
                 "cemu" to setOf("mlc01/usr/save/00050000", "mlc01/usr/save/00050002", "mlc01/usr/save/system/act"),
                 "dolphin_standalone" to setOf("GC", "Wii/title"),
                 "duckstation" to setOf("memcards"),
-                "eden" to
-                    setOf(
-                        "nand/user/save/0000000000000000",
-                        "nand/system/save/8000000000000010/su/avators",
-                    ),
+                "citra" to setOf("$CONSOLE/title", "$CONSOLE/extdata/00000000"),
+                "citron" to YUZU,
+                "eden" to YUZU,
+                "lemon" to YUZU,
                 // SaveHalla reads the Xbox drive's folders itself, and melonDS keeps saves in the folder's top.
                 "hakux" to emptySet(),
                 "melonds" to emptySet(),
                 "pcsx2_standalone" to setOf("memcards"),
                 "peanuts" to setOf("saves"),
                 "ppsspp_standalone" to setOf("PSP/SAVEDATA"),
+                "rpcs3" to setOf("dev_hdd0/home"),
                 "vita3k" to setOf("ux0/user"),
                 "xendroid" to setOf("content"),
+                "xenia_edge" to setOf("content"),
             )
     }
 }

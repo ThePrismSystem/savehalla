@@ -127,7 +127,11 @@
   ],
   "gamePreferences": {
     "file": "{app_data}/shared_prefs/ARMSX2.xml",
-    "keyPrefix": "config.game."
+    "keyPrefix": "config.game.",
+    "fields": {
+      "Slot1_Filename": "memoryCardSlot1Filename",
+      "Slot2_Filename": "memoryCardSlot2Filename"
+    }
   },
   "sources": [
     "ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)",

@@ -175,7 +175,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
             )
         sync(twoWay = twoWay())
         assertEquals(0, listings)
-        assertEquals("Thor (dev-1)", saves.single().slot)
+        assertEquals("Thor (dev-1) $pkg", saves.single().slot)
         assertEquals(emptyList(), restored)
     }
 

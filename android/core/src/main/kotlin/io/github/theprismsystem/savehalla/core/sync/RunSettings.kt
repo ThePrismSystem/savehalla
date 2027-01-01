@@ -11,7 +11,6 @@ import io.github.theprismsystem.savehalla.core.definitions.NetherSx2Games
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.isDolphinSettingsOf
 import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
-import io.github.theprismsystem.savehalla.core.definitions.preferencesFrom
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
 import java.nio.file.Files
 
@@ -65,7 +64,7 @@ internal suspend fun EmulatorDefinition.runOf(
         gamePreferences =
             definition.gamePreferences
                 ?.let { own ->
-                    access.readSettings(PathTemplate.resolve(own.file, pkg))?.let { preferencesFrom(it, own.keyPrefix) }
+                    access.readSettings(PathTemplate.resolve(own.file, pkg))?.let(own::read)
                 }.orEmpty(),
     )
 }

@@ -20,7 +20,7 @@ class SaveFamiliesTest {
     @Test
     fun onlyAGameKeptTheSameTakesTheSavesOfOtherLayouts() {
         val settings = Settings(sameSaves = SameSaves().with("/a", true))
-        assertEquals(setOf("eden", "peanuts"), settings.layoutsOf("/a", "switch", "eden"))
+        assertEquals(setOf("eden", "citron", "lemon", "peanuts"), settings.layoutsOf("/a", "switch", "eden"))
         assertEquals(setOf("eden"), settings.layoutsOf("/b", "switch", "eden"))
         assertEquals(setOf("eden"), settings.layoutsOf("/a", null, "eden"))
     }

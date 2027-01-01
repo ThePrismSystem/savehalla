@@ -1,0 +1,29 @@
+{
+  "id": "citra-mmj",
+  "name": "Citra MMJ",
+  "packages": [
+    "org.citra.emu"
+  ],
+  "layout": "citra",
+  "platforms": [
+    "3ds"
+  ],
+  "extensions": {
+    "3ds": [
+      "3ds",
+      "cci",
+      "cxi",
+      "app",
+      "cia"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files/citra-emu",
+    "{shared}/citra-emu"
+  ],
+  "sources": [
+    "Citra MMJ at 302b0c3, src/android/app/build.gradle: the app is org.citra.emu",
+    "Citra MMJ CitraDirectory.java start: the user folder is citra-emu in getExternalFilesDir(null), or in shared storage on a device where the app has the old kind of storage access; no setting moves it",
+    "argosy-sigil 2.0.0 docs/platforms/3ds.md: layout citra, saves under sdmc"
+  ]
+}

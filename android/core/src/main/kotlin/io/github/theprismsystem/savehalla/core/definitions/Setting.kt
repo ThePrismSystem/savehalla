@@ -5,6 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -50,6 +51,14 @@ enum class SettingFormat(
     /** A field of an Android preference, named by the section, whose string is a JSON object. ARMSX2's are so. */
     @SerialName("prefs-object")
     PREFS_OBJECT("key section"),
+
+    /** A setting in Android's Preferences DataStore, as [PreferencesDataStore] reads it. */
+    @SerialName("datastore")
+    DATASTORE("key"),
+
+    /** A setting in a Preferences DataStore whose string is a JSON list. */
+    @SerialName("datastore-list")
+    DATASTORE_LIST("key"),
 }
 
 /** A setting of an emulator's, in [file] (a [PathTemplate]). What its value means is up to who reads it. */
@@ -114,6 +123,13 @@ data class Setting(
                     .orEmpty()
             SettingFormat.PREFS_OBJECT ->
                 listOfNotNull(PrefsXml(text).value(section.orEmpty())?.let { jsonField(it, key.orEmpty()) })
+            SettingFormat.DATASTORE -> PreferencesDataStore.read(text)[key].orEmpty()
+            SettingFormat.DATASTORE_LIST ->
+                PreferencesDataStore
+                    .read(text)[key]
+                    .orEmpty()
+                    .filter { it.isNotBlank() }
+                    .flatMap(::listed)
         }
 
     private fun preference() = listOfNotNull(section, key).joinToString("/")
@@ -195,6 +211,20 @@ internal fun jsonField(
         ((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
     } catch (_: SerializationException) {
         null
+    }
+
+/** The objects in the list [name] of the JSON object [json], each as text. */
+internal fun jsonObjects(
+    json: String,
+    name: String,
+): List<String> =
+    try {
+        ((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonArray)
+            .orEmpty()
+            .filterIsInstance<JsonObject>()
+            .map { it.toString() }
+    } catch (e: SerializationException) {
+        throw IOException("An emulator's settings of each game can't be read", e)
     }
 
 /** The preference [name] in a shared preferences file's [text], of any type. */

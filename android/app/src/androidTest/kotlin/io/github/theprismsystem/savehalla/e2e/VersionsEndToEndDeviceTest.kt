@@ -37,10 +37,7 @@ class VersionsEndToEndDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             val romm = e2e.admin()
             e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { settings -> settings.uploadSlot(checkNotNull(settings.deviceId)) }
+            val slot = e2e.slot()
             val first = e2e.playOnce()
             val version = e2e.uploaded(romm, romm.romId(DISC), slot).first.getInt("id")
 

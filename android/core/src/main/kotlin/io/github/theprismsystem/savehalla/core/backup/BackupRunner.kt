@@ -80,8 +80,6 @@ data class EmulatorRun(
     val shippedSettings: Map<String, String> = emptyMap(),
     /** The games' own settings kept as preferences, by serial. */
     val gamePreferences: Map<String, String> = emptyMap(),
-    /** The player watches another build of this emulator too, so each backs up to a slot of its own. */
-    val hasTwin: Boolean = false,
     /** The emulator uses this folder for states only while it can't use the one set. What is there may be old. */
     val standsIn: Boolean = false,
 ) {
@@ -97,8 +95,10 @@ data class EmulatorRun(
     /** [options], changed by [game]'s own settings, and its own card when it plays one. */
     fun optionsFor(game: GameIdentity): Map<String, String> {
         val options =
-            options + definition.gameOptions(shippedSettings, game) + definition.gameOptions(gameSettings, game) +
-                definition.preferredOptions(gamePreferences, game)
+            definition.withCards(
+                options + definition.gameOptions(shippedSettings, game) + definition.gameOptions(gameSettings, game) +
+                    definition.preferredOptions(gamePreferences, game),
+            )
         val own = definition.ownCards?.takeIf { ownCards && game.titleId.isNotBlank() } ?: return options
         val slot = options[own.option]
         return if (slot == null || slot.equals(own.defaultCard, ignoreCase = true)) {
@@ -427,7 +427,7 @@ class BackupRunner(
         private val layout = emulator.definition.layout
         private val pkg = emulator.pkg
         private val version = environment.emulatorVersion(pkg)
-        private val slot = settings.uploadSlot(deviceId, pkg.takeIf { emulator.hasTwin })
+        private val slot = settings.uploadSlot(deviceId, pkg)
         private val profile = settings.profileOf(pkg, emulator.profile).orEmpty()
 
         /** The saves on a shared card that the game being collected was given. */
@@ -673,7 +673,7 @@ class BackupRunner(
                                     deviceId = deviceId,
                                     fileName = file.name,
                                     body = file,
-                                    maker = emulator.definition.stateMakers[pkg],
+                                    maker = emulator.definition.stateMaker(pkg),
                                 ),
                             )
                         records.update { it.withSyncedState(pkg, state, stored, emulator.stateFolder(state.path)) }

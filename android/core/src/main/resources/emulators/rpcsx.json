@@ -1,0 +1,23 @@
+{
+  "id": "rpcsx",
+  "name": "RPCSX",
+  "family": "rpcs3",
+  "packages": [
+    "net.rpcsx"
+  ],
+  "layout": "rpcs3",
+  "saveRoot": [
+    "{android_data}/files/config"
+  ],
+  "profileFrom": {
+    "file": "{app_data}/shared_prefs/app_prefs.xml",
+    "format": "prefs",
+    "key": "active_user"
+  },
+  "sources": [
+    "RPCSX Android at 1e588cb, app/build.gradle.kts: the app is net.rpcsx",
+    "RPCSX MainActivity.kt and RPCSX.kt getHdd0Dir: RPCS3's tree is config/ in getExternalFilesDir(null); no setting moves it",
+    "RPCSX UserRepository.kt: users are the folders with 8 digits in dev_hdd0/home, and active_user in shared_prefs/app_prefs.xml is the one in use",
+    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout rpcs3, saves at dev_hdd0/home/{profile}/savedata/"
+  ]
+}

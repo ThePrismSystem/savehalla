@@ -217,7 +217,7 @@ class SaveFamiliesDeviceTest {
             "ps3",
             "BLUS31426" to "BLUS30443",
             sides =
-                listOf("aps3e", "armsx3").map { layout ->
+                listOf("aps3e", "armsx3", "rpcs3").map { layout ->
                     Side(
                         layout,
                         install = { it.put("$PS3_USER/localusername", "User".toByteArray()) },
@@ -260,16 +260,16 @@ class SaveFamiliesDeviceTest {
             "switch",
             "0100F2C0115B6000" to "0100000000010000",
             sides =
-                listOf(
-                    Side("eden", install = { it.put(users, SyntheticSaves.edenUsers(user)) }) { root, saves ->
+                listOf("eden", "citron", "lemon").map { layout ->
+                    Side(layout, install = { it.put(users, SyntheticSaves.edenUsers(user)) }) { root, saves ->
                         saves.forEach { (of, fill) ->
                             root.fill("nand/user/save/0000000000000000/$user/${of.saveId}/save.bin", fill)
                         }
-                    },
+                    }
+                } +
                     Side("peanuts") { root, saves ->
                         saves.forEach { (of, fill) -> root.fill("saves/${of.saveId}/save.bin", fill) }
                     },
-                ),
         )
     }
 

@@ -4,7 +4,8 @@
   "packages": [
     "com.retroarch.aarch64",
     "com.retroarch",
-    "com.retroarch.ra32"
+    "com.retroarch.ra32",
+    "com.retroarch.quest"
   ],
   "layout": "libretro",
   "platforms": [
@@ -91,6 +92,12 @@
       "id": "CONTENT_STEM"
     }
   ],
+  "stateMakers": {
+    "com.retroarch.aarch64": "retroarch",
+    "com.retroarch": "retroarch",
+    "com.retroarch.ra32": "retroarch",
+    "com.retroarch.quest": "retroarch"
+  },
   "perCore": true,
   "sources": [
     "pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir",
@@ -119,7 +126,8 @@
     "configuration.c config_load_file: savefile_directory and savestate_directory count only if path_is_directory accepts them, and system_directory has no such check",
     "configuration.c: cloud_sync_enable, cloud_sync_driver and webdav_url say if and where RetroArch syncs",
     "configuration.c config_load_override: override files are <config folder>/<core name>/<core name>.cfg, <content folder name>.cfg and <game name>.cfg, appended in that order",
-    "file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config"
+    "file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config",
+    "pkg/android/phoenix/build.gradle: the quest flavor is com.retroarch.quest, RetroArch XR"
   ],
   "zipped": [
     "gb",

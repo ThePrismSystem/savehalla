@@ -65,23 +65,32 @@ The screenshots show sample games. The screen has the same size as the top scree
 |---|---|---|
 | Dolphin, including DolphinCS | GameCube, Wii | Yes |
 | Eden, including Eden Duo | Switch | No |
+| Citron Neo | Switch | No |
+| Lemon | Switch | No |
 | Azahar, including Azahar RF | 3DS | Yes |
 | 3comp | 3DS | No |
+| Citra MMJ | 3DS | No |
 | DuckStation | PlayStation | Yes |
 | ARMSX1 | PlayStation | No |
-| NetherSX2 | PlayStation 2 | Yes |
+| NetherSX2, including NetherSX2-Turnip | PlayStation 2 | Yes |
 | ARMSX2 | PlayStation 2 | Yes |
+| EmuCoreX | PlayStation 2 | Yes |
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
 | Vita3K, including Vita3K+ | PS Vita | No |
 | aPS3e | PS3 | No |
+| RPCSX | PS3 | No |
 | ARMSX3 | PS3 | No |
 | Cemu | Wii U | No |
-| hakuX | Xbox | No |
+| Fractal | Wii U | No |
+| hakuX, including Xbox-Mali | Xbox | No |
 | XenDroid | Xbox 360 | No |
-| Peanuts Native | Switch | No |
+| X360 Mobile | Xbox 360 | No |
+| Peanuts Native, including Valhall Native | Switch | No |
 | Asterwake | Switch 2, Switch | No |
 | Banana Native | Switch 2 | No |
+| Alpine | Switch 2 | No |
 | WatermelonDS | Nintendo DS | Yes |
+| melonDS | Nintendo DS | Yes |
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
 
 [docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its

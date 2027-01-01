@@ -140,7 +140,7 @@ class SyncStatusService : Service() {
                 launch {
                     while (isActive) {
                         val settings = graph.settings.read()
-                        val wanted = settings.watchRequest(0)
+                        val wanted = settings.watchRequest(0, graph.definitions)
                         if (wanted != told) {
                             val refusal = tell(session, wanted)
                             if (refusal == null) told = wanted

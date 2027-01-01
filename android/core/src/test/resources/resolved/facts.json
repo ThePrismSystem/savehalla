@@ -162,7 +162,7 @@
   },
   "rest": [
    "[StateRule(folder=savestates, pattern=^(?<id>[A-Z]{4}-\\d{5})_(?<slot>\\d+)\\.sav$, id=TITLE_ID)]",
-   "null",
+   "com.github.stenzek.duckstation",
    "true",
    "[]",
    "[]",
@@ -353,7 +353,7 @@
   },
   "rest": [
    "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
-   "null",
+   "retroarch",
    "false",
    "[]",
    "[]",
@@ -444,7 +444,7 @@
   },
   "rest": [
    "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
-   "null",
+   "retroarch",
    "false",
    "[]",
    "[]",
@@ -535,7 +535,7 @@
   },
   "rest": [
    "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
-   "null",
+   "retroarch",
    "false",
    "[]",
    "[]",
@@ -825,7 +825,7 @@
   },
   "rest": [
    "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
-   "null",
+   "io.github.lime3ds.android",
    "false",
    "[]",
    "[]",
@@ -859,7 +859,7 @@
   },
   "rest": [
    "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
-   "null",
+   "io.github.rfandango.azahar",
    "false",
    "[]",
    "[]",
@@ -885,7 +885,7 @@
   },
   "rest": [
    "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
-   "null",
+   "watermelonds",
    "false",
    "[]",
    "[]",
@@ -911,7 +911,7 @@
   },
   "rest": [
    "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
-   "null",
+   "watermelonds",
    "false",
    "[]",
    "[]",
@@ -937,7 +937,7 @@
   },
   "rest": [
    "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
-   "null",
+   "watermelonds",
    "false",
    "[]",
    "[]",
@@ -971,7 +971,7 @@
   },
   "rest": [
    "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
-   "null",
+   "org.azahar_emu.azahar",
    "false",
    "[]",
    "[]",
@@ -1041,7 +1041,7 @@
   },
   "rest": [
    "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
-   "null",
+   "ppsspp",
    "false",
    "[]",
    "[]",
@@ -1070,7 +1070,7 @@
   },
   "rest": [
    "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
-   "null",
+   "ppsspp",
    "false",
    "[]",
    "[]",
@@ -1099,7 +1099,7 @@
   },
   "rest": [
    "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
-   "null",
+   "ppsspp",
    "false",
    "[]",
    "[]",

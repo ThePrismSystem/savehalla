@@ -138,12 +138,12 @@ Each emulator below is one task with these steps:
 
 ## PR 3: relatives (`feat/emulator-relatives`)
 
-- [ ] **Labels.** `EmulatorDefinition.labels: Map<String, String>` and `List<EmulatorDefinition>.installed(label: (String) -> String?)`. Tests: the right label, a wrong one, no label, and two definitions for one package.
-- [ ] **States.** `stateMakers` becomes `statesWith: List<String>`. The maker is the package by default. Test `anotherAppsStateStaysInRomm`.
-- [ ] **Slots.** `uploadSlot(deviceId, pkg)` always names the package. Remove `hasTwin`.
-- [ ] **DataStore.** `C/definitions/PreferencesDataStore.kt`: `fun read(bytes: ByteArray): Map<String, Any>`, for strings, booleans, integers and string sets. Tests use bytes that the real library wrote, and a damaged file.
-- [ ] Emulators: Citron Neo, Lemon, Citra MMJ, Fractal (and `mlc_path` for Cemu), melonDS, NetherSX2-Turnip, EmuCoreX, RPCSX, Xbox-Mali, X360 Mobile, Alpine, Valhall Native.
-- [ ] Nightly versions: `dev.eden.eden_nightly`, `org.ppsspp.ppsspplegacy`, RetroArch's `.quest` build, and those in the other emulators' build files.
+- [x] **Labels.** `EmulatorDefinition.labels: Map<String, String>` and `List<EmulatorDefinition>.installed(label: (String) -> String?)`. Tests: the right label, a wrong one, no label, and two definitions for one package.
+- [x] **States.** An app without a name in `stateMakers` has its package as the name, so its states are its own. Apps that can load each other's states have the same name there. States that are in RomM keep their names.
+- [x] **Slots.** `uploadSlot(deviceId, pkg)` always names the package. Remove `hasTwin`.
+- [x] **DataStore.** `C/definitions/PreferencesDataStore.kt`: `fun read(text: String): Map<String, List<String>>`, for strings, booleans, whole numbers and string sets. The file goes through as text with a character for each byte. Tests use bytes that the official protobuf library wrote with the schema of DataStore, and damaged files.
+- [x] Emulators: Citron Neo, Lemon, Citra MMJ, Fractal (and `mlc_path` for Cemu), melonDS, NetherSX2-Turnip, EmuCoreX, RPCSX, Xbox-Mali, X360 Mobile, Alpine, Valhall Native.
+- [x] Nightly versions: `dev.eden.eden_nightly`, `org.ppsspp.ppsspplegacy`, RetroArch's `.quest` build, and those in the other emulators' build files.
 
 ## PR 4: saves named after the game's file (`feat/file-saves`)
 

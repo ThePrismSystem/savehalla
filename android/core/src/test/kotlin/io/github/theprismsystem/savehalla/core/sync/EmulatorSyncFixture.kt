@@ -229,15 +229,15 @@ abstract class EmulatorSyncFixture {
             override fun subdirs(layout: String) =
                 when (layout) {
                     "duckstation", "pcsx2_standalone" -> listOf("memcards")
-                    "eden" -> listOf("nand/user/save/0000000000000000")
-                    "azahar" -> listOf("sdmc/Nintendo 3DS")
+                    "eden", "citron", "lemon" -> listOf("nand/user/save/0000000000000000")
+                    "azahar", "citra" -> listOf("sdmc/Nintendo 3DS")
                     "ppsspp_standalone" -> listOf("PSP/SAVEDATA")
                     "vita3k" -> listOf("ux0/user")
-                    "aps3e", "armsx3" -> listOf("dev_hdd0/home")
+                    "aps3e", "armsx3", "rpcs3" -> listOf("dev_hdd0/home")
                     "cemu" -> listOf("mlc01/usr/save")
                     "armsx1" -> listOf("psxlab/cards")
                     "hakux" -> listOf("UDATA", "TDATA")
-                    "xendroid" -> listOf("content")
+                    "xendroid", "xenia_edge" -> listOf("content")
                     "peanuts" -> listOf("saves")
                     else -> listOf("GC", "Wii")
                 }

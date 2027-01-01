@@ -38,7 +38,7 @@ Some emulators can use the saves of one another. The list is in
 
 ## Eden
 
-- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which uses the ID of a game), `dev.igawa6.edenduo`
+- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.eden.eden_nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which has the package name of a game: SaveHalla uses it only if Android shows the name "Eden Optimized"), `dev.igawa6.edenduo`
 - Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
@@ -47,6 +47,22 @@ Some emulators can use the saves of one another. The list is in
 - Save layout in sigil: `eden`
 - Game IDs: the `header_key` in `keys/prod.keys` in the save folder, for games with an encrypted header
 - Save states: not backed up
+
+## Citron Neo
+
+- Packages: `org.citron.citron_emu`, `org.citron.citron_emu.ea`
+- Moved saves: `[Data%20Storage] global_custom_save_path` in `config/config.ini` names the folder that replaces `nand`. Citron Neo does not use the save folder and NAND folder settings of Eden
+- A save folder for one game: only Citron Neo on a computer can set it. SaveHalla does not read it
+- Save layout in sigil: `citron`
+- It does not open `.nsz` and `.xcz` files
+- All other facts are the same as for Eden.
+
+## Lemon
+
+- Packages: `dev.lemon.lemon_emulator`, `dev.lemon.lemon_emulator.lite`, `dev.lemon.lemon_emulator.nightly`, `dev.lemon.lemon_emulator.experimental`, `dev.legacy.lemon_emulator`
+- Packages with the name of a different app: `com.antutu.ABenchMark`, if Android shows the name "Lemon Spoofed", and `com.miHoYo.Yuanshen`, if Android shows the name "Lemon Optimized"
+- Save layout in sigil: `lemon`
+- All other facts are the same as for Eden.
 
 ## Azahar
 
@@ -69,6 +85,14 @@ Some emulators can use the saves of one another. The list is in
 - ROM hacks: not backed up. 3comp keeps the saves of a hack apart from those of the original game
 - Save states: not backed up
 
+## Citra MMJ
+
+- Packages: `org.citra.emu`
+- Systems: 3DS
+- Save folder: `{android_data}/files/citra-emu`, else `{shared}/citra-emu`, which the app uses on old versions of Android
+- Save layout in sigil: `citra`
+- Save states: Citra MMJ has none
+
 ## WatermelonDS
 
 - Packages: `me.magnum.melondualds`, `me.magnum.melondualds.playstore`, `me.magnum.melondualds.nightly`
@@ -80,6 +104,11 @@ Some emulators can use the saves of one another. The list is in
 
 SaveHalla cannot read a save folder from a provider other than the device's own storage. The sync then
 stops, and the Status screen shows the cause.
+
+## melonDS
+
+- Packages: `me.magnum.melonds`, `me.magnum.melonds.nightly`
+- All other facts are the same as for WatermelonDS, but melonDS has no setting for `.srm` files. The two do not get each other's states.
 
 ## DuckStation
 
@@ -106,11 +135,11 @@ stops, and the Status screen shows the cause.
 
 ## NetherSX2 and ARMSX2
 
-- Packages: `xyz.aethersx2.android` (NetherSX2), `com.armsx2`, `com.armsx2.nightly` (ARMSX2). SaveHalla shows and syncs them as separate emulators
+- Packages: `xyz.aethersx2.android` (NetherSX2), `xyz.aethersx2.tturnip` (NetherSX2-Turnip), `com.armsx2`, `com.armsx2.nightly` (ARMSX2). SaveHalla shows and syncs them as separate emulators
 - Systems: PlayStation 2
 - Save folder: `{android_data}/files`. In ARMSX2, the `systemDir` folder in `shared_prefs/ARMSX2.xml` comes first
 - Settings of ARMSX2: the memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`. The folders are in `PCSX2-Android.ini` in the save folder
-- Settings of NetherSX2: `shared_prefs/xyz.aethersx2.android_preferences.xml`. Each setting has the name `<section>/<key>`
+- Settings of NetherSX2: `shared_prefs/<package>_preferences.xml`. Each setting has the name `<section>/<key>`
 - Game folders: `GameList/RecursivePaths` and `GameList/Paths` in NetherSX2, and the `romsDirs` list in `shared_prefs/ARMSX2.xml` in ARMSX2
 - Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings. A relative path starts at the save folder
 - Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`. `[Folders] GameSettings` can move that folder. NetherSX2 names the file `<CRC>.ini`, and its `cache/gamelist.cache` gives the game for each CRC.
@@ -118,9 +147,19 @@ stops, and the Status screen shows the cause.
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates`, files matching `^(?<id>[A-Z]{4}-\d{5}) \([0-9A-F]{8}\)\.(?<slot>\d{2})\.p2s$`. SaveHalla does not back up the resume state, `<serial> (<CRC>).resume.p2s`. NetherSX2 and ARMSX2 do not get each other's states.
 
+## EmuCoreX
+
+- Packages: `com.sbro.emucorex`
+- Systems: PlayStation 2
+- Save folder: the folder that `emulator_data_path` names in `{app_data}/files/datastore/settings.preferences_pb`, else `{android_data}/files`
+- Game folders: `game_paths` and `game_path` in the same file
+- Memory cards: `memory_card_slot_1` and `memory_card_slot_2` in the same file name the cards in `memcards`. If one slot is empty, SaveHalla uses only the card in the other slot. A game can have cards of its own, which `{android_data}/files/app-state/per-game-settings.json` names
+- Save layout in sigil: `pcsx2_standalone`
+- Save states: `sstates/<serial> (<CRC>).<slot>.p2s`. Other PlayStation 2 emulators do not get them
+
 ## PPSSPP
 
-- Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`, `org.ppsspp.ppssppduo` (PPSSPP Duo)
+- Packages: `org.ppsspp.ppsspp`, `org.ppsspp.ppssppgold`, `org.ppsspp.ppsspplegacy`, `org.ppsspp.ppssppduo` (PPSSPP Duo)
 - Systems: PSP
 - Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`. For a folder from Android's file picker, this applies only if the folder is at the top of its volume. Thus PPSSPP makes a `PSP` folder in a folder such as `roms/psp`.
 - Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, which is the last folder of the game browser
@@ -146,6 +185,14 @@ stops, and the Status screen shows the cause.
 - Save layout in sigil: `aps3e`
 - Save states: not backed up
 
+## RPCSX
+
+- Packages: `net.rpcsx`
+- Save folder: `{android_data}/files/config`
+- Users: SaveHalla uses the user that `active_user` names in `{app_data}/shared_prefs/app_prefs.xml`
+- Save layout in sigil: `rpcs3`
+- All other facts are the same as for aPS3e.
+
 ## ARMSX3
 
 - Packages: `com.armsx3`, `com.armsx3.play`
@@ -162,6 +209,7 @@ stops, and the Status screen shows the cause.
 - Systems: Wii U
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Game folders: `GamePaths/Entry` in `settings.xml`
+- Moved saves: `mlc_path` in `settings.xml` names the folder that replaces `mlc01`
 - Save layout in sigil: `cemu`
 - Save states: not backed up
 
@@ -170,9 +218,15 @@ the name of the file, or from a RomM game with the same title and region.
 [How SaveHalla works](how-it-works.md#which-game-a-file-is) explains this. If it finds no ID, it cannot
 back up the saves of that game, and the Status screen tells you.
 
+## Fractal
+
+- Packages: `dev.dfd.fractal`
+- Save folder: the folder that `path` names in `{app_data}/shared_prefs/data_folder.xml`, else as in Cemu. Fractal and SaveHalla use that folder only while Fractal has access to all files
+- All other facts are the same as for Cemu.
+
 ## hakuX
 
-- Packages: `com.rfandango.haku_x`
+- Packages: `com.rfandango.haku_x`, `com.xboxmali.emulator.debug` (Xbox-Mali, which is made from hakuX and was not tested on a device)
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Save folder: `{app_data}/files/native/hdd/Partition1`, which is the E: drive as plain folders
 - Save layout: `hakux`, which is SaveHalla's own layout
@@ -192,9 +246,21 @@ these times. If there is a title update in `TDATA/<title id>/$u`, the save inclu
 - Save layout in sigil: `xendroid`
 - Save states: not backed up
 
+## X360 Mobile
+
+These facts come from the app itself, and SaveHalla was not tested with it on a device.
+
+- Packages: `emu.x360mobile.com`
+- Systems: Xbox 360
+- Save folder: `{app_data}/files`
+- Game folders: `game_folders` in `{app_data}/shared_prefs/android_library.xml`
+- Moved saves: `[Storage] content_root` in `xenia-edge.config.toml` moves the content folder
+- Save layout in sigil: `xenia_edge`
+- Save states: not backed up
+
 ## Peanuts Native
 
-- Packages: `dev.nxnative.android.peanuts`
+- Packages: `dev.nxnative.android.peanuts`, `dev.nxnative.android.mali` (Valhall Native, which is made from Peanuts Native and was not tested on a device)
 - Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves, one game: `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml` names the game's own save folder. The folder holds the save directly, and `<folder>_device` next to it holds the device save. If this folder is the global save folder, the game uses the global folder
@@ -222,9 +288,15 @@ these times. If there is a title update in `TDATA/<title id>/$u`, the save inclu
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
+## Alpine
+
+- Packages: `dev.nxnative.android.thormesh`
+- Systems: Switch 2
+- All other facts are the same as for Banana Native, because Alpine is made from it.
+
 ## RetroArch
 
-- Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`
+- Packages: `com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`, `com.retroarch.quest`
 - Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast
 - Settings: `retroarch.cfg` in `{android_data}/files`, else `{app_data}/files`
 - Save layout in sigil: the library name of the game's core without `_libretro`, such as `mgba`

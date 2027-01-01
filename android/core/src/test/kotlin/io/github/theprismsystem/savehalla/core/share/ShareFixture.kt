@@ -262,7 +262,7 @@ abstract class ShareFixture {
     }
 
     protected val exchange by lazy { SaveExchange(tools, File(temp.root, "units")) }
-    protected val sharer by lazy { SaveSharer(shared, records, { settings }, definitions, tools, exchange) }
+    protected val sharer by lazy { SaveSharer(shared, records, { settings }, { definitions }, tools, exchange) }
 
     protected fun sent(pkg: String) =
         records.update { all ->

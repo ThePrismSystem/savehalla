@@ -135,10 +135,7 @@ class SetupEndToEndDeviceTest {
             assertEquals(setOf(romm.romId(DISC), picked), asked?.candidates?.map { it.romId }?.toSet())
             model.answer(picked)
 
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val slot = e2e.slot()
             e2e.await("the save under the picked game", UPLOAD_TIMEOUT_MS) {
                 romm.saves(picked).any { it.optString("slot") == slot }
             }

@@ -21,25 +21,11 @@
     ]
   },
   {
-    "id": "rpcsx",
-    "name": "RPCSX",
-    "packages": [
-      "net.rpcsx"
-    ]
-  },
-  {
     "id": "ax360e",
     "name": "aX360e",
     "packages": [
       "aenu.ax360e",
       "aenu.ax360e.free"
-    ]
-  },
-  {
-    "id": "x360-mobile",
-    "name": "X360 Mobile",
-    "packages": [
-      "emu.x360mobile.com"
     ]
   }
 ]

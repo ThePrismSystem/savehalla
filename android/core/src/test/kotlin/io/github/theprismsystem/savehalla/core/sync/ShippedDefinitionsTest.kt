@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import java.io.File
@@ -26,13 +28,19 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         listOf(
             Plain("org.dolphinemu.dolphinemu", "files", "GC/USA/Card A/01-GSHE-A.gci", "a.gcm", gshe),
             Plain("dev.eden.eden_emulator", "files", "$EDEN/$USER/$SWITCH/s", "a.xci", switch),
+            Plain("org.citron.citron_emu", "files", "$EDEN/$USER/$SWITCH/s", "a.xci", switch),
+            Plain("dev.lemon.lemon_emulator", "files", "$EDEN/$USER/$SWITCH/s", "a.nsz", switch),
             Plain("org.ppsspp.ppsspp", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
             Plain("org.ppsspp.ppssppduo", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
             Plain("com.github.stenzek.duckstation", "files", "memcards/A_1.mcd", "a.pbp", psx),
             Plain("com.nanodata.armsx", "files", "psxlab/cards/card1.mcd", "a.pbp", psx),
             Plain("xyz.aethersx2.android", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("com.armsx2", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
+            Plain("com.sbro.emucorex", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("info.cemu.cemu", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
+            Plain("dev.dfd.fractal", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
+            Plain("org.citra.emu", "files/citra-emu", "$CONSOLE/title/00040000/00033500/data/s", "a.3ds", n3ds),
+            Plain("dev.nxnative.android.thormesh", "files", "saves/$SWITCH/s", "a.nsp", switch),
             Plain("xendroid.compose", "files/compose", "content/E/4D5307E6/00000001/s", "a.iso", xbox360),
             Plain("dev.nxnative.android.peanuts", "files", "saves/$SWITCH/s", "a.xci", switch),
             Plain("dev.asterwake.android", "files", "saves/$SWITCH/s", "a.nsp", switch),
@@ -55,6 +63,14 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             ),
             Plain(
                 "com.armsx3",
+                "files/config",
+                "dev_hdd0/home/00000001/savedata/BLUS30443-A/s",
+                "PARAM.SFO",
+                ps3,
+                installed = "dev_hdd0/game/BLUS30443/PS3_GAME/PARAM.SFO",
+            ),
+            Plain(
+                "net.rpcsx",
                 "files/config",
                 "dev_hdd0/home/00000001/savedata/BLUS30443-A/s",
                 "PARAM.SFO",
@@ -88,6 +104,89 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         }
         val covered = plain.map { it.pkg } + OTHER_TESTS
         assertEquals(emptyList(), definitions.filter { d -> d.packages.none { it in covered } }.map { it.id })
+    }
+
+    @Test
+    fun cemuAndFractalReadTheirMovedSaves() {
+        listOf("info.cemu.cemu", "dev.dfd.fractal").forEach { app ->
+            game("a.wua", wiiu)
+            put("${data(app)}/settings.xml", "<content><mlc_path>$SHARED/Wii U</mlc_path></content>")
+            put("$SHARED/Wii U/usr/save/00050000/101C9500/user/80000001/s")
+            val request = collected(app)
+            assertEquals("$SHARED/Wii U", request.redirects["mlc01"], app)
+            assertTrue("mlc01/usr/save/00050000/101C9500/user/80000001/s" in request.listing, app)
+            stores.records.update { SyncRecords() }
+        }
+    }
+
+    @Test
+    fun citronReadsItsOwnSaveFolderAndNotThatOfEden() {
+        game("a.xci", switch)
+        val config = "${data("org.citron.citron_emu")}/config/config.ini"
+        val eden = "[UI]\nPaths\\save_directory=$SHARED/Eden\nPaths\\nand_directory=$SHARED/Eden\n"
+        put(
+            config,
+            "$eden[Data%20Storage]\nglobal_custom_save_path_enabled=true\nglobal_custom_save_path=$SHARED/C/nand",
+        )
+        put("$SHARED/Eden/user/save/0000000000000000/$USER/$SWITCH/old")
+        put("$SHARED/C/nand/user/save/0000000000000000/$USER/$SWITCH/s")
+        val request = collected("org.citron.citron_emu")
+        assertEquals(mapOf("nand" to "$SHARED/C/nand"), request.redirects)
+        assertTrue("$EDEN/$USER/$SWITCH/s" in request.listing, "${request.listing}")
+        assertTrue(request.listing.none { it.endsWith("old") })
+    }
+
+    @Test
+    fun rpcsxSyncsTheUserInUse() {
+        val root = "${data("net.rpcsx")}/config"
+        put("$root/dev_hdd0/game/BLUS30443/PS3_GAME/PARAM.SFO")
+        identities["PARAM.SFO"] = ps3
+        roms += rom(20, ps3.titleId, "ps3")
+        prefs("net.rpcsx", text("active_user", "00000002"), "app_prefs")
+        listOf("00000001", "00000002").forEach { put("$root/dev_hdd0/home/$it/savedata/BLUS30443-A/s") }
+        assertEquals("00000002", collected("net.rpcsx").profile)
+    }
+
+    @Test
+    fun turnipReadsItsOwnPreferences() {
+        game("a.chd", ps2)
+        prefs("xyz.aethersx2.android", text("Folders/MemoryCards", "$SHARED/Other"))
+        prefs("xyz.aethersx2.tturnip", text("Folders/MemoryCards", "$SHARED/Cards"))
+        put("$SHARED/Cards/Mcd001.ps2")
+        put("${data("xyz.aethersx2.tturnip")}/sstates/x")
+        cardOwner = ps2.titleId
+        assertEquals("$SHARED/Cards", collected("xyz.aethersx2.tturnip").redirects["memcards"])
+    }
+
+    @Test
+    fun x360MobileReadsItsPrivateFolderAndAMovedContentFolder() {
+        game("a.iso", xbox360)
+        val root = "/data/data/emu.x360mobile.com/files"
+        put("$root/content/E/4D5307E6/00000001/s")
+        val first = collected("emu.x360mobile.com")
+        assertEquals(root to "xenia_edge", first.saveRoot to first.layout)
+        put("$root/xenia-edge.config.toml", "[Storage]\ncontent_root = \"$SHARED/X360\"\n")
+        put("$SHARED/X360/E/4D5307E6/00000001/s", "newer")
+        stores.records.update { SyncRecords() }
+        assertEquals("$SHARED/X360", collected("emu.x360mobile.com").redirects["content"])
+    }
+
+    @Test
+    fun fractalUsesTheDataFolderThePlayerChose() {
+        game("a.wua", wiiu)
+        prefs("dev.dfd.fractal", text("path", "$SHARED/Fractal"), "data_folder")
+        put("$SHARED/Fractal/mlc01/usr/save/00050000/101C9500/user/80000001/s")
+        assertEquals("$SHARED/Fractal", collected("dev.dfd.fractal").saveRoot)
+    }
+
+    @Test
+    fun fractalUsesItsOwnFolderWithoutAccessToAllFiles() {
+        game("a.wua", wiiu)
+        prefs("dev.dfd.fractal", text("path", "$SHARED/Fractal"), "data_folder")
+        put("$SHARED/Fractal/mlc01/usr/save/00050000/101C9500/user/80000001/s")
+        put("${data("dev.dfd.fractal")}/mlc01/usr/save/00050000/101C9500/user/80000001/s")
+        grants = FolderGrants(emptySet(), allFiles = false)
+        assertEquals(data("dev.dfd.fractal"), collected("dev.dfd.fractal").saveRoot)
     }
 
     @Test
@@ -323,10 +422,13 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "org.azahar_emu.azahar",
                 "io.github.exaltds",
                 "com.rfandango.haku_x",
+                "emu.x360mobile.com",
                 "me.magnum.melondualds",
+                "me.magnum.melonds",
                 "com.retroarch.aarch64",
             )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)
+        val n3ds = GameIdentity("3ds", "0004000000033500", "00040000/00033500", "0004000000033500", 0)
         val psp = GameIdentity("psp", "ULUS10041", "ULUS10041", "ULUS-10041", 0)
         val psx = GameIdentity("psx", "SLUS-00594", "SLUS-00594", "SLUS_005.94", 0)
         val ps2 = GameIdentity("ps2", "SLUS-20152", "BASLUS-20152", "SLUS_201.52", 0)

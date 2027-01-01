@@ -41,7 +41,7 @@ internal suspend fun SyncGraph.catchUp(
 @DeviceOnly
 private suspend fun SyncGraph.tellWatch(session: HelperSession): Boolean =
     try {
-        session.call { settings.read().watchRequest(it) }.first is Ok
+        session.call { settings.read().watchRequest(it, definitions) }.first is Ok
     } catch (_: HelperUnavailable) {
         false
     } finally {

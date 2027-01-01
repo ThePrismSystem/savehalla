@@ -31,12 +31,22 @@ data class EmulatorDefinition(
     /** The emulator's settings that move games' save folders out of the save root. */
     val saveFolders: SaveFolders? = null,
     val options: List<OptionSource> = emptyList(),
+    /**
+     * The [options] that name the card in each slot, where a slot can be empty. Sigil would then take a card with
+     * its default name, which the emulator doesn't use.
+     */
+    val cardSlots: List<String> = emptyList(),
     val states: List<StateRule> = emptyList(),
     /**
-     * Which emulator each package is, where the packages cannot load each other's states. RomM keeps
-     * this name with each state, and a package gets only the states of its own.
+     * The name that RomM keeps with the states of each package. A package gets only the states with its own, so
+     * those that can load each other's have the same one. One without a name here has its states to itself.
      */
     val stateMakers: Map<String, String> = emptyMap(),
+    /**
+     * Whether a state in RomM without a maker can be this emulator's. Earlier versions sent them so, but another
+     * emulator with the same layout has to have made one if SaveHalla didn't support this one then.
+     */
+    val unnamedStates: Boolean = true,
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
     val cardsNamedByTitle: Boolean = false,
     /** The emulator's settings that name its game folders. */
@@ -57,7 +67,7 @@ data class EmulatorDefinition(
     val gameSettings: GameSettingsFiles? = null,
     /** Memory cards of each game's own that a preference turns on, as ARMSX2 has. */
     val ownCards: OwnCards? = null,
-    /** Each game's own settings kept as a preference, which override [options] of the same format. */
+    /** Each game's own settings kept as a preference, which override [options]. */
     val gamePreferences: GamePreferences? = null,
     /** Saves the emulator can have that SaveHalla doesn't back up, and what to tell the player of them. */
     val unread: List<UnreadSaves> = emptyList(),
@@ -67,6 +77,8 @@ data class EmulatorDefinition(
     val skipEmptyRoots: Boolean = false,
     /** What each package is called, where [name] is that of a family of apps or of another one in it. */
     val names: Map<String, String> = emptyMap(),
+    /** The label Android shows for a package whose name is that of another app, by which the two are told apart. */
+    val labels: Map<String, String> = emptyMap(),
     /** The key file the player gave the emulator, a [PathTemplate], which its encrypted games are read with. */
     val keyFile: String? = null,
     /**
@@ -79,7 +91,24 @@ data class EmulatorDefinition(
 ) {
     init {
         require(!(perCore && melonSaves != null)) { "$id can't both save per core and place saves as melonDS does" }
+        require(packages.containsAll(labels.keys)) { "$id has a label for a package it doesn't have" }
     }
+
+    /**
+     * [options] with the cards in use first in [cardSlots], and the name of no card after them. Sigil makes the card
+     * of the first slot when it isn't there, and refuses one card in two slots.
+     */
+    fun withCards(options: Map<String, String>): Map<String, String> {
+        val used = cardSlots.mapNotNull { options[it]?.ifEmpty { null } }.distinctBy { it.lowercase() }
+        return options + cardSlots.zip(used + List(cardSlots.size) { NO_CARD })
+    }
+
+    /** The name of [pkg] in [stateMakers]. */
+    fun stateMaker(pkg: String): String = stateMakers[pkg] ?: pkg
+
+    /** The makers in RomM of the states that [pkg] can use, with null for a state that has none. */
+    fun usableMakers(pkg: String): Set<String?> =
+        if (unnamedStates) setOf(stateMaker(pkg), null) else setOf(stateMaker(pkg))
 
     /** How the emulator lays out its saves. */
     val saveModel: SaveModel
@@ -90,6 +119,9 @@ data class EmulatorDefinition(
                 else -> SaveModel.Plain
             }
 }
+
+/** The name of no card, for an emulator with none in use. */
+private const val NO_CARD = "no card in use.ps2"
 
 /** How an emulator lays out its saves, which decides how a sync finds them. */
 sealed interface SaveModel {
@@ -130,12 +162,34 @@ data class OwnCards(
     val card: String,
 )
 
-/** The preference `<keyPrefix><serial>` in [file] (a [PathTemplate]) holds that game's settings as a JSON object. */
+/**
+ * Each game's own settings as a JSON object in [file] (a [PathTemplate]): either the preference `<keyPrefix><serial>`,
+ * or one in a [list]. [fields] are sigil's options and the field that changes each.
+ */
 @Serializable
 data class GamePreferences(
     val file: String,
-    val keyPrefix: String,
-)
+    val fields: Map<String, String>,
+    val keyPrefix: String? = null,
+    val list: SettingsList? = null,
+) {
+    init {
+        require((keyPrefix == null) != (list == null)) { "The settings of a game are found in one way" }
+    }
+
+    /** Each game's settings in the file's [text], by its serial. */
+    fun read(text: String): Map<String, String> = list?.read(text) ?: preferencesFrom(text, keyPrefix.orEmpty())
+}
+
+/** The list [name] of a JSON file, with an object for each game that has its serial in the field [serial]. */
+@Serializable
+data class SettingsList(
+    val name: String,
+    val serial: String,
+) {
+    fun read(text: String): Map<String, String> =
+        jsonObjects(text, name).mapNotNull { game -> jsonField(game, serial)?.let { it to game } }.toMap()
+}
 
 /**
  * Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player, `{name}` standing
@@ -214,11 +268,10 @@ fun EmulatorDefinition.preferredOptions(
     preferences: Map<String, String>,
     game: GameIdentity,
 ): Map<String, String> {
-    val own = preferences[game.titleId] ?: return emptyMap()
-    return options
-        .filter { it.setting.format == SettingFormat.PREFS_OBJECT }
-        .mapNotNull { (setting, option) -> jsonField(own, setting.key.orEmpty())?.let { option to it } }
-        .toMap()
+    val own = preferences[game.titleId]
+    val fields = gamePreferences?.fields
+    if (own == null || fields == null) return emptyMap()
+    return fields.mapNotNull { (option, field) -> jsonField(own, field)?.let { option to it } }.toMap()
 }
 
 /** [game]'s own settings files among [files], parsed, in the order the emulator layers them. */

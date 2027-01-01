@@ -9,8 +9,8 @@ import kotlinx.serialization.json.longOrNull
 import java.io.IOException
 
 object HelperProtocol {
-    /** Raised whenever a request or response changes shape. */
-    const val VERSION = 11
+    /** Raised whenever a request or response changes shape, or what it holds. */
+    const val VERSION = 12
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */

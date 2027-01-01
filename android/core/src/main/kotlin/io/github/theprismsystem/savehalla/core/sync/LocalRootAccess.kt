@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.definitions.PreferencesDataStore
 import io.github.theprismsystem.savehalla.core.files.FolderWalk
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.HelperFileWriter
@@ -33,7 +34,7 @@ class LocalRootAccess(
         io {
             val file = File(path).takeIf { present(path) && it.isFile }
             if (file != null && file.length() > HelperRequestHandler.MAX_TEXT) throw FileTooLarge(path)
-            file?.readText()
+            file?.readBytes()?.let { PreferencesDataStore.decode(path, it) }
         }
 
     override suspend fun walk(

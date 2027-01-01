@@ -104,7 +104,8 @@ class DefinitionFixturesTest {
 
     @Test
     fun pcsx2OptionsFromFixture() {
-        val options = definition("nethersx2").readOptions(appReader("nethersx2"))
+        val pkg = "xyz.aethersx2.android"
+        val options = definition("nethersx2").readOptions { appReader("nethersx2")(it.replace("{package}", pkg)) }
         assertEquals(mapOf("Slot1_Filename" to "Mcd001.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
     }
 
@@ -259,6 +260,50 @@ class DefinitionFixturesTest {
         val options = definition("armsx2").readOptions(read)
         assertEquals("Armsx2.ps2", options["Slot1_Filename"])
         assertEquals("Mcd002.ps2", options["Slot2_Filename"])
+    }
+
+    @Test
+    fun emucorexReadsItsDataStoreAndEachGamesCards() {
+        val definition = definition("emucorex")
+        val read = { path: String ->
+            val file = File(fixture("emucorex"), path.substringAfter('/'))
+            PreferencesDataStore.decode(path, file.readBytes())
+        }
+        val options = definition.readOptions(read)
+        assertEquals(mapOf("Slot1_Filename" to "Shared.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
+        val root = definition.saveRootFrom.single().let { it.rootFrom(read(it.file)) }
+        assertTrue(root.orEmpty().endsWith("long folder name end"), root)
+        val folders = definition.gameFolders.flatMap { it.folders(read(it.file)) }
+        assertEquals(listOf("/storage/emulated/0/ROMs/ps2", "/storage/1234-5678/ps2"), folders)
+
+        val games = checkNotNull(definition.gamePreferences).let { it.read(read(it.file)) }
+        val run = EmulatorRun("com.sbro.emucorex", definition, "/r", emptyList(), options, gamePreferences = games)
+        val slot = { id: String -> run.optionsFor(GameIdentity("ps2", id, id, id, 0))["Slot1_Filename"] }
+        assertEquals("Ace.ps2", slot("SLUS-20152"))
+        assertEquals("Shared.ps2", slot("SLUS-20001"))
+        assertFailsWith<IOException> { definition.gamePreferences?.read("{") }
+    }
+
+    @Test
+    fun anEmptyCardSlotOfEmucorexNeverStandsForACardItDoesNotUse() {
+        val definition = definition("emucorex")
+        val (one, two) = listOf("Slot1_Filename", "Slot2_Filename")
+        val no = "no card in use.ps2"
+        val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
+        val slots = { options: Map<String, String>, own: Map<String, String> ->
+            EmulatorRun("com.sbro.emucorex", definition, "/r", emptyList(), options, gamePreferences = own)
+                .optionsFor(game)
+                .let { it[one] to it[two] }
+        }
+        assertEquals("My.ps2" to no, slots(mapOf(two to "My.ps2"), emptyMap()))
+        assertEquals("My.ps2" to no, slots(mapOf(one to "My.ps2"), emptyMap()))
+        assertEquals("A.ps2" to "B.ps2", slots(mapOf(one to "A.ps2", two to "B.ps2"), emptyMap()))
+        val noFirst = mapOf(game.titleId to """{"memoryCardSlot1":""}""")
+        assertEquals("B.ps2" to no, slots(mapOf(one to "A.ps2", two to "B.ps2"), noFirst))
+        assertEquals(no to no, slots(emptyMap(), emptyMap()))
+        // EmuCoreX empties the second slot when both have the same card.
+        val same = mapOf(game.titleId to """{"memoryCardSlot1":"b.ps2"}""")
+        assertEquals("b.ps2" to no, slots(mapOf(one to "A.ps2", two to "B.ps2"), same))
     }
 
     @Test
@@ -599,7 +644,7 @@ class DefinitionFixturesTest {
     @Test
     fun hakuxKeepsItsDriveAsFolders() {
         val hakux = definition("hakux")
-        assertEquals(listOf("com.rfandango.haku_x"), hakux.packages)
+        assertEquals(listOf("com.rfandango.haku_x", "com.xboxmali.emulator.debug"), hakux.packages)
         assertEquals("hakux", hakux.layout)
         assertEquals(listOf("xbox"), hakux.platforms)
         assertEquals(listOf("iso", "xiso"), hakux.extensions["xbox"])
@@ -619,7 +664,10 @@ class DefinitionFixturesTest {
     @Test
     fun retroarchSyncsPerCore() {
         val retroarch = definition("retroarch")
-        assertEquals(listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"), retroarch.packages)
+        assertEquals(
+            listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32", "com.retroarch.quest"),
+            retroarch.packages,
+        )
         assertEquals(listOf("{android_data}/files", "{app_data}/files"), retroarch.saveRoot)
         assertTrue(retroarch.perCore)
         assertEquals(listOf("md", "gen", "smd"), retroarch.extensions["genesis"])

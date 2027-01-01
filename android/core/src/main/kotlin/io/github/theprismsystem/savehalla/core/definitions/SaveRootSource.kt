@@ -15,13 +15,14 @@ data class SaveRootSource(
      * compares the whole path below the volume of a folder from Android's picker, and the last name in a plain path.
      */
     val ownFolder: String? = null,
+    /** The emulator uses the folder only while it has access to all files. */
+    val needsAllFiles: Boolean = false,
 ) {
     val file: String get() = setting.file
 
     init {
-        require(folder != null || setting.key != null || setting.format == SettingFormat.TEXT) {
-            "A save root needs a key or a fixed folder"
-        }
+        val names = setting.key != null || setting.element != null || setting.format == SettingFormat.TEXT
+        require(folder != null || names) { "A save root needs a key, an element or a fixed folder" }
         require(folder == null || setting.onlyIf != null) { "A fixed folder needs the preference it stands for" }
     }
 
