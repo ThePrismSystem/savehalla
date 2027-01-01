@@ -80,6 +80,27 @@ class Taken(
     val failed: Map<String, CopyOutcome>,
 )
 
+/**
+ * What a run saw in one emulator: [seen] gives a game's files by its path, or null when it didn't look. [written] is
+ * what the run changed there since, as the games of one memory card share its file.
+ */
+class TargetFiles(
+    val seen: (path: String) -> Map<String, FileEntry>? = { null },
+    val written: MutableMap<String, FileEntry> = HashMap(),
+) {
+    /** These [files] as the run left them. */
+    fun now(files: Map<String, FileEntry>) = files.mapValues { (file, was) -> written[file] ?: was }
+}
+
+/** The [TargetFiles] of each emulator in one run. [seen] gives a game's files by package and path. */
+class RunFiles(
+    private val seen: (pkg: String, path: String) -> Map<String, FileEntry>?,
+) {
+    private val written = HashMap<String, MutableMap<String, FileEntry>>()
+
+    fun of(pkg: String) = TargetFiles({ seen(pkg, it) }, written.getOrPut(pkg) { HashMap() })
+}
+
 /** What became of one copy. */
 sealed interface CopyOutcome {
     data object Copied : CopyOutcome
@@ -239,34 +260,34 @@ class ShareSide(
     /**
      * Puts each of [units], by the game's path, in place of the emulator's save. The save from before is kept.
      * [same] says that the games are kept the same, so that RomM has one save for both emulators. A save whose
-     * files are no longer those that [seen] gives stays.
+     * files are no longer those in [known] stays.
      */
     suspend fun give(
         units: Map<String, SharedUnit>,
         same: Boolean = false,
-        seen: (path: String) -> Map<String, FileEntry>? = { null },
+        known: TargetFiles = TargetFiles(),
     ): Map<String, CopyOutcome> {
         if (running(true)) return units.mapValues { CopyOutcome.Open }
         val glances = glance()
-        // The games of one memory card share its file, so each copy changes what the next one finds.
-        val written = HashMap<String, FileEntry>()
         return units.mapValues { (path, unit) ->
             val at = glances.seen.holding(path)
             val target = at?.targetOf(path)
             val here =
-                at
-                    ?.plan
-                    ?.entries
-                    ?.get(path)
-                    .orEmpty()
+                known.now(
+                    at
+                        ?.plan
+                        ?.entries
+                        ?.get(path)
+                        .orEmpty(),
+                )
             when {
                 at == null || target == null -> CopyOutcome.Failed(glances.problem ?: NOT_FOUND)
                 unit.layout !in familyOf(at, target) -> CopyOutcome.Failed(OTHER_FORMAT)
-                (seen(path) ?: here) != here -> CopyOutcome.Changed
+                (known.seen(path)?.let(known::now) ?: here) != here -> CopyOutcome.Changed
                 else ->
-                    put(at, target, unit, here.mapValues { (file, was) -> written[file] ?: was }, same).also {
-                        if (it == CopyOutcome.Copied && units.size > 1) {
-                            glance().seen.mapNotNull { now -> now.plan.entries[path] }.forEach(written::putAll)
+                    put(at, target, unit, here, same).also {
+                        if (it == CopyOutcome.Copied) {
+                            glance().seen.mapNotNull { now -> now.plan.entries[path] }.forEach(known.written::putAll)
                         }
                     }
             }

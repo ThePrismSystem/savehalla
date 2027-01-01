@@ -99,7 +99,9 @@ internal fun ShareRecords.withPulled(
 ): ShareRecords {
     val inRomm = { pkg: String, path: String, files: Map<String, FileEntry> ->
         val game = synced.game(pkg, path)
-        val isSynced = files.isNotEmpty() && files.all { (file, entry) -> game?.snapshot?.get(file) == entry }
+        // A copy that is still to go up has the files of the new save, and RomM's hash of the one before.
+        val isSent = game?.copyOf == null && game?.putBackHere != true
+        val isSynced = isSent && files.isNotEmpty() && files.all { (file, entry) -> game?.snapshot?.get(file) == entry }
         SyncedAs.of(game)?.base.takeIf { isSynced }
     }
     return copy(
@@ -117,12 +119,13 @@ internal fun ShareRecords.withPulled(
 
 /**
  * These records after a run that had each of [looks], by package, and made copies with these [outcomes]. What was
- * told of an emulator that wasn't looked at stays.
+ * told of an emulator that is [on] and wasn't looked at stays.
  */
 internal fun ShareRecords.failing(
     looks: Map<String, Look>,
     outcomes: Map<String, Map<String, CopyOutcome>>,
-    settings: Settings,
+    same: SameSaves,
+    on: Set<String>,
 ): ShareRecords {
     val hidden =
         looks.flatMap { (pkg, look) ->
@@ -138,8 +141,8 @@ internal fun ShareRecords.failing(
         }
     val kept =
         failures.flatMap { (path, those) ->
-            those.filterKeys { it !in looks && it in settings.watched }.map { (pkg, why) -> Triple(path, pkg, why) }
+            those.filterKeys { it !in looks && it in on }.map { (pkg, why) -> Triple(path, pkg, why) }
         }
-    val all = (kept + hidden + failed).filter { settings.sameSaves.keeps(it.first) }
+    val all = (kept + hidden + failed).filter { same.keeps(it.first) }
     return copy(failures = all.groupBy { it.first }.mapValues { (_, of) -> of.associate { it.second to it.third } })
 }

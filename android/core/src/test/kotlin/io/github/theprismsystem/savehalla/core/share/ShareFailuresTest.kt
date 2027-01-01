@@ -129,7 +129,10 @@ class ShareFailuresTest : ShareFixture() {
             sent(ARMS)
             listOf(DUCK, ARMS).forEach { pkg ->
                 records.update { all ->
-                    all.withGame(FF7, 1, pkg) { it.copy(snapshot = glance(pkg).plan.entries.getValue(FF7)) }
+                    all.withGame(FF7, 1, pkg) {
+                        val files = glance(pkg).plan.entries.getValue(FF7)
+                        it.copy(snapshot = files, putBackHere = false, copyOf = null)
+                    }
                 }
             }
             sharer.run()
@@ -178,5 +181,60 @@ class ShareFailuresTest : ShareFixture() {
             assertEquals(emptyMap(), shared.read().failures)
             assertEquals(listOf("one", "one", "one"), saves())
             assertEquals(listOf("crash", "crash", "crash"), saves(CRASH))
+        }
+
+    /** Without a network, a copy waits for its source to send it, and RomM still has the save before it. */
+    @Test
+    fun aSaveFromBeforeIsNotTakenForTheSharedOne() =
+        runTest {
+            play(DUCK, "one")
+            sharer.run()
+            layouts.keys.forEach { pkg ->
+                records.update { all ->
+                    all.withGame(FF7, 1, pkg) {
+                        it.copy(
+                            contentHash = "one in RomM",
+                            slot = "autosave",
+                            snapshot = glance(pkg).plan.entries.getValue(FF7),
+                            putBackHere = false,
+                            copyOf = null,
+                        )
+                    }
+                }
+            }
+            open += RETRO
+            unsent += DUCK
+            play(DUCK, "two")
+            sharer.run()
+            open.clear()
+            open += DUCK
+            sharer.run()
+            assertEquals(listOf("two", "two", "two"), saves())
+        }
+
+    @Test
+    fun aCardGetsSavesFromTwoEmulatorsInOneRun() =
+        runTest {
+            games = listOf(FF7, CRASH)
+            onCard += ARMS
+            play(DUCK, "one")
+            play(RETRO, "crash", CRASH)
+            sharer.run()
+            play(DUCK, "two")
+            play(RETRO, "crash 2", CRASH)
+            sharer.run()
+            assertEquals(mapOf("FF7" to "two", "Crash" to "crash 2"), cardOf(ARMS))
+        }
+
+    @Test
+    fun aFailureEndsWithTheLastPartner() =
+        runTest {
+            play(DUCK, "one")
+            refusing += ARMS
+            sharer.run()
+            assertEquals(setOf(ARMS), failures().keys)
+            settings = settings.copy(watched = setOf(ARMS))
+            sharer.run()
+            assertEquals(emptyMap(), failures())
         }
 }

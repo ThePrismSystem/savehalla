@@ -72,7 +72,7 @@ class SaveSharer(
         records.update { it.copy(games = known.games).after(steps, settings().sameSaves) }
         val outcomes = mutableMapOf<String, Map<String, CopyOutcome>>()
         val changed = copy(steps) { pkg, of -> outcomes[pkg] = outcomes[pkg].orEmpty() + of } + chosen
-        records.update { it.failing(looks, outcomes, settings()) }
+        records.update { it.failing(looks, outcomes, settings().sameSaves, on) }
         return Ran(changed, records.read().questions.keys - before.questions.keys)
     }
 
@@ -150,9 +150,9 @@ class SaveSharer(
         onEnd: (pkg: String, Map<String, CopyOutcome>) -> Unit,
     ): Set<String> {
         val changed = mutableSetOf<String>()
-        val seen = { pkg: String, path: String -> steps.getValue(path).saves[pkg]?.files }
+        val files = RunFiles { pkg, path -> steps.getValue(path).saves[pkg]?.files }
         steps.copiesBySource().forEach { (from, wanted) ->
-            exchange.copy(from, wanted, same = true, seen).forEach { (pkg, outcomes) ->
+            exchange.copy(from, wanted, same = true, files).forEach { (pkg, outcomes) ->
                 onEnd(pkg, outcomes)
                 val done = outcomes.filterValues { it == CopyOutcome.Copied }.keys
                 val hashes =
