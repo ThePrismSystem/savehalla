@@ -72,6 +72,16 @@ class SettingTest {
         assertFailsWith<IOException> { source.folders("<map><string name=\"game_paths\">[not json</string></map>") }
         assertFailsWith<IOException> { source.folders("<map><string name=\"game_paths\">{\"a\": 1}</string></map>") }
         assertEquals(emptyList(), source.folders("<map></map>"))
+        assertEquals(emptyList(), source.folders("<map><string name=\"game_paths\"></string></map>"))
+    }
+
+    @Test
+    fun anEmptySettingIsAValueAndNoFolder() {
+        val card = Setting("{root}/a.ini", SettingFormat.INI, section = "MemoryCards", key = "Slot1_Filename")
+        val ini = "[MemoryCards]\nSlot1_Filename =\n"
+        assertEquals("", card.value(ini))
+        assertNull(SaveRootSource(card).read(ini))
+        assertEquals(emptyList(), card.folders(ini))
     }
 
     @Test
@@ -131,7 +141,7 @@ class SettingTest {
     fun aRepeatedKeyTakesTheLastOne() {
         val setting = Setting("a.ini", SettingFormat.INI, key = "Path", section = "Folders")
         assertEquals("/b", setting.value("[Folders]\nPath = /a\npath = \"/b\"\n"))
-        assertNull(setting.value("[Folders]\nPath = /a\nPath =\n"))
+        assertEquals("", setting.value("[Folders]\nPath = /a\nPath =\n"))
     }
 
     @Test

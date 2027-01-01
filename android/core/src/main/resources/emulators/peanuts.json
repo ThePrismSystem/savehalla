@@ -39,6 +39,7 @@
     "argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/<title id>/ and saves/<title id>_device/ in the app's files folder",
     "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none",
     "Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a <title id> folder per game",
-    "Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/<title id> doesn't say it lives there"
+    "Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/<title id> doesn't say it lives there",
+    "Peanuts Native on a device: an empty <title id>.lock file can be beside each save, and it is not a save"
   ]
 }

@@ -47,12 +47,8 @@ data class SaveRootSource(
     }
 
     /** The save root the file's [text] names: a path or a document tree link, or null. */
-    fun read(text: String): String? =
-        if (folder ==
-            null
-        ) {
-            setting.value(text)
-        } else {
-            folder.takeIf { setting.isInUse(text) }
-        }
+    fun read(text: String): String? {
+        val value = if (folder == null) setting.value(text) else folder.takeIf { setting.isInUse(text) }
+        return value?.ifEmpty { null }
+    }
 }

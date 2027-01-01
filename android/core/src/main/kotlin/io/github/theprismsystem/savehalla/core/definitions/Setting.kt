@@ -80,12 +80,12 @@ data class Setting(
     }
 
     /**
-     * The value in the file's [text], or null without one. Of a key that is there more than once the last line
-     * counts, as in Dolphin, Eden and PCSX2. A file that can't be read as its format throws.
+     * The value in the file's [text], which can be empty, or null without one. Of a key that is there more than once
+     * the last line counts, as in Dolphin, Eden and PCSX2. A file that can't be read as its format throws.
      */
     fun value(text: String): String? {
         val all = raw(text)
-        return (if (format in LINES) all.asReversed() else all).firstOrNull()?.ifEmpty { null }
+        return (if (format in LINES) all.asReversed() else all).firstOrNull()
     }
 
     /** Every value in the file's [text], those of a list that one line of an INI file holds included. */
@@ -106,7 +106,12 @@ data class Setting(
             SettingFormat.YAML -> listOfNotNull(yamlValue(text))
             SettingFormat.XML -> elements(text)
             SettingFormat.PREFS -> PrefsXml(text).takeIf { isInUse(text) }?.let { it.texts(preference()) }.orEmpty()
-            SettingFormat.PREFS_LIST -> PrefsXml(text).value(preference())?.let(::listed).orEmpty()
+            SettingFormat.PREFS_LIST ->
+                PrefsXml(text)
+                    .value(preference())
+                    ?.ifBlank { null }
+                    ?.let(::listed)
+                    .orEmpty()
             SettingFormat.PREFS_OBJECT ->
                 listOfNotNull(PrefsXml(text).value(section.orEmpty())?.let { jsonField(it, key.orEmpty()) })
         }
