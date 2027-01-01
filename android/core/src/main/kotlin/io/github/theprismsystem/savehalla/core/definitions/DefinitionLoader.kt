@@ -66,6 +66,11 @@ object DefinitionLoader {
             require(labelled.none { it.key in own }) { "A package with a label needs one in each definition" }
         }
 
+    /** The layouts that SaveHalla packs itself. */
+    val packed: Map<String, PackedSaves> by lazy {
+        builtIn.mapNotNull { definition -> definition.packed?.let { definition.layout to it } }.toMap()
+    }
+
     private fun definition(own: JsonObject): EmulatorDefinition =
         json.decodeFromJsonElement(withFamily(own) { read("families/$it.json") })
 

@@ -1,5 +1,6 @@
-package io.github.theprismsystem.savehalla.core.xbox
+package io.github.theprismsystem.savehalla.core.packed
 
+import io.github.theprismsystem.savehalla.core.definitions.PackedFiles
 import java.io.File
 import java.io.IOException
 import java.nio.file.attribute.FileTime
@@ -9,41 +10,16 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
- * Sigil's Xbox unit (docs/platforms/xbox.md) built from a drive kept as folders, as hakuX keeps its
- * E: drive. Sigil 2.0.0 reads Xbox saves only from a disk image. The unit is a zip of the game's
- * `UDATA/<save id>/` and `TDATA/<save id>/` files, each with its time on the drive. It is hashed as
- * RomM hashes a zip (assets_handler `hash_zip_contents`).
+ * A save unit that SaveHalla makes for a layout sigil doesn't know: a zip of the game's files, each with its time.
+ * It is hashed as RomM hashes a zip (assets_handler `hash_zip_contents`). For an Xbox drive kept as folders, as hakuX keeps
+ * its E: drive, it is the same unit as sigil's (docs/platforms/xbox.md), which sigil makes only from a disk image.
  */
-object XboxSaveUnit {
-    /** SaveHalla's own layout name for such a drive. It is also the emulator's tag in RomM. */
-    const val LAYOUT = "hakux"
-    val AREAS = listOf("UDATA", "TDATA")
-    private const val PARTS = 3
-
+object FolderUnit {
     class Entry(
         val name: String,
         val bytes: ByteArray,
         val mtimeMs: Long,
     )
-
-    /** The listed files, relative to the drive, that are [saveId]'s. Names are matched without case. */
-    fun members(
-        listing: List<String>,
-        saveId: String,
-    ): List<String> =
-        listing
-            .filter { path ->
-                val parts = path.split('/', limit = PARTS)
-                parts.size == PARTS &&
-                    AREAS.any { it.equals(parts[0], ignoreCase = true) } &&
-                    parts[1].equals(saveId, ignoreCase = true)
-            }.sorted()
-
-    /** The entry name for a member: the area in capitals and the id in lowercase hex, as the kernel names them. */
-    fun entryName(path: String): String {
-        val parts = path.split('/', limit = PARTS)
-        return "${parts[0].uppercase()}/${parts[1].lowercase()}/${parts[2]}"
-    }
 
     fun contentHash(entries: List<Entry>): String = combined(entries)
 
@@ -65,10 +41,10 @@ object XboxSaveUnit {
         }
     }
 
-    /** The unit's files, refused whole when any lies outside [saveId]'s two folders. */
+    /** The unit's files, refused whole when any isn't one of [files]. */
     fun read(
         unit: File,
-        saveId: String,
+        files: PackedFiles,
     ): List<Entry> =
         ZipFile(unit).use { zip ->
             zip
@@ -77,9 +53,9 @@ object XboxSaveUnit {
                 .filter { !it.isDirectory }
                 .map { entry ->
                     val name = entry.name
-                    val parts = name.split('/')
-                    val inside = members(listOf(name), saveId).isNotEmpty() && parts.none { it == ".." || it == "." }
-                    if (!inside) throw IOException("The save from RomM holds $name, which isn't this game's")
+                    if (files.nameOf(name) == null) {
+                        throw IOException("The save from RomM holds $name, which isn't this game's")
+                    }
                     Entry(
                         name,
                         zip.getInputStream(entry).use { it.readBytes() },

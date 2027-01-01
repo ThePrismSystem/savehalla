@@ -6,7 +6,7 @@ import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelperJson
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
-import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
+import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -71,16 +71,16 @@ class FuzzTargetsTest {
     }
 
     @Test
-    fun savesFromRommThatAreNoXboxUnitAreRefused() {
+    fun savesFromRommThatAreNoUnitOfTheGameAreRefused() {
         val unit = File.createTempFile("known", ".zip")
         try {
             fun zipped(name: String): ByteArray {
-                XboxSaveUnit.write(listOf(XboxSaveUnit.Entry(name, byteArrayOf(1), 0)), unit)
+                FolderUnit.write(listOf(FolderUnit.Entry(name, byteArrayOf(1), 0)), unit)
                 return unit.readBytes()
             }
-            val good = zipped("UDATA/${XboxUnitFuzzer.SAVE_ID}/save.bin")
-            val known = listOf(good, good.copyOf(good.size / 2), zipped("UDATA/${XboxUnitFuzzer.SAVE_ID}/../x"))
-            (known + noise).forEach(XboxUnitFuzzer::fuzzerTestOneInput)
+            val good = zipped("UDATA/${FolderUnitFuzzer.SAVE_ID}/save.bin")
+            val known = listOf(good, good.copyOf(good.size / 2), zipped("UDATA/${FolderUnitFuzzer.SAVE_ID}/../x"))
+            (known + noise).forEach(FolderUnitFuzzer::fuzzerTestOneInput)
         } finally {
             unit.delete()
         }

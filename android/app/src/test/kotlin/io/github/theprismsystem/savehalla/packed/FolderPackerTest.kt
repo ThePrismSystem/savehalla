@@ -1,14 +1,16 @@
-package io.github.theprismsystem.savehalla.xbox
+package io.github.theprismsystem.savehalla.packed
 
 import com.nendo.sigil.SigilFileEntry
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
-import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
 import java.io.File
 import java.io.IOException
@@ -20,7 +22,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
-class XboxFoldersTest {
+class FolderPackerTest {
+    private val saves = DefinitionLoader.packed.getValue("hakux")
     private val dir: File = Files.createTempDirectory("hakux").toFile()
     private val drive = File(dir, "Partition1").apply { mkdirs() }
     private val game = GameIdentity("xbox", "MS-100", "4D530064", "MS-100", 0)
@@ -65,8 +68,8 @@ class XboxFoldersTest {
         ): Long? = File(root, path).takeIf { it.isFile }?.lastModified()
     }
 
-    private val collector = XboxFolderCollector(Folders)
-    private val restorer = XboxFolderRestorer(Folders)
+    private val collector = FolderCollector(saves, Folders)
+    private val restorer = FolderRestorer(saves, Folders)
 
     @AfterTest
     fun clean() {
@@ -91,7 +94,7 @@ class XboxFoldersTest {
             .toList()
 
     private fun request(state: ByteArray? = null) =
-        CollectRequest(game, XboxSaveUnit.LAYOUT, "/games/halo.iso", drive.path, listing(), emptyMap(), null, state)
+        CollectRequest(game, "hakux", "/games/halo.iso", drive.path, listing(), emptyMap(), null, state)
 
     private fun collect(state: ByteArray? = null): CollectResult.Collected =
         assertIs<CollectResult.Collected>(collector.collect(request(state), File(dir, "unit.zip")))
@@ -114,6 +117,32 @@ class XboxFoldersTest {
             }
         assertEquals(time + 2_000, times["UDATA/4d530064/0001/SaveMeta.xbx"])
         assertEquals(3, times.size)
+    }
+
+    @Test
+    fun aRedirectedFileIsPackedAndPutBack() {
+        val card = PackedSaves(listOf("mc0/{save_id}*/"))
+        val ps2 = GameIdentity("ps2", "SLUS-20152", "BASLUS-20152", "SLUS_201.52", 0)
+        val moved = File(dir, "moved")
+        file("../moved/BASLUS-20152A/icon.sys", "icon")
+        file("../moved/BASLUS-20152/data", "data")
+        file("../moved/BASLUS-20999/data", "other")
+        val listing = listOf("A/icon.sys", "/data").map { "mc0/BASLUS-20152$it" } + "mc0/BASLUS-20999/data"
+        val request =
+            request().copy(game = ps2, listing = listing, redirects = mapOf("mc0" to moved.path))
+        val unit = File(dir, "unit.zip")
+        val sent = assertIs<CollectResult.Collected>(FolderCollector(card, Folders).collect(request, unit))
+        assertEquals("baslus-20152.zip", sent.artifact)
+        File(moved, "BASLUS-20152/data").writeText("changed")
+        File(moved, "BASLUS-20152A/icon.sys").delete()
+        val written = mutableListOf<String>()
+        val restore = RestoreRequest(request, overwriteLocal = true, note = { written += it })
+        assertIs<RestoreResult.Restored>(FolderRestorer(card, Folders).restore(restore, unit))
+        assertEquals("data", File(moved, "BASLUS-20152/data").readText())
+        assertEquals("icon", File(moved, "BASLUS-20152A/icon.sys").readText())
+        assertEquals("other", File(moved, "BASLUS-20999/data").readText())
+        assertEquals(2, written.count { it.startsWith(moved.path) })
+        assertFalse(File(drive, "mc0").exists())
     }
 
     @Test
@@ -169,7 +198,7 @@ class XboxFoldersTest {
         val noted = mutableListOf<String>()
         val request = RestoreRequest(request(synced.state), overwriteLocal = true) { noted += it }
 
-        val result = XboxFolderRestorer(failing).restore(request, unit)
+        val result = FolderRestorer(saves, failing).restore(request, unit)
 
         val refused = assertIs<RestoreResult.Refused>(result)
         assertEquals("helper gone", assertIs<Refusal.Io>(refused.why).problem)
@@ -204,7 +233,7 @@ class XboxFoldersTest {
     fun aUnitWithAnotherGamesFilesIsRefused() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         val other = File(dir, "other.zip")
-        XboxSaveUnit.write(listOf(XboxSaveUnit.Entry("UDATA/4d530065/x", byteArrayOf(1), time)), other)
+        FolderUnit.write(listOf(FolderUnit.Entry("UDATA/4d530065/x", byteArrayOf(1), time)), other)
         assertIs<RestoreResult.Refused>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), other))
         assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
     }
@@ -213,7 +242,7 @@ class XboxFoldersTest {
     fun aUnitWithoutFilesLeavesTheSave() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         val empty = File(dir, "empty.zip")
-        XboxSaveUnit.write(emptyList(), empty)
+        FolderUnit.write(emptyList(), empty)
         assertIs<RestoreResult.Refused>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), empty))
         assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
     }
@@ -222,9 +251,9 @@ class XboxFoldersTest {
     fun eachFileIsNotedBeforeItsWritten() {
         file("udata/4D530064/TitleMeta.xbx", "meta")
         val unit = File(dir, "newer.zip")
-        XboxSaveUnit.write(
+        FolderUnit.write(
             listOf("UDATA/4d530064/TitleMeta.xbx", "UDATA/4d530064/0001/SaveMeta.xbx").map {
-                XboxSaveUnit.Entry(it, "newer".encodeToByteArray(), time)
+                FolderUnit.Entry(it, "newer".encodeToByteArray(), time)
             },
             unit,
         )
@@ -242,8 +271,8 @@ class XboxFoldersTest {
 
     @Test
     fun theDriveHasTwoSaveFoldersAndNoCardsOrProfiles() {
-        assertEquals(listOf("UDATA", "TDATA"), collector.subdirs(XboxSaveUnit.LAYOUT))
-        assertEquals(emptyList(), collector.cardIds(XboxSaveUnit.LAYOUT, drive.path, drive.path))
+        assertEquals(listOf("UDATA", "TDATA"), collector.subdirs("hakux"))
+        assertEquals(emptyList(), collector.cardIds("hakux", drive.path, drive.path))
     }
 
     @Test
@@ -261,10 +290,10 @@ class XboxFoldersTest {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         val synced = collect()
         val newer = File(dir, "newer.zip")
-        XboxSaveUnit.write(
+        FolderUnit.write(
             listOf(
-                XboxSaveUnit.Entry("UDATA/4d530064/TitleMeta.xbx", "newer".encodeToByteArray(), time),
-                XboxSaveUnit.Entry("TDATA/4d530064/cache.bin", "cache".encodeToByteArray(), time),
+                FolderUnit.Entry("UDATA/4d530064/TitleMeta.xbx", "newer".encodeToByteArray(), time),
+                FolderUnit.Entry("TDATA/4d530064/cache.bin", "cache".encodeToByteArray(), time),
             ),
             newer,
         )

@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
-import io.github.theprismsystem.savehalla.core.xbox.XboxSaveUnit
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -99,7 +99,7 @@ data class SigilStateKey(
             pkg: String,
             game: GameIdentity,
             layout: String,
-        ) = SigilStateKey(pkg, game.platform, layout, game.saveId.takeIf { layout == XboxSaveUnit.LAYOUT })
+        ) = SigilStateKey(pkg, game.platform, layout, game.saveId.takeIf { layout in DefinitionLoader.packed })
 
         fun parse(text: String): SigilStateKey {
             val parts = text.substringAfter(':').split('/', limit = PARTS)

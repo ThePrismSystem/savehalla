@@ -1,5 +1,7 @@
-package io.github.theprismsystem.savehalla.core.xbox
+package io.github.theprismsystem.savehalla.core.packed
 
+import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -10,15 +12,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class XboxSaveUnitTest {
+class FolderUnitTest {
+    private val saves = PackedSaves(listOf("UDATA/{save_id}/", "TDATA/{save_id}/"), lowerCase = true)
+    private val files = filesOf("4D530064")
     private val dir: File = Files.createTempDirectory("xbox").toFile()
     private val time = 1_766_000_000_000L
     private val entries =
         listOf(
-            XboxSaveUnit.Entry("UDATA/4d530064/TitleMeta.xbx", "meta".encodeToByteArray(), time),
-            XboxSaveUnit.Entry("UDATA/4d530064/0001/SaveMeta.xbx", "save".encodeToByteArray(), time + 2_000),
-            XboxSaveUnit.Entry("TDATA/4d530064/cache.bin", "cache".encodeToByteArray(), time + 4_000),
+            FolderUnit.Entry("UDATA/4d530064/TitleMeta.xbx", "meta".encodeToByteArray(), time),
+            FolderUnit.Entry("UDATA/4d530064/0001/SaveMeta.xbx", "save".encodeToByteArray(), time + 2_000),
+            FolderUnit.Entry("TDATA/4d530064/cache.bin", "cache".encodeToByteArray(), time + 4_000),
         )
+
+    private fun filesOf(saveId: String) = saves.of(GameIdentity("xbox", "4D530064", saveId, "", 0))
 
     @AfterTest
     fun clean() {
@@ -38,31 +44,31 @@ class XboxSaveUnitTest {
             )
         assertEquals(
             listOf("TDATA/4d530064/cache.bin", "UDATA/4d530064/TitleMeta.xbx", "udata/4D530064/0001/SaveMeta.xbx"),
-            XboxSaveUnit.members(listing, "4D530064"),
+            files.among(listing),
         )
     }
 
     @Test
     fun entriesSpellTheFoldersAsTheKernelDoes() {
-        assertEquals("UDATA/4d530064/0001/SaveMeta.xbx", XboxSaveUnit.entryName("udata/4D530064/0001/SaveMeta.xbx"))
+        assertEquals("UDATA/4d530064/0001/SaveMeta.xbx", files.nameOf("udata/4D530064/0001/SaveMeta.xbx"))
     }
 
     @Test
     fun hashesAreRommsOwn() {
-        assertEquals("6f63dba96a66e6828b509179c0ed2132", XboxSaveUnit.contentHash(entries))
+        assertEquals("6f63dba96a66e6828b509179c0ed2132", FolderUnit.contentHash(entries))
     }
 
     @Test
     fun oneFileIsHashedLikeSeveral() {
         val one = entries.take(1)
-        assertEquals("ef8f5b0290903f5c341ae1ae5a5b68b2", XboxSaveUnit.contentHash(one))
+        assertEquals("ef8f5b0290903f5c341ae1ae5a5b68b2", FolderUnit.contentHash(one))
     }
 
     @Test
     fun aWrittenUnitReadsBackWithItsTimes() {
         val unit = File(dir, "unit.zip")
-        XboxSaveUnit.write(entries, unit)
-        val read = XboxSaveUnit.read(unit, "4D530064")
+        FolderUnit.write(entries, unit)
+        val read = FolderUnit.read(unit, files)
         assertEquals(entries.map { it.name }.sorted(), read.map { it.name })
         assertEquals(entries.sortedBy { it.name }.map { it.mtimeMs }, read.map { it.mtimeMs })
         assertEquals("save", read.single { it.name.endsWith("SaveMeta.xbx") }.bytes.decodeToString())
@@ -77,7 +83,7 @@ class XboxSaveUnitTest {
                 it.write(1)
                 it.closeEntry()
             }
-            assertFailsWith<IOException>(name) { XboxSaveUnit.read(unit, "4d530064") }
+            assertFailsWith<IOException>(name) { FolderUnit.read(unit, files) }
         }
     }
 
@@ -89,6 +95,6 @@ class XboxSaveUnitTest {
             it.putNextEntry(ZipEntry("UDATA/4d530064/"))
             it.closeEntry()
         }
-        assertFailsWith<IOException> { XboxSaveUnit.read(unit, "4d530064") }
+        assertFailsWith<IOException> { FolderUnit.read(unit, files) }
     }
 }
