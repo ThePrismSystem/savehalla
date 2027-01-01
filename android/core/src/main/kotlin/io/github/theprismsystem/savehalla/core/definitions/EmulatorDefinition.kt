@@ -137,7 +137,10 @@ data class GamePreferences(
     val keyPrefix: String,
 )
 
-/** Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player, `{name}` standing for the emulator. */
+/**
+ * Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player, `{name}` standing
+ * for the emulator.
+ */
 @Serializable
 data class UnreadSaves(
     val pattern: String,

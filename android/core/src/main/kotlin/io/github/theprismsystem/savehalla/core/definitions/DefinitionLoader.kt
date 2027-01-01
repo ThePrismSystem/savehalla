@@ -78,7 +78,7 @@ internal fun withFamily(
     val name = own["family"]?.jsonPrimitive?.content ?: return own
     val shared = family(name)
     require("family" !in shared) { "The family $name can't have a family" }
-    val sources = listOf(shared, own).flatMap { it["sources"]?.jsonArray.orEmpty() }
+    val sources = listOf(shared, own).mapNotNull { it["sources"] }.flatMap { it.jsonArray }
     return JsonObject(shared + (own - "family") + ("sources" to JsonArray(sources)))
 }
 

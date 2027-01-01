@@ -70,25 +70,27 @@ class RowNotes(
 
 object GameList {
     /**
-     * The emulator name for each platform by its [PlatformSlugs.canonical] slug, preferring emulators
-     * that are [watched] when several play it.
+     * The emulator name for each platform by its [PlatformSlugs.canonical] slug: those of every app that plays it
+     * and is [watched], else the name of the first that could.
      */
     fun emulatorNames(
         definitions: List<EmulatorDefinition>,
         watched: Set<String>,
-    ): Map<String, String> {
-        val names = LinkedHashMap<String, String>()
+    ): Map<String, String> =
         definitions
-            .sortedBy { definition -> definition.packages.none { it in watched } }
-            .forEach { definition ->
-                val apps = definition.packages.filter { it in watched }.map { definition.names[it] ?: definition.name }
-                val name = apps.distinct().joinToString(" and ").ifEmpty { definition.name }
-                definition.platforms.forEach {
-                    names.putIfAbsent(PlatformSlugs.canonical(it), name)
+            .flatMap { definition -> definition.platforms.map { PlatformSlugs.canonical(it) to definition } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, players) ->
+                val apps = players.distinct().flatMap { it.namesOf(watched) }.distinct()
+                when (apps.size) {
+                    0 -> players.first().name
+                    1 -> apps.single()
+                    else -> apps.dropLast(1).joinToString(", ") + " and " + apps.last()
                 }
             }
-        return names
-    }
+
+    private fun EmulatorDefinition.namesOf(watched: Set<String>): List<String> =
+        packages.filter { it in watched }.map { names[it] ?: name }
 
     /** [emulators] names the emulator for each platform. A platform without one groups under its own name. */
     fun rows(

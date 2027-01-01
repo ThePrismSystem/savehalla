@@ -275,7 +275,10 @@ class GameListTest {
         val names = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("com.armsx2"))
         assertEquals("ARMSX2", names["ps2"])
         val both = GameList.emulatorNames(DefinitionLoader.loadAll(), setOf("xyz.aethersx2.android", "com.armsx2"))
-        assertEquals("NetherSX2 and ARMSX2", both["ps2"])
+        assertEquals("ARMSX2 and NetherSX2", both["ps2"])
+        val switch = setOf("dev.eden.eden_emulator", "dev.igawa6.edenduo", "dev.nxnative.android.peanuts")
+        val all = GameList.emulatorNames(DefinitionLoader.loadAll(), switch)
+        assertEquals("Eden, Eden Duo and Peanuts Native", all["switch"])
     }
 
     private fun away(

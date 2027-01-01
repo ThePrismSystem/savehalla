@@ -30,6 +30,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             Plain("org.ppsspp.ppssppduo", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
             Plain("com.github.stenzek.duckstation", "files", "memcards/A_1.mcd", "a.pbp", psx),
             Plain("com.nanodata.armsx", "files", "psxlab/cards/card1.mcd", "a.pbp", psx),
+            Plain("xyz.aethersx2.android", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("com.armsx2", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("info.cemu.cemu", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
             Plain("xendroid.compose", "files/compose", "content/E/4D5307E6/00000001/s", "a.iso", xbox360),

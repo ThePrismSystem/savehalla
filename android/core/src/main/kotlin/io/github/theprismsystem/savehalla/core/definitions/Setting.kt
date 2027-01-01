@@ -11,42 +11,45 @@ import kotlinx.serialization.json.contentOrNull
 import org.w3c.dom.Element
 import java.io.IOException
 
+/** How a file holds a setting. [fields] are the fields of a [Setting] that tell where in it, each way there is. */
 @Serializable
-enum class SettingFormat {
+enum class SettingFormat(
+    internal vararg val fields: String,
+) {
     /** A text file whose first line is the value. */
     @SerialName("text")
-    TEXT,
+    TEXT(""),
 
     /** [Setting.key], or each key that matches [Setting.keyPattern], in a section of an INI file. */
     @SerialName("ini")
-    INI,
+    INI("key", "key section", "keyPattern", "section keyPattern"),
 
     /** A TOML file: [Setting.key] in its table, a string in double or single quotes. */
     @SerialName("toml")
-    TOML,
+    TOML("key", "key section"),
 
     /** A YAML file whose top-level `key: value` line holds the value. */
     @SerialName("yaml")
-    YAML,
+    YAML("key"),
 
     /** An XML file with a value in every [Setting.element], a path such as `GamePaths/Entry`. */
     @SerialName("xml")
-    XML,
+    XML("element"),
 
     /**
      * An Android preference of any type, a string set having several values. With a section, its name is
      * `<section>/<key>`, as DuckStation and NetherSX2 keep their INI settings.
      */
     @SerialName("prefs")
-    PREFS,
+    PREFS("key", "key section", "key onlyIf", "key section onlyIf", "onlyIf"),
 
     /** An Android preference whose string is a JSON list. */
     @SerialName("prefs-list")
-    PREFS_LIST,
+    PREFS_LIST("key"),
 
     /** A field of an Android preference, named by the section, whose string is a JSON object. ARMSX2's are so. */
     @SerialName("prefs-object")
-    PREFS_OBJECT,
+    PREFS_OBJECT("key section"),
 }
 
 /** A setting of an emulator's, in [file] (a [PathTemplate]). What its value means is up to who reads it. */
@@ -64,37 +67,26 @@ data class Setting(
     init {
         // A definition that can't work fails when it's loaded, not at an emulator's first sync. A field that the
         // format doesn't read would leave the definition's author thinking it works.
-        val named =
-            when (format) {
-                SettingFormat.TEXT -> true
-                SettingFormat.INI -> (key == null) != (keyPattern == null)
-                SettingFormat.XML -> element != null
-                SettingFormat.PREFS -> key != null || onlyIf != null
-                SettingFormat.PREFS_OBJECT -> key != null && section != null
-                else -> key != null
-            }
-        require(named) { "A $format setting needs a key" }
-        require(onlyIf == null || format == SettingFormat.PREFS) { "A $format setting has no preferences to check" }
-        require(section == null || format in SECTIONED) { "A $format setting has no section" }
-        require(keyPattern == null || format == SettingFormat.INI) { "A $format setting has no key pattern" }
-        require(element == null || format == SettingFormat.XML) { "A $format setting has no element" }
+        val given =
+            listOf(
+                "key" to key,
+                "section" to section,
+                "keyPattern" to keyPattern,
+                "element" to element,
+                "onlyIf" to onlyIf,
+            ).mapNotNull { (name, value) -> value?.let { name } }
+                .joinToString(" ")
+        require(given in format.fields) { "A $format setting can't be found by its '$given'" }
     }
 
     /**
      * The value in the file's [text], or null without one. Of a key that is there more than once the last line
      * counts, as in Dolphin, Eden and PCSX2. A file that can't be read as its format throws.
      */
-    fun value(text: String): String? =
-        raw(text)
-            .let {
-                if (format in
-                    LINES
-                ) {
-                    it.lastOrNull()
-                } else {
-                    it.firstOrNull()
-                }
-            }?.ifEmpty { null }
+    fun value(text: String): String? {
+        val all = raw(text)
+        return (if (format in LINES) all.asReversed() else all).firstOrNull()?.ifEmpty { null }
+    }
 
     /** Every value in the file's [text], those of a list that one line of an INI file holds included. */
     fun values(text: String): List<String> =
@@ -138,10 +130,13 @@ data class Setting(
         text
             .lineSequence()
             .firstOrNull { it.startsWith("$key:") }
-            ?.substringAfter(':')
-            ?.trim()
-            ?.removeSurrounding("\"")
-            ?.removeSurrounding("'")
+            ?.let {
+                it
+                    .substringAfter(':')
+                    .trim()
+                    .removeSurrounding("\"")
+                    .removeSurrounding("'")
+            }
 
     private fun elements(text: String): List<String> {
         val path = element.orEmpty().split('/')
@@ -160,8 +155,6 @@ data class Setting(
     private companion object {
         /** The formats with lines of `key = value`. */
         val LINES = setOf(SettingFormat.INI, SettingFormat.TOML)
-
-        val SECTIONED = LINES + SettingFormat.PREFS + SettingFormat.PREFS_OBJECT
     }
 }
 
