@@ -130,7 +130,7 @@ class ConflictScreenDeviceTest {
         )
         rule.onNodeWithText(context.getString(R.string.conflict_state_body, "Kirby Air Ride", 2)).assertIsDisplayed()
         // RomM keeps no older versions of a state.
-        rule.onNodeWithText(text(R.string.conflict_state_note)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.conflict_state_note)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(text(R.string.conflict_note)).assertDoesNotExist()
     }
 
