@@ -42,8 +42,8 @@
     ]
   },
   "saveRoot": [
-    "{app_data}/files",
-    "{android_data}/files"
+    "{android_data}/files",
+    "{app_data}/files"
   ],
   "saveRootHolds": "storage-internal",
   "gameFolders": [

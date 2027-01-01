@@ -220,6 +220,14 @@ class PartsSyncTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun anAppWithSharedStorageAlsoHasAFolderOfItsOwn() {
+        game("emerald.gba", emerald)
+        put("/data/data/$DAISY/files/profileInstalled")
+        put("$app/saves/emerald.sav")
+        assertEquals("$app/saves", collected(DAISY).saveRoot)
+    }
+
+    @Test
     fun anAppWithoutSharedStorageHasItsFilesInItsOwn() {
         game("emerald.gba", emerald)
         put("$app/saves/emerald.sav", "old")
