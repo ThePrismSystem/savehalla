@@ -31,6 +31,7 @@ data class StateRule(
 ) {
     init {
         Regex(pattern)
+        requireBelowRoot(folder)
         require("(?<id>" in pattern && "(?<slot>" in pattern) { "A state pattern needs the groups id and slot" }
     }
 }

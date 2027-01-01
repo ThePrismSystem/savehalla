@@ -4,11 +4,14 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.KnownEntries
+import io.github.theprismsystem.savehalla.core.store.isNameIn
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.AnswersSerializer
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
 
 /**
  * What was last backed up, per emulator package and local game path, and sigil's state in base64.
@@ -43,6 +46,7 @@ data class SyncRecords(
     /** The cores that could play a game with a save here or in RomM, when nothing tells which one does. */
     val coreQuestions: Map<GameKey, List<CoreChoice>> = emptyMap(),
     /** Games whose saves can't be backed up, and why. */
+    @Serializable(with = LeftOutSerializer::class)
     val leftOut: Map<GameKey, LeftOut> = emptyMap(),
     /** The save root a run found in place of the one in [saveRoots] when no setting named it. The next run uses it. */
     val movedRoots: Map<String, String> = emptyMap(),
@@ -103,6 +107,12 @@ enum class LeftOut {
     @SerialName("ARCHIVE")
     ARCHIVE,
 }
+
+/** The games left out, without those whose reason a newer version added. The next sync finds the reason again. */
+object LeftOutSerializer : KnownEntries<GameKey, LeftOut>(
+    MapSerializer(GameKey.AsText, LeftOut.serializer()),
+    { it.isNameIn(LeftOut.serializer()) },
+)
 
 /** Every folder that the last run of [pkg] looked for saves in. */
 fun SyncRecords.foldersOf(pkg: String): Set<String> = setOfNotNull(saveRoots[pkg]) + groupFolders[pkg].orEmpty()

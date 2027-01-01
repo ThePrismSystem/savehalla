@@ -133,7 +133,12 @@ internal fun withFamily(
 fun List<EmulatorDefinition>.installed(label: (String) -> String?): List<EmulatorDefinition> =
     map { definition ->
         val others = definition.labels.filter { (pkg, expected) -> label(pkg) != expected }.keys
-        definition.copy(packages = definition.packages - others, labels = definition.labels - others)
+        definition.copy(
+            packages = definition.packages - others,
+            labels = definition.labels - others,
+            names = definition.names - others,
+            stateMakers = definition.stateMakers - others,
+        )
     }
 
 /** The definition of the emulator [pkg], with the name of that very app where its definition is for several. */

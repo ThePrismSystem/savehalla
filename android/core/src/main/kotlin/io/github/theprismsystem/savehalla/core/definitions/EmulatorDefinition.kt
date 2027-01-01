@@ -102,6 +102,10 @@ data class EmulatorDefinition(
     init {
         require(!(perCore && fileSaves != null)) { "$id can't both save per core and name saves after the game's file" }
         require(packages.containsAll(labels.keys)) { "$id has a label for a package it doesn't have" }
+        require(packages.containsAll(names.keys)) { "$id has a name for a package it doesn't have" }
+        require(packages.containsAll(stateMakers.keys)) { "$id has a state maker for a package it doesn't have" }
+        require(options.map { it.option }.containsAll(cardSlots)) { "$id has a card slot that is no option" }
+        (installedGames + ownGames).forEach { requireBelowRoot(it) }
     }
 
     /**
@@ -130,6 +134,12 @@ data class EmulatorDefinition(
                 else -> SaveModel.Plain
             }
 }
+
+/** Refuses a path that leaves the save root, where a definition needs one below it. */
+internal fun requireBelowRoot(vararg paths: String) =
+    paths.forEach { path ->
+        require(!path.startsWith("/") && ".." !in path.split('/')) { "$path has to be below the save root" }
+    }
 
 /** The name of no card, for an emulator with none in use. */
 private const val NO_CARD = "no card in use.ps2"
@@ -284,11 +294,11 @@ private fun EmulatorDefinition.ownSettings(
             }
             // Without per-game settings there are no files to name.
             null -> emptyList()
-            GameSettingsNaming.DOLPHIN -> {
-                val id = game.saveId
-                val own = Regex("${Regex.escape(id)}[A-Z0-9]{2}\\.ini")
-                listOf("${id.take(1)}.ini", "${id.take(PREFIX)}.ini") + files.keys.filter { own.matches(it) }.sorted()
-            }
+            // The longer the name, the fewer games the file is for.
+            GameSettingsNaming.DOLPHIN ->
+                files.keys
+                    .filter { isDolphinSettingsOf(it, game.saveId) }
+                    .sortedWith(compareBy({ it.length }, { it }))
         }
     return names.mapNotNull { files[it] }.map(IniFile::parse)
 }
@@ -339,11 +349,21 @@ data class GameMove(
     val key: String,
     val relativeTo: String,
 ) {
+    init {
+        requireBelowRoot(file, relativeTo)
+    }
+
     /** The file a game's [value] for this move names, as a path below [root]: an absolute one as it is. */
     fun below(
         root: String,
         value: String,
-    ): String = if (value.startsWith("/")) value else "$root/$relativeTo/$value"
+    ): String = fileAt(value) { "$root/$it" }
+
+    /** As [below], where [folder] gives the real path of a folder below the save root. */
+    fun fileAt(
+        value: String,
+        folder: (String) -> String,
+    ): String = if (value.startsWith("/")) value else "${folder(relativeTo)}/$value"
 }
 
 @Serializable
@@ -372,9 +392,8 @@ fun EmulatorDefinition.gameRedirects(
     folder: (String) -> String,
 ): Map<String, String> =
     gameMoves(files, game)
-        .map { (move, value) ->
-            move.file to if (value.startsWith("/")) value else "${folder(move.relativeTo)}/$value"
-        }.toMap()
+        .map { (move, value) -> move.file to move.fileAt(value, folder) }
+        .toMap()
 
 /**
  * The values [game]'s own settings give its [GameSettingsFiles.moves] and its own Dolphin card, the later file

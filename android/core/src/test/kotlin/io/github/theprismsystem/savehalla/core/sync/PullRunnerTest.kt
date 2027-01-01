@@ -663,4 +663,35 @@ class PullRunnerTest : PullRunnerFixture() {
     private companion object {
         const val ZSTD: Byte = 93
     }
+
+    @Test
+    fun restoreCutOffByTheProcessDyingIsPutBackNext() {
+        restorer.writes = "half written"
+        // An Error, unlike an exception, ends the restore without any handling, as a killed process does.
+        restorer.dies = OutOfMemoryError("killed")
+        assertFailsWith<OutOfMemoryError> { pullSave() }
+        assertEquals("half written", File(root, gci(gshe)).readText())
+        runBlocking { runner.putBacks.pending(PKG, access) }
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun saveOfTheWrongSizeIsNotRestored() {
+        val listed = remoteSave.copy(sizeBytes = 4_096)
+        val outcome = runBlocking { runner.pullSave(pass, gshe, listed, here(gci(gshe)), false) }
+        assertIs<PullOutcome.Failed>(outcome)
+        assertEquals(emptyList(), restorer.requests)
+        assertEquals("old save", File(root, gci(gshe)).readText())
+    }
+
+    @Test
+    fun saveWithoutRommsHashRecordsItsId() {
+        val unhashed = remoteSave.copy(contentHash = null)
+        assertEquals(
+            PullOutcome.Pulled,
+            runBlocking { runner.pullSave(pass, gshe, unhashed, here(gci(gshe)), false) },
+        )
+        assertNull(record().contentHash)
+        assertEquals(unhashed.id, record().pulledSaveId)
+    }
 }

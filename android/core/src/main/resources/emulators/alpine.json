@@ -6,7 +6,8 @@
     "dev.nxnative.android.thormesh"
   ],
   "platforms": [
-    "switch-2"
+    "switch-2",
+    "switch"
   ],
   "extensions": {
     "switch": [
@@ -16,6 +17,7 @@
   },
   "sources": [
     "Alpine 2.0.1038 source, ci/alpine/TESTERS.md: the app is dev.nxnative.android.thormesh",
-    "Alpine 2.0.1038 is built from Banana Native, with its AppStorage.java and Folders.java"
+    "Alpine 2.0.1038 is built from Banana Native, with its AppStorage.java and Folders.java",
+    "Alpine 2.0.1038 dm/games: folders of games with Switch 1 IDs (0100...) beside those with Switch 2 IDs (0400...)"
   ]
 }

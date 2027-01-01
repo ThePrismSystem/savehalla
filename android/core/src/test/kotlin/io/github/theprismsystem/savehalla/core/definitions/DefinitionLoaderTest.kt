@@ -258,6 +258,40 @@ class DefinitionLoaderTest {
     }
 
     @Test
+    fun factsThatContradictEachOtherFailAtLoad() {
+        val all = DefinitionLoader.loadAll()
+        val ps2 = all.first { it.cardSlots.isNotEmpty() }
+        val melon = all.first { it.id == "melonds" }
+        val saves = checkNotNull(melon.fileSaves)
+        val content =
+            all
+                .first { it.id == "xendroid" }
+                .saveFolders
+                ?.places
+                .orEmpty()
+        val second = content.first { it.depth != null }
+        val relative = content.first { it.depth == null }
+        listOf<() -> Any>(
+            { melon.copy(names = mapOf("com.other" to "Other")) },
+            { melon.copy(stateMakers = mapOf("com.other" to "other")) },
+            { ps2.copy(cardSlots = ps2.cardSlots + "no option") },
+            { second.copy(onlyIfThere = true) },
+            { second.copy(relativeTo = "") },
+            { FileSaves(appFolder = "a", placeKey = "key") },
+            { FileSaves(appFolder = "a", file = "f", places = mapOf("x" to SavePlace.APP)) },
+            // A path that leaves the save root would be read as one below it.
+            { relative.copy(at = "/content") },
+            { relative.copy(relativeTo = "/content") },
+            { melon.copy(installedGames = listOf("/games")) },
+            { melon.copy(ownGames = listOf("../games")) },
+            { saves.copy(appStates = "/states") },
+            { GameMove("/card", "Card", "Path", "memcards") },
+            { StateRule("/states", "(?<id>.+)(?<slot>.)", IdForm.entries.first()) },
+            { SavePart("wii", "x", "{root}", folders = mapOf("/saves" to "{root}")) },
+        ).forEachIndexed { at, made -> assertFailsWith<IllegalArgumentException>("$at") { made() } }
+    }
+
+    @Test
     fun unknownKeyFails() {
         val typo =
             """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +

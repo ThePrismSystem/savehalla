@@ -53,17 +53,17 @@ data class Member(
     val hash: String,
     val files: Map<String, FileEntry>,
     val version: Int,
-    val place: SavePlace = SavePlace(),
+    val place: MemberPlace = MemberPlace(),
 )
 
 /** Where an emulator has a save: the [profile] it plays as and the real [folders] of the files. */
 @Serializable
-data class SavePlace(
+data class MemberPlace(
     val profile: String = "",
     val folders: Set<String> = emptySet(),
 ) {
     /** Whether a save in [other] is another one than that here, and no newer state of it. */
-    fun isElsewhere(other: SavePlace): Boolean =
+    fun isElsewhere(other: MemberPlace): Boolean =
         profile != other.profile ||
             (folders.isNotEmpty() && other.folders.isNotEmpty() && folders.none { it in other.folders })
 }

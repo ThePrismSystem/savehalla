@@ -27,6 +27,7 @@ import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.Redirects
+import io.github.theprismsystem.savehalla.core.sync.movedFor
 import java.io.File
 import java.io.IOException
 
@@ -127,7 +128,7 @@ data class EmulatorRun(
         target: GameTarget,
         paths: Set<String>,
     ): Set<String> {
-        val moved = Redirects(target.game.identity?.let(::redirectsFor) ?: redirects)
+        val moved = movedFor(target)
         return paths
             .map { path ->
                 moved.folderOf(path) ?: if ("$saveRoot/$path".startsWith("$sigilRoot/")) sigilRoot else saveRoot
@@ -139,7 +140,7 @@ data class EmulatorRun(
         target: GameTarget,
         paths: Set<String>,
     ): List<String> {
-        val moved = Redirects(target.game.identity?.let(::redirectsFor) ?: redirects)
+        val moved = movedFor(target)
         return paths
             .groupBy { moved.folderOf(it) }
             .values

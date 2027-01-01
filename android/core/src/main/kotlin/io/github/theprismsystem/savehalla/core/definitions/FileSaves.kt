@@ -63,7 +63,14 @@ data class FileSaves(
     val name: SaveName = SaveName.GAME_FILE,
     /** A game in an archive has saves named after the archive. If not, SaveHalla leaves those games alone. */
     val archives: Boolean = true,
-)
+) {
+    init {
+        val keys = listOfNotNull(placeKey, folderKey, stateLocationKey, searchDirsKey, search?.chosenKey)
+        require(file != null || keys.isEmpty()) { "The keys ${keys.joinToString()} need the file they are in" }
+        require(placeKey != null || places.isEmpty()) { "Only the value of a key can tell the place of the saves" }
+        requireBelowRoot(chosenSubfolder.orEmpty(), appStates.orEmpty())
+    }
+}
 
 /**
  * The preferences with the folders where an app looks for a game's save. The first folder that has one is the one in

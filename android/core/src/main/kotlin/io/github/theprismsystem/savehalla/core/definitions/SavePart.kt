@@ -22,6 +22,10 @@ data class SavePart(
     /** What sigil has to know of the emulator. The app gives the player no choice in it. */
     val options: Map<String, String> = emptyMap(),
 ) {
+    init {
+        folders.keys.forEach { requireBelowRoot(it) }
+    }
+
     fun has(game: LocalGame): Boolean =
         game.platform == platform &&
             (packed == null || packed.games.isEmpty() || game.identity?.let(packed::isFor) == true)

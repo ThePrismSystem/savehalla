@@ -18,7 +18,7 @@ import java.nio.file.attribute.FileTime
  * A file that no longer parses is kept beside it as `<name>.corrupt` and the backup takes its
  * place. With no usable backup the default is used and [onReset] hears of it. A value a newer
  * version wrote, such as an enum constant this one doesn't know, falls back to that field's
- * default.
+ * default. In a map it has no default, so a map with such values needs [KnownEntries].
  *
  * [upgrade] brings a value written by an older version up to date as it is read. Every field added
  * to a stored class needs a default, or files from before it reset. StoredFilesTest reads those of

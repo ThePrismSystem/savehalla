@@ -8,14 +8,13 @@ import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.store.KnownEntries
+import io.github.theprismsystem.savehalla.core.store.isNameIn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * A save, or a state when [statePath] is set, that changed on the device and in RomM since they
@@ -152,14 +151,7 @@ object Conflicts {
  * and its game is asked about again. That is a choice a newer version added, or a bare choice as
  * alpha.2 stored it. A bare choice doesn't say what save it was about.
  */
-object AnswersSerializer : JsonTransformingSerializer<Map<ConflictKey, Answer>>(
+object AnswersSerializer : KnownEntries<ConflictKey, Answer>(
     MapSerializer(ConflictKey.AsText, Answer.serializer()),
-) {
-    private val names = Choice.entries.map { Choice.serializer().descriptor.getElementName(it.ordinal) }
-
-    override fun transformDeserialize(element: JsonElement): JsonElement =
-        if (element is JsonObject) JsonObject(element.filterValues(::usable)) else element
-
-    private fun usable(answer: JsonElement): Boolean =
-        ((answer as? JsonObject)?.get("choice") as? JsonPrimitive)?.content in names
-}
+    { (it as? JsonObject)?.get("choice").isNameIn(Choice.serializer()) },
+)

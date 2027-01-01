@@ -66,6 +66,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If you turn off an emulator, SaveHalla still keeps the saves in your other emulators the same.
 - If a game gets its newest save from RomM when it starts, SaveHalla no longer asks which save to continue with.
 - On Wi-Fi without internet, SaveHalla now copies saves between your emulators too.
+- The text about Back up only mode now says that a save on the device also changes if you use a save in another
+  emulator.
 - SaveHalla can now update itself on all versions of Android 13. Version 0.1.0-alpha.13 cannot install this
   update on the first versions of Android 13. If "Update" fails there, install the APK from GitHub one time.
 - If automatic updates are on but Android does not let SaveHalla install apps, Settings now tells you. Before,

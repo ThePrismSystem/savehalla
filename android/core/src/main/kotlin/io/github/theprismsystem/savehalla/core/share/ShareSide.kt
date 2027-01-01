@@ -57,7 +57,7 @@ class SeenSave(
     val files: Map<String, FileEntry>,
     val layout: String,
     val platform: String?,
-    val place: SavePlace = SavePlace(),
+    val place: MemberPlace = MemberPlace(),
     /** It was made after the last one was gone from the device. */
     val afterGone: Boolean = false,
 ) {
@@ -114,7 +114,9 @@ sealed interface CopyOutcome {
     /** The emulator's save changed since it was looked at, so it stays. */
     data object Changed : CopyOutcome
 
-    /** The save is as it was, or the next sync puts it back. */
+    /**
+     * No copy was made, or a part of it. The save that was there is as it was, or the next sync puts it back.
+     */
     data class Failed(
         val message: String,
     ) : CopyOutcome
@@ -169,7 +171,7 @@ class ShareSide(
         glance: LaunchGlance,
         target: GameTarget,
         paths: Set<String>,
-    ) = SavePlace(
+    ) = MemberPlace(
         puller.settings().profileOf(pkg, glance.run.profile).orEmpty(),
         glance.run.foldersOf(target, paths),
     )
