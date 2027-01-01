@@ -3,14 +3,18 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.dolphin
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.CopyOf
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.SameSaves
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A PlayStation game in two emulators with different layouts: this one syncs, the other made RomM's save. */
@@ -147,6 +151,173 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
         sent()
         backUp()
         assertEquals(others.size + 1, uploads.size)
+    }
+
+    /** The save here is a copy of the other emulator's, which hadn't sent it yet. Before it, RomM had "older". */
+    private fun copied(
+        sinceMs: Long? = null,
+        isOverdue: Boolean = false,
+    ) {
+        keepTheSame()
+        settings.update { it.copy(watched = setOf(PKG, OTHER)) }
+        synced("older", settings.read().uploadSlot(DEVICE))
+        records.update { all ->
+            all.withGame(gshe.game.path, 1, PKG) {
+                it.copy(copyOf = CopyOf(OTHER, "local-hash", null, "local-hash", sinceMs, isOverdue))
+            }
+        }
+    }
+
+    private fun settle() = records.update { it.withCopiesSettled(PKG, settings.read()) { NOW } }
+
+    @Test
+    fun aCopyIsLeftToItsSource() {
+        backUpOnly()
+        copied()
+        settle()
+        assertEquals(NOW, record().copyOf?.sinceMs)
+        assertEquals(BackupOutcome.Done(0, 0), backUp())
+        // Its source sends it, and then a newer one. The copy is never sent.
+        sent()
+        settle()
+        assertEquals("local-hash" to null, record().contentHash to record().copyOf)
+        assertEquals("Thor (dev-1)" to "armsx1", record().slot to record().syncedLayout)
+        sent { it.copy(contentHash = "newer") }
+        settle()
+        backUp()
+        assertTrue(uploads.isEmpty())
+    }
+
+    @Test
+    fun aCopyOlderThanWhatItsSourceSentNeverGoesUp() {
+        backUpOnly()
+        copied(sinceMs = NOW - 7_200_000)
+        sent { it.copy(contentHash = "newer") }
+        settle()
+        backUp()
+        assertTrue(uploads.isEmpty())
+        // RomM never had it, so nothing takes it for a save that is there.
+        assertNull(record().slot)
+    }
+
+    @Test
+    fun anOverdueCopyStaysBehindASourceThatSendsFirst() {
+        backUpOnly()
+        copied(sinceMs = NOW - 3_600_000)
+        settle()
+        assertEquals(true, record().copyOf?.isOverdue)
+        // The source sends a newer save once this sync has its plan.
+        sent { it.copy(contentHash = "newer") }
+        assertEquals(BackupOutcome.Done(0, 1), backUp())
+        assertTrue(uploads.isEmpty())
+        assertEquals(null to false, record().copyOf to record().putBackHere)
+    }
+
+    @Test
+    fun aCopyNoLongerKeptTheSameTakesTheNewerSaveInTwoWaySync() {
+        copied()
+        keepTheSame(false)
+        sent { it.copy(contentHash = "newer", slot = "autosave", syncedLayout = "dolphin_standalone") }
+        settle()
+        assertEquals(Triple("local-hash", null, false), record().run { Triple(contentHash, copyOf, putBackHere) })
+    }
+
+    @Test
+    fun theOthersWaitForTheCopyThatIsSentInstead() {
+        backUpOnly()
+        copied(isOverdue = true)
+        val third = CopyOf(OTHER, "local-hash", null, "its own")
+        records.update { all ->
+            all
+                .withGame(gshe.game.path, 1, PKG) { it.copy(putBackHere = true) }
+                .withGame(gshe.game.path, 1, "org.third") { it.copy(copyOf = third) }
+                .withGame("/other", 2, "org.third") { it.copy(copyOf = third) }
+        }
+        backUp()
+        val games = records.read().games
+        val waits = games.getValue(GameKey("org.third", gshe.game.path)).copyOf
+        assertEquals(third.copy(pkg = PKG, before = "older"), waits)
+        assertEquals(third, games.getValue(GameKey("org.third", "/other")).copyOf)
+    }
+
+    @Test
+    fun anOverdueCopyIsTriedUntilItIsSent() {
+        backUpOnly()
+        copied(isOverdue = true)
+        records.update { all -> all.withGame(gshe.game.path, 1, PKG) { it.copy(putBackHere = true) } }
+        settle()
+        backUp()
+        assertEquals(1, uploads.size)
+        assertNull(record().copyOf)
+    }
+
+    @Test
+    fun aCopyInTwoWaySyncWaitsAndThenTakesTheNewerSave() {
+        copied()
+        source.saves = listOf(theirs("older", 69))
+        settle()
+        assertEquals(0, sync().pulled)
+        sent { it.copy(contentHash = "newer", slot = "autosave", syncedSaveAt = "2026-12-23T10:00:00") }
+        source.saves = listOf(theirs("newer"))
+        settle()
+        assertEquals(1, sync().pulled)
+        assertTrue(uploads.isEmpty() && records.read().conflicts.isEmpty())
+        assertEquals("newer", record().contentHash)
+    }
+
+    @Test
+    fun anotherDevicesSaveDoesNotReplaceACopyThatWaits() {
+        copied()
+        source.saves = listOf(theirs("another device's"))
+        settle()
+        assertEquals(0, sync().pulled)
+        assertTrue(uploads.isEmpty() && records.read().conflicts.isEmpty())
+    }
+
+    @Test
+    fun aSaveMadeAfterTheCopyGoesUp() {
+        backUpOnly()
+        copied()
+        changeHere()
+        settle()
+        backUp()
+        assertEquals(1, uploads.size)
+        assertNull(record().copyOf)
+    }
+
+    @Test
+    fun aCopyGoesUpWhenItsSourceWillNotSendIt() {
+        backUpOnly()
+        val cases =
+            listOf(
+                { copied(sinceMs = NOW - 3_600_000) },
+                { copied(sinceMs = NOW + 1) },
+                { copied().also { settings.update { it.copy(watched = setOf(PKG)) } } },
+                { copied().also { keepTheSame(false) } },
+            )
+        cases.forEachIndexed { i, case ->
+            records.update { it.copy(games = emptyMap()) }
+            case()
+            settle()
+            backUp()
+            assertEquals(i + 1, uploads.size)
+        }
+    }
+
+    @Test
+    fun aCopyOfTheSaveRommHasNeedsNoWait() {
+        backUpOnly()
+        copied()
+        records.update { all ->
+            all.withGame(
+                gshe.game.path,
+                1,
+                PKG,
+            ) { it.copy(copyOf = CopyOf(OTHER, "local-hash", "local-hash", "local-hash")) }
+        }
+        sent()
+        settle()
+        assertNull(record().copyOf)
     }
 
     /** RetroArch plays the game with another core now, whose folder has an old save. */

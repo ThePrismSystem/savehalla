@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
@@ -426,6 +427,7 @@ class EmulatorSync(
                         ?.pending(pkg, routed) ?: PutBacks.Done()
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
+                stores.records.update { it.withCopiesSettled(pkg, stores.settings.read(), clock.now) }
                 val result =
                     when (val model = definition.saveModel) {
                         SaveModel.Plain ->

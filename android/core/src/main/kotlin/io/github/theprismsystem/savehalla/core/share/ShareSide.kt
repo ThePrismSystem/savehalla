@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
+import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
@@ -198,7 +199,7 @@ class ShareSide(
     ): SharedUnit {
         val record = puller.records.read().game(pkg, path)
         val waits = from.plan.collect.any { it.game.path == path }
-        val synced = if (waits) null else SyncedAs.of(record)
+        val synced = if (waits || record.waitsForSource(changed = false)) null else SyncedAs.of(record)
         return SharedUnit(file, taken.artifact, taken.contentHash, from.run.definition.layout, synced)
     }
 

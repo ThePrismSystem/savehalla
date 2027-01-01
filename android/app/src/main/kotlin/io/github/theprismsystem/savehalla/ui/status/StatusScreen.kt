@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,6 +136,8 @@ fun StatusScreen(
     val shown =
         remember(state.needs, state.games, filter, query) { StatusList.of(state.needs, state.games, filter, query) }
     val lines = rememberLines(state.failures, shown, filter, query)
+    val line = lines.action
+    SideEffect { panel.line = line }
     Column(modifier.fillMaxSize().gamepad(state, selected, actions).focusedWhile(open)) {
         StatusTitle(mode, FilterChoice(filter) { filter = it }, query, { query = it }, onUpdate)
         Headline(state, actions)

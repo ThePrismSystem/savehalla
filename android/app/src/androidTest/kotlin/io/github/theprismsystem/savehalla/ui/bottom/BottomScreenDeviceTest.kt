@@ -128,6 +128,22 @@ class BottomScreenDeviceTest {
         rule.onNode(details).assertIsDisplayed()
     }
 
+    /** The list starts with the focus on the line of its only console, which is open. */
+    @Test
+    fun theButtonsOfTheConsolesLineShowOnTheSecondDisplay() {
+        addDisplay()
+        val controller = show()
+        rule.waitUntil(WAIT_MS) { controller.showing.value }
+        val legend = { id: Int ->
+            val name = instrumentation.targetContext.getString(id)
+            rule.onNode(hasText("A $name") and hasAnyAncestorTagged(BOTTOM_SCREEN_TAG))
+        }
+        legend(R.string.legend_close).assertIsDisplayed()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+        rule.waitForIdle()
+        legend(R.string.legend_open).assertIsDisplayed()
+    }
+
     @Test
     fun removingTheDisplayBringsTheColumnBack() {
         addDisplay()

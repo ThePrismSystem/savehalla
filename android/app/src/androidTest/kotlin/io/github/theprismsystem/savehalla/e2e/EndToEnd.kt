@@ -231,8 +231,8 @@ class EndToEnd(
         continueWhenReady()
 
         showing(R.string.setup_emulators_body)
-        await(STAND_IN) { exists(hasText(STAND_IN)) }
         closeKeyboard()
+        await(STAND_IN) { exists(hasText(STAND_IN)) }
         click(hasText(STAND_IN))
         continueWhenReady()
 

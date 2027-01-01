@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.ui.status
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -24,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEventType
@@ -107,19 +110,26 @@ internal fun LazyListScope.problems(state: ProblemsState) {
 @Composable
 private fun ProblemsHeader(state: ProblemsState) {
     LeavesFocus(state, 0)
+    val requester = remember { FocusRequester() }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .then(if (state.focused == 0) Modifier.background(Tokens.SurfaceHigh) else Modifier)
             .bottomDivider()
+            .focusRequester(requester)
             .onFocusChanged { state.onFocus(0, it.isFocused) }
             .ring(state.focused == 0)
             // Unlike a clickable, this takes the focus from a gamepad while Android is in touch mode too.
             .focusable()
             .onKeyEvent { event ->
                 (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) state.toggle() }
-            }.pointerInput(state) { detectTapGestures { state.toggle() } }
-            .opens(state.open, state::toggle)
+            }.pointerInput(state) {
+                detectTapGestures {
+                    requester.requestFocus()
+                    state.toggle()
+                }
+            }.opens(state.open, state::toggle)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

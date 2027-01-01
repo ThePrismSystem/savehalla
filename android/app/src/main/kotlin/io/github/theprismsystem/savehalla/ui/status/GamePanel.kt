@@ -220,7 +220,7 @@ internal fun panelLegend(
     val back = LegendItem("B", stringResource(R.string.action_back))
     val restore = LegendItem("A", stringResource(R.string.versions_restore))
     return when (panel.pageOf(row)) {
-        PanelPage.OVERVIEW -> overviewLegend(row, asks)
+        PanelPage.OVERVIEW -> overviewLegend(row, panel.line, asks)
         PanelPage.DETAILS -> listOf(back)
         PanelPage.OLDER -> if (panel.saves.isEmpty()) listOf(back) else listOf(restore, back)
         PanelPage.CONFIRM -> listOf(restore, LegendItem("B", stringResource(R.string.action_cancel)))
@@ -236,11 +236,14 @@ internal fun panelLegend(
 @Composable
 private fun overviewLegend(
     row: StatusRow?,
+    line: LineAction?,
     asks: Boolean,
 ): List<LegendItem> =
     listOfNotNull(
         when {
-            row == null -> null
+            line == LineAction.OPEN -> R.string.legend_open
+            line == LineAction.CLOSE -> R.string.legend_close
+            line == LineAction.NOTHING || row == null -> null
             row.kind.asks -> R.string.action_answer
             hasOlderSaves(row) -> R.string.action_older_saves
             else -> null

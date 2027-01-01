@@ -204,7 +204,7 @@ class PullRunner(
             else ->
                 replace.run(pass, target, (there + replaced).distinct(), { all, _ ->
                     all.withGame(target.game.path, target.romId, pass.run.pkg) {
-                        it.copy(errors = copy.restoredIn(it), putBackHere = true)
+                        it.copy(errors = copy.restoredIn(it), putBackHere = true, copyOf = null)
                     }
                 }) { note ->
                     files.forEach { (name, path) ->
@@ -539,7 +539,13 @@ private fun restored(
     val pulled = save.pulled
     val recorded =
         all.withGame(path, save.target.romId, run.pkg) {
-            val restored = it.copy(errors = it.errors.saveSynced(), putBackHere = pulled == null, sigilBehind = false)
+            val restored =
+                it.copy(
+                    errors = it.errors.saveSynced(),
+                    putBackHere = pulled == null,
+                    sigilBehind = false,
+                    copyOf = null,
+                )
             if (pulled == null) {
                 restored
             } else {

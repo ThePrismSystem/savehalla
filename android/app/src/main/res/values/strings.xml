@@ -60,6 +60,8 @@
     <string name="state_failed">Sync failed</string>
     <string name="action_use">Use in another emulator</string>
     <string name="legend_select">Select</string>
+    <string name="legend_open">Open</string>
+    <string name="legend_close">Close</string>
     <string name="use_body">Copy your %s save, then continue the game in the other emulator.</string>
     <string name="use_body_at">Copy your %1$s save (%2$s), then continue the game in the other emulator.</string>
     <string name="use_same_body">SaveHalla keeps the save of this game the same in these emulators.</string>

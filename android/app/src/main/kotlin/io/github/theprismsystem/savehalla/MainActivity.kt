@@ -1,7 +1,9 @@
 package io.github.theprismsystem.savehalla
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -48,7 +50,9 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The screens are dark in both of Android's themes.
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         super.onCreate(savedInstanceState)
         // Reads the settings, so off the main thread.
         lifecycleScope.launch(Dispatchers.IO) {

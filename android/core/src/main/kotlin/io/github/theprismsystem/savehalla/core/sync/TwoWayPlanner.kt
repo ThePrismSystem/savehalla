@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -132,7 +133,12 @@ class TwoWayPlanner(
                     },
                 synced = synced,
             )
-        val save = if (hasSave) decided.over(record, remoteSave, isKnown = base != null) else decided
+        val save =
+            when {
+                hasSave && record.waitsForSource(changed) -> SyncAction.NOTHING
+                hasSave -> decided.over(record, remoteSave, isKnown = base != null)
+                else -> decided
+            }
         val states = states(target, plan, record, remote)
         return if (!hasSave &&
             remoteSave == null &&
