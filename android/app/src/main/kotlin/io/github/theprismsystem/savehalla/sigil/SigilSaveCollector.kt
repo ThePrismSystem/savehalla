@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.sync.Redirects
+import io.github.theprismsystem.savehalla.files.N64FileAccess
 import io.github.theprismsystem.savehalla.files.RedirectedFileAccess
 import java.io.File
 
@@ -17,14 +18,15 @@ import java.io.File
 internal fun accessFor(
     request: CollectRequest,
     access: (String) -> SigilFileAccess,
-): SigilFileAccess =
-    if (request.redirects.isEmpty()) {
-        access(
-            request.saveRoot,
-        )
-    } else {
-        RedirectedFileAccess(Redirects(request.redirects), access)
-    }
+): SigilFileAccess {
+    val files =
+        if (request.redirects.isEmpty()) {
+            access(request.saveRoot)
+        } else {
+            RedirectedFileAccess(Redirects(request.redirects), access)
+        }
+    return request.n64?.let { N64FileAccess(it, files) } ?: files
+}
 
 /** Sigil's collect, card and profile calls. [access] chooses how sigil reaches each save root. */
 @DeviceOnly
@@ -39,7 +41,7 @@ class SigilSaveCollector(
             val result =
                 Sigil.collectTo(
                     into,
-                    SigilCodes.game(request.game),
+                    SigilCodes.game(request),
                     request.layout,
                     request.contentPath,
                     request.saveRoot,

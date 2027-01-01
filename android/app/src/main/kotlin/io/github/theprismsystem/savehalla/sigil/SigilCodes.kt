@@ -3,9 +3,9 @@ package io.github.theprismsystem.savehalla.sigil
 import com.nendo.sigil.SigilException
 import com.nendo.sigil.SigilResult
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
-import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import java.io.IOException
 
 /** What the collect and restore adapters both hand sigil, and the names of its error codes. */
@@ -52,6 +52,9 @@ internal object SigilCodes {
     fun refusal(e: SigilException): Refusal =
         Refusal.of(name(e.code), e.problem.ifEmpty { null }, e.profiles.map { it.id }, e.state)
 
-    fun game(game: GameIdentity): SigilResult =
-        SigilResult.persisted(game.platform, game.titleId, game.saveId, game.features, game.rawSerial)
+    fun game(request: CollectRequest): SigilResult {
+        val game = request.game
+        val known = SigilResult.persisted(game.platform, game.titleId, game.saveId, game.features, game.rawSerial)
+        return request.n64?.let { known.copy(n64Md5 = it.hash, n64Goodname = it.goodName) } ?: known
+    }
 }

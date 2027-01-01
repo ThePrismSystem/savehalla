@@ -6,6 +6,7 @@ import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.N64Rom
 import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
@@ -40,6 +41,7 @@ class SaveFamiliesDeviceTest {
     private inner class Side(
         val layout: String,
         val options: Map<String, String> = emptyMap(),
+        val n64: (GameIdentity) -> N64Rom? = { null },
         val install: (File) -> Unit = {},
         val put: ((root: File, saves: Map<GameIdentity, Byte>) -> Unit)? = null,
     ) {
@@ -63,7 +65,12 @@ class SaveFamiliesDeviceTest {
         fun request(
             root: File,
             of: GameIdentity,
-        ) = CollectRequest(of, layout, "/roms/${of.titleId}.bin", root.path, listing(root), options, null, null)
+        ): CollectRequest {
+            val rom = n64(of)
+            val listing = rom?.let { listing(root).map(it::forSigil) } ?: listing(root)
+            val content = "/roms/${of.titleId}.bin"
+            return CollectRequest(of, layout, content, root.path, listing, options, null, null, n64 = rom)
+        }
 
         fun collect(
             root: File,
@@ -248,6 +255,27 @@ class SaveFamiliesDeviceTest {
                     Side("libretro", put = srm),
                     Side("melondsds", put = srm),
                     Side("desmume", put = ownFile(".dsv") { _, fill -> dsv(fill) }),
+                ),
+        )
+    }
+
+    /** RetroArch's core keeps every kind of save in one file, with SRAM after the EEPROM and four controller paks. */
+    @Test
+    fun nintendo64() {
+        val srm =
+            ownFile(".srm") { _, fill ->
+                val all = ByteArray(0x48800) { if (it in 0x800 until 0x20800) 0 else -1 }
+                N64Rom.turnedForSigil("a.sra", n64Sram(fill)).copyInto(all, 0x20800)
+            }
+        check(
+            "n64",
+            "NSME" to "NZLE",
+            sides =
+                listOf(
+                    Side("mupen64plus_next", put = srm),
+                    Side("mupen64plus_standalone", n64 = ::n64) { root, saves ->
+                        saves.forEach { (of, fill) -> root.put("${n64(of).saveName}.sra", n64Sram(fill)) }
+                    },
                 ),
         )
     }

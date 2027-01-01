@@ -239,6 +239,7 @@ abstract class EmulatorSyncFixture {
                     "hakux" -> listOf("UDATA", "TDATA")
                     "xendroid", "xenia_edge" -> listOf("content")
                     "peanuts" -> listOf("saves")
+                    "flycast_standalone" -> emptyList()
                     else -> listOf("GC", "Wii")
                 }
         }
@@ -380,6 +381,10 @@ abstract class EmulatorSyncFixture {
                 into: File,
             ) = into.writeText("state $id")
         }
+
+    /** Where a test keeps the file that is at [path] on the device. */
+    protected open fun at(path: String): String = path
+
     protected val restorer =
         object : SaveRestorer {
             override fun restore(
@@ -392,13 +397,16 @@ abstract class EmulatorSyncFixture {
                 val path =
                     when (collect.layout) {
                         "melonds" -> "$stem.sav"
+                        "desmume" -> "$stem.dsv"
+                        "mupen64plus_standalone" -> checkNotNull(collect.n64).forSigil("$stem.eep")
                         "libretro", "mgba" -> "$stem.srm"
                         "azahar" -> "$CONSOLE/title/${collect.game.saveId}/data/00000001/main"
                         else -> gci
                     }
                 val file = File(Redirects(collect.redirects).real(collect.saveRoot, path))
                 request.note(file.path)
-                file.apply { parentFile.mkdirs() }.writeText("restored")
+                val written = File(at(collect.n64?.onDevice(file.path) ?: file.path))
+                written.apply { parentFile.mkdirs() }.writeText("restored")
                 return RestoreResult.Restored(byteArrayOf(3))
             }
         }

@@ -74,7 +74,8 @@ suspend fun SaveRootAccess.redirectsFor(
             .orEmpty()
     val others =
         cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
-            gamePlaces(folders.places, file) + gameNands(definition, pkg, root) + gameCards(definition, pkg, root)
+            gamePlaces(folders.places, file) + firstLooks(definition, read) + gameNands(definition, pkg, root) +
+            gameCards(definition, pkg, root)
     val own = definition.gameSettings
     val games =
         own
@@ -89,6 +90,28 @@ suspend fun SaveRootAccess.redirectsFor(
         throw cardOut(definition, path)
     }
     return Redirects(others + gameFiles)
+}
+
+/** The files of the folders where the emulator looks first, by their names. The first folder that has a file wins. */
+private suspend fun SaveRootAccess.firstLooks(
+    definition: EmulatorDefinition,
+    read: suspend (String) -> String?,
+): Map<String, String> {
+    val looks = definition.saveFolders?.firstLooks.orEmpty()
+    val found =
+        looks.flatMap { look ->
+            val folders =
+                read(
+                    look.setting.file,
+                )?.let(look.setting::values).orEmpty().mapNotNull(DocumentTree::settingPath)
+            offMissingCard(folders)?.let { throw cardOut(definition, it) }
+            val name = Regex(look.files)
+            folders.map { it.trimEnd('/') }.flatMap { folder ->
+                val files = walk(folder, 1)?.entries.orEmpty().filter { !it.isDirectory && name.matches(it.path) }
+                files.map { it.path to "$folder/${it.path}" }
+            }
+        }
+    return found.reversed().toMap()
 }
 
 /** Eden's newer save folders, wherever its settings [moved] the saves. */

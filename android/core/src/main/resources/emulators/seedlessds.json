@@ -1,0 +1,67 @@
+{
+  "id": "seedlessds",
+  "name": "SeedlessDS",
+  "packages": [
+    "com.seedlessds.app",
+    "com.seedlessds.app.playstore"
+  ],
+  "layout": "desmume",
+  "platforms": [
+    "nds"
+  ],
+  "extensions": {
+    "nds": [
+      "nds"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}"
+  ],
+  "states": [
+    {
+      "folder": "",
+      "pattern": "^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$",
+      "id": "CONTENT_STEM"
+    }
+  ],
+  "fileSaves": {
+    "file": "{app_data}/shared_prefs/seedless_config{settings}.xml",
+    "placeKey": "_SaveLocation",
+    "places": {
+      "1": "APP",
+      "2": "CHOSEN"
+    },
+    "folderKey": "_SaveFolder",
+    "unchosen": "APP",
+    "appFolder": "{app_data}/files/SeedlessDS/user{profile}/backup",
+    "appStates": "savestates",
+    "movesOut": true,
+    "otherLayout": {
+      "key": "_RawSavFormat",
+      "layout": "melonds",
+      "perGame": {
+        "folder": "{app_data}/shared_prefs",
+        "name": "pg{settings}_{game}.xml",
+        "onKey": "_HasPerGame"
+      }
+    },
+    "profile": {
+      "file": "{app_data}/shared_prefs/profiles.xml",
+      "key": "_current",
+      "first": "Default",
+      "folder": "p",
+      "settings": "__"
+    }
+  },
+  "sources": [
+    "SeedlessDS at 437c7f8, app/build.gradle.kts: the app is com.seedlessds.app, and the Play Store build ends in .playstore",
+    "emu/SaveLocation.kt: _SaveLocation 0 (the default) is beside the game, 1 the app's storage, 2 the tree _SaveFolder, and without a tree the app's storage",
+    "emu/SaveLocation.kt migrate: a save in the app's storage is copied to the chosen place as it is opened, when none is there",
+    "emu/EmuAssets.kt and StateMenu.kt: the app's storage is files/SeedlessDS/user, with backup for saves and savestates for states",
+    "emu/PhantomSaves.kt: the save is the game's file name without its extension, with .dsv, or .sav with _RawSavFormat on",
+    "emu/StateMenu.kt: states are <game>_<slot>.dss beside the saves, slots 0 to 9, and 10 for the one made on pause",
+    "emu/Profiles.kt: _current in profiles.xml names the profile. One other than Default has the folder p<hash> and the settings seedless_config__<hash>.xml, where the hash is Java's of its name",
+    "emu/DsSettings.kt perGame: pg<profile>_<hash of the game's name>.xml has a game's own settings while _HasPerGame is on",
+    "argosy-sigil 2.0.0 docs/platforms/nds.md: layout desmume is {stem}.dsv, melonds {stem}.sav"
+  ]
+}

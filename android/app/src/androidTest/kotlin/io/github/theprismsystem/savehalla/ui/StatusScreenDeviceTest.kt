@@ -540,13 +540,15 @@ class StatusScreenDeviceTest {
                 NotBackedUp.SHARED_FOLDER to R.string.games_shared_folder,
                 NotBackedUp.NO_CORE to R.string.games_no_core,
                 NotBackedUp.NO_CORE_FOLDER to R.string.games_no_core_folder,
+                NotBackedUp.NEWER_IN_APP to R.string.games_newer_in_app,
+                NotBackedUp.OTHER_FORMAT to R.string.games_other_format,
                 NotBackedUp.CARD_SAVE to R.string.games_card_save,
                 NotBackedUp.NOT_IN_ROMM to R.string.game_not_in_romm_detail,
             )
         shows(reasons.keys.map { row(it.name, RowKind.LEFT_OUT).copy(reason = it) })
         reasons.forEach { (reason, text) ->
-            list.performScrollToNode(hasText(reason.name))
-            gameRow(reason.name).performClick()
+            // A tap could miss a row that the edge of the screen cuts off.
+            toRow(reason.name).performSemanticsAction(SemanticsActions.OnClick)
             rule.onNodeWithText(text(text)).assertExists()
             rule.onNodeWithText(text(R.string.slot_none)).assertDoesNotExist()
         }
@@ -569,7 +571,7 @@ class StatusScreenDeviceTest {
         val panel = PanelState()
         shows(rows, actions = StatusActions(panel = panel))
         found.forEach { (by, text) ->
-            toRow(by.name).performClick()
+            toRow(by.name).performSemanticsAction(SemanticsActions.OnClick)
             rule.runOnIdle { panel.show(rows.single { it.title == by.name }, PanelPage.DETAILS) }
             rule.onNodeWithText(text).assertExists()
             rule.runOnIdle(panel::close)

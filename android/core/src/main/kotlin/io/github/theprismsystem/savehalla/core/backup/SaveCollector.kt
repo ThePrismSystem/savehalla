@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.N64Rom
 import java.io.File
 
 /**
@@ -48,6 +49,8 @@ data class CollectRequest(
     val discIds: List<String> = emptyList(),
     /** The saves on a card that games share that the player said are this game's. */
     val claimed: List<String> = emptyList(),
+    /** For Gopher64, what the game's saves are named from. Sigil has other names for them. */
+    val n64: N64Rom? = null,
 ) {
     override fun equals(other: Any?): Boolean =
         other is CollectRequest &&
@@ -61,10 +64,23 @@ data class CollectRequest(
             state.contentEqualsNullable(other.state) &&
             redirects == other.redirects &&
             discIds == other.discIds &&
-            claimed == other.claimed
+            claimed == other.claimed &&
+            n64 == other.n64
 
     override fun hashCode(): Int =
-        listOf(game, layout, contentPath, saveRoot, listing, options, profile, redirects, discIds, claimed).hashCode() *
+        listOf(
+            game,
+            layout,
+            contentPath,
+            saveRoot,
+            listing,
+            options,
+            profile,
+            redirects,
+            discIds,
+            claimed,
+            n64,
+        ).hashCode() *
             HASH_STEP +
             state.contentHashCode()
 

@@ -91,6 +91,11 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Alpine | Switch 2 | No |
 | WatermelonDS | Nintendo DS | Yes |
 | melonDS | Nintendo DS | Yes |
+| SeedlessDS | Nintendo DS | Yes |
+| Flycast | Dreamcast | Yes |
+| Gopher64 | Nintendo 64 | Yes |
+| Joey64 | Nintendo 64 | Yes |
+| Lemuroid | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, Master System, Game Gear, Sega CD, PlayStation | Yes, but not for Nintendo DS |
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
 
 [docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its

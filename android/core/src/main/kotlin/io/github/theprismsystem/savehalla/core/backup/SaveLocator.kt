@@ -120,7 +120,7 @@ object SaveLocator {
     internal const val PSP_SAVES = "PSP/SAVEDATA/"
 
     /** What Flycast replaces in a game's ID to name its VMU. */
-    private val NOT_IN_NAMES = Regex("""[ /\\:*?|<>]""")
+    internal val NOT_IN_NAMES = Regex("""[ /\\:*?|<>]""")
 
     private fun isSharedWith(
         target: GameTarget,
@@ -163,6 +163,7 @@ object SaveLocator {
         val ids = idsOf(target)
         return files.filter { path ->
             isNamedFor(target, path) ||
+                FlycastCards.isOf(target, path) ||
                 cards[path].orEmpty().any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
         }
     }

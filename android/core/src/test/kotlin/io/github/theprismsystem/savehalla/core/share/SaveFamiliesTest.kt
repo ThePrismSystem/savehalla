@@ -10,6 +10,7 @@ class SaveFamiliesTest {
     fun eachFamilyIsForItsConsole() {
         assertTrue("armsx1" in SaveFamilies.layoutsWith("duckstation", "psx"))
         assertTrue("armsx1" in SaveFamilies.layoutsWith("duckstation", "ps"))
+        assertTrue("mupen64plus_standalone" in SaveFamilies.layoutsWith("mupen64plus_next", "n64"))
         assertEquals(setOf("ppsspp"), SaveFamilies.layoutsWith("ppsspp", "psx"))
     }
 

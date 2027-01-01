@@ -15,6 +15,8 @@ data class SaveFolders(
     val perGame: PerGameFolders? = null,
     /** Saves can also be in Eden's newer folders. */
     val edenNewer: Boolean = false,
+    /** Folders whose files go before those of the same name in the save root. */
+    val firstLooks: List<FirstLook> = emptyList(),
 ) {
     /**
      * Where the settings moved each of [places], by its folder below the save [root]. [read] gives a settings file's
@@ -86,6 +88,20 @@ data class SaveFolders(
                 .toSet()
 
         private const val TITLE_ID = 16
+    }
+}
+
+/**
+ * The folders that [setting] names, where the emulator looks for a file named like [files] before it looks in the save
+ * root. A file that none of them has goes in the save root, as the emulator finds it there.
+ */
+@Serializable
+data class FirstLook(
+    val setting: Setting,
+    val files: String,
+) {
+    init {
+        Regex(files)
     }
 }
 

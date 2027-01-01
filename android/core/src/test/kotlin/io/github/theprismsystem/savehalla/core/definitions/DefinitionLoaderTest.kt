@@ -40,15 +40,20 @@ class DefinitionLoaderTest {
                 "duckstation",
                 "eden",
                 "emucorex",
+                "flycast",
                 "fractal",
+                "gopher64",
                 "hakux",
+                "joey64",
                 "lemon",
+                "lemuroid",
                 "melonds",
                 "nethersx2",
                 "peanuts",
                 "ppsspp",
                 "retroarch",
                 "rpcsx",
+                "seedlessds",
                 "vita3k",
                 "watermelonds",
                 "x360-mobile",
@@ -218,7 +223,8 @@ class DefinitionLoaderTest {
     fun pathsUseOnlyKnownPlaceholders() {
         // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
         val known =
-            setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial", "name") +
+            setOf("shared", "android_data", "app_data", "package", "root", "above_root", "sd", "serial", "name") +
+                setOf("profile", "settings", "game") +
                 GamePart.entries.map { it.name.lowercase() }
         all.forEach { definition ->
             val paths =
@@ -233,11 +239,11 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    fun perCoreAndMelonSavesTogetherFailAtLoad() {
+    fun perCoreAndFileSavesTogetherFailAtLoad() {
         // Either alone settles how saves are found. With both, one would win without a word.
-        val melon = all.first { it.melonSaves != null }
+        val melon = all.first { it.fileSaves != null }
         assertFails { melon.copy(perCore = true) }
-        assertEquals(SaveModel.Melon(checkNotNull(melon.melonSaves)), melon.saveModel)
+        assertEquals(SaveModel.FileNamed(checkNotNull(melon.fileSaves)), melon.saveModel)
         assertEquals(SaveModel.PerCore, all.first { it.perCore }.saveModel)
         assertEquals(SaveModel.Plain, all.first { it.id == "dolphin" }.saveModel)
     }

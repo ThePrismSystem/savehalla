@@ -59,8 +59,8 @@ data class EmulatorDefinition(
     val profileFrom: Setting? = null,
     /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
     val perCore: Boolean = false,
-    /** Saves named after each game's file, placed by melonDS Android's settings. */
-    val melonSaves: MelonSaves? = null,
+    /** Saves named after each game's file, placed by the emulator's settings. */
+    val fileSaves: FileSaves? = null,
     /** Dolphin.ini (a [PathTemplate]), whose [Core] settings can move GameCube memory cards and GCI folders. */
     val dolphinCards: String? = null,
     /** Per-game INI files below the save root whose settings override [options]. */
@@ -90,7 +90,7 @@ data class EmulatorDefinition(
     val sources: List<String> = emptyList(),
 ) {
     init {
-        require(!(perCore && melonSaves != null)) { "$id can't both save per core and place saves as melonDS does" }
+        require(!(perCore && fileSaves != null)) { "$id can't both save per core and name saves after the game's file" }
         require(packages.containsAll(labels.keys)) { "$id has a label for a package it doesn't have" }
     }
 
@@ -114,7 +114,7 @@ data class EmulatorDefinition(
     val saveModel: SaveModel
         get() =
             when {
-                melonSaves != null -> SaveModel.Melon(melonSaves)
+                fileSaves != null -> SaveModel.FileNamed(fileSaves)
                 perCore -> SaveModel.PerCore
                 else -> SaveModel.Plain
             }
@@ -132,8 +132,8 @@ sealed interface SaveModel {
     data object PerCore : Grouped
 
     /** Named after each game's file and placed by the emulator's settings, as melonDS Android does. */
-    data class Melon(
-        val keys: MelonSaves,
+    data class FileNamed(
+        val saves: FileSaves,
     ) : Grouped
 
     /** Games in several save folders, synced a group at a time. */
@@ -223,24 +223,6 @@ fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, Strin
         }.toMap()
 }
 
-/** melonDS Android's save settings in the preferences [file] (a [PathTemplate]). The other fields are its keys. */
-@Serializable
-data class MelonSaves(
-    val file: String,
-    /** True, or missing, puts saves beside each game. */
-    val besideGameKey: String,
-    /** A string set whose first value is the save folder, used when saves aren't beside the game. */
-    val folderKey: String,
-    /** True names saves `<game>.srm` in place of `<game>.sav`. */
-    val srmKey: String,
-    /** Where states go: `save_dir` (the default), `rom_dir` or `internal_dir`. */
-    val stateLocationKey: String,
-    /** A string set of the folders its library covers. */
-    val searchDirsKey: String,
-    /** Where the saves of a game outside those folders go, a [PathTemplate], when they'd be beside the game. */
-    val elsewhere: String,
-)
-
 /**
  * The options [game]'s own settings change, from per-game INI [files] (name to text) named as
  * [gameSettings] says.
@@ -325,6 +307,11 @@ data class GameSettingsFiles(
     val shipped: String? = null,
     /** NetherSX2's list of games, a [PathTemplate]: with it, files named `<CRC>.ini` count for the game it lists. */
     val gameList: String? = null,
+    /**
+     * One file for all games, a [PathTemplate], in place of [folder]: a game's settings are in the section named after
+     * its serial, each as `<section>.<key>`. Flycast's are so.
+     */
+    val sectionsIn: String? = null,
 )
 
 /**

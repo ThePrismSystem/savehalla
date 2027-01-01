@@ -4,11 +4,14 @@ import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
 import io.github.theprismsystem.savehalla.core.definitions.DolphinNands
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
+import io.github.theprismsystem.savehalla.core.filesaves.FileSavePlanner
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchConfig
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchHistory
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
 /**
@@ -18,7 +21,7 @@ import java.io.IOException
  */
 object LibraryFuzzer {
     private const val ROOT = "/storage/emulated/0/RetroArch"
-    private val melon = DefinitionLoader.loadAll().first { it.melonSaves != null }
+    private val melon = DefinitionLoader.loadAll().first { it.fileSaves != null }
     private val game =
         LocalGame("$ROOT/Kart (USA).nds", 1, 1, "nds", GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0), null)
 
@@ -36,7 +39,11 @@ object LibraryFuzzer {
             DolphinNands.redirects(id, nand, null)
         }
         try {
-            MelonPlanner.plan(melon, melon.packages.first(), text, listOf(game))
+            val access =
+                object : SaveRootAccess by LocalRootAccess() {
+                    override suspend fun readText(path: String) = text
+                }
+            runBlocking { FileSavePlanner(access, melon, melon.packages.first()).plan(listOf(game)) }
         } catch (_: IOException) {
             // What a sync reports and stops at.
         }

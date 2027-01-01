@@ -185,11 +185,12 @@ These emulators can use the saves of one another:
 
 | System | Emulators |
 |---|---|
-| PlayStation | DuckStation, ARMSX1, RetroArch (SwanStation, Beetle PSX, Beetle PSX HW, PCSX ReARMed) |
+| PlayStation | DuckStation, ARMSX1, Lemuroid, RetroArch (SwanStation, Beetle PSX, Beetle PSX HW, PCSX ReARMed) |
 | PSP | PPSSPP, RetroArch (PPSSPP) |
-| Nintendo DS | WatermelonDS, RetroArch (melonDS, melonDS DS, DeSmuME) |
-| PS3 | aPS3e, ARMSX3 |
-| Switch | Eden, Peanuts Native, Asterwake, Banana Native |
+| Nintendo DS | WatermelonDS, melonDS, SeedlessDS, Lemuroid, RetroArch (melonDS, melonDS DS, DeSmuME) |
+| Nintendo 64 | Gopher64, Joey64, Lemuroid, RetroArch (Mupen64Plus-Next) |
+| PS3 | aPS3e, ARMSX3, RPCSX |
+| Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native |
 | Switch 2 | Asterwake, Banana Native |
 
 The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or

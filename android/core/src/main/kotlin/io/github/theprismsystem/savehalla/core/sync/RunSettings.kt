@@ -76,7 +76,13 @@ internal suspend fun SaveRootAccess.gameSettings(
     root: String,
 ): Map<String, String> {
     val own = definition.gameSettings ?: return emptyMap()
-    val files = settingsFiles("$root/${own.folder}")
+    val files =
+        if (own.sectionsIn == null) {
+            settingsFiles("$root/${own.folder}")
+        } else {
+            val text = readSettings(PathTemplate.resolve(own.sectionsIn, pkg, root = root)).orEmpty()
+            IniFile.gameSections(text).mapKeys { "${it.key}.ini" }
+        }
     val list = own.gameList?.takeIf { files.isNotEmpty() }?.let { PathTemplate.resolve(it, pkg) }
     return if (list != null && exists(list)) {
         NetherSx2Games.named(files, NetherSx2Games.serials(readBytes(list)))

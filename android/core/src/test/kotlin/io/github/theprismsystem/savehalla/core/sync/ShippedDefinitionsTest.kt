@@ -5,11 +5,17 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.N64Rom
+import io.github.theprismsystem.savehalla.core.library.n64Rom
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Every definition as it ships, synced over the folders its emulator would leave on a device. */
@@ -117,6 +123,152 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             assertTrue("mlc01/usr/save/00050000/101C9500/user/80000001/s" in request.listing, app)
             stores.records.update { SyncRecords() }
         }
+    }
+
+    @Test
+    fun seedlessDsSyncsBesideTheGameAndFromItsOwnStorage() {
+        val pkg = "com.seedlessds.app"
+        val own = "/data/data/$pkg/files"
+        game("Kart.nds", GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0))
+        put("$own/SeedlessDS/user/backup/Kart.dsv")
+        val inApp = collected(pkg)
+        assertEquals("$own/SeedlessDS/user/backup", inApp.saveRoot)
+        assertEquals("desmume", inApp.layout)
+        put("${games.path}/Kart.dsv")
+        assertEquals(games.path, collected(pkg).saveRoot)
+    }
+
+    @Test
+    fun gopher64SavesGoByTheGamesNameAndHash() {
+        val pkg = "io.github.gopher64.gopher64"
+        game("Mario (USA).z64", GameIdentity("n64", "NSME", "NSME", "NSME", 0))
+        game("Zelda (USA).z64", GameIdentity("n64", "NZLE", "NZLE", "NZLE", 0), id = 21)
+        File(games, "Mario (USA).z64").writeBytes(n64Rom("SUPER MARIO 64"))
+        File(games, "Zelda (USA).z64").writeBytes(n64Rom("ZELDA"))
+        val rom = checkNotNull(N64Rom.read(File(games, "Mario (USA).z64")))
+        put("${data(pkg)}/data/saves/${rom.saveName}.eep")
+        put("${data(pkg)}/data/states/${rom.saveName}.state3")
+        val request = collected(pkg)
+        assertEquals("${data(pkg)}/data/saves", request.saveRoot)
+        assertEquals(listOf("SUPER MARIO 64-${rom.hash.take(8)}.eep"), request.listing)
+        assertEquals(rom, request.n64)
+        assertEquals("NSME", request.game.titleId)
+        assertEquals(listOf(20), states.map { it.romId })
+        assertEquals(
+            setOf(rom, N64Rom.read(File(games, "Zelda (USA).z64"))),
+            library
+                .read()
+                .games
+                .map { it.n64 }
+                .toSet(),
+        )
+    }
+
+    @Test
+    fun aGopher64SaveFromRommGetsTheNameOnTheDevice() {
+        val pkg = "io.github.gopher64.gopher64"
+        game("Mario (USA).z64", GameIdentity("n64", "NSME", "NSME", "NSME", 0))
+        File(games, "Mario (USA).z64").writeBytes(n64Rom("SUPER MARIO 64"))
+        val rom = checkNotNull(N64Rom.read(File(games, "Mario (USA).z64")))
+        settings.update { it.copy(mode = SyncMode.TWO_WAY, watched = setOf(pkg)) }
+        File(at("${data(pkg)}/data/saves")).mkdirs()
+        remoteSaves =
+            listOf(
+                RommSave(
+                    5,
+                    "eeprom",
+                    Settings.SHARED_SLOT,
+                    "2026-12-23T10:00:00",
+                    "theirs",
+                    20,
+                    "mupen64plus_standalone",
+                    "dev-2",
+                ),
+            )
+        val result = sync(definitions, forPackage = pkg, twoWay = twoWay())
+        assertEquals(1, assertIs<SyncResult.Ran>(result).pulled, "$result")
+        assertEquals(rom, restored.single().collect.n64)
+        val record =
+            records
+                .read()
+                .games.values
+                .single()
+        assertEquals(setOf("saves/${rom.saveName}.eep"), record.snapshot.keys)
+    }
+
+    @Test
+    fun flycastGamesAreFoundByTheirMemoryCards() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        game("Crazy Taxi.chd", GameIdentity("dreamcast", "T40509D 50", "T40509D 50", "T40509D 50", 0), "dc", id = 21)
+        game("Old Name.cdi", GameIdentity("dreamcast", "T-8116D", "T-8116D", "T-8116D", 0), "dc", id = 22)
+        game("No Save.gdi", GameIdentity("dreamcast", "HDR-0001", "HDR-0001", "HDR-0001", 0), "dc", id = 23)
+        put("${data(pkg)}/data/dc_nvmem.bin")
+        put("${data(pkg)}/data/MK-51000_vmu_save_A1.bin")
+        put("${data(pkg)}/data/T40509D_50_vmu_save_A1.bin")
+        put("${data(pkg)}/data/Old Name.cdi_vmu_save_A1.bin")
+        run(pkg)
+        assertEquals(setOf("MK-51000", "T40509D 50", "T-8116D"), requests.map { it.game.titleId }.toSet())
+    }
+
+    @Test
+    fun aFlycastCardForAllGamesIsAskedForEach() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        game("Crazy Taxi.chd", GameIdentity("dreamcast", "T40509D", "T40509D", "T40509D", 0), "dc", id = 21)
+        put("${data(pkg)}/emu.cfg", "[config]\nPerGameVmu = no\n")
+        put("${data(pkg)}/data/vmu_save_A1.bin")
+        run(pkg)
+        assertEquals(setOf("MK-51000", "T40509D"), requests.map { it.game.titleId }.toSet())
+    }
+
+    @Test
+    fun aFlycastGamesOwnSettingSaysWhichCardItHas() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        game("Crazy Taxi.chd", GameIdentity("dreamcast", "T40509D", "T40509D", "T40509D", 0), "dc", id = 21)
+        put("${data(pkg)}/emu.cfg", "[config]\nPerGameVmu = yes\n\n[MK-51000]\nconfig.PerGameVmu = no\n")
+        put("${data(pkg)}/data/MK-51000_vmu_save_A1.bin")
+        put("${data(pkg)}/data/T40509D_vmu_save_A1.bin")
+        run(pkg)
+        assertEquals(
+            mapOf("MK-51000" to "no", "T40509D" to "yes"),
+            requests.associate { it.game.titleId to it.options["PerGameVmu"] },
+        )
+    }
+
+    @Test
+    fun flycastReadsEachFileFromTheFolderThatHasIt() {
+        val pkg = "com.flycast.emulator"
+        val home = "$SHARED/Flycast"
+        val card = "MK-51000_vmu_save_A1.bin"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        prefs(pkg, text("home_directory", home))
+        put("$home/data/$card")
+        put("$home/data/Sonic_2.state")
+        put(
+            "$home/emu.cfg",
+            "[config]\nDreamcast.VMUPath = $SHARED/VMU\n" +
+                "Dreamcast.SavestatePath = $SHARED/One;$SHARED/Two/\nPerGameVmu = no\n",
+        )
+        val before = collected(pkg)
+        assertEquals("$home/data", before.saveRoot)
+        assertEquals(emptyMap(), before.redirects)
+        assertEquals("no", before.options["PerGameVmu"])
+        put("$SHARED/VMU/$card")
+        put("$SHARED/VMU/notes.txt")
+        put("$SHARED/One/Sonic_2.state")
+        put("$SHARED/Two/Sonic_2.state")
+        put("$SHARED/Two/Sonic.state")
+        stores.records.update { SyncRecords() }
+        assertEquals(
+            mapOf(
+                card to "$SHARED/VMU/$card",
+                "Sonic_2.state" to "$SHARED/One/Sonic_2.state",
+                "Sonic.state" to "$SHARED/Two/Sonic.state",
+            ),
+            collected(pkg).redirects,
+        )
     }
 
     @Test
@@ -425,6 +577,11 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "emu.x360mobile.com",
                 "me.magnum.melondualds",
                 "me.magnum.melonds",
+                "com.seedlessds.app",
+                "com.flycast.emulator",
+                "io.github.gopher64.gopher64",
+                "com.joeysretro.joey64",
+                "com.swordfish.lemuroid",
                 "com.retroarch.aarch64",
             )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)

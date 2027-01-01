@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
+import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
@@ -145,6 +146,8 @@ internal class SavedGames(
      */
     private fun gamesIn(area: SaveArea.ById): List<LocalGame> {
         val claims = area.claims()
+        // Any game of the system can have a save on a card for all, so its first owner isn't its only one.
+        val forAll = claims.filter { SaveLocator.isSharedVolume(it.path) }.toSet()
         val (unread, read) = shelf.all.partition { it.identity == null && shelf.isUnread(it) }
         val owned = read.associateWith { area.claimsOf(it, claims) }.filterValues { it.isNotEmpty() }
         val left =
@@ -154,7 +157,7 @@ internal class SavedGames(
                         .filterKeys(inRomm::has)
                         .values
                         .flatten()
-                        .toSet()
+                        .toSet() + forAll
             ).toMutableSet()
         val nobodys = (claims - owned.values.flatten().toSet()).toMutableSet()
         val found = owned.keys.toMutableList()
@@ -166,7 +169,7 @@ internal class SavedGames(
             if (game != null && theirs.isNotEmpty()) {
                 found += game
                 nobodys -= theirs.toSet()
-                if (inRomm.has(game)) left -= theirs.toSet()
+                if (inRomm.has(game)) left -= theirs.toSet() - forAll
             }
         }
         nobodys -=

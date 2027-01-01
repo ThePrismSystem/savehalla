@@ -110,6 +110,20 @@ stops, and the Status screen shows the cause.
 - Packages: `me.magnum.melonds`, `me.magnum.melonds.nightly`
 - All other facts are the same as for WatermelonDS, but melonDS has no setting for `.srm` files. The two do not get each other's states.
 
+## SeedlessDS
+
+- Packages: `com.seedlessds.app`, `com.seedlessds.app.playstore`
+- Systems: Nintendo DS, from `.nds` files
+- Settings: `{app_data}/shared_prefs/seedless_config.xml`
+- Save folder: `_SaveLocation` in the settings selects it:
+  - `0`, the default: the folder of the game
+  - `1`: `{app_data}/files/SeedlessDS/user/backup`
+  - `2`: the folder that you chose in `_SaveFolder`, or the folder of `1` if there is none
+- If you change the save location, a save stays in the app's storage until you start its game. SaveHalla uses that save until then
+- Profiles: SaveHalla uses the profile that `_current` in `{app_data}/shared_prefs/profiles.xml` names. A profile other than Default has its own settings file and its own save folders
+- Save layout in sigil: `desmume`, or `melonds` when `_RawSavFormat` names saves `.sav`. A game can have its own value
+- Save states: `<game file name>_<slot>.dss`, in the same folder as the saves. In the app's storage, they are in `savestates`
+
 ## DuckStation
 
 - Packages: `com.github.stenzek.duckstation`
@@ -293,6 +307,48 @@ These facts come from the app itself, and SaveHalla was not tested with it on a 
 - Packages: `dev.nxnative.android.thormesh`
 - Systems: Switch 2
 - All other facts are the same as for Banana Native, because Alpine is made from it.
+
+## Flycast
+
+- Packages: `com.flycast.emulator`
+- Systems: Dreamcast, from `.gdi`, `.cdi`, `.chd` and `.cue` files
+- Save folder: `data` in the folder that `home_directory` names in `{app_data}/shared_prefs/{package}_preferences.xml`. By default, that is `{android_data}/files`
+- Settings: `emu.cfg` in the same folder that holds `data`
+- Moved saves: `Dreamcast.VMUPath` names a folder for memory cards, and `Dreamcast.SavestatePath` names one or more folders for states. Flycast reads a file from there if it is there, and from `data` if it is not. SaveHalla does the same. A card or state that is new on this device goes to `data`
+- Memory cards: if `PerGameVmu` is on, each game has its own card in the first slot, `<game ID>_vmu_save_A1.bin`. If it is off, all games share `vmu_save_A1.bin`. SaveHalla reads a missing value as on, which is the default from Flycast 2.7. In Flycast 2.6 and older, the default is off, so update Flycast. A game can have its own value, `config.PerGameVmu` in the section with the ID of the game
+- Save layout in sigil: `flycast_standalone`
+- Save states: `<game file name>.state` and `<game file name>_<slot>.state`
+- Not synced: arcade games
+
+## Gopher64
+
+- Packages: `io.github.gopher64.gopher64`
+- Systems: Nintendo 64, from `.z64`, `.n64` and `.v64` files, also in a zip or 7z
+- Save folder: `{android_data}/files/data/saves`
+- Names: `<name>-<SHA-256>.eep`, `.sra`, `.fla` and `.mpk`. The name is from the header of the game, and the SHA-256 is that of the full game. Thus, the first sync reads each Nintendo 64 game in full, one time
+- Save layout in sigil: `mupen64plus_standalone`. Sigil knows the files by a different name and has the bytes of `.sra` and `.fla` files in a different order, so SaveHalla converts the two
+- Save states: `{android_data}/files/data/states`, `<name>-<SHA-256>.state<slot>`
+- Not synced: saves of homebrew on a virtual SD card (`.img`) or in the game itself (`.romsave`)
+
+## Joey64
+
+- Packages: `com.joeysretro.joey64`
+- Systems: Nintendo 64, from `.z64`, `.n64` and `.v64` files, also in a zip or 7z
+- Save folder: `saves` in the data folder that `tree` names in `{app_data}/shared_prefs/data_folder.xml`, else `{app_data}/files/saves`
+- With a data folder, Joey64 plays a copy in `{app_data}/files/saves` and puts it back later. If that copy has changes that are not in the data folder, SaveHalla leaves the game alone, and the Status screen tells you to open and close the game in Joey64
+- Save format: a data folder can have its saves as RetroArch or RMG names and stores them. SaveHalla reads only the RetroArch format. If you use the other one, the Status screen tells you to change it
+- Save layout in sigil: `mupen64plus_next`
+- Save states: `<game file name>.state<slot>` in `states`, beside `saves`. SaveHalla does not back up the states that Joey64 makes when you close a game (`.auto`)
+
+## Lemuroid
+
+- Packages: `com.swordfish.lemuroid`
+- Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, Master System, Game Gear, Sega CD, PlayStation
+- Save folder: `{android_data}/files/saves`, files named `<game file name>.srm`. For Nintendo DS, see the next item
+- Nintendo DS: if melonDS is the core, the newer of `.srm` and `.dsv` is the save. Lemuroid uses a `.sav` file only if there is no other. If DeSmuME is the core, `.dsv` is the save. The core is `pref_key_core_selection_nds` in `{app_data}/files/harmony_prefs/harmony_options`. If it is not set, the core is DeSmuME when there is a `.dsv` file, else melonDS
+- Save layout in sigil: the layout of the core that Lemuroid has for the system, as in RetroArch
+- Save states: `{android_data}/files/states/<core>`, `<game file>.slot1` to `.slot4`. SaveHalla does not back up the state that Lemuroid makes when you close a game, because Lemuroid can load it in place of a newer save. It also does not back up Nintendo DS states, which need a second file
+- Not synced: games in a zip, and PSP, PlayStation 2, GameCube and 3DS games
 
 ## RetroArch
 

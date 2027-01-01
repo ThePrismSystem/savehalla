@@ -27,7 +27,7 @@ class SigilSaveRestorer(
             val result =
                 Sigil.restoreFrom(
                     unit,
-                    SigilCodes.game(collect.game),
+                    SigilCodes.game(collect),
                     collect.layout,
                     collect.contentPath,
                     collect.saveRoot,

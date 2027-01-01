@@ -37,15 +37,18 @@ internal object DiscImages {
             ByteArray(0)
         }
 
-    /** As much as the name needs. Android has readNBytes only from version 13. */
-    private fun InputStream.start(): ByteArray {
-        val start = ByteArray(NAME_AT.max() + NAME.size)
-        var length = 0
-        while (length < start.size) {
-            val count = read(start, length, start.size - length)
-            if (count < 0) break
-            length += count
-        }
-        return start.copyOf(length)
+    /** As much as the name needs. */
+    private fun InputStream.start(): ByteArray = upTo(NAME_AT.max() + NAME.size)
+}
+
+/** The next [size] bytes, or fewer at the end. Android has readNBytes only from version 13. */
+internal fun InputStream.upTo(size: Int): ByteArray {
+    val bytes = ByteArray(size)
+    var length = 0
+    while (length < size) {
+        val count = read(bytes, length, size - length)
+        if (count < 0) break
+        length += count
     }
+    return bytes.copyOf(length)
 }
