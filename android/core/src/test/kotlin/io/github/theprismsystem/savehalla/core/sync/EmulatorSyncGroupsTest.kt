@@ -42,7 +42,7 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
                     melonPrefs.path,
                     "use_rom_dir",
                     mapOf("false" to SavePlace.CHOSEN),
-                    "sram_dir",
+                    folderKey = "sram_dir",
                     appFolder = File(dir, "elsewhere").path,
                     otherLayout = OtherLayout("save_file_use_srm_extension", "libretro"),
                     stateLocationKey = "save_state_location",

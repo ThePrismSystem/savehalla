@@ -21,13 +21,14 @@ enum class SavePlace {
  */
 @Serializable
 data class FileSaves(
-    /** The preferences with the keys below. */
-    val file: String,
-    val placeKey: String,
-    /** What the values of [placeKey] mean. Any other one, or none, is beside the game. */
-    val places: Map<String, SavePlace>,
+    /** The preferences with the keys below. An emulator without settings for its saves has none of them. */
+    val file: String? = null,
+    val placeKey: String? = null,
+    /** What the values of [placeKey] mean. Any other one, or none, is [place]. */
+    val places: Map<String, SavePlace> = emptyMap(),
+    val place: SavePlace = SavePlace.BESIDE_GAME,
     /** The chosen folder, or a string set whose first value it is. */
-    val folderKey: String,
+    val folderKey: String? = null,
     /** Where saves go when the player's choice is a folder and none is chosen. */
     val unchosen: SavePlace = SavePlace.BESIDE_GAME,
     /** The app's own folder, which also has the saves of a game whose own folder the app doesn't know. */
@@ -42,6 +43,17 @@ data class FileSaves(
     /** A string set of the folders the library covers. Without this, the app knows the folder of each game. */
     val searchDirsKey: String? = null,
     val profile: SaveProfile? = null,
+    /** The core of each platform, for an app that has one for each. */
+    val cores: Map<String, PlatformCore> = emptyMap(),
+)
+
+/** The [layout] of a core's saves, and the folder of its states beside that of the saves, if they sync. */
+@Serializable
+data class PlatformCore(
+    val layout: String,
+    val states: String? = null,
+    /** Layouts of files the core also opens: of them all, the newest one is the save. */
+    val orNewer: List<String> = emptyList(),
 )
 
 /** The [layout] of the saves while the preference [key] is on. */

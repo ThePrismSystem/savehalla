@@ -28,6 +28,8 @@ class FileSavePlanner(
         val path: String,
         val isApps: Boolean,
         val layout: String,
+        /** The folder of the core's states, where each core has its own. */
+        val coreStates: String?,
     )
 
     /** The player's profile as the folder and the end of the settings' names that it adds to a path. */
@@ -39,32 +41,55 @@ class FileSavePlanner(
     /** The games grouped by save folder. Throws when the chosen folder is one SaveHalla can't reach. */
     suspend fun plan(games: List<LocalGame>): CorePlan.Groups {
         val profile = profile()
-        val prefs = PrefsXml(access.readSettings(path(saves.file, profile)))
-        val chosen = prefs.text(saves.folderKey)
-        val wanted = prefs.value(saves.placeKey)?.let(saves.places::get) ?: SavePlace.BESIDE_GAME
-        val place = if (wanted == SavePlace.CHOSEN && chosen == null) saves.unchosen else wanted
-        val shared = chosen?.takeIf { place == SavePlace.CHOSEN }?.let { DocumentTree.settingPath(it)?.trimEnd('/') }
+        val prefs = PrefsXml(saves.file?.let { access.readSettings(path(it, profile)) })
+        val chosen = saves.folderKey?.let(prefs::text)
+        val place = placeOf(prefs, chosen)
         val app = path(saves.appFolder, profile)
-        val library = saves.searchDirsKey?.let { key -> prefs.texts(key).map { DocumentTree.toPath(it)?.trimEnd('/') } }
-        val layouts = layouts(prefs, profile, games)
-        val waiting = if (saves.movesOut && place != SavePlace.APP) namesIn(app) else emptySet()
-        val withSaves = statesWithSaves(prefs, place)
+        val inApp = if (looksInApp) timesIn(app) else emptyMap()
+        val layouts = layouts(prefs, profile, games, inApp)
+        val ownFolder = folders(prefs, place, chosen) ?: return CorePlan.Groups(emptyList(), emptySet())
         val groups =
             games
                 .groupBy { game ->
-                    val own =
-                        when (place) {
-                            SavePlace.BESIDE_GAME -> folderOf(game.path, library)
-                            SavePlace.CHOSEN -> shared
-                            SavePlace.APP -> null
-                        }?.plus(profile.folder)
+                    val own = ownFolder(game)?.plus(profile.folder)
                     val layout = layouts(game)
                     val name = stemOf(game) + ENDINGS[layout]
-                    val inApp = own == null || (name in waiting && !access.exists("$own/$name"))
-                    Folder(if (inApp) app else own, inApp, layout)
-                }.map { (folder, held) -> group(folder, held, withSaves) }
+                    val waits = saves.movesOut && name in inApp && !access.exists("$own/$name")
+                    val states = saves.cores[game.platform]?.states
+                    if (own == null || waits) Folder(app, true, layout, states) else Folder(own, false, layout, states)
+                }.map { (folder, held) -> group(folder, held, statesWithSaves(prefs, place)) }
         return CorePlan.Groups(groups, emptySet())
     }
+
+    /** Whether the files in the app's folder tell where a game's save is, or which one it is. */
+    private val looksInApp = saves.movesOut || saves.cores.any { it.value.orNewer.isNotEmpty() }
+
+    private fun placeOf(
+        prefs: PrefsXml,
+        chosen: String?,
+    ): SavePlace {
+        val wanted = saves.placeKey?.let(prefs::value)?.let(saves.places::get) ?: saves.place
+        return if (wanted == SavePlace.CHOSEN && chosen == null) saves.unchosen else wanted
+    }
+
+    /** The folder of each game's save in [place], null for the app's own. Null when the chosen folder is no path. */
+    private fun folders(
+        prefs: PrefsXml,
+        place: SavePlace,
+        chosen: String?,
+    ): ((LocalGame) -> String?)? =
+        when (place) {
+            SavePlace.APP -> { _ -> null }
+            SavePlace.CHOSEN -> {
+                val folder = chosen?.let { DocumentTree.settingPath(it)?.trimEnd('/') } ?: return null;
+                { _ -> folder }
+            }
+            SavePlace.BESIDE_GAME -> {
+                val library =
+                    saves.searchDirsKey?.let { key -> prefs.texts(key).map { DocumentTree.toPath(it)?.trimEnd('/') } };
+                { game -> folderOf(game.path, library) }
+            }
+        }
 
     private fun group(
         folder: Folder,
@@ -72,8 +97,18 @@ class FileSavePlanner(
         statesWithSaves: Boolean,
     ): CoreGroup {
         val name = folder.path.substringAfterLast('/')
-        val stateFolder = saves.appStates?.takeIf { folder.isApps } ?: name
-        val states = if (statesWithSaves) definition.states.map { it.copy(folder = stateFolder) } else emptyList()
+        val stateFolder =
+            if (saves.cores.isEmpty()) {
+                saves.appStates?.takeIf {
+                    folder.isApps
+                } ?: name
+            } else {
+                folder.coreStates
+            }
+        val states =
+            definition.states.mapNotNull { rule ->
+                stateFolder?.takeIf { statesWithSaves }?.let { rule.copy(folder = it) }
+            }
         return CoreGroup(
             definition.copy(layout = folder.layout, states = states),
             folder.path.substringBeforeLast('/'),
@@ -95,12 +130,13 @@ class FileSavePlanner(
         prefs: PrefsXml,
         profile: Profile,
         games: List<LocalGame>,
+        inAppFolder: Map<String, Long>,
     ): (LocalGame) -> String {
-        val other = saves.otherLayout ?: return { definition.layout }
+        val other = saves.otherLayout ?: return { coreLayout(it, inAppFolder) }
         val all = prefs.flag(other.key, false)
         val own = other.perGame
         val folder = own?.let { path(it.folder, profile) }
-        val there = folder?.let { namesIn(it) }.orEmpty()
+        val there = folder?.let { timesIn(it) }.orEmpty()
         val perGame =
             games
                 .mapNotNull { game ->
@@ -109,6 +145,14 @@ class FileSavePlanner(
                     set?.takeIf { it.flag(own.onKey, false) }?.let { game.path to it.flag(other.key, all) }
                 }.toMap()
         return { game -> if (perGame[game.path] ?: all) other.layout else definition.layout }
+    }
+
+    private fun coreLayout(
+        game: LocalGame,
+        inAppFolder: Map<String, Long>,
+    ): String {
+        val core = saves.cores[game.platform] ?: return definition.layout
+        return (listOf(core.layout) + core.orNewer).maxBy { inAppFolder[stemOf(game) + ENDINGS[it]] ?: 0 }
     }
 
     private suspend fun profile(): Profile {
@@ -126,24 +170,14 @@ class FileSavePlanner(
         .replace("{profile}", profile.folder)
         .replace("{settings}", profile.settings)
 
-    private suspend fun namesIn(folder: String): Set<String> =
+    /** When each file in [folder] was last changed, without the empty ones. */
+    private suspend fun timesIn(folder: String): Map<String, Long> =
         access
             .walk(folder, 1)
             ?.entries
             .orEmpty()
-            .map { it.path }
-            .toSet()
-
-    private fun stemOf(game: LocalGame) = game.path.substringAfterLast('/').substringBeforeLast('.')
-
-    /** The game's own folder when the [library] covers it, or may: a folder there SaveHalla can't place is null. */
-    private fun folderOf(
-        game: String,
-        library: List<String?>?,
-    ): String? =
-        game.substringBeforeLast('/').takeIf {
-            library == null || library.any { folder -> folder == null || game.startsWith("$folder/") }
-        }
+            .filter { it.size > 0 }
+            .associate { it.path to it.mtimeMs }
 
     private companion object {
         const val SAVE_DIR = "save_dir"
@@ -153,3 +187,14 @@ class FileSavePlanner(
         val ENDINGS = mapOf("melonds" to ".sav", "desmume" to ".dsv", "libretro" to ".srm")
     }
 }
+
+private fun stemOf(game: LocalGame) = game.path.substringAfterLast('/').substringBeforeLast('.')
+
+/** The game's own folder when the [library] covers it, or may: a folder there SaveHalla can't place is null. */
+private fun folderOf(
+    game: String,
+    library: List<String?>?,
+): String? =
+    game.substringBeforeLast('/').takeIf {
+        library == null || library.any { folder -> folder == null || game.startsWith("$folder/") }
+    }

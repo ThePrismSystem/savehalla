@@ -629,7 +629,7 @@ class DefinitionFixturesTest {
                 "{app_data}/shared_prefs/{package}_preferences.xml",
                 "use_rom_dir",
                 mapOf("false" to SavePlace.CHOSEN),
-                "sram_dir",
+                folderKey = "sram_dir",
                 appFolder = "{android_data}/files/saves",
                 otherLayout = OtherLayout("save_file_use_srm_extension", "libretro"),
                 stateLocationKey = "save_state_location",

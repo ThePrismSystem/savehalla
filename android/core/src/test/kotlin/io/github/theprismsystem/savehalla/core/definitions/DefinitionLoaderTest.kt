@@ -43,6 +43,7 @@ class DefinitionLoaderTest {
                 "fractal",
                 "hakux",
                 "lemon",
+                "lemuroid",
                 "melonds",
                 "nethersx2",
                 "peanuts",

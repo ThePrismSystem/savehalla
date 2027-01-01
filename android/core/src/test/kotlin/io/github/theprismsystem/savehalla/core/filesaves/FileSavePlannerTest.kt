@@ -33,7 +33,7 @@ class FileSavePlannerTest {
                     "{app_data}/shared_prefs/{package}_preferences.xml",
                     "use_rom_dir",
                     mapOf("false" to SavePlace.CHOSEN),
-                    "sram_dir",
+                    folderKey = "sram_dir",
                     appFolder = "{android_data}/files/saves",
                     otherLayout = OtherLayout("save_file_use_srm_extension", "libretro"),
                     stateLocationKey = "save_state_location",
@@ -154,6 +154,16 @@ class FileSavePlannerTest {
                 """<set name="sram_dir"><string>content://com.example.cloud/tree/saves</string></set>""",
             )
         assertFailsWith<IOException> { plan(settings) }
+    }
+
+    @Test
+    fun aChosenFolderThatIsNoPathLeavesTheGamesAlone() {
+        val settings =
+            prefs(
+                """<boolean name="use_rom_dir" value="false" />""",
+                """<set name="sram_dir"><string>saves/nds</string></set>""",
+            )
+        assertEquals(emptyList(), plan(settings))
     }
 
     @Test

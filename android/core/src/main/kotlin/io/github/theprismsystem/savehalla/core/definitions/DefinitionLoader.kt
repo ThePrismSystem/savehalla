@@ -31,6 +31,7 @@ object DefinitionLoader {
             "fractal",
             "hakux",
             "lemon",
+            "lemuroid",
             "melonds",
             "nethersx2",
             "peanuts",

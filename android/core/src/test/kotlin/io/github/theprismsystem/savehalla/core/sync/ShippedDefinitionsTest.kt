@@ -439,6 +439,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "me.magnum.melondualds",
                 "me.magnum.melonds",
                 "com.seedlessds.app",
+                "com.swordfish.lemuroid",
                 "com.retroarch.aarch64",
             )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)

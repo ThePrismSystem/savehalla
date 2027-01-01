@@ -1,0 +1,131 @@
+{
+  "id": "lemuroid",
+  "name": "Lemuroid",
+  "packages": [
+    "com.swordfish.lemuroid"
+  ],
+  "layout": "libretro",
+  "platforms": [
+    "gb",
+    "gbc",
+    "gba",
+    "n64",
+    "nds",
+    "genesis",
+    "sms",
+    "gamegear",
+    "segacd",
+    "psx"
+  ],
+  "extensions": {
+    "gb": [
+      "gb"
+    ],
+    "gbc": [
+      "gbc"
+    ],
+    "gba": [
+      "gba"
+    ],
+    "n64": [
+      "n64",
+      "z64"
+    ],
+    "nds": [
+      "nds"
+    ],
+    "genesis": [
+      "md",
+      "gen",
+      "smd"
+    ],
+    "sms": [
+      "sms"
+    ],
+    "gamegear": [
+      "gg"
+    ],
+    "segacd": [
+      "cue",
+      "chd"
+    ],
+    "psx": [
+      "cue",
+      "chd",
+      "pbp",
+      "m3u"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "states": [
+    {
+      "folder": "",
+      "pattern": "^(?<id>.+)\\.[^.]+\\.slot(?<slot>[1-4])$",
+      "id": "CONTENT_STEM"
+    }
+  ],
+  "fileSaves": {
+    "place": "APP",
+    "appFolder": "{android_data}/files/saves",
+    "cores": {
+      "gb": {
+        "layout": "gambatte",
+        "states": "states/gambatte"
+      },
+      "gbc": {
+        "layout": "gambatte",
+        "states": "states/gambatte"
+      },
+      "gba": {
+        "layout": "mgba",
+        "states": "states/mgba"
+      },
+      "n64": {
+        "layout": "mupen64plus_next",
+        "states": "states/mupen64plus_next_gles3"
+      },
+      "nds": {
+        "layout": "libretro",
+        "orNewer": [
+          "desmume",
+          "melonds"
+        ]
+      },
+      "genesis": {
+        "layout": "genesis_plus_gx",
+        "states": "states/genesis_plus_gx"
+      },
+      "sms": {
+        "layout": "genesis_plus_gx",
+        "states": "states/genesis_plus_gx"
+      },
+      "gamegear": {
+        "layout": "genesis_plus_gx",
+        "states": "states/genesis_plus_gx"
+      },
+      "segacd": {
+        "layout": "genesis_plus_gx",
+        "states": "states/genesis_plus_gx"
+      },
+      "psx": {
+        "layout": "pcsx_rearmed",
+        "states": "states/pcsx_rearmed"
+      }
+    }
+  },
+  "sources": [
+    "Lemuroid at f101c0d, lemuroid-app/build.gradle.kts: the app is com.swordfish.lemuroid",
+    "storage/DirectoriesManager.kt: saves and states are in the app's folder under Android/data, and no setting moves them",
+    "saves/SavesManager.kt: the save is <game>.srm, the save RAM its core gives, named as RetroArch names it",
+    "library/GameSystem.kt: each system has one core, but for DS (melonDS or DeSmuME) and 3DS",
+    "migration/DesmumeMigrationHandler.kt: melonDS takes <game>.dsv when it is newer than <game>.srm, and DeSmuME keeps the .dsv",
+    "saves/migrators/MelonDsSavesMigrator.kt: without an .srm, melonDS takes <game>.sav",
+    "saves/StatesManager.kt: states are states/<core>/<game file>.slot1 to .slot4, compressed with gzip. <game file>.state is made on leaving a game",
+    "saves/SavesCoherencyEngine.kt: the state made on leaving a game goes before a save that isn't 30 seconds newer, so SaveHalla leaves that state alone",
+    "viewmodel/GameViewModelSaves.kt loadSaveState: a state loads only with the version its .metadata file gives. That is 0, as without the file, but for melonDS",
+    "storage/local/DocumentFileParser.kt: a game in a zip is named after the file in it",
+    "argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro"
+  ]
+}

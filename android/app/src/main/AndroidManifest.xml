@@ -72,6 +72,7 @@
         <package android:name="io.github.pocketnative" />
         <package android:name="io.github.rfandango.azahar" />
         <package android:name="com.seedlessds.app" />
+        <package android:name="com.swordfish.lemuroid" />
         <package android:name="com.seedlessds.app.playstore" />
         <package android:name="me.magnum.melondualds" />
         <package android:name="me.magnum.melondualds.playstore" />
