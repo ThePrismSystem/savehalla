@@ -411,7 +411,8 @@ class EmulatorSync(
 
         fun folders(collector: SaveCollector): List<String> {
             val saves = named?.let(::listOf) ?: collector.subdirs(definition.layout)
-            return (saves + definition.states.map { it.folder }).distinct()
+            // The files directly in the root are listed anyway.
+            return (saves + definition.states.map { it.folder }.filter { it.isNotEmpty() }).distinct()
         }
 
         companion object {
