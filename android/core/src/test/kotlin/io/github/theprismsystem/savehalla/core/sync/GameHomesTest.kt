@@ -19,7 +19,9 @@ class GameHomesTest : ShippedSyncFixture() {
 
     private fun zelda() = game("a.3ds", GameIdentity("3ds", ID, "00040000/00033500", ID, 0))
 
-    private fun listed(pkg: String) = collected(pkg).listing.filter { it.startsWith("sdmc/") && !it.endsWith("/") }.toSet()
+    private fun listed(pkg: String) = filesIn(collected(pkg).listing)
+
+    private fun filesIn(listing: List<String>) = listing.filter { it.startsWith("sdmc/") && !it.endsWith("/") }.toSet()
 
     /** The real path of [at], below the save root, in the last run. */
     private fun real(at: String) = requests.single().redirects[at]
