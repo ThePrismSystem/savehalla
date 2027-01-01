@@ -53,7 +53,7 @@ object FolderUnit {
                 .filter { !it.isDirectory }
                 .map { entry ->
                     val name = entry.name
-                    if (files.nameOf(name) == null) {
+                    if (files.pathOf(name) == null) {
                         throw IOException("The save from RomM holds $name, which isn't this game's")
                     }
                     Entry(

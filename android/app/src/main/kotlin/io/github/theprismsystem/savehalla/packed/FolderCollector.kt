@@ -68,4 +68,19 @@ internal class PackedFolder(
     ) = at(path) { root, name -> write(root, name, entry.bytes, entry.mtimeMs) }
 
     fun remove(path: String) = at(path) { root, name -> remove(root, name) }
+
+    /** Removes the folders [within] the layout's that had [files] and have nothing in them now. */
+    fun removeEmpty(
+        files: List<String>,
+        within: List<String>,
+    ) = files
+        .flatMap { file -> generateSequence(file.parent()) { it.parent() } }
+        .distinct()
+        .filter { folder -> within.any { folder.startsWith("$it/", ignoreCase = true) } }
+        .sortedByDescending { it.length }
+        .forEach { folder ->
+            at(folder) { root, name -> list(root, name)?.isEmpty() == true && remove(root, "$name/") }
+        }
+
+    private fun String.parent(): String? = substringBeforeLast('/', "").ifEmpty { null }
 }

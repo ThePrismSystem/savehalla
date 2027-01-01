@@ -68,6 +68,15 @@ class PackedSavesTest {
     }
 
     @Test
+    fun aUnitCanCallTheGameByOneNameForAllDevices() {
+        val packed = PackedSaves(listOf("{title_id}.*"), unitId = "game")
+        assertEquals("game.s01", packed.of(game("monkey-cd")).nameOf("monkey-cd.s01"))
+        assertEquals("monkey-1.s01", packed.of(game("monkey-1")).pathOf("game.s01"))
+        assertEquals(null, packed.of(game("monkey-1")).pathOf("monkey-cd.s01"))
+        assertEquals(null, packed.of(game("monkey-1")).pathOf("../game.s01"))
+    }
+
+    @Test
     fun aGameWhoseIdIsNoFileNameHasNoFiles() {
         assertEquals(emptyList(), among("{title_id}.*", game("../x"), "../x.s01"))
         assertEquals(emptyList(), among("{title_id}.*", game(""), ".s01"))

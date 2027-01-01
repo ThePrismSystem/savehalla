@@ -39,7 +39,10 @@ class EmulatorFolders(
         }
     }
 
-    /** Keeps the games that the emulator itself lists in [file]. Without the file, it has none. */
+    /**
+     * Keeps the games that the emulator itself lists in [file]. Without the file, it has none. Of more than one in a
+     * folder, the one from before stays, as its records and its game in RomM are kept by the folder.
+     */
     private suspend fun noteListed(
         definition: EmulatorDefinition,
         file: String,
@@ -47,12 +50,18 @@ class EmulatorFolders(
         access: SaveRootAccess,
     ) {
         val platform = definition.platforms.first()
-        val games =
-            access.readSettings(file)?.let(ScummVmIni::games).orEmpty().map { (name, folder) ->
-                val game = GameIdentity(platform, name, name, name, 0)
-                LocalGame(folder, 0, 0, platform, game, null, true, pkg, scanner.version)
-            }
-        stores.library.update { index -> index.copy(games = index.games.filter { it.installedBy != pkg } + games) }
+        val listed = access.readSettings(file)?.let(ScummVmIni::games).orEmpty()
+        stores.library.update { index ->
+            val (own, others) = index.games.partition { it.installedBy == pkg }
+            val before = own.associate { it.path to it.titleId }
+            val games =
+                listed.groupBy({ it.second }, { it.first }).map { (folder, names) ->
+                    val name = before[folder]?.takeIf { it in names } ?: names.first()
+                    val game = GameIdentity(platform, name, name, name, 0)
+                    LocalGame(folder, 0, 0, platform, game, null, true, pkg, scanner.version)
+                }
+            index.copy(games = others + games)
+        }
     }
 
     /**

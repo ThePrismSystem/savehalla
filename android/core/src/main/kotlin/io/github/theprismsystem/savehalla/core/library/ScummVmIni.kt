@@ -13,17 +13,16 @@ internal object ScummVmIni {
     /** The app's own settings. */
     private const val APP = "scummvm"
 
-    /**
-     * The folder of each game by its name. One with a save folder of its own isn't here, and neither is a second
-     * one in the same folder.
-     */
-    fun games(text: String): Map<String, String> =
+    /** Each game with its folder, in the order of the file. One with a save folder of its own isn't here. */
+    fun games(text: String): List<Pair<String, String>> =
         IniFile
-            .parse(text)
-            .filter { (name, settings) -> !name.equals(APP, ignoreCase = true) && "savepath" !in settings }
-            .mapNotNull { (name, settings) -> settings["path"]?.let(::path)?.let { name to it } }
-            .distinctBy { (_, folder) -> folder }
-            .toMap()
+            .entries(text)
+            .filter { it.section != null && !it.isIn(APP) }
+            .groupBy { it.section.orEmpty() }
+            .filterValues { settings -> settings.none { it.key == "savepath" } }
+            .mapNotNull { (name, settings) ->
+                settings.lastOrNull { it.key == "path" }?.let { path(it.value) }?.let { name to it }
+            }
 
     /**
      * The path that [value] stands for, or null for a folder of an app that isn't storage. ScummVM writes a name

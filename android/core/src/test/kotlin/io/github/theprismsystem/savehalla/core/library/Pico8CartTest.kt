@@ -43,6 +43,10 @@ class Pico8CartTest {
         assertNull(text("mycartdata('no')"))
         assertNull(text("cartdata('../x')"))
         assertNull(text("cartdata(name)"))
+        assertEquals("own", text("-- was cartdata('old')\n// cartdata('old')\n--[[ cartdata('old')\n]]cartdata('own')"))
+        assertEquals("own", text("print('-- it\\'s')cartdata('own')"))
+        assertNull(text("print(\"cartdata('no')\")"))
+        assertNull(Pico8Cart.saveName(File(dir, "b.p8").apply { writeBytes(ByteArray((4 shl 20) + 1)) }))
     }
 
     @Test

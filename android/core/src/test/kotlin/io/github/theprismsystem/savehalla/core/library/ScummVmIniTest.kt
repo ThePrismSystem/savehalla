@@ -30,7 +30,11 @@ class ScummVmIniTest {
             a=b
             """.trimIndent()
         assertEquals(
-            mapOf("monkey-cd" to "/storage/1234-ABCD/Games/monkey", "sky" to "$SHARED/Games/Scumm/sky"),
+            listOf(
+                "monkey-cd" to "/storage/1234-ABCD/Games/monkey",
+                "sky" to "$SHARED/Games/Scumm/sky",
+                "sky-de" to "$SHARED/Games/Scumm/sky",
+            ),
             ScummVmIni.games(ini),
         )
     }
