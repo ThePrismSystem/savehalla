@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.view.WindowInsets
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +21,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToLog
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.R
@@ -229,9 +232,7 @@ class EndToEnd(
 
         showing(R.string.setup_emulators_body)
         await(STAND_IN) { exists(hasText(STAND_IN)) }
-        // On a small screen the address field's keyboard, slow to start the first time, can still cover the list.
-        await("the keyboard to close") { "mInputShown=true" !in shell("dumpsys input_method") }
-        rule.waitForIdle()
+        closeKeyboard()
         click(hasText(STAND_IN))
         continueWhenReady()
 
@@ -348,6 +349,23 @@ class EndToEnd(
     private fun saveIn(root: String) = "$root/GC/USA/Card A/$SAVE_NAME"
 
     private fun stateIn(root: String) = "$root/StateSaves/$STATE"
+
+    /**
+     * The tests type faster than the keyboard opens. It then stays open after its field is gone, and covers half of
+     * a small screen.
+     */
+    private fun closeKeyboard() {
+        await("the keyboard to close") {
+            instrumentation.runOnMainSync {
+                ActivityLifecycleMonitorRegistry
+                    .getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .forEach { it.window.insetsController?.hide(WindowInsets.Type.ime()) }
+            }
+            "mInputShown=true" !in shell("dumpsys input_method")
+        }
+        rule.waitForIdle()
+    }
 
     private fun continueWhenReady() {
         val button = hasText(text(R.string.action_continue)) and hasClickAction() and isEnabled()
