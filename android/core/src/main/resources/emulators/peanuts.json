@@ -3,8 +3,12 @@
   "name": "Peanuts Native",
   "family": "nxnative",
   "packages": [
-    "dev.nxnative.android.peanuts"
+    "dev.nxnative.android.peanuts",
+    "dev.nxnative.android.mali"
   ],
+  "names": {
+    "dev.nxnative.android.mali": "Valhall Native"
+  },
   "platforms": [
     "switch"
   ],
@@ -47,6 +51,7 @@
     "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none",
     "Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a <title id> folder per game",
     "Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/<title id> doesn't say it lives there",
-    "Peanuts Native on a device: an empty <title id>.lock file can be beside each save, and it is not a save"
+    "Peanuts Native on a device: an empty <title id>.lock file can be beside each save, and it is not a save",
+    "Valhall Native 2.4.0 (Peanuts Native for Mali graphics), its APK and source at 11d6bc4: the app is dev.nxnative.android.mali, with AppStorage.java, Folders.java and PeanutsPrefs.keysFile as in Peanuts Native, without its global save folder"
   ]
 }

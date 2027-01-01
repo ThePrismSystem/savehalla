@@ -19,26 +19,23 @@ object PreferencesDataStore {
 
     /** What each setting in a file's [text] holds: one value, or each of a set's. Fractions and bytes are left out. */
     fun read(text: String): Map<String, List<String>> =
-        fields(text.toByteArray(Charsets.ISO_8859_1))
-            .filter { it.number == 1 }
-            .associate { entry ->
-                val parts = fields(entry.bytes)
-                text(parts.lastOrNull { it.number == 1 }) to
-                    parts.lastOrNull { it.number == 2 }?.let { value(fields(it.bytes)) }.orEmpty()
-            }
+        fields(text.toByteArray(Charsets.ISO_8859_1)).associate { entry ->
+            val parts = fields(entry.bytes).associate { it.number to it.bytes }
+            parts[1].text() to parts[2]?.let { value(fields(it)) }.orEmpty()
+        }
 
     private fun value(fields: List<Field>): List<String> {
         val field = fields.lastOrNull() ?: return emptyList()
         return when (field.number) {
             BOOLEAN -> listOf((field.whole != 0L).toString())
             INTEGER, LONG -> listOf(field.whole.toString())
-            STRING -> listOf(text(field))
-            STRING_SET -> fields(field.bytes).map(::text)
+            STRING -> listOf(field.bytes.text())
+            STRING_SET -> fields(field.bytes).map { it.bytes.text() }
             else -> emptyList()
         }
     }
 
-    private fun text(field: Field?): String = field?.bytes?.decodeToString().orEmpty()
+    private fun ByteArray?.text(): String = this?.decodeToString().orEmpty()
 
     private class Field(
         val number: Int,

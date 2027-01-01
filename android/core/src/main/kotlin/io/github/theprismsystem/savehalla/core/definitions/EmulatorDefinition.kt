@@ -138,30 +138,31 @@ data class OwnCards(
 
 /**
  * Each game's own settings as a JSON object in [file] (a [PathTemplate]): either the preference `<keyPrefix><serial>`,
- * or one of the objects in [list] of a JSON file, which has the game's serial in its field [serial]. [fields] are
- * sigil's options and the field that changes each.
+ * or one in a [list]. [fields] are sigil's options and the field that changes each.
  */
 @Serializable
 data class GamePreferences(
     val file: String,
     val fields: Map<String, String>,
     val keyPrefix: String? = null,
-    val list: String? = null,
-    val serial: String? = null,
+    val list: SettingsList? = null,
 ) {
     init {
-        require((keyPrefix == null) == (list != null && serial != null)) { "Settings of a game are found in one way" }
+        require((keyPrefix == null) != (list == null)) { "The settings of a game are found in one way" }
     }
 
     /** Each game's settings in the file's [text], by its serial. */
+    fun read(text: String): Map<String, String> = list?.read(text) ?: preferencesFrom(text, keyPrefix.orEmpty())
+}
+
+/** The list [name] of a JSON file, with an object for each game that has its serial in the field [serial]. */
+@Serializable
+data class SettingsList(
+    val name: String,
+    val serial: String,
+) {
     fun read(text: String): Map<String, String> =
-        if (keyPrefix != null) {
-            preferencesFrom(text, keyPrefix)
-        } else {
-            jsonObjects(text, list.orEmpty())
-                .mapNotNull { game -> jsonField(game, serial.orEmpty())?.let { it to game } }
-                .toMap()
-        }
+        jsonObjects(text, name).mapNotNull { game -> jsonField(game, serial)?.let { it to game } }.toMap()
 }
 
 /**
@@ -241,12 +242,10 @@ fun EmulatorDefinition.preferredOptions(
     preferences: Map<String, String>,
     game: GameIdentity,
 ): Map<String, String> {
-    val own = preferences[game.titleId] ?: return emptyMap()
-    return gamePreferences
-        ?.fields
-        .orEmpty()
-        .mapNotNull { (option, field) -> jsonField(own, field)?.let { option to it } }
-        .toMap()
+    val own = preferences[game.titleId]
+    val fields = gamePreferences?.fields
+    if (own == null || fields == null) return emptyMap()
+    return fields.mapNotNull { (option, field) -> jsonField(own, field)?.let { option to it } }.toMap()
 }
 
 /** [game]'s own settings files among [files], parsed, in the order the emulator layers them. */

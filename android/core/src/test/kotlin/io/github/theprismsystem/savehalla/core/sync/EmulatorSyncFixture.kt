@@ -237,7 +237,7 @@ abstract class EmulatorSyncFixture {
                     "cemu" -> listOf("mlc01/usr/save")
                     "armsx1" -> listOf("psxlab/cards")
                     "hakux" -> listOf("UDATA", "TDATA")
-                    "xendroid" -> listOf("content")
+                    "xendroid", "xenia_edge" -> listOf("content")
                     "peanuts" -> listOf("saves")
                     else -> listOf("GC", "Wii")
                 }

@@ -147,6 +147,30 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun turnipReadsItsOwnPreferences() {
+        game("a.chd", ps2)
+        prefs("xyz.aethersx2.android", text("Folders/MemoryCards", "$SHARED/Other"))
+        prefs("xyz.aethersx2.tturnip", text("Folders/MemoryCards", "$SHARED/Cards"))
+        put("$SHARED/Cards/Mcd001.ps2")
+        put("${data("xyz.aethersx2.tturnip")}/sstates/x")
+        cardOwner = ps2.titleId
+        assertEquals("$SHARED/Cards", collected("xyz.aethersx2.tturnip").redirects["memcards"])
+    }
+
+    @Test
+    fun x360MobileReadsItsPrivateFolderAndAMovedContentFolder() {
+        game("a.iso", xbox360)
+        val root = "/data/data/emu.x360mobile.com/files"
+        put("$root/content/E/4D5307E6/00000001/s")
+        val first = collected("emu.x360mobile.com")
+        assertEquals(root to "xenia_edge", first.saveRoot to first.layout)
+        put("$root/xenia-edge.config.toml", "[Storage]\ncontent_root = \"$SHARED/X360\"\n")
+        put("$SHARED/X360/E/4D5307E6/00000001/s", "newer")
+        stores.records.update { SyncRecords() }
+        assertEquals("$SHARED/X360", collected("emu.x360mobile.com").redirects["content"])
+    }
+
+    @Test
     fun fractalUsesTheDataFolderThePlayerChose() {
         game("a.wua", wiiu)
         prefs("dev.dfd.fractal", text("path", "$SHARED/Fractal"), "data_folder")
@@ -387,6 +411,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "org.azahar_emu.azahar",
                 "io.github.exaltds",
                 "com.rfandango.haku_x",
+                "emu.x360mobile.com",
                 "me.magnum.melondualds",
                 "me.magnum.melonds",
                 "com.retroarch.aarch64",

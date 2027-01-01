@@ -1,21 +1,12 @@
 {
   "id": "xendroid",
   "name": "XenDroid",
+  "family": "xenia",
   "packages": [
     "xendroid.compose",
     "xendroid.compose.fork"
   ],
   "layout": "xendroid",
-  "platforms": [
-    "xbox360"
-  ],
-  "extensions": {
-    "xbox360": [
-      "iso",
-      "xex",
-      "zar"
-    ]
-  },
   "saveRoot": [
     "{android_data}/files/compose"
   ],

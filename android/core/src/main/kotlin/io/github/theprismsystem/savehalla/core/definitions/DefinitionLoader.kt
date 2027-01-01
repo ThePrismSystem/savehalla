@@ -39,6 +39,7 @@ object DefinitionLoader {
             "rpcsx",
             "vita3k",
             "watermelonds",
+            "x360-mobile",
             "xendroid",
         )
     private val json = Json { ignoreUnknownKeys = false }

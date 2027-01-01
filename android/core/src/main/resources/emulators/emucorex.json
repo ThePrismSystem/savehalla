@@ -46,8 +46,10 @@
   ],
   "gamePreferences": {
     "file": "{android_data}/files/app-state/per-game-settings.json",
-    "list": "profiles",
-    "serial": "gameSerial",
+    "list": {
+      "name": "profiles",
+      "serial": "gameSerial"
+    },
     "fields": {
       "Slot1_Filename": "memoryCardSlot1",
       "Slot2_Filename": "memoryCardSlot2"

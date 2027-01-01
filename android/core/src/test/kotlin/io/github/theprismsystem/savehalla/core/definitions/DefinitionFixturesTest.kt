@@ -104,7 +104,8 @@ class DefinitionFixturesTest {
 
     @Test
     fun pcsx2OptionsFromFixture() {
-        val options = definition("nethersx2").readOptions(appReader("nethersx2"))
+        val pkg = "xyz.aethersx2.android"
+        val options = definition("nethersx2").readOptions { appReader("nethersx2")(it.replace("{package}", pkg)) }
         assertEquals(mapOf("Slot1_Filename" to "Mcd001.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
     }
 
@@ -621,7 +622,7 @@ class DefinitionFixturesTest {
     @Test
     fun hakuxKeepsItsDriveAsFolders() {
         val hakux = definition("hakux")
-        assertEquals(listOf("com.rfandango.haku_x"), hakux.packages)
+        assertEquals(listOf("com.rfandango.haku_x", "com.xboxmali.emulator.debug"), hakux.packages)
         assertEquals("hakux", hakux.layout)
         assertEquals(listOf("xbox"), hakux.platforms)
         assertEquals(listOf("iso", "xiso"), hakux.extensions["xbox"])

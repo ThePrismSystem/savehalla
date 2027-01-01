@@ -150,13 +150,13 @@ ScummVM and PICO-8: confirm the platform names against a RomM 5.5.2 server befor
 | Citra MMJ | `org.citra.emu` | The user folder is `data/citra-emu`. On Android 10 and older it can be `citra-emu` in shared storage. No setting moves it. No save states in the source. |
 | Fractal | `dev.dfd.fractal` | The data folder is `path` in `data_folder.xml`, when the app has access to all files and the folder is there. Else `data`, or `private`. `mlc_path` in `settings.xml` moves the saves, and Cemu's own definition must read it too. |
 | melonDS | `me.magnum.melonds`, and `.nightly` | Same definition as WatermelonDS. It does not have the `.srm` setting, and a missing setting already means off. |
-| NetherSX2-Turnip | `xyz.aethersx2.tturnip` | As NetherSX2, whose source is closed. Confirm on a device. |
+| NetherSX2-Turnip | `xyz.aethersx2.tturnip` | As NetherSX2, whose source is closed. Its APK confirms the package name, which its preferences file has too. |
 | EmuCoreX | `com.sbro.emucorex` | `emulator_data_path`, `memory_card_slot_1` and `_2` in the DataStore file `settings`. Cards for one game are in its settings for each game (`memoryCardSlot1`, `dedicatedMemoryCards`). A card can be a folder. States: `<serial> (<CRC>).<slot>.p2s`. |
 | RPCSX | `net.rpcsx` | `data/config`. It has more than one user. SaveHalla uses the active one. |
 | Xbox-Mali | `com.xboxmali.emulator.debug` | Same definition as hakuX, after a check on a device. Its APK contains hakuX's storage code. The package name ends in `.debug` in all its releases. |
 | X360 Mobile | `emu.x360mobile.com` | Closed source, made from Xenia Edge. The APK names `xenia-edge.config.toml`, `content_root` and `storage_root`. Confirm the folders on a device. Sigil layout `xenia_edge`. |
 | Alpine | `dev.nxnative.android.thormesh` | Made from Banana Native. Switch 2 games. |
-| Valhall Native | the package of its release APK | Made from Peanuts Native. It runs only on Mali graphics chips. |
+| Valhall Native | the package of its release APK | `dev.nxnative.android.mali`. Made from Peanuts Native, without its global save folder. It runs only on Mali graphics chips. |
 
 ### Apps with a save format that sigil knows
 

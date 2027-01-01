@@ -72,7 +72,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Citra MMJ | 3DS | No |
 | DuckStation | PlayStation | Yes |
 | ARMSX1 | PlayStation | No |
-| NetherSX2 | PlayStation 2 | Yes |
+| NetherSX2, including NetherSX2-Turnip | PlayStation 2 | Yes |
 | ARMSX2 | PlayStation 2 | Yes |
 | EmuCoreX | PlayStation 2 | Yes |
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
@@ -82,9 +82,10 @@ The screenshots show sample games. The screen has the same size as the top scree
 | ARMSX3 | PS3 | No |
 | Cemu | Wii U | No |
 | Fractal | Wii U | No |
-| hakuX | Xbox | No |
+| hakuX, including Xbox-Mali | Xbox | No |
 | XenDroid | Xbox 360 | No |
-| Peanuts Native | Switch | No |
+| X360 Mobile | Xbox 360 | No |
+| Peanuts Native, including Valhall Native | Switch | No |
 | Asterwake | Switch 2, Switch | No |
 | Banana Native | Switch 2 | No |
 | Alpine | Switch 2 | No |

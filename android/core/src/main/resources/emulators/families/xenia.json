@@ -1,0 +1,12 @@
+{
+  "platforms": [
+    "xbox360"
+  ],
+  "extensions": {
+    "xbox360": [
+      "iso",
+      "xex",
+      "zar"
+    ]
+  }
+}

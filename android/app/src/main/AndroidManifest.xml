@@ -53,6 +53,9 @@
         <package android:name="me.magnum.melonds" />
         <package android:name="dev.dfd.fractal" />
         <package android:name="org.citra.emu" />
+        <package android:name="xyz.aethersx2.tturnip" />
+        <package android:name="com.xboxmali.emulator.debug" />
+        <package android:name="dev.nxnative.android.mali" />
         <package android:name="com.sbro.emucorex" />
         <package android:name="net.rpcsx" />
         <package android:name="org.ppsspp.ppsspplegacy" />

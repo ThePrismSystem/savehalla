@@ -51,6 +51,7 @@ class DefinitionLoaderTest {
                 "rpcsx",
                 "vita3k",
                 "watermelonds",
+                "x360-mobile",
                 "xendroid",
             ),
             all.map { it.id }.sorted(),

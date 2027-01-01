@@ -395,6 +395,8 @@ class SigilRoundTripDeviceTest {
         val ZEROS = "0".repeat(32)
         val CONSOLE = "sdmc/Nintendo 3DS/$ZEROS/$ZEROS"
 
+        val YUZU = setOf("nand/user/save/0000000000000000", "nand/system/save/8000000000000010/su/avators")
+
         /** Where each emulator keeps its saves, below the save folder of its definition. */
         val FOLDERS =
             mapOf(
@@ -405,19 +407,20 @@ class SigilRoundTripDeviceTest {
                 "cemu" to setOf("mlc01/usr/save/00050000", "mlc01/usr/save/00050002", "mlc01/usr/save/system/act"),
                 "dolphin_standalone" to setOf("GC", "Wii/title"),
                 "duckstation" to setOf("memcards"),
-                "eden" to
-                    setOf(
-                        "nand/user/save/0000000000000000",
-                        "nand/system/save/8000000000000010/su/avators",
-                    ),
+                "citra" to setOf("$CONSOLE/title", "$CONSOLE/extdata/00000000"),
+                "citron" to YUZU,
+                "eden" to YUZU,
+                "lemon" to YUZU,
                 // SaveHalla reads the Xbox drive's folders itself, and melonDS keeps saves in the folder's top.
                 "hakux" to emptySet(),
                 "melonds" to emptySet(),
                 "pcsx2_standalone" to setOf("memcards"),
                 "peanuts" to setOf("saves"),
                 "ppsspp_standalone" to setOf("PSP/SAVEDATA"),
+                "rpcs3" to setOf("dev_hdd0/home"),
                 "vita3k" to setOf("ux0/user"),
                 "xendroid" to setOf("content"),
+                "xenia_edge" to setOf("content"),
             )
     }
 }

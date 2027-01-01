@@ -135,11 +135,11 @@ stops, and the Status screen shows the cause.
 
 ## NetherSX2 and ARMSX2
 
-- Packages: `xyz.aethersx2.android` (NetherSX2), `com.armsx2`, `com.armsx2.nightly` (ARMSX2). SaveHalla shows and syncs them as separate emulators
+- Packages: `xyz.aethersx2.android` (NetherSX2), `xyz.aethersx2.tturnip` (NetherSX2-Turnip), `com.armsx2`, `com.armsx2.nightly` (ARMSX2). SaveHalla shows and syncs them as separate emulators
 - Systems: PlayStation 2
 - Save folder: `{android_data}/files`. In ARMSX2, the `systemDir` folder in `shared_prefs/ARMSX2.xml` comes first
 - Settings of ARMSX2: the memory card names are in the `config.global` preference of `shared_prefs/ARMSX2.xml`. The folders are in `PCSX2-Android.ini` in the save folder
-- Settings of NetherSX2: `shared_prefs/xyz.aethersx2.android_preferences.xml`. Each setting has the name `<section>/<key>`
+- Settings of NetherSX2: `shared_prefs/<package>_preferences.xml`. Each setting has the name `<section>/<key>`
 - Game folders: `GameList/RecursivePaths` and `GameList/Paths` in NetherSX2, and the `romsDirs` list in `shared_prefs/ARMSX2.xml` in ARMSX2
 - Moved saves: `[Folders] MemoryCards` and `Savestates` in the settings. A relative path starts at the save folder
 - Per-game settings: `[MemoryCards] Slot1_Filename` and `Slot2_Filename` in `gamesettings/<serial>_<CRC>.ini`. `[Folders] GameSettings` can move that folder. NetherSX2 names the file `<CRC>.ini`, and its `cache/gamelist.cache` gives the game for each CRC.
@@ -226,7 +226,7 @@ back up the saves of that game, and the Status screen tells you.
 
 ## hakuX
 
-- Packages: `com.rfandango.haku_x`
+- Packages: `com.rfandango.haku_x`, `com.xboxmali.emulator.debug` (Xbox-Mali, which is made from hakuX and was not tested on a device)
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Save folder: `{app_data}/files/native/hdd/Partition1`, which is the E: drive as plain folders
 - Save layout: `hakux`, which is SaveHalla's own layout
@@ -246,9 +246,21 @@ these times. If there is a title update in `TDATA/<title id>/$u`, the save inclu
 - Save layout in sigil: `xendroid`
 - Save states: not backed up
 
+## X360 Mobile
+
+These facts come from the app itself, and SaveHalla was not tested with it on a device.
+
+- Packages: `emu.x360mobile.com`
+- Systems: Xbox 360
+- Save folder: `{app_data}/files`
+- Game folders: `game_folders` in `{app_data}/shared_prefs/android_library.xml`
+- Moved saves: `[Storage] content_root` in `xenia-edge.config.toml` moves the content folder
+- Save layout in sigil: `xenia_edge`
+- Save states: not backed up
+
 ## Peanuts Native
 
-- Packages: `dev.nxnative.android.peanuts`
+- Packages: `dev.nxnative.android.peanuts`, `dev.nxnative.android.mali` (Valhall Native, which is made from Peanuts Native and was not tested on a device)
 - Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves, one game: `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml` names the game's own save folder. The folder holds the save directly, and `<folder>_device` next to it holds the device save. If this folder is the global save folder, the game uses the global folder

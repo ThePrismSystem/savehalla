@@ -1,0 +1,43 @@
+{
+  "id": "x360-mobile",
+  "name": "X360 Mobile",
+  "family": "xenia",
+  "packages": [
+    "emu.x360mobile.com"
+  ],
+  "layout": "xenia_edge",
+  "saveRoot": [
+    "{app_data}/files"
+  ],
+  "saveFolders": {
+    "places": [
+      {
+        "at": "content",
+        "from": [
+          {
+            "setting": {
+              "file": "{root}/xenia-edge.config.toml",
+              "format": "toml",
+              "section": "Storage",
+              "key": "content_root"
+            }
+          }
+        ],
+        "relativeTo": ""
+      }
+    ]
+  },
+  "gameFolders": [
+    {
+      "file": "{app_data}/shared_prefs/android_library.xml",
+      "format": "prefs",
+      "key": "game_folders"
+    }
+  ],
+  "sources": [
+    "X360 Mobile 0.6.7, its APK: closed source, made from Xenia Edge at f394f5d; the app gives its private files folder to the core as storage_root",
+    "X360 Mobile 0.6.7, its APK: the settings are xenia-edge.config.toml in that folder, and the game folders are the string set game_folders in shared_prefs/android_library.xml",
+    "Xenia Edge, the text of [Storage] content_root: the folder for saves, and the content folder under the storage root when empty",
+    "argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xenia_edge, saves under content/<XUID>/<title id>/00000001/"
+  ]
+}
