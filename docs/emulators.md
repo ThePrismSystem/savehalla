@@ -419,9 +419,9 @@ These facts come from the app itself, and SaveHalla was not tested with it on a 
 - Packages: `org.scummvm.scummvm`
 - Save folder: `{app_data}/files/saves`, or the folder that `savepath` in `scummvm.ini` names
 - SaveHalla finds your games in `{app_data}/files/scummvm.ini`, where ScummVM keeps its list. To match a game with RomM, give its folder the name that the game has in RomM, or select the game on the Status screen
-- A save is `<game ID>.<slot>`. The game ID is the name of the game's section in `scummvm.ini`
+- A save is `<game ID>.<slot>`. The game ID is the name of the game's section in `scummvm.ini`. It can be different on each device
 - Save layout: `scummvm`, which SaveHalla packs itself
-- Not synced: a game with a save folder of its own, the second game in one folder, and the saves of engines that do not put the game ID in the file name
+- Not synced: a game with a save folder of its own, more than one game in the same folder (only the first one syncs), and the saves of engines that do not put the game ID in the file name
 - Save states: ScummVM has none
 - Not tested on a device with real saves
 

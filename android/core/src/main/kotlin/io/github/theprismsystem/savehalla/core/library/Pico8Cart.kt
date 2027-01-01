@@ -12,16 +12,21 @@ internal object Pico8Cart {
     private const val HEIGHT = 205
     private const val CODE_AT = 0x4300
     private const val CODE_END = 0x8000
-    private const val LARGEST_TEXT = 4 shl 20
-    private val CALL = Regex("""\bcartdata\s*\(?\s*(["'])([A-Za-z0-9_-]{1,64})\1""")
+    private const val LARGEST = 4L shl 20
+
+    /** The call, or a comment or string that can have what looks like one in it. */
+    private val CALL =
+        Regex(
+            """--\[\[[\s\S]*?]]|(?:--|//)[^\n]*|\bcartdata\s*\(?\s*(["'])([A-Za-z0-9_-]{1,64})\1""" +
+                """|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""",
+        )
 
     /** The name of the save of the cart in [file]. Null when it saves nothing, or is no cart. */
     fun saveName(file: File): String? {
-        val code = if (file.ending == CART_PICTURE) codeIn(file) else textOf(file)
-        return code?.let(CALL::find)?.groupValues?.get(2)
+        if (file.length() > LARGEST) return null
+        val code = if (file.ending == CART_PICTURE) codeIn(file) else file.readText()
+        return code?.let(CALL::findAll)?.map { it.groupValues[2] }?.firstOrNull { it.isNotEmpty() }
     }
-
-    private fun textOf(file: File): String? = file.takeIf { it.length() <= LARGEST_TEXT }?.readText()
 
     private fun codeIn(file: File): String? =
         file

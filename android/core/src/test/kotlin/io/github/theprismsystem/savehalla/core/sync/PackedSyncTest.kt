@@ -59,9 +59,12 @@ class PackedSyncTest : ShippedSyncFixture() {
                 .map { it.path }
                 .filter { "monkey" in it },
         )
-        put("$files/scummvm.ini", "[scummvm]\nsavepath=$SHARED/Saves\n$own")
+        // A second one in the folder, which ScummVM puts first, doesn't take the place of the one that synced.
+        put("$files/scummvm.ini", "[scummvm]\nsavepath=$SHARED/Saves\n[monkey-a]\npath=$game\n$own")
         put("$SHARED/Saves/monkey-cd.s01", "newer")
-        assertEquals("$SHARED/Saves", collected(SCUMMVM).saveRoot)
+        val moved = collected(SCUMMVM)
+        assertEquals("$SHARED/Saves", moved.saveRoot)
+        assertEquals("monkey-cd", moved.game.titleId)
         // A game that the player took out of ScummVM is gone here as well.
         put("$files/scummvm.ini", "[scummvm]\nsavepath=$SHARED/Saves\n")
         run(SCUMMVM)

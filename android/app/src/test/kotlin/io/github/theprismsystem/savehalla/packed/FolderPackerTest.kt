@@ -146,6 +146,42 @@ class FolderPackerTest {
     }
 
     @Test
+    fun aFileKeepsItsSpellingAndIsntRemovedByAnotherOne() {
+        val scumm = PackedSaves(listOf("{title_id}.*"), unitId = "game")
+        val monkey = GameIdentity("scummvm", "monkey", "monkey", "monkey", 0)
+        file("monkey.s00", "here")
+        file("monkey.s01", "gone")
+        val request = request().copy(game = monkey, listing = listing().map { it.replace("monkey.s00", "MONKEY.S00") })
+        val unit = File(dir, "unit.zip")
+        FolderUnit.write(listOf(FolderUnit.Entry("game.s00", "new".encodeToByteArray(), time)), unit)
+        val removed = mutableListOf<String>()
+        val access =
+            object : TimedFileAccess by Folders {
+                override fun remove(
+                    root: String,
+                    path: String,
+                ) = true.also { removed += path }
+            }
+        assertIs<RestoreResult.Restored>(FolderRestorer(scumm, access).restore(RestoreRequest(request, true), unit))
+        assertEquals("new", File(drive, "MONKEY.S00").readText())
+        assertEquals(listOf("monkey.s01"), removed)
+    }
+
+    @Test
+    fun aSaveFolderThatTheUnitDoesntHaveGoesWithItsFiles() {
+        val card = PackedSaves(listOf("mc0/{save_id}*/"))
+        val ps2 = GameIdentity("ps2", "SLUS-20152", "BASLUS-20152", "SLUS_201.52", 0)
+        file("mc0/BASLUS-20152A/icon.sys", "icon")
+        file("mc0/BASLUS-20152B/a/data", "data")
+        val unit = File(dir, "unit.zip")
+        val entry = FolderUnit.Entry("mc0/BASLUS-20152A/icon.sys", "new".encodeToByteArray(), time)
+        FolderUnit.write(listOf(entry), unit)
+        val request = request().copy(game = ps2)
+        assertIs<RestoreResult.Restored>(FolderRestorer(card, Folders).restore(RestoreRequest(request, true), unit))
+        assertEquals(listOf("BASLUS-20152A"), File(drive, "mc0").list().orEmpty().toList())
+    }
+
+    @Test
     fun aGameWithoutSavesHasNone() {
         file("UDATA/4d530065/TitleMeta.xbx", "other game")
         assertIs<CollectResult.NoSaves>(collector.collect(request(), File(dir, "unit.zip")))

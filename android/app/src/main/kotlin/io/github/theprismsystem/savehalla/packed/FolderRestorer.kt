@@ -13,8 +13,7 @@ import java.io.IOException
 
 /**
  * Writes a unit back that [FolderCollector] made. All of the game's files are replaced, each with its time. They keep
- * the folder names that are there already: the Xbox kernel matches names without case, and two spellings would be two
- * folders.
+ * the names that are there already: the Xbox kernel matches names without case, and two spellings would be two folders.
  */
 class FolderRestorer(
     private val saves: PackedSaves,
@@ -50,17 +49,25 @@ class FolderRestorer(
     ): RestoreResult {
         val folder = PackedFolder(request.collect, access)
         val local = files.among(request.collect.listing)
-        val spelled = local.map(files::folderOf).associateBy { it.lowercase() }
+        val whole = local.associateBy { it.lowercase() }
+        val folders = local.map(files::folderOf).associateBy { it.lowercase() }
+
+        fun spelled(path: String): String {
+            val named = files.folderOf(path)
+            return whole[path.lowercase()] ?: ((folders[named.lowercase()] ?: named) + path.removePrefix(named))
+        }
         val written =
             incoming
                 .map { entry ->
-                    val named = files.folderOf(entry.name)
-                    val path = (spelled[named.lowercase()] ?: named) + entry.name.removePrefix(named)
+                    val path = spelled(checkNotNull(files.pathOf(entry.name)))
                     request.note(folder.real(path))
                     folder.write(path, entry)
-                    path
+                    path.lowercase()
                 }.toSet()
-        local.filter { it !in written }.forEach(folder::remove)
+        // Shared storage takes two spellings for one file, so one that was just written isn't removed by another name.
+        val gone = local.filter { it.lowercase() !in written }
+        gone.forEach(folder::remove)
+        folder.removeEmpty(gone, within = saves.folders)
         return RestoreResult.Restored(FolderUnit.contentHash(incoming).encodeToByteArray())
     }
 

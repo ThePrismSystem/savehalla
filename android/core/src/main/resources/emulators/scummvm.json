@@ -28,7 +28,8 @@
   "packed": {
     "files": [
       "{title_id}.*"
-    ]
+    ],
+    "unitId": "game"
   },
   "sources": [
     "ScummVM at d7d3aecee, backends/platform/android/org/scummvm/scummvm/ScummVMActivity.java: scummvm.ini and the saves folder are in the app's files. savepath in the ini moves the saves",
