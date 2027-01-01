@@ -8,19 +8,24 @@ import java.security.MessageDigest
 
 /**
  * What Gopher64 names an N64 game's saves from: the [name] in its header, and the SHA-256 of the game in the order
- * the console reads it. Sigil knows the same saves by the start of the [md5], so a file has a name for each.
+ * the console reads it. Sigil knows the same saves by a shorter [hash], so a file has a name for each.
  */
 @Serializable
 data class N64Rom(
     val name: String,
-    val md5: String,
     val sha256: String,
 ) {
     /** What Gopher64 calls the game's saves and states, without the ending. */
     val saveName: String get() = "$name-${sha256.uppercase()}"
 
+    /**
+     * What sigil is told is the hash of the game, as long as the one it expects. It only looks for file names with the
+     * start of it, and those are made here.
+     */
+    val hash: String get() = sha256.take(HASH)
+
     /** What sigil calls the same saves. */
-    private val sigilName: String get() = "$name-${md5.take(MD5_PART)}"
+    private val sigilName: String get() = "$name-${hash.take(HASH_IN_NAME)}"
 
     /** The game's name as sigil takes it from mupen64plus for a game that one doesn't know. */
     val goodName: String get() = "$name (unknown rom)"
@@ -42,7 +47,8 @@ data class N64Rom(
     }
 
     companion object {
-        private const val MD5_PART = 8
+        private const val HASH = 32
+        private const val HASH_IN_NAME = 8
         private const val CHUNK = 1 shl 20
         private const val WORD = 4
         private val HEADER_NAME = 0x20 until 0x34
@@ -57,7 +63,6 @@ data class N64Rom(
         fun read(file: File): N64Rom? = file.inputStream().use(::read)
 
         private fun read(input: InputStream): N64Rom? {
-            val md5 = MessageDigest.getInstance("MD5")
             val sha256 = MessageDigest.getInstance("SHA-256")
             var chunk = input.upTo(CHUNK)
             val order = ORDERS[FileHasher.hex(chunk.copyOf(WORD))]
@@ -65,12 +70,10 @@ data class N64Rom(
             if (order == null || name == null) return null
             while (chunk.isNotEmpty()) {
                 LongReads.awaitTurn()
-                val bytes = turned(chunk, order)
-                md5.update(bytes)
-                sha256.update(bytes)
+                sha256.update(turned(chunk, order))
                 chunk = input.upTo(CHUNK)
             }
-            return N64Rom(name, FileHasher.hex(md5.digest()), FileHasher.hex(sha256.digest()))
+            return N64Rom(name, FileHasher.hex(sha256.digest()))
         }
 
         /** The name in the header, or the game's ID when it has none. */

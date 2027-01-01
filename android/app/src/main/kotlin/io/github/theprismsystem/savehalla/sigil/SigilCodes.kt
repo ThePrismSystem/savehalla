@@ -55,6 +55,6 @@ internal object SigilCodes {
     fun game(request: CollectRequest): SigilResult {
         val game = request.game
         val known = SigilResult.persisted(game.platform, game.titleId, game.saveId, game.features, game.rawSerial)
-        return request.n64?.let { known.copy(n64Md5 = it.md5, n64Goodname = it.goodName) } ?: known
+        return request.n64?.let { known.copy(n64Md5 = it.hash, n64Goodname = it.goodName) } ?: known
     }
 }

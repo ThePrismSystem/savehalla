@@ -30,7 +30,7 @@ class N64RomTest {
     @Test
     fun aGameHasOneNameInEachByteOrder() {
         val rom = n64Rom("SUPER MARIO 64")
-        val expected = N64Rom("SUPER MARIO 64", hash("MD5", rom), hash("SHA-256", rom))
+        val expected = N64Rom("SUPER MARIO 64", hash("SHA-256", rom))
         listOf(1, 2, 4).forEach { assertEquals(expected, read(rom.turned(it)), "$it") }
         assertEquals("SUPER MARIO 64-${hash("SHA-256", rom).uppercase()}", expected.saveName)
         assertEquals("SUPER MARIO 64 (unknown rom)", expected.goodName)
@@ -63,8 +63,8 @@ class N64RomTest {
 
     @Test
     fun aSaveHasANameOnTheDeviceAndOneForSigil() {
-        val rom = N64Rom("ZELDA", "0123456789abcdef", "ab".repeat(32))
-        val onDevice = "ZELDA-${"AB".repeat(32)}"
+        val rom = N64Rom("ZELDA", "01234567".repeat(8))
+        val onDevice = "ZELDA-${"01234567".repeat(8)}"
         assertEquals("ZELDA-01234567.eep", rom.forSigil("$onDevice.eep"))
         assertEquals("$onDevice.eep", rom.onDevice("ZELDA-01234567.eep"))
         assertEquals("/a/saves/$onDevice.sra", rom.onDevice("/a/saves/ZELDA-01234567.sra"))
