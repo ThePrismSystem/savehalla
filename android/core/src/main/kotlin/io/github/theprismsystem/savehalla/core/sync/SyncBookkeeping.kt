@@ -68,7 +68,7 @@ internal fun SyncStores.forgetLaterDiscs(
 }
 
 /**
- * Moves what was recorded of [pkg]'s Switch updates and DLC to their games among [targets], from when each was
+ * Moves what was recorded of [pkg]'s updates and DLC to their games among [targets], from when each was
  * taken for a game. A game with a newer record of its own keeps that. One whose game isn't among them waits.
  */
 internal fun SyncStores.giveAddOnsToTheirGames(

@@ -54,9 +54,13 @@ sealed interface PullOutcome {
     /** The emulator runs now, or is about to. Nothing was replaced. */
     data object Running : PullOutcome
 
-    /** This game couldn't be pulled, and its save is as it was. Its record says why. */
+    /**
+     * This game couldn't be pulled, and its save is as it was. Its record says why. [putBack] are the files that
+     * were written and went back, by path below the save root.
+     */
     data class Failed(
         val reason: String,
+        val putBack: Map<String, PutBackFile> = emptyMap(),
     ) : PullOutcome
 
     /** The restore stopped partway, and the save from before it goes back only on the next run. */

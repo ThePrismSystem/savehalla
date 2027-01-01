@@ -26,6 +26,7 @@ import io.github.theprismsystem.savehalla.core.library.DiscHeaders
 import io.github.theprismsystem.savehalla.core.library.GameKeys
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
+import io.github.theprismsystem.savehalla.core.library.Ps3Packages
 import io.github.theprismsystem.savehalla.core.library.ScanProgress
 import io.github.theprismsystem.savehalla.core.library.SwitchFiles
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
@@ -268,7 +269,7 @@ class SyncGraph private constructor(
         definitions,
         LibraryScanner(
             definitions,
-            CartIdentifier(DiscHeaders(SwitchFiles(SigilGameIdentifier(keys), keys))),
+            CartIdentifier(DiscHeaders(Ps3Packages(SwitchFiles(SigilGameIdentifier(keys), keys)))),
             filesAccess = Environment::isExternalStorageManager,
             onProgress = { scanning.value = it },
             keys = keys,

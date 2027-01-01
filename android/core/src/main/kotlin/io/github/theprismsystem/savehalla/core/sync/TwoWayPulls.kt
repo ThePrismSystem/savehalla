@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -30,7 +31,7 @@ internal class TwoWayPulls(
     private var pulled = 0
     private val deferred = mutableListOf<String>()
 
-    /** The files earlier pulls wrote, as they left them: a memory card can hold the next game's save too. */
+    /** What earlier pulls wrote or put back, as it is since: a memory card can hold the next game's save too. */
     private val written = HashMap<String, FileEntry>()
 
     suspend fun pull(steps: List<TwoWayStep>): Pulls {
@@ -89,8 +90,18 @@ internal class TwoWayPulls(
             val outcome = if (input.pass.proceed()) pull.run() else PullOutcome.Running
             stop = noted(outcome, step, pull)
             if (outcome == PullOutcome.Pulled && pull.state == null) written += afterSave(step.decision.target)
+            if (outcome is PullOutcome.Failed) noteBack(outcome.putBack)
         }
         return stop
+    }
+
+    /** Notes the [files] that went back after a failed pull, unless they were no longer those this run knows of. */
+    private fun noteBack(files: Map<String, PutBackFile>) {
+        written +=
+            files
+                .filter { (path, file) ->
+                    !SaveSnapshot.differs(file.was, written[path] ?: input.snapshot.entries[path])
+                }.mapValues { it.value.now }
     }
 
     /** Notes how [step]'s [pull] went. Returns a stop for the whole run, or null. */

@@ -124,7 +124,7 @@ class PullRunnerTest : PullRunnerFixture() {
     fun restorerThatThrowsGetsItsCopyPutBack() {
         restorer.writes = "half written"
         restorer.throws = IOException("the helper couldn't write")
-        assertEquals(PullOutcome.Failed("IO: the helper couldn't write"), pullSave())
+        assertEquals("IO: the helper couldn't write", assertIs<PullOutcome.Failed>(pullSave()).reason)
         assertEquals("old save", File(root, gci(gshe)).readText())
         assertEquals("IO: the helper couldn't write", record().problem)
     }

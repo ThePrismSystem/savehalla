@@ -58,12 +58,16 @@ class DrivePullTest : PullRunnerFixture() {
 
     @Test
     fun aPullThatFailsPartwayPutsTheSaveBack() {
+        drive.setLastModified(1_000)
         image.afterWrite = {
             image.afterWrite = {}
+            drive.setLastModified(2_000)
             throw IOException("stopped")
         }
-        assertIs<PullOutcome.Failed>(pull(drive.name))
+        val failed = assertIs<PullOutcome.Failed>(pull(drive.name))
         assertEquals("old", image.saved)
+        // The games that come next on the drive know it again by its time.
+        assertEquals(setOf(drive.name), failed.putBack.keys)
         // So does one of a game that had no save on the drive when it began.
         image.afterWrite = {
             image.afterWrite = {}
