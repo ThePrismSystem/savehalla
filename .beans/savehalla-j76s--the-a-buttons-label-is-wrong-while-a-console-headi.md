@@ -5,8 +5,8 @@ status: todo
 type: bug
 priority: low
 created_at: 2027-01-01T02:51:24Z
-updated_at: 2027-01-01T02:51:24Z
-parent: savehalla-c0fr
+updated_at: 2027-01-01T06:21:26Z
+parent: savehalla-ps7n
 ---
 
 On the Status screen, A opens or closes the heading that has the focus, while the legend still says "A Older saves" or "A Answer" for the game in the panel. After a touch no heading shows that it has the focus. Seen on the Thor with alpha.13.

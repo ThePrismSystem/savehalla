@@ -1,12 +1,12 @@
 ---
 # savehalla-b3sj
 title: Add support for more emulators
-status: todo
+status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-30T17:35:30Z
-updated_at: 2026-12-31T18:55:59Z
-parent: savehalla-c0fr
+updated_at: 2027-01-01T06:21:26Z
+parent: savehalla-ps7n
 ---
 
 Add a definition for each of these emulators. The notes in brackets are what is known so far. Check each one in the emulator's own source or app before you use it.
