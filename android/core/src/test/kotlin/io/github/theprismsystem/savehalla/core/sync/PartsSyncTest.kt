@@ -1,8 +1,14 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.foldersOf
+import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import kotlinx.coroutines.runBlocking
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -11,7 +17,7 @@ class PartsSyncTest : ShippedSyncFixture() {
     private val emerald = GameIdentity("gba", "BPEE", "BPEE", "BPEE", 0)
     private val platinum = GameIdentity("nds", "43505545", "CPUE", "CPUE", 0)
     private val pokemonX = GameIdentity("3ds", "0004000000055D00", "00040000/00055D00", "0004000000055D00", 0)
-    private val galaxy = GameIdentity("wii", "524D4745", "00010000/524d4745", "RMGE", 0)
+    private val galaxy = GameIdentity("wii", "524D4745", "00010000/524d4745", "RMGE", 0, maker = "01")
     private val files = "/data/data/$WIIDS/files"
 
     /** Syncs [pkg] and gives each request by the layout of its save. */
@@ -23,7 +29,7 @@ class PartsSyncTest : ShippedSyncFixture() {
     fun aGameWithAPlaceOfItsOwnSyncsBesideTheOthers() {
         game("galaxy.iso", galaxy)
         game("kart.iso", GameIdentity("wii", "524D4350", "00010004/524d4350", "RMCP", 0), id = 21)
-        game("sunshine.iso", GameIdentity("gamecube", "474D5345", "GMSE", "GMSE", 0), "ngc", id = 22)
+        game("sunshine.iso", GameIdentity("gamecube", "474D5345", "GMSE", "GMSE", 0, maker = "01"), "ngc", id = 22)
         put("$files/WiiCompiled/NAND/title/00010004/524d4350/data/rksys.dat")
         put("$files/galaxy/nand/title/00010000/524d4745/data/GameData.bin")
         put("$files/galaxy/nand_slot1/title/00010000/524d4745/data/GameData.bin")
@@ -56,6 +62,101 @@ class PartsSyncTest : ShippedSyncFixture() {
         put("$files/galaxy/nand/title/00010000/524d4745/data/GameData.bin")
         run(WIIDS)
         assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun aModWithTheIdOfItsGameDoesntGetItsSave() {
+        game("eclipse.iso", GameIdentity("gamecube", "474D5345", "GMSE", "GMSE", 0, maker = "04"), "ngc")
+        put("${data(WIIDS)}/sms/saves/card-a/super_mario_sunshine.dat")
+        run(WIIDS)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun aStoppedRestoreGoesBackToBothPlacesOfAPart() {
+        game("galaxy.iso", galaxy)
+        val nand = "nand/title/00010000/524d4745/data/GameData.bin"
+        put("$files/galaxy/$nand", "before")
+        put("${data(WIIDS)}/galaxy/GalaxyData/saves/GameData.bin", "before")
+        run(WIIDS)
+        val kept =
+            runBlocking {
+                SafetyCopies(File(dir, "safety"), { now })
+                    .open("galaxy", "$files/galaxy", listOf(nand, "saves/GameData.bin")) { path, into ->
+                        val real = path.replace("$files/galaxy/saves", "${data(WIIDS)}/galaxy/GalaxyData/saves")
+                        File(at(real)).copyTo(into)
+                    }.folder
+            }
+        put("$files/galaxy/$nand", "half")
+        put("${data(WIIDS)}/galaxy/GalaxyData/saves/GameData.bin", "half")
+        val key =
+            GameKey(
+                WIIDS,
+                stores.library
+                    .read()
+                    .games
+                    .single()
+                    .path,
+            )
+        stores.records.update { it.copy(pendingPutBacks = mapOf(key to kept.path)) }
+        settings.update { it.copy(watched = setOf(WIIDS)) }
+        sync(definitions, forPackage = WIIDS, twoWay = twoWay())
+        assertEquals("before", File(at("$files/galaxy/$nand")).readText())
+        assertEquals("before", File(at("${data(WIIDS)}/galaxy/GalaxyData/saves/GameData.bin")).readText())
+        assertEquals(false, File(at("$files/galaxy/saves")).exists())
+    }
+
+    @Test
+    fun aGameThatCantBeReadSaysSo() {
+        File(games, "x.3ds").writeText("no header")
+        roms += rom(20, null, "3ds").copy(fsName = "x.3ds")
+        put("$app/n3ds/$CONSOLE/title/00040000/00055d00/data/00000001/main")
+        run(DAISY)
+        assertEquals(
+            listOf(LeftOut.NO_ID),
+            stores.records
+                .read()
+                .leftOut.values
+                .toList(),
+        )
+    }
+
+    @Test
+    fun aGameWhoseSaveCanBeOnACardThatIsOutWaitsForIt() {
+        game("emerald.gba", emerald)
+        put("$SHARED/Later/emerald.sav")
+        put("$app/saves/other.sav")
+        settings("extra_save_dirs" to "$CARD/Saves\n$SHARED/Later")
+        run(DAISY)
+        assertEquals(emptyList(), requests)
+        assertEquals(
+            LeftOut.NO_CARD,
+            stores.records
+                .read()
+                .leftOut.values
+                .single(),
+        )
+        put("$app/saves/emerald.sav")
+        assertEquals("$app/saves", collected(DAISY).saveRoot)
+        assertEquals(emptyMap(), stores.records.read().leftOut)
+    }
+
+    @Test
+    fun theFoldersOfAllPartsAreKnownSoThatTwoAppsDontWriteAtOnce() {
+        val azahar = "org.azahar_emu.azahar"
+        game("x.3ds", pokemonX)
+        game("emerald.gba", emerald, id = 21)
+        put("$app/saves/emerald.sav")
+        put("$SHARED/Azahar/$CONSOLE/title/00040000/00055d00/data/00000001/main")
+        settings("n3ds_dir_override" to "$SHARED/Azahar")
+        run(DAISY)
+        val records = stores.records.read()
+        assertEquals(setOf(app, "$app/saves", "$SHARED/Azahar"), records.foldersOf(DAISY))
+        val both = records.copy(saveRoots = records.saveRoots + (azahar to "$SHARED/Azahar"))
+        val watched = setOf(azahar, DAISY, WIIDS)
+        assertEquals(setOf(azahar, DAISY), definitions.sharingAnyFolder(DAISY, watched, both))
+        assertEquals(setOf(azahar, DAISY), definitions.sharingAnyFolder(azahar, watched, both))
+        assertEquals(setOf(WIIDS), definitions.sharingAnyFolder(WIIDS, watched, both))
     }
 
     private val app = data(DAISY)
@@ -110,7 +211,7 @@ class PartsSyncTest : ShippedSyncFixture() {
         game("colosseum.iso", GameIdentity("gamecube", "47433645", "GC6E", "GC6E", 0), "ngc", id = 21)
         val save = "$CONSOLE/title/00040000/00055d00/data/00000001/main"
         put("$app/n3ds/$save")
-        put("$app/wii/user/GC/USA/Card A/01-GC6E-pokemon_colosseum.gci")
+        put("${data(DAISY)}/wii/user/GC/USA/Card A/01-GC6E-pokemon_colosseum.gci")
         val all = byLayout(DAISY)
         assertEquals(setOf("azahar", "dolphin_standalone"), all.keys)
         assertEquals("$app/n3ds", all.getValue("azahar").saveRoot)
@@ -140,6 +241,7 @@ class PartsSyncTest : ShippedSyncFixture() {
     private companion object {
         const val WIIDS = "io.github.maddex712.wiids"
         const val DAISY = "com.pokedaisy.app"
+        const val CARD = "/storage/1234-5678"
         const val ZEROS = "00000000000000000000000000000000"
         const val CONSOLE = "sdmc/Nintendo 3DS/$ZEROS/$ZEROS"
     }

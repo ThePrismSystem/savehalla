@@ -19,6 +19,8 @@ data class SyncRecords(
     val sigilState: Map<SigilStateKey, String> = emptyMap(),
     /** The save root each emulator package's last run found. */
     val saveRoots: Map<String, String> = emptyMap(),
+    /** The folders with saves of each package that has several, as one for each core or console. */
+    val groupFolders: Map<String, Set<String>> = emptyMap(),
     /** The profiles an emulator package keeps saves for, when sigil asked which one to read. */
     val profileChoices: Map<String, List<String>> = emptyMap(),
     /** Saves and states that changed on both sides, by [Conflict.key]. */
@@ -92,7 +94,14 @@ enum class LeftOut {
     /** The player's save folder keeps saves in a format that SaveHalla can't read. */
     @SerialName("OTHER_FORMAT")
     OTHER_FORMAT,
+
+    /** One of the folders where the emulator looks for the save is on an SD card that isn't in. */
+    @SerialName("NO_CARD")
+    NO_CARD,
 }
+
+/** Every folder that the last run of [pkg] found its saves in. */
+fun SyncRecords.foldersOf(pkg: String): Set<String> = setOfNotNull(saveRoots[pkg]) + groupFolders[pkg].orEmpty()
 
 /** The questions which core plays a game that keep its save from syncing. */
 val SyncRecords.openCoreQuestions: Map<GameKey, List<CoreChoice>>

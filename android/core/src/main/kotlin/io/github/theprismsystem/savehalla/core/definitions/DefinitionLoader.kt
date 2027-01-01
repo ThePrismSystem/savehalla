@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.foldersOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -149,4 +151,15 @@ fun List<EmulatorDefinition>.sharingFolder(
             val theirs = saveRoots[other]
             if (own == null || theirs == null) other in builds else own == theirs
         }.toSet() + pkg
+}
+
+/** [sharingFolder], with the watched emulators that have a folder for some of their games in common with [pkg]. */
+fun List<EmulatorDefinition>.sharingAnyFolder(
+    pkg: String,
+    watched: Set<String>,
+    records: SyncRecords,
+): Set<String> {
+    val own = records.foldersOf(pkg)
+    val beside = watched.filter { other -> records.foldersOf(other).any { it in own } }
+    return sharingFolder(pkg, watched, records.saveRoots) + beside
 }

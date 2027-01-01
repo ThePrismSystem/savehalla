@@ -5,7 +5,6 @@ import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
-import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
@@ -155,28 +154,6 @@ internal fun SyncStores.foldersInUse(): Set<String> =
         val real = all.games.values.filter { it.layout != null && it.layout != SwitchFolders.LAYOUT }
         all.saveRoots.values.toSet() + real.flatMap { it.saveFolders }
     } + settings.read().gameFolders + library.read().games.map { it.path }
-
-/** The games left out with [reasons], by path, in place of what was noted for [pkg] before. */
-internal fun SyncRecords.leftOutIn(
-    pkg: String,
-    reasons: Map<String, LeftOut>,
-): Map<GameKey, LeftOut> = leftOut.filterKeys { it.pkg != pkg } + reasons.mapKeys { GameKey(pkg, it.key) }
-
-/** Notes the matched games of [pkg]'s that can't be backed up: without an ID, or with a [shared] save folder. */
-internal fun SyncStores.noteLeftOut(
-    pkg: String,
-    targets: List<GameTarget>,
-    shared: Set<String>,
-) {
-    val known = records.read()
-    val now =
-        known.leftOutIn(
-            pkg,
-            targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID } +
-                shared.associateWith { LeftOut.SHARED_FOLDER },
-        )
-    if (now != known.leftOut) records.update { it.copy(leftOut = now) }
-}
 
 /** Drops the errors of state files no longer in [snapshot]. One still to come from RomM is noted again. */
 internal fun SyncStores.forgetGoneStates(

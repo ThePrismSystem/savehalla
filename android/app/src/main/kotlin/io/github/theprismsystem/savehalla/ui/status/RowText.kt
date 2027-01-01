@@ -71,6 +71,7 @@ private fun shortReason(reason: NotBackedUp?): Int =
         NotBackedUp.NO_CORE_FOLDER -> R.string.reason_no_core_folder
         NotBackedUp.NEWER_IN_APP -> R.string.reason_newer_in_app
         NotBackedUp.OTHER_FORMAT -> R.string.reason_other_format
+        NotBackedUp.NO_CARD -> R.string.reason_no_card
         NotBackedUp.NO_CORE -> R.string.reason_no_core
         NotBackedUp.CARD_SAVE -> R.string.reason_card_save
         NotBackedUp.NOT_IN_ROMM, null -> R.string.reason_not_in_romm

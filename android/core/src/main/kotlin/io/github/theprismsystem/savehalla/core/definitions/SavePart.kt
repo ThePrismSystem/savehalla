@@ -23,5 +23,6 @@ data class SavePart(
     val options: Map<String, String> = emptyMap(),
 ) {
     fun has(game: LocalGame): Boolean =
-        game.platform == platform && packed?.games.orEmpty().let { it.isEmpty() || game.identity?.titleId in it }
+        game.platform == platform &&
+            (packed == null || packed.games.isEmpty() || game.identity?.let(packed::isFor) == true)
 }

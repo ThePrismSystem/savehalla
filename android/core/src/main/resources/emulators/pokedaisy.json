@@ -104,7 +104,7 @@
     {
       "platform": "gamecube",
       "layout": "dolphin_standalone",
-      "root": "{root}/wii/user",
+      "root": "{android_data}/files/wii/user",
       "options": {
         "SlotA": "8"
       }
@@ -117,7 +117,7 @@
     "AppStorage.kt: the app's files are in its folder on shared storage, or in its private one for good once files/storage-internal is there",
     "RomArchive.kt: the save of a game in an archive has the name of the file in it",
     "n3ds/N3dsSaves.kt: 3DS saves are as in Azahar, in n3ds or the folder in n3ds_dir_override while that is there",
-    "wii/WiiFiles.kt: GameCube saves are as in Dolphin, in wii/user, with a GCI folder as card A",
+    "wii/WiiFiles.kt: GameCube saves are as in Dolphin, in wii/user of the folder on shared storage, with a GCI folder as card A",
     "SaveStates.kt: states are in a folder named by the CRC32 of the game",
     "argosy-sigil 2.0.0 docs/platforms/gba.md: PokeDaisy has the saves of standalone mGBA, mgba_standalone"
   ]

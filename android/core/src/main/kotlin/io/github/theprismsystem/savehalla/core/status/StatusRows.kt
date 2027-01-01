@@ -133,6 +133,7 @@ enum class NotBackedUp {
     NO_CORE_FOLDER,
     NEWER_IN_APP,
     OTHER_FORMAT,
+    NO_CARD,
     NO_CORE,
     NOT_IN_ROMM,
 

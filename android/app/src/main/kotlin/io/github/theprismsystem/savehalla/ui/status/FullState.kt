@@ -86,6 +86,7 @@ private fun fullReason(reason: NotBackedUp?): Int =
         NotBackedUp.NO_CORE_FOLDER -> R.string.games_no_core_folder
         NotBackedUp.NEWER_IN_APP -> R.string.games_newer_in_app
         NotBackedUp.OTHER_FORMAT -> R.string.games_other_format
+        NotBackedUp.NO_CARD -> R.string.games_no_card
         NotBackedUp.NO_CORE -> R.string.games_no_core
         NotBackedUp.CARD_SAVE -> R.string.games_card_save
         NotBackedUp.NOT_IN_ROMM, null -> R.string.game_not_in_romm_detail

@@ -49,3 +49,11 @@ private suspend fun SaveRootAccess.folderOf(
         .filter { it.startsWith("/") }
         .firstOrNull { exists(it) }
 }
+
+/** This access with the folders that the parts of [definition] have in another place than sigil looks. */
+internal suspend fun SaveRootAccess.overParts(
+    definition: EmulatorDefinition,
+    pkg: String,
+    root: String,
+): SaveRootAccess =
+    partsOf(definition, pkg, root, emptyList()).fold(this) { access, part -> part.redirects.over(access, part.root) }

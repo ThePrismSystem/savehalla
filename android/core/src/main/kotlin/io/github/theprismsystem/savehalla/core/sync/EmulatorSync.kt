@@ -332,6 +332,9 @@ class EmulatorSync(
         /** The folder of saves named after the games' files, for a group that has one. */
         val named = group?.saveFolder
 
+        /** The folder that has all of its saves. */
+        val folder = if (named.isNullOrEmpty()) root else "$root/$named"
+
         /** [access] with the folders that this place has somewhere else. */
         fun reach(access: SaveRootAccess): SaveRootAccess = group?.redirects?.over(access, root) ?: access
 
@@ -466,7 +469,10 @@ class EmulatorSync(
                         ?.putBacks
                         ?.pending(
                             pkg,
-                            redirects.withGames(definition, pkg, root, stores.library.read().games).over(access, root),
+                            redirects
+                                .withGames(definition, pkg, root, stores.library.read().games)
+                                .over(access, root)
+                                .overParts(definition, pkg, root),
                         ) ?: PutBacks.Done()
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
@@ -512,7 +518,7 @@ class EmulatorSync(
         stores.leaveAlone(pkg, shared.keys)
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
-        if (group == null) stores.noteLeftOut(pkg, all, shared.keys)
+        if (group == null) stores.noteLeftOut(pkg, all, shared.keys) else stores.noteShared(pkg, shared.keys)
         val scan = Scan(definition, root, access, games, place.named, cards::ids)
         val scanned = scan.plan(snapshot, pkg)
         stores.dropQuestions(pkg, scanned.settled.leftOut)
@@ -612,6 +618,7 @@ class EmulatorSync(
                 is CorePlan.Groups -> {
                     val (all, needsAnswer) =
                         matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
+                    stores.noteWithoutId(pkg, all, places.filter { it.named == null }.mapNotNull { it.group })
                     noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
@@ -621,7 +628,13 @@ class EmulatorSync(
                     while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                         results += waiting.next().let { backUp(it, pkg, it.reach(access), runner) }
                     }
-                    stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
+                    val folders = places.map(Place::folder).toSet()
+                    stores.records.update {
+                        it.copy(
+                            saveRoots = it.saveRoots + (pkg to root),
+                            groupFolders = it.groupFolders + (pkg to folders),
+                        )
+                    }
                     val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
                     listOfNotNull(
                         plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),
