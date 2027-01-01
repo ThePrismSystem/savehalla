@@ -98,7 +98,9 @@ data class GameDetails(
                     latest?.let { record.states.getValue(it.key).slot },
                 ),
                 SaveTimes(
-                    copies?.saveAtMs ?: record.inRommAtMs.takeIf { record.base != null },
+                    // A copy of another emulator's save went up as that one's, which isn't in [copies].
+                    listOfNotNull(copies?.saveAtMs, record.syncedSaveAt?.let(RommTime::epochMs)).maxOrNull()
+                        ?: record.inRommAtMs.takeIf { record.base != null },
                     newest?.first,
                     newest?.second,
                 ),

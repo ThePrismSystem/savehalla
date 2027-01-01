@@ -98,6 +98,40 @@ class SaveSharerTest : ShareFixture() {
             assertEquals(ShareRecords(shared.read().games), shared.read())
         }
 
+    private suspend fun choices() =
+        shared
+            .read()
+            .questions
+            .getValue(FF7)
+            .choices
+
+    @Test
+    fun aCopyIsAskedAboutAsTheSaveItWasMadeFrom() =
+        runTest {
+            play(RETRO, "one")
+            open += ARMS
+            assertEquals(setOf(DUCK), sharer.run().changed)
+            play(ARMS, "mine")
+            open.clear()
+            sharer.run()
+            val mine = ShareChoice("hash of mine", 1_020_000)
+            assertEquals(mapOf(RETRO to ShareChoice("hash of one", 1_010_000), ARMS to mine), choices())
+        }
+
+    @Test
+    fun aCopyKeepsTheTimeOfASaveInAnOpenEmulator() =
+        runTest {
+            play(RETRO, "one")
+            open += ARMS
+            sharer.run()
+            play(ARMS, "mine")
+            open.clear()
+            open += RETRO
+            sharer.run()
+            val mine = ShareChoice("hash of mine", 1_020_000)
+            assertEquals(mapOf(DUCK to ShareChoice("hash of one", 1_010_000), ARMS to mine), choices())
+        }
+
     @Test
     fun anAnswerForASaveThatChangedSinceIsAskedAgain() =
         runTest {

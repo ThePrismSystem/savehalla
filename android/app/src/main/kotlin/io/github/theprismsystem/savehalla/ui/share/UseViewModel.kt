@@ -93,8 +93,13 @@ class UseViewModel(
         withContext(Dispatchers.Main) { if (opened === game) current.value = next }
     }
 
+    /** The time of a save that a copy replaced says nothing any more. */
     private fun UseRow.after(outcome: CopyOutcome?): UseRow =
-        copy(outcome = outcome, has = if (outcome == CopyOutcome.Copied) ShareTarget.Has.SAME_SAVE else has)
+        if (outcome == CopyOutcome.Copied) {
+            copy(outcome = outcome, has = ShareTarget.Has.SAME_SAVE, atMs = null)
+        } else {
+            copy(outcome = outcome)
+        }
 
     private fun build(of: Opened): UseUiState? {
         val games = graph.library.read().games

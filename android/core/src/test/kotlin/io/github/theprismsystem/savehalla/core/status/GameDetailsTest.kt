@@ -76,6 +76,15 @@ class GameDetailsTest {
     }
 
     @Test
+    fun aCopiedSaveHasTheTimeRommGotIt() {
+        val save = RommSave(2, "s", "autosave", "1970-01-01T00:00:05Z", "h", 1, "mgba", null)
+        val copies = RommCopies.of(listOf(save), emptyList(), "mgba")
+        val copied = stateOnly.copy(syncedSaveAt = "1970-01-01T00:00:08Z")
+        assertEquals(8_000L, GameDetails.of(copied, copies).romm.saveAtMs)
+        assertEquals(5_000L, GameDetails.of(copied.copy(syncedSaveAt = "now"), copies).romm.saveAtMs)
+    }
+
+    @Test
     fun aGameThatNeverSyncedShowsWhatRommHas() {
         val save = RommSave(2, "s", "autosave", "1970-01-01T00:00:05Z", "h", 1, "mgba", null)
         val states = listOf(remoteState("a", "1970-01-01T00:00:03Z"), remoteState("b", "1970-01-01T00:00:09Z", "other"))
