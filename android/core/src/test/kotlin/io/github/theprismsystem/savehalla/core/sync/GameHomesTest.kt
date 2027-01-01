@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.foldersOf
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import java.io.File
@@ -10,6 +11,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** Apps that play only the games they have set up, each in a folder of its own. */
 class GameHomesTest : ShippedSyncFixture() {
@@ -154,6 +156,12 @@ class GameHomesTest : ShippedSyncFixture() {
         put("$SHARED/Wii/title/00010004/524d4350/data/rksys.dat")
         run(WIIDS)
         assertEquals("$SHARED/Wii/title/00010004/524d4350/data", real("Wii/title/00010004/524d4350/data"))
+        assertTrue(
+            stores.records
+                .read()
+                .foldersOf(WIIDS)
+                .any { it.startsWith("$SHARED/Wii") },
+        )
     }
 
     @Test

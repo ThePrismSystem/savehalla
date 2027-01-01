@@ -115,7 +115,9 @@ class PutBacks(
         kept: KeptCopy,
         manifest: KeptCopy.Manifest?,
         access: SaveRootAccess,
-    ): Boolean = manifest != null && access.offMissingCard(manifest.origins.values + kept.added()) != null
+    ): Boolean =
+        manifest != null &&
+            access.offMissingCard((manifest.origins.values + kept.added()).map(access::realPath)) != null
 
     /**
      * What to write [kept] back with. For one of a drive, that is the one game's saves there. Null when there is
