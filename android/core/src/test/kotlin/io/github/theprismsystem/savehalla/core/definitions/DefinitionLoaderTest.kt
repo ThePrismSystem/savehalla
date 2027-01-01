@@ -40,6 +40,7 @@ class DefinitionLoaderTest {
                 "duckstation",
                 "eden",
                 "emucorex",
+                "flycast",
                 "fractal",
                 "hakux",
                 "joey64",
@@ -221,7 +222,7 @@ class DefinitionLoaderTest {
     fun pathsUseOnlyKnownPlaceholders() {
         // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
         val known =
-            setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial", "name") +
+            setOf("shared", "android_data", "app_data", "package", "root", "above_root", "sd", "serial", "name") +
                 setOf("profile", "settings", "game") +
                 GamePart.entries.map { it.name.lowercase() }
         all.forEach { definition ->

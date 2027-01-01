@@ -28,6 +28,7 @@ object DefinitionLoader {
             "duckstation",
             "eden",
             "emucorex",
+            "flycast",
             "fractal",
             "hakux",
             "joey64",

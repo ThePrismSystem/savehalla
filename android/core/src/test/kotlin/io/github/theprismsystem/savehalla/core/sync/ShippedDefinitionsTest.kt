@@ -133,6 +133,40 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun flycastReadsEachFileFromTheFolderThatHasIt() {
+        val pkg = "com.flycast.emulator"
+        val home = "$SHARED/Flycast"
+        val card = "MK-51000_vmu_save_A1.bin"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        prefs(pkg, text("home_directory", home))
+        put("$home/data/$card")
+        put("$home/data/Sonic_2.state")
+        put(
+            "$home/emu.cfg",
+            "[config]\nDreamcast.VMUPath = $SHARED/VMU\n" +
+                "Dreamcast.SavestatePath = $SHARED/One;$SHARED/Two/\nPerGameVmu = no\n",
+        )
+        val before = collected(pkg)
+        assertEquals("$home/data", before.saveRoot)
+        assertEquals(emptyMap(), before.redirects)
+        assertEquals("no", before.options["PerGameVmu"])
+        put("$SHARED/VMU/$card")
+        put("$SHARED/VMU/notes.txt")
+        put("$SHARED/One/Sonic_2.state")
+        put("$SHARED/Two/Sonic_2.state")
+        put("$SHARED/Two/Sonic.state")
+        stores.records.update { SyncRecords() }
+        assertEquals(
+            mapOf(
+                card to "$SHARED/VMU/$card",
+                "Sonic_2.state" to "$SHARED/One/Sonic_2.state",
+                "Sonic.state" to "$SHARED/Two/Sonic.state",
+            ),
+            collected(pkg).redirects,
+        )
+    }
+
+    @Test
     fun citronReadsItsOwnSaveFolderAndNotThatOfEden() {
         game("a.xci", switch)
         val config = "${data("org.citron.citron_emu")}/config/config.ini"
@@ -439,6 +473,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "me.magnum.melondualds",
                 "me.magnum.melonds",
                 "com.seedlessds.app",
+                "com.flycast.emulator",
                 "com.joeysretro.joey64",
                 "com.swordfish.lemuroid",
                 "com.retroarch.aarch64",

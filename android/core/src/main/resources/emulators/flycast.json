@@ -1,0 +1,83 @@
+{
+  "id": "flycast",
+  "name": "Flycast",
+  "packages": [
+    "com.flycast.emulator"
+  ],
+  "layout": "flycast_standalone",
+  "platforms": [
+    "dreamcast"
+  ],
+  "extensions": {
+    "dreamcast": [
+      "gdi",
+      "cdi",
+      "chd",
+      "cue"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files/data",
+    "{app_data}/files/data"
+  ],
+  "saveRootFrom": [
+    {
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "key": "home_directory"
+      },
+      "subfolder": "data"
+    }
+  ],
+  "saveFolders": {
+    "firstLooks": [
+      {
+        "setting": {
+          "file": "{above_root}/emu.cfg",
+          "format": "ini",
+          "section": "config",
+          "key": "Dreamcast.VMUPath"
+        },
+        "files": ".+\\.bin"
+      },
+      {
+        "setting": {
+          "file": "{above_root}/emu.cfg",
+          "format": "ini",
+          "section": "config",
+          "key": "Dreamcast.SavestatePath"
+        },
+        "files": ".+\\.state"
+      }
+    ]
+  },
+  "options": [
+    {
+      "setting": {
+        "file": "{above_root}/emu.cfg",
+        "format": "ini",
+        "section": "config",
+        "key": "PerGameVmu"
+      },
+      "option": "PerGameVmu"
+    }
+  ],
+  "states": [
+    {
+      "folder": "",
+      "pattern": "^(?<id>.+?)(?:_(?=\\d))?(?<slot>(?<=_)\\d{1,2}|)\\.state$",
+      "id": "CONTENT_STEM"
+    }
+  ],
+  "sources": [
+    "Flycast at fca27f0, shell/android-studio/flycast/build.gradle.kts: the app is com.flycast.emulator",
+    "BaseGLActivity.java: home_directory in the app's default preferences is the home folder, by default the app's folder under Android/data",
+    "jni/src/Android.cpp initEnvironment: emu.cfg is in the home folder, and saves and states are in data below it",
+    "core/oslib/oslib.cpp getVmuPath: a memory card is read from Dreamcast.VMUPath when it is there, else from data. New ones go to Dreamcast.VMUPath",
+    "core/oslib/oslib.cpp getSavestatePath: a state is read from the first of the Dreamcast.SavestatePath folders that has it, else from data. It is <game>.state, or <game>_<slot>.state",
+    "core/cfg/option.cpp: PerGameVmu, on by default, gives each game its own card in the first slot",
+    "core/cfg/option.h: a list of folders is separated by semicolons",
+    "argosy-sigil 2.0.0 docs/platforms/dreamcast.md: layout flycast_standalone, with the folder of the memory cards as the save root"
+  ]
+}

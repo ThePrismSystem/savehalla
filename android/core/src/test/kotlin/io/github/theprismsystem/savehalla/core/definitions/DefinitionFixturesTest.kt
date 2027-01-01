@@ -619,6 +619,19 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun flycastStatesHaveASlotOnlyAfterAnUnderscore() {
+        val rule = definition("flycast").states.single()
+        val slots = { file: String, stem: String ->
+            rule.matches(file, GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), stem)
+        }
+        assertEquals(0, slots("Sonic.state", "Sonic"))
+        assertEquals(0, slots("Shenmue 2.state", "Shenmue 2"))
+        assertEquals(12, slots("Sonic_12.state", "Sonic"))
+        assertEquals(0, slots("Sonic_123.state", "Sonic_123"))
+        assertNull(slots("Sonic_2.state.net", "Sonic"))
+    }
+
+    @Test
     fun watermelondsReadsMelonDsSaveSettings() {
         val melon = definition("watermelonds")
         assertEquals("me.magnum.melondualds", melon.packages.first())
