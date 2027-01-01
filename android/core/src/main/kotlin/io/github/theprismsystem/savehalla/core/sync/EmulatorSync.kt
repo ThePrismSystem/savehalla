@@ -23,7 +23,6 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.definitions.hasTwin
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
@@ -502,7 +501,6 @@ class EmulatorSync(
         val run =
             place
                 .runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets), games)
-                .copy(hasTwin = definitions.hasTwin(pkg, settings.watched))
         val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
         val plan = profiled(run, scanned)
         stores.records.noteProfile(pkg, scanned.targets, plan, settings.profileOf(pkg, run.profile).orEmpty())

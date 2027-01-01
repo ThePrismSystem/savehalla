@@ -41,6 +41,11 @@
       "id": "TITLE_ID"
     }
   ],
+  "stateMakers": {
+    "org.ppsspp.ppsspp": "ppsspp",
+    "org.ppsspp.ppssppgold": "ppsspp",
+    "org.ppsspp.ppssppduo": "ppsspp"
+  },
   "gameFolders": [
     {
       "file": "{root}/PSP/SYSTEM/ppsspp.ini",

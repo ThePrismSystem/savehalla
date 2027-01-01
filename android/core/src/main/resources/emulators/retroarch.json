@@ -91,6 +91,11 @@
       "id": "CONTENT_STEM"
     }
   ],
+  "stateMakers": {
+    "com.retroarch.aarch64": "retroarch",
+    "com.retroarch": "retroarch",
+    "com.retroarch.ra32": "retroarch"
+  },
   "perCore": true,
   "sources": [
     "pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir",

@@ -104,12 +104,3 @@ fun List<EmulatorDefinition>.sharingFolder(
             if (own == null || theirs == null) other in builds else own == theirs
         }.toSet() + pkg
 }
-
-/** Whether one of [watched] other than [pkg] saves in the same layout, as another build of the emulator does. */
-fun List<EmulatorDefinition>.hasTwin(
-    pkg: String,
-    watched: Set<String>,
-): Boolean {
-    val layout = forPackage(pkg)?.layout
-    return filter { it.layout == layout }.any { twin -> twin.packages.any { it != pkg && it in watched } }
-}

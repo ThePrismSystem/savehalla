@@ -104,7 +104,7 @@ class TwoWaySync(
         val ids = input.targets.map { it.romId }.distinct()
         val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT, deviceId)
         val definition = input.pass.run.definition
-        val maker = definition.stateMakers[input.pass.run.pkg]
+        val maker = definition.stateMaker(input.pass.run.pkg)
         val layouts = twoWay.puller.settings().layoutsByRom(input.targets, definition.layout)
         return RemoteView.of(saves, twoWay.source.states(ids), definition.layout, maker, layouts)
     }

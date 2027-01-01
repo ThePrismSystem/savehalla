@@ -58,7 +58,7 @@ class TwoWayPlannerTest {
                 unreadable = here.unreadable.map { UnreadableState(gshe, it) },
             )
         val records = listOfNotNull(record?.let { gshe.game.path to it }).toMap()
-        return planner.decide(listOf(gshe), plan, records, RemoteView.of(saves, states, LAYOUT))
+        return planner.decide(listOf(gshe), plan, records, RemoteView.of(saves, states, LAYOUT, "p"))
     }
 
     /** What the backup plan found on the device. */
@@ -264,6 +264,7 @@ class TwoWayPlannerTest {
                         listOf(save("synced")),
                         listOf(theirs, state("Other Game.state2", "r2", id = 6)),
                         LAYOUT,
+                        "p",
                     ),
                 ).single()
         assertEquals(listOf(StateDecision(1, here, SyncAction.DOWNLOAD, theirs)), decision.states)
@@ -335,9 +336,15 @@ class TwoWayPlannerTest {
                 listOf(StateTarget(gshe, 1, here, "sha", entry(here))),
                 stateFiles = mapOf(gshe.game.path to mapOf(here to 1)),
             )
+        val remote = RemoteView.of(emptyList(), listOf(state(there, "r1")), LAYOUT, "p")
         val decided =
             TwoWayPlanner(dolphin.copy(states = listOf(rule)), DEVICE)
-                .decide(listOf(gshe), plan, emptyMap(), RemoteView.of(emptyList(), listOf(state(there, "r1")), LAYOUT))
+                .decide(
+                    listOf(gshe),
+                    plan,
+                    emptyMap(),
+                    remote,
+                )
         assertEquals(
             listOf(here to SyncAction.UPLOAD, "sstates/$there" to SyncAction.DOWNLOAD),
             decided.single().states.map { it.path to it.action },
@@ -365,7 +372,7 @@ class TwoWayPlannerTest {
                 listOf(gshe),
                 plan,
                 mapOf(gshe.game.path to record),
-                RemoteView.of(emptyList(), listOf(remote), LAYOUT),
+                RemoteView.of(emptyList(), listOf(remote), LAYOUT, "p"),
             ).single()
             .states
             .single()

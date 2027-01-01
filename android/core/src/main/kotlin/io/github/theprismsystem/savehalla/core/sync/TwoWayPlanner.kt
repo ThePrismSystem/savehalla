@@ -32,13 +32,13 @@ data class RemoteView(
             saves: List<RommSave>,
             states: List<RommState>,
             layout: String,
-            maker: String? = null,
+            maker: String,
             /** The layouts whose saves count as this emulator's, by RomM's game. */
             layoutsOf: (romId: Int) -> Set<String> = { setOf(layout) },
         ): RemoteView {
             val (own, others) =
                 states.partition {
-                    it.emulator == layout && (maker == null || it.maker == null || it.maker == maker)
+                    it.emulator == layout && (it.maker == null || it.maker == maker)
                 }
             return RemoteView(
                 saves

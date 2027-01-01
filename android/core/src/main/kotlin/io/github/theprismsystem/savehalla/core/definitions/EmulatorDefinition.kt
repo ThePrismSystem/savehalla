@@ -33,8 +33,8 @@ data class EmulatorDefinition(
     val options: List<OptionSource> = emptyList(),
     val states: List<StateRule> = emptyList(),
     /**
-     * Which emulator each package is, where the packages cannot load each other's states. RomM keeps
-     * this name with each state, and a package gets only the states of its own.
+     * The name that RomM keeps with the states of each package. A package gets only the states with its own, so
+     * those that can load each other's have the same one. One without a name here has its states to itself.
      */
     val stateMakers: Map<String, String> = emptyMap(),
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
@@ -80,6 +80,9 @@ data class EmulatorDefinition(
     init {
         require(!(perCore && melonSaves != null)) { "$id can't both save per core and place saves as melonDS does" }
     }
+
+    /** The name of [pkg] in [stateMakers]. */
+    fun stateMaker(pkg: String): String = stateMakers[pkg] ?: pkg
 
     /** How the emulator lays out its saves. */
     val saveModel: SaveModel

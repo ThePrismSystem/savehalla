@@ -137,7 +137,7 @@ class ResolvedDefinitionsTest {
             it.extensions,
             listOf<Any?>(
                 it.states,
-                it.stateMakers[pkg],
+                it.stateMaker(pkg).takeIf { _ -> it.states.isNotEmpty() },
                 it.cardsNamedByTitle,
                 it.folderGames,
                 it.installedGames,

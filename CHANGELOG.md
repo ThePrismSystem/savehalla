@@ -13,6 +13,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 ### Changed
 
 - If more than one of your emulators can play a game that has no save, SaveHalla now names all of them.
+- In Back up only, each emulator now has its own slot in RomM. The slot has the name of the device and the
+  package name of the emulator. Your older saves stay in RomM and in "Older saves".
+- An emulator now gets only the save states that it made, or that an emulator it can share states with made.
 
 ### Fixed
 

@@ -82,8 +82,8 @@ data class Settings(
      * this device, with the start of its ID. So two devices with the same name don't share it, and
      * a backup never replaces a save another device made.
      *
-     * [build] is the emulator package when the player watches more than one of the same emulator. RomM
-     * keeps a number of versions per slot, so in one slot the builds would push out each other's.
+     * [build] is the emulator's package. RomM keeps a number of versions per slot, so in one slot two
+     * emulators would push out each other's. An earlier version left it out when only one was in use.
      */
     fun uploadSlot(
         deviceId: String,
@@ -98,7 +98,7 @@ data class Settings(
 
     /**
      * The slots this device's saves of a game [pkg] plays go to in the current mode. In a backup these
-     * are the device's slot, that of the build alone and, for alpha.1, the device name.
+     * are the device's slot of an earlier version, that of the build alone and, for alpha.1, the device name.
      */
     fun versionSlots(
         deviceId: String,

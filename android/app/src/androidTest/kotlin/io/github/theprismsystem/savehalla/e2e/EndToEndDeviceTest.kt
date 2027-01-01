@@ -34,10 +34,7 @@ class EndToEndDeviceTest {
             e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
             e2e.playOnce()
 
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val slot = e2e.slot()
             val (save, state) = e2e.uploaded(romm, romm.romId(DISC), slot)
             e2e.assertRommHolds(romm, save, state)
             e2e.showing(R.string.status_all_in_romm)
@@ -53,10 +50,7 @@ class EndToEndDeviceTest {
             // files folder. Its usual folder holds no saves, so a missed setting uploads nothing.
             e2e.playOnce(moved = true)
 
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val slot = e2e.slot()
             val (save, state) = e2e.uploaded(romm, romm.romId(DISC), slot)
             e2e.assertRommHolds(romm, save, state, MOVED)
         }
@@ -68,10 +62,7 @@ class EndToEndDeviceTest {
             val romm = e2e.admin()
             e2e.startSyncing(romm, SyncMode.BACKUP_ONLY)
             val romId = romm.romId(DISC)
-            val slot =
-                e2e.graph.settings
-                    .read()
-                    .let { it.uploadSlot(checkNotNull(it.deviceId)) }
+            val slot = e2e.slot()
             val inSlot = { romm.saves(romId).filter { it.optString("slot") == slot } }
 
             val first = e2e.playOnce()

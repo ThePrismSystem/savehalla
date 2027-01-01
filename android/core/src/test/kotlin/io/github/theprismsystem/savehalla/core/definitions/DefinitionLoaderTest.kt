@@ -14,7 +14,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -266,14 +265,5 @@ class DefinitionLoaderTest {
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, roots - gold))
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, emptyMap()))
         assertEquals(setOf("com.example.unknown"), all.sharingFolder("com.example.unknown", watched, emptyMap()))
-    }
-
-    @Test
-    fun aTwinIsAnotherWatchedPackageWithTheSameLayout() {
-        val all = DefinitionLoader.loadAll()
-        val gold = "org.ppsspp.ppssppgold"
-        assertTrue(all.hasTwin("org.ppsspp.ppsspp", setOf("org.ppsspp.ppsspp", gold)))
-        assertFalse(all.hasTwin("org.ppsspp.ppsspp", setOf("org.ppsspp.ppsspp", "org.dolphinemu.dolphinemu")))
-        assertFalse(all.hasTwin("com.example.unknown", setOf(gold)))
     }
 }

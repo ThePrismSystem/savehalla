@@ -112,10 +112,10 @@ class EmulatorSyncInRommTest : EmulatorSyncFixture() {
     }
 
     @Test
-    fun oneBuildKeepsTheDevicesSlot() {
+    fun oneEmulatorHasItsOwnSlotToo() {
         write(gci)
         sync(listOf(builds))
-        assertEquals("Thor (dev-1)", saves.single().slot)
+        assertEquals("Thor (dev-1) $pkg", saves.single().slot)
         // In two-way sync all of them share one.
         assertEquals("autosave", settings.read().copy(mode = SyncMode.TWO_WAY).uploadSlot("dev-1", pkg))
     }

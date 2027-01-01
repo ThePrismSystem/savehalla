@@ -25,6 +25,11 @@
       "id": "CONTENT_STEM"
     }
   ],
+  "stateMakers": {
+    "me.magnum.melondualds": "watermelonds",
+    "me.magnum.melondualds.playstore": "watermelonds",
+    "me.magnum.melondualds.nightly": "watermelonds"
+  },
   "melonSaves": {
     "file": "{app_data}/shared_prefs/{package}_preferences.xml",
     "besideGameKey": "use_rom_dir",
