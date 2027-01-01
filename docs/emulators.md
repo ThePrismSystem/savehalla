@@ -130,7 +130,7 @@ These facts come from the source code of PokeDaisy 1.7.4-beta.1. SaveHalla was n
 - Packages: `com.pokedaisy.app`
 - Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, 3DS, and GameCube from version 1.7.4
 - Settings: `{app_data}/shared_prefs/pokedaisy.xml`
-- Game folders: `roms_folders`, and `roms` in the app folder, where PokeDaisy puts the games that you import. SaveHalla cannot read the ID of a 3DS or GameCube game there, so keep the file of that game also in a folder that you chose in SaveHalla
+- Game folders: `roms_folders`, or `roms_folder` from older versions, and `roms` in the app folder, where PokeDaisy puts the games that you import. SaveHalla cannot read the ID of a 3DS or GameCube game there, so keep the file of that game also in a folder that you chose in SaveHalla
 - App folder: `{android_data}/files`. If `{app_data}/files/storage-internal` is there, PokeDaisy could not make that folder, and it uses `{app_data}/files`
 - Game Boy, Game Boy Advance and Nintendo DS saves: `<game file name>.sav`, else `<game file name>.srm`. SaveHalla looks for them in the same order as PokeDaisy:
   1. The folder that you set for that game (`romsavedir_<game file>`). If you set one, PokeDaisy looks only there.
@@ -158,7 +158,7 @@ These facts come from the source code of PokeDaisy 1.7.4-beta.1. SaveHalla was n
 
 - Packages: `me.magnum.melondualds`, `me.magnum.melondualds.playstore`, `me.magnum.melondualds.nightly`
 - Systems: Nintendo DS, from `.nds` files
-- Settings: `{app_data}/shared_prefs/me.magnum.melondualds_preferences.xml`
+- Settings: `{app_data}/shared_prefs/{package}_preferences.xml`
 - Save folder: the folder of the game by default. If `use_rom_dir` is off, the folder that you chose in `sram_dir`. If `sram_dir` is not in use, there is one exception. A game that you open from a frontend, and that is not in the library's folders (`rom_search_dirs`), saves to `{android_data}/files/saves`.
 - Save layout in sigil: `melonds`, or `libretro` when `save_file_use_srm_extension` names saves `.srm`
 - Save states: `<game file name>.ml<slot>`. SaveHalla backs them up only if they are in the same folder as the saves. This is so when `save_state_location` is `save_dir`, the default. It is also so when `save_state_location` is `rom_dir` and the saves are in the folder of the game

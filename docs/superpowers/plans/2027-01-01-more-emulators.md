@@ -179,7 +179,7 @@ Vita Native goes to PR 6. Its slot files have other names than those of Vita3K, 
 
 ## PR 9: how to add a fork (`docs/add-an-emulator`)
 
-- [ ] `CONTRIBUTING.md`: the checklist from the spec, and an example of a fork with one file.
+- [x] `CONTRIBUTING.md`: the checklist from the spec, and an example of a fork with one file.
 
 ## Release
 
