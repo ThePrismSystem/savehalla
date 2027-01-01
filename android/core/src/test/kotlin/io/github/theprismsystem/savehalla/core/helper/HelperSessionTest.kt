@@ -292,8 +292,21 @@ class HelperSessionTest {
                 val seen = async(Dispatchers.IO) { session.sees("org.emu") }
                 val running = assertIs<Running>(readRequest())
                 assertEquals(listOf("org.emu"), running.look)
+                assertFalse(running.end)
                 reply(RunningPackages(running.id, listOf("org.emu")))
                 assertTrue(seen.await())
+            }
+        }
+
+    @Test
+    fun beforeAWriteWhatIsLeftEnds() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = async(Dispatchers.IO) { session.seesBeforeWrite(setOf("org.emu")) }
+                val running = assertIs<Running>(readRequest())
+                assertTrue(running.end)
+                reply(RunningPackages(running.id, emptyList()))
+                assertFalse(seen.await())
             }
         }
 

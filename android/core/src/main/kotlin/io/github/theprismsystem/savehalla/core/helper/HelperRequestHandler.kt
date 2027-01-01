@@ -71,7 +71,7 @@ class HelperRequestHandler(
                     Failure(request.id, FailureCode.NOT_FOUND, "${request.pkg} isn't held")
                 }
             is Resume -> Ok(request.id).also { emulators.resume(request.pkg, request.pid) }
-            is Running -> RunningPackages(request.id, emulators.running(request.look).sorted())
+            is Running -> RunningPackages(request.id, emulators.running(request.look, request.end).sorted())
             is ReadGrants -> emulators.answer(request)
             is AllowOverlay -> emulators.answer(request)
             is SetBootLine ->

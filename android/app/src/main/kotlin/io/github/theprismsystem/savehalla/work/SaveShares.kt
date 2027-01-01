@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.work
 
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.SaveExchange
 import io.github.theprismsystem.savehalla.core.share.SaveSharer
@@ -108,7 +109,10 @@ private class HelperShareTools(
                             tools.puller,
                             tools.collector,
                             tools.access,
-                            { session.sees(graph.sharing(pkg)) },
+                            { toWrite ->
+                                val builds = graph.sharing(pkg)
+                                if (toWrite) session.seesBeforeWrite(builds) else session.sees(builds)
+                            },
                         ) { tools.sync.glance(pkg, tools.access) },
                     )
                 } finally {

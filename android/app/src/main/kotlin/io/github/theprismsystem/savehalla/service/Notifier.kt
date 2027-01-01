@@ -141,6 +141,7 @@ class Notifier(
         when (summary) {
             Summary.AllInRomm -> string(R.string.notif_all_in_romm)
             is Summary.Uploading -> context.getString(R.string.notif_uploading, summary.games.joinToString(", "))
+            is Summary.Checking -> string(R.string.notif_checking)
             is Summary.Scanning ->
                 context.resources.getQuantityString(R.plurals.status_scanning, summary.games, summary.games)
             is Summary.Waiting -> string(R.string.notif_waiting)

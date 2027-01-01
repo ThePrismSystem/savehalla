@@ -21,7 +21,10 @@ class HelperGreetingTest {
 
             override fun seesApps() = seesApps
 
-            override fun running(look: Collection<String>) = emptySet<String>()
+            override fun running(
+                look: Collection<String>,
+                end: Boolean,
+            ) = emptySet<String>()
 
             override fun ack(
                 pkg: String,

@@ -161,4 +161,20 @@ class ShareTargetsTest {
         val seen = SyncRecords(mapOf(GameKey(DUCK, FF7) to GameRecord(1)))
         assertNull(ShareTargets(settings, seen, ShareRecords(), definitions).changedAtMs(FF7, DUCK))
     }
+
+    @Test
+    fun aCopiedSaveIsKnownByItsHash() {
+        fun has(
+            there: GameRecord,
+            here: GameRecord = GameRecord(1, contentHash = "a", layout = "duckstation"),
+        ) = offered(records = SyncRecords(mapOf(GameKey(DUCK, FF7) to here, GameKey(ARMS, FF7) to there)))[ARMS]
+
+        val copy = GameRecord(1, contentHash = "a", layout = "armsx1")
+        assertEquals(ShareTarget.Has.SAME_SAVE, has(copy))
+        assertEquals(ShareTarget.Has.OWN_SAVE, has(copy.copy(contentHash = "b")))
+        // These saves are still to be uploaded, so the records tell of RomM's.
+        assertEquals(ShareTarget.Has.OWN_SAVE, has(copy.copy(putBackHere = true)))
+        assertEquals(ShareTarget.Has.OWN_SAVE, has(copy, copy.copy(layout = "duckstation", putBackHere = true)))
+        assertEquals(ShareTarget.Has.OWN_SAVE, has(GameRecord(1), GameRecord(1)))
+    }
 }

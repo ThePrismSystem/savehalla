@@ -9,7 +9,7 @@ import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
-import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -155,7 +155,7 @@ class LaunchGuard(
      */
     private suspend fun mayPull(held: Held): Boolean {
         val others = graph.sharing(held.pkg) - held.pkg
-        return !held.warm && (others.isEmpty() || !held.session.sees(others))
+        return !held.warm && (others.isEmpty() || !held.session.seesBeforeWrite(others))
     }
 
     private fun ui(

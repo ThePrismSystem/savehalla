@@ -67,6 +67,9 @@ data class StatusRow(
      * plays it. It can also have one for each save and state of it that changed on both sides.
      */
     val key: String get() = conflict?.toString() ?: pkg?.let { GameKey(it, path).toString() } ?: path
+
+    /** Whether this row took the place of the one with [key], as its emulators now have the same save. */
+    fun replaces(key: String): Boolean = sharesSave && path == GameKey.parse(key).path
 }
 
 /** The system the row is about: that of its game in [library], or of the games that share a card. */

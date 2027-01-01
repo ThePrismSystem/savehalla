@@ -16,9 +16,32 @@ internal class SharePlan(
         val hash = saves.getValue(copy.from).hash.orEmpty()
         val member = known?.members?.get(copy.from)
         val current = known?.takeIf { hash == it.hash || (member?.hash == hash && member.version == it.version) }
-        val next = current ?: SharedSave(hash, (known?.version ?: 0) + 1, known?.members.orEmpty())
+        val next = current ?: SharedSave(hash, (known?.version ?: 0) + 1, known?.members.orEmpty(), playedAt(copy.from))
         val have = saves.filterKeys { it !in copy.to }
         return have.entries.fold(next) { shared, (pkg, save) -> shared.with(pkg, save) }
+    }
+
+    /** What to ask about the saves of [ask], each under the emulator it was played in. */
+    fun question(ask: ShareStep.Ask) =
+        ShareQuestion(
+            ask.choices.associate { pkg ->
+                val played = copiesOf(pkg).minWith(compareBy(nullsLast()) { saves.getValue(it).changedAtMs })
+                played to ShareChoice(hashes.getValue(played), playedAt(pkg))
+            },
+        )
+
+    private val hashes = saves.mapNotNull { (pkg, save) -> save.hash?.let { pkg to it } }.toMap()
+
+    /** When the save of [pkg] was played last. The first of its copies has that time, unless that one is open. */
+    private fun playedAt(pkg: String): Long? {
+        val before = known?.takeIf { it.isHeldBy(pkg, hashes[pkg]) }?.changedAtMs
+        return (copiesOf(pkg).map { saves.getValue(it).changedAtMs } + before).filterNotNull().minOrNull()
+    }
+
+    /** The emulators with the same save as [pkg]. */
+    private fun copiesOf(pkg: String): List<String> {
+        val holders = hashes.keys.filter { known.isHeldBy(it, hashes[it]) }
+        return if (pkg in holders) holders else hashes.keys.filter { hashes[it] == hashes[pkg] }
     }
 }
 
@@ -104,7 +127,7 @@ internal fun ShareRecords.after(
 ): ShareRecords {
     val settled =
         plans.mapNotNull { (path, plan) -> (plan.step as? ShareStep.Copy)?.let { path to plan.sharedAfter(it) } }
-    val asked = plans.mapNotNull { (path, plan) -> (plan.step as? ShareStep.Ask)?.let { path to it.over(plan.saves) } }
+    val asked = plans.mapNotNull { (path, plan) -> (plan.step as? ShareStep.Ask)?.let { path to plan.question(it) } }
     val done = (settled + asked).map { it.first }.toSet()
     return ShareRecords(
         games.filterKeys(same::keeps) + settled,
@@ -112,11 +135,6 @@ internal fun ShareRecords.after(
         answers.filterKeys { it !in done && same.keeps(it) },
     )
 }
-
-private fun ShareStep.Ask.over(saves: Map<String, SeenSave>) =
-    ShareQuestion(
-        choices.associateWith { pkg -> saves.getValue(pkg).let { ShareChoice(it.hash.orEmpty(), it.changedAtMs) } },
-    )
 
 /** The copies to make: from each emulator, the games each other one gets, by path. */
 internal fun Map<String, SharePlan>.copiesBySource(): Map<String, Map<String, List<String>>> =

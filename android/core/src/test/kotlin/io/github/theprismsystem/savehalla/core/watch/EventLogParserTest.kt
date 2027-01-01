@@ -261,6 +261,21 @@ class EventLogParserTest {
     }
 
     @Test
+    fun aDestroyedActivityIsToldWhileAProcessLives() {
+        val parser = EventLogParser(processes)
+        val watched = setOf("com.android.settings")
+        val line = "_destroy_activity(  530): [0,75024936,957,com.android.settings/.Settings,finish-imm:idle]"
+        assertNull(parser.read("I/wm$line", watched))
+        parser.seed(mapOf(5400 to "com.android.settings"), emptyMap())
+        val told = HelperEvent(EventType.DESTROYED, "com.android.settings", 5400, NOW)
+        assertEquals(told, parser.read("I/wm$line", watched))
+        assertEquals(told, parser.read("I/am$line", watched))
+        assertNull(parser.read("I/wm$line", setOf("org.dolphinemu.dolphinemu")))
+        assertNull(parser.read("I/wm$line".replace("  530", "10111"), watched))
+        assertNull(parser.read("I/wm_destroy_activity(  530): [0,75024936]", watched))
+    }
+
+    @Test
     fun createdOfAnUnwatchedPackageIsIgnored() {
         val parser = EventLogParser(processes)
         parser.seed(mapOf(5316 to "com.android.settings"), mapOf("com.android.settings" to 5316))

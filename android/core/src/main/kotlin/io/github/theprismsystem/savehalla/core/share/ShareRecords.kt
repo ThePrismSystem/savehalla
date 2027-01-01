@@ -32,13 +32,15 @@ data class ShareRecords(
 
 /**
  * The save with [hash] that the emulators of a game are to have. Each new one gets the next [version]. An emulator
- * in [members], by package, with an older version is still to get it.
+ * in [members], by package, with an older version is still to get it. It was last played at [changedAtMs], while
+ * the files of a copy have the time of the copy.
  */
 @Serializable
 data class SharedSave(
     val hash: String,
     val version: Int,
     val members: Map<String, Member> = emptyMap(),
+    val changedAtMs: Long? = null,
 )
 
 /** An emulator's save as last seen: its [hash], its [files], and the shared [version] it was. */

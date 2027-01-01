@@ -259,6 +259,17 @@ class StatusListTest {
     }
 
     @Test
+    fun theChosenGameStaysChosenWhenItsEmulatorsGetOneRow() {
+        val chosen = row("Kirby", pkg = "org.b")
+        val merged = row("Kirby", atMs = 1).copy(sharesSave = true)
+        val others = listOf(row("Pikmin", atMs = 9))
+        assertEquals(chosen, StatusList.focused(chosen.key, emptyList(), others + chosen))
+        assertEquals(merged, StatusList.focused(chosen.key, emptyList(), others + merged))
+        assertEquals("Pikmin", StatusList.focused(chosen.key, emptyList(), others + row("Kirby", atMs = 1))?.title)
+        assertEquals("Pikmin", StatusList.focused(null, emptyList(), others + merged)?.title)
+    }
+
+    @Test
     fun theOnlyConsoleIsOpen() {
         assertTrue(StatusList.of(emptyList(), games.take(1), StatusFilter.ALL, "").opensAll)
     }

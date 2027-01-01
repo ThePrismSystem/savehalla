@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-alpha.13] - 2027-01-01
+
 ### Added
 
 - SaveHalla can now update itself. In Settings, "Check now" looks for a new version, and SaveHalla shows
@@ -18,6 +20,15 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - "Keep the saves the same" gives each new save of a game to all these emulators after you close one of
   them. "Same save in all emulators" on the Emulators screen does this for all games. SaveHalla keeps a
   backup of each save that it replaces.
+
+### Fixed
+
+- Android can keep an emulator in memory for hours after you close it. SaveHalla thought that it was still
+  open, so downloads and restores had to wait. SaveHalla now ends what is left of the emulator before it
+  writes a save. The emulator then loads that save at its next start.
+- If an emulator stopped and Android immediately started it again without the game, SaveHalla did not see that
+  the game was closed. SaveHalla now uploads the save a few seconds later.
+- While SaveHalla only looks for new saves, the Status screen no longer says that it uploads games.
 
 ## [0.1.0-alpha.12] - 2026-12-31
 
@@ -739,7 +750,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.12...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.13...HEAD
+[0.1.0-alpha.13]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.12...v0.1.0-alpha.13
 [0.1.0-alpha.12]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.11...v0.1.0-alpha.12
 [0.1.0-alpha.11]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
 [0.1.0-alpha.10]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.9...v0.1.0-alpha.10

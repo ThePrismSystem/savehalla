@@ -7,7 +7,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.service.RunningEmulators
 import java.util.concurrent.TimeUnit
 
 /** Every 6 hours, backs up watched emulators that aren't running, in case a close went unseen. */
@@ -19,7 +18,7 @@ class PeriodicCheckWorker(
     override suspend fun doWork(): Result {
         val settings = SyncGraph.get(applicationContext).settings.read()
         settings.watched
-            .filter { settings.backsUp(it) && it !in RunningEmulators.packages }
+            .filter { settings.backsUp(it) }
             // The status service may not be running to know, so each sync asks the helper too.
             .forEach { SyncEmulatorWorker.enqueue(applicationContext, it, check = true) }
         ShareSavesWorker.enqueue(applicationContext)

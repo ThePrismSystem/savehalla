@@ -54,6 +54,20 @@ class PanelStateTest {
     }
 
     @Test
+    fun thePageOfCopiesStaysOpenWhenTheGameGetsOneRow() {
+        val merged = game.copy(pkg = "b", sharesSave = true)
+        panel.show(game, PanelPage.USE)
+        panel.chosen(merged)
+        assertEquals(PanelPage.USE, panel.pageOf(merged))
+        assertEquals(PanelPage.OVERVIEW, panel.pageOf(merged.copy(sharesSave = false)))
+        panel.show(game, PanelPage.DETAILS)
+        assertEquals(PanelPage.OVERVIEW, panel.pageOf(merged))
+        panel.show(game, PanelPage.USE)
+        panel.chosen(row("Other"))
+        assertEquals(PanelPage.OVERVIEW, panel.pageOf(game))
+    }
+
+    @Test
     fun aQuestionHasNoDetails() {
         assertFalse(press(Key.ButtonStart, row("Kirby", RowKind.CONFLICT)))
         assertFalse(press(Key.ButtonStart, null))

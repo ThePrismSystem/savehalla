@@ -55,6 +55,12 @@ private fun copyOf(
     now.keys.filterNot { now[it] == now[source] || (source in holders && it in holders) },
 )
 
+/** Whether [hash], the save [pkg] has, is the one that all are to have. */
+internal fun SharedSave?.isHeldBy(
+    pkg: String,
+    hash: String?,
+): Boolean = hash != null && sideOf(pkg, hash, this) == Side.HOLDS
+
 private enum class Side { HOLDS, NEWER, OTHER, BEHIND }
 
 private fun sideOf(

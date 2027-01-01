@@ -106,6 +106,17 @@ class ShareTargets(
             (core || layout in family)
     }
 
+    /** Whether the last syncs of both found the same save, as after a single copy. */
+    private fun isSame(
+        path: String,
+        from: String,
+        pkg: String,
+    ): Boolean {
+        val saves = listOfNotNull(records.game(from, path), records.game(pkg, path))
+        val hashes = saves.filterNot { it.putBackHere }.mapNotNull { it.contentHash }
+        return hashes.size == 2 && hashes.distinct().size == 1
+    }
+
     private fun hasOf(
         game: LocalGame,
         from: String,
@@ -113,9 +124,9 @@ class ShareTargets(
     ): ShareTarget.Has {
         val sharing = shares.sharing(game.path)
         return when {
-            pkg in sharing && from in sharing -> ShareTarget.Has.SAME_SAVE
             pkg !in game.savedIn || pkg in game.onlyInRomm -> ShareTarget.Has.NO_SAVE
             GameKey(pkg, game.path) in records.withoutSave -> ShareTarget.Has.NO_SAVE
+            (pkg in sharing && from in sharing) || isSame(game.path, from, pkg) -> ShareTarget.Has.SAME_SAVE
             else -> ShareTarget.Has.OWN_SAVE
         }
     }

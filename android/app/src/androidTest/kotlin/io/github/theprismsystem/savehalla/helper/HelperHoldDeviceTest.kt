@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -36,6 +37,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -94,6 +96,24 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)
                 while (saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    @Test
+    fun whatIsLeftOfAnEmulatorThatClosedItselfEnds() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                session.call { Watch(it, listOf(FAKE)) }
+                val ended = next(EventType.ENDED)
+                shell("am start -n $FAKE/.WriteSavesActivity")
+                while (saveSize() == null) delay(POLL_MS)
+                assertEquals(FAKE, ended.await().pkg)
+                assertTrue(shell("pidof $FAKE").isNotBlank(), "Android ended the process itself")
+                // Reading its saves leaves it. Before they are written, it ends.
+                assertFalse(session.sees(FAKE))
+                assertTrue(shell("pidof $FAKE").isNotBlank(), "a look ended the process")
+                assertFalse(session.seesBeforeWrite(setOf(FAKE)))
+                assertEquals("", shell("pidof $FAKE").trim())
             }
         }
 

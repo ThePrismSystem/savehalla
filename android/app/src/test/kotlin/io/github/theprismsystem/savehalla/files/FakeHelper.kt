@@ -115,7 +115,10 @@ class FakeHelper(
 
         override fun seesApps() = true
 
-        override fun running(look: Collection<String>) = emptySet<String>()
+        override fun running(
+            look: Collection<String>,
+            end: Boolean,
+        ) = emptySet<String>()
 
         override fun grants(pkg: String) = FolderGrants(setOf(FOLDER), allFiles = false).takeIf { pkg == WITH_FOLDER }
 

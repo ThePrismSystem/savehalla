@@ -15,6 +15,8 @@
     <string name="status_all_in_romm_thor">Every save on this Thor is in RomM.</string>
     <plurals name="status_left_out"><item quantity="one">One game isn\'t backed up. The others are in RomM.</item><item quantity="other">%d games aren\'t backed up. The others are in RomM.</item></plurals>
     <string name="status_uploading_one">Uploading %1$s.</string>
+    <string name="status_checking_one">Checking the saves of %1$s.</string>
+    <plurals name="status_checking_many"><item quantity="other">Checking the saves of %d emulators.</item></plurals>
     <plurals name="status_uploading_many"><item quantity="other">Uploading %d games.</item></plurals>
     <plurals name="status_needs_answer"><item quantity="one">One question needs an answer.</item><item quantity="other">%d questions need an answer.</item></plurals>
     <plurals name="status_noted"><item quantity="one">One emulator has a problem for you to check.</item><item quantity="other">%d emulators have a problem for you to check.</item></plurals>
@@ -438,6 +440,7 @@
     <string name="channel_attention_desc">Questions SaveHalla has for you, and problems that stop a sync.</string>
     <string name="notif_all_in_romm">Every save on this device is in RomM</string>
     <string name="notif_uploading">Uploading %s</string>
+    <string name="notif_checking">Checking your saves</string>
     <string name="notif_waiting">Waiting for RomM</string>
     <string name="notif_helper_stopped_title">Root helper stopped</string>
     <string name="notif_helper_stopped_text">SaveHalla can\'t back up your saves. Tap to start it.</string>

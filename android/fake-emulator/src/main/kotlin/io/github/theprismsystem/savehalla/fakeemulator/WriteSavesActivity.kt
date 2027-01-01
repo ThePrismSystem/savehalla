@@ -10,7 +10,8 @@ import java.io.File
  *
  * Like a game loading its save, it first copies the save it found to loaded/, a folder SaveHalla
  * doesn't sync. Started with the [MOVED] extra, it writes them to a folder outside its files folder
- * instead. Its settings name that folder, as an emulator with a save folder setting does.
+ * instead. Its settings name that folder, as an emulator with a save folder setting does. With the [STAY]
+ * extra it stays open, as a game does.
  */
 class WriteSavesActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,7 +22,7 @@ class WriteSavesActivity : Activity() {
         if (save.isFile) write(File(root, "loaded/${save.name}"), save.readBytes())
         write(save, gci(stamp))
         write(File(root, "StateSaves/GSHE01.s01"), stamp + ByteArray(STATE_BYTES))
-        finish()
+        if (!intent.getBooleanExtra(STAY, false)) finish()
     }
 
     private fun saveRoot(): File {
@@ -57,6 +58,7 @@ class WriteSavesActivity : Activity() {
 
     private companion object {
         const val MOVED = "moved"
+        const val STAY = "stay"
         const val SAVE_FOLDER = "SAVE_FOLDER"
         const val ENTRY_BYTES = 0x40
         const val BLOCK_BYTES = 0x2000

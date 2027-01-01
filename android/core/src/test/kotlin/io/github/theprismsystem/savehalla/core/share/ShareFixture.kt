@@ -147,8 +147,14 @@ abstract class ShareFixture {
             ),
             collector,
             LocalRootAccess(),
-            { pkg in open || opensNow(pkg) },
+            { toWrite ->
+                if (toWrite) asksToWrite += pkg
+                pkg in open || opensNow(pkg)
+            },
         ) { LaunchGlances(listOf(glance(pkg))) }
+
+    /** The emulators asked about right before a write. */
+    protected val asksToWrite = mutableSetOf<String>()
 
     protected var layoutOfArms = "armsx1"
 

@@ -118,7 +118,7 @@ class EventFollower(
         when (event.type) {
             EventType.STARTED, EventType.RESUMED, EventType.BOUND -> running[event.pid] = event.pkg
             EventType.DIED -> running.remove(event.pid)
-            EventType.PAUSED, EventType.CREATED, EventType.HELD, EventType.RELEASED -> Unit
+            else -> Unit
         }
         onEvent(event)
     }

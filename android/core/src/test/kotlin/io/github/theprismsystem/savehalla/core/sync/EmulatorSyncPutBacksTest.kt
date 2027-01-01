@@ -49,6 +49,15 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun aSyncThatWritesNothingLeavesTheEmulatorsProcess() {
+        sync(twoWay = twoWay())
+        assertEquals(0, asked)
+        cutOffRestore()
+        sync(twoWay = twoWay())
+        assertEquals(1, asked)
+    }
+
+    @Test
     fun gameWaitingForItsPutBackIsNotUploaded() {
         cutOffRestore()
         // Its emulator runs, so the copy can't go back under it yet.

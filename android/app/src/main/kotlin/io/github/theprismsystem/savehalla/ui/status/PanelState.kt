@@ -75,7 +75,7 @@ class PanelState {
 
     val restoring: Boolean get() = older?.message == VersionsMessage.Working
 
-    fun pageOf(row: StatusRow?): PanelPage = if (row != null && row.key == about) open else PanelPage.OVERVIEW
+    fun pageOf(row: StatusRow?): PanelPage = if (row?.isAbout(about, open) == true) open else PanelPage.OVERVIEW
 
     /** What became of the last restore of [row]'s game, until its sync has more to tell. */
     fun messageFor(row: StatusRow): VersionsMessage? =
@@ -131,7 +131,7 @@ class PanelState {
 
     /** The player chose [row] in the list. A page about another game closes. */
     fun chosen(row: StatusRow) {
-        if (about != null && about != row.key) close()
+        if (about != null && !row.isAbout(about, open)) close()
     }
 
     /** Goes [by] saves down the list, or scrolls a page by as many steps. */
@@ -153,6 +153,15 @@ internal fun PanelState.openUse(row: StatusRow) {
     show(row, PanelPage.USE)
     use.open(row)
 }
+
+/**
+ * Whether the open [page], about the game with [key], is about this row. A game whose saves were made the same on
+ * that page gets one row for its emulators, with another key.
+ */
+private fun StatusRow.isAbout(
+    key: String?,
+    page: PanelPage,
+): Boolean = this.key == key || (page == PanelPage.USE && key != null && replaces(key))
 
 /** Whether this row tells more than [message], which came after a restore that began at [before]. */
 private fun StatusRow.overtakes(

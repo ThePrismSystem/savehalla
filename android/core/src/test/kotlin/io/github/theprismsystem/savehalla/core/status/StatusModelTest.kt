@@ -212,4 +212,14 @@ class StatusModelTest {
         assertEquals("/b.iso", asked.firstNew("org.a", listOf("/a.iso", "/b.iso")))
         assertEquals("/a.iso", asked.firstNew("org.b", listOf("/a.iso")))
     }
+
+    @Test
+    fun aCheckIsNotCalledAnUpload() {
+        val checking = calm.copy(checking = listOf("Eden", "Dolphin"), waiting = 1)
+        assertEquals(Summary.Checking(listOf("Eden", "Dolphin")), StatusModel.summary(checking))
+        assertEquals(
+            Summary.Uploading(listOf("Kirby")),
+            StatusModel.summary(checking.copy(uploading = listOf("Kirby"))),
+        )
+    }
 }

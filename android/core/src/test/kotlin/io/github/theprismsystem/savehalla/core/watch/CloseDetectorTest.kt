@@ -163,6 +163,40 @@ class CloseDetectorTest {
     }
 
     @Test
+    fun anEndWithALiveProcessIsReportedAfterABackgroundClose() {
+        event(EventType.STARTED, pid = 1)
+        event(EventType.PAUSED, at = 0)
+        assertEquals(listOf(PKG), detector.onTick(30_000))
+        assertEquals(emptyMap(), detector.ending(40_000))
+        assertEquals(emptyList(), event(EventType.DESTROYED, at = 40_000))
+        // It can still write its save.
+        assertEquals(emptyMap(), detector.ending(44_999))
+        assertEquals(mapOf(PKG to setOf(1)), detector.ending(45_000))
+        assertEquals(emptyMap(), detector.ending(160_000))
+        assertEquals(listOf(PKG), event(EventType.ENDED, at = 46_000))
+        assertEquals(emptyMap(), detector.ending(47_000))
+        assertEquals(setOf(PKG), detector.closed())
+    }
+
+    @Test
+    fun anEmulatorWhoseProcessAndroidStartedAnewMayHaveEnded() {
+        event(EventType.STARTED, pid = 1)
+        // Android can start an empty process before the end of the first one is seen.
+        event(EventType.STARTED, pid = 2)
+        assertEquals(emptyList(), event(EventType.DIED, pid = 1, at = 1_000))
+        assertEquals(mapOf(PKG to setOf(2)), detector.ending(6_000))
+        assertEquals(listOf(PKG), event(EventType.ENDED, pid = 2, at = 6_000))
+    }
+
+    @Test
+    fun anEmulatorThatCameBackIsNotEnding() {
+        event(EventType.STARTED, pid = 1)
+        event(EventType.DESTROYED, at = 0)
+        event(EventType.RESUMED, at = 1)
+        assertEquals(emptyMap(), detector.ending(6_000))
+    }
+
+    @Test
     fun launchAndHoldEventsChangeNothing() {
         event(EventType.STARTED, pid = 1)
         event(EventType.DIED, pid = 1)

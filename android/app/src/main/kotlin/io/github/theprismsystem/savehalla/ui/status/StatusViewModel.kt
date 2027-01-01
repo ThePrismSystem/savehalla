@@ -17,6 +17,7 @@ import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.layoutsOf
+import io.github.theprismsystem.savehalla.core.share.olderSlots
 import io.github.theprismsystem.savehalla.core.status.GameDetails
 import io.github.theprismsystem.savehalla.core.status.RommCopies
 import io.github.theprismsystem.savehalla.core.status.RowKind
@@ -182,7 +183,7 @@ class StatusViewModel(
                 val layout =
                     row.pkg?.let { Versions.layoutOf(it, row.path, graph.records.read(), graph.definitions) }
                 try {
-                    val slots = settings.allVersionSlots(deviceId, row.pkg)
+                    val slots = settings.olderSlots(deviceId, row.path, row.pkg, graph.records.read())
                     val layouts =
                         layout?.let { settings.layoutsOf(row.path, graph.platformOf(row.path), it) }
                     val saves = Versions.list(client.sync, romId, slots, deviceId, layouts)

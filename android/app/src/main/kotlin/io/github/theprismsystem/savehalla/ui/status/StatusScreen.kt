@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.ui.status
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -65,8 +67,7 @@ data class StatusUiState(
     val pulls: Boolean = false,
 ) {
     /** The game with [key], or the one the screen starts with. */
-    fun focused(key: String?): StatusRow? =
-        (needs + games).firstOrNull { it.key == key } ?: StatusList.firstChoice(needs, games)
+    fun focused(key: String?): StatusRow? = StatusList.focused(key, needs, games)
 }
 
 /** The game the Status screen has focused, with the screen's state, for the bottom screen. */
@@ -244,10 +245,23 @@ private fun Headline(
     }
 }
 
+/** What is going on now, or null when [summary] is about something else. */
 @Composable
-private fun uploadingText(games: List<String>): String =
-    games.singleOrNull()?.let { stringResource(R.string.status_uploading_one, it) }
-        ?: pluralStringResource(R.plurals.status_uploading_many, games.size, games.size)
+private fun busyText(summary: Summary): String? =
+    when (summary) {
+        is Summary.Uploading ->
+            countedText(summary.games, R.string.status_uploading_one, R.plurals.status_uploading_many)
+        is Summary.Checking ->
+            countedText(summary.emulators, R.string.status_checking_one, R.plurals.status_checking_many)
+        else -> null
+    }
+
+@Composable
+private fun countedText(
+    names: List<String>,
+    @StringRes one: Int,
+    @PluralsRes many: Int,
+): String = names.singleOrNull()?.let { stringResource(one, it) } ?: pluralStringResource(many, names.size, names.size)
 
 @Composable
 private fun summaryText(
@@ -257,7 +271,7 @@ private fun summaryText(
     when (summary) {
         Summary.AllInRomm ->
             stringResource(if (onThor) R.string.status_all_in_romm_thor else R.string.status_all_in_romm)
-        is Summary.Uploading -> uploadingText(summary.games)
+        is Summary.Uploading, is Summary.Checking -> busyText(summary).orEmpty()
         is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
         is Summary.Scanning -> pluralStringResource(R.plurals.status_scanning, summary.games, summary.games)
         is Summary.Waiting -> pluralStringResource(R.plurals.status_waiting, summary.count, summary.count)

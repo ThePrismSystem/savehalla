@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 data class StatusInput(
     val helperRunning: Boolean,
     val signedOut: Boolean,
-    /** Names of what is uploading now. */
+    /** Names of the games uploading now. */
     val uploading: List<String>,
     /** Syncs waiting for a connection to RomM. */
     val waiting: Int,
@@ -26,6 +26,8 @@ data class StatusInput(
     val scanned: Int? = null,
     /** Emulators the player should look at, though their last sync finished. */
     val noted: Int = 0,
+    /** Names of the emulators whose saves are being compared with RomM now. */
+    val checking: List<String> = emptyList(),
 )
 
 /** Games that match several RomM games, by the emulator whose last run found them. */
@@ -55,6 +57,10 @@ sealed interface Summary {
 
     data class Uploading(
         val games: List<String>,
+    ) : Summary
+
+    data class Checking(
+        val emulators: List<String>,
     ) : Summary
 
     data class NeedsAnswer(
@@ -144,6 +150,7 @@ object StatusModel {
             input.failing > 0 -> Summary.Failing(input.failing)
             input.scanned != null -> Summary.Scanning(input.scanned)
             input.uploading.isNotEmpty() -> Summary.Uploading(input.uploading)
+            input.checking.isNotEmpty() -> Summary.Checking(input.checking)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
             input.noted > 0 -> Summary.Noted(input.noted)
             input.leftOut > 0 -> Summary.LeftOut(input.leftOut)

@@ -10,6 +10,8 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
 
 1. You close a game. The helper sees that the emulator closed: its last process stopped, or
    the emulator was in the background for 30 seconds. If it stops later, SaveHalla syncs again.
+   Android can keep the process of a closed app in memory. Without a window, also in the list of
+   recent apps, the emulator counts as closed.
 2. The helper tells the app. If the app does not run, the helper starts it.
 3. The app finds the emulator's save folder, and all folders to which the emulator's settings
    move saves. Then it reads the saves and save states through the helper. For memory card
@@ -177,7 +179,8 @@ and are turned on. There are two ways:
 
 SaveHalla copies the save on the device, in Back up only and in two-way sync. It makes a backup of each
 save that it replaces, and you can restore it from Older saves. It does not write to an emulator that is
-open. That emulator gets the save after you close it.
+open. That emulator gets the save after you close it. A game that you left with the Home button is still
+open, so also remove it from the list of recent apps.
 
 These emulators can use the saves of one another:
 
@@ -187,7 +190,7 @@ These emulators can use the saves of one another:
 | PSP | PPSSPP, RetroArch (PPSSPP) |
 | Nintendo DS | WatermelonDS, RetroArch (melonDS, melonDS DS, DeSmuME) |
 | PS3 | aPS3e, ARMSX3 |
-| Switch | Eden, Peanuts Native, Asterwake |
+| Switch | Eden, Peanuts Native, Asterwake, Banana Native |
 | Switch 2 | Asterwake, Banana Native |
 
 The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or
@@ -383,6 +386,9 @@ package.
 - For two-way sync and restores, the helper can also write and delete files. It can pause an
   emulator that starts and let it continue. It can let SaveHalla show the popup on top of other
   apps.
+- Before SaveHalla writes a save, the helper ends the process that Android kept of a closed emulator.
+  If that process started the game again, the game would continue with its old save. The helper uses
+  Android's own command for this, which does not stop an app that you use.
 - With the Run script as Root starter, the helper adds or removes its own line in the firmware's
   boot script.
 - The helper writes the new data to a temporary file in the same folder. When that file is

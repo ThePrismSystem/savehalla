@@ -310,7 +310,7 @@ class SyncGraph private constructor(
     /** Shared, as the Status screen and the notification both count from it. */
     val statusCache = StatusCache(this)
 
-    /** What the summary sentence needs. [uploading] names the games in flight, else the running emulators. */
+    /** What the summary sentence needs. [uploading] names the games in flight. */
     fun statusInput(
         sync: List<WorkInfo>,
         uploading: List<String> = emptyList(),
@@ -325,7 +325,8 @@ class SyncGraph private constructor(
         return StatusInput(
             helperRunning = helperRunning.value,
             signedOut = settings.read().account is Account.TokenRefused,
-            uploading = uploading.ifEmpty { running },
+            uploading = uploading,
+            checking = running,
             // Two jobs of one emulator are one wait.
             waiting = sync.queuedPackages().size,
             needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read(), shared.read()),
