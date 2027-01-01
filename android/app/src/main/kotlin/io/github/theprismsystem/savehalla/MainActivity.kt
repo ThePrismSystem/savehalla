@@ -20,6 +20,8 @@ import io.github.theprismsystem.savehalla.ui.games.WhichSaveViewModel
 import io.github.theprismsystem.savehalla.ui.settings.SettingsViewModel
 import io.github.theprismsystem.savehalla.ui.settings.UploadGamesViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupViewModel
+import io.github.theprismsystem.savehalla.ui.share.UseViewModel
+import io.github.theprismsystem.savehalla.ui.share.WhichSavesViewModel
 import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
     private val which: WhichGameViewModel by viewModels()
     private val core: WhichCoreViewModel by viewModels()
     private val save: WhichSaveViewModel by viewModels()
+    private val saves: WhichSavesViewModel by viewModels()
+    private val use: UseViewModel by viewModels()
     private val conflict: ConflictViewModel by viewModels()
     private val versions: VersionsViewModel by viewModels()
     private val setup: SetupViewModel by viewModels()
@@ -53,9 +57,16 @@ class MainActivity : ComponentActivity() {
         }
         val panel = status.panel
         panel.onRestore = versions::restore
-        panel.onClose = versions::close
+        panel.onClose = {
+            versions.close()
+            use.close()
+        }
+        panel.use.onOpen = use::open
+        panel.use.onCopy = use::copy
+        panel.use.onKeepSame = { use.keepSame(it, saves::open) }
         lifecycleScope.launch { versions.state.collect { panel.older = it } }
-        val asks = Asks(Questions(which, core, save), conflict, versions, uploads, panel)
+        lifecycleScope.launch { use.state.collect { panel.use.state = it } }
+        val asks = Asks(Questions(which, core, save, saves), conflict, versions, uploads, panel)
         val models = AppModels(status, emulators, settings, asks, setup, updates)
         setContent { SaveHallaTheme { SaveHallaRoot(models) } }
         val bottom =

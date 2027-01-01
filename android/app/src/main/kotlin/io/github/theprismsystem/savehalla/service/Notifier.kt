@@ -99,10 +99,8 @@ class Notifier(
                 AttentionKind.UPLOAD_FAILED ->
                     context.getString(R.string.notif_failed_title, game.orEmpty()) to
                         context.getString(R.string.notif_failed_text, detail.orEmpty())
-                AttentionKind.CONFLICT ->
-                    string(R.string.conflict_title) to context.getString(R.string.notif_conflict_text, game.orEmpty())
-                AttentionKind.NEWER_IN_ROMM ->
-                    string(R.string.notif_newer_title) to context.getString(R.string.notif_newer_text, game.orEmpty())
+                AttentionKind.CONFLICT, AttentionKind.NEWER_IN_ROMM, AttentionKind.WHICH_SAVES ->
+                    context.savesText(kind, game.orEmpty())
                 AttentionKind.HELPER_START_SCRIPT ->
                     string(R.string.notif_helper_stopped_title) to
                         context.getString(R.string.helper_start_script, detail.orEmpty())
@@ -206,6 +204,21 @@ class Notifier(
         /** The last [SERIAL] of each ID. Also the lock for it, which nothing that reads a store may hold. */
         internal val posted = HashMap<Int, Long>()
     }
+}
+
+/** The title and the text about the saves of [game]. */
+@DeviceOnly
+private fun Context.savesText(
+    kind: AttentionKind,
+    game: String,
+): Pair<String, String> {
+    val (title, text) =
+        when (kind) {
+            AttentionKind.CONFLICT -> R.string.conflict_title to R.string.notif_conflict_text
+            AttentionKind.NEWER_IN_ROMM -> R.string.notif_newer_title to R.string.notif_newer_text
+            else -> R.string.notif_saves_title to R.string.notif_saves_text
+        }
+    return getString(title) to getString(text, game)
 }
 
 /** Shows each of [all]. */

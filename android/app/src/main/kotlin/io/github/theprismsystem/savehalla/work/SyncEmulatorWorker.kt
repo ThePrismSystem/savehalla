@@ -59,17 +59,18 @@ class SyncEmulatorWorker(
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
         val platforms = graph.settings.read().watchedPlatforms(graph.definitions)
         if (!graph.catalog.read().covers(platforms)) keepGoing()
-        return graph.locks.alone(graph.lockKeys(pkg)) {
-            // Asked for once the lock is held, as a change of server waits for it.
-            val client = graph.romm()
-            if (client == null || !graph.settings.read().backsUp(pkg)) {
-                Result.success()
-            } else {
-                withContext(Dispatchers.IO) {
-                    coroutineScope { withHelper(pkg, client) }
-                }.also { graph.clearSettled(applicationContext) }
-            }
-        }
+        return graph.locks
+            .alone(graph.lockKeys(pkg)) {
+                // Asked for once the lock is held, as a change of server waits for it.
+                val client = graph.romm()
+                if (client == null || !graph.settings.read().backsUp(pkg)) {
+                    Result.success()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        coroutineScope { withHelper(pkg, client) }
+                    }.also { graph.clearSettled(applicationContext) }
+                }
+            }.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
     }
 
     /**
@@ -163,7 +164,7 @@ class SyncEmulatorWorker(
             ) { path, into ->
                 tools.access.copy(path, into)
             }
-        val runner = BackupRunner(tools.collector, client, graph.records, graph.settings::read, environment)
+        val runner = BackupRunner(tools.collector, client, graph.records, graph.syncSettings, environment)
         graph.safety.prune(
             graph.records
                 .read()

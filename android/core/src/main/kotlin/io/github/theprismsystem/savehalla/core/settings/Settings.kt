@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.settings
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.retroarch.CoreAnswers
+import io.github.theprismsystem.savehalla.core.share.SameSaves
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -44,6 +45,8 @@ data class Settings(
     val coreAnswers: CoreAnswers = CoreAnswers(),
     /** Install new versions of SaveHalla without asking, and show what changed after. */
     val autoUpdate: Boolean = false,
+    /** The games whose save is kept the same in all their emulators. */
+    val sameSaves: SameSaves = SameSaves(),
 ) {
     /** The platforms of the emulators the player watches. */
     fun watchedPlatforms(definitions: List<EmulatorDefinition>): Set<String> =

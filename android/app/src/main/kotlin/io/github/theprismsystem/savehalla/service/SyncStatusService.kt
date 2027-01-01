@@ -27,6 +27,7 @@ import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.catchUp
@@ -176,7 +177,10 @@ class SyncStatusService : Service() {
 
     private fun queue(closed: List<String>) {
         val settings = graph.settings.read()
-        closed.filter { settings.backsUp(it) }.forEach { SyncEmulatorWorker.enqueue(this, it) }
+        closed.filter { settings.backsUp(it) }.forEach {
+            SyncEmulatorWorker.enqueue(this, it)
+            ShareSavesWorker.enqueueOffline(this, it)
+        }
     }
 
     private suspend fun keepStatus() {

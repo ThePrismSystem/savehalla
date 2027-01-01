@@ -33,6 +33,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.GameDetails
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.share.UsePage
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -72,6 +73,7 @@ internal fun GamePanel(
         PanelPage.DETAILS -> DetailsPage(row, state, details, panel, size, modifier)
         PanelPage.OLDER -> OlderPage(row, state, panel, modifier)
         PanelPage.CONFIRM -> ConfirmPage(row, state, panel, modifier)
+        PanelPage.USE -> UsePage(row, state.nowMs, panel, modifier)
     }
 }
 
@@ -159,6 +161,7 @@ private fun Buttons(
         Quiet(stringResource(R.string.action_forget_core)) { actions.onForgetCore(row) }
     }
     if (hasOlderSaves(row)) Quiet(stringResource(R.string.action_older_saves)) { actions.onOlderSaves(row) }
+    if (row.usable) Quiet(stringResource(R.string.action_use)) { actions.panel.openUse(row) }
 }
 
 @Composable
@@ -221,6 +224,12 @@ internal fun panelLegend(
         PanelPage.DETAILS -> listOf(back)
         PanelPage.OLDER -> if (panel.saves.isEmpty()) listOf(back) else listOf(restore, back)
         PanelPage.CONFIRM -> listOf(restore, LegendItem("B", stringResource(R.string.action_cancel)))
+        PanelPage.USE ->
+            listOfNotNull(
+                LegendItem("A", stringResource(R.string.legend_select)),
+                LegendItem("X", stringResource(R.string.use_copy)).takeIf { panel.use.chosen.isNotEmpty() },
+                back,
+            )
     }
 }
 
@@ -239,4 +248,5 @@ private fun overviewLegend(
         LegendItem("\u2630", stringResource(R.string.action_details)).takeIf { row != null && !row.kind.asks },
         LegendItem("X", stringResource(R.string.legend_answer_next)).takeIf { asks },
         LegendItem("Y", stringResource(R.string.action_upload_now)).takeIf { row != null && canUpload(row) },
+        LegendItem("R1", stringResource(R.string.action_use)).takeIf { row?.usable == true },
     )

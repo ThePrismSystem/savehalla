@@ -11,20 +11,26 @@ import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /**
- * This plan with the saves uploaded again that [source] has no longer. Unchanged when [source] is null,
- * or the player doesn't back up yet.
+ * This plan with the saves uploaded again that [source] has no longer, or not in this [layout]. Unchanged when
+ * [source] is null, or the player doesn't back up yet.
  */
 internal suspend fun BackupPlan.withLost(
     source: SaveSource?,
     targets: List<GameTarget>,
     records: Map<String, GameRecord>,
     settings: Settings,
+    layout: String,
 ): BackupPlan {
     val deviceId = settings.signedIn?.deviceId?.takeIf { settings.backupStarted }
-    return if (source == null || deviceId == null) this else sending(source.lostSaves(targets, this, records, deviceId))
+    return if (source == null || deviceId == null) {
+        this
+    } else {
+        sending(source.lostSaves(targets, this, records, deviceId)).withOwn(targets, records, settings, layout)
+    }
 }
 
 /**
@@ -57,6 +63,26 @@ private suspend fun SaveSource.lostSaves(
         emptyList()
     }
 }
+
+/**
+ * This plan with the saves uploaded that RomM only has as another emulator's, now that they are no longer kept
+ * the same.
+ */
+private fun BackupPlan.withOwn(
+    targets: List<GameTarget>,
+    records: Map<String, GameRecord>,
+    settings: Settings,
+    layout: String,
+): BackupPlan =
+    sending(
+        targets.filter { target ->
+            val path = target.game.path
+            val synced = records[path].forRom(target.romId)?.syncedLayout
+            synced != null &&
+                synced !in settings.layoutsOf(path, target.game.platform, layout) &&
+                !entries[path].isNullOrEmpty()
+        },
+    )
 
 /** Notes [profile] on the games in sync whose records are from before the profile was noted. */
 internal fun JsonFileStore<SyncRecords>.noteProfile(

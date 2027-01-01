@@ -30,6 +30,7 @@ import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.share.ShareRecords
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
@@ -62,6 +63,10 @@ internal const val DISC = "SaveHalla Disc (USA).iso"
 internal const val REV_1 = "SaveHalla Disc (USA) (Rev 1).iso"
 internal const val GAME = "SaveHalla Disc"
 internal const val STAND_IN_PACKAGE = "io.github.theprismsystem.savehalla.fakeemulator"
+
+/** An app that every Android has and nothing opens, which stands in for a second emulator. */
+internal const val SECOND_PACKAGE = "com.android.htmlviewer"
+internal const val SECOND_FILES = "/storage/emulated/0/Android/data/$SECOND_PACKAGE/files"
 internal const val STATE = "GSHE01.s01"
 internal const val FILES = "/storage/emulated/0/Android/data/$STAND_IN_PACKAGE/files"
 internal const val SAVE_NAME = "01-GSHE-SaveHalla.gci"
@@ -271,11 +276,14 @@ class EndToEnd(
     fun popupHasFocus(): Boolean = shell("dumpsys window").lines().any { "mCurrentFocus" in it && POPUP in it }
 
     /** A file under the stand-in's Android/data folder, read through the helper, or null when it isn't there. */
-    fun read(path: String): ByteArray? =
+    fun read(
+        path: String,
+        pkg: String = STAND_IN_PACKAGE,
+    ): ByteArray? =
         runBlocking {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             // The helper opens only the folders of the package a session names.
-            val launched = graph.launcher(scope, STAND_IN_PACKAGE).ensureRunning(graph.settings.read().starter)
+            val launched = graph.launcher(scope, pkg).ensureRunning(graph.settings.read().starter)
             val session = checkNotNull((launched as? LaunchResult.Running)?.session) { "the helper isn't running" }
             try {
                 val into = File(app.cacheDir, "e2e-read")
@@ -373,6 +381,8 @@ class EndToEnd(
         graph.pending.write(PendingAnswers())
         graph.waiting.write(WaitingUploads())
         graph.uploads.write(UploadRecords())
+        graph.shared.write(ShareRecords())
+        shell("rm -rf ${SECOND_FILES.removeSuffix("/files")}")
         folder.deleteRecursively()
         File(app.filesDir, "safety").deleteRecursively()
         // Its settings too, which a test may have pointed at another save folder.

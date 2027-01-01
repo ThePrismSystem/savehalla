@@ -7,15 +7,16 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 
 /**
  * The [packages] that have a save of [game], in groups that play the very same save, as two emulators do whose
- * settings name one folder. The one that synced last comes first in its group.
+ * settings name one folder, or those SaveHalla keeps the [same]. The one that synced last comes first in its group.
  */
 internal fun SyncRecords.bySave(
     game: LocalGame,
     packages: List<String>,
+    same: Set<String> = emptySet(),
 ): List<List<String>> {
     val groups = mutableListOf<MutableList<String>>()
     packages.sortedByDescending { game(it, game.path)?.syncedAtMs ?: 0 }.forEach { pkg ->
-        val same = groups.firstOrNull { group -> group.any { isOneSave(game, it, pkg) } }
+        val same = groups.firstOrNull { group -> group.any { (it in same && pkg in same) || isOneSave(game, it, pkg) } }
         if (same != null) same += pkg else groups += mutableListOf(pkg)
     }
     return groups

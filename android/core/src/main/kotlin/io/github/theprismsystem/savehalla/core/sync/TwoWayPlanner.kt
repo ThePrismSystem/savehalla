@@ -32,6 +32,8 @@ data class RemoteView(
             states: List<RommState>,
             layout: String,
             maker: String? = null,
+            /** The layouts whose saves count as this emulator's, by RomM's game. */
+            layoutsOf: (romId: Int) -> Set<String> = { setOf(layout) },
         ): RemoteView {
             val (own, others) =
                 states.partition {
@@ -39,7 +41,7 @@ data class RemoteView(
                 }
             return RemoteView(
                 saves
-                    .filter { it.emulator == layout }
+                    .filter { it.emulator in layoutsOf(it.romId) }
                     .groupBy { it.romId }
                     .mapValues { (_, list) -> list.maxWith(compareBy({ it.updatedAt }, { it.id })) },
                 own.groupBy { it.romId },
@@ -130,8 +132,7 @@ class TwoWayPlanner(
                     },
                 synced = synced,
             )
-        val wentBack = hasSave && remoteSave != null && record?.syncedSaveAt.isAfter(remoteSave.updatedAt)
-        val save = if (decided == SyncAction.DOWNLOAD && wentBack) SyncAction.CONFLICT else decided
+        val save = if (hasSave) decided.over(record, remoteSave, isKnown = base != null) else decided
         val states = states(target, plan, record, remote)
         return if (!hasSave &&
             remoteSave == null &&
@@ -140,6 +141,25 @@ class TwoWayPlanner(
             null
         } else {
             GameDecision(target, save, remoteSave, states)
+        }
+    }
+
+    /**
+     * This action, unless [remote] is older than the save last synced. Then the player decides. When that one was
+     * another emulator's, from when their saves were kept the same, the device's goes up in this one's layout. That
+     * is only so when the save here [isKnown] to come from it.
+     */
+    private fun SyncAction.over(
+        record: GameRecord?,
+        remote: RommSave?,
+        isKnown: Boolean,
+    ): SyncAction {
+        val wentBack = remote != null && record?.syncedSaveAt.isAfter(remote.updatedAt)
+        val wasOthers = isKnown && record?.syncedLayout.let { it != null && it != definition.layout }
+        return when {
+            !wentBack || (this != SyncAction.DOWNLOAD && this != SyncAction.CONFLICT) -> this
+            wasOthers -> SyncAction.UPLOAD
+            else -> SyncAction.CONFLICT
         }
     }
 

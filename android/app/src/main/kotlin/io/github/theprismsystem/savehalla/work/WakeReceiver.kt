@@ -31,7 +31,10 @@ class WakeReceiver : BroadcastReceiver() {
     ) {
         val pkg = intent.getStringExtra(HelperNames.WAKE_PACKAGE_EXTRA) ?: return
         when (intent.action) {
-            HelperNames.WAKE_ACTION -> SyncEmulatorWorker.enqueue(context, pkg)
+            HelperNames.WAKE_ACTION -> {
+                SyncEmulatorWorker.enqueue(context, pkg)
+                ShareSavesWorker.enqueueOffline(context, pkg)
+            }
             HelperNames.HOLD_ACTION -> {
                 val pid = intent.getIntExtra(HelperNames.WAKE_PID_EXTRA, -1)
                 val atMs = intent.getLongExtra(HelperNames.WAKE_AT_EXTRA, System.currentTimeMillis())

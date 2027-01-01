@@ -33,6 +33,8 @@ import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.ShareRecords
+import io.github.theprismsystem.savehalla.core.share.agreedBy
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
@@ -109,6 +111,9 @@ class SyncGraph private constructor(
     val catalog = store("catalog.json", CatalogCache.serializer()) { CatalogCache() }
     val pending = store("pending-answers.json", PendingAnswers.serializer()) { PendingAnswers() }
     val waiting = store("waiting-uploads.json", WaitingUploads.serializer()) { WaitingUploads() }
+
+    /** The saves kept the same in several emulators. */
+    val shared = store("share.json", ShareRecords.serializer()) { ShareRecords() }
 
     /** The game each emulator's run is uploading now, by package. */
     val uploading = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -219,6 +224,17 @@ class SyncGraph private constructor(
     val dataChoice = store("data-folder.json", DataChoice.serializer()) { DataChoice() }
     val data: DataFolder = DataFolder(filesDir, dataChoice, safety)
 
+    /** The settings as a sync takes them: RomM has one save of a game once all its emulators have it. */
+    val syncSettings: () -> Settings = { settings.read().agreedBy(shared.read(), records.read()) }
+
+    /** Copies saves between the emulators. Those that got one back it up. */
+    val shares by lazy {
+        SaveShares(this, File(cacheDir, "share")) { changed ->
+            val now = settings.read()
+            changed.filter(now::backsUp).forEach { SyncEmulatorWorker.enqueue(context.applicationContext, it) }
+        }
+    }
+
     /** Pulls for [pkg], restoring saves through [session]. */
     fun pullRunner(
         client: RommClient,
@@ -228,7 +244,7 @@ class SyncGraph private constructor(
         client.sync,
         SaveTools.restorer(session),
         records,
-        settings::read,
+        syncSettings,
         PullEnvironment(safety, System::currentTimeMillis, File(cacheDir, "pull/$pkg")),
     )
 
@@ -312,7 +328,7 @@ class SyncGraph private constructor(
             uploading = uploading.ifEmpty { running },
             // Two jobs of one emulator are one wait.
             waiting = sync.queuedPackages().size,
-            needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read()),
+            needsAnswer = StatusModel.needsAnswer(pending.read(), records.read(), settings.read(), shared.read()),
             failing = StatusModel.failing(records.read(), settings.read().watched),
             noted = StatusModel.noted(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),

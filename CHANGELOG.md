@@ -13,6 +13,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
   Status screen.
 - If you turn on Automatic updates in Settings, SaveHalla installs new versions without a question when no
   emulator runs. It then shows you what changed.
+- "Use in another emulator" copies a game's save to your other emulators that can use it. Thus you can
+  try the game in another emulator and continue where you stopped. Press R1 on the Status screen to open it.
+- "Keep the saves the same" gives each new save of a game to all these emulators after you close one of
+  them. "Same save in all emulators" on the Emulators screen does this for all games. SaveHalla keeps a
+  backup of each save that it replaces.
 
 ## [0.1.0-alpha.12] - 2026-12-31
 

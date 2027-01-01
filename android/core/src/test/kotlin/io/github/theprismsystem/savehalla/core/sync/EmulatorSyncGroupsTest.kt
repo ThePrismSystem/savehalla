@@ -480,4 +480,13 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
         raSync()
         assertEquals(setOf(GameKey(raPkg, game.path)), records.read().noCore)
     }
+
+    @Test
+    fun glanceHasAGameThatOnlyAnotherEmulatorHasASaveOf() {
+        write("GC/USA/Card A/01-GZLE-other.gci")
+        sync()
+        library.update { all -> all.copy(games = all.games.map { it.copy(savedIn = setOf("org.other")) }) }
+        val glance = runBlocking { glanceSync().glance(pkg, access).seen }.single()
+        assertEquals(listOf(7), glance.targets.map { it.romId })
+    }
 }

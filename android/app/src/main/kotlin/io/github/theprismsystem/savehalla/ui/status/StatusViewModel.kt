@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.status.GameDetails
 import io.github.theprismsystem.savehalla.core.status.RommCopies
 import io.github.theprismsystem.savehalla.core.status.RowKind
@@ -31,6 +32,7 @@ import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.clearSettled
 import io.github.theprismsystem.savehalla.work.packagesOf
+import io.github.theprismsystem.savehalla.work.platformOf
 import io.github.theprismsystem.savehalla.work.queued
 import io.github.theprismsystem.savehalla.work.queuedPackages
 import io.github.theprismsystem.savehalla.work.statusData
@@ -181,7 +183,9 @@ class StatusViewModel(
                     row.pkg?.let { Versions.layoutOf(it, row.path, graph.records.read(), graph.definitions) }
                 try {
                     val slots = settings.allVersionSlots(deviceId, row.pkg)
-                    val saves = Versions.list(client.sync, romId, slots, deviceId, layout)
+                    val layouts =
+                        layout?.let { settings.layoutsOf(row.path, graph.platformOf(row.path), it) }
+                    val saves = Versions.list(client.sync, romId, slots, deviceId, layouts)
                     val copies = RommCopies.of(saves, client.sync.states(listOf(romId)), layout)
                     listed.update { it + (row.key to copies) }
                 } catch (_: RommException) {

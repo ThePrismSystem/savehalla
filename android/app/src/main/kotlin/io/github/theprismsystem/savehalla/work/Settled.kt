@@ -8,4 +8,12 @@ import io.github.theprismsystem.savehalla.service.clearSettled
 /** Takes away the notifications whose problem is solved by now. */
 @DeviceOnly
 fun SyncGraph.clearSettled(context: Context) =
-    context.clearSettled { Unsettled(settings.read(), records.read(), pending.read(), helperRunning.value) }
+    context.clearSettled {
+        Unsettled(
+            settings.read(),
+            records.read(),
+            pending.read(),
+            helperRunning.value,
+            shared.read(),
+        )
+    }

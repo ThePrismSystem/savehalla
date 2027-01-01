@@ -64,12 +64,20 @@ class StatusCache(
                 } else {
                     games.associate { it.path to matcher.match(it, catalog, answers) }
                 }
+            val targets = graph.shares.targets()
             val names = GameList.emulatorNames(graph.definitions, settings.watched)
             GameList.rows(
                 games,
                 matches,
                 names,
-                RowNotes(records, settings.watched, graph.uploads.read(), graph::nameOf),
+                RowNotes(
+                    records,
+                    settings.watched,
+                    graph.uploads.read(),
+                    graph.shared.read(),
+                    { game, pkg -> targets.of(game, pkg).isNotEmpty() },
+                    graph::nameOf,
+                ),
             )
         }
 
@@ -81,6 +89,7 @@ class StatusCache(
             graph.answers.read(),
             graph.settings.read(),
             graph.uploads.read(),
+            graph.shared.read(),
         )
 }
 
@@ -97,12 +106,14 @@ fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
             .flatMap { (pkg, paths) -> paths.map { it to pkg } }
             .toMap()
     val library = library.read().games.associateBy { it.path }
+    val apart = shared.read().openQuestions(settings)
     val matches =
         StatusRows
             .matches(records, asking.keys.mapNotNull(library::get), catalog, answers.read())
             .filterValues { catalog.size > 0 || it != MatchResult.NotInRomm }
+    val (asks, others) = StatusRows.from(records, matches, activity, asking, ::nameOf)
     val (needs, synced) =
-        StatusRows.from(records, matches, activity, asking, ::nameOf).toList().map { rows ->
+        listOf(StatusRows.apart(apart, matches, ::nameOf) + asks, others).map { rows ->
             rows.map { row ->
                 val rom = (matches[row.path] as? MatchResult.Matched)?.rom
                 val game = library[row.path]

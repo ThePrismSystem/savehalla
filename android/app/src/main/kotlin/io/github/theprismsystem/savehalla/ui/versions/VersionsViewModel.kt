@@ -19,12 +19,15 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.romm.title
 import io.github.theprismsystem.savehalla.core.settings.Account
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.status.OlderSave
 import io.github.theprismsystem.savehalla.work.EmulatorTools
+import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.ensureHelper
@@ -130,7 +133,7 @@ class VersionsViewModel(
         } else if (found != null && client != null && deviceId != null) {
             try {
                 val slots = settings.allVersionSlots(deviceId, found.pkg)
-                saves = Versions.list(client.sync, found.rom.id, slots, deviceId, found.layout)
+                saves = Versions.list(client.sync, found.rom.id, slots, deviceId, layoutsOf(settings, found))
             } catch (_: RommException.Unauthorized) {
                 graph.account.markSignedOut()
                 message = VersionsMessage.SignIn
@@ -144,6 +147,12 @@ class VersionsViewModel(
             current.value = VersionsUiState(title, rows(saves, deviceId), message, rows)
         }
     }
+
+    /** The layouts whose saves in RomM are the game's too, or null for all of them. */
+    private fun layoutsOf(
+        settings: Settings,
+        of: Found,
+    ): Set<String>? = of.layout?.let { settings.layoutsOf(of.game.path, of.game.platform, it) }
 
     private fun rowOf(
         copy: SafetyCopy,
@@ -218,7 +227,10 @@ class VersionsViewModel(
                     }
                 when (val outcome = versions.how()) {
                     RestoreOutcome.Restored ->
-                        VersionsMessage.Restored.also { SyncEmulatorWorker.enqueue(app, game.pkg) }
+                        VersionsMessage.Restored.also {
+                            SyncEmulatorWorker.enqueue(app, game.pkg)
+                            ShareSavesWorker.enqueue(app, game.pkg)
+                        }
                     // The sync puts back the save from before.
                     RestoreOutcome.Incomplete ->
                         VersionsMessage.Incomplete.also { SyncEmulatorWorker.enqueue(app, game.pkg) }

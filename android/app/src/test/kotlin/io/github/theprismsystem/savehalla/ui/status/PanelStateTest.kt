@@ -1,8 +1,11 @@
 package io.github.theprismsystem.savehalla.ui.status
 
 import androidx.compose.ui.input.key.Key
+import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.share.UseRow
+import io.github.theprismsystem.savehalla.ui.share.UseUiState
 import io.github.theprismsystem.savehalla.ui.versions.CopyRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionsMessage
@@ -161,5 +164,78 @@ class PanelStateTest {
         panel.older = VersionsUiState("Kirby", versions, VersionsMessage.Unreachable)
         assertEquals(VersionsMessage.Unreachable, panel.messageFor(failed))
         assertNull(panel.messageFor(failed.copy(problem = "Another problem")))
+    }
+
+    private val usable = game.copy(usable = true)
+    private val copied = mutableListOf<List<String>>()
+    private val kept = mutableListOf<Boolean>()
+
+    private fun openUse(vararg has: ShareTarget.Has) {
+        panel.use.onCopy = copied::add
+        panel.use.onKeepSame = kept::add
+        press(Key.ButtonR1, usable)
+        panel.use.state =
+            UseUiState("A", 5, has.mapIndexed { index, one -> UseRow("org.$index", "Emulator $index", one) })
+    }
+
+    @Test
+    fun r1OpensThePageOnlyForASaveOthersCanUse() {
+        assertFalse(press(Key.ButtonR1))
+        assertFalse(press(Key.ButtonR1, null))
+        val asked = mutableListOf<StatusRow>()
+        panel.use.onOpen = asked::add
+        assertTrue(press(Key.ButtonR1, usable))
+        assertEquals(PanelPage.USE, panel.pageOf(usable))
+        assertEquals(listOf(usable), asked)
+        // Until the page knows the emulators, nothing can be copied.
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        press(Key.ButtonB, usable)
+        assertEquals(PanelPage.OVERVIEW, panel.pageOf(usable))
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun withoutOtherEmulatorsNothingCanBeTurnedOn() {
+        openUse()
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        assertTrue(kept.isEmpty() && copied.isEmpty())
+    }
+
+    @Test
+    fun aSelectsAndXCopies() {
+        openUse(ShareTarget.Has.NO_SAVE, ShareTarget.Has.OWN_SAVE, ShareTarget.Has.SAME_SAVE)
+        assertEquals(listOf("org.0", "org.1"), panel.use.chosen)
+        press(Key.DirectionDown, usable)
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        assertEquals(listOf(listOf("org.0")), copied)
+        press(Key.ButtonA, usable)
+        assertEquals(listOf("org.0", "org.1"), panel.use.chosen)
+        press(Key.DirectionUp, usable)
+        press(Key.ButtonA, usable)
+        press(Key.DirectionDown, usable)
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        assertEquals(1, copied.size)
+    }
+
+    @Test
+    fun theLastLineKeepsTheSavesTheSame() {
+        openUse(ShareTarget.Has.OWN_SAVE)
+        repeat(4) { press(Key.DirectionDown, usable) }
+        assertTrue(panel.use.onSwitch)
+        press(Key.ButtonA, usable)
+        val state = checkNotNull(panel.use.state)
+        panel.use.state = state.copy(working = true)
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        panel.use.state = state.copy(same = true)
+        repeat(4) { press(Key.DirectionUp, usable) }
+        press(Key.ButtonA, usable)
+        press(Key.ButtonX, usable)
+        assertEquals(listOf(true, false), kept)
+        assertEquals(emptyList(), copied)
     }
 }

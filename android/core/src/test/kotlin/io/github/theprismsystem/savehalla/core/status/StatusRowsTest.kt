@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
@@ -11,6 +12,8 @@ import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.share.ShareChoice
+import io.github.theprismsystem.savehalla.core.share.ShareQuestion
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -268,5 +271,26 @@ class StatusRowsTest {
 
     private companion object {
         const val DOLPHIN = "org.dolphinemu.dolphinemu"
+    }
+
+    @Test
+    fun aGameWithDifferentSavesHasOneRow() {
+        val question = ShareQuestion(mapOf("org.b" to ShareChoice("1", 1), DOLPHIN to ShareChoice("2", 2)))
+        val matches = mapOf("/g/a.iso" to MatchResult.Matched(rom(3), MatchedBy.HASH))
+        val apart = StatusRows.apart(mapOf("/g/b.iso" to question, "/g/a.iso" to question), matches, ::nameOf)
+        assertEquals(listOf("b", "Game 3"), apart.map { it.title })
+        assertEquals("Dolphin + org.b", apart.first().emulator)
+        assertEquals(true, apart.all { it.kind.asks && it.candidates == 2 })
+        // Its rows of each emulator wait for the answer.
+        val (_, synced) = rows(mapOf(key("/g/a.iso") to uploaded(5), key("/g/c.iso") to uploaded(6)))
+        assertEquals(listOf("/g/c.iso"), StatusRows.all(synced, apart, emptyList()).map { it.path })
+    }
+
+    @Test
+    fun aSaveAnotherEmulatorCanUseIsUsableOnceBackedUp() {
+        val game = GameRow("/g/a.iso", "A", "Dolphin", null, pkg = DOLPHIN, packages = listOf(DOLPHIN), usable = true)
+        val row = { one: GameRow -> StatusRows.all(emptyList(), emptyList(), listOf(one)).single().usable }
+        assertEquals(listOf(true, false), listOf(row(game), row(game.copy(match = MatchResult.NotInRomm))))
+        assertEquals(false, row(game.copy(usable = false)))
     }
 }

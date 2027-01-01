@@ -8,12 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.share.UsePanel
 import io.github.theprismsystem.savehalla.ui.versions.CopyRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionRow
 import io.github.theprismsystem.savehalla.ui.versions.VersionsMessage
 import io.github.theprismsystem.savehalla.ui.versions.VersionsUiState
 
-enum class PanelPage { OVERVIEW, DETAILS, OLDER, CONFIRM }
+enum class PanelPage { OVERVIEW, DETAILS, OLDER, CONFIRM, USE }
 
 /** A save the player can put back: one of RomM's versions, or a backup on this device. */
 sealed interface OlderSave {
@@ -53,6 +54,9 @@ class PanelState {
     /** Where the open page is scrolled to. */
     var scroll by mutableStateOf(ScrollState(0))
         private set
+
+    /** The page that copies the save to other emulators. */
+    val use = UsePanel()
 
     /** The gamepad's part of it. */
     val keys = PanelKeys(this)
@@ -121,6 +125,7 @@ class PanelState {
         turnTo(PanelPage.OVERVIEW)
         about = null
         older = null
+        use.state = null
         onClose()
     }
 
@@ -131,16 +136,22 @@ class PanelState {
 
     /** Goes [by] saves down the list, or scrolls a page by as many steps. */
     fun move(by: Int) {
-        if (open == PanelPage.OLDER) {
-            picked = (picked + by).coerceIn(0, maxOf(saves.lastIndex, 0))
-        } else {
-            scroll.dispatchRawDelta(by * STEP_PX)
+        when (open) {
+            PanelPage.OLDER -> picked = (picked + by).coerceIn(0, maxOf(saves.lastIndex, 0))
+            PanelPage.USE -> use.move(by)
+            else -> scroll.dispatchRawDelta(by * STEP_PX)
         }
     }
 
     private companion object {
         const val STEP_PX = 120f
     }
+}
+
+/** Opens the page that copies the save of [row] to other emulators. */
+internal fun PanelState.openUse(row: StatusRow) {
+    show(row, PanelPage.USE)
+    use.open(row)
 }
 
 /** Whether this row tells more than [message], which came after a restore that began at [before]. */

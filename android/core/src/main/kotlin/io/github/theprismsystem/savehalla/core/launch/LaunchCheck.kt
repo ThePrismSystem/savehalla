@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.layoutsByRom
 import io.github.theprismsystem.savehalla.core.sync.RemoteView
 import io.github.theprismsystem.savehalla.core.sync.SyncAction
 import io.github.theprismsystem.savehalla.core.sync.TwoWayPlanner
@@ -61,14 +62,14 @@ data class LaunchOffer(
 
 /**
  * Asks RomM, while a starting emulator is held, whether it has a newer save for any of the
- * emulator's games. A check that fails or takes longer than [budgetMs] lets the game start with the
+ * emulator's games. A check that fails or takes longer than [BUDGET_MS] lets the game start with the
  * device's saves, and the next sync notices the difference.
  */
 class LaunchCheck(
     private val source: SaveSource,
     private val records: () -> SyncRecords,
     private val glance: suspend (pkg: String) -> List<LaunchGlance>,
-    private val budgetMs: Long = BUDGET_MS,
+    private val settings: () -> Settings = { Settings() },
     private val log: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -79,11 +80,11 @@ class LaunchCheck(
         val started = now()
         var walkedMs: Long? = null
         return try {
-            withTimeoutOrNull(budgetMs) { decide(pkg, deviceId) { walkedMs = now() - started } }
+            withTimeoutOrNull(BUDGET_MS) { decide(pkg, deviceId) { walkedMs = now() - started } }
                 ?: LaunchDecision.Resume.also {
                     // Says how often the question can't be asked in time, and whether the walk is why.
                     val walk = walkedMs?.let { "the walk took $it ms" } ?: "the walk hadn't finished"
-                    log("The launch check of $pkg gave up after $budgetMs ms; $walk")
+                    log("The launch check of $pkg gave up after $BUDGET_MS ms; $walk")
                 }
         } catch (e: RommException) {
             failed(pkg, e)
@@ -132,7 +133,13 @@ class LaunchCheck(
         deviceId: String,
     ): List<LaunchOffer> {
         val definition = seen.run.definition
-        val remote = RemoteView.of(saves, emptyList(), definition.layout)
+        val remote =
+            RemoteView.of(
+                saves,
+                emptyList(),
+                definition.layout,
+                layoutsOf = settings().layoutsByRom(seen.targets, definition.layout),
+            )
         return TwoWayPlanner(seen.run, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
             // A question about the save last synced isn't about a newer one. The sync after the game asks it.
             val base = known[it.target.game.path].forRom(it.target.romId)?.base

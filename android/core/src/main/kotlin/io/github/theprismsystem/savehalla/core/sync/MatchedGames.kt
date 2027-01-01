@@ -37,7 +37,7 @@ internal class MatchedGames(
     /**
      * The matched games of [pkg]'s that have saves, and the paths of those that match several RomM
      * games. With [hash], hashes matching needs are read and kept. Without, as in a launch check, only
-     * the stored ones count, and so does a game that RomM has a save of and the last sync didn't know. [step] is
+     * the stored ones count, and so does a game that RomM or another emulator has a save of. [step] is
      * told of a file read for its hashes.
      */
     fun targets(
@@ -66,8 +66,12 @@ internal class MatchedGames(
                 .map { it to (pkg in it.savedIn || GameKey(pkg, it.path) in synced) }
                 .filter { (_, known) -> known || !hash }
                 .map { (game, known) -> Triple(game, known, matcher.match(game, catalog, answers)) }
-                .filter { (_, known, match) -> known || (match as? MatchResult.Matched)?.rom?.id in catalog.saved }
-                .map { (game, _, match) -> game to match }
+                .filter { (game, known, match) ->
+                    // Another emulator's save can be for this one as well.
+                    known ||
+                        game.savedIn.isNotEmpty() ||
+                        (match as? MatchResult.Matched)?.rom?.id in catalog.saved
+                }.map { (game, _, match) -> game to match }
         val targets =
             results.mapNotNull { (game, result) ->
                 (result as? MatchResult.Matched)?.let { GameTarget(game, it.rom.id, game.path, it.by) }

@@ -153,19 +153,19 @@ class Versions(
             "The save on this device changed since the last sync, so it wasn't replaced. Try again after the next sync."
 
         /**
-         * Every save of [romId] in [slots] an emulator with sigil's [layout] can read, newest first, asked for
-         * by [deviceId]. Without a layout, as for a game RetroArch has yet to sync, every emulator's.
+         * Every save of [romId] in [slots] that is in one of [layouts], newest first, asked for by [deviceId].
+         * Without them, as for a game RetroArch has yet to sync, every emulator's.
          */
         suspend fun list(
             source: SaveSource,
             romId: Int,
             slots: List<String>,
             deviceId: String,
-            layout: String?,
+            layouts: Set<String>?,
         ): List<RommSave> =
             slots
                 .flatMap { source.saves(listOf(romId), it, deviceId) }
-                .filter { it.romId == romId && (layout == null || it.emulator == layout) }
+                .filter { it.romId == romId && (layouts == null || it.emulator in layouts) }
                 .distinctBy { it.id }
                 .sortedWith(compareByDescending<RommSave> { it.updatedAt }.thenByDescending { it.id })
 

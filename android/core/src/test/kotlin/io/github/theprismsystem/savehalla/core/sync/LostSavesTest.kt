@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SameSaves
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -56,7 +57,8 @@ class LostSavesTest {
         plan: BackupPlan,
         targets: List<GameTarget>,
         records: Map<GameTarget, GameRecord>,
-    ): BackupPlan = runBlocking { plan.withLost(source, targets, records.mapKeys { it.key.game.path }, settings) }
+    ): BackupPlan =
+        runBlocking { plan.withLost(source, targets, records.mapKeys { it.key.game.path }, settings, "eden") }
 
     @Test
     fun onlyUnchangedSavesThatWentUpAreLookedFor() {
@@ -96,11 +98,28 @@ class LostSavesTest {
     fun nothingIsAskedWithoutABackup() {
         val plan = planOf(game(1))
         val records = mapOf("/g/1" to GameRecord(romId = 1, contentHash = "a", slot = "Thor"))
+        val off = settings.copy(backupStarted = false)
         runBlocking {
-            assertSame(plan, plan.withLost(null, listOf(game(1)), records, settings))
-            assertSame(plan, plan.withLost(source, listOf(game(1)), records, settings.copy(backupStarted = false)))
-            assertSame(plan, plan.withLost(source, listOf(game(1)), records, Settings()))
+            assertSame(plan, plan.withLost(null, listOf(game(1)), records, settings, "eden"))
+            assertSame(plan, plan.withLost(source, listOf(game(1)), records, off, "eden"))
+            assertSame(plan, plan.withLost(source, listOf(game(1)), records, Settings(), "eden"))
         }
         assertEquals(emptyList(), asked)
+    }
+
+    @Test
+    fun aSaveOfAnotherEmulatorIsSentAsItsOwnAgain() {
+        val game = game(1).let { it.copy(game = it.game.copy(platform = "switch")) }
+        val record = GameRecord(romId = 1, contentHash = "abc", slot = "Thor", syncedLayout = "peanuts")
+        listed = listOf(RommSave(1, "a", "Thor", "", "abc", 1, "peanuts", null))
+        val same = settings.copy(sameSaves = SameSaves(all = true))
+        val known = mapOf(game.game.path to record)
+
+        fun sent(settings: Settings) =
+            runBlocking { planOf(game).withLost(source, listOf(game), known, settings, "eden") }.collect
+        assertEquals(emptyList(), sent(same))
+        assertEquals(listOf(game), sent(settings))
+        val own = mapOf(game to record.copy(syncedLayout = "eden"))
+        assertEquals(emptyList(), lost(planOf(game), listOf(game), own).collect)
     }
 }

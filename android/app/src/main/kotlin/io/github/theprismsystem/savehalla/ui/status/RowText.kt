@@ -14,7 +14,12 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 internal fun colorOf(kind: RowKind): Color =
     when (kind) {
-        RowKind.WHICH_GAME, RowKind.WHICH_CORE, RowKind.WHICH_SAVE, RowKind.CONFLICT -> Tokens.NeedsAnswer
+        RowKind.WHICH_GAME,
+        RowKind.WHICH_CORE,
+        RowKind.WHICH_SAVE,
+        RowKind.WHICH_SAVES,
+        RowKind.CONFLICT,
+        -> Tokens.NeedsAnswer
         RowKind.FAILED -> Tokens.Error
         else -> Tokens.TextSecondary
     }
@@ -26,7 +31,15 @@ internal fun shortState(
     now: Long,
 ): String =
     when (row.kind) {
-        RowKind.WHICH_GAME, RowKind.WHICH_CORE, RowKind.WHICH_SAVE, RowKind.CONFLICT -> shortQuestion(row)
+        RowKind.WHICH_GAME,
+        RowKind.WHICH_CORE,
+        RowKind.WHICH_SAVE,
+        RowKind.WHICH_SAVES,
+        RowKind.CONFLICT,
+        ->
+            shortQuestion(
+                row,
+            )
         RowKind.UPLOADED, RowKind.DOWNLOADED ->
             stringResource(R.string.state_synced, row.atMs?.let { time(it, now) }.orEmpty()).trim()
         RowKind.UPLOADING -> stringResource(R.string.state_uploading)
@@ -43,6 +56,7 @@ private fun shortQuestion(row: StatusRow): String =
         RowKind.WHICH_GAME -> pluralStringResource(R.plurals.state_which_game, row.candidates, row.candidates)
         RowKind.WHICH_CORE -> stringResource(R.string.state_which_core)
         RowKind.WHICH_SAVE -> stringResource(R.string.state_which_save)
+        RowKind.WHICH_SAVES -> stringResource(R.string.state_which_saves)
         else ->
             row.slot?.let { stringResource(R.string.state_conflict_slot, it) }
                 ?: stringResource(R.string.state_conflict)

@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.Redirects
@@ -321,7 +322,7 @@ class BackupRunner(
         records.update { all ->
             all
                 .withGame(target.game.path, target.romId, emulator.pkg) {
-                    it.syncedWith(SyncedBase.of(remote), Settings.SHARED_SLOT, remote.updatedAt).copy(
+                    it.syncedWith(SyncedBase.of(remote), Settings.SHARED_SLOT, remote.updatedAt, remote.emulator).copy(
                         snapshot = it.snapshot + plan.entries[target.game.path].orEmpty(),
                         layout = emulator.definition.layout,
                         saveFolders = emulator.foldersOf(target, plan.entries[target.game.path].orEmpty().keys),
@@ -490,9 +491,16 @@ class BackupRunner(
                     is CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, identity, result.unowned) }
                     is CollectResult.Collected -> {
                         records.noteCard(emulator, target, result.unowned, hasSave = true)
-                        when (taken(target, result)) {
+                        val record = records.read().game(pkg, target.game.path).forRom(target.romId)
+                        val sent = records.read().sentBefore(emulator, target, result, settings)
+                        when (plan.taken(target, result, record, slot).unlessSent(record, sent)) {
                             Taken.UPLOAD -> upload(target, result, unit, base).toStep()
                             Taken.KEEP -> keep(target)
+                            Taken.SENT -> {
+                                recordSent(target, result, base, checkNotNull(sent))
+                                unchanged++
+                                Step.Next
+                            }
                             Taken.RESTORE_AGAIN -> Step.Next.also { undone += target.game.path }
                         }
                     }
@@ -500,25 +508,6 @@ class BackupRunner(
                 }
             } finally {
                 unit.delete()
-            }
-        }
-
-        /** What to do with [target]'s save, collected as [result]. */
-        private fun taken(
-            target: GameTarget,
-            result: CollectResult.Collected,
-        ): Taken {
-            val path = target.game.path
-            val record = records.read().game(pkg, path).forRom(target.romId)
-            val putBack = record?.putBackHere == true
-            return when {
-                path in plan.force -> Taken.UPLOAD
-                // Put back over itself: RomM has it as the newest already, unless it's the other mode's.
-                putBack && result.contentHash == record?.contentHash && record.slot == slot -> Taken.KEEP
-                putBack || result.change == SaveChange.CHANGED -> Taken.UPLOAD
-                result.change == SaveChange.UNCHANGED -> Taken.KEEP
-                path in plan.inRomm -> Taken.RESTORE_AGAIN
-                else -> Taken.UPLOAD
             }
         }
 
@@ -596,27 +585,41 @@ class BackupRunner(
                                     ),
                         ),
                     )
-                val identity = checkNotNull(target.game.identity)
-                records.update { all ->
-                    // A restore since the collect wrote a newer base for sigil. This one is older
-                    // than it.
-                    val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
-                    (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
-                        .withGame(target.game.path, target.romId, pkg) {
-                            it.syncedWith(SyncedBase.Hash(result.contentHash), slot, stored.updatedAt).copy(
-                                snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
-                                layout = layout,
-                                saveFolders = emulator.foldersOf(target, entries.keys),
-                                profile = profile,
-                                uploadedAtMs = environment.now(),
-                                emulatorVersion = version,
-                                putBackHere = false,
-                                sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
-                            )
-                        }.settled(ConflictKey(GameKey(pkg, target.game.path)))
-                        .let { it.copy(triedUploads = it.triedUploads - GameKey(pkg, target.game.path)) }
-                }
+                val now = GameRecord(target.romId, uploadedAtMs = environment.now(), slot = slot)
+                val made = now.copy(syncedSaveAt = stored.updatedAt, syncedLayout = layout)
+                recordSent(target, result, base, made)
                 uploaded++
+            }
+        }
+
+        /** Notes that RomM has the save collected as [result], where and since when [sent] tells. */
+        private fun recordSent(
+            target: GameTarget,
+            result: CollectResult.Collected,
+            base: ByteArray?,
+            sent: GameRecord,
+        ) {
+            val hash = SyncedBase.Hash(result.contentHash)
+            val identity = checkNotNull(target.game.identity)
+            val entries = plan.entries[target.game.path].orEmpty()
+            val key = GameKey(pkg, target.game.path)
+            records.update { all ->
+                // A restore since the collect wrote a newer base for sigil. This one is older than it.
+                val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
+                (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
+                    .withGame(target.game.path, target.romId, pkg) {
+                        it.syncedWith(hash, sent.slot ?: slot, sent.syncedSaveAt, sent.syncedLayout).copy(
+                            snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
+                            layout = layout,
+                            saveFolders = emulator.foldersOf(target, entries.keys),
+                            profile = profile,
+                            uploadedAtMs = sent.uploadedAtMs,
+                            emulatorVersion = version,
+                            putBackHere = false,
+                            sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
+                        )
+                    }.settled(ConflictKey(key))
+                    .let { it.copy(triedUploads = it.triedUploads - key) }
             }
         }
 
@@ -684,7 +687,7 @@ class BackupRunner(
     }
 
     /** What to do with a save sigil collected. */
-    private enum class Taken { UPLOAD, KEEP, RESTORE_AGAIN }
+    internal enum class Taken { UPLOAD, KEEP, SENT, RESTORE_AGAIN }
 
     private fun BackupOutcome?.toStep(): Step = this?.let { Step.Stop(it) } ?: Step.Next
 }
@@ -705,6 +708,65 @@ private suspend fun SaveUploader.uploadOnce(
         if (e.retryable) records.update { it.copy(triedUploads = it.triedUploads + (key to upload.contentHash)) }
         throw e
     }
+}
+
+/** What to do with [target]'s save, collected as [result], after the last sync left [record]. */
+private fun BackupPlan.taken(
+    target: GameTarget,
+    result: CollectResult.Collected,
+    record: GameRecord?,
+    slot: String,
+): BackupRunner.Taken {
+    val path = target.game.path
+    val putBack = record?.putBackHere == true
+    return when {
+        path in force -> BackupRunner.Taken.UPLOAD
+        // Put back over itself: RomM has it as the newest already, unless it's the other mode's.
+        putBack && result.contentHash == record?.contentHash && record.slot == slot -> BackupRunner.Taken.KEEP
+        putBack || result.change == SaveChange.CHANGED -> BackupRunner.Taken.UPLOAD
+        result.change == SaveChange.UNCHANGED -> BackupRunner.Taken.KEEP
+        path in inRomm -> BackupRunner.Taken.RESTORE_AGAIN
+        else -> BackupRunner.Taken.UPLOAD
+    }
+}
+
+/**
+ * As this says, unless another emulator [sent] the save. One that went up before from this emulator and is gone
+ * from RomM goes up again, as the other's is gone too.
+ */
+private fun BackupRunner.Taken.unlessSent(
+    record: GameRecord?,
+    sent: GameRecord?,
+) = if (this == BackupRunner.Taken.UPLOAD && sent != null && record?.contentHash != sent.contentHash) {
+    BackupRunner.Taken.SENT
+} else {
+    this
+}
+
+/**
+ * The record of another emulator on this device that sent the save in [result], for a game whose save is kept
+ * the same. In two-way sync RomM's list tells that.
+ */
+private fun SyncRecords.sentBefore(
+    emulator: EmulatorRun,
+    target: GameTarget,
+    result: CollectResult.Collected,
+    settings: Settings,
+): GameRecord? {
+    val path = target.game.path
+    val layouts = settings.layoutsOf(path, target.game.platform, emulator.definition.layout)
+    return games
+        .filterKeys { it.path == path && it.pkg != emulator.pkg }
+        .values
+        .firstOrNull {
+            settings.mode == SyncMode.BACKUP_ONLY &&
+                settings.sameSaves.keeps(path) &&
+                it.romId == target.romId &&
+                it.contentHash == result.contentHash &&
+                it.layout in layouts &&
+                it.slot != null &&
+                it.slot != Settings.SHARED_SLOT
+        }
 }
 
 /** Notes whether [target] has a save, and the [unowned] ones on the card that its platform shares. */

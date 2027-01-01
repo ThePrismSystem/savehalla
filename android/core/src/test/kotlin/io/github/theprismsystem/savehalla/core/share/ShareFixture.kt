@@ -1,0 +1,274 @@
+package io.github.theprismsystem.savehalla.core.share
+
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.CollectRequest
+import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.helper.HelperGone
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
+import io.github.theprismsystem.savehalla.core.sync.PullRunner
+import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
+import io.github.theprismsystem.savehalla.core.sync.RestoreResult
+import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
+import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+internal const val FF7 = "/games/FF7.chd"
+internal const val CRASH = "/games/Crash.chd"
+internal const val DUCK = "org.duck"
+internal const val ARMS = "org.arms"
+internal const val RETRO = "org.retro"
+
+/** Three PlayStation emulators, each with its saves as `<game>.sav` in a folder of its own. */
+abstract class ShareFixture {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    protected val layouts = mapOf(DUCK to "duckstation", ARMS to "armsx1", RETRO to "swanstation")
+    protected val definitions =
+        layouts.map { (pkg, layout) ->
+            EmulatorDefinition(pkg, pkg, listOf(pkg), layout, listOf("psx"), emptyMap(), emptyList())
+        }
+    protected var settings =
+        Settings(
+            serverUrl = "https://romm.example",
+            deviceId = "dev-1",
+            backupStarted = true,
+            watched = layouts.keys,
+            sameSaves = SameSaves(all = true),
+        )
+    protected val records by lazy { store("records.json", SyncRecords.serializer()) { SyncRecords() } }
+    protected val shared by lazy { store("share.json", ShareRecords.serializer()) { ShareRecords() } }
+    protected val safety by lazy { SafetyCopies(File(temp.root, "safety"), { 5 }) }
+    protected val open = mutableSetOf<String>()
+    protected val gone = mutableSetOf<String>()
+
+    /** How many more times each of these is seen closed before it opens. */
+    protected val looks = mutableMapOf<String, Int>()
+
+    /** Told of each restore before it writes, by package. */
+    protected var beforeWrite: (String) -> Unit = {}
+    protected val refusing = mutableSetOf<String>()
+
+    /** The emulators for which the game gives no ID. */
+    protected val withoutId = mutableSetOf<String>()
+
+    /** The profile each emulator plays as. */
+    protected val profiles = mutableMapOf<String, String>()
+
+    /** Those whose saves changed since they were listed. */
+    protected val stale = mutableSetOf<String>()
+
+    /** The emulators whose saves are still to go to RomM. */
+    protected val unsent = mutableSetOf<String>()
+
+    /** The save folders whose format gives a save a hash of its own. */
+    protected val rewriting = mutableSetOf<String>()
+    protected val sessions = mutableListOf<String>()
+    protected var collected = 0
+    protected var games = listOf(FF7)
+
+    protected fun <T> store(
+        name: String,
+        serializer: kotlinx.serialization.KSerializer<T>,
+        default: () -> T,
+    ) = JsonFileStore(File(temp.root, name), serializer, default = default)
+
+    protected fun root(pkg: String) = File(temp.root, pkg).apply { mkdirs() }
+
+    protected fun file(
+        pkg: String,
+        game: String,
+    ) = File(root(pkg), File(game).nameWithoutExtension + ".sav")
+
+    protected var clock = 1_000_000L
+
+    /** The player saves in the emulator, at a later time than before. */
+    protected fun play(
+        pkg: String,
+        save: String,
+        game: String = FF7,
+    ) = file(pkg, game).run {
+        writeText(save)
+        clock += 10_000
+        setLastModified(clock)
+    }
+
+    protected fun saves(game: String = FF7) = layouts.keys.map { file(it, game).takeIf(File::exists)?.readText() }
+
+    protected val tools =
+        object : ShareTools {
+            override suspend fun <T> with(
+                pkg: String,
+                block: suspend (ShareSide) -> T,
+            ): T {
+                if (pkg in gone) throw HelperGone()
+                sessions += pkg
+                return block(side(pkg))
+            }
+        }
+
+    private fun opensNow(pkg: String): Boolean {
+        val left = looks[pkg] ?: return false
+        looks[pkg] = left - 1
+        return left <= 0
+    }
+
+    protected fun side(pkg: String) =
+        ShareSide(
+            pkg,
+            PullRunner(
+                NoSource,
+                restorer(pkg),
+                records,
+                { settings },
+                PullEnvironment(safety, { 5 }, File(temp.root, "tmp/$pkg")),
+            ),
+            collector,
+            LocalRootAccess(),
+            { pkg in open || opensNow(pkg) },
+        ) { LaunchGlances(listOf(glance(pkg))) }
+
+    protected var layoutOfArms = "armsx1"
+
+    protected fun definitionOf(pkg: String) =
+        definitions.single { it.id == pkg }.let { if (pkg == ARMS) it.copy(layout = layoutOfArms) else it }
+
+    protected fun glance(pkg: String): LaunchGlance {
+        val root = root(pkg)
+        val targets =
+            games.map {
+                val name = File(it).nameWithoutExtension
+                val identity = GameIdentity("psx", name, name, name, 0).takeIf { pkg !in withoutId }
+                GameTarget(LocalGame(it, 0, 0, "psx", identity, null), 1, it)
+            }
+        val entries =
+            games.associateWith {
+                val save = file(pkg, it)
+                if (save.exists()) {
+                    mapOf(
+                        save.name to
+                            FileEntry(
+                                save.name,
+                                false,
+                                save.length(),
+                                save.lastModified() - if (pkg in stale) 5000 else 0,
+                            ),
+                    )
+                } else {
+                    emptyMap()
+                }
+            }
+        val run = EmulatorRun(pkg, definitionOf(pkg), root.path, emptyList(), emptyMap(), profile = profiles[pkg])
+        return LaunchGlance(
+            run,
+            targets,
+            BackupPlan(
+                targets.filter {
+                    pkg in unsent ||
+                        records.read().game(pkg, FF7)?.putBackHere == true
+                },
+                emptyList(),
+                entries,
+            ),
+        )
+    }
+
+    protected val collector =
+        object : SaveCollector {
+            override fun collect(
+                request: CollectRequest,
+                into: File,
+            ): CollectResult {
+                collected++
+                val save = File(request.saveRoot, request.game.titleId + ".sav")
+                val text = save.readText()
+                if (text == "locked") return CollectResult.Refused(Refusal.Io("locked"))
+                into.writeText(text)
+                val hash = if (request.saveRoot in rewriting) "rewritten $text" else "hash of $text"
+                return CollectResult.Collected(save.name, hash, SaveChange.CHANGED, byteArrayOf(1))
+            }
+
+            override fun cardIds(
+                layout: String,
+                saveRoot: String,
+                cardPath: String,
+            ) = emptyList<String>()
+
+            override fun subdirs(layout: String) = emptyList<String>()
+        }
+
+    protected fun restorer(pkg: String) =
+        object : SaveRestorer {
+            override fun restore(
+                request: RestoreRequest,
+                unit: File,
+            ): RestoreResult {
+                if (pkg in refusing) return RestoreResult.Refused(Refusal.Io("full"))
+                val save = File(request.collect.saveRoot, request.collect.game.titleId + ".sav")
+                request.note(save.path)
+                unit.copyTo(save, overwrite = true)
+                beforeWrite(pkg)
+                return RestoreResult.Restored(byteArrayOf(2))
+            }
+        }
+
+    private object NoSource : SaveSource {
+        override suspend fun saves(
+            romIds: List<Int>,
+            slot: String,
+            deviceId: String,
+        ): List<RommSave> = error("not used")
+
+        override suspend fun states(romIds: List<Int>): List<RommState> = error("not used")
+
+        override suspend fun downloadSave(
+            id: Int,
+            deviceId: String,
+            into: File,
+        ) = error("not used")
+
+        override suspend fun downloadState(
+            id: Int,
+            into: File,
+        ) = error("not used")
+    }
+
+    protected val exchange by lazy { SaveExchange(tools, File(temp.root, "units")) }
+    protected val sharer by lazy { SaveSharer(shared, records, { settings }, definitions, tools, exchange) }
+
+    protected fun sent(pkg: String) =
+        records.update { all ->
+            all.withGame(FF7, 1, pkg) {
+                it.copy(
+                    contentHash = "in RomM",
+                    slot = "autosave",
+                    syncedSaveAt = "2026-12-24",
+                    syncedLayout = "duckstation",
+                )
+            }
+        }
+
+    protected fun record(pkg: String) = checkNotNull(records.read().game(pkg, FF7))
+}
