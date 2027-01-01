@@ -25,7 +25,8 @@ object HarmonyPrefs {
         log: String?,
         key: String,
     ): String? {
-        var value = data?.let { valueIn(it, key) }
+        // The file is empty until the first changes move to it.
+        var value = data?.ifEmpty { null }?.let { valueIn(it, key) }
         changes(log.orEmpty().toByteArray(Charsets.ISO_8859_1)).forEach { change ->
             if (change.clears) value = null
             if (key in change.values) value = change.values[key]

@@ -220,6 +220,27 @@ class PartsSyncTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun aGameInAnAppsOwnFolderIsNotForOtherApps() {
+        val other = "com.seedlessds.app"
+        roms += rom(20, null, "nds").copy(name = "Pearl", fsName = "Pearl (USA).7z")
+        put("$app/roms/Pearl (USA).nds")
+        put("$app/roms/Pearl (USA).sav")
+        put("/data/data/$other/shared_prefs/seedless_config.xml", "<map/>")
+        collected(DAISY)
+        requests.clear()
+        run(other)
+        assertEquals(emptyList(), requests)
+        assertEquals(
+            setOf(DAISY),
+            stores.library
+                .read()
+                .games
+                .single()
+                .savedIn,
+        )
+    }
+
+    @Test
     fun anAppWithSharedStorageAlsoHasAFolderOfItsOwn() {
         game("emerald.gba", emerald)
         put("/data/data/$DAISY/files/profileInstalled")

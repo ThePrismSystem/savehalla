@@ -56,6 +56,7 @@ class GameHomesTest : ShippedSyncFixture() {
         val build = "${data(POCKET)}/games/$ID/title.so"
         put(build)
         put("${data(POCKET)}/games/download-play/icon.png")
+        put("${data(POCKET)}/games/build.log")
         put("${data(POCKET)}/saves/$ID/user/savedata/$ID/main")
         collected(POCKET)
         File(at(build)).parentFile.deleteRecursively()

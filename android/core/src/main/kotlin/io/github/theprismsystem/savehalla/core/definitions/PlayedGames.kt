@@ -7,6 +7,8 @@ import io.github.theprismsystem.savehalla.core.match.TitleIds
 /** Whether this emulator plays [game]'s platform, aliases counted. An update or DLC is no game of its own. */
 fun EmulatorDefinition.plays(game: LocalGame): Boolean =
     !game.isAddOn &&
+        // A game in the folder of another app is for that app alone.
+        (game.installedBy == null || game.installedBy in packages) &&
         canPlay(game) &&
         (PlatformSlugs.anyOf(platforms, game.platform) || (game.platform == null && mayPlay(game)))
 
