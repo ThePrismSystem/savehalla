@@ -2,11 +2,13 @@ package io.github.theprismsystem.savehalla.files
 
 import com.nendo.sigil.SigilFileEntry
 import com.nendo.sigil.SigilFolderFileAccess
+import com.nendo.sigil.SigilPartFileAccess
 import com.nendo.sigil.SigilReadable
 import com.nendo.sigil.SigilStreamFileAccess
 import io.github.theprismsystem.savehalla.core.helper.BlockReads
 import io.github.theprismsystem.savehalla.core.helper.Data
 import io.github.theprismsystem.savehalla.core.helper.Entries
+import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
@@ -18,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
+import io.github.theprismsystem.savehalla.core.helper.WriteAt
 import io.github.theprismsystem.savehalla.core.helper.describe
 import io.github.theprismsystem.savehalla.core.helper.missingOrThrow
 import io.github.theprismsystem.savehalla.core.helper.readChunks
@@ -35,6 +38,7 @@ class RootFileAccess(
     private val session: HelperSession,
 ) : SigilStreamFileAccess,
     SigilFolderFileAccess,
+    SigilPartFileAccess,
     TimedFileAccess {
     override fun list(
         root: String,
@@ -104,6 +108,21 @@ class RootFileAccess(
         var position = 0L
         session.send(join(root, path)) { buffer ->
             source.read(position, buffer, 0, buffer.size).also { if (it > 0) position += it }
+        }
+        return true
+    }
+
+    override fun writeAt(
+        root: String,
+        path: String,
+        offset: Long,
+        data: ByteArray,
+    ): Boolean {
+        val full = join(root, path)
+        for (start in data.indices step FrameCodec.MAX_PAYLOAD) {
+            val part = data.copyOfRange(start, minOf(data.size, start + FrameCodec.MAX_PAYLOAD))
+            val response = runBlocking { session.call(part) { WriteAt(it, full, offset + start) } }.first
+            if (response !is Ok) throw IOException(response.describe())
         }
         return true
     }

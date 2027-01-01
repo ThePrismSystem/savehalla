@@ -46,6 +46,7 @@ class HelperRequestHandler(
     ): Pair<HelperResponse, ByteArray> =
         when (request) {
             is WriteFile -> writer.write(request, payload) to NONE
+            is WriteAt -> writer.writeAt(request, payload) to NONE
             is RemoveFile -> writer.remove(request) to NONE
             is MakeFolder -> writer.makeFolder(request) to NONE
             is Hello -> hello(request) to NONE

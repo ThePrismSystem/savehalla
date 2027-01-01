@@ -94,6 +94,18 @@ data class WriteFile(
     val mtimeMs: Long? = null,
 ) : HelperRequest
 
+/**
+ * Writes the frame's payload at [offset] of the file [path], in place, and answers once it is stored. The rest of the
+ * file stays as it is. This is only for a file too large to write whole, such as an Xbox's drive.
+ */
+@Serializable
+@SerialName("writeAt")
+data class WriteAt(
+    override val id: Long,
+    val path: String,
+    val offset: Long,
+) : HelperRequest
+
 /** Removes the file [path], or the empty folder there when [path] ends in "/". */
 @Serializable
 @SerialName("remove")

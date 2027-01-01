@@ -47,6 +47,27 @@ internal class HelperFileWriter(
         }
     }
 
+    /** Writes [payload] into a file that is there. Nothing is made, and a range that starts past the end is refused. */
+    fun writeAt(
+        request: WriteAt,
+        payload: ByteArray,
+    ): HelperResponse {
+        val policy = policy()
+        val file = policy.check(request.path)
+        val refused = Failure(request.id, FailureCode.BAD_REQUEST, "Can't write ${request.path} that way")
+        return ifThere {
+            files.inFolderOf(policy.rootOf(file), file) { dir, name ->
+                files.openRegular(dir, name, forWriting = true)?.use { channel ->
+                    if (request.offset !in 0..channel.size()) return@use refused
+                    val bytes = ByteBuffer.wrap(payload)
+                    while (bytes.hasRemaining()) channel.write(bytes, request.offset + bytes.position())
+                    channel.force(true)
+                    Ok(request.id)
+                } ?: refused
+            }
+        } ?: Failure(request.id, FailureCode.NOT_FOUND, "${request.path} doesn't exist")
+    }
+
     fun remove(request: RemoveFile): HelperResponse {
         val policy = policy()
         val file = policy.check(request.path)
