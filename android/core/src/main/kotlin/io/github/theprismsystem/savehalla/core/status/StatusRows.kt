@@ -134,6 +134,7 @@ enum class NotBackedUp {
     NEWER_IN_APP,
     OTHER_FORMAT,
     NO_CARD,
+    ARCHIVE,
     NO_CORE,
     NOT_IN_ROMM,
 

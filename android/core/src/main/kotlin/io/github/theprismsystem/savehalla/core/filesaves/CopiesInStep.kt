@@ -1,16 +1,12 @@
 package io.github.theprismsystem.savehalla.core.filesaves
 
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
-import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.definitions.WorkingCopies
+import io.github.theprismsystem.savehalla.core.definitions.jsonField
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import io.github.theprismsystem.savehalla.core.sync.readSettings
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import java.io.IOException
 
 /**
  * Tells which saves in the folder the player chose can sync, for an app that plays from copies of them. A copy that
@@ -34,7 +30,7 @@ internal class CopiesInStep(
     ): Map<String, LeftOut> {
         val format = prefs.value(copies.formatKey + link)?.let { formatIn(it).orEmpty() } ?: copies.format
         if (format != copies.format) return saves.mapValues { LeftOut.OTHER_FORMAT }
-        val stamps = PrefsXml(access.readSettings(PathTemplate.resolve(copies.stamps, pkg)))
+        val stamps = PrefsXml(access.readSettings(copies.stamps, pkg))
         return saves
             .filter { (_, save) ->
                 val name = save.substringAfterLast('/')
@@ -50,8 +46,9 @@ internal class CopiesInStep(
 
     private fun formatIn(text: String): String? =
         try {
-            ((Json.parseToJsonElement(text) as? JsonObject)?.get("format") as? JsonPrimitive)?.contentOrNull
-        } catch (_: SerializationException) {
+            jsonField(text, "format")
+        } catch (_: IOException) {
+            // Of an unknown format, no save syncs.
             null
         }
 }

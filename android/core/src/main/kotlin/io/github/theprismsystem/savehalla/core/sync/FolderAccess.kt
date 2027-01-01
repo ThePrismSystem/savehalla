@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 
 /**
@@ -23,7 +22,7 @@ internal suspend fun SaveRootAccess.lostFolderNote(
 ): String? {
     val link =
         definition.saveRootFrom.firstNotNullOfOrNull { source ->
-            readSettings(PathTemplate.resolve(source.file, pkg))?.let(source::read)
+            readSettings(source.file, pkg)?.let(source::read)
         }
     val picked = link?.takeIf { DocumentTree.pickedFolder(it) != null }
     val lost = picked != null && grants(pkg)?.let { !it.allFiles && !it.reaches(picked) } == true

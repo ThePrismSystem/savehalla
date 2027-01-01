@@ -18,7 +18,7 @@ internal suspend fun SaveRootAccess.partsOf(
     all: List<LocalGame>,
 ): List<CoreGroup> =
     definition.parts.mapNotNull { part ->
-        folderOf(part, pkg, root)?.let { folder ->
+        folderOf(definition, part, pkg, root)?.let { folder ->
             CoreGroup(
                 definition.copy(
                     layout = part.layout,
@@ -39,12 +39,15 @@ internal suspend fun SaveRootAccess.partsOf(
     }
 
 private suspend fun SaveRootAccess.folderOf(
+    definition: EmulatorDefinition,
     part: SavePart,
     pkg: String,
     root: String,
 ): String? {
     val chosen =
-        part.rootFrom?.let { from -> readSettings(PathTemplate.resolve(from.file, pkg))?.let(from::value) }
+        part.rootFrom?.let { from -> readSettings(from.file, pkg)?.let(from::value) }
+    // The app falls back to its own folder, which has older saves or none.
+    chosen?.trim()?.takeIf { missingCard(it) != null }?.let { throw cardOut(definition, it) }
     return listOfNotNull(chosen?.trim()?.trimEnd('/'), PathTemplate.resolve(part.root, pkg, root = root))
         .filter { it.startsWith("/") }
         .firstOrNull { exists(it) }

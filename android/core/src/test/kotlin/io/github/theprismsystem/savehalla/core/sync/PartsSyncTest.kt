@@ -6,14 +6,18 @@ import io.github.theprismsystem.savehalla.core.backup.foldersOf
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
+import io.github.theprismsystem.savehalla.core.filesaves.FileSavePlanner
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** Apps that have some of their games in places and layouts of their own. */
@@ -349,5 +353,36 @@ class PartsSyncTest : ShippedSyncFixture() {
         const val CARD = "/storage/1234-5678"
         const val ZEROS = "00000000000000000000000000000000"
         const val CONSOLE = "sdmc/Nintendo 3DS/$ZEROS/$ZEROS"
+    }
+
+    @Test
+    fun aFolderOnACardThatIsOutIsNotReplacedByTheAppsOwn() {
+        game("x.3ds", pokemonX)
+        put("$app/n3ds/$CONSOLE/title/00040000/00055d00/data/00000001/main", "older")
+        settings("n3ds_dir_override" to "$CARD/Azahar")
+        assertContains(assertFailsWith<IOException> { run(DAISY) }.message.orEmpty(), "$CARD/Azahar")
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun theFirstRunStopsBeforeItTouchesAFolderThatIsntLocked() {
+        newFoldersStop = true
+        game("x.3ds", pokemonX)
+        put("$SHARED/Azahar/$CONSOLE/title/00040000/00055d00/data/00000001/main")
+        put("$app/saves/other.sav")
+        settings("n3ds_dir_override" to "$SHARED/Azahar")
+        assertEquals(SyncResult.Skipped(SkipReason.NEW_FOLDERS), run(DAISY))
+        assertEquals(emptyList(), requests)
+        assertContains(stores.records.read().foldersOf(DAISY), "$SHARED/Azahar")
+        run(DAISY)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun aGameInAnArchiveSaysWhyItDoesntSync() {
+        val planner = FileSavePlanner(access, definitions.single { DAISY in it.packages }, DAISY)
+        val zipped = LocalGame("/g/emerald.zip", 1, 1, "gba", emerald, null)
+        val plan = runBlocking { planner.plan(listOf(zipped), app) }
+        assertEquals(mapOf(zipped.path to LeftOut.ARCHIVE), plan.leftOut)
     }
 }

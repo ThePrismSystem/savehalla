@@ -25,28 +25,38 @@ internal class HomeFolders(
     private val homes = definition.saveFolders?.homes ?: GameHomes(emptyList(), emptyList())
 
     /** Where the saves of each game are, also those that aren't there yet. */
-    suspend fun places(): Map<String, String> = all().reversed().flatMap(::placesOf).toMap()
+    suspend fun places(): Map<String, String> {
+        val all = all()
+        val unsure = if (isOrderKnown) emptySet() else inSeveral(all).flatten().toSet()
+        return all
+            .filter { it !in unsure }
+            .reversed()
+            .flatMap(::placesOf)
+            .toMap()
+    }
+
+    /** Which volume an app looks at first is the player's choice there, in a setting that SaveHalla doesn't read. */
+    private val isOrderKnown = homes.at.none { VOLUME in it.marker }
+
+    /** The folders of [all] of each game with more than one, the first one that the app uses leading. */
+    private fun inSeveral(all: List<Found>): List<List<Found>> =
+        all
+            .groupBy { placesOf(it).map { (at, _) -> at } }
+            // A file or folder of the app that is no game has no places.
+            .filterKeys { it.isNotEmpty() }
+            .values
+            .filter { it.size > 1 }
 
     /** What to tell the player of the games that don't sync, or that sync from one of several folders. */
     suspend fun notes(): List<String> {
         val unsure =
-            homes
-                ?.at
-                .orEmpty()
+            homes.at
                 .filter { isUnsure(it) }
                 .map { file(it.path) }
-        val twice =
-            all()
-                .groupBy { placesOf(it).map { (at, _) -> at } }
-                // A file or folder of the app that is no game has no places.
-                .filterKeys { it.isNotEmpty() }
-                .values
-                .filter { it.size > 1 }
-                .map { it.first().folder }
         return unsure.map {
             "${definition.name} has more than one save folder for the game in $it. SaveHalla can't tell which one it " +
                 "uses, so it leaves that game alone."
-        } + twice.map { "${definition.name} has one game in more than one folder. Only the save in $it syncs." }
+        } + inSeveral(all()).map { found -> twiceNote(definition.name, found.map { it.folder }, isOrderKnown) }
     }
 
     private suspend fun all(): List<Found> =
@@ -86,7 +96,10 @@ internal class HomeFolders(
 
     /** The games that have [home]. */
     private suspend fun foldersOf(home: GameHome): List<Found> {
-        val named = home.from?.let { from -> read(from.file)?.let { from.rootFrom(it, folderOf(file(from.file))) } }
+        val named =
+            home.from?.let { from ->
+                read(from.file)?.let { from.rootFrom(it, file(from.file).substringBeforeLast('/')) }
+            }
         named?.let { access.offMissingCard(listOf(it)) }?.let { throw cardOut(definition, it) }
         val path = GamePath(named ?: file(home.path))
         val own = home.saveId?.let { mapOf(GamePart.SAVE_ID to it) }.orEmpty()
@@ -110,13 +123,25 @@ internal class HomeFolders(
         return there.mapNotNull(path::match)
     }
 
-    private fun folderOf(file: String) = file.substringBeforeLast('/')
-
     private companion object {
         const val VOLUME = "{volume}"
         const val PROFILE = "{profile}"
     }
 }
+
+/** That the app [name] has one game in each of [folders], of which it uses the first when the order [isKnown]. */
+private fun twiceNote(
+    name: String,
+    folders: List<String>,
+    isKnown: Boolean,
+): String =
+    "$name has one game in more than one folder. " +
+        if (isKnown) {
+            "Only the save in ${folders.first()} syncs."
+        } else {
+            "SaveHalla can't tell which one it uses, so it leaves that game alone until only one is left: " +
+                folders.joinToString(", ")
+        }
 
 internal fun SaveRootAccess.homeFolders(
     definition: EmulatorDefinition,

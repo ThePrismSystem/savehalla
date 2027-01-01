@@ -89,7 +89,7 @@ Some emulators can use the saves of one another. The list is in
 
 - Packages: `io.github.pocketnative`
 - Systems: 3DS
-- Folders: `PocketNative` on each storage volume, then `{android_data}/files` on each volume. Pocket Native builds each game that you add, and puts the build in `games/<title ID>`. SaveHalla uses the folder that has the build. If more than one has it, SaveHalla uses the first one and tells you
+- Folders: `PocketNative` on each storage volume, then `{android_data}/files` on each volume. Pocket Native builds each game that you add, and puts the build in `games/<title ID>`. SaveHalla uses the folder that has the build. If more than one has it, SaveHalla does not sync that game and tells you, because a setting of Pocket Native says which one it uses
 - Save folder: `saves/<title ID>/user` in that folder. The save is in `savedata/<title ID>`, and the extra data is in `extdata`
 - Save layout in sigil: `azahar`. The files of a save are the same as in Azahar
 - SaveHalla backs up and restores a game only after you add it to Pocket Native

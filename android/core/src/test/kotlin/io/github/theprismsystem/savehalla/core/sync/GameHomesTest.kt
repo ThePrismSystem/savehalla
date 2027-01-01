@@ -38,6 +38,7 @@ class GameHomesTest : ShippedSyncFixture() {
         put("$shared/roms/$ID.3ds")
         assertEquals(setOf("$save/main"), listed(POCKET))
         assertEquals("$own/saves/$ID/user/savedata/$ID", real(save))
+        File(at("$own/games")).deleteRecursively()
         put("$shared/games/$ID/title.so")
         put("$shared/saves/$ID/user/savedata/$ID.format")
         put("$shared/saves/$ID/user/extdata/0000000000000335/x")
@@ -188,15 +189,15 @@ class GameHomesTest : ShippedSyncFixture() {
     }
 
     @Test
-    fun aGameInTwoFoldersIsNamed() {
+    fun aGameInTwoFoldersOfAnAppWithAKnownOrderIsNamed() {
         zelda()
-        listOf(data(POCKET), "$SHARED/PocketNative").forEach {
-            put("$it/games/$ID/title.so")
-            put("$it/saves/$ID/user/savedata/$ID/main")
+        listOf("A", "B").forEach {
+            put("${data(CTR)}/$it/rom.3ds")
+            put("${data(CTR)}/$it/user/savedata/$ID/main")
         }
-        val result = assertIs<SyncResult.Ran>(run(POCKET))
-        assertEquals("$SHARED/PocketNative/saves/$ID/user/savedata/$ID", real(save))
-        assertContains(result.fallback.orEmpty(), "Only the save in $SHARED/PocketNative/saves/$ID/user syncs.")
+        val result = assertIs<SyncResult.Ran>(run(CTR))
+        assertEquals("${data(CTR)}/A/user/savedata/$ID", real(save))
+        assertContains(result.fallback.orEmpty(), "Only the save in ${data(CTR)}/A/user syncs.")
     }
 
     @Test
@@ -243,5 +244,18 @@ class GameHomesTest : ShippedSyncFixture() {
         const val POCKET = "io.github.pocketnative"
         const val CTR = "fr.portnatif.ctrnative"
         const val WIIDS = "io.github.maddex712.wiids"
+    }
+
+    @Test
+    fun aGameThatPocketNativeHasOnTwoVolumesIsLeftAlone() {
+        zelda()
+        listOf(data(POCKET), "$SHARED/PocketNative").forEach {
+            put("$it/games/$ID/title.so")
+            put("$it/saves/$ID/user/savedata/$ID/main")
+        }
+        val note = assertIs<SyncResult.Ran>(run(POCKET)).fallback.orEmpty()
+        assertEquals(emptyList(), requests)
+        assertContains(note, "can't tell which one it uses")
+        assertContains(note, "$SHARED/PocketNative/saves/$ID/user")
     }
 }

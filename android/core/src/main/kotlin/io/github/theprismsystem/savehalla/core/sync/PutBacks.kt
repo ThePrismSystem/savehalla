@@ -46,6 +46,7 @@ class PutBacks(
     ) {
         val note = File(kept.folder, LEFT)
         try {
+            if (isOnMissingCard(kept, kept.whole(), access)) return
             val touched = kept.origins() + kept.added()
             val left = touched.associateWith { if (access.exists(it)) access.sha256(it) else null }
             val whole = File(kept.folder, "$LEFT.tmp")
@@ -82,6 +83,8 @@ class PutBacks(
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
             val manifest = kept.whole(read = true)
+            // Without the card, its files look removed. They wait until it is in.
+            if (isOnMissingCard(kept, manifest, access)) return@forEach
             val files = reach(kept, manifest, access)
             if (manifest == null) {
                 lost += key.path
@@ -107,6 +110,12 @@ class PutBacks(
         }
         return Done(lost, replaced, mixed, onDrive)
     }
+
+    private suspend fun isOnMissingCard(
+        kept: KeptCopy,
+        manifest: KeptCopy.Manifest?,
+        access: SaveRootAccess,
+    ): Boolean = manifest != null && access.offMissingCard(manifest.origins.values + kept.added()) != null
 
     /**
      * What to write [kept] back with. For one of a drive, that is the one game's saves there. Null when there is

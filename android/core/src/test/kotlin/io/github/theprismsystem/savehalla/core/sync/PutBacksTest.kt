@@ -277,4 +277,40 @@ class PutBacksTest {
         const val GAME = "/g/a.gba"
         val KEY = GameKey(PKG, GAME)
     }
+
+    @Test
+    fun aCopyOfFilesOnACardThatIsOutWaitsForTheCard() {
+        File(root, "a.sav").writeText("old")
+        val kept = waiting("a.sav")
+        File(root, "a.sav").writeText("half")
+        val card = "/storage/1234-ABCD"
+        val manifest = File(kept, "manifest.json")
+        manifest.writeText(manifest.readText().replace(root.path, "$card/saves"))
+        var isIn = false
+        val onCard =
+            object : SaveRootAccess by access {
+                private fun at(path: String) = path.replace("$card/saves", root.path)
+
+                override suspend fun exists(path: String) = isIn && (path == card || access.exists(at(path)))
+
+                override suspend fun sha256(path: String) = access.sha256(at(path))
+
+                override suspend fun copy(
+                    path: String,
+                    into: File,
+                ) = access.copy(at(path), into)
+
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) = access.write(at(path), from)
+            }
+        runBlocking { putBacks.noteLeft(KeptCopy(kept), onCard) }
+        assertEquals(PutBacks.Done(), pending(onCard))
+        assertTrue(stillWaiting())
+        isIn = true
+        pending(onCard)
+        assertFalse(stillWaiting())
+        assertEquals("old", File(root, "a.sav").readText())
+    }
 }

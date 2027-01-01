@@ -216,30 +216,32 @@ data class PreferenceCondition(
 /** The folders this setting names in [text]. Links to anything but a storage volume are left out. */
 fun Setting.folders(text: String): List<String> = values(text).mapNotNull(DocumentTree::toPath)
 
+/** The JSON object [json], or null when it is another value. Damaged text throws, so it never passes for none. */
+internal fun jsonObject(json: String): JsonObject? =
+    try {
+        Json.parseToJsonElement(json) as? JsonObject
+    } catch (e: SerializationException) {
+        throw IOException("An emulator's settings can't be read", e)
+    }
+
+/** The field [name] of this object as text, or null. */
+internal fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimitive)?.contentOrNull
+
+/** The objects in the list [name] of this object. */
+internal fun JsonObject.objects(name: String): List<JsonObject> =
+    (get(name) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+
 /** The field [name] of the JSON object [json] as text, or null. */
 internal fun jsonField(
     json: String,
     name: String,
-): String? =
-    try {
-        ((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
-    } catch (_: SerializationException) {
-        null
-    }
+): String? = jsonObject(json)?.text(name)
 
 /** The objects in the list [name] of the JSON object [json], each as text. */
 internal fun jsonObjects(
     json: String,
     name: String,
-): List<String> =
-    try {
-        ((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonArray)
-            .orEmpty()
-            .filterIsInstance<JsonObject>()
-            .map { it.toString() }
-    } catch (e: SerializationException) {
-        throw IOException("An emulator's settings of each game can't be read", e)
-    }
+): List<String> = jsonObject(json)?.objects(name).orEmpty().map { it.toString() }
 
 /** The preference [name] in a shared preferences file's [text], of any type. */
 internal fun preferenceValue(

@@ -29,6 +29,8 @@ import io.github.theprismsystem.savehalla.core.status.attention
 import io.github.theprismsystem.savehalla.core.status.noteError
 import io.github.theprismsystem.savehalla.core.sync.EmulatorProblem
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
+import io.github.theprismsystem.savehalla.core.sync.SkipReason
+import io.github.theprismsystem.savehalla.core.sync.StopWhen
 import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import io.github.theprismsystem.savehalla.core.sync.TwoWay
 import io.github.theprismsystem.savehalla.core.sync.forLog
@@ -60,7 +62,17 @@ class SyncEmulatorWorker(
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
         val platforms = graph.settings.read().watchedPlatforms(graph.definitions)
         if (!graph.catalog.read().covers(platforms)) keepGoing()
-        return graph.locks
+        val first = runLocked(pkg)
+        // The first run found more folders with saves, which are locked now too.
+        val result = if (foundFolders) runLocked(pkg) else first
+        return result.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
+    }
+
+    /** Whether a run stopped for folders it had no locks of. The next one goes on whatever it finds. */
+    private var foundFolders = false
+
+    private suspend fun runLocked(pkg: String): Result =
+        graph.locks
             .alone(graph.lockKeys(pkg)) {
                 // Asked for once the lock is held, as a change of server waits for it.
                 val client = graph.romm()
@@ -71,8 +83,7 @@ class SyncEmulatorWorker(
                         coroutineScope { withHelper(pkg, client) }
                     }.also { graph.clearSettled(applicationContext) }
                 }
-            }.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
-    }
+            }
 
     /**
      * Shows the sync in the notification area while RomM's list is still to be read, as in the first sync
@@ -177,8 +188,10 @@ class SyncEmulatorWorker(
         val twoWay = TwoWay(client.sync, tools.puller) { session.seesBeforeWrite(graph.sharing(it)) }
         val before = graph.records.read()
         // A check, unlike a close, can find the emulator open and halfway through writing a save.
-        val unlessRunning = if (inputData.getBoolean(KEY_CHECK, false)) sees else null
-        return tools.sync.sync(pkg, tools.access, runner, twoWay, unlessRunning) to before
+        val running = if (inputData.getBoolean(KEY_CHECK, false)) sees else null
+        val ran = tools.sync.sync(pkg, tools.access, runner, twoWay, StopWhen(running, !foundFolders))
+        if (ran == SyncResult.Skipped(SkipReason.NEW_FOLDERS)) foundFolders = true
+        return ran to before
     }
 
     private fun report(

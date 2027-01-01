@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.foldersOf
+import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -271,6 +273,36 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             ),
             collected(pkg).redirects,
         )
+    }
+
+    @Test
+    fun twoEmulatorsWithOneMemoryCardFolderDontWorkAtOnce() {
+        newFoldersStop = true
+        val cards = "$SHARED/PS2/memcards"
+        val builds = listOf("xyz.aethersx2.android", "com.armsx2")
+        game("Ico.iso", ps2)
+        put("$cards/Mcd001.ps2")
+        prefs(builds[0], text("Folders/MemoryCards", cards))
+        put("${data(builds[0])}/memcards/old.ps2")
+        assertEquals(SyncResult.Skipped(SkipReason.NEW_FOLDERS), run(builds[0]))
+        assertEquals(setOf(data(builds[0]), cards), records.read().foldersOf(builds[0]))
+        assertIs<SyncResult.Ran>(run(builds[0]))
+        records.update { it.copy(groupFolders = it.groupFolders + (builds[1] to setOf(data(builds[1]), cards))) }
+        val sharing = definitions.sharingAnyFolder(builds[0], builds.toSet(), records.read())
+        assertEquals(builds.toSet(), sharing)
+    }
+
+    @Test
+    fun edensNewEmptySaveFolderIsUsed() {
+        val pkg = "dev.eden.eden_emulator"
+        game("a.xci", switch)
+        put("${data(pkg)}/nand/user/save/0000000000000000/$USER/$SWITCH/old")
+        put("${data(pkg)}/config/config.ini", "[UI]\nPaths\\save_directory=$SHARED/Eden\n")
+        put("$SHARED/Eden/readme")
+        run(pkg)
+        assertEquals(emptyList(), requests)
+        put("$SHARED/Eden/user/save/0000000000000000/$USER/$SWITCH/new")
+        assertEquals("$SHARED/Eden/user/save", collected(pkg).redirects["nand/user/save"])
     }
 
     @Test

@@ -17,7 +17,7 @@ class Joey64SavesTest {
     private val files = mutableMapOf<String, String>()
     private val access =
         object : SaveRootAccess by LocalRootAccess() {
-            override suspend fun exists(path: String) = path in files
+            override suspend fun exists(path: String) = path in files || path == FOLDER
 
             override suspend fun readText(path: String) = files[path]
 

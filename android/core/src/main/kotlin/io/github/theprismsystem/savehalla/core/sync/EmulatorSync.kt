@@ -158,14 +158,27 @@ sealed interface SyncResult {
             val stopped = runs.map { it.outcome }.firstOrNull { it !is BackupOutcome.Done }
             val done = runs.map { it.outcome }.filterIsInstance<BackupOutcome.Done>()
             val outcome = stopped ?: BackupOutcome.Done(done.sumOf { it.uploaded }, done.sumOf { it.unchanged })
-            val fallback = runs.firstNotNullOfOrNull { it.fallback }
+            val fallback =
+                runs
+                    .mapNotNull { it.fallback }
+                    .distinct()
+                    .joinToString(" ")
+                    .ifEmpty { null }
             return Ran(outcome, needsAnswer, runs.sumOf { it.pulled }, runs.flatMap { it.deferred }, fallback)
         }
     }
 }
 
 /** NO_SAVE_ROOT is for an emulator whose save folder was never there. One that is gone fails the run. */
-enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF, RUNNING }
+enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF, RUNNING, NEW_FOLDERS }
+
+/** When a run stops before it reads or writes a save. */
+class StopWhen(
+    /** The emulator runs. */
+    val running: (suspend (String) -> Boolean)? = null,
+    /** The saves are in folders that weren't known. The caller takes their locks too, then runs again. */
+    val foldersAreNew: Boolean = false,
+)
 
 /**
  * Backs up one emulator after it closes. It finds the save root, refreshes the game list and RomM's
@@ -189,14 +202,14 @@ class EmulatorSync(
         access: SaveRootAccess,
         runner: BackupRunner,
         twoWay: TwoWay? = null,
-        unlessRunning: (suspend (String) -> Boolean)? = null,
+        stop: StopWhen = StopWhen(),
     ): SyncResult {
         val definition = definitions.forPackage(pkg)
-        val skip = skipReason(pkg, definition) ?: SkipReason.RUNNING.takeIf { unlessRunning?.invoke(pkg) == true }
+        val skip = skipReason(pkg, definition) ?: SkipReason.RUNNING.takeIf { stop.running?.invoke(pkg) == true }
         return if (skip != null) {
             SyncResult.Skipped(skip)
         } else {
-            val result = withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay))
+            val result = withRoot(checkNotNull(definition), pkg, access, Runners(runner, twoWay, stop))
             // What a pull left because the emulator was turned off, or its mode changed, waits for nothing.
             val pulls = stores.settings.read().pullsFor(pkg)
             if (result is SyncResult.Ran && !pulls) result.copy(deferred = emptyList()) else result
@@ -423,6 +436,7 @@ class EmulatorSync(
     private class Runners(
         val backup: BackupRunner,
         val twoWay: TwoWay?,
+        val stop: StopWhen,
     )
 
     private fun skipReason(
@@ -454,6 +468,9 @@ class EmulatorSync(
                 val watch = WalkWatch(access)
                 val redirects = watch.redirectsFor(definition, pkg, root)
                 val routed = redirects.over(access, root)
+                if (definition.saveModel is SaveModel.Plain) {
+                    stores.noteFolders(pkg, redirects.outside(root) + root, runner.stop)
+                }
                 val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
@@ -491,6 +508,8 @@ class EmulatorSync(
                         access.homeFolders(definition, pkg, root).notes()
                 if (result is SyncResult.Ran) notes.foldRight(result) { note, ran -> ran.telling(note) } else result
             }
+        } catch (_: NewFolders) {
+            SyncResult.Skipped(SkipReason.NEW_FOLDERS)
         } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.
             SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
@@ -621,6 +640,7 @@ class EmulatorSync(
                         matched.targets(definition, pkg, catalog.cached(), step = runner.backup.step)
                     stores.noteWithoutId(pkg, all, places.filter { it.named == null }.mapNotNull { it.group })
                     noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
+                    stores.noteFolders(pkg, places.map(Place::folder).toSet() + root, runner.stop)
                     val settled = settleAcross(places, all, pkg, access)
                     stores.dropQuestions(pkg, settled.leftOut)
                     val results = mutableListOf<SyncResult.Ran>()
@@ -629,13 +649,7 @@ class EmulatorSync(
                     while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                         results += waiting.next().let { backUp(it, pkg, it.reach(access), runner) }
                     }
-                    val folders = places.map(Place::folder).toSet()
-                    stores.records.update {
-                        it.copy(
-                            saveRoots = it.saveRoots + (pkg to root),
-                            groupFolders = it.groupFolders + (pkg to folders),
-                        )
-                    }
+                    stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
                     val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
                     listOfNotNull(
                         plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),

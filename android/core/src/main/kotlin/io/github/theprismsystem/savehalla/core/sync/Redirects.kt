@@ -8,7 +8,6 @@ import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
-import java.io.IOException
 
 /**
  * Folders below a save root that the emulator keeps somewhere else. Each maps the relative path a
@@ -31,6 +30,12 @@ data class Redirects(
 
     /** The real folder that holds [relative], or null when it isn't redirected. */
     fun folderOf(relative: String): String? = keyOf(relative)?.let(folders::getValue)
+
+    /** The real folders and files outside [root], without those in another one of them. */
+    fun outside(root: String): Set<String> {
+        val moved = folders.values.toSet()
+        return moved.filter { path -> (moved + root).none { path != it && path.startsWith("$it/") } }.toSet() - root
+    }
 
     /** The redirected folders below [relative], relative to it. */
     fun below(relative: String): List<String> =
@@ -76,8 +81,7 @@ suspend fun SaveRootAccess.redirectsFor(
         cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
             gamePlaces(folders.places, file) + homeFolders(definition, pkg, root).places() +
             firstLooks(definition, read) +
-            gameNands(definition, pkg, root) +
-            gameCards(definition, pkg, root)
+            ofGames(definition, pkg, root)
     val own = definition.gameSettings
     val games =
         own
@@ -132,29 +136,35 @@ private suspend fun SaveRootAccess.newerSaves(
     )
 }
 
-/** The Wii folders games' own Dolphin settings name. */
-private suspend fun SaveRootAccess.gameNands(
+/** The Wii folders and memory cards that games' own Dolphin settings name. */
+private suspend fun SaveRootAccess.ofGames(
     definition: EmulatorDefinition,
     pkg: String,
     root: String,
 ): Map<String, String> {
     if (definition.dolphinCards == null) return emptyMap()
-    val nands = DolphinNands.named(gameSettings(definition, pkg, root))
+    val settings = gameSettings(definition, pkg, root)
+    return gameNands(definition, settings) + gameCards(definition, settings)
+}
+
+private suspend fun SaveRootAccess.gameNands(
+    definition: EmulatorDefinition,
+    settings: Map<String, String>,
+): Map<String, String> {
+    val nands = DolphinNands.named(settings)
     offMissingCard(nands.values.toList())?.let { throw cardOut(definition, it) }
     return nands
         .map { (id, nand) -> DolphinNands.redirects(id, nand, walk(DolphinNands.titlesIn(nand), 2)) }
         .fold(emptyMap()) { all, more -> all + more }
 }
 
-/** The memory cards of games' own that their Dolphin settings name, so the scan sees them. */
+/** The cards are listed, so that the scan sees them. */
 private suspend fun SaveRootAccess.gameCards(
     definition: EmulatorDefinition,
-    pkg: String,
-    root: String,
+    settings: Map<String, String>,
 ): Map<String, String> {
-    if (definition.dolphinCards == null) return emptyMap()
     val cards =
-        gameSettings(definition, pkg, root).flatMap { (file, text) ->
+        settings.flatMap { (file, text) ->
             DolphinCards.ofGame(listOf(IniFile.parse(text))).map { (card, path) ->
                 DolphinCards.listedAs(card, file) to path
             }
@@ -162,23 +172,6 @@ private suspend fun SaveRootAccess.gameCards(
     offMissingCard(cards.map { it.second })?.let { throw cardOut(definition, it) }
     return cards.filter { (_, path) -> exists(path) }.toMap()
 }
-
-internal fun cardOut(
-    definition: EmulatorDefinition,
-    path: String,
-) = IOException("Can't find ${definition.name}'s saves in $path. Put back the SD card they're on, then sync again.")
-
-/** The first of [paths] on a removable volume, such as `/storage/1234-ABCD`, that isn't there. */
-internal suspend fun SaveRootAccess.offMissingCard(paths: List<String>): String? =
-    paths.firstOrNull { path -> volumeOf(path)?.let { !exists(it) } == true }
-
-private fun volumeOf(path: String): String? {
-    val name = path.removePrefix("/storage/").takeIf { it != path }?.substringBefore('/') ?: return null
-    return if (name.isEmpty() || name in INTERNAL_VOLUMES) null else "/storage/$name"
-}
-
-/** Internal storage, always there: `/storage/emulated` and its alias `/storage/self`. */
-private val INTERNAL_VOLUMES = setOf("emulated", "self")
 
 /**
  * Files games' own settings name by an absolute path, each listed by its name below its move's
@@ -192,11 +185,9 @@ private suspend fun SaveRootAccess.gameMovedFiles(
     base: (String) -> String,
 ): List<Pair<String, String>> {
     if (own.moves.isEmpty()) return emptyList()
-    return walk(folder, 1)
-        ?.entries
-        .orEmpty()
-        .filter { !it.isDirectory && it.path.endsWith(".ini") }
-        .mapNotNull { readText("$folder/${it.path}")?.let(IniFile::parse) }
+    return settingsFiles(folder)
+        .values
+        .map(IniFile::parse)
         .flatMap { ini ->
             own.moves.mapNotNull { move ->
                 ini[move.section]?.get(move.key)?.takeIf { it.startsWith("/") }?.let {

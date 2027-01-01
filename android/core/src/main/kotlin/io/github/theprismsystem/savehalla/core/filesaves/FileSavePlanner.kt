@@ -13,7 +13,9 @@ import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.missingCard
 import io.github.theprismsystem.savehalla.core.sync.readSettings
+import io.github.theprismsystem.savehalla.core.sync.requireChosen
 
 /**
  * Places the saves that an emulator names after each game's file, as its [FileSaves] and the player's settings say:
@@ -49,9 +51,18 @@ class FileSavePlanner(
         all: List<LocalGame>,
         root: String? = null,
     ): CorePlan.Groups {
-        val games =
-            all.filter { (saves.name != SaveName.N64_HASH || it.n64 != null) && (saves.archives || !isArchive(it)) }
-        return saves.search?.let { searched(games, it, root) } ?: placed(games)
+        val unplaced =
+            all
+                .mapNotNull { game ->
+                    when {
+                        saves.name == SaveName.N64_HASH && game.n64 == null -> game.path to LeftOut.NO_ID
+                        !saves.archives && isArchive(game) -> game.path to LeftOut.ARCHIVE
+                        else -> null
+                    }
+                }.toMap()
+        val games = all.filter { it.path !in unplaced }
+        val plan = saves.search?.let { searched(games, it, root) } ?: placed(games)
+        return plan.copy(leftOut = plan.leftOut + unplaced)
     }
 
     private suspend fun searched(
@@ -59,7 +70,7 @@ class FileSavePlanner(
         search: SaveSearch,
         root: String?,
     ): CorePlan.Groups {
-        val prefs = PrefsXml(saves.file?.let { access.readSettings(PathTemplate.resolve(it, pkg)) })
+        val prefs = PrefsXml(saves.file?.let { access.readSettings(it, pkg) })
         val app = PathTemplate.resolve(saves.appFolder, pkg, root = root)
         val folders = SearchedFolders(access, saves, search, prefs, app)
         // The console of a disc image isn't known until it was opened. Those consoles have no saves named after files.
@@ -81,11 +92,14 @@ class FileSavePlanner(
         val inApp = if (looksInApp) timesIn(app) else emptyMap()
         val layouts = layouts(prefs, profile, games, inApp)
         val ownFolder = folders(prefs, place, chosen) ?: return CorePlan.Groups(emptyList(), emptySet())
-        val leftOut =
+        val away = games.groupBy { ownFolder(it) }.filterKeys { it != null && access.missingCard(it) != null }.values
+        val onCard = away.flatten().associate { it.path to LeftOut.NO_CARD }
+        val outOfStep =
             saves.workingCopies?.takeIf { place == SavePlace.CHOSEN && chosen != null }?.let { copies ->
                 val saveOf = games.associate { it.path to "${ownFolder(it)}/${stemOf(it)}${endingOf(layouts(it))}" }
                 CopiesInStep(access, copies, pkg).leftOut(prefs, chosen.orEmpty(), saveOf, app, inApp)
             } ?: emptyMap()
+        val leftOut = onCard + outOfStep
         val groups =
             games
                 .filter { it.path !in leftOut }
@@ -105,7 +119,7 @@ class FileSavePlanner(
         saves.movesOut || saves.workingCopies != null || saves.cores.any { it.value.orNewer.isNotEmpty() }
 
     /** The folder of each game's save in [place], null for the app's own. Null when the chosen folder is no path. */
-    private fun folders(
+    private suspend fun folders(
         prefs: PrefsXml,
         place: SavePlace,
         chosen: String?,
@@ -114,6 +128,7 @@ class FileSavePlanner(
             SavePlace.APP -> { _ -> null }
             SavePlace.CHOSEN -> {
                 val folder = chosen?.let { DocumentTree.settingPath(it)?.trimEnd('/') } ?: return null
+                access.requireChosen(definition, folder)
                 val saveFolder = listOfNotNull(folder, saves.chosenSubfolder).joinToString("/");
                 { _ -> saveFolder }
             }
@@ -189,7 +204,7 @@ class FileSavePlanner(
 
     private suspend fun profile(): Profile {
         val from = saves.profile
-        val name = from?.let { PrefsXml(access.readSettings(PathTemplate.resolve(it.file, pkg))).value(it.key) }
+        val name = from?.let { PrefsXml(access.readSettings(it.file, pkg)).value(it.key) }
         if (name == null || name == from.first) return Profile("", "")
         return Profile("/${from.folder}${name.hashCode()}", "${from.settings}${name.hashCode()}")
     }
