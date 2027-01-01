@@ -20,6 +20,7 @@ fun SyncStores.forgetServer(catalog: JsonFileStore<CatalogCache>) {
     records.update {
         SyncRecords(
             saveRoots = it.saveRoots,
+            groupFolders = it.groupFolders,
             profileChoices = it.profileChoices,
             noCore = it.noCore,
             coreQuestions = it.coreQuestions,

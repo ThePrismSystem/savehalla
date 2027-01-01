@@ -1,16 +1,17 @@
 package io.github.theprismsystem.savehalla.work
 
 import io.github.theprismsystem.savehalla.DeviceOnly
-import io.github.theprismsystem.savehalla.core.definitions.sharingFolder
+import io.github.theprismsystem.savehalla.core.backup.foldersOf
+import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
 
-/** [pkg] and the watched emulators that keep their saves in its folder. */
+/** [pkg] and the watched emulators that keep saves in a folder of its. */
 @DeviceOnly
 internal fun SyncGraph.sharing(pkg: String): Set<String> =
-    definitions.sharingFolder(pkg, settings.read().watched, records.read().saveRoots)
+    definitions.sharingAnyFolder(pkg, settings.read().watched, records.read())
 
-/** What the locks know [pkg]'s saves by: the package and its save folder, which another build can share. */
+/** What the locks know [pkg]'s saves by: the package and its save folders, which another emulator can share. */
 @DeviceOnly
-internal fun SyncGraph.lockKeys(pkg: String): Set<String> = setOfNotNull(pkg, records.read().saveRoots[pkg])
+internal fun SyncGraph.lockKeys(pkg: String): Set<String> = records.read().foldersOf(pkg) + pkg
 
 /** The sigil platform of the game at [path]. */
 @DeviceOnly

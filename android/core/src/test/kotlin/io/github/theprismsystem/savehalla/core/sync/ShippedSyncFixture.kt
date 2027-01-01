@@ -38,6 +38,16 @@ abstract class ShippedSyncFixture : EmulatorSyncFixture() {
 
                 override suspend fun sha256(path: String) = files.sha256(at(path))
 
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ) {
+                    File(at(path)).parentFile?.mkdirs()
+                    files.write(at(path), from)
+                }
+
+                override suspend fun remove(path: String) = files.remove(at(path))
+
                 override suspend fun cards() = sdCards
 
                 override suspend fun grants(pkg: String) = this@ShippedSyncFixture.grants

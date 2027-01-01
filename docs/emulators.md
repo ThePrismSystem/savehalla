@@ -120,6 +120,7 @@ Some emulators can use the saves of one another. The list is in
 - SaveHalla backs up and restores a game only after you start it one time in WiiDS
 - If you play New Super Mario Bros. Wii or Brawl from more than one set of files, such as a different dump or a mod, WiiDS has a save for each one in `Saves`. SaveHalla cannot tell which one is in use, so it leaves that game alone and tells you
 - Not synced: mods, such as Retro Rewind, MSMBWii, Eclipse, Kaizo Galaxy, Double Dash!! Plus, Pokémon XG and Project+. A mod has the game ID of the original game, but its save is different
+- SaveHalla reads the full ID of the disc, for example `GMSE01`, for the games with saves that only WiiDS can use. Thus it does not give the save of Super Mario Sunshine to Eclipse, which has the ID `GMSE04`
 - Not tested on a device with real saves
 
 ## PokeDaisy
@@ -136,9 +137,10 @@ These facts come from the source code of PokeDaisy 1.7.4-beta.1. SaveHalla was n
   2. For a Nintendo DS game, the folder of the game
   3. The saves folder that you chose (`saves_dir_override`), else `saves` in the app folder
   4. The folders in `extra_save_dirs`
+- If one of these folders is on an SD card that is not in the device, SaveHalla leaves the game alone until the card is back. It continues if it finds the save in an earlier folder.
 - A new save goes to the saves folder that you chose. If you did not choose one, it goes to the first folder in this list.
 - 3DS saves: as in Azahar, in `n3ds` in the app folder, or in the folder in `n3ds_dir_override`
-- GameCube saves: as in Dolphin, in `wii/user` in the app folder
+- GameCube saves: as in Dolphin, in `{android_data}/files/wii/user`
 - Save layouts in sigil: `mgba_standalone` (`mgba` for `.srm`), `melonds` (`libretro` for `.srm`), `azahar` and `dolphin_standalone`
 - SaveHalla backs up and restores 3DS and GameCube games only after you start a game of that system one time in PokeDaisy
 - Not synced: games in `.zip` and `.7z` files, Wii games, which the released app does not have, and the fan games for computers

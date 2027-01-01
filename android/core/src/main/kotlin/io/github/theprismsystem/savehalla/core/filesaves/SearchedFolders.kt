@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.definitions.SaveSearch
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.offMissingCard
 
 /** Finds the save of each game as an app with a [search] does. [app] is the app's own folder. */
 internal class SearchedFolders(
@@ -25,15 +26,25 @@ internal class SearchedFolders(
                 .filter { it.isNotEmpty() }
     private val files = HashMap<String, Set<String>>()
 
-    /** The folder of [game]'s save and its layout. The app has a core for its platform. */
-    suspend fun placeOf(game: LocalGame): Pair<String, String> {
+    /**
+     * The folder of [game]'s save and its layout. The app has a core for its platform. Null when the save can be on
+     * an SD card that isn't in, as one in a later folder is then not the one in use.
+     */
+    suspend fun placeOf(game: LocalGame): Pair<String, String>? {
         val core = saves.cores.getValue(game.platform.orEmpty())
         val own = prefs.text(search.ownKey + game.path.substringAfterLast('/'))?.trimEnd('/')
         val beside = game.path.substringBeforeLast('/').takeIf { game.platform in search.besideFirst }
         val folders = own?.let(::listOf) ?: (listOfNotNull(beside) + forAll)
-        val places = folders.flatMap { folder -> listOfNotNull(core.layout, core.orElse).map { folder to it } }
+        val missing = access.offMissingCard(folders)
+        val places =
+            folders.takeWhile { it != missing }.flatMap { folder ->
+                listOfNotNull(core.layout, core.orElse).map {
+                    folder to
+                        it
+                }
+            }
         return places.firstOrNull { (folder, layout) -> stemOf(game) + endingOf(layout) in filesIn(folder) }
-            ?: ((own ?: chosen ?: folders.first()) to core.layout)
+            ?: ((own ?: chosen ?: folders.first()) to core.layout).takeIf { missing == null }
     }
 
     private suspend fun filesIn(folder: String): Set<String> =

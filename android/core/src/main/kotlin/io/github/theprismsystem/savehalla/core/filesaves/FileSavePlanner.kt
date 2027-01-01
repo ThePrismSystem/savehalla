@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.filesaves
 
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -63,8 +64,12 @@ class FileSavePlanner(
         val folders = SearchedFolders(access, saves, search, prefs, app)
         // The console of a disc image isn't known until it was opened. Those consoles have no saves named after files.
         val places = games.filter { it.platform in saves.cores }.groupBy { folders.placeOf(it) }
-        val groups = places.map { (place, held) -> group(Folder(place.first, false, place.second, null), held, false) }
-        return CorePlan.Groups(groups, emptySet())
+        val groups =
+            places.mapNotNull { (place, held) ->
+                place?.let { group(Folder(it.first, false, it.second, null), held, false) }
+            }
+        val leftOut = places[null].orEmpty().associate { it.path to LeftOut.NO_CARD }
+        return CorePlan.Groups(groups, emptySet(), leftOut, waiting = leftOut.keys)
     }
 
     private suspend fun placed(games: List<LocalGame>): CorePlan.Groups {

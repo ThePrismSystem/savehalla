@@ -14,6 +14,8 @@ data class GameIdentity(
     val features: Int,
     /** Whether sigil could read that it's a Switch update or DLC, which takes the console's keys. */
     val addOn: Boolean = false,
+    /** The two letters after the ID of a GameCube or Wii disc. A mod can have the ID of its game, but other letters. */
+    val maker: String? = null,
 ) {
     /** A Switch update or DLC. [titleId] is then that of the game it is for. */
     val isAddOn: Boolean get() = addOn || (PlatformSlugs.same(platform, "switch") && TitleIds.isOfAddOn(rawSerial))

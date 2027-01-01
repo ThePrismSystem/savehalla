@@ -216,6 +216,8 @@
     <string name="games_card_save">This save is on a shared memory card. You said that it is from none of your games, or its game has not synced since you answered. To change your answer, select Wrong game?</string>
     <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>
     <string name="reason_newer_in_app">Newer save in the emulator</string>
+    <string name="reason_no_card">SD card not in</string>
+    <string name="games_no_card">The save of this game can be on an SD card that isn\'t in the device. Put the card in, then sync again. If you no longer use the card, remove its folder from the emulator\'s settings.</string>
     <string name="reason_other_format">Other save format</string>
     <string name="games_newer_in_app">The emulator has a newer save of this game that isn\'t in your save folder yet. Start the game in the emulator and close it, then sync again.</string>
     <string name="games_other_format">Your save folder keeps saves in a format that SaveHalla can\'t read. In the emulator\'s settings, change the save format to RetroArch, then sync again.</string>
