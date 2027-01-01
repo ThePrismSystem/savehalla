@@ -126,14 +126,14 @@ class ShareTargetsTest {
 
     @Test
     fun partnersCanUseTheSavesOfEachOther() {
-        val retro = definition(RETRO, "retroarch", perCore = true).copy(platforms = listOf("psx", "gba"))
-        val gba = listOf("org.gba", "org.gba2").map { definition(it, "mgba", "gba") }
-        val all = definitions.filter { it.id != RETRO } + retro + gba
-        val watching = settings.copy(watched = settings.watched + "org.gba" + "org.gba2")
+        val retro = definition(RETRO, "retroarch", perCore = true).copy(platforms = listOf("psx", "genesis"))
+        val md = listOf("org.md", "org.md2").map { definition(it, "libretro", "genesis") }
+        val all = definitions.filter { it.id != RETRO } + retro + md
+        val watching = settings.copy(watched = settings.watched + "org.md" + "org.md2")
         val targets = ShareTargets(watching, SyncRecords(), ShareRecords(), all)
         assertEquals(listOf(ARMS, RETRO), targets.partners(DUCK).sorted())
         assertEquals(listOf(ARMS, DUCK), targets.partners(RETRO).sorted())
-        assertEquals(listOf("org.gba2"), targets.partners("org.gba"))
+        assertEquals(listOf("org.md2"), targets.partners("org.md"))
         assertEquals(emptyList(), targets.partners(PSP))
         assertEquals(emptyList(), targets.partners("org.unknown"))
     }
