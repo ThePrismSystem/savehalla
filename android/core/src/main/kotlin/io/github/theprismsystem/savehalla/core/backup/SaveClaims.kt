@@ -33,10 +33,11 @@ internal object SaveClaims {
         claim: SaveClaim,
         target: GameTarget,
     ): Boolean =
-        idsOf(target).any {
-            claim.owner?.equals(it, ignoreCase = true)
-                ?: SwitchFolders.ownerPart(claim.path).contains(it, ignoreCase = true)
-        }
+        FlycastCards.isOf(target, claim.path) ||
+            idsOf(target).any {
+                claim.owner?.equals(it, ignoreCase = true)
+                    ?: SwitchFolders.ownerPart(claim.path).contains(it, ignoreCase = true)
+            }
 
     /** What games are called whose saves RetroArch's cores or melonDS keep at [path], going by its file name. */
     fun stemsIn(path: String): List<String> {

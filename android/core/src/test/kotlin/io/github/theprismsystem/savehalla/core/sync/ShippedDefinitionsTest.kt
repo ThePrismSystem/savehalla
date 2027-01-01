@@ -197,6 +197,32 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun flycastGamesAreFoundByTheirMemoryCards() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        game("Crazy Taxi.chd", GameIdentity("dreamcast", "T40509D 50", "T40509D 50", "T40509D 50", 0), "dc", id = 21)
+        game("Old Name.cdi", GameIdentity("dreamcast", "T-8116D", "T-8116D", "T-8116D", 0), "dc", id = 22)
+        game("No Save.gdi", GameIdentity("dreamcast", "HDR-0001", "HDR-0001", "HDR-0001", 0), "dc", id = 23)
+        put("${data(pkg)}/data/dc_nvmem.bin")
+        put("${data(pkg)}/data/MK-51000_vmu_save_A1.bin")
+        put("${data(pkg)}/data/T40509D_50_vmu_save_A1.bin")
+        put("${data(pkg)}/data/Old Name.cdi_vmu_save_A1.bin")
+        run(pkg)
+        assertEquals(setOf("MK-51000", "T40509D 50", "T-8116D"), requests.map { it.game.titleId }.toSet())
+    }
+
+    @Test
+    fun aFlycastCardForAllGamesIsAskedForEach() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        game("Crazy Taxi.chd", GameIdentity("dreamcast", "T40509D", "T40509D", "T40509D", 0), "dc", id = 21)
+        put("${data(pkg)}/emu.cfg", "[config]\nPerGameVmu = no\n")
+        put("${data(pkg)}/data/vmu_save_A1.bin")
+        run(pkg)
+        assertEquals(setOf("MK-51000", "T40509D"), requests.map { it.game.titleId }.toSet())
+    }
+
+    @Test
     fun flycastReadsEachFileFromTheFolderThatHasIt() {
         val pkg = "com.flycast.emulator"
         val home = "$SHARED/Flycast"

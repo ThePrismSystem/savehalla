@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.FlycastCards
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
 import io.github.theprismsystem.savehalla.core.backup.SaveClaims
@@ -41,7 +42,8 @@ internal sealed class SaveArea(
         fun claims(): Set<SaveClaim> {
             val saves =
                 snapshot.files.filter { path ->
-                    folders.any { path.startsWith("$it/") } && !definition.isUnplayable(path)
+                    val isSave = folders.any { path.startsWith("$it/") } || FlycastCards.isCard(path)
+                    isSave && !definition.isUnplayable(path)
                 }
             val inStates = { path: String -> definition.states.any { path.startsWith("${it.folder}/") } }
             return SaveClaims.unclaimed(saves.filterNot(inStates), cardIds) + states.map { SaveClaim(it) }

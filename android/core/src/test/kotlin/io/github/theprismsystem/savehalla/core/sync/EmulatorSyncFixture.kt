@@ -239,6 +239,7 @@ abstract class EmulatorSyncFixture {
                     "hakux" -> listOf("UDATA", "TDATA")
                     "xendroid", "xenia_edge" -> listOf("content")
                     "peanuts" -> listOf("saves")
+                    "flycast_standalone" -> emptyList()
                     else -> listOf("GC", "Wii")
                 }
         }

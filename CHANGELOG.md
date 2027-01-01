@@ -11,6 +11,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla now supports 3comp. Azahar and 3comp can use the same save.
 - SaveHalla now supports Alpine, Citra MMJ, Citron Neo, EmuCoreX, Fractal, Lemon, melonDS,
   NetherSX2-Turnip, RPCSX, Valhall Native, X360 Mobile and Xbox-Mali.
+- SaveHalla now supports Flycast, Gopher64, Joey64, Lemuroid and SeedlessDS.
+- Gopher64, Joey64, Lemuroid and the Mupen64Plus-Next core of RetroArch can use the same Nintendo 64 save.
 - SaveHalla now finds Eden Nightly, PPSSPP Legacy and RetroArch XR.
 - The app with the package name `com.miHoYo.Yuanshen` can be Eden, Lemon or a game. SaveHalla now uses the name
   that Android shows to find which one it is.

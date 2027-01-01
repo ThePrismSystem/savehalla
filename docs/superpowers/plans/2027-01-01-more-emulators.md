@@ -147,9 +147,9 @@ Each emulator below is one task with these steps:
 
 ## PR 4: saves named after the game's file (`feat/file-saves`)
 
-- [ ] **`FileSaves`** replaces `MelonSaves`, and `MelonPlanner` becomes `FileSavePlanner`. The layout gives the ending. Tests: each location, a profile's subfolder, and a folder that cannot be written.
-- [ ] **States by file name.** `IdForm.CONTENT_NAME`.
-- [ ] Emulators: SeedlessDS, Joey64 (waits while its two copies differ), Lemuroid (an unknown core is not synced), Flycast, Gopher64 (SHA-256 kept in the library index, header name as `n64_goodname`).
+- [x] **`FileSaves`** replaces `MelonSaves`, and `MelonPlanner` becomes `FileSavePlanner`. The layout gives the ending. Tests: each location, a profile's subfolder, and a folder that cannot be written.
+- [x] **States by file name.** `IdForm.CONTENT_NAME`.
+- [x] Emulators: SeedlessDS, Joey64 (waits while its two copies differ), Lemuroid (an unknown core is not synced), Flycast, Gopher64 (SHA-256 kept in the library index, header name as `n64_goodname`).
 
 ## PR 5: apps that run games without an emulator (`feat/native-apps`)
 
