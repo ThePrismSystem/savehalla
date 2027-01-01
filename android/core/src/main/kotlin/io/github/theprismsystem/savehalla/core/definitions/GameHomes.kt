@@ -11,6 +11,8 @@ import kotlinx.serialization.Serializable
 data class GameHomes(
     val at: List<GameHome>,
     val places: List<Place>,
+    /** The profile in use, for `{profile}` in the paths, while the definition's `profileFrom` names none. */
+    val profile: String = "",
 ) {
     /** Where sigil expects the saves of a game. */
     fun expected(

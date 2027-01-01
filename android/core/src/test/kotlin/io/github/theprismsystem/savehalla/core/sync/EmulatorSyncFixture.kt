@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveUploader
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.OptionSource
@@ -236,11 +237,10 @@ abstract class EmulatorSyncFixture {
                     "aps3e", "armsx3", "rpcs3" -> listOf("dev_hdd0/home")
                     "cemu" -> listOf("mlc01/usr/save")
                     "armsx1" -> listOf("psxlab/cards")
-                    "hakux" -> listOf("UDATA", "TDATA")
                     "xendroid", "xenia_edge" -> listOf("content")
                     "peanuts" -> listOf("saves")
                     "flycast_standalone" -> emptyList()
-                    else -> listOf("GC", "Wii")
+                    else -> DefinitionLoader.packed[layout]?.folders ?: listOf("GC", "Wii")
                 }
         }
 
@@ -491,7 +491,21 @@ abstract class EmulatorSyncFixture {
         /** Where Azahar's layout has the saves and the extra data of all games. */
         val CONSOLE = "0".repeat(32).let { "sdmc/Nintendo 3DS/$it/$it" }
         val MORE_PLATFORMS =
-            listOf("switch", "3ds", "psp", "psvita", "ps3", "wiiu", "xbox", "xbox360", "n64", "dc", "segacd", "saturn")
+            listOf(
+                "switch",
+                "3ds",
+                "psp",
+                "psvita",
+                "ps3",
+                "wiiu",
+                "xbox",
+                "xbox360",
+                "n64",
+                "dc",
+                "segacd",
+                "saturn",
+            ) +
+                listOf("pico", "scummvm")
     }
 }
 

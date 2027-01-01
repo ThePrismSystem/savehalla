@@ -1,0 +1,30 @@
+{
+  "id": "pico8",
+  "name": "PICO-8",
+  "packages": [
+    "io.wip.pico8"
+  ],
+  "layout": "pico8",
+  "platforms": [
+    "pico"
+  ],
+  "extensions": {
+    "pico": [
+      "p8",
+      "p8.png"
+    ]
+  },
+  "saveRoot": [
+    "{shared}/Documents/pico8/data"
+  ],
+  "packed": {
+    "files": [
+      "cdata/{title_id}.p8d.txt"
+    ]
+  },
+  "sources": [
+    "pico8-android at 7f0b293: it runs PICO-8 with its folder in Documents/pico8/data",
+    "PICO-8 manual, cartdata(): a cart names its save, and the save is cdata/<name>.p8d.txt",
+    "PICO-8 wiki, P8PNGFileFormat: how a picture has the code of a cart"
+  ]
+}

@@ -11,8 +11,8 @@ import java.util.zip.ZipOutputStream
 
 /**
  * A save unit that SaveHalla makes for a layout sigil doesn't know: a zip of the game's files, each with its time.
- * It is hashed as RomM hashes a zip (assets_handler `hash_zip_contents`). For an Xbox drive kept as folders, as hakuX
- * keeps its E: drive, it is the same unit as sigil's (docs/platforms/xbox.md), which sigil makes only from a disk image.
+ * It is hashed as RomM hashes a zip (assets_handler `hash_zip_contents`). For hakuX, which keeps the Xbox's E: drive
+ * as folders, it is the same unit as sigil's (docs/platforms/xbox.md), which sigil makes only from a disk image.
  */
 object FolderUnit {
     class Entry(

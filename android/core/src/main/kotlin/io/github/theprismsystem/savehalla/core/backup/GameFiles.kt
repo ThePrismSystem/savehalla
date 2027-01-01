@@ -1,5 +1,8 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
+
 /** The save IDs and title IDs of every disc of [target]. Shorter ones could be part of another name. */
 internal fun idsOf(target: GameTarget): List<String> =
     (listOf(target.game) + target.otherDiscs)
@@ -9,10 +12,16 @@ internal fun idsOf(target: GameTarget): List<String> =
         .distinct()
 
 /** Whether the file at [path] is the game's alone. A card or shared volume can hold other games' saves too. */
-internal fun isOnlyOf(
+internal fun EmulatorDefinition.isOnlyOf(
     target: GameTarget,
     path: String,
-): Boolean = isNamedFor(target, path) && !SaveLocator.isCard(path)
+): Boolean = packed?.isOf(target, path) ?: (isNamedFor(target, path) && !SaveLocator.isCard(path))
+
+/** Whether the file at [path] is one of [target]'s. */
+internal fun PackedSaves.isOf(
+    target: GameTarget,
+    path: String,
+): Boolean = target.game.identity?.let { of(it).holds(path) } == true
 
 /** Whether the path itself names the game, by its save ID, title ID or 3DS extdata ID. */
 internal fun isNamedFor(
@@ -36,3 +45,12 @@ private val TITLE_3DS = Regex("[0-9a-fA-F]{16}")
 private const val TITLE_LOW = 8
 private const val EXTDATA_DIGITS = 6
 private const val MIN_ID = 4
+
+/** The files in [snapshot] of each of [targets], by the game's path. */
+internal fun PackedSaves.locate(
+    targets: List<GameTarget>,
+    snapshot: SaveSnapshot,
+): Map<String, List<String>> =
+    targets.associate { target ->
+        target.game.path to snapshot.files.filter { isOf(target, it) }.sorted()
+    }

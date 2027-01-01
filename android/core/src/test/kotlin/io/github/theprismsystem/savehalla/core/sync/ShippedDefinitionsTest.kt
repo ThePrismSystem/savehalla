@@ -586,6 +586,10 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "com.joeysretro.joey64",
                 "com.swordfish.lemuroid",
                 "com.retroarch.aarch64",
+                "com.virtualapplications.play",
+                "io.wip.pico8",
+                "org.scummvm.scummvm",
+                "dev.vitanative.library",
             )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)
         val n3ds = GameIdentity("3ds", "0004000000033500", "00040000/00033500", "0004000000033500", 0)

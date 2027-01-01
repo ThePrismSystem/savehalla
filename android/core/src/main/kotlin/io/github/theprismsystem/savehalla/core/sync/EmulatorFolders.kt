@@ -4,8 +4,10 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.folders
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.library.ScummVmIni
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -26,6 +28,7 @@ class EmulatorFolders(
         access: SaveRootAccess,
     ) {
         noteFolders(definition, pkg, root, access)
+        definition.gameList?.let { noteListed(definition, PathTemplate.resolve(it, pkg), pkg, access) }
         if (definition.installedGames.isNotEmpty()) {
             val tmp = Files.createTempDirectory("installed").toFile()
             try {
@@ -34,6 +37,22 @@ class EmulatorFolders(
                 tmp.deleteRecursively()
             }
         }
+    }
+
+    /** Keeps the games that the emulator itself lists in [file]. Without the file, it has none. */
+    private suspend fun noteListed(
+        definition: EmulatorDefinition,
+        file: String,
+        pkg: String,
+        access: SaveRootAccess,
+    ) {
+        val platform = definition.platforms.first()
+        val games =
+            access.readSettings(file)?.let(ScummVmIni::games).orEmpty().map { (name, folder) ->
+                val game = GameIdentity(platform, name, name, name, 0)
+                LocalGame(folder, 0, 0, platform, game, null, true, pkg, scanner.version)
+            }
+        stores.library.update { index -> index.copy(games = index.games.filter { it.installedBy != pkg } + games) }
     }
 
     /**

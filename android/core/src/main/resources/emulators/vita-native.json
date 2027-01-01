@@ -1,0 +1,57 @@
+{
+  "id": "vita-native",
+  "name": "Vita Native",
+  "packages": [
+    "dev.vitanative.library"
+  ],
+  "layout": "vitanative",
+  "platforms": [
+    "psvita"
+  ],
+  "extensions": {
+    "psvita": [
+      "vpk"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}/files"
+  ],
+  "folderGames": [
+    "fs/app0/sce_sys/param.sfo"
+  ],
+  "installedGames": [
+    "games"
+  ],
+  "profileFrom": {
+    "file": "{app_data}/shared_prefs/profiles.xml",
+    "format": "prefs",
+    "key": "active"
+  },
+  "saveFolders": {
+    "homes": {
+      "at": [
+        {
+          "marker": "{app_data}/files/games/{title_id}/fs/savedata-{profile}"
+        }
+      ],
+      "places": [
+        {
+          "at": "savedata/{title_id}",
+          "path": ""
+        }
+      ],
+      "profile": "default"
+    }
+  },
+  "packed": {
+    "files": [
+      "savedata/{title_id}/"
+    ]
+  },
+  "sources": [
+    "Vita Native at e380d86, app/src/main/java/dev/vitanative/library/HostedSaves.java: a game's save is games/<title ID>/fs/savedata-<profile>, which the app makes at the first start",
+    "app/src/main/java/dev/vitanative/library/UserProfiles.java: active in the preferences file profiles is the profile in use, at first default",
+    "app/src/main/java/dev/vitanative/library/GamePatches.java: an installed game has fs/app0/sce_sys/param.sfo",
+    "app/src/main/java/dev/vitanative/library/PatchLaunchRoute.java: a patched game has saves of its own in patch-sessions"
+  ]
+}

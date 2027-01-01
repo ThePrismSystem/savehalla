@@ -55,6 +55,8 @@ data class EmulatorDefinition(
     val folderGames: List<String> = emptyList(),
     /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
     val installedGames: List<String> = emptyList(),
+    /** ScummVM's `scummvm.ini`, a [PathTemplate], which has its games with the folder of each. */
+    val gameList: String? = null,
     /** The emulator's setting naming the profile it plays as. `{root}` is the save root. */
     val profileFrom: Setting? = null,
     /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */

@@ -31,7 +31,7 @@ class GameReader internal constructor(
         val hadKey = keys.header != null
         val zipped = zips.find(file)
         if (zipped != null) return zips.read(game, zipped, identifier).copy(identifiedBy = version)
-        val (platform, identity) = identifier.firstMatch(file.path, platforms[file.extension.lowercase()].orEmpty())
+        val (platform, identity) = identifier.firstMatch(file.path, platforms[file.ending].orEmpty())
         return game.copy(
             platform = platform,
             identity = identity,

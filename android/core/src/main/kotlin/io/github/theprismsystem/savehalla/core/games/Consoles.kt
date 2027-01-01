@@ -51,6 +51,8 @@ object Consoles {
             Console("psp", "PSP", SONY),
             Console("ps3", "PlayStation 3", SONY),
             Console("psvita", "PS Vita", SONY),
+            Console("pico", "PICO-8", ""),
+            Console("scummvm", "ScummVM", ""),
         )
 
     private val NAMES = ALL.filter { it.slug.isNotEmpty() }.associate { PlatformSlugs.canonical(it.slug) to it.name }

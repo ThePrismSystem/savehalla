@@ -15,34 +15,38 @@ internal object PngPixels {
     const val CHANNELS = 4
 
     private const val SIGNATURE = -0x76AFB1B8F2F5E5F6L
+    private const val NONE = 0
+    private const val LEFT = 1
+    private const val UP = 2
+    private const val BETWEEN = 3
     private const val LARGEST = 1 shl 20
-    private const val EIGHT_BITS_RGBA = 0x0806000000L
+    private const val EIGHT_BITS_RGBA = 0x08060000
 
     /** The pixels of a [width] by [height] picture, four bytes each. Null when [input] is no such picture. */
     fun read(
         input: InputStream,
         width: Int,
         height: Int,
-    ): ByteArray? {
-        val data = DataInputStream(input)
-        return try {
-            if (data.readLong() != SIGNATURE) return null
-            val header = chunk(data)
-            val parts = mutableListOf<InputStream>()
-            if (header.type != "IHDR" || !isOf(header.bytes, width, height)) return null
-            while (true) {
-                val next = chunk(data)
-                if (next.type == "IEND") break
-                if (next.type == "IDAT") parts += next.bytes.inputStream()
-            }
-            val packed = InflaterInputStream(SequenceInputStream(Collections.enumeration(parts)))
-            DataInputStream(packed).use { rows(it, width * CHANNELS, height) }
+    ): ByteArray? =
+        try {
+            DataInputStream(input)
+                .takeIf { it.readLong() == SIGNATURE }
+                ?.takeIf { isOf(chunk(it).bytes, width, height) }
+                ?.let { data ->
+                    val packed = InflaterInputStream(SequenceInputStream(Collections.enumeration(partsOf(data))))
+                    DataInputStream(packed).use { rows(it, width * CHANNELS, height) }
+                }
         } catch (_: EOFException) {
             null
         } catch (_: ZipException) {
             null
         }
-    }
+
+    private fun partsOf(data: DataInputStream): List<InputStream> =
+        generateSequence { chunk(data).takeIf { it.type != "IEND" } }
+            .filter { it.type == "IDAT" }
+            .map { it.bytes.inputStream() }
+            .toList()
 
     private class Chunk(
         val type: String,
@@ -66,8 +70,7 @@ internal object PngPixels {
         val fields = DataInputStream(header.inputStream())
         return fields.readInt() == width &&
             fields.readInt() == height &&
-            (0 until 5).fold(0L) { all, _ -> (all shl Byte.SIZE_BITS) or fields.readUnsignedByte().toLong() } ==
-            EIGHT_BITS_RGBA
+            fields.readInt() == EIGHT_BITS_RGBA
     }
 
     /** Each row starts with how its bytes differ from those to the left of and above them. */
@@ -83,9 +86,14 @@ internal object PngPixels {
             data.readFully(row)
             for (x in 0 until width) {
                 val at = y * width + x
-                val left = if (x < CHANNELS) 0 else all[at - CHANNELS].toInt() and 0xFF
-                val up = if (y == 0) 0 else all[at - width].toInt() and 0xFF
-                val corner = if (x < CHANNELS || y == 0) 0 else all[at - width - CHANNELS].toInt() and 0xFF
+
+                fun near(
+                    isThere: Boolean,
+                    back: Int,
+                ) = if (isThere) all[at - back].toUByte().toInt() else 0
+                val left = near(x >= CHANNELS, CHANNELS)
+                val up = near(y > 0, width)
+                val corner = near(x >= CHANNELS && y > 0, width + CHANNELS)
                 all[at] = (row[x] + guess(filter, left, up, corner)).toByte()
             }
         }
@@ -99,10 +107,10 @@ internal object PngPixels {
         corner: Int,
     ): Int =
         when (filter) {
-            0 -> 0
-            1 -> left
-            2 -> up
-            3 -> (left + up) / 2
+            NONE -> 0
+            LEFT -> left
+            UP -> up
+            BETWEEN -> (left + up) / 2
             else -> listOf(left, up, corner).minBy { kotlin.math.abs(left + up - corner - it) }
         }
 }

@@ -155,7 +155,7 @@ class LibraryScanner(
     ): Boolean {
         val listed = listed(known, file)
         // One an emulator opens. A zip or 7z counts when it holds one game.
-        val isGame = { file.extension.lowercase() in platforms || readOrNull { zips.find(file) } != null }
+        val isGame = { file.ending in platforms || readOrNull { zips.find(file) } != null }
         return (listed != null || isGame()) &&
             // A file that can't be read now may still be a disc.
             (listed?.identity != null || !DiscImages.isUnsure(file) || readOrNull { DiscImages.holds(file) } != false)
@@ -203,7 +203,7 @@ class LibraryScanner(
             ?.takeIf {
                 !it.hasNoRealId &&
                     isUnchanged(it, file) &&
-                    (it.platform != null || file.extension.lowercase() in platforms)
+                    (it.platform != null || file.ending in platforms)
             }
 
     /** [file] as a list has it: of the only system its extension can mean, or of none yet. */
@@ -211,7 +211,7 @@ class LibraryScanner(
         val zipped = zips.find(file)
         val candidates =
             if (zipped == null) {
-                platforms.getValue(file.extension.lowercase())
+                platforms.getValue(file.ending)
             } else {
                 zips.platforms.getValue(zipped.extension)
             }

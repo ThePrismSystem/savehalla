@@ -13,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.library.CartIdentifier
 import io.github.theprismsystem.savehalla.core.library.DiscHeaders
 import io.github.theprismsystem.savehalla.core.library.KeptHashes
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
@@ -53,7 +54,7 @@ class UploadGamesWorker(
         val reader =
             LibraryScanner(
                 graph.definitions,
-                DiscHeaders(SigilGameIdentifier(graph.keys)),
+                CartIdentifier(DiscHeaders(SigilGameIdentifier(graph.keys))),
                 keys = graph.keys,
             ).reader
         val uploader =

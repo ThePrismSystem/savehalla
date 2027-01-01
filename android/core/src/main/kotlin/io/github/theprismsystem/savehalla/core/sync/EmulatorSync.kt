@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.locate
 import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
@@ -727,6 +728,7 @@ class EmulatorSync(
                 )
             val located =
                 stemFolder?.let { SaveLocator.locateByStem(targets, saves, it, cardIds) }
+                    ?: definition.packed?.locate(targets, saves)
                     ?: SaveLocator.locate(targets, saves, cardIds)
             val plan =
                 BackupPlanner {

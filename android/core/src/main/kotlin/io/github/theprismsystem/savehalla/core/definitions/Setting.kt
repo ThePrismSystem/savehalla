@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.library.ScummVmIni
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,6 +25,10 @@ enum class SettingFormat(
     /** [Setting.key], or each key that matches [Setting.keyPattern], in a section of an INI file. */
     @SerialName("ini")
     INI("key", "key section", "keyPattern", "section keyPattern"),
+
+    /** [Setting.key] in a section of `scummvm.ini`, a path in ScummVM's own form. */
+    @SerialName("scummvm")
+    SCUMMVM("key section"),
 
     /** A TOML file: [Setting.key] in its table, a string in double or single quotes. */
     @SerialName("toml")
@@ -111,6 +116,7 @@ data class Setting(
         when (format) {
             SettingFormat.TEXT -> listOf(text.lineSequence().first().trim())
             SettingFormat.INI -> lines(text).map { it.removeSurrounding("\"") }
+            SettingFormat.SCUMMVM -> lines(text).mapNotNull(ScummVmIni::path)
             SettingFormat.TOML -> lines(text).mapNotNull(::tomlString)
             SettingFormat.YAML -> listOfNotNull(yamlValue(text))
             SettingFormat.XML -> elements(text)
@@ -175,7 +181,7 @@ data class Setting(
 
     private companion object {
         /** The formats with lines of `key = value`. */
-        val LINES = setOf(SettingFormat.INI, SettingFormat.TOML)
+        val LINES = setOf(SettingFormat.INI, SettingFormat.SCUMMVM, SettingFormat.TOML)
     }
 }
 
