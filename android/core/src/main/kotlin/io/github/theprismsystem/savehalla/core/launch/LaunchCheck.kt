@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
+import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -120,7 +121,7 @@ class LaunchCheck(
                 // One listing for every folder. Each folder's games are decided by their own
                 // layout.
                 val saves = source.saves(ids, Settings.SHARED_SLOT, deviceId)
-                val known = records().forPackage(pkg)
+                val known = records().withCopiesSettled(pkg, settings(), now).forPackage(pkg)
                 seen.flatMap { offersIn(it, saves, known, deviceId) }
             }
         return if (offers.isEmpty()) LaunchDecision.Resume else LaunchDecision.Offer(offers)

@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
+import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -49,6 +50,8 @@ private suspend fun SaveSource.lostSaves(
             .filter { it.game.path !in changed && !plan.entries[it.game.path].isNullOrEmpty() }
             .mapNotNull { target -> records[target.game.path].forRom(target.romId)?.let { target to it } }
             .filter { (_, record) -> record.slot != null && record.contentHash != null }
+            // RomM never had a copy that waits. Its record is of the save before it.
+            .filterNot { (_, record) -> record.waitsForSource(changed = false) }
     return try {
         sent.groupBy { it.second.slot.orEmpty() }.flatMap { (slot, games) ->
             val listed = saves(games.map { it.first.romId }.distinct(), slot, deviceId)

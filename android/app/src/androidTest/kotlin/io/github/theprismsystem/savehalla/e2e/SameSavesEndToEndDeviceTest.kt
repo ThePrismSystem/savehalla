@@ -82,9 +82,10 @@ class SameSavesEndToEndDeviceTest {
                     saves.size == round + 1 &&
                         saves.any { data(romm.content(it.getInt("id"))).contentEquals(data(played)) }
                 }
-                // A save made while these still run can go to RomM from both emulators.
-                awaitWork()
             }
+            // The copy in the second emulator doesn't go up as well.
+            awaitWork()
+            assertEquals(2, rommSaves().size)
         }
     }
 

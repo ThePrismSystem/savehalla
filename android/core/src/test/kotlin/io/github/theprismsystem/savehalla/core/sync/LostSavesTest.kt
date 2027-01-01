@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.CopyOf
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -71,12 +72,13 @@ class LostSavesTest {
         val noSlot = game(6)
         val noRecord = game(7)
         val rematched = game(8)
+        val copied = game(9)
         listed =
             listOf(
                 RommSave(1, "a", "Thor", "", null, 1, null, null),
                 RommSave(2, "b", "Thor", "", "abc", 2, null, null),
             )
-        val targets = listOf(gone, there, changed, noFiles, noHash, noSlot, noRecord, rematched)
+        val targets = listOf(gone, there, changed, noFiles, noHash, noSlot, noRecord, rematched, copied)
         val plan = planOf(*(targets - noFiles).toTypedArray(), collect = listOf(changed))
         val records =
             mapOf(
@@ -87,6 +89,7 @@ class LostSavesTest {
                 noHash to sent.copy(romId = 5, contentHash = null),
                 noSlot to sent.copy(romId = 6, slot = null),
                 rematched to sent.copy(romId = 99),
+                copied to sent.copy(romId = 9, copyOf = CopyOf("org.other", "def", null, "def")),
             )
         val result = lost(plan, targets, records)
         assertEquals(listOf(changed, gone), result.collect)

@@ -1,9 +1,11 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedAs
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.sourceOf
 import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -135,26 +137,56 @@ class SaveSharer(
         steps.copiesBySource().forEach { (from, wanted) ->
             exchange.copy(from, wanted, same = true).forEach { (pkg, outcomes) ->
                 val done = outcomes.filterValues { it == CopyOutcome.Copied }.keys
-                if (done.isNotEmpty() && noteCopied(pkg, done)) changed += pkg
+                val hashes =
+                    done.associateWith {
+                        steps
+                            .getValue(it)
+                            .saves
+                            .getValue(from)
+                            .hash
+                            .orEmpty()
+                    }
+                if (done.isNotEmpty() && noteCopied(pkg, from, hashes)) changed += pkg
             }
         }
         return changed
     }
 
     /**
-     * Reads what the emulator has now, so the next run doesn't take the copy for a save the player made. False
-     * when none of the saves can be found there.
+     * Reads what the emulator has now, so the next run doesn't take a copy for a save the player made. The copies
+     * are of the saves in [from] with these [hashes], by the game's path. One that RomM lacks is left to its source
+     * to send. False when none of the saves can be found there.
      */
     private suspend fun noteCopied(
         pkg: String,
-        paths: Set<String>,
+        from: String,
+        hashes: Map<String, String>,
     ): Boolean {
         val now =
             try {
-                tools.with(pkg) { it.look(emptyMap(), paths::contains) }
+                tools.with(pkg) { it.look(emptyMap(), hashes::containsKey) }
             } catch (_: IOException) {
                 null
             }
+        synced.update { all ->
+            val waiting =
+                now.orEmpty().mapNotNull { (path, save) ->
+                    val key = GameKey(pkg, path)
+                    val copy = save.hash?.let { all.sourceOf(from, path, hashes.getValue(path), it) }
+                    all.games[key]?.takeIf { it.putBackHere && copy != null && copy.pkg != pkg }?.let {
+                        key to
+                            it.copy(
+                                putBackHere = false,
+                                snapshot = it.snapshot + save.files,
+                                layout = save.layout,
+                                saveFolders = save.place.folders,
+                                profile = save.place.profile,
+                                copyOf = copy,
+                            )
+                    }
+                }
+            all.copy(games = all.games + waiting)
+        }
         records.update { all ->
             val reached =
                 now.orEmpty().mapNotNull { (path, save) ->

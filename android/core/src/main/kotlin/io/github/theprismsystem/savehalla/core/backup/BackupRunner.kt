@@ -491,9 +491,15 @@ class BackupRunner(
                     is CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, identity, result.unowned) }
                     is CollectResult.Collected -> {
                         records.noteCard(emulator, target, result.unowned, hasSave = true)
+                        val isSettled =
+                            target.game.path !in plan.overwrite &&
+                                records.settledCopy(GameKey(pkg, target.game.path), result.contentHash, settings()) {
+                                    environment.now()
+                                }
                         val record = records.read().game(pkg, target.game.path).forRom(target.romId)
                         val sent = records.read().sentBefore(emulator, target, result, settings)
-                        when (plan.taken(target, result, record, slot).unlessSent(record, sent)) {
+                        val taken = plan.taken(target, result, record, slot).unlessSent(record, sent)
+                        when (taken.unlessSettled(isSettled)) {
                             Taken.UPLOAD -> upload(target, result, unit, base).toStep()
                             Taken.KEEP -> keep(target)
                             Taken.SENT -> {
@@ -603,7 +609,8 @@ class BackupRunner(
             val identity = checkNotNull(target.game.identity)
             val entries = plan.entries[target.game.path].orEmpty()
             val key = GameKey(pkg, target.game.path)
-            records.update { all ->
+            records.update { before ->
+                val all = before.withSender(key, result.contentHash)
                 // A restore since the collect wrote a newer base for sigil. This one is older than it.
                 val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
                 (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
@@ -729,6 +736,9 @@ private fun BackupPlan.taken(
         else -> BackupRunner.Taken.UPLOAD
     }
 }
+
+/** A copy whose source has sent it, or a newer save, by now stays here as it is. */
+private fun BackupRunner.Taken.unlessSettled(isSettled: Boolean) = if (isSettled) BackupRunner.Taken.KEEP else this
 
 /**
  * As this says, unless another emulator [sent] the save. One that went up before from this emulator and is gone

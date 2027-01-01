@@ -169,6 +169,8 @@ data class GameRecord(
     val saveMissing: Boolean = false,
     /** The profile the save last synced is from, empty for none. Null in the records of alpha.3 and before. */
     val profile: String? = null,
+    /** The save is a copy that another emulator is to send to RomM. */
+    val copyOf: CopyOf? = null,
 ) {
     /** What to tell the player of [errors]. */
     val problem: String? get() = errors.all.firstOrNull()
@@ -217,6 +219,7 @@ fun GameRecord.syncedWith(
         syncedLayout = madeIn,
         saveMissing = false,
         errors = errors.saveSynced(),
+        copyOf = null,
     )
 
 /** A save as RomM has it: its [base] to compare with, its [slot], when it last changed and the [layout] it's in. */

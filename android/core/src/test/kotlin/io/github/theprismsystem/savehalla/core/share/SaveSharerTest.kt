@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.CopyOf
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -29,6 +30,39 @@ class SaveSharerTest : ShareFixture() {
                     .members.values
                     .count { it.version == 2 },
             )
+        }
+
+    @Test
+    fun aCopyTellsWhichEmulatorSendsIt() =
+        runTest {
+            sent(DUCK)
+            unsent += DUCK
+            play(DUCK, "one")
+            sharer.run()
+            val copy = record(ARMS)
+            assertEquals(CopyOf(DUCK, "hash of one", "in RomM", "hash of one"), copy.copyOf)
+            assertFalse(copy.putBackHere)
+            assertEquals(setOf("FF7.sav"), copy.snapshot.keys)
+            // A copy of a copy isn't in RomM either.
+            file(RETRO, FF7).delete()
+            records.update { all -> all.withGame(FF7, 1, ARMS) { it.copy(contentHash = "old", slot = "autosave") } }
+            exchange.copy(ARMS, mapOf(RETRO to listOf(FF7)), same = true)
+            assertTrue(record(RETRO).putBackHere)
+        }
+
+    @Test
+    fun aCopyOfACopyWaitsForTheFirstSource() =
+        runTest {
+            sent(DUCK)
+            unsent += DUCK
+            open += RETRO
+            play(DUCK, "one")
+            sharer.run()
+            open.clear()
+            open += DUCK
+            sharer.run()
+            assertEquals("one", file(RETRO, FF7).readText())
+            assertEquals(CopyOf(DUCK, "hash of one", "in RomM", "hash of one"), record(RETRO).copyOf)
         }
 
     @Test
@@ -274,7 +308,7 @@ class SaveSharerTest : ShareFixture() {
             unsent += DUCK
             play(DUCK, "two")
             sharer.run()
-            assertTrue(record(ARMS).putBackHere)
+            assertEquals(CopyOf(DUCK, "hash of two", "in RomM", "hash of two"), record(ARMS).copyOf)
         }
 
     @Test
@@ -308,9 +342,10 @@ class SaveSharerTest : ShareFixture() {
             assertEquals(layouts.keys, sharer.run().changed)
             assertEquals(listOf("old", "old", "old"), saves())
             // RomM's newest counts as weighed by both, so neither sync takes it back or asks.
-            listOf(DUCK, ARMS).forEach {
-                assertEquals("hash of new" to true, record(it).contentHash to record(it).putBackHere)
-            }
+            listOf(DUCK, ARMS).forEach { assertEquals("hash of new", record(it).contentHash) }
+            // The one it's from sends it for both.
+            assertEquals(listOf(true, false), listOf(DUCK, ARMS).map { record(it).putBackHere })
+            assertEquals(CopyOf(DUCK, "hash of old", "hash of new", "hash of old"), record(ARMS).copyOf)
         }
 
     @Test
