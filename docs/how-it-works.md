@@ -644,4 +644,5 @@ finds and copies emulator saves. SaveHalla contains version 2.0.0 without change
 `scripts/verify-sigil.sh` checks its SHA-256.
 
 Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain
-folders, so SaveHalla makes the same zip for it that sigil makes from an image.
+folders, so SaveHalla makes the same zip for it that sigil makes from an image. X1 BOX has a drive
+image. Sigil has no list of the games in an image, so SaveHalla reads the names of their folders itself.

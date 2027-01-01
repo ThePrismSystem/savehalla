@@ -3,7 +3,9 @@ package io.github.theprismsystem.savehalla.sigil
 import com.nendo.sigil.Sigil
 import com.nendo.sigil.SigilException
 import com.nendo.sigil.SigilFileAccess
+import com.nendo.sigil.SigilPartFileAccess
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
@@ -23,6 +25,7 @@ class SigilSaveRestorer(
         unit: File,
     ): RestoreResult {
         val collect = request.collect
+        val files = accessFor(collect, access).noting(request.note)
         return try {
             val result =
                 Sigil.restoreFrom(
@@ -40,8 +43,8 @@ class SigilSaveRestorer(
                     emptyList(),
                     false,
                     collect.profile,
-                    accessFor(collect, access).noting(request.note),
-                    false,
+                    files,
+                    files is SigilPartFileAccess && collect.layout == XboxDriveImage.LAYOUT,
                     request.unitName,
                 )
             RestoreResult.Restored(result.state)

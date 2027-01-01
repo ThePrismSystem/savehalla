@@ -51,6 +51,7 @@ object DefinitionLoader {
             "vita3k",
             "watermelonds",
             "wiids",
+            "x1-box",
             "x360-mobile",
             "xendroid",
         )

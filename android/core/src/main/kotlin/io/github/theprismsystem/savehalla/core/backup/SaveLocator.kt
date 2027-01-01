@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.upload.DiscFiles
 import java.io.File
 
@@ -25,7 +26,8 @@ object SaveLocator {
     fun isSaveFile(path: String): Boolean = SAVE_PLACE.containsMatchIn(path) && !isCard(path)
 
     internal fun isCard(path: String) =
-        path.substringAfterLast('/').substringAfterLast('.', "").lowercase() in CARD_EXTENSIONS
+        path == XboxDriveImage.FILE ||
+            path.substringAfterLast('/').substringAfterLast('.', "").lowercase() in CARD_EXTENSIONS
 
     /** Paths per game path. [cardIds] gives the title IDs on a card, or nothing for a file that isn't one. */
     fun locate(

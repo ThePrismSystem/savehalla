@@ -40,13 +40,19 @@ class ProcFolders : PinnedFolders {
     override fun openRegular(
         dir: Int,
         name: String,
+        forWriting: Boolean,
     ): FileChannel? {
-        val fd = openNoFollow(pathOf(dir, name).path)
+        val fd = openNoFollow(pathOf(dir, name).path, if (forWriting) OsConstants.O_WRONLY else OsConstants.O_RDONLY)
         if (!isA(fd, OsConstants::S_ISREG)) {
             Os.close(fd)
             return null
         }
-        return ParcelFileDescriptor.AutoCloseInputStream(adopt(fd)).channel
+        val file = adopt(fd)
+        return if (forWriting) {
+            ParcelFileDescriptor.AutoCloseOutputStream(file).channel
+        } else {
+            ParcelFileDescriptor.AutoCloseInputStream(file).channel
+        }
     }
 
     override fun close(dir: Int) {
@@ -88,12 +94,15 @@ class ProcFolders : PinnedFolders {
         }
 
     /**
-     * Opens [path] for reading without following a link at its last name. O_NONBLOCK keeps a pipe
+     * Opens [path] as [mode] says without following a link at its last name. O_NONBLOCK keeps a pipe
      * left at the name from stalling the open. It changes nothing for files and folders.
      */
-    private fun openNoFollow(path: String): FileDescriptor =
+    private fun openNoFollow(
+        path: String,
+        mode: Int = OsConstants.O_RDONLY,
+    ): FileDescriptor =
         try {
-            Os.open(path, FLAGS, 0)
+            Os.open(path, FLAGS or mode, 0)
         } catch (e: ErrnoException) {
             throw when (e.errno) {
                 OsConstants.ENOENT -> NoSuchFileException(path).apply { initCause(e) }

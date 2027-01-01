@@ -40,12 +40,13 @@ interface PinnedFolders {
     ): File
 
     /**
-     * [name] in [dir] opened for reading, without following a link and without waiting on a pipe,
-     * or null when it isn't a regular file. A missing name throws [NoSuchFileException].
+     * [name] in [dir] opened for reading, or with [forWriting] for writing in place. This follows no link and doesn't
+     * wait on a pipe. It is null when it isn't a regular file. A missing name throws [NoSuchFileException].
      */
     fun openRegular(
         dir: Int,
         name: String,
+        forWriting: Boolean = false,
     ): FileChannel?
 
     fun close(dir: Int)
@@ -152,13 +153,14 @@ class PathFolders : PinnedFolders {
     override fun openRegular(
         dir: Int,
         name: String,
+        forWriting: Boolean,
     ): FileChannel? {
         val file = pathOf(dir, name).toPath()
         val attributes = Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
         return if (attributes.isRegularFile) {
             FileChannel.open(
                 file,
-                StandardOpenOption.READ,
+                if (forWriting) StandardOpenOption.WRITE else StandardOpenOption.READ,
                 LinkOption.NOFOLLOW_LINKS,
             )
         } else {

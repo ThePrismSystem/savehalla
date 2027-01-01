@@ -73,7 +73,18 @@ private class NotingRootAccess(
     private val access: RootFileAccess,
     note: (String) -> Unit,
 ) : NotingStreamAccess(access, note),
+    SigilPartFileAccess,
     SigilFolderFileAccess {
+    override fun writeAt(
+        root: String,
+        path: String,
+        offset: Long,
+        data: ByteArray,
+    ): Boolean {
+        noteWrite(root, path)
+        return access.writeAt(root, path, offset, data)
+    }
+
     override fun makeFolder(
         root: String,
         path: String,

@@ -3,6 +3,8 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.drive.DriveSaves
+import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
@@ -19,6 +21,7 @@ import java.io.IOException
 class PutBacks(
     private val safety: SafetyCopies,
     private val records: JsonFileStore<SyncRecords>,
+    private val drives: DriveSaves? = null,
 ) {
     /** Writes [kept] back where it came from and removes what the restore added. False when that failed too. */
     internal suspend fun write(
@@ -76,6 +79,7 @@ class PutBacks(
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
             val manifest = kept.whole(read = true)
+            val files = reach(kept, manifest, access)
             if (manifest == null) {
                 lost += key.path
                 records.update { it.withoutPutBack(key, COPY_LOST) }
@@ -86,16 +90,33 @@ class PutBacks(
                 // An earlier version took a folder of many games for one save. The others may be played since.
                 mixed += key.path
                 records.update { it.withoutPutBack(key, COPY_MIXED) }
-            } else if (savedSince(kept, access)) {
+            } else if (files == null || savedSince(kept, files)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
                 records.update { it.withoutPutBack(key) }
-            } else if (asLeft(kept, access) && write(kept, access)) {
+            } else if (asLeft(kept, files) && write(kept, files)) {
                 if (File(kept.folder, UNSURE).isFile) replaced += key.path
                 records.update { it.withoutPutBack(key) }
             }
         }
         return Done(lost, replaced, mixed)
     }
+
+    /**
+     * What to write [kept] back with. For one of a drive, that is the one game's saves there. Null when there is
+     * nothing to write back, as the game had no save and sigil can't take one off a drive.
+     */
+    private fun reach(
+        kept: KeptCopy,
+        manifest: KeptCopy.Manifest?,
+        access: SaveRootAccess,
+    ): SaveRootAccess? =
+        if (manifest != null && XboxDriveImage.FILE in manifest.paths) {
+            XboxDriveImage.gameIn(File(kept.folder, XboxDriveImage.FILE))?.let { game ->
+                checkNotNull(drives).over(access, manifest.root, game)
+            }
+        } else {
+            access
+        }
 
     /**
      * Keeps a copy of the files as they are when nothing says what the restore left in them, as

@@ -456,6 +456,7 @@ class SigilRoundTripDeviceTest {
                 "lemon" to YUZU,
                 // SaveHalla packs the saves of these itself, and melonDS keeps saves in the folder's top.
                 "hakux" to emptySet(),
+                "x1box" to emptySet(),
                 "pico8" to emptySet(),
                 "play" to emptySet(),
                 "scummvm" to emptySet(),

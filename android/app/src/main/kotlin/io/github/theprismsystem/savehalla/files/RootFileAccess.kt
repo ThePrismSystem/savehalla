@@ -2,11 +2,13 @@ package io.github.theprismsystem.savehalla.files
 
 import com.nendo.sigil.SigilFileEntry
 import com.nendo.sigil.SigilFolderFileAccess
+import com.nendo.sigil.SigilPartFileAccess
 import com.nendo.sigil.SigilReadable
 import com.nendo.sigil.SigilStreamFileAccess
 import io.github.theprismsystem.savehalla.core.helper.BlockReads
 import io.github.theprismsystem.savehalla.core.helper.Data
 import io.github.theprismsystem.savehalla.core.helper.Entries
+import io.github.theprismsystem.savehalla.core.helper.FrameCodec
 import io.github.theprismsystem.savehalla.core.helper.HelperRequest
 import io.github.theprismsystem.savehalla.core.helper.HelperResponse
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
@@ -18,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.helper.Read
 import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
+import io.github.theprismsystem.savehalla.core.helper.WriteAt
 import io.github.theprismsystem.savehalla.core.helper.describe
 import io.github.theprismsystem.savehalla.core.helper.missingOrThrow
 import io.github.theprismsystem.savehalla.core.helper.readChunks
@@ -35,12 +38,13 @@ class RootFileAccess(
     private val session: HelperSession,
 ) : SigilStreamFileAccess,
     SigilFolderFileAccess,
+    SigilPartFileAccess,
     TimedFileAccess {
     override fun list(
         root: String,
         path: String,
     ): List<SigilFileEntry>? =
-        when (val response = call { ListDir(it, join(root, path)) }.first) {
+        when (val response = session.ask { ListDir(it, join(root, path)) }.first) {
             is Entries -> response.entries.map { SigilFileEntry(it.path, it.isDirectory) }
             else -> missingOrThrow(response)
         }
@@ -60,7 +64,7 @@ class RootFileAccess(
         path: String,
     ): SigilReadable? {
         val full = join(root, path)
-        return when (val response = call { Stat(it, full) }.first) {
+        return when (val response = session.ask { Stat(it, full) }.first) {
             is StatResult -> response.entry?.takeUnless { it.isDirectory }?.let { HelperReadable(full, it.size) }
             else -> missingOrThrow(response)
         }
@@ -91,7 +95,7 @@ class RootFileAccess(
         root: String,
         path: String,
     ): Long? =
-        when (val response = call { Stat(it, join(root, path)) }.first) {
+        when (val response = session.ask { Stat(it, join(root, path)) }.first) {
             is StatResult -> response.entry?.takeUnless { it.isDirectory }?.mtimeMs
             else -> missingOrThrow(response)
         }
@@ -108,12 +112,27 @@ class RootFileAccess(
         return true
     }
 
+    override fun writeAt(
+        root: String,
+        path: String,
+        offset: Long,
+        data: ByteArray,
+    ): Boolean {
+        val full = join(root, path)
+        for (start in data.indices step FrameCodec.MAX_PAYLOAD) {
+            val part = data.copyOfRange(start, minOf(data.size, start + FrameCodec.MAX_PAYLOAD))
+            val response = session.ask(part) { WriteAt(it, full, offset + start) }.first
+            if (response !is Ok) throw IOException(response.describe())
+        }
+        return true
+    }
+
     /** True when the file was there and is gone, false when it wasn't there. */
     override fun remove(
         root: String,
         path: String,
     ): Boolean =
-        when (val response = call { RemoveFile(it, join(root, path)) }.first) {
+        when (val response = session.ask { RemoveFile(it, join(root, path)) }.first) {
             is Ok -> true
             else -> missingOrThrow(response) ?: false
         }
@@ -122,7 +141,7 @@ class RootFileAccess(
         root: String,
         path: String,
     ): Boolean {
-        val response = call { MakeFolder(it, join(root, path)) }.first
+        val response = session.ask { MakeFolder(it, join(root, path)) }.first
         if (response !is Ok) throw IOException(response.describe())
         return true
     }
@@ -148,7 +167,7 @@ class RootFileAccess(
             val out = ByteArrayOutputStream(length)
             var ended = false
             while (out.size() < length && !ended) {
-                val (response, bytes) = call { Read(it, path, position + out.size(), length - out.size()) }
+                val (response, bytes) = session.ask { Read(it, path, position + out.size(), length - out.size()) }
                 if (response !is Data) throw IOException(response.describe())
                 out.write(bytes)
                 ended = response.eof || bytes.isEmpty()
@@ -158,10 +177,12 @@ class RootFileAccess(
 
         override fun close() = Unit
     }
-
-    private fun call(build: (Long) -> HelperRequest): Pair<HelperResponse, ByteArray> =
-        runBlocking { session.call(build = build) }
 }
+
+private fun HelperSession.ask(
+    payload: ByteArray = ByteArray(0),
+    build: (Long) -> HelperRequest,
+): Pair<HelperResponse, ByteArray> = runBlocking { call(payload, build = build) }
 
 /** Writes what [read] gives to [path] in parts. */
 private fun HelperSession.send(

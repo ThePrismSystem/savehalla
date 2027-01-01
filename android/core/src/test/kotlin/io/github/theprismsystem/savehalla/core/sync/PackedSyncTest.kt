@@ -1,9 +1,12 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** Emulators with saves of a layout that SaveHalla packs itself. */
 class PackedSyncTest : ShippedSyncFixture() {
@@ -101,7 +104,52 @@ class PackedSyncTest : ShippedSyncFixture() {
         assertEquals(game, collected(VITA).contentPath)
     }
 
+    private val halo = GameIdentity("xbox", "MS-100", "4D530064", "MS-100", 0)
+
+    @Test
+    fun x1BoxHasTheDriveInAnImage() {
+        game("a.iso", halo)
+        game("b.iso", GameIdentity("xbox", "MS-004", "4D530004", "MS-004", 0), id = 21)
+        // The second core's copy of the saves stays there, and isn't the one that counts.
+        put("/data/data/$X1/files/hakux/hdd/Partition1/UDATA/4d530004/a")
+        put("${data(X1)}/x1box/hdd.img")
+        cards["hdd.img"] = listOf("4D530064")
+        val request = collected(X1)
+        assertEquals("${data(X1)}/x1box", request.saveRoot)
+        assertEquals("x1box", request.layout)
+        assertEquals(halo, request.game)
+        assertTrue("hdd.img" in request.listing)
+    }
+
+    @Test
+    fun x1BoxWithoutAnImageHasFolders() {
+        game("a.iso", halo)
+        val drive = "/data/data/$X1/files/hakux/hdd"
+        put("$drive/Partition1/UDATA/4d530064/a")
+        put("$drive/Partition1/UDATA/4d530004/a")
+        assertEquals(setOf("UDATA/4d530064/a", "UDATA/4d530004/a"), listed(X1))
+        assertEquals("$drive/Partition1", requests.single().saveRoot)
+        // An image that the settings name counts while it is there.
+        val named = { path: String -> prefs(X1, text("hddPath", path), "x1box_prefs") }
+        named("$SHARED/Xbox/gone.img")
+        put("$drive/Partition1/UDATA/4d530064/a", "newer")
+        assertEquals("$drive/Partition1", collected(X1).saveRoot)
+        put("$SHARED/Xbox/hdd.img")
+        cards["hdd.img"] = listOf("4D530064")
+        named("$SHARED/Xbox/hdd.img")
+        assertEquals("$SHARED/Xbox", collected(X1).saveRoot)
+        put("$SHARED/Xbox/xbox.qcow2")
+        named("$SHARED/Xbox/xbox.qcow2")
+        assertTrue("hdd.img" in assertFailsWith<IOException> { run(X1) }.message.orEmpty())
+        named("$SHARED/Xbox/hdd.img")
+        // The last run's saves of the second core aren't in the image yet.
+        put("$drive/.x1box-sync")
+        assertTrue("Open X1 BOX" in assertFailsWith<IOException> { run(X1) }.message.orEmpty())
+        assertEquals(emptyList(), requests)
+    }
+
     private companion object {
+        const val X1 = "com.izzy2lost.x1box"
         const val PLAY = "com.virtualapplications.play"
         const val PICO = "io.wip.pico8"
         const val SCUMMVM = "org.scummvm.scummvm"

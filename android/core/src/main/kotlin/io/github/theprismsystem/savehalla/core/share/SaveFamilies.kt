@@ -15,6 +15,7 @@ object SaveFamilies {
             "nds" to setOf("melonds", "libretro", "melondsds", "desmume"),
             "n64" to setOf("mupen64plus_next", "mupen64plus_standalone"),
             "ps3" to setOf("aps3e", "armsx3", "rpcs3"),
+            "xbox" to setOf("hakux", "x1box"),
             "switch" to setOf("eden", "citron", "lemon", "peanuts"),
         )
 
