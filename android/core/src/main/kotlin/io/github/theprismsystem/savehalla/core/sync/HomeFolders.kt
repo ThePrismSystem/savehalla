@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameHome
+import io.github.theprismsystem.savehalla.core.definitions.GameHomes
 import io.github.theprismsystem.savehalla.core.definitions.GamePart
 import io.github.theprismsystem.savehalla.core.definitions.GamePath
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -21,7 +22,7 @@ internal class HomeFolders(
         val folder: String,
     )
 
-    private val homes = definition.saveFolders?.homes
+    private val homes = definition.saveFolders?.homes ?: GameHomes(emptyList(), emptyList())
 
     /** Where the saves of each game are, also those that aren't there yet. */
     suspend fun places(): Map<String, String> = all().reversed().flatMap(::placesOf).toMap()
@@ -47,16 +48,14 @@ internal class HomeFolders(
     }
 
     private suspend fun all(): List<Found> =
-        homes
-            ?.at
-            .orEmpty()
+        homes.at
             .filterNot { isUnsure(it) }
             .flatMap { home -> volumesOf(home).flatMap { foldersOf(it) } }
 
     private fun placesOf(found: Found): List<Pair<String, String>> =
-        homes?.places.orEmpty().mapNotNull { place ->
-            val real = place.path?.let { GamePath(it).of(found.parts) }
-            GamePath(place.at).of(found.parts)?.let { at -> real?.let { at to "${found.folder}/$it" } }
+        homes.places.mapNotNull { place ->
+            val ends = listOf(place.at, place.path.orEmpty()).mapNotNull { GamePath(it).of(found.parts) }
+            if (ends.size == 2) ends[0] to "${found.folder}/${ends[1]}" else null
         }
 
     private suspend fun isUnsure(home: GameHome): Boolean =

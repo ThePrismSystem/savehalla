@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
@@ -47,6 +48,31 @@ class GameHomesTest : ShippedSyncFixture() {
             listed(POCKET),
         )
         assertEquals("$shared/saves/$ID/user/savedata/$ID", real(save))
+    }
+
+    @Test
+    fun aGameTakenOutOfTheAppIsLeftAloneWithoutANote() {
+        zelda()
+        val build = "${data(POCKET)}/games/$ID/title.so"
+        put(build)
+        put("${data(POCKET)}/games/download-play/icon.png")
+        put("${data(POCKET)}/saves/$ID/user/savedata/$ID/main")
+        collected(POCKET)
+        File(at(build)).parentFile.deleteRecursively()
+        assertEquals(null, assertIs<SyncResult.Ran>(run(POCKET)).fallback)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun aGameWithoutAnIdIsLeftAlone() {
+        zelda()
+        put("${data(POCKET)}/games/$ID/title.so")
+        put("${data(POCKET)}/saves/$ID/user/savedata/$ID/main")
+        collected(POCKET)
+        identities.clear()
+        library.update { LibraryIndex(it.games.map { game -> game.copy(identity = null) }) }
+        run(POCKET)
+        assertEquals(emptyList(), requests)
     }
 
     @Test
