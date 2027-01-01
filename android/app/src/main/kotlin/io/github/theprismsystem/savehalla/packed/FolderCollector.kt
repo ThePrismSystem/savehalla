@@ -81,7 +81,11 @@ internal class PackedFolder(
         entry: FolderUnit.Entry,
     ) = at(path) { root, name -> entry.open().use { write(root, name, it, entry.mtimeMs) } }
 
-    fun remove(path: String) = at(path) { root, name -> remove(root, name) }
+    /** Plain access doesn't throw when it can't, and a file left behind would be part of the restored save. */
+    fun remove(path: String) =
+        at(path) { root, name ->
+            if (!remove(root, name) && mtime(root, name) != null) throw IOException("$path can't be removed")
+        }
 
     /** Removes the folders [within] the layout's that had [files] and have nothing in them now. */
     fun removeEmpty(

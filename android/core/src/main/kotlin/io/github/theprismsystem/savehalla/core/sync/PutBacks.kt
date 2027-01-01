@@ -94,8 +94,7 @@ class PutBacks(
                 mixed += key.path
                 records.update { it.withoutPutBack(key, COPY_MIXED) }
             } else if (files == null) {
-                // Nothing was left there only when the note says so.
-                val isClean = left(kept)?.values?.all { it.isNullOrEmpty() } == true
+                val isClean = isSoundOnDrive(key, kept, checkNotNull(manifest).root, access)
                 if (!isClean) onDrive += key.path
                 records.update { it.withoutPutBack(key, if (isClean) null else LEFT_ON_DRIVE) }
             } else if (savedSince(kept, files)) {
@@ -125,6 +124,35 @@ class PutBacks(
         } else {
             access
         }
+
+    /**
+     * Whether nothing half written is on the drive after the stopped restore that [kept] is of, for a game that had no
+     * save there before: nothing was written, or the player has saved since. Sigil's note of the restore has its ID.
+     */
+    private suspend fun isSoundOnDrive(
+        key: GameKey,
+        kept: KeptCopy,
+        root: String,
+        access: SaveRootAccess,
+    ): Boolean {
+        val left = left(kept)
+        val id =
+            records
+                .read()
+                .unfinished[key]
+                ?.key
+                ?.saveId
+        return when {
+            !kept.wrote || left?.values?.all { it.isNullOrEmpty() } == true -> true
+            left == null || id == null -> false
+            else ->
+                try {
+                    savedSince(kept, checkNotNull(drives).over(access, root, XboxDriveImage.gameOf(id)))
+                } catch (_: IOException) {
+                    false
+                }
+        }
+    }
 
     /**
      * Keeps a copy of the files as they are when nothing says what the restore left in them, as

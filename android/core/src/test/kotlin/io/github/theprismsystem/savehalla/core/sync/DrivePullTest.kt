@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.drive.FakeImage
@@ -146,6 +147,26 @@ class DrivePullTest : PullRunnerFixture() {
         runBlocking { puller.putBacks.pending(PKG, access) }
         assertTrue("Restore the save again" in error.orEmpty(), "$error")
         assertEquals(emptyMap(), records.read().pendingPutBacks)
+    }
+
+    @Test
+    fun aFirstSaveThatThePlayerSavedOverIsFine() {
+        image.saved = null
+        image.failure = Refusal.Io("stopped", byteArrayOf(1))
+        assertIs<PullOutcome.Incomplete>(pull(drive.name))
+        image.failure = null
+        image.saved = "played on"
+        assertEquals(PutBacks.Done(), runBlocking { puller.putBacks.pending(PKG, access) })
+        assertEquals("played on", image.saved)
+        assertEquals(null, error)
+    }
+
+    @Test
+    fun aFirstSaveKilledBeforeItsFirstWriteIsFine() {
+        image.saved = null
+        image.beforeNote = { throw OutOfMemoryError("killed") }
+        assertFailsWith<OutOfMemoryError> { pull(drive.name) }
+        assertEquals(PutBacks.Done(), runBlocking { puller.putBacks.pending(PKG, access) })
     }
 
     @Test

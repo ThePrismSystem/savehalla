@@ -27,6 +27,9 @@ object XboxDriveImage {
 
     internal fun isIn(listing: Collection<String>) = FILE in listing
 
+    /** The game with the title ID [id], which is all that the drive has of it. */
+    internal fun gameOf(id: String) = GameIdentity("xbox", id, id, id, 0)
+
     /** The game that the safety copy [unit] is of. Null for an empty one, of a game that had no save. */
     internal fun gameIn(unit: File): GameIdentity? {
         if (unit.length() == 0L) return null
@@ -39,7 +42,7 @@ object XboxDriveImage {
                     .split('/')[1]
                     .uppercase()
             }
-        return GameIdentity("xbox", id, id, id, 0)
+        return gameOf(id)
     }
 }
 
@@ -77,7 +80,7 @@ class DriveCollector(
         cardPath: String,
     ): List<String> =
         try {
-            XboxDrive(DiskImage.of(read(cardPath))).gameIds()
+            read(cardPath).use { XboxDrive(DiskImage.of(it)).gameIds() }
         } catch (e: DamagedDrive) {
             throw UnreadableCard(e.message.orEmpty()).apply { initCause(e) }
         }

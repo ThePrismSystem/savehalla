@@ -353,4 +353,22 @@ class FolderPackerTest {
         val expected = listOf("Slot/save.bin", "Slot/More/new.bin", "Other/new.bin").map { "udata/4D530064/$it" }
         assertEquals(expected.toSet(), listing().toSet())
     }
+
+    @Test
+    fun aFileThatCantBeRemovedStopsTheRestore() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        file("UDATA/4d530064/0002/SaveMeta.xbx", "an old slot")
+        val unit = File(dir, "newer.zip")
+        val entry = FolderUnit.Entry("UDATA/4d530064/TitleMeta.xbx", "newer".encodeToByteArray(), time)
+        FolderUnit.write(listOf(entry), unit)
+        val stuck =
+            object : TimedFileAccess by PlainFileAccess {
+                override fun remove(
+                    root: String,
+                    path: String,
+                ) = false
+            }
+        val result = FolderRestorer(saves) { stuck }.restore(RestoreRequest(request(), overwriteLocal = true), unit)
+        assertIs<Refusal.Io>(assertIs<RestoreResult.Refused>(result).why)
+    }
 }

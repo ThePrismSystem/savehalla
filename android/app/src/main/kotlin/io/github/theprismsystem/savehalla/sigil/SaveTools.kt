@@ -47,14 +47,21 @@ object SaveTools {
         val file =
             access.open(path.substringBeforeLast('/'), path.substringAfterLast('/'))
                 ?: throw IOException("$path is gone")
-        return ReadAt { at, length ->
-            val bytes = ByteArray(length)
-            var size = 0
-            do {
-                val count = file.read(at + size, bytes, size, length - size)
-                size += maxOf(count, 0)
-            } while (count > 0 && size < length)
-            bytes.copyOf(size)
+        return object : ReadAt {
+            override fun read(
+                at: Long,
+                length: Int,
+            ): ByteArray {
+                val bytes = ByteArray(length)
+                var size = 0
+                do {
+                    val count = file.read(at + size, bytes, size, length - size)
+                    size += maxOf(count, 0)
+                } while (count > 0 && size < length)
+                return bytes.copyOf(size)
+            }
+
+            override fun close() = file.close()
         }
     }
 

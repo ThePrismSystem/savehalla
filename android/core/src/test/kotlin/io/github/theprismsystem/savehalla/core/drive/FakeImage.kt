@@ -26,6 +26,12 @@ internal class FakeImage :
     /** Sigil's state for what is here now, when a restore of it stopped partway. */
     var unfinished: String? = null
 
+    /** How a restore ends after it has written. */
+    var failure: Refusal? = null
+
+    /** Runs when a restore is about to note what it writes. */
+    var beforeNote: () -> Unit = {}
+
     /** Runs when a restore is about to write. */
     var beforeWrite: () -> Unit = {}
 
@@ -70,11 +76,12 @@ internal class FakeImage :
         unit: File,
     ): RestoreResult {
         refusal?.let { return RestoreResult.Refused(it) }
+        beforeNote()
         request.note("${request.collect.saveRoot}/${XboxDriveImage.FILE}")
         beforeWrite()
         saved = read(unit)
         afterWrite()
-        return RestoreResult.Restored(byteArrayOf(9))
+        return failure?.let(RestoreResult::Refused) ?: RestoreResult.Restored(byteArrayOf(9))
     }
 
     companion object {
