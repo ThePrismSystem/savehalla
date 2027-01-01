@@ -1,65 +1,121 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameHome
-import io.github.theprismsystem.savehalla.core.definitions.GameHomes
 import io.github.theprismsystem.savehalla.core.definitions.GamePart
 import io.github.theprismsystem.savehalla.core.definitions.GamePath
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
-import io.github.theprismsystem.savehalla.core.definitions.expected
 import io.github.theprismsystem.savehalla.core.definitions.partsOf
 
-/** Where the saves of each game that the app has set up are, also those that aren't there yet. */
-internal suspend fun SaveRootAccess.homePlaces(
-    homes: GameHomes?,
-    file: (String) -> String,
-    read: suspend (String) -> String?,
-): Map<String, String> {
-    val found = homes?.at.orEmpty().flatMap { home -> volumesOf(home).flatMap { foldersOf(it, file, read) } }
-    val places =
-        found.flatMap { (parts, folder) ->
-            homes?.places.orEmpty().mapNotNull { place ->
-                val real = GamePath(place.path).of(parts)
-                GamePath(place.at).of(parts)?.let { at -> real?.let { at to "$folder/$it" } }
+/** Finds the folders of the games that the app of [definition] has set up. [read] gives a settings file's text. */
+internal class HomeFolders(
+    private val access: SaveRootAccess,
+    private val definition: EmulatorDefinition,
+    private val file: (String) -> String,
+    private val read: suspend (String) -> String?,
+) {
+    private class Found(
+        val parts: Map<GamePart, String>,
+        val folder: String,
+    )
+
+    private val homes = definition.saveFolders?.homes
+
+    /** Where the saves of each game are, also those that aren't there yet. */
+    suspend fun places(): Map<String, String> = all().reversed().flatMap(::placesOf).toMap()
+
+    /** What to tell the player of the games that don't sync, or that sync from one of several folders. */
+    suspend fun notes(): List<String> {
+        val unsure =
+            homes
+                ?.at
+                .orEmpty()
+                .filter { isUnsure(it) }
+                .map { file(it.path) }
+        val twice =
+            all()
+                .groupBy { placesOf(it).map { (at, _) -> at } }
+                .values
+                .filter { it.size > 1 }
+                .map { it.first().folder }
+        return unsure.map {
+            "${definition.name} has more than one save folder for the game in $it. SaveHalla can't tell which one it " +
+                "uses, so it leaves that game alone."
+        } + twice.map { "${definition.name} has one game in more than one folder. Only the save in $it syncs." }
+    }
+
+    private suspend fun all(): List<Found> =
+        homes
+            ?.at
+            .orEmpty()
+            .filterNot { isUnsure(it) }
+            .flatMap { home -> volumesOf(home).flatMap { foldersOf(it) } }
+
+    private fun placesOf(found: Found): List<Pair<String, String>> =
+        homes?.places.orEmpty().mapNotNull { place ->
+            val real = place.path?.let { GamePath(it).of(found.parts) }
+            GamePath(place.at).of(found.parts)?.let { at -> real?.let { at to "${found.folder}/$it" } }
+        }
+
+    private suspend fun isUnsure(home: GameHome): Boolean =
+        home.unless
+            ?.let { access.walk(file(it), 1) }
+            ?.entries
+            .orEmpty()
+            .isNotEmpty()
+
+    /** [home] on each storage volume, when it can be on any. */
+    private suspend fun volumesOf(home: GameHome): List<GameHome> =
+        if (VOLUME !in home.marker) {
+            listOf(home)
+        } else {
+            (listOf(PathTemplate.SHARED) + access.cards()).map {
+                home.copy(marker = home.marker.replace(VOLUME, it), path = home.path.replace(VOLUME, it))
             }
         }
-    return places.reversed().toMap()
+
+    /** The games that have [home]. */
+    private suspend fun foldersOf(home: GameHome): List<Found> {
+        val named = home.from?.let { from -> read(from.file)?.let { from.rootFrom(it, folderOf(file(from.file))) } }
+        named?.let { access.offMissingCard(listOf(it)) }?.let { throw cardOut(definition, it) }
+        val path = GamePath(named ?: file(home.path))
+        val own = home.saveId?.let { mapOf(GamePart.SAVE_ID to it) }.orEmpty()
+        return matching(named ?: file(home.marker)).flatMap { found ->
+            val folder = path.of(found) ?: return@flatMap emptyList()
+            val games = home.games?.let { matching("$folder/$it") } ?: listOf(found)
+            games.map { Found(it[GamePart.TITLE_ID]?.let(::partsOf).orEmpty() + it + own, folder) }
+        }
+    }
+
+    /** What each file or folder at the [GamePath] [template] tells of its game. */
+    private suspend fun matching(template: String): List<Map<GamePart, String>> {
+        val path = GamePath(template)
+        val there =
+            if (path.fixed == template) {
+                listOf(template).filter { access.exists(it) }
+            } else {
+                val walked = access.walk(path.fixed, path.depth)?.entries.orEmpty()
+                walked.map { "${path.fixed}/${it.path}" }.sorted()
+            }
+        return there.mapNotNull(path::match)
+    }
+
+    private fun folderOf(file: String) = file.substringBeforeLast('/')
+
+    private companion object {
+        const val VOLUME = "{volume}"
+    }
 }
 
-/** [home] on each storage volume, when it can be on any. */
-private suspend fun SaveRootAccess.volumesOf(home: GameHome): List<GameHome> =
-    if (VOLUME !in home.marker) {
-        listOf(home)
-    } else {
-        (listOf(PathTemplate.SHARED) + cards()).map {
-            home.copy(marker = home.marker.replace(VOLUME, it), path = home.path.replace(VOLUME, it))
-        }
-    }
-
-/** The games that have [home], each with the parts that its path tells of it. */
-private suspend fun SaveRootAccess.foldersOf(
-    home: GameHome,
-    file: (String) -> String,
-    read: suspend (String) -> String?,
-): List<Pair<Map<GamePart, String>, String>> {
-    val named =
-        home.from?.let { from ->
-            read(from.file)?.let { from.rootFrom(it, file(from.file).substringBeforeLast('/')) }
-        }
-    val marker = GamePath(named ?: file(home.marker))
-    val path = GamePath(named ?: file(home.path))
-    val there =
-        if (marker.fixed == (named ?: file(home.marker))) {
-            listOf(marker.fixed).filter { exists(it) }
-        } else {
-            walk(marker.fixed, marker.depth)?.entries.orEmpty().map { "${marker.fixed}/${it.path}" }
-        }
-    val own = home.saveId?.let { mapOf(GamePart.SAVE_ID to it) }.orEmpty()
-    return there.mapNotNull(marker::match).mapNotNull { found ->
-        val parts = found[GamePart.TITLE_ID]?.let(::partsOf).orEmpty() + found + own
-        path.of(parts)?.let { parts to it }
-    }
+internal fun SaveRootAccess.homeFolders(
+    definition: EmulatorDefinition,
+    pkg: String,
+    root: String,
+): HomeFolders {
+    val file = { template: String -> PathTemplate.resolve(template, pkg, root = root) }
+    return HomeFolders(this, definition, file) { readSettings(file(it)) }
 }
 
 /** The games of [all] that the app plays: all of them, or those with a folder of their own, which [redirects] tell. */
@@ -73,4 +129,25 @@ internal fun EmulatorDefinition.withHome(
     }
 }
 
-private const val VOLUME = "{volume}"
+/**
+ * What to tell the player when games that synced before had their folders on an SD card that isn't in. Throws when
+ * a save there is still to be put back: without its folder, that would be forgotten.
+ */
+internal suspend fun SaveRootAccess.homesOnMissingCard(
+    definition: EmulatorDefinition,
+    pkg: String,
+    records: SyncRecords,
+    redirects: Redirects,
+): String? {
+    if (definition.saveFolders?.homes == null) return null
+    val off =
+        records.games
+            .filterKeys { it.pkg == pkg }
+            .filterValues { game -> game.snapshot.keys.none { redirects.folderOf(it) != null } }
+            .mapNotNull { (key, game) -> offMissingCard(game.saveFolders.toList())?.let { key to it } }
+            .toMap()
+    off.entries.firstOrNull { it.key in records.pendingPutBacks }?.let { throw cardOut(definition, it.value) }
+    return off.values.firstOrNull()?.let {
+        "${definition.name} had saves in $it, on an SD card that isn't in. Those games don't sync until it is."
+    }
+}

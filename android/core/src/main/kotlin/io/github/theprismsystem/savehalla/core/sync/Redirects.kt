@@ -74,7 +74,8 @@ suspend fun SaveRootAccess.redirectsFor(
             .orEmpty()
     val others =
         cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
-            gamePlaces(folders.places, file) + homePlaces(folders.homes, file, read) + firstLooks(definition, read) +
+            gamePlaces(folders.places, file) + homeFolders(definition, pkg, root).places() +
+            firstLooks(definition, read) +
             gameNands(definition, pkg, root) +
             gameCards(definition, pkg, root)
     val own = definition.gameSettings
@@ -162,13 +163,13 @@ private suspend fun SaveRootAccess.gameCards(
     return cards.filter { (_, path) -> exists(path) }.toMap()
 }
 
-private fun cardOut(
+internal fun cardOut(
     definition: EmulatorDefinition,
     path: String,
 ) = IOException("Can't find ${definition.name}'s saves in $path. Put back the SD card they're on, then sync again.")
 
 /** The first of [paths] on a removable volume, such as `/storage/1234-ABCD`, that isn't there. */
-private suspend fun SaveRootAccess.offMissingCard(paths: List<String>): String? =
+internal suspend fun SaveRootAccess.offMissingCard(paths: List<String>): String? =
     paths.firstOrNull { path -> volumeOf(path)?.let { !exists(it) } == true }
 
 private fun volumeOf(path: String): String? {

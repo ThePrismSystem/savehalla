@@ -2,8 +2,13 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import java.io.File
+import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 /** Apps that play only the games they have set up, each in a folder of its own. */
 class GameHomesTest : ShippedSyncFixture() {
@@ -14,7 +19,7 @@ class GameHomesTest : ShippedSyncFixture() {
 
     private fun zelda() = game("a.3ds", GameIdentity("3ds", ID, "00040000/00033500", ID, 0))
 
-    private fun listed(pkg: String) = collected(pkg).listing.filterNot { it.endsWith("/") }.toSet()
+    private fun listed(pkg: String) = collected(pkg).listing.filter { it.startsWith("sdmc/") && !it.endsWith("/") }.toSet()
 
     /** The real path of [at], below the save root, in the last run. */
     private fun real(at: String) = requests.single().redirects[at]
@@ -66,6 +71,9 @@ class GameHomesTest : ShippedSyncFixture() {
     fun ctrnativeNamesFoldersAsThePlayerDid() {
         zelda()
         val user = "${data(CTR)}/Zelda/user"
+        put("${data(CTR)}/Zelda/rom.3ds")
+        // A copy that the app doesn't list has no game file.
+        put("${data(CTR)}/Backup/user/savedata/$ID/main", "old")
         put("$user/savedata/$ID/main")
         put("$user/savedata/$ID.format")
         put("$user/savedata/$ID.secure")
@@ -78,6 +86,9 @@ class GameHomesTest : ShippedSyncFixture() {
     fun ctrnativeHasItsFirstGameInTheAppsFolder() {
         zelda()
         put("${data(CTR)}/user/savedata/$ID/main")
+        run(CTR)
+        assertEquals(emptyList(), requests)
+        put("${data(CTR)}/rom.3ds")
         assertEquals(setOf("$save/main"), listed(CTR))
         assertEquals("${data(CTR)}/user/savedata/$ID", real(save))
     }
@@ -113,6 +124,80 @@ class GameHomesTest : ShippedSyncFixture() {
         put("$SHARED/Wii/title/00010004/524d4350/data/rksys.dat")
         run(WIIDS)
         assertEquals("$SHARED/Wii/title/00010004/524d4350/data", real("Wii/title/00010004/524d4350/data"))
+    }
+
+    @Test
+    fun wiidsGamesWithSeveralSaveFoldersAreLeftAlone() {
+        val base = "${data(WIIDS)}/nsmbw"
+        put("/data/data/$WIIDS/files/keep")
+        game("mario.iso", wii("SMNE", "00010000"))
+        put("$base/NAND/title/00010000/534d4e45/data/wiimj2d.sav")
+        put("$base/Saves/0123456789abcdef/NAND/title/00010000/534d4e45/data/wiimj2d.sav")
+        val result = assertIs<SyncResult.Ran>(run(WIIDS))
+        assertEquals(emptyList(), requests)
+        assertContains(result.fallback.orEmpty(), "WiiDS has more than one save folder for the game in $base/NAND")
+    }
+
+    @Test
+    fun aNandOnACardThatIsOutStopsTheSync() {
+        val kart = "/data/data/$WIIDS/files/WiiCompiled"
+        game("kart.iso", wii("RMCP", "00010004"))
+        put("$kart/NAND/title/00010004/524d4350/data/rksys.dat")
+        put("$kart/Config.toml", "[paths]\nnand_root = \"$CARD/Wii\"\n")
+        assertContains(assertFailsWith<IOException> { run(WIIDS) }.message.orEmpty(), "Put back the SD card")
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun aNandFolderCanBeBelowTheSettingsFile() {
+        val kart = "/data/data/$WIIDS/files/WiiCompiled"
+        game("kart.iso", wii("RMCP", "00010004"))
+        put("$kart/Config.toml", "[paths]\nnand_root = \"Mine\"\n")
+        put("$kart/Mine/title/00010004/524d4350/data/rksys.dat")
+        run(WIIDS)
+        assertEquals("$kart/Mine/title/00010004/524d4350/data", real("Wii/title/00010004/524d4350/data"))
+    }
+
+    @Test
+    fun aGameInTwoFoldersIsNamed() {
+        zelda()
+        listOf(data(POCKET), "$SHARED/PocketNative").forEach {
+            put("$it/games/$ID/title.so")
+            put("$it/saves/$ID/user/savedata/$ID/main")
+        }
+        val result = assertIs<SyncResult.Ran>(run(POCKET))
+        assertEquals("$SHARED/PocketNative/saves/$ID/user/savedata/$ID", real(save))
+        assertContains(result.fallback.orEmpty(), "Only the save in $SHARED/PocketNative/saves/$ID/user syncs.")
+    }
+
+    @Test
+    fun aGameOnACardThatIsOutIsNamedAndWaitsToBePutBack() {
+        zelda()
+        sdCards = listOf(CARD)
+        put("${data(POCKET)}/config/icon.png")
+        put("$CARD/PocketNative/games/$ID/title.so")
+        put("$CARD/PocketNative/saves/$ID/user/savedata/$ID/main")
+        collected(POCKET)
+        sdCards = emptyList()
+        File(at(CARD)).deleteRecursively()
+        val key =
+            stores.records
+                .read()
+                .games.keys
+                .single()
+        val result = assertIs<SyncResult.Ran>(run(POCKET))
+        assertContains(
+            result.fallback.orEmpty(),
+            "Pocket Native had saves in $CARD/PocketNative/saves/$ID/user/savedata",
+        )
+        stores.records.update { it.copy(pendingPutBacks = mapOf(key to "/safety/copy")) }
+        assertFailsWith<IOException> { run(POCKET) }
+        assertEquals(
+            setOf(key),
+            stores.records
+                .read()
+                .pendingPutBacks.keys,
+        )
     }
 
     private fun wii(
