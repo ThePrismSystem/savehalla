@@ -105,7 +105,15 @@ class EmulatorFolders(
                     walks.any { it.second?.truncated == true } &&
                         found.none { it.path == game.path }
                 }
-            val games = found.map { it.copy(savedIn = before[it.path]?.savedIn.orEmpty()) }
+            val games =
+                found.map { game ->
+                    val known = before[game.path]
+                    when {
+                        known == null -> game
+                        known.size == game.size && known.mtimeMs == game.mtimeMs -> known
+                        else -> game.copy(savedIn = known.savedIn, onlyInRomm = known.onlyInRomm)
+                    }
+                }
             index.copy(games = (others + games + unseen).sortedBy { it.path })
         }
     }

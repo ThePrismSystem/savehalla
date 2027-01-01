@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
@@ -104,14 +105,23 @@ internal class SavedGames(
 
     /** Notes the games with a save that turned up in [area] since [find]. */
     private fun findNewIn(area: SaveArea) {
+        // When [area] is the part of an app for one console, the shelf lacks the games of the others. A game that
+        // turned out to be of another system isn't on it either, but the library still has that one as it was.
+        val mine = shelf.all.map { it.path }.toSet()
+        val all =
+            shelf.all +
+                stores.library
+                    .read()
+                    .games
+                    .filter { it.path !in mine && !definition.plays(it) }
         val noted =
-            shelf.all
+            all
                 .filter { pkg in it.savedIn }
                 .map { it.path }
                 .toSet()
         val fresh = gamesIn(area).filter { it.path !in noted || pkg in it.onlyInRomm }.mapNotNull(shelf::open)
         val away =
-            shelf.all
+            all
                 .filter { pkg in it.onlyInRomm }
                 .map { it.path }
                 .toSet()
@@ -148,7 +158,7 @@ internal class SavedGames(
         val claims = area.claims()
         // Any game of the system can have a save on a card for all, so its first owner isn't its only one.
         val forAll = claims.filter { SaveLocator.isSharedVolume(it.path) }.toSet()
-        val (unread, read) = shelf.all.partition { it.identity == null && shelf.isUnread(it) }
+        val (unread, read) = shelf.all.filter(area::mayHold).partition { it.identity == null && shelf.isUnread(it) }
         val owned = read.associateWith { area.claimsOf(it, claims) }.filterValues { it.isNotEmpty() }
         val left =
             (
@@ -188,7 +198,9 @@ internal class SavedGames(
             if (nobodys.isEmpty()) {
                 emptyList()
             } else {
-                shelf.all.filter { it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null }
+                shelf.all.filter {
+                    area.mayHold(it) && it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null
+                }
             }
         return found + nameless
     }

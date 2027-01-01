@@ -241,6 +241,25 @@ class PartsSyncTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun onlyTheGamesWithASaveCountAsSaved() {
+        game("platinum.nds", platinum)
+        game("pearl.nds", GameIdentity("nds", "41504145", "APAE", "APAE", 0), id = 21)
+        put("${games.path}/platinum.sav")
+        put("$app/roms/Ruby (USA).gba")
+        put("$app/roms/White (USA).nds")
+        put("$app/n3ds/$CONSOLE/title/00040000/001b5000/data/00000001/main")
+        collected(DAISY)
+        assertEquals(
+            listOf("platinum.nds"),
+            stores.library
+                .read()
+                .games
+                .filter { DAISY in it.savedIn }
+                .map { it.path.substringAfterLast('/') },
+        )
+    }
+
+    @Test
     fun anAppWithSharedStorageAlsoHasAFolderOfItsOwn() {
         game("emerald.gba", emerald)
         put("/data/data/$DAISY/files/profileInstalled")

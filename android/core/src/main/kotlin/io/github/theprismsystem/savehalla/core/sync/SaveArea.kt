@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.isUnplayable
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.withStemIdentity
@@ -41,6 +42,9 @@ internal sealed class SaveArea(
         private val folders: List<String>,
         cardIds: (String) -> List<String>,
     ) : SaveArea(definition, snapshot, cardIds) {
+        /** Whether [game] can have a save here. An app can have a place like this for just one of its consoles. */
+        fun mayHold(game: LocalGame): Boolean = definition.plays(game)
+
         fun claims(): Set<SaveClaim> {
             definition.packedIn(snapshot.files)?.let { packed ->
                 return (snapshot.files.filter(packed.ofAny::holds) + states).map { SaveClaim(it) }.toSet()
