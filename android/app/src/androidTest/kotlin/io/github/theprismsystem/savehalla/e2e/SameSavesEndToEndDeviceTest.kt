@@ -53,6 +53,8 @@ class SameSavesEndToEndDeviceTest {
     /** What SaveHalla knows of the shared saves, for a failure's message. */
     private fun known() = "${e2e.graph.shared.read()} ${e2e.graph.records.read().games}"
 
+    private fun newestInRomm() = data(e2e.admin().content(rommSaves().maxOf { it.getInt("id") }))
+
     private fun rommSaves() = e2e.admin().let { it.saves(it.romId(DISC)) }
 
     @Test
@@ -141,8 +143,8 @@ class SameSavesEndToEndDeviceTest {
             val older = e2e.playOnce()
             e2e.await("the first save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().isNotEmpty() }
             runBlocking { shares.copy(path, STAND_IN_PACKAGE, listOf(SECOND_PACKAGE)) }
-            e2e.playOnce()
-            e2e.await("the newer save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().size == 2 }
+            val newer = e2e.playOnce()
+            e2e.await("the newer save in RomM", UPLOAD_TIMEOUT_MS) { newestInRomm().contentEquals(data(newer)) }
             e2e.graph.settings.update { it.copy(sameSaves = SameSaves(all = true)) }
             runBlocking { shares.run() }
 
@@ -155,8 +157,7 @@ class SameSavesEndToEndDeviceTest {
             shares.answer(path, SECOND_PACKAGE, hashes.getValue(SECOND_PACKAGE), hashes.values.toSet())
             runBlocking { shares.run() }
             e2e.await("the older save as RomM's newest", UPLOAD_TIMEOUT_MS, ::known) {
-                val newest = rommSaves().maxBy { it.getInt("id") }
-                data(e2e.admin().content(newest.getInt("id"))).contentEquals(data(older))
+                newestInRomm().contentEquals(data(older))
             }
             // Neither emulator's next sync takes the other save back.
             listOf(STAND_IN_PACKAGE, SECOND_PACKAGE).forEach { SyncEmulatorWorker.enqueue(context, it) }
