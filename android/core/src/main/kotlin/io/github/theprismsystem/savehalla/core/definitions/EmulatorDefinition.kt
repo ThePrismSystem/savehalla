@@ -55,6 +55,8 @@ data class EmulatorDefinition(
     val folderGames: List<String> = emptyList(),
     /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
     val installedGames: List<String> = emptyList(),
+    /** Folders below the save root with games that the app copied there. Only for [fileSaves], as none is opened. */
+    val ownGames: List<String> = emptyList(),
     /** While this file is there, a [PathTemplate], the app has saves that it still has to put in place itself. */
     val unfinished: String? = null,
     /** ScummVM's `scummvm.ini`, a [PathTemplate], which has its games with the folder of each. */

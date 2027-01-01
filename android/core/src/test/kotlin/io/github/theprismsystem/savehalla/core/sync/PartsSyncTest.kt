@@ -186,6 +186,29 @@ class PartsSyncTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun aGameThatTheAppCopiedToItsOwnFolderSyncs() {
+        roms += rom(20, null, "gba").copy(name = "Ruby", fsName = "Ruby (USA).7z")
+        put("$app/roms/Ruby (USA).gba")
+        put("$app/roms/notes.txt")
+        put("$app/saves/Ruby (USA).sav")
+        val save = collected(DAISY)
+        assertEquals("$app/roms/Ruby (USA).gba", save.contentPath)
+        assertEquals("$app/saves", save.saveRoot)
+        assertEquals(
+            listOf(DAISY),
+            stores.library
+                .read()
+                .games
+                .map { it.installedBy },
+        )
+        run(DAISY)
+        assertEquals(emptyList(), requests)
+        File(at("$app/roms/Ruby (USA).gba")).delete()
+        run(DAISY)
+        assertEquals(emptyList(), stores.library.read().games)
+    }
+
+    @Test
     fun aDsGameHasItsSaveBesideItFirst() {
         game("platinum.nds", platinum)
         put("$app/saves/platinum.sav")

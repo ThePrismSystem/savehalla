@@ -29,6 +29,7 @@ class EmulatorFolders(
     ) {
         noteFolders(definition, pkg, root, access)
         definition.gameList?.let { noteListed(definition, PathTemplate.resolve(it, pkg), pkg, access) }
+        if (definition.ownGames.isNotEmpty()) noteOwn(definition, pkg, root, access)
         if (definition.installedGames.isNotEmpty()) {
             val tmp = Files.createTempDirectory("installed").toFile()
             try {
@@ -61,6 +62,51 @@ class EmulatorFolders(
                     LocalGame(folder, 0, 0, platform, game, null, true, pkg, scanner.version)
                 }
             index.copy(games = others + games)
+        }
+    }
+
+    /** Keeps the game files in the app's own folders. Their names are all that the saves need. */
+    private suspend fun noteOwn(
+        definition: EmulatorDefinition,
+        pkg: String,
+        root: String,
+        access: SaveRootAccess,
+    ) {
+        val cores = definition.fileSaves?.cores.orEmpty()
+        val platforms =
+            definition.extensions
+                .filterKeys { it in cores }
+                .flatMap { (platform, endings) -> endings.map { it to platform } }
+                .toMap()
+        val walks = definition.ownGames.map { it to access.walk("$root/$it", 1) }
+        val found =
+            walks.flatMap { (folder, walked) ->
+                walked?.entries.orEmpty().filter { !it.isDirectory }.mapNotNull { file ->
+                    platforms[file.path.substringAfterLast('.', "").lowercase()]?.let { platform ->
+                        LocalGame(
+                            "$root/$folder/${file.path}",
+                            file.size,
+                            file.mtimeMs,
+                            platform,
+                            null,
+                            null,
+                            installedBy = pkg,
+                            identifiedBy = scanner.version,
+                        )
+                    }
+                }
+            }
+        stores.library.update { index ->
+            val (own, others) = index.games.partition { it.installedBy == pkg }
+            val before = own.associateBy { it.path }
+            // Games that a listing which stopped short leaves out may still be there.
+            val unseen =
+                own.filter { game ->
+                    walks.any { it.second?.truncated == true } &&
+                        found.none { it.path == game.path }
+                }
+            val games = found.map { it.copy(savedIn = before[it.path]?.savedIn.orEmpty()) }
+            index.copy(games = (others + games + unseen).sortedBy { it.path })
         }
     }
 
