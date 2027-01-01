@@ -1,30 +1,13 @@
 {
-  "id": "pcsx2",
-  "name": "NetherSX2 and ARMSX2",
+  "id": "armsx2",
+  "name": "ARMSX2",
+  "family": "pcsx2",
   "packages": [
-    "xyz.aethersx2.android",
     "com.armsx2",
     "com.armsx2.nightly"
   ],
   "names": {
-    "xyz.aethersx2.android": "NetherSX2",
-    "com.armsx2": "ARMSX2",
     "com.armsx2.nightly": "ARMSX2 Nightly"
-  },
-  "layout": "pcsx2_standalone",
-  "platforms": [
-    "ps2"
-  ],
-  "extensions": {
-    "ps2": [
-      "iso",
-      "chd",
-      "cso",
-      "zso",
-      "gz",
-      "bin",
-      "cue"
-    ]
   },
   "saveRootFrom": [
     {
@@ -35,9 +18,6 @@
       }
     }
   ],
-  "saveRoot": [
-    "{android_data}/files"
-  ],
   "saveFolders": {
     "moves": [
       {
@@ -47,14 +27,6 @@
             "setting": {
               "file": "{root}/PCSX2-Android.ini",
               "format": "ini",
-              "section": "Folders",
-              "key": "MemoryCards"
-            }
-          },
-          {
-            "setting": {
-              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-              "format": "prefs",
               "section": "Folders",
               "key": "MemoryCards"
             }
@@ -72,14 +44,6 @@
               "section": "Folders",
               "key": "Savestates"
             }
-          },
-          {
-            "setting": {
-              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-              "format": "prefs",
-              "section": "Folders",
-              "key": "Savestates"
-            }
           }
         ],
         "relativeTo": ""
@@ -94,24 +58,11 @@
               "section": "Folders",
               "key": "GameSettings"
             }
-          },
-          {
-            "setting": {
-              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-              "format": "prefs",
-              "section": "Folders",
-              "key": "GameSettings"
-            }
           }
         ],
         "relativeTo": ""
       }
     ]
-  },
-  "gameSettings": {
-    "folder": "gamesettings",
-    "naming": "serial-crc",
-    "gameList": "{app_data}/cache/gamelist.cache"
   },
   "ownCards": {
     "file": "{app_data}/shared_prefs/ARMSX2.xml",
@@ -121,24 +72,6 @@
     "card": "{serial}.ps2"
   },
   "options": [
-    {
-      "setting": {
-        "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-        "format": "prefs",
-        "section": "MemoryCards",
-        "key": "Slot1_Filename"
-      },
-      "option": "Slot1_Filename"
-    },
-    {
-      "setting": {
-        "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-        "format": "prefs",
-        "section": "MemoryCards",
-        "key": "Slot2_Filename"
-      },
-      "option": "Slot2_Filename"
-    },
     {
       "setting": {
         "file": "{root}/PCSX2-Android.ini",
@@ -176,31 +109,11 @@
       "option": "Slot2_Filename"
     }
   ],
-  "states": [
-    {
-      "folder": "sstates",
-      "pattern": "^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$",
-      "id": "TITLE_ID"
-    }
-  ],
   "stateMakers": {
-    "xyz.aethersx2.android": "nethersx2",
     "com.armsx2": "armsx2",
     "com.armsx2.nightly": "armsx2"
   },
   "gameFolders": [
-    {
-      "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-      "format": "prefs",
-      "section": "GameList",
-      "key": "RecursivePaths"
-    },
-    {
-      "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-      "format": "prefs",
-      "section": "GameList",
-      "key": "Paths"
-    },
     {
       "file": "{app_data}/shared_prefs/ARMSX2.xml",
       "format": "prefs-list",
@@ -212,14 +125,11 @@
       "key": "roms"
     }
   ],
+  "gamePreferences": {
+    "file": "{app_data}/shared_prefs/ARMSX2.xml",
+    "keyPrefix": "config.game."
+  },
   "sources": [
-    "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
-    "pcsx2/SaveState.h and SaveState.cpp: each state holds g_SaveVersion, and one of another version doesn't load",
-    "NetherSX2 v2.2n-4248, MemoryCardNamePreference.smali: its user folder is getExternalFilesDir(null) and its settings are shared preferences named <section>/<key>, such as MemoryCards/Slot1_Filename; it has no inis/PCSX2.ini",
-    "NetherSX2 v2.2n-4248, NativeLibrary.smali: a game's own settings are gamesettings/<CRC>.ini",
-    "NetherSX2 v2.2n-4248, cache/gamelist.cache: GLCE, a version, then for each game its path, serial and title as length and text, type, region, size, date, CRC and compatibility, all little-endian",
-    "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards",
-    "NetherSX2 v2.2n-4248: game folders are the string sets GameList/RecursivePaths and GameList/Paths in its preferences, as in DuckStation",
     "ARMSX2 platforms/android MainActivityRuntime.kt: the systemDir preference in shared_prefs/ARMSX2.xml is the data folder, an absolute path or, in older versions, a document tree link; unset means getExternalFilesDir(null)",
     "ARMSX2 platforms/android/app/src/main/cpp/native-lib.cpp: PCSX2's settings are <data folder>/PCSX2-Android.ini, the base settings layer, and a game's own are gamesettings/<serial>_<CRC>.ini, read as the game layer",
     "ARMSX2 pcsx2/Pcsx2Config.cpp EmuFolders::LoadConfig: [Folders] MemoryCards, Savestates and GameSettings (defaults memcards, sstates and gamesettings), a relative path being below the data folder",
@@ -228,9 +138,5 @@
     "ARMSX2 platforms/android Settings.kt applyTo and native-lib.cpp setSetting and commitSettings: each game's resolved settings go into the base layer, which is saved, so PCSX2-Android.ini names the card of the game run last",
     "ARMSX2 platforms/android Settings.kt hasOwnCard and withOwnCard: with the memcard.perGame preference on, a game whose slot 1 is still mcd001.ps2 plays <serial>.ps2",
     "ARMSX2 platforms/android ConfigStore.kt keyForGame: a game's own settings are a JSON object with only what differs, in the config.game.<serial> preference of shared_prefs/ARMSX2.xml"
-  ],
-  "gamePreferences": {
-    "file": "{app_data}/shared_prefs/ARMSX2.xml",
-    "keyPrefix": "config.game."
-  }
+  ]
 }

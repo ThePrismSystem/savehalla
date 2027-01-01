@@ -144,7 +144,7 @@ class ResolvedDefinitionsTest {
                 it.saveModel,
                 it.gameSettings,
                 it.ownCards,
-                it.unread,
+                it.unread.map { saves -> saves.copy(note = saves.note.replace("{name}", it.name)) },
                 it.zipped,
                 it.keyFile?.let { key -> PathTemplate.resolve(key, pkg) },
                 it.unplayable,

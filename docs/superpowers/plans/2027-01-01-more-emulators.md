@@ -83,17 +83,19 @@ Unit tests run with `cd android && nice timeout 600 ./gradlew :core:test --tests
 
 **Interfaces:** Produces `internal fun withFamily(own: JsonObject, family: (String) -> JsonObject): JsonObject`.
 
-- [ ] Tests: `aFieldReplacesThatOfTheBase`, `sourcesAreAddedTogether`, `aFamilyOfAFamilyFails`, `anUnknownFamilyFails`, `everyFileIsListed`.
-- [ ] Move Eden, Azahar, Cemu, Peanuts Native, Banana Native, Asterwake, aPS3e and ARMSX3 to families. Eden Duo and Azahar RF get their own files.
+- [ ] Tests: `aFieldReplacesThatOfTheFamily`, `sourcesAreAddedTogether`, `aFamilyIsThereAndHasNoFamilyItself`, `everyFileIsListed`.
+- [ ] Move Peanuts Native, Banana Native, Asterwake, aPS3e, ARMSX3, NetherSX2 and ARMSX2 to families. Another family comes with its second definition.
 
 ### Task 2.3: `Setting`
 
 **Files:** Create `C/definitions/Setting.kt`. Modify `SaveRootSource.kt`, `GameFolderSource.kt`, `EmulatorDefinition.kt` and all definitions. Test: `T/definitions/SettingTest.kt`, which takes over the format cases of `SaveRootSourceTest` and `GameFolderSourceTest`.
 
-**Interfaces:** Produces `data class Setting(file, format, section?, key?, keyPattern?, element?, onlyIf?, repeated: Repeated = FIRST)` with `fun value(text: String): String?` and `fun values(text: String): List<String>`. `OptionSource` uses `LAST`. `SaveRootSource(setting, subfolder?, folder?, ownFolder?)` keeps what a path means.
+**Interfaces:** Produces `data class Setting(file, format, key?, section?, keyPattern?, element?, onlyIf?)` with `fun value(text: String): String?` and `fun values(text: String): List<String>`. `SaveRootSource(setting, subfolder?, folder?, ownFolder?)` keeps what a path means.
 
-- [ ] Test `aRepeatedKeyTakesTheOneItIsSetTo`, and one case for each format.
+- [ ] Test `aRepeatedKeyTakesTheLastOne`, and one case for each format.
 - [ ] Remove `OptionFormat`, `GameFolderSource` and the parsers in `SaveRootSource`.
+
+PR 2 ends here, with Task 2.6. Tasks 2.4, 2.5 and 2.7 are a pull request of their own, `refactor/definition-places`.
 
 ### Task 2.4: Paths with a game's parts
 

@@ -137,7 +137,7 @@ data class GamePreferences(
     val keyPrefix: String,
 )
 
-/** Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player. */
+/** Files whose path below the save root matches [pattern] aren't backed up. [note] tells the player, `{name}` standing for the emulator. */
 @Serializable
 data class UnreadSaves(
     val pattern: String,
@@ -146,7 +146,12 @@ data class UnreadSaves(
 
 /** What to tell the player about saves among [files], paths below the save root, that aren't backed up. */
 fun EmulatorDefinition.unreadNotes(files: List<String>): List<String> =
-    unread.filter { saves -> Regex(saves.pattern).let { pattern -> files.any(pattern::matches) } }.map { it.note }
+    unread
+        .filter { saves ->
+            Regex(saves.pattern).let { pattern ->
+                files.any(pattern::matches)
+            }
+        }.map { it.note.replace("{name}", name) }
 
 /**
  * Sigil's options for this emulator. [read] gives a file's text by its [PathTemplate], or null.

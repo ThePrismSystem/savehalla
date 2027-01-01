@@ -149,7 +149,7 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
     /** The card in slot 1 sigil gets for an ARMSX2 game, with per-game cards on if [perGame]. */
     private fun armsx2Slot1(perGame: Boolean): String? {
         val data = File(dir, "armsx2").apply { mkdirs() }
-        val pcsx2 = DefinitionLoader.loadAll().single { it.id == "pcsx2" }
+        val pcsx2 = DefinitionLoader.loadAll().single { it.id == "armsx2" }
         // The preferences are in ARMSX2's private folder. Here they are beside its data.
         val prefs = "{root}/ARMSX2.xml"
         val armsx2 =

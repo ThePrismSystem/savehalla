@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/** Known Android emulators by package, from muninn's player catalog (MIT, same author). */
+/** Android emulators that SaveHalla can name but doesn't support, from muninn's player catalog (MIT, same author). */
 object EmulatorCatalog {
     @Serializable
     private data class Player(

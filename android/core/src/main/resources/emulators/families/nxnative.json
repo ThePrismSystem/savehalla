@@ -1,0 +1,24 @@
+{
+  "layout": "peanuts",
+  "saveRoot": [
+    "{android_data}/files",
+    "{app_data}/files"
+  ],
+  "saveFolders": {
+    "perGame": {
+      "file": "{app_data}/shared_prefs/launcher.xml",
+      "keyPrefix": "folder_save_"
+    }
+  },
+  "unread": [
+    {
+      "pattern": "saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+",
+      "note": "{name} has saves of more than one user. SaveHalla backs up the first user's only."
+    }
+  ],
+  "sources": [
+    "Asterwake android/app/src/main/java/dev/nxnative/android/AppStorage.java: a game's save is saves/<title id> in getExternalFilesDir, else the private files folder, with saves/<title id>_device beside it",
+    "Asterwake Folders.java and GameActivity.saveDir: a picked save folder is folder_save_<title id> in shared_prefs/launcher.xml, used as the save itself",
+    "Users.java and UserSaveDirs.java: another user's save is <save folder>_user_<user ID>, and the first user's is the save folder itself"
+  ]
+}

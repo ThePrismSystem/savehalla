@@ -21,6 +21,7 @@
     "hakuX android/app/src/main/java/com/rfandango/haku_x/data/hdd/HddStore.kt and XboxHdd.kt: the core keeps the Xbox drive as folders in files/native/hdd, one Partition<n> folder per partition; E: is Partition1, with saves in UDATA/<title id>/ and a title's data in TDATA/<title id>/, names matched without case",
     "hakuX android/app/src/main/java/com/rfandango/haku_x/data/GameScanner.kt: games are .iso, .xiso, .cso and .cci files; SaveHalla reads the .iso and .xiso ones",
     "argosy-sigil 2.0.0 docs/platforms/xbox.md: the unit is a zip of UDATA/<save id>/ and TDATA/<save id>/ with each file's time; sigil reads them only from a disk image, so SaveHalla builds this unit from the folders itself",
-    "RomM 5.5.2 backend/handler/filesystem/assets_handler.py hash_zip_contents and zip_identity_hash: a unit's hashes"
+    "RomM 5.5.2 backend/handler/filesystem/assets_handler.py hash_zip_contents and zip_identity_hash: a unit's hashes",
+    "hakuX android/app/src/main/java/com/rfandango/haku_x/data/SaveStateStore.kt and native/state/cache.c: states are files/native/states/<title id>.<version>/slot<n>.hxs, and a state lists its cache drive files as copies in blobs/ beside them; loading fails when a copy is missing"
   ]
 }

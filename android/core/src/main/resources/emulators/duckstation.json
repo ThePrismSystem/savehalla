@@ -165,6 +165,7 @@
     "src/core/settings.cpp EmuFolders::LoadConfig and LoadPathFromSettings: the card folder is [MemoryCards] Directory, the state folder [Folders] SaveStates and the game settings folder [Folders] GameSettings (defaults memcards, savestates, gamesettings), a relative path being below the data folder",
     "src/core/settings.cpp GetSharedMemoryCardPath: a shared card is [MemoryCards] Card<n>Path, below the card folder when relative, else shared_card_<n>.mcd",
     "src/core/system.cpp GetGameSettingsPath and GetGameMemoryCardPath: a game's settings are <game settings folder>/<serial>.ini, whose [MemoryCards] Card<n>Type and Card<n>Path win over the global ones",
-    "src/core/system.cpp GetMemoryCardPathForSlot, src/core/game_database.cpp GetSaveTitle and data/resources/gamedb.yaml and discsets.yaml: a card is named after its game's saveName, or its disc set's, which has the region, such as Final Fantasy VII (USA)"
+    "src/core/system.cpp GetMemoryCardPathForSlot, src/core/game_database.cpp GetSaveTitle and data/resources/gamedb.yaml and discsets.yaml: a card is named after its game's saveName, or its disc set's, which has the region, such as Final Fantasy VII (USA)",
+    "src/core/system.cpp GetMemoryCardPathForSlot and data/resources/gamedb.yaml saveName: a card by title takes the database's save name, which has the region and no revision"
   ]
 }

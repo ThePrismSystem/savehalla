@@ -1,6 +1,12 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The emulator definitions that ship in the app, plus any [extra] definition JSON texts. */
 object DefinitionLoader {
@@ -8,6 +14,7 @@ object DefinitionLoader {
         listOf(
             "aps3e",
             "armsx1",
+            "armsx2",
             "armsx3",
             "asterwake",
             "azahar",
@@ -17,10 +24,9 @@ object DefinitionLoader {
             "duckstation",
             "eden",
             "hakux",
-            "pcsx2",
+            "nethersx2",
             "peanuts",
             "ppsspp",
-            "ppsspp-duo",
             "retroarch",
             "vita3k",
             "watermelonds",
@@ -29,20 +35,22 @@ object DefinitionLoader {
     private val json = Json { ignoreUnknownKeys = false }
 
     private val builtIn: List<EmulatorDefinition> by lazy {
-        BUILT_IN.map { id ->
-            val text =
-                requireNotNull(DefinitionLoader::class.java.getResource("/emulators/$id.json")) {
-                    "emulators/$id.json is missing"
-                }.readText()
-            json.decodeFromString<EmulatorDefinition>(text)
-        }
+        BUILT_IN.map { id -> definition(read("$id.json")) }
     }
 
     fun loadAll(extra: List<String> = emptyList()): List<EmulatorDefinition> =
-        (builtIn + extra.map { json.decodeFromString<EmulatorDefinition>(it) }).also { all ->
+        (builtIn + extra.map { definition(json.parseToJsonElement(it).jsonObject) }).also { all ->
             requireDistinct("ID", all.map { it.id })
             requireDistinct("package", all.flatMap { it.packages })
         }
+
+    private fun definition(own: JsonObject): EmulatorDefinition =
+        json.decodeFromJsonElement(withFamily(own) { read("families/$it.json") })
+
+    private fun read(file: String): JsonObject =
+        requireNotNull(DefinitionLoader::class.java.getResource("/emulators/$file")) { "emulators/$file is missing" }
+            .readText()
+            .let { json.parseToJsonElement(it).jsonObject }
 
     /** With two definitions for one package, the second would never be used. */
     private fun requireDistinct(
@@ -57,6 +65,21 @@ object DefinitionLoader {
                 .keys
         require(twice.isEmpty()) { "Two definitions have the $what ${twice.joinToString()}" }
     }
+}
+
+/**
+ * The definition in [own] with what the [family] it names has besides. A field of its own replaces the family's.
+ * Only their sources are put together.
+ */
+internal fun withFamily(
+    own: JsonObject,
+    family: (String) -> JsonObject,
+): JsonObject {
+    val name = own["family"]?.jsonPrimitive?.content ?: return own
+    val shared = family(name)
+    require("family" !in shared) { "The family $name can't have a family" }
+    val sources = listOf(shared, own).flatMap { it["sources"]?.jsonArray.orEmpty() }
+    return JsonObject(shared + (own - "family") + ("sources" to JsonArray(sources)))
 }
 
 /** The definition of the emulator [pkg], with the name of that very app where its definition is for several. */

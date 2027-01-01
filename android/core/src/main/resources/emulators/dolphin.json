@@ -156,7 +156,9 @@
     "Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/DirectoryInitialization.kt: the settings Dolphin ships for games are in filesDir/Sys/GameSettings, and Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp loads them before the player's",
     "Data/Sys/GameSettings: GDQ, GWT, GWL, GST, GDX, GDK, GQ4 and GPXJ01 set [Core] MemoryCardSize; Source/Core/Core/Config/MainSettings.cpp defaults it to -1 and GetMemcardPath adds .<blocks> to a smaller card's name",
     "Source/Core/Core/ConfigLoaders/GameConfigLoader.cpp MapINIToRealLocation: a game's [Main.General] is the main settings' [General], so NANDRootPath there gives the game a Wii folder of its own",
-    "Source/Core/Core/Config/MainSettings.cpp: [Core] SlotB is a second memory card, GC/MemoryCardB.<region>.raw or GC/<region>/Card B"
+    "Source/Core/Core/Config/MainSettings.cpp: [Core] SlotB is a second memory card, GC/MemoryCardB.<region>.raw or GC/<region>/Card B",
+    "Source/Core/DiscIO/CISOBlob.h: a .ciso file has a header of 0x8000 bytes with the block size and a map of the blocks, then the blocks that are there",
+    "Source/Core/DiscIO/DiscUtils.h: a Wii disc has 0x5D1C9EA3 at 0x18, and a GameCube disc has 0xC2339F3D at 0x1C"
   ],
   "unread": [
     {

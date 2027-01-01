@@ -76,39 +76,6 @@
   }
  },
  {
-  "name": "move memcards 1",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/1234-ABCD/moved1",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/MemoryCards\">/storage/1234-ABCD/moved1</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "redirects": {
-    "memcards": "/storage/1234-ABCD/moved1"
-   }
-  }
- },
- {
-  "name": "move memcards 1 relative",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/MemoryCards\">./rel/x</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "redirects": {
-    "memcards": "/storage/emulated/0/Android/data/com.armsx2/files/rel/x"
-   }
-  }
- },
- {
   "name": "move sstates 0",
   "folders": [
    "/storage/1234-ABCD",
@@ -133,39 +100,6 @@
   ],
   "files": {
    "/storage/emulated/0/Android/data/com.armsx2/files/PCSX2-Android.ini": "[Folders]\nSavestates = ./rel/x\n"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "redirects": {
-    "sstates": "/storage/emulated/0/Android/data/com.armsx2/files/rel/x"
-   }
-  }
- },
- {
-  "name": "move sstates 1",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/1234-ABCD/moved3",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/Savestates\">/storage/1234-ABCD/moved3</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "redirects": {
-    "sstates": "/storage/1234-ABCD/moved3"
-   }
-  }
- },
- {
-  "name": "move sstates 1 relative",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/Savestates\">./rel/x</string></map>"
   },
   "found": {
    "root": "/storage/emulated/0/Android/data/com.armsx2/files",
@@ -204,71 +138,6 @@
    "root": "/storage/emulated/0/Android/data/com.armsx2/files",
    "redirects": {
     "gamesettings": "/storage/emulated/0/Android/data/com.armsx2/files/rel/x"
-   }
-  }
- },
- {
-  "name": "move gamesettings 1",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/1234-ABCD/moved5",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved5</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "redirects": {
-    "gamesettings": "/storage/1234-ABCD/moved5"
-   }
-  }
- },
- {
-  "name": "move gamesettings 1 relative",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/GameSettings\">./rel/x</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "redirects": {
-    "gamesettings": "/storage/emulated/0/Android/data/com.armsx2/files/rel/x"
-   }
-  }
- },
- {
-  "name": "option Slot1_Filename 0",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"MemoryCards/Slot1_Filename\">Value6.ps2</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "options": {
-    "Slot1_Filename": "Value6.ps2"
-   }
-  }
- },
- {
-  "name": "option Slot2_Filename 1",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"MemoryCards/Slot2_Filename\">Value7.ps2</string></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "options": {
-    "Slot2_Filename": "Value7.ps2"
    }
   }
  },
@@ -334,42 +203,6 @@
    "options": {
     "Slot2_Filename": "Value11.ps2"
    }
-  }
- },
- {
-  "name": "games 0",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/1234-ABCD/moved12",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved12</string><string>/storage/1234-ABCD/moved12 2</string></set></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "games": [
-    "/storage/1234-ABCD/moved12",
-    "/storage/1234-ABCD/moved12 2"
-   ]
-  }
- },
- {
-  "name": "games 1",
-  "folders": [
-   "/storage/1234-ABCD",
-   "/storage/1234-ABCD/moved13",
-   "/storage/emulated/0/Android/data/com.armsx2/files"
-  ],
-  "files": {
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved13</string><string>/storage/1234-ABCD/moved13 2</string></set></map>"
-  },
-  "found": {
-   "root": "/storage/emulated/0/Android/data/com.armsx2/files",
-   "games": [
-    "/storage/1234-ABCD/moved13",
-    "/storage/1234-ABCD/moved13 2"
-   ]
   }
  },
  {
@@ -470,7 +303,6 @@
   ],
   "files": {
    "/storage/emulated/0/Android/data/com.armsx2/files/PCSX2-Android.ini": "[Folders]\nMemoryCards = /storage/1234-ABCD/moved0\nSavestates = /storage/1234-ABCD/moved2\nGameSettings = /storage/1234-ABCD/moved4\n[MemoryCards]\nSlot1_Filename = Value8.ps2\nSlot2_Filename = Value9.ps2\n",
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/MemoryCards\">/storage/1234-ABCD/moved1</string><string name=\"Folders/Savestates\">/storage/1234-ABCD/moved3</string><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved5</string><string name=\"MemoryCards/Slot1_Filename\">Value6.ps2</string><string name=\"MemoryCards/Slot2_Filename\">Value7.ps2</string><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved12</string><string>/storage/1234-ABCD/moved12 2</string></set><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved13</string><string>/storage/1234-ABCD/moved13 2</string></set></map>",
    "/data/data/com.armsx2/shared_prefs/ARMSX2.xml": "<map><string name=\"config.global\">{\"memoryCardSlot1Filename\": \"Value10.ps2\", \"memoryCardSlot2Filename\": \"Value11.ps2\"}</string><string name=\"romsDirs\">[\"/storage/1234-ABCD/moved14\", \"/storage/1234-ABCD/moved14 2\"]</string><string name=\"roms\">/storage/1234-ABCD/moved15</string></map>"
   },
   "found": {
@@ -485,10 +317,6 @@
     "Slot2_Filename": "Value11.ps2"
    },
    "games": [
-    "/storage/1234-ABCD/moved12",
-    "/storage/1234-ABCD/moved12 2",
-    "/storage/1234-ABCD/moved13",
-    "/storage/1234-ABCD/moved13 2",
     "/storage/1234-ABCD/moved14",
     "/storage/1234-ABCD/moved14 2",
     "/storage/1234-ABCD/moved15"
@@ -502,7 +330,6 @@
   ],
   "files": {
    "/storage/emulated/0/Android/data/com.armsx2/files/PCSX2-Android.ini": "[Folders]\nMemoryCards = /storage/1234-ABCD/moved0\nSavestates = /storage/1234-ABCD/moved2\nGameSettings = /storage/1234-ABCD/moved4\n[MemoryCards]\nSlot1_Filename = Value8.ps2\nSlot2_Filename = Value9.ps2\n",
-   "/data/data/com.armsx2/shared_prefs/xyz.aethersx2.android_preferences.xml": "<map><string name=\"Folders/MemoryCards\">/storage/1234-ABCD/moved1</string><string name=\"Folders/Savestates\">/storage/1234-ABCD/moved3</string><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved5</string><string name=\"MemoryCards/Slot1_Filename\">Value6.ps2</string><string name=\"MemoryCards/Slot2_Filename\">Value7.ps2</string><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved12</string><string>/storage/1234-ABCD/moved12 2</string></set><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved13</string><string>/storage/1234-ABCD/moved13 2</string></set></map>",
    "/data/data/com.armsx2/shared_prefs/ARMSX2.xml": "<map><string name=\"config.global\">{\"memoryCardSlot1Filename\": \"Value10.ps2\", \"memoryCardSlot2Filename\": \"Value11.ps2\"}</string><string name=\"romsDirs\">[\"/storage/1234-ABCD/moved14\", \"/storage/1234-ABCD/moved14 2\"]</string><string name=\"roms\">/storage/1234-ABCD/moved15</string></map>"
   },
   "found": {

@@ -1,0 +1,102 @@
+{
+  "id": "nethersx2",
+  "name": "NetherSX2",
+  "family": "pcsx2",
+  "packages": [
+    "xyz.aethersx2.android"
+  ],
+  "saveFolders": {
+    "moves": [
+      {
+        "folder": "memcards",
+        "from": [
+          {
+            "setting": {
+              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "MemoryCards"
+            }
+          }
+        ],
+        "relativeTo": ""
+      },
+      {
+        "folder": "sstates",
+        "from": [
+          {
+            "setting": {
+              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "Savestates"
+            }
+          }
+        ],
+        "relativeTo": ""
+      },
+      {
+        "folder": "gamesettings",
+        "from": [
+          {
+            "setting": {
+              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "GameSettings"
+            }
+          }
+        ],
+        "relativeTo": ""
+      }
+    ]
+  },
+  "gameSettings": {
+    "folder": "gamesettings",
+    "naming": "serial-crc",
+    "gameList": "{app_data}/cache/gamelist.cache"
+  },
+  "options": [
+    {
+      "setting": {
+        "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+        "format": "prefs",
+        "section": "MemoryCards",
+        "key": "Slot1_Filename"
+      },
+      "option": "Slot1_Filename"
+    },
+    {
+      "setting": {
+        "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+        "format": "prefs",
+        "section": "MemoryCards",
+        "key": "Slot2_Filename"
+      },
+      "option": "Slot2_Filename"
+    }
+  ],
+  "stateMakers": {
+    "xyz.aethersx2.android": "nethersx2"
+  },
+  "gameFolders": [
+    {
+      "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+      "format": "prefs",
+      "section": "GameList",
+      "key": "RecursivePaths"
+    },
+    {
+      "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+      "format": "prefs",
+      "section": "GameList",
+      "key": "Paths"
+    }
+  ],
+  "sources": [
+    "NetherSX2 v2.2n-4248, MemoryCardNamePreference.smali: its user folder is getExternalFilesDir(null) and its settings are shared preferences named <section>/<key>, such as MemoryCards/Slot1_Filename; it has no inis/PCSX2.ini",
+    "NetherSX2 v2.2n-4248, NativeLibrary.smali: a game's own settings are gamesettings/<CRC>.ini",
+    "NetherSX2 v2.2n-4248, cache/gamelist.cache: GLCE, a version, then for each game its path, serial and title as length and text, type, region, size, date, CRC and compatibility, all little-endian",
+    "NetherSX2 v2.2n-4248: game folders are the string sets GameList/RecursivePaths and GameList/Paths in its preferences, as in DuckStation"
+  ]
+}

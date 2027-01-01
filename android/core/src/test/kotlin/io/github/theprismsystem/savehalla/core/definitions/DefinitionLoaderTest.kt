@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -25,6 +27,7 @@ class DefinitionLoaderTest {
             listOf(
                 "aps3e",
                 "armsx1",
+                "armsx2",
                 "armsx3",
                 "asterwake",
                 "azahar",
@@ -34,10 +37,9 @@ class DefinitionLoaderTest {
                 "duckstation",
                 "eden",
                 "hakux",
-                "pcsx2",
+                "nethersx2",
                 "peanuts",
                 "ppsspp",
-                "ppsspp-duo",
                 "retroarch",
                 "vita3k",
                 "watermelonds",
@@ -45,6 +47,51 @@ class DefinitionLoaderTest {
             ),
             all.map { it.id }.sorted(),
         )
+    }
+
+    @Test
+    fun everyFileIsListed() {
+        val folder = File(checkNotNull(javaClass.getResource("/emulators")).toURI())
+        val files =
+            folder
+                .list()
+                .orEmpty()
+                .filter { it.endsWith(".json") }
+                .map { it.removeSuffix(".json") }
+        assertEquals(all.map { it.id }.toSet() + "catalog", files.toSet())
+        val families = File(folder, "families").list().orEmpty().map { it.removeSuffix(".json") }
+        val used = files.mapNotNull { Regex("\"family\": \"(.+)\"").find(File(folder, "$it.json").readText()) }
+        assertEquals(families.toSet(), used.map { it.groupValues[1] }.toSet())
+    }
+
+    private fun merged(
+        own: String,
+        family: String,
+    ) = withFamily(Json.parseToJsonElement(own).jsonObject) { name ->
+        check(name == "a") { "no family $name" }
+        Json.parseToJsonElement(family).jsonObject
+    }
+
+    @Test
+    fun aFieldReplacesThatOfTheFamily() {
+        val own = """{"family":"a","id":"x","saveFolders":{"moves":[1]}}"""
+        assertEquals(
+            Json.parseToJsonElement("""{"layout":"l","saveFolders":{"moves":[1]},"id":"x","sources":[]}"""),
+            merged(own, """{"layout":"l","saveFolders":{"perGame":2}}"""),
+        )
+        assertEquals(Json.parseToJsonElement("""{"id":"x"}"""), merged("""{"id":"x"}""", "{}"))
+    }
+
+    @Test
+    fun sourcesAreAddedTogether() {
+        val both = merged("""{"family":"a","sources":["own"]}""", """{"sources":["shared"]}""")
+        assertEquals(Json.parseToJsonElement("""{"sources":["shared","own"]}"""), both)
+    }
+
+    @Test
+    fun aFamilyIsThereAndHasNoFamilyItself() {
+        assertFailsWith<IllegalArgumentException> { merged("""{"family":"a"}""", """{"family":"b"}""") }
+        assertFailsWith<IllegalArgumentException> { DefinitionLoader.loadAll(listOf("""{"family":"none"}""")) }
     }
 
     @Test
@@ -125,7 +172,7 @@ class DefinitionLoaderTest {
     @Test
     fun pathsUseOnlyKnownPlaceholders() {
         // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
-        val known = setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial")
+        val known = setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial", "name")
         all.forEach { definition ->
             val paths =
                 Json

@@ -65,12 +65,12 @@ Apps with the same facts are one definition with more than one package. A base i
 
 | Base | Definitions |
 |---|---|
-| `yuzu` | Eden, Eden Duo, Citron Neo, Lemon |
+| `yuzu` | Eden (with Eden Duo), Citron Neo, Lemon |
 | `nxnative` | Peanuts Native, Banana Native, Asterwake, Alpine, Valhall Native |
-| `citra` | Azahar, Azahar RF, Citra MMJ |
+| `citra` | Azahar (with Azahar RF), Citra MMJ |
 | `azahar-native` | 3comp, Pocket Native, ctrnative |
 | `cemu` | Cemu, Fractal |
-| `pcsx2` | NetherSX2 with Turnip, ARMSX2, EmuCoreX |
+| `pcsx2` | NetherSX2 (with Turnip), ARMSX2, EmuCoreX |
 | `rpcs3` | aPS3e, ARMSX3, RPCSX |
 
 These become one definition: WatermelonDS and melonDS, hakuX and Xbox-Mali, PPSSPP and PPSSPP Duo. The file that now holds NetherSX2 and ARMSX2 becomes two, because their settings are different.
@@ -81,7 +81,7 @@ These become one definition: WatermelonDS and melonDS, hakuX and Xbox-Mali, PPSS
 
 `Setting` replaces the three lists of file formats and their parsers in `SaveRootSource`, `GameFolderSource` and `OptionSource`. It only reads: a file, a format, a section, a key or key pattern, and a condition. It returns one value or a list. What a path means (a subfolder, a fixed folder) belongs to the save root or the place.
 
-One trap: if an INI file has a key two times, one of today's parsers takes the first value and another takes the last. Each definition must take the one that its emulator takes.
+If an INI file has a key two times, one of today's parsers takes the first value and another takes the last. Dolphin, Eden and PCSX2 all take the last, so `Setting` does too.
 
 EmuCoreX needs one more format, `datastore` (Android's Preferences DataStore). The parser reads only the types that EmuCoreX uses, and refuses the rest.
 

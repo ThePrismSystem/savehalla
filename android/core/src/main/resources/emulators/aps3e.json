@@ -1,28 +1,13 @@
 {
   "id": "aps3e",
   "name": "aPS3e",
+  "family": "rpcs3",
   "packages": [
     "aenu.aps3e"
   ],
   "layout": "aps3e",
-  "platforms": [
-    "ps3"
-  ],
-  "extensions": {
-    "ps3": [
-      "iso",
-      "pkg"
-    ]
-  },
   "saveRoot": [
     "{android_data}/files/aps3e/config"
-  ],
-  "folderGames": [
-    "PS3_GAME/PARAM.SFO",
-    "PARAM.SFO"
-  ],
-  "installedGames": [
-    "dev_hdd0/game"
   ],
   "sources": [
     "aPS3e Application.java: the app's data is getExternalFilesDir(\"aps3e\"), with RPCS3's tree in config/",
