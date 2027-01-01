@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
+import io.github.theprismsystem.savehalla.core.definitions.Place
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.Setting
@@ -515,8 +516,8 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val global = File(dir, "sd/saves/switch")
         write("47534845/main", under = global)
         val settings = prefs("peanuts.xml", "save_dir" to global.path)
-        val folders =
-            SaveFolders(global = SaveRootSource(Setting(settings.path, SettingFormat.PREFS, key = "save_dir")))
+        val source = SaveRootSource(Setting(settings.path, SettingFormat.PREFS, key = "save_dir"))
+        val folders = SaveFolders(listOf(Place("saves", listOf(source))))
         sync(listOf(dolphin.copy(layout = "peanuts", saveFolders = folders)))
         val request = requests.single()
         assertEquals(listOf("saves/47534845/main"), request.listing.filter { it.startsWith("saves/") })

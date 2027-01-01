@@ -12,9 +12,9 @@ internal fun duckStationWithPreferencesInRoot(): EmulatorDefinition {
         gameFolders = emptyList(),
         saveFolders =
             folders.copy(
-                moves =
-                    folders.moves.map { move ->
-                        move.copy(from = move.from.map { it.copy(setting = it.setting.copy(file = prefs)) })
+                places =
+                    folders.places.map { place ->
+                        place.copy(from = place.from.map { it.copy(setting = it.setting.copy(file = prefs)) })
                     },
             ),
     )

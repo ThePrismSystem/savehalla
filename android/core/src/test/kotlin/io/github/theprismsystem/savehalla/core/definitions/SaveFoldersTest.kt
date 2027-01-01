@@ -38,29 +38,16 @@ class SaveFoldersTest {
     }
 
     @Test
-    fun theGlobalFolderHoldsEveryGamesFolder() {
-        assertEquals(Redirects(mapOf("saves" to "/sd/saves")), SaveFolders.redirects("/sd/saves", emptyMap()))
-    }
-
-    @Test
     fun aGamesOwnFolderIsUsedAsItIsWithItsDeviceSaveBeside() {
         assertEquals(
-            Redirects(mapOf("saves/0100A" to "/sd/zelda", "saves/0100A_device" to "/sd/zelda_device")),
-            SaveFolders.redirects(null, mapOf("0100A" to "/sd/zelda")),
+            mapOf("saves/0100A" to "/sd/zelda", "saves/0100A_device" to "/sd/zelda_device"),
+            SaveFolders.ofGames(null, mapOf("0100A" to "/sd/zelda")),
         )
     }
 
     @Test
     fun aGamesFolderThatIsTheGlobalOneMeansTheGlobalOne() {
-        assertEquals(
-            Redirects(mapOf("saves" to "/sd/saves")),
-            SaveFolders.redirects("/sd/saves/", mapOf("0100B" to "/sd/saves")),
-        )
-    }
-
-    @Test
-    fun noFoldersLeaveTheRootAlone() {
-        assertEquals(Redirects(emptyMap()), SaveFolders.redirects(null, emptyMap()))
+        assertEquals(emptyMap(), SaveFolders.ofGames("/sd/saves", mapOf("0100B" to "/sd/saves")))
     }
 
     @Test

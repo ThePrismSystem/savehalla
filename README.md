@@ -66,6 +66,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Dolphin, including DolphinCS | GameCube, Wii | Yes |
 | Eden, including Eden Duo | Switch | No |
 | Azahar, including Azahar RF | 3DS | Yes |
+| 3comp | 3DS | No |
 | DuckStation | PlayStation | Yes |
 | ARMSX1 | PlayStation | No |
 | NetherSX2 | PlayStation 2 | Yes |

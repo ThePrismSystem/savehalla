@@ -109,10 +109,10 @@ PR 2 ends here, with Task 2.6. Tasks 2.4, 2.5 and 2.7 are a pull request of thei
 
 **Files:** Create `C/definitions/Place.kt`. Modify `C/definitions/SaveFolders.kt` and `C/sync/Redirects.kt`. Test: `T/sync/PlacesTest.kt`, `T/sync/RedirectedRootAccessTest.kt`.
 
-**Interfaces:** Consumes `Setting`, `GamePath`. Produces `data class Place(at, path?, from, relativeTo?, onlyIfThere, older?, depth?)` and `suspend fun SaveRootAccess.placesOf(definition, pkg, root, games: List<GameIdentity>): Map<String, String>`.
+**Interfaces:** Consumes `Setting`, `GamePath`. Produces `data class Place(at, from, path?, relativeTo?, onlyIfThere, depth?)` and `fun List<Place>.ofGame(titleId, resolve)`. `redirectsFor` finds the saves that exist, and `EmulatorRun.redirectsFor` gives a game without a save its place. A second, older path comes with the first emulator that needs it.
 
-- [ ] Tests: `aPlaceShowsASaveWhereSigilLooks`, `aGameWithoutASaveHasAPlace`, `aFileCanBeAPlace`, `aPlaceOnACardThatIsOutStopsTheRun`, `anOlderPlaceIsReadWhenTheFirstHasNone`.
-- [ ] Remove `MovedFolder`, `SecondaryRoot`, `PerGameFolders` and `SaveFolders.global`. Keep the order of `redirectsFor`. `EdenSaves`, `keptInApp`, `DolphinCards` and `DolphinNands` stay.
+- [ ] Tests: `aPlaceShowsASaveWhereSigilLooks`, `aGameWithoutASaveHasAPlace`, `aPlaceIsEitherFixedOrTheGames`.
+- [ ] Remove `MovedFolder`, `SecondaryRoot` and `SaveFolders.global`. `PerGameFolders` stays, because its keys name the games. Keep the order of `redirectsFor`. `EdenSaves`, `keptInApp`, `DolphinCards` and `DolphinNands` stay.
 
 ### Task 2.6: One file per emulator, one place per fact
 
@@ -124,7 +124,7 @@ PR 2 ends here, with Task 2.6. Tasks 2.4, 2.5 and 2.7 are a pull request of thei
 
 ### Task 2.7: 3comp as the proof
 
-- [ ] Do the recipe below for 3comp, with the family `azahar-native`. Its save and extra data, each with its format file, are places in the layout `azahar`.
+- [ ] Do the recipe below for 3comp, without a family, as no other emulator has its folders. Its save and extra data, each with its format file, are places in the layout `azahar`.
 
 ## The recipe for an emulator
 

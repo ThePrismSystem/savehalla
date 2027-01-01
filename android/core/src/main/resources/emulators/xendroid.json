@@ -20,9 +20,9 @@
     "{android_data}/files/compose"
   ],
   "saveFolders": {
-    "moves": [
+    "places": [
       {
-        "folder": "content",
+        "at": "content",
         "from": [
           {
             "setting": {
@@ -34,11 +34,9 @@
           }
         ],
         "relativeTo": ""
-      }
-    ],
-    "secondaryRoots": [
+      },
       {
-        "folder": "content",
+        "at": "content",
         "from": [
           {
             "setting": {

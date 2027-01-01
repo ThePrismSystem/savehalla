@@ -91,6 +91,18 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun threeCompsSaveIsSentWhereAzaharHasIt() {
+        val id = "0004000000033500"
+        game("a.3ds", GameIdentity("3ds", id, "00040000/00033500", id, 0))
+        put("/data/data/io.github.exaltds/files/savedata/$id/user/savedata/$id/main")
+        put("/data/data/io.github.exaltds/files/savedata/$id/user/savedata/$id.format")
+        val zeros = "0".repeat(32)
+        val data = "sdmc/Nintendo 3DS/$zeros/$zeros/title/00040000/00033500/data"
+        val files = collected("io.github.exaltds").listing.filterNot { it.endsWith("/") }
+        assertEquals(setOf("$data/00000001/main", "$data/00000001.metadata"), files.toSet())
+    }
+
+    @Test
     fun azaharAndLime3dsNameTheirFolder() {
         val azahar = "org.azahar_emu.azahar"
         val lime = "io.github.lime3ds.android"
@@ -307,7 +319,13 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
 
         /** Synced in tests of their own, as their folders come from settings or their games' cores. */
         val OTHER_TESTS =
-            listOf("org.azahar_emu.azahar", "com.rfandango.haku_x", "me.magnum.melondualds", "com.retroarch.aarch64")
+            listOf(
+                "org.azahar_emu.azahar",
+                "io.github.exaltds",
+                "com.rfandango.haku_x",
+                "me.magnum.melondualds",
+                "com.retroarch.aarch64",
+            )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)
         val psp = GameIdentity("psp", "ULUS10041", "ULUS10041", "ULUS-10041", 0)
         val psx = GameIdentity("psx", "SLUS-00594", "SLUS-00594", "SLUS_005.94", 0)

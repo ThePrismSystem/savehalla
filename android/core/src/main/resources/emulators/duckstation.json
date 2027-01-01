@@ -22,9 +22,9 @@
     "{android_data}/files"
   ],
   "saveFolders": {
-    "moves": [
+    "places": [
       {
-        "folder": "memcards",
+        "at": "memcards",
         "from": [
           {
             "setting": {
@@ -38,7 +38,7 @@
         "relativeTo": ""
       },
       {
-        "folder": "savestates",
+        "at": "savestates",
         "from": [
           {
             "setting": {
@@ -52,7 +52,7 @@
         "relativeTo": ""
       },
       {
-        "folder": "gamesettings",
+        "at": "gamesettings",
         "from": [
           {
             "setting": {
@@ -66,7 +66,7 @@
         "relativeTo": ""
       },
       {
-        "folder": "memcards/shared_card_1.mcd",
+        "at": "memcards/shared_card_1.mcd",
         "from": [
           {
             "setting": {
@@ -80,7 +80,7 @@
         "relativeTo": "memcards"
       },
       {
-        "folder": "memcards/shared_card_2.mcd",
+        "at": "memcards/shared_card_2.mcd",
         "from": [
           {
             "setting": {

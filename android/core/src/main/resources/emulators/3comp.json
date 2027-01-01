@@ -1,0 +1,52 @@
+{
+  "id": "3comp",
+  "name": "3comp",
+  "packages": [
+    "io.github.exaltds"
+  ],
+  "layout": "azahar",
+  "platforms": [
+    "3ds"
+  ],
+  "extensions": {
+    "3ds": [
+      "3ds",
+      "cci",
+      "cia",
+      "zcci",
+      "zcia"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}/files/savedata"
+  ],
+  "saveFolders": {
+    "places": [
+      {
+        "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001",
+        "path": "{root}/{title_id}/user/savedata/{title_id}"
+      },
+      {
+        "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001.metadata",
+        "path": "{root}/{title_id}/user/savedata/{title_id}.format"
+      },
+      {
+        "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/{extdata_id}/user",
+        "path": "{root}/{title_id}/user/extdata/00000000{extdata_id}"
+      },
+      {
+        "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/{extdata_id}/metadata",
+        "path": "{root}/{title_id}/user/extdata/00000000{extdata_id}.format"
+      }
+    ]
+  },
+  "sources": [
+    "3comp at a5c9ba3, android/exalt/AndroidManifest.xml: the app is io.github.exaltds",
+    "3comp android/app/src/main/java/io/github/zakuro/android/SaveArchive.java: a game's saves are files/savedata/<title ID>/user, and user.previous and user.retired-* beside it are old copies",
+    "3comp crates/zakuro-core/src/services/host_archive.rs: in user, a save is savedata/<title ID> and extra data is extdata/<ID>, each with a .format file beside it; IDs are 16 upper-case hex digits",
+    "3comp SaveSync.java Archive: these are Azahar's data/00000001 with 00000001.metadata, and extdata/<high>/<low>/user with metadata, byte for byte",
+    "3comp GameKey.java: a ROM hack's saves are under <title ID>-<name>, apart from those of its base game",
+    "3comp README.md: games are .3ds, .cci, .cia, .zcci and .zcia files, which 3comp copies into its own folder",
+    "argosy-sigil 2.0.0 docs/platforms/3ds.md: azahar save paths under sdmc, extdata by the title ID shifted right 8 bits"
+  ]
+}

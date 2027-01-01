@@ -6,6 +6,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SaveHalla now supports 3comp. Azahar and 3comp can use the same save.
+
 ### Changed
 
 - If more than one of your emulators can play a game that has no save, SaveHalla now names all of them.

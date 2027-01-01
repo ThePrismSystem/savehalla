@@ -1,0 +1,72 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.definitions.GamePath
+import io.github.theprismsystem.savehalla.core.definitions.Place
+import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
+
+/** What is where a game's own [places] are, by where the layout has it. No other folder is looked through. */
+internal suspend fun SaveRootAccess.gamePlaces(
+    places: List<Place>,
+    file: (String) -> String,
+): Map<String, String> {
+    val own = places.mapNotNull { place -> place.path?.let { place to GamePath(file(it)) } }
+    val found = own.map { it.second.fixed }.distinct().associateWith { walk(it, SAVE_DEPTH)?.entries.orEmpty() }
+    return own
+        .flatMap { (place, path) ->
+            found.getValue(path.fixed).map { "${path.fixed}/${it.path}" }.mapNotNull { real ->
+                place.placeOf(path, real)?.let { it to real }
+            }
+        }.toMap()
+}
+
+/** The folders that games have of their own, and those that stay in the app's while all others have moved. */
+internal suspend fun SaveRootAccess.ownFolders(
+    folders: SaveFolders,
+    moved: Map<String, String>,
+    root: String,
+    read: suspend (String) -> String?,
+): Map<String, String> {
+    val source = folders.perGame ?: return emptyMap()
+    val global = moved[SaveFolders.SAVES]
+    val kept = global?.let { keptInApp(root, it) }.orEmpty()
+    return kept + SaveFolders.ofGames(global, read(source.file)?.let(source::read).orEmpty())
+}
+
+/** The games that still play the app's own save though the [global] folder is set. None while that one isn't there. */
+private suspend fun SaveRootAccess.keptInApp(
+    root: String,
+    global: String,
+): Map<String, String> {
+    val there = walk(global, SAVE_DEPTH) ?: return emptyMap()
+    val own = walk("$root/saves", SAVE_DEPTH)
+    val lives =
+        walk("$root/$LIVES", 1)
+            ?.entries
+            .orEmpty()
+            .filter { readText("$root/$LIVES/${it.path}")?.trim()?.trimEnd('/') == global.trimEnd('/') }
+            .map { it.path }
+            .toSet()
+    return SaveFolders.keptInApp(root, own, there, lives)
+}
+
+/** Where Peanuts notes, per title ID, the global folder a game plays from (DefaultSaves.lives). */
+private const val LIVES = "saves-folder"
+private const val SAVE_DEPTH = 12
+
+/**
+ * The folders [second], at [path], holds [Place.depth] levels down that its folder, really at [primary],
+ * doesn't have.
+ */
+internal suspend fun SaveRootAccess.secondaryFolders(
+    second: Place,
+    path: String,
+    primary: String,
+): List<Pair<String, String>> {
+    val depth = checkNotNull(second.depth)
+    return walk(path, depth)
+        ?.entries
+        .orEmpty()
+        .filter { it.isDirectory && it.path.count { c -> c == '/' } == depth - 1 }
+        .filterNot { exists("$primary/${it.path}") }
+        .map { "${second.at}/${it.path}" to "$path/${it.path}" }
+}

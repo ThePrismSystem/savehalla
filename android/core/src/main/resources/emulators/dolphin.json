@@ -73,9 +73,9 @@
     }
   ],
   "saveFolders": {
-    "moves": [
+    "places": [
       {
-        "folder": "Wii",
+        "at": "Wii",
         "from": [
           {
             "setting": {

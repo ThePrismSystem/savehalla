@@ -25,6 +25,7 @@ class DefinitionLoaderTest {
     fun loadsEveryDefinition() {
         assertEquals(
             listOf(
+                "3comp",
                 "aps3e",
                 "armsx1",
                 "armsx2",
@@ -172,7 +173,9 @@ class DefinitionLoaderTest {
     @Test
     fun pathsUseOnlyKnownPlaceholders() {
         // A typo such as {app-data} would stay in the path, and the emulator would seem to have no saves.
-        val known = setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial", "name")
+        val known =
+            setOf("shared", "android_data", "app_data", "package", "root", "sd", "serial", "name") +
+                GamePart.entries.map { it.name.lowercase() }
         all.forEach { definition ->
             val paths =
                 Json

@@ -23,6 +23,7 @@ class GamePathTest {
             split.match("title/00040000/00033500/data"),
         )
         assertNull(split.match("title/00040000/00033500/content"))
+        assertNull(split.match("title/00040000/00033500.format/data"))
         assertEquals(emptyMap(), GamePath("a+b").match("a+b"))
         assertNull(GamePath("a+b").match("aab"))
     }
@@ -60,6 +61,14 @@ class GamePathTest {
         assertEquals("/data/saves", GamePath("/data/saves/x{stem}.srm").fixed)
         assertEquals("", GamePath("{stem}/a").fixed)
         assertEquals("/data/saves", GamePath("/data/saves").fixed)
+    }
+
+    @Test
+    fun aTitleIdGivesItsParts() {
+        val parts = partsOf("0004000000055D00")
+        assertEquals("extdata/0000055D", GamePath("extdata/{extdata_id}").of(parts))
+        assertEquals("00040000/00055d00", GamePath("{high}/{low}").of(parts))
+        assertEquals(mapOf(GamePart.TITLE_ID to "4D5307E6"), partsOf("4D5307E6"))
     }
 
     @Test

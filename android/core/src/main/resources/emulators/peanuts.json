@@ -21,13 +21,20 @@
   },
   "keyFile": "{app_data}/files/keys/prod.keys",
   "saveFolders": {
-    "global": {
-      "setting": {
-        "file": "{app_data}/shared_prefs/peanuts.xml",
-        "format": "prefs",
-        "key": "save_dir"
+    "places": [
+      {
+        "at": "saves",
+        "from": [
+          {
+            "setting": {
+              "file": "{app_data}/shared_prefs/peanuts.xml",
+              "format": "prefs",
+              "key": "save_dir"
+            }
+          }
+        ]
       }
-    },
+    ],
     "perGame": {
       "file": "{app_data}/shared_prefs/launcher.xml",
       "keyPrefix": "folder_save_"

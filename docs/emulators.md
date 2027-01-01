@@ -59,6 +59,16 @@ Some emulators can use the saves of one another. The list is in
 - Save states: `states`, files matching `^(?<id>[0-9A-F]{16})\.(?<slot>\d{2})\.cst$`
 - Extra data: SaveHalla backs up the save of a game and its extra data (extdata). For a few games it backs up only the save, because their extra data has an ID that is not from the title ID, or is shared with other games.
 
+## 3comp
+
+- Packages: `io.github.exaltds`
+- Systems: 3DS, from `.3ds`, `.cci`, `.cia`, `.zcci` and `.zcia` files
+- Save folder: `{app_data}/files/savedata`. Each game has a folder there, with the name of its title ID. The save is in `user/savedata/<title ID>`, and the extra data is in `user/extdata`
+- Game folders: 3comp copies a game into its own folder. Keep the file of the game in a folder that you chose in SaveHalla, so that SaveHalla can find the game in RomM
+- Save layout in sigil: `azahar`. The files of a save are the same as in Azahar, so the two can use one save
+- ROM hacks: not backed up. 3comp keeps the saves of a hack apart from those of the original game
+- Save states: not backed up
+
 ## WatermelonDS
 
 - Packages: `me.magnum.melondualds`, `me.magnum.melondualds.playstore`, `me.magnum.melondualds.nightly`

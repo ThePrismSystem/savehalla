@@ -531,7 +531,11 @@ class DefinitionFixturesTest {
     @Test
     fun peanutsReadsItsGlobalAndPerGameSaveFolders() {
         val folders = checkNotNull(definition("peanuts").saveFolders)
-        val global = checkNotNull(folders.global)
+        val global =
+            folders.places
+                .single { it.at == "saves" }
+                .from
+                .single()
         assertEquals("{app_data}/shared_prefs/peanuts.xml", global.file)
         assertEquals("/storage/SD/saves/switch", global.rootFrom(prefs("save_dir" to "/storage/SD/saves/switch")))
         val perGame = checkNotNull(folders.perGame)
