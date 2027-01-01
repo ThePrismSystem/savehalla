@@ -393,9 +393,10 @@ abstract class EmulatorSyncFixture {
                     when (collect.layout) {
                         "melonds" -> "$stem.sav"
                         "libretro", "mgba" -> "$stem.srm"
+                        "azahar" -> "$CONSOLE/title/${collect.game.saveId}/data/00000001/main"
                         else -> gci
                     }
-                val file = File(collect.redirects[path] ?: "${collect.saveRoot}/$path")
+                val file = File(Redirects(collect.redirects).real(collect.saveRoot, path))
                 request.note(file.path)
                 file.apply { parentFile.mkdirs() }.writeText("restored")
                 return RestoreResult.Restored(byteArrayOf(3))
@@ -478,6 +479,9 @@ abstract class EmulatorSyncFixture {
 
     companion object {
         const val DAY = 24L * 60 * 60 * 1000
+
+        /** Where Azahar's layout has the saves and the extra data of all games. */
+        val CONSOLE = "0".repeat(32).let { "sdmc/Nintendo 3DS/$it/$it" }
         val MORE_PLATFORMS =
             listOf("switch", "3ds", "psp", "psvita", "ps3", "wiiu", "xbox", "xbox360", "n64", "dc", "segacd", "saturn")
     }

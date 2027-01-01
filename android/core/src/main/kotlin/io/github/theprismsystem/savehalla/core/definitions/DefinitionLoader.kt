@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 object DefinitionLoader {
     private val BUILT_IN =
         listOf(
+            "3comp",
             "aps3e",
             "armsx1",
             "armsx2",

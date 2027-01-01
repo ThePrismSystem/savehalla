@@ -31,9 +31,9 @@
     "{android_data}/files"
   ],
   "saveFolders": {
-    "moves": [
+    "places": [
       {
-        "folder": "nand",
+        "at": "nand",
         "from": [
           {
             "setting": {
@@ -55,7 +55,7 @@
         "onlyIfThere": true
       },
       {
-        "folder": "nand/user/save",
+        "at": "nand/user/save",
         "from": [
           {
             "setting": {

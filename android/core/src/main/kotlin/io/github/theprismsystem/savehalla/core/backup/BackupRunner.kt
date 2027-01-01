@@ -2,9 +2,11 @@ package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameMove
+import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
+import io.github.theprismsystem.savehalla.core.definitions.ofGame
 import io.github.theprismsystem.savehalla.core.definitions.preferredOptions
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -106,9 +108,15 @@ data class EmulatorRun(
         }
     }
 
-    /** [redirects], with the files [game]'s own settings point elsewhere. */
-    fun redirectsFor(game: GameIdentity): Map<String, String> =
-        redirects + definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
+    /**
+     * [redirects], with the places of [game]'s own saves, which win over those of a game with the same extra data, and
+     * the files its own settings point elsewhere.
+     */
+    fun redirectsFor(game: GameIdentity): Map<String, String> {
+        val places = definition.saveFolders?.places.orEmpty()
+        return redirects + places.ofGame(game.titleId) { PathTemplate.resolve(it, pkg, root = saveRoot) } +
+            definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
+    }
 
     /**
      * The folders that really hold [target]'s save files at [paths] below the save root. When none is

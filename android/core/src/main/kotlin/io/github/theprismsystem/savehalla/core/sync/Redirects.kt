@@ -8,7 +8,6 @@ import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.IniFile
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
-import io.github.theprismsystem.savehalla.core.definitions.SecondaryRoot
 import java.io.IOException
 
 /**
@@ -60,38 +59,22 @@ suspend fun SaveRootAccess.redirectsFor(
     root: String,
 ): Redirects {
     val file = { template: String -> PathTemplate.resolve(template, pkg, root = root) }
-    val folders = definition.saveFolders
-    val global = folders?.global?.let { source -> readSettings(file(source.file))?.let(source::rootFrom) }
-    val perGame = folders?.perGame?.let { source -> readSettings(file(source.file))?.let(source::read) }
-    val moved =
-        folders
-            ?.moved(
-                root,
-                // On a card that's out, the folder may well be there: the check below stops the run.
-                isThere = { path -> offMissingCard(listOf(path)) != null || exists(path) },
-            ) { readSettings(file(it)) }
-            .orEmpty()
-    val seconds =
-        folders?.secondaryRoots.orEmpty().mapNotNull { second ->
-            second.from
-                .firstNotNullOfOrNull { source -> readSettings(file(source.file))?.let(source::rootFrom) }
-                ?.trimEnd('/')
-                ?.let { second to it }
-        }
+    val read: suspend (String) -> String? = { readSettings(file(it)) }
+    val folders = definition.saveFolders ?: SaveFolders()
+    // On a card that's out, the folder may well be there: the check below stops the run.
+    val isThere: suspend (String) -> Boolean = { path -> offMissingCard(listOf(path)) != null || exists(path) }
+    val moved = folders.moved(root, isThere, read)
+    val seconds = folders.seconds(read)
     val secondary =
-        seconds.flatMap { (second, path) ->
-            secondaryFolders(second, path, moved[second.folder] ?: "$root/${second.folder}")
-        }
+        seconds.flatMap { (second, path) -> secondaryFolders(second, path, moved[second.at] ?: "$root/${second.at}") }
     val cards =
         definition.dolphinCards
             ?.let { readSettings(file(it)) }
             ?.let(DolphinCards::redirects)
             .orEmpty()
-    val kept = global?.let { keptInApp(root, it) }.orEmpty()
     val others =
-        cards + moved + secondary + newerSaves(folders, moved, root) + kept +
-            SaveFolders.redirects(global, perGame.orEmpty()).folders + gameNands(definition, pkg, root) +
-            gameCards(definition, pkg, root)
+        cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
+            gamePlaces(folders.places, file) + gameNands(definition, pkg, root) + gameCards(definition, pkg, root)
     val own = definition.gameSettings
     val games =
         own
@@ -108,34 +91,13 @@ suspend fun SaveRootAccess.redirectsFor(
     return Redirects(others + gameFiles)
 }
 
-/** The games that still play the app's own save though the [global] folder is set. None while that one isn't there. */
-private suspend fun SaveRootAccess.keptInApp(
-    root: String,
-    global: String,
-): Map<String, String> {
-    val there = walk(global, SAVE_DEPTH) ?: return emptyMap()
-    val own = walk("$root/saves", SAVE_DEPTH)
-    val lives =
-        walk("$root/$LIVES", 1)
-            ?.entries
-            .orEmpty()
-            .filter { readText("$root/$LIVES/${it.path}")?.trim()?.trimEnd('/') == global.trimEnd('/') }
-            .map { it.path }
-            .toSet()
-    return SaveFolders.keptInApp(root, own, there, lives)
-}
-
-/** Where Peanuts notes, per title ID, the global folder a game plays from (DefaultSaves.lives). */
-private const val LIVES = "saves-folder"
-private const val SAVE_DEPTH = 12
-
 /** Eden's newer save folders, wherever its settings [moved] the saves. */
 private suspend fun SaveRootAccess.newerSaves(
-    folders: SaveFolders?,
+    folders: SaveFolders,
     moved: Map<String, String>,
     root: String,
 ): Map<String, String> {
-    if (folders?.edenNewer != true) return emptyMap()
+    if (!folders.edenNewer) return emptyMap()
     val nand = moved["nand"] ?: "$root/nand"
     val saves = moved[EdenSaves.SAVES] ?: "$nand/user/save"
     return EdenSaves.redirects(
@@ -218,19 +180,3 @@ private suspend fun SaveRootAccess.gameMovedFiles(
             }
         }.filterNot { (key, _) -> exists("${base(key.substringBeforeLast('/'))}/${key.substringAfterLast('/')}") }
 }
-
-/**
- * The folders [second], at [path], holds [SecondaryRoot.depth] levels down that its folder, really at [primary],
- * doesn't have.
- */
-private suspend fun SaveRootAccess.secondaryFolders(
-    second: SecondaryRoot,
-    path: String,
-    primary: String,
-): List<Pair<String, String>> =
-    walk(path, second.depth)
-        ?.entries
-        .orEmpty()
-        .filter { it.isDirectory && it.path.count { c -> c == '/' } == second.depth - 1 }
-        .filterNot { exists("$primary/${it.path}") }
-        .map { "${second.folder}/${it.path}" to "$path/${it.path}" }

@@ -19,9 +19,9 @@
     }
   ],
   "saveFolders": {
-    "moves": [
+    "places": [
       {
-        "folder": "memcards",
+        "at": "memcards",
         "from": [
           {
             "setting": {
@@ -35,7 +35,7 @@
         "relativeTo": ""
       },
       {
-        "folder": "sstates",
+        "at": "sstates",
         "from": [
           {
             "setting": {
@@ -49,7 +49,7 @@
         "relativeTo": ""
       },
       {
-        "folder": "gamesettings",
+        "at": "gamesettings",
         "from": [
           {
             "setting": {

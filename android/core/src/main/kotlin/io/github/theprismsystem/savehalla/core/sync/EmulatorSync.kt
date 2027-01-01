@@ -309,7 +309,7 @@ class EmulatorSync(
             null
         } else {
             val watch = WalkWatch(access)
-            val run = place.runOf(place.definition.runOf(pkg, root, snapshot, watch, scanned.targets))
+            val run = place.runOf(place.definition.runOf(pkg, root, snapshot, watch, scanned.targets), games)
             val cut = watch.cut.firstOrNull()?.also { problem(unreadFolder(it)) }
             if (cut == null) LaunchGlance(run, scanned.targets, profiled(run, scanned)) else null
         }
@@ -333,6 +333,13 @@ class EmulatorSync(
             folders: List<String>,
             access: SaveRootAccess,
         ): SaveSnapshot = snapshot(root, folders, access, withRoot = group == null)
+
+        /** As [look], after saves came down: one that was the first of its game has a place since then. */
+        suspend fun lookAgain(
+            folders: List<String>,
+            access: SaveRootAccess,
+            pkg: String,
+        ): SaveSnapshot = look(folders, access.withNewPlaces(definition, pkg, root))
 
         /** The group's games, each with an identity sigil can take, and the discs of a set as one. */
         fun matched(all: List<GameTarget>): List<GameTarget> =
@@ -358,10 +365,26 @@ class EmulatorSync(
             return games.filter { it.game.path !in shared } to shared
         }
 
-        /** [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects. */
-        fun runOf(run: EmulatorRun): EmulatorRun =
+        /**
+         * [run] as sigil sees this place: inside the group's folder, or with the emulator's redirects and the places
+         * of [games]. A save that comes down for a game without one goes there. Each place is looked at through the
+         * helper, so a walk uses only those of saves that exist.
+         */
+        fun runOf(
+            run: EmulatorRun,
+            games: List<GameTarget>,
+        ): EmulatorRun =
             group?.let { run.copy(options = run.options + it.options, standsIn = it.standsIn).inFolder(it.saveFolder) }
-                ?: run.copy(redirects = redirects.folders)
+                ?: run.copy(
+                    redirects = redirects.withGames(definition, run.pkg, root, games.map { it.game }).folders,
+                )
+
+        /** [access], which has this place's redirects, with those that only [run] has. */
+        fun over(
+            run: EmulatorRun,
+            access: SaveRootAccess,
+        ): SaveRootAccess =
+            if (run.redirects == redirects.folders) access else Redirects(run.redirects).over(access, root)
 
         fun area(
             snapshot: SaveSnapshot,
@@ -424,7 +447,10 @@ class EmulatorSync(
                     closed
                         ?.puller
                         ?.putBacks
-                        ?.pending(pkg, routed) ?: PutBacks.Done()
+                        ?.pending(
+                            pkg,
+                            redirects.withGames(definition, pkg, root, stores.library.read().games).over(access, root),
+                        ) ?: PutBacks.Done()
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 stores.records.update { it.withCopiesSettled(pkg, stores.settings.read(), clock.now) }
@@ -475,7 +501,7 @@ class EmulatorSync(
         val settings = stores.settings.read()
         val run =
             place
-                .runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets))
+                .runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets), games)
                 .copy(hasTwin = definitions.hasTwin(pkg, settings.watched))
         val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
         val plan = profiled(run, scanned)
@@ -487,10 +513,11 @@ class EmulatorSync(
         val twoWay = runner.twoWay?.takeIf { pulls && short == null && cards.unreadable.isEmpty() }
         val result =
             if (twoWay != null && deviceId != null) {
+                val pass = stores.passOver(run, place.over(run, access), twoWay)
                 val input =
-                    TwoWayInput(stores.passOver(run, access, twoWay), scanned.targets, plan, snapshot) {
+                    TwoWayInput(pass, scanned.targets, plan, snapshot) {
                         cards.forget()
-                        place.look(folders, access).let { it to scan.plan(it, pkg).plan }
+                        place.lookAgain(folders, access, pkg).let { it to scan.plan(it, pkg).plan }
                     }
                 TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
             } else {
@@ -508,9 +535,8 @@ class EmulatorSync(
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
-        val told = notes + definition.unreadNotes(snapshot.files)
-        val fallback = told.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: result.fallback
-        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, fallback)
+        val told = (notes + definition.unreadNotes(snapshot.files)).joinToString(" ").ifEmpty { result.fallback }
+        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told)
     }
 
     /** [scanned]'s plan, with the saves of the profile now in use where the last sync had another's. */

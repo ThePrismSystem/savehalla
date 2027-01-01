@@ -185,7 +185,7 @@ The extra data of a 3DS game is part of its save, because some games keep progre
 
 WiiDS mods (Retro Rewind, Eclipse, Kaizo Galaxy) have the same game ID as the original, but their saves are different. SaveHalla does not sync them, and tells the player. For its other games (Double Dash, Pokémon XD, Brawl, Resident Evil 4), SaveHalla adds those whose folder is confirmed in the released version, and names the rest in the docs.
 
-3comp can sync with Azahar by itself, and Joey64 can do so with RetroArch. If that is on, SaveHalla does not also copy saves between those two apps on the device. The sync with RomM goes on.
+3comp can sync with Azahar by itself, and Joey64 can do so with RetroArch. 3comp compares the contents of the two saves and changes nothing when they are the same, and so does SaveHalla. So the two can work at the same time, and SaveHalla has no rule for this. Check the same for Joey64 in its pull request.
 
 PokeDaisy needs places and `fileSaves` at the same time, which the sync does not allow now. So it comes near the end.
 
