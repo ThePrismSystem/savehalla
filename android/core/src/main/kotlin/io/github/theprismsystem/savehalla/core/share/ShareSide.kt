@@ -253,7 +253,12 @@ class ShareSide(
         return units.mapValues { (path, unit) ->
             val at = glances.seen.holding(path)
             val target = at?.targetOf(path)
-            val here = at?.filesOf(path).orEmpty()
+            val here =
+                at
+                    ?.plan
+                    ?.entries
+                    ?.get(path)
+                    .orEmpty()
             when {
                 at == null || target == null -> CopyOutcome.Failed(glances.problem ?: NOT_FOUND)
                 unit.layout !in familyOf(at, target) -> CopyOutcome.Failed(OTHER_FORMAT)
@@ -261,12 +266,7 @@ class ShareSide(
                 else ->
                     put(at, target, unit, here.mapValues { (file, was) -> written[file] ?: was }, same).also {
                         if (it == CopyOutcome.Copied && units.size > 1) {
-                            written +=
-                                glance()
-                                    .seen
-                                    .holding(path)
-                                    ?.filesOf(path)
-                                    .orEmpty()
+                            glance().seen.mapNotNull { now -> now.plan.entries[path] }.forEach(written::putAll)
                         }
                     }
             }
@@ -290,8 +290,6 @@ class ShareSide(
             }.toCopy()
     }
 }
-
-private fun LaunchGlance.filesOf(path: String) = plan.entries[path].orEmpty()
 
 private fun familyOf(
     seen: LaunchGlance,

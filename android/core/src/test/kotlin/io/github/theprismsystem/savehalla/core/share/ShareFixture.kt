@@ -140,7 +140,7 @@ abstract class ShareFixture {
                 block: suspend (ShareSide) -> T,
             ): T {
                 if (pkg in gone) throw HelperGone()
-                failing[pkg]?.let { throw IOException(it) }
+                failing[pkg]?.let { throw if (it == SIGNED_OUT) OutOfReach(it) else IOException(it) }
                 sessions += pkg
                 return block(side(pkg)).also { afterLook(pkg) }
             }
@@ -306,7 +306,10 @@ abstract class ShareFixture {
 
     protected fun record(pkg: String) = checkNotNull(records.read().game(pkg, FF7))
 
-    private companion object {
+    protected companion object {
         const val CARD = "card.mcd"
+
+        /** In [failing], that nothing can be reached. */
+        const val SIGNED_OUT = "signed out"
     }
 }

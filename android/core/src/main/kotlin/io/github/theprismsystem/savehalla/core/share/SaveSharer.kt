@@ -150,7 +150,7 @@ class SaveSharer(
         onEnd: (pkg: String, Map<String, CopyOutcome>) -> Unit,
     ): Set<String> {
         val changed = mutableSetOf<String>()
-        val seen = { pkg: String, path: String -> steps[path]?.saves?.get(pkg)?.files }
+        val seen = { pkg: String, path: String -> steps.getValue(path).saves[pkg]?.files }
         steps.copiesBySource().forEach { (from, wanted) ->
             exchange.copy(from, wanted, same = true, seen).forEach { (pkg, outcomes) ->
                 onEnd(pkg, outcomes)

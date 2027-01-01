@@ -173,4 +173,13 @@ class SaveExchangeTest : ShareFixture() {
             val why = exchange.copy(FF7, DUCK, listOf(ARMS))
             assertEquals(mapOf(ARMS to CopyOutcome.Failed("the card is damaged")), why)
         }
+
+    @Test
+    fun anEmulatorWhoseFoldersCannotBeReadSaysWhy() =
+        runTest {
+            play(DUCK, "one")
+            problems[ARMS] = "the card is damaged"
+            val why = exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertEquals(mapOf(ARMS to CopyOutcome.Failed("the card is damaged")), why)
+        }
 }

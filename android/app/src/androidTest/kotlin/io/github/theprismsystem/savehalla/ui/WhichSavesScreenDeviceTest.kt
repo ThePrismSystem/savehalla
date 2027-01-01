@@ -64,7 +64,7 @@ class WhichSavesScreenDeviceTest {
         choice("RetroArch").assertIsSelected()
         choice("DuckStation").assertIsNotSelected()
         rule.onNode(hasText(context.getString(R.string.saves_use)) and hasClickAction()).performClick()
-        assertEquals(listOf(mapOf("/g/ff7" to "org.RetroArch", "/g/hk" to "org.Eden Duo")), answers)
+        assertEquals(listOf(mapOf<String, String?>("/g/ff7" to "org.RetroArch", "/g/hk" to "org.Eden Duo")), answers)
     }
 
     @Test
@@ -76,14 +76,14 @@ class WhichSavesScreenDeviceTest {
         choice("DuckStation").assertIsNotSelected()
         separate[1].assertIsNotSelected()
         rule.onRoot().performKeyInput { pressKey(Key.ButtonX) }
-        assertEquals(listOf(mapOf("/g/ff7" to null, "/g/hk" to "org.Eden Duo")), answers)
+        assertEquals(listOf(mapOf<String, String?>("/g/ff7" to null, "/g/hk" to "org.Eden Duo")), answers)
     }
 
     @Test
     fun theGamepadAnswersOrLeaves() {
         show()
         rule.onRoot().performKeyInput { pressKey(Key.ButtonX) }
-        assertEquals(listOf(mapOf("/g/ff7" to "org.DuckStation", "/g/hk" to "org.Eden Duo")), answers)
+        assertEquals(listOf(mapOf<String, String?>("/g/ff7" to "org.DuckStation", "/g/hk" to "org.Eden Duo")), answers)
         rule.onNode(hasText(context.getString(R.string.which_later)) and hasClickAction()).performClick()
         assertEquals(1, later)
     }
