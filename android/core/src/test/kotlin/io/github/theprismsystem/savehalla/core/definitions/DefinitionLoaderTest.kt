@@ -201,13 +201,14 @@ class DefinitionLoaderTest {
         }
     }
 
+    private val fake =
+        """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
+            """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
+            """"sources":["test"]}"""
+
     @Test
     fun extraDefinitionsAreAdded() {
-        val extra =
-            """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
-                """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
-                """"sources":["test"]}"""
-        assertEquals("fake", DefinitionLoader.loadAll(listOf(extra)).forPackage("com.example.fake")?.id)
+        assertEquals("fake", DefinitionLoader.loadAll(listOf(fake)).forPackage("com.example.fake")?.id)
     }
 
     @Test
@@ -271,6 +272,7 @@ class DefinitionLoaderTest {
                 .orEmpty()
         val second = content.first { it.depth != null }
         val relative = content.first { it.depth == null }
+        val badState = """{"folder":"/states","pattern":"(?<id>.+)(?<slot>.)","id":"${IdForm.CONTENT_STEM.name}"}"""
         listOf<() -> Any>(
             { melon.copy(names = mapOf("com.other" to "Other")) },
             { melon.copy(stateMakers = mapOf("com.other" to "other")) },
@@ -286,7 +288,7 @@ class DefinitionLoaderTest {
             { melon.copy(ownGames = listOf("../games")) },
             { saves.copy(appStates = "/states") },
             { GameMove("/card", "Card", "Path", "memcards") },
-            { StateRule("/states", "(?<id>.+)(?<slot>.)", IdForm.entries.first()) },
+            { DefinitionLoader.loadAll(listOf(fake.replace("\"sources\"", "\"states\":[$badState],\"sources\""))) },
             { SavePart("wii", "x", "{root}", folders = mapOf("/saves" to "{root}")) },
         ).forEachIndexed { at, made -> assertFailsWith<IllegalArgumentException>("$at") { made() } }
     }

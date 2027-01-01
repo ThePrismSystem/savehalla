@@ -17,6 +17,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
   can use the same save as Dolphin.
 - SaveHalla now supports Play!, PICO-8, ScummVM and Vita Native.
 - SaveHalla now supports X1 BOX, which can use the same save as hakuX.
+- Banana Native can now use the same save as Eden and your other Switch emulators.
 - SaveHalla now supports PokeDaisy. Its games can use the same saves as your other emulators for those systems.
 - SaveHalla now supports Super Mario Galaxy, Super Mario Sunshine, Mario Kart: Double Dash!!, Pokémon XD,
   Pokémon Colosseum and Animal Crossing: City Folk in WiiDS.

@@ -333,6 +333,20 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
         assertEquals("mgba", states.single().emulator)
     }
 
+    /** Android reads such a path as RetroArch does. */
+    @Test
+    fun aStateFolderWithMoreSlashesOrDotsIsBackedUp() {
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        write("states/mGBA/Quest (USA).state1", under = ra)
+        listOf("${ra.path}//states", "${ra.path}/saves/../states").forEach { states ->
+            retroArchGame(
+                config = raConfig + "savefile_directory = \"${ra.path}/saves\"\nsavestate_directory = \"$states\"\n",
+            )
+            assertIs<BackupOutcome.Done>(assertIs<SyncResult.Ran>(raSync()).outcome, states)
+        }
+        assertEquals("mgba", this.states.single().emulator)
+    }
+
     @Test
     fun signedOutCoreStopsTheRun() {
         val quest = retroArchGame()

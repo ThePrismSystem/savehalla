@@ -88,7 +88,10 @@ object DefinitionLoader {
             }
 
     private fun definition(own: JsonObject): EmulatorDefinition =
-        json.decodeFromJsonElement(withFamily(own) { read("families/$it.json") })
+        json.decodeFromJsonElement<EmulatorDefinition>(withFamily(own) { read("families/$it.json") }).also { made ->
+            // Checked only here: RetroArch's settings name its state folder in any way that Android takes.
+            made.states.forEach { requireBelowRoot(it.folder) }
+        }
 
     private fun read(file: String): JsonObject =
         requireNotNull(DefinitionLoader::class.java.getResource("/emulators/$file")) { "emulators/$file is missing" }
