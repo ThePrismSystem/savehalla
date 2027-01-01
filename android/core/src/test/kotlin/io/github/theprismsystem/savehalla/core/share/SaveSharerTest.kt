@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.test.runTest
@@ -370,5 +371,44 @@ class SaveSharerTest : ShareFixture() {
             file(DUCK, FF7).delete()
             sharer.run()
             assertEquals("two", file(ARMS, FF7).readText())
+        }
+
+    @Test
+    fun anOpenEmulatorDoesNotBringTheOtherSaveBack() =
+        runTest {
+            for (mode in SyncMode.entries) {
+                settings = settings.copy(mode = mode)
+                listOf(DUCK, RETRO).forEach { play(it, "old") }
+                play(ARMS, "new")
+                listOf(DUCK, RETRO).forEach { inRomm(it, "hash of old", "2026-12-20T10:00:00") }
+                inRomm(ARMS, "hash of new", "2026-12-21T10:00:00")
+                shared.update { ShareRecords() }
+                sharer.run()
+                open += RETRO
+                sharer.answer(FF7, DUCK, "hash of old", setOf("hash of old", "hash of new"))
+                sharer.run()
+                // Its next sync sees nothing new in RomM until the chosen save is there.
+                assertEquals("hash of new" to false, record(RETRO).contentHash to record(RETRO).putBackHere)
+                assertTrue(record(DUCK).putBackHere)
+                open.clear()
+                records.update { SyncRecords() }
+            }
+        }
+
+    @Test
+    fun aGameWithACoreOfAnotherFormatKeepsItsOwnRecord() =
+        runTest {
+            play(DUCK, "old")
+            play(ARMS, "new")
+            inRomm(DUCK, "hash of old", "2026-12-20T10:00:00")
+            inRomm(ARMS, "hash of new", "2026-12-21T10:00:00")
+            open += RETRO
+            records.update { all ->
+                all.withGame(FF7, 1, RETRO) { it.copy(contentHash = "own", slot = "autosave", layout = "own core") }
+            }
+            sharer.run()
+            sharer.answer(FF7, DUCK, "hash of old", setOf("hash of old", "hash of new"))
+            sharer.run()
+            assertEquals("own", record(RETRO).contentHash)
         }
 }

@@ -198,7 +198,10 @@ theirs. If their saves are kept the same, SaveHalla then puts the save back in t
 If the emulators have different saves when you turn this on, or if you played in two of them before
 SaveHalla could copy, SaveHalla asks which save to continue with. It also asks if an emulator now uses
 another profile or save folder. The save that changed last is selected. The save that you choose goes to
-RomM as the newest. Until you answer, all saves stay as they are.
+RomM as the newest.
+
+If you start a new game in one of these emulators, for example after you install it again, its save is the
+newest and goes to the others. To get the earlier save back, use Older saves. Until you answer, all saves stay as they are.
 
 RomM keeps one save for a game whose saves are the same. If you turn this off, each emulator goes back to
 its own saves in RomM, and SaveHalla uploads the save that each has now.

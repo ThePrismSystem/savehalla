@@ -127,9 +127,14 @@ class SameSavesEndToEndDeviceTest {
     }
 
     @Test
-    fun theOlderSaveStaysOnceItIsChosen() {
+    fun theOlderSaveStaysOnceItIsChosen() = theOlderSaveStays(SyncMode.TWO_WAY)
+
+    @Test
+    fun theOlderSaveStaysInBackUpOnlyToo() = theOlderSaveStays(SyncMode.BACKUP_ONLY)
+
+    private fun theOlderSaveStays(mode: SyncMode) {
         ActivityScenario.launch(MainActivity::class.java).use {
-            start(SyncMode.TWO_WAY, same = false)
+            start(mode, same = false)
             val shares = e2e.graph.shares
             val context = ApplicationProvider.getApplicationContext<Context>()
             val path = File(e2e.folder, DISC).path

@@ -59,7 +59,10 @@ class SaveSharer(
                 .distinct()
                 .associateWith { decide(it, seen, before) }
         // Before the answer is gone from the records, as a run can end at any point.
-        val chosen = steps.mapNotNull { (path, plan) -> plan.source?.takeIf { choose(path, it, plan.saves.keys) } }
+        val chosen =
+            steps.mapNotNull { (path, plan) ->
+                plan.source?.takeIf { choose(path, it, plan.saves.getValue(it)) }
+            }
         records.update { it.after(steps, settings().sameSaves) }
         val changed = copy(steps) + chosen
         return Ran(changed, records.read().questions.keys - before.questions.keys)
@@ -76,16 +79,22 @@ class SaveSharer(
     }
 
     /**
-     * Makes the save the player chose in [from] go to RomM as the newest, when RomM has a newer one of the
-     * [emulators]. All of them count that one as weighed, else the next sync would put it back. False when the
-     * chosen one is RomM's newest already.
+     * Makes the [save] the player chose in [from] go to RomM as the newest, when RomM has a newer one of the
+     * emulators that can use it. All of them count that one as weighed, also one that is open now. Else the next
+     * sync would put it back. False when the chosen one is RomM's newest already.
      */
     private fun choose(
         path: String,
         from: String,
-        emulators: Set<String>,
+        save: SeenSave,
     ): Boolean {
         val all = synced.read()
+        val family = SaveFamilies.layoutsWith(save.layout, save.platform.orEmpty())
+        val emulators =
+            settings().watched.filter { pkg ->
+                val layout = all.game(pkg, path)?.let { it.layout ?: definitions.forPackage(pkg)?.layout }
+                pkg == from || layout in family
+            }
         val inRomm =
             emulators.mapNotNull { pkg -> SyncedAs.of(all.game(pkg, path))?.let { pkg to it } }.filter { (_, save) ->
                 settings().mode == SyncMode.BACKUP_ONLY || save.slot == Settings.SHARED_SLOT
