@@ -1,0 +1,17 @@
+{
+  "id": "melonds",
+  "name": "melonDS",
+  "family": "melonds",
+  "packages": [
+    "me.magnum.melonds",
+    "me.magnum.melonds.nightly"
+  ],
+  "stateMakers": {
+    "me.magnum.melonds": "melonds",
+    "me.magnum.melonds.nightly": "melonds"
+  },
+  "sources": [
+    "melonDS Android at 909647b, app/build.gradle.kts: the app is me.magnum.melonds, and the nightly build ends in .nightly",
+    "melonDS Android SharedPreferencesSettingsRepository.kt: use_rom_dir, sram_dir, save_state_location and rom_search_dirs are those of WatermelonDS, and there is no setting for the srm ending"
+  ]
+}

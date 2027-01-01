@@ -9,6 +9,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 ### Added
 
 - SaveHalla now supports 3comp. Azahar and 3comp can use the same save.
+- SaveHalla now supports Alpine, Citra MMJ, Fractal and melonDS.
 
 ### Changed
 
@@ -19,6 +20,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- SaveHalla now finds the saves of Cemu if you moved its `mlc01` folder.
 - The clock and icons at the top of the screen are now light in Android's light theme too, so you can read
   them on SaveHalla's dark screens.
 - While a console's line has the focus on the Status screen, the button list now says that A opens or closes

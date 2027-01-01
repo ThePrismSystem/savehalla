@@ -69,6 +69,14 @@ Some emulators can use the saves of one another. The list is in
 - ROM hacks: not backed up. 3comp keeps the saves of a hack apart from those of the original game
 - Save states: not backed up
 
+## Citra MMJ
+
+- Packages: `org.citra.emu`
+- Systems: 3DS
+- Save folder: `{android_data}/files/citra-emu`, else `{shared}/citra-emu`, which the app uses on old versions of Android
+- Save layout in sigil: `citra`
+- Save states: Citra MMJ has none
+
 ## WatermelonDS
 
 - Packages: `me.magnum.melondualds`, `me.magnum.melondualds.playstore`, `me.magnum.melondualds.nightly`
@@ -80,6 +88,11 @@ Some emulators can use the saves of one another. The list is in
 
 SaveHalla cannot read a save folder from a provider other than the device's own storage. The sync then
 stops, and the Status screen shows the cause.
+
+## melonDS
+
+- Packages: `me.magnum.melonds`, `me.magnum.melonds.nightly`
+- All other facts are the same as for WatermelonDS, but melonDS has no setting for `.srm` files. The two do not get each other's states.
 
 ## DuckStation
 
@@ -162,6 +175,7 @@ stops, and the Status screen shows the cause.
 - Systems: Wii U
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Game folders: `GamePaths/Entry` in `settings.xml`
+- Moved saves: `mlc_path` in `settings.xml` names the folder that replaces `mlc01`
 - Save layout in sigil: `cemu`
 - Save states: not backed up
 
@@ -169,6 +183,12 @@ Sigil can read the game ID only from `.wua` files. For other Wii U files, SaveHa
 the name of the file, or from a RomM game with the same title and region.
 [How SaveHalla works](how-it-works.md#which-game-a-file-is) explains this. If it finds no ID, it cannot
 back up the saves of that game, and the Status screen tells you.
+
+## Fractal
+
+- Packages: `dev.dfd.fractal`
+- Save folder: the folder that `path` names in `{app_data}/shared_prefs/data_folder.xml`, else as in Cemu. Fractal can use that folder only while it has access to all files. If you remove this access, also set the folder back to the default in Fractal
+- All other facts are the same as for Cemu.
 
 ## hakuX
 
@@ -221,6 +241,12 @@ these times. If there is a title update in `TDATA/<title id>/$u`, the save inclu
 - Save folder and moved saves: the same as in Asterwake, because the two share their code
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
+
+## Alpine
+
+- Packages: `dev.nxnative.android.thormesh`
+- Systems: Switch 2
+- All other facts are the same as for Banana Native, because Alpine is made from it.
 
 ## RetroArch
 

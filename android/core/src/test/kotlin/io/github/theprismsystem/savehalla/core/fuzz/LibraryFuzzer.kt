@@ -18,7 +18,7 @@ import java.io.IOException
  */
 object LibraryFuzzer {
     private const val ROOT = "/storage/emulated/0/RetroArch"
-    private val melon = DefinitionLoader.loadAll().single { it.melonSaves != null }
+    private val melon = DefinitionLoader.loadAll().first { it.melonSaves != null }
     private val game =
         LocalGame("$ROOT/Kart (USA).nds", 1, 1, "nds", GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0), null)
 

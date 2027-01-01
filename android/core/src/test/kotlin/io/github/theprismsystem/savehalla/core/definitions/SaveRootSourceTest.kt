@@ -146,7 +146,8 @@ class SaveRootSourceTest {
         val mode = PreferenceCondition("mode", "1")
         assertFailsWith<IllegalArgumentException> { SaveRootSource(Setting("x", SettingFormat.TEXT), folder = "/a") }
         assertFailsWith<IllegalArgumentException> { SaveRootSource(Setting("x", SettingFormat.PREFS, onlyIf = mode)) }
-        assertFailsWith<IllegalArgumentException> { SaveRootSource(Setting("x", SettingFormat.XML, element = "a")) }
+        assertFailsWith<IllegalArgumentException> { SaveRootSource(Setting("x", SettingFormat.INI, keyPattern = "a")) }
+        assertEquals("/b", SaveRootSource(Setting("x", SettingFormat.XML, element = "a")).read("<c><a>/b</a></c>"))
         val source = SaveRootSource(Setting("x", SettingFormat.PREFS, onlyIf = mode), folder = "/a")
         assertEquals("/a", source.read("<map><int name=\"mode\" value=\"1\" /></map>"))
         assertEquals(null, source.read("<map><int name=\"mode\" value=\"0\" /></map>"))

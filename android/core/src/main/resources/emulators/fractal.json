@@ -1,0 +1,21 @@
+{
+  "id": "fractal",
+  "name": "Fractal",
+  "family": "cemu",
+  "packages": [
+    "dev.dfd.fractal"
+  ],
+  "saveRootFrom": [
+    {
+      "setting": {
+        "file": "{app_data}/shared_prefs/data_folder.xml",
+        "format": "prefs",
+        "key": "path"
+      }
+    }
+  ],
+  "sources": [
+    "Fractal at 921aafb, src/android/app/build.gradle.kts: the release app is dev.dfd.fractal",
+    "Fractal DataFolder.kt: path in shared_prefs/data_folder.xml is the data folder, a plain path, while the app may access all files and the folder can be used; else getExternalFilesDir(null), else filesDir"
+  ]
+}

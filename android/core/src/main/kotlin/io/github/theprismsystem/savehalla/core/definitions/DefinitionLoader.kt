@@ -13,6 +13,7 @@ object DefinitionLoader {
     private val BUILT_IN =
         listOf(
             "3comp",
+            "alpine",
             "aps3e",
             "armsx1",
             "armsx2",
@@ -21,10 +22,13 @@ object DefinitionLoader {
             "azahar",
             "banana-native",
             "cemu",
+            "citra-mmj",
             "dolphin",
             "duckstation",
             "eden",
+            "fractal",
             "hakux",
+            "melonds",
             "nethersx2",
             "peanuts",
             "ppsspp",

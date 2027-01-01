@@ -19,9 +19,8 @@ data class SaveRootSource(
     val file: String get() = setting.file
 
     init {
-        require(folder != null || setting.key != null || setting.format == SettingFormat.TEXT) {
-            "A save root needs a key or a fixed folder"
-        }
+        val names = setting.key != null || setting.element != null || setting.format == SettingFormat.TEXT
+        require(folder != null || names) { "A save root needs a key, an element or a fixed folder" }
         require(folder == null || setting.onlyIf != null) { "A fixed folder needs the preference it stands for" }
     }
 

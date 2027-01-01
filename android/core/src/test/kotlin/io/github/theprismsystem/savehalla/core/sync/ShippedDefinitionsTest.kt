@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import java.io.File
@@ -33,6 +34,9 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             Plain("xyz.aethersx2.android", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("com.armsx2", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("info.cemu.cemu", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
+            Plain("dev.dfd.fractal", "files", "mlc01/usr/save/00050000/101C9500/user/80000001/s", "a.wua", wiiu),
+            Plain("org.citra.emu", "files/citra-emu", "$CONSOLE/title/00040000/00033500/data/s", "a.3ds", n3ds),
+            Plain("dev.nxnative.android.thormesh", "files", "saves/$SWITCH/s", "a.nsp", switch),
             Plain("xendroid.compose", "files/compose", "content/E/4D5307E6/00000001/s", "a.iso", xbox360),
             Plain("dev.nxnative.android.peanuts", "files", "saves/$SWITCH/s", "a.xci", switch),
             Plain("dev.asterwake.android", "files", "saves/$SWITCH/s", "a.nsp", switch),
@@ -88,6 +92,27 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         }
         val covered = plain.map { it.pkg } + OTHER_TESTS
         assertEquals(emptyList(), definitions.filter { d -> d.packages.none { it in covered } }.map { it.id })
+    }
+
+    @Test
+    fun cemuAndFractalReadTheirMovedSaves() {
+        listOf("info.cemu.cemu", "dev.dfd.fractal").forEach { app ->
+            game("a.wua", wiiu)
+            put("${data(app)}/settings.xml", "<content><mlc_path>$SHARED/Wii U</mlc_path></content>")
+            put("$SHARED/Wii U/usr/save/00050000/101C9500/user/80000001/s")
+            val request = collected(app)
+            assertEquals("$SHARED/Wii U", request.redirects["mlc01"], app)
+            assertTrue("mlc01/usr/save/00050000/101C9500/user/80000001/s" in request.listing, app)
+            stores.records.update { SyncRecords() }
+        }
+    }
+
+    @Test
+    fun fractalUsesTheDataFolderThePlayerChose() {
+        game("a.wua", wiiu)
+        prefs("dev.dfd.fractal", text("path", "$SHARED/Fractal"), "data_folder")
+        put("$SHARED/Fractal/mlc01/usr/save/00050000/101C9500/user/80000001/s")
+        assertEquals("$SHARED/Fractal", collected("dev.dfd.fractal").saveRoot)
     }
 
     @Test
@@ -324,9 +349,11 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "io.github.exaltds",
                 "com.rfandango.haku_x",
                 "me.magnum.melondualds",
+                "me.magnum.melonds",
                 "com.retroarch.aarch64",
             )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)
+        val n3ds = GameIdentity("3ds", "0004000000033500", "00040000/00033500", "0004000000033500", 0)
         val psp = GameIdentity("psp", "ULUS10041", "ULUS10041", "ULUS-10041", 0)
         val psx = GameIdentity("psx", "SLUS-00594", "SLUS-00594", "SLUS_005.94", 0)
         val ps2 = GameIdentity("ps2", "SLUS-20152", "BASLUS-20152", "SLUS_201.52", 0)

@@ -1,0 +1,21 @@
+{
+  "id": "alpine",
+  "name": "Alpine",
+  "family": "nxnative",
+  "packages": [
+    "dev.nxnative.android.thormesh"
+  ],
+  "platforms": [
+    "switch-2"
+  ],
+  "extensions": {
+    "switch": [
+      "nup",
+      "nsp"
+    ]
+  },
+  "sources": [
+    "Alpine 2.0.1038 source, ci/alpine/TESTERS.md: the app is dev.nxnative.android.thormesh",
+    "Alpine 2.0.1038 is built from Banana Native, with its AppStorage.java and Folders.java"
+  ]
+}

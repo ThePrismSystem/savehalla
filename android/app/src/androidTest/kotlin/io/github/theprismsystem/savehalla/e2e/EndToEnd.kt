@@ -318,8 +318,7 @@ class EndToEnd(
     fun safetyCopies(): List<File> = File(app.filesDir, "safety").walkTopDown().filter { it.name == SAVE_NAME }.toList()
 
     /** The slot a backup of the stand-in's saves goes to. */
-    fun slot(): String =
-        graph.settings.read().let { it.uploadSlot(checkNotNull(it.deviceId), STAND_IN_PACKAGE) }
+    fun slot(): String = graph.settings.read().let { it.uploadSlot(checkNotNull(it.deviceId), STAND_IN_PACKAGE) }
 
     /** Waits for RomM to hold one save of [romId] in [slot] and the stand-in's state. Returns both. */
     fun uploaded(

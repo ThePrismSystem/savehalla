@@ -25,6 +25,7 @@ class DefinitionLoaderTest {
         assertEquals(
             listOf(
                 "3comp",
+                "alpine",
                 "aps3e",
                 "armsx1",
                 "armsx2",
@@ -33,10 +34,13 @@ class DefinitionLoaderTest {
                 "azahar",
                 "banana-native",
                 "cemu",
+                "citra-mmj",
                 "dolphin",
                 "duckstation",
                 "eden",
+                "fractal",
                 "hakux",
+                "melonds",
                 "nethersx2",
                 "peanuts",
                 "ppsspp",
@@ -190,7 +194,7 @@ class DefinitionLoaderTest {
     @Test
     fun perCoreAndMelonSavesTogetherFailAtLoad() {
         // Either alone settles how saves are found. With both, one would win without a word.
-        val melon = all.single { it.melonSaves != null }
+        val melon = all.first { it.melonSaves != null }
         assertFails { melon.copy(perCore = true) }
         assertEquals(SaveModel.Melon(checkNotNull(melon.melonSaves)), melon.saveModel)
         assertEquals(SaveModel.PerCore, all.first { it.perCore }.saveModel)
