@@ -189,6 +189,8 @@ These emulators can use the saves of one another:
 | PSP | PPSSPP, RetroArch (PPSSPP) |
 | Nintendo DS | WatermelonDS, melonDS, SeedlessDS, Lemuroid, RetroArch (melonDS, melonDS DS, DeSmuME) |
 | Nintendo 64 | Gopher64, Joey64, Lemuroid, RetroArch (Mupen64Plus-Next) |
+| 3DS | Azahar, 3comp, Pocket Native, ctrnative |
+| Wii | Dolphin, WiiDS |
 | PS3 | aPS3e, ARMSX3, RPCSX |
 | Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native |
 | Switch 2 | Asterwake, Banana Native |

@@ -573,6 +573,9 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             listOf(
                 "org.azahar_emu.azahar",
                 "io.github.exaltds",
+                "io.github.pocketnative",
+                "fr.portnatif.ctrnative",
+                "io.github.maddex712.wiids",
                 "com.rfandango.haku_x",
                 "emu.x360mobile.com",
                 "me.magnum.melondualds",

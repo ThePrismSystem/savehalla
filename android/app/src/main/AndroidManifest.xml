@@ -48,6 +48,8 @@
         <package android:name="info.cemu.cemu" />
         <package android:name="io.github.lime3ds.android" />
         <package android:name="io.github.exaltds" />
+        <package android:name="io.github.maddex712.wiids" />
+        <package android:name="fr.portnatif.ctrnative" />
         <package android:name="dev.nxnative.android.thormesh" />
         <package android:name="me.magnum.melonds.nightly" />
         <package android:name="me.magnum.melonds" />

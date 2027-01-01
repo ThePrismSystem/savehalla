@@ -17,6 +17,7 @@ data class SaveFolders(
     val edenNewer: Boolean = false,
     /** Folders whose files go before those of the same name in the save root. */
     val firstLooks: List<FirstLook> = emptyList(),
+    val homes: GameHomes? = null,
 ) {
     /**
      * Where the settings moved each of [places], by its folder below the save [root]. [read] gives a settings file's

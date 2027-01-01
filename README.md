@@ -69,6 +69,9 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Lemon | Switch | No |
 | Azahar, including Azahar RF | 3DS | Yes |
 | 3comp | 3DS | No |
+| Pocket Native | 3DS | No |
+| ctrnative | 3DS | No |
+| WiiDS | Wii: Mario Kart Wii, New Super Mario Bros. Wii and Super Smash Bros. Brawl | No |
 | Citra MMJ | 3DS | No |
 | DuckStation | PlayStation | Yes |
 | ARMSX1 | PlayStation | No |

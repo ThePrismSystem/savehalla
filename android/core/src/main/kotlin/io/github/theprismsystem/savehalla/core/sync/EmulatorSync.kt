@@ -348,7 +348,7 @@ class EmulatorSync(
                         .filter { it.game.path in core.paths && it.game.path !in leftOut }
                         .map { it.copy(contentPath = core.contents[it.game.path] ?: it.contentPath) }
                         .map { it.withStemIdentity(it.game.platform ?: platform) }
-                } ?: all,
+                } ?: definition.withHome(all, redirects.folders),
             )
 
         /** As [matched], without the games whose save folder holds more, as with those [inUse]. Theirs come by path. */
@@ -432,6 +432,7 @@ class EmulatorSync(
                 val watch = WalkWatch(access)
                 val redirects = watch.redirectsFor(definition, pkg, root)
                 val routed = redirects.over(access, root)
+                val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 // Not under a running emulator, which would write its own over it.
@@ -460,7 +461,9 @@ class EmulatorSync(
                         is SaveModel.Grouped ->
                             CoreRun(model, definition.at(pkg, root), routed, runner).run(watch.cut)
                     }
-                val notes = listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg))
+                val notes =
+                    listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote) +
+                        access.homeFolders(definition, pkg, root).notes()
                 if (result is SyncResult.Ran) notes.foldRight(result) { note, ran -> ran.telling(note) } else result
             }
         } catch (_: HelperUnavailable) {

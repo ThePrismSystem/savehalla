@@ -1,0 +1,66 @@
+{
+  "id": "ctrnative",
+  "name": "ctrnative",
+  "packages": [
+    "fr.portnatif.ctrnative"
+  ],
+  "layout": "azahar",
+  "platforms": [
+    "3ds"
+  ],
+  "extensions": {
+    "3ds": [
+      "3ds",
+      "cci"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "saveFolders": {
+    "homes": {
+      "at": [
+        {
+          "marker": "{android_data}/files/{folder}/rom.3ds",
+          "path": "{android_data}/files/{folder}/user",
+          "games": "savedata/{title_id}"
+        },
+        {
+          "marker": "{android_data}/files/rom.3ds",
+          "path": "{android_data}/files/user",
+          "games": "savedata/{title_id}"
+        }
+      ],
+      "places": [
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001",
+          "path": "savedata/{title_id}"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001.metadata",
+          "path": "savedata/{title_id}.format"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{high}/{low}/data/00000001.secure",
+          "path": "savedata/{title_id}.secure"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/{extdata_id}/user",
+          "path": "extdata/game/00000000{extdata_id}"
+        },
+        {
+          "at": "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/{extdata_id}/metadata",
+          "path": "extdata/game/00000000{extdata_id}.format"
+        }
+      ]
+    }
+  },
+  "sources": [
+    "ctrnative at d6b0851, tools/release/AndroidManifest.xml: the app is fr.portnatif.ctrnative",
+    "src/menu/menu.cpp: a game is a folder in the app's own folder with a rom.3ds. Super Mario 3D Land is the app's folder itself",
+    "src/host/android.cpp: a game's saves are in user in its folder",
+    "src/host/services.cpp save_root, extdata_root: a save is savedata/<ID> and extra data is extdata/game/<ID>, with a .format file beside it. IDs are 16 upper-case hex digits",
+    "src/host/services.cpp secure_file: <save>.secure has the values by which a game finds an older save, so it goes with the save. <save>.work is a copy that is gone when the game has saved",
+    "argosy-sigil 2.0.0 docs/platforms/3ds.md: azahar save paths under sdmc, and all of a title's data folder is in its unit"
+  ]
+}

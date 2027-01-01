@@ -85,6 +85,39 @@ Some emulators can use the saves of one another. The list is in
 - ROM hacks: not backed up. 3comp keeps the saves of a hack apart from those of the original game
 - Save states: not backed up
 
+## Pocket Native
+
+- Packages: `io.github.pocketnative`
+- Systems: 3DS
+- Folders: `PocketNative` on each storage volume, then `{android_data}/files` on each volume. Pocket Native builds each game that you add, and puts the build in `games/<title ID>`. SaveHalla uses the folder that has the build. If more than one has it, SaveHalla uses the first one and tells you
+- Save folder: `saves/<title ID>/user` in that folder. The save is in `savedata/<title ID>`, and the extra data is in `extdata`
+- Save layout in sigil: `azahar`. The files of a save are the same as in Azahar
+- SaveHalla backs up and restores a game only after you add it to Pocket Native
+- Not synced: saves of Download Play. Versions before 0.7.0 kept saves in a different folder, so update Pocket Native and open it one time
+- Save states: Pocket Native has none
+- Not tested on a device with real saves
+
+## ctrnative
+
+- Packages: `fr.portnatif.ctrnative`
+- Systems: 3DS, from decrypted `.3ds` and `.cci` files
+- Save folder: each game has a folder in `{android_data}/files` with a `rom.3ds` file. The name of the folder can be anything. The save is in `user/savedata/<title ID>`, and the extra data is in `user/extdata/game`. Super Mario 3D Land has no folder of its own, so its `user` folder is in `{android_data}/files`
+- Save layout in sigil: `azahar`. The files of a save are the same as in Azahar. `<title ID>.secure` goes with the save, because some games use its values to refuse an older save
+- SaveHalla backs up and restores a game only after you start it one time in ctrnative
+- Save states: ctrnative has none
+- Not tested on a device with real saves
+
+## WiiDS
+
+- Packages: `io.github.maddex712.wiids`
+- Games: Mario Kart Wii (Europe), New Super Mario Bros. Wii (USA) and Super Smash Bros. Brawl (USA)
+- Save folder: each game has its own NAND folder: `{app_data}/files/WiiCompiled/NAND`, `{android_data}/files/nsmbw/NAND` and `{android_data}/files/brawl/NAND`. `nand_root` in the `Config.toml` file beside that folder can name a different one
+- Save layout in sigil: `dolphin_standalone`. The files of a save are the same as in Dolphin
+- SaveHalla backs up and restores a game only after you start it one time in WiiDS
+- If you play New Super Mario Bros. Wii or Brawl from more than one set of files, such as a different dump or a mod, WiiDS has a save for each one in `Saves`. SaveHalla cannot tell which one is in use, so it leaves that game alone and tells you
+- Not synced: mods, such as Retro Rewind, MSMBWii and Project+. A mod has the game ID of the original game, but its save is different
+- Not tested on a device with real saves
+
 ## Citra MMJ
 
 - Packages: `org.citra.emu`

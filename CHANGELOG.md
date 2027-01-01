@@ -12,6 +12,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla now supports Alpine, Citra MMJ, Citron Neo, EmuCoreX, Fractal, Lemon, melonDS,
   NetherSX2-Turnip, RPCSX, Valhall Native, X360 Mobile and Xbox-Mali.
 - SaveHalla now supports Flycast, Gopher64, Joey64, Lemuroid and SeedlessDS.
+- SaveHalla now supports Pocket Native and ctrnative, which can use the same save as Azahar and 3comp.
+- SaveHalla now supports Mario Kart Wii, New Super Mario Bros. Wii and Super Smash Bros. Brawl in WiiDS, which
+  can use the same save as Dolphin.
 - Gopher64, Joey64, Lemuroid and the Mupen64Plus-Next core of RetroArch can use the same Nintendo 64 save.
 - SaveHalla now finds Eden Nightly, PPSSPP Legacy and RetroArch XR.
 - The app with the package name `com.miHoYo.Yuanshen` can be Eden, Lemon or a game. SaveHalla now uses the name

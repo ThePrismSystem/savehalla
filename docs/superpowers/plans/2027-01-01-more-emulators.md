@@ -153,8 +153,10 @@ Each emulator below is one task with these steps:
 
 ## PR 5: apps that run games without an emulator (`feat/native-apps`)
 
-- [ ] Pocket Native, ctrnative (`sm3dl` is the base folder itself), Vita Native, WiiDS's Mario Kart Wii and New Super Mario Bros. Wii.
-- [ ] `unread` notes for WiiDS's mods and for Patched Play.
+- [x] Pocket Native, ctrnative (`sm3dl` is the base folder itself), WiiDS's Mario Kart Wii, New Super Mario Bros. Wii and Super Smash Bros. Brawl.
+- [x] `docs/emulators.md` names the mods that WiiDS keeps apart. A note in the app would need a look through each mod's folder at each sync.
+
+Vita Native goes to PR 6. Its slot files have other names than those of Vita3K, so its saves need their own tag.
 
 ## PR 6: SaveHalla's packer (`feat/folder-unit`)
 
@@ -162,7 +164,7 @@ Each emulator below is one task with these steps:
 - [ ] **`FolderUnit`** replaces `XboxSaveUnit`, `XboxFolderCollector` and `XboxFolderRestorer`. It follows `request.redirects`. Test `aRedirectedFileIsPackedAndPutBack`.
 - [ ] **Tag.** `EmulatorDefinition.tag: String`, by default the layout, is the emulator name in RomM.
 - [ ] Confirm the platform names of PICO-8 and ScummVM with `scripts/romm-test-server.sh`.
-- [ ] Emulators: Play!, PICO-8, ScummVM, WiiDS's Galaxy and Sunshine.
+- [ ] Emulators: Vita Native, Play!, PICO-8, ScummVM, WiiDS's Galaxy and Sunshine.
 
 ## PR 7: X1 BOX (`feat/x1-box`)
 

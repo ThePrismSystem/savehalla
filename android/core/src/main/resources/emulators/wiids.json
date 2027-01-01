@@ -1,0 +1,81 @@
+{
+  "id": "wiids",
+  "name": "WiiDS",
+  "packages": [
+    "io.github.maddex712.wiids"
+  ],
+  "layout": "dolphin_standalone",
+  "platforms": [
+    "wii"
+  ],
+  "extensions": {
+    "wii": [
+      "iso",
+      "wbfs",
+      "gcz",
+      "ciso",
+      "wia",
+      "rvz"
+    ]
+  },
+  "saveRoot": [
+    "{app_data}/files"
+  ],
+  "saveFolders": {
+    "homes": {
+      "at": [
+        {
+          "marker": "{app_data}/files/WiiCompiled/NAND",
+          "saveId": "00010004/524d4350",
+          "from": {
+            "setting": {
+              "file": "{app_data}/files/WiiCompiled/Config.toml",
+              "format": "toml",
+              "section": "paths",
+              "key": "nand_root"
+            }
+          }
+        },
+        {
+          "marker": "{android_data}/files/nsmbw/NAND",
+          "saveId": "00010000/534d4e45",
+          "from": {
+            "setting": {
+              "file": "{android_data}/files/nsmbw/Config.toml",
+              "format": "toml",
+              "section": "paths",
+              "key": "nand_root"
+            }
+          },
+          "unless": "{android_data}/files/nsmbw/Saves"
+        },
+        {
+          "marker": "{android_data}/files/brawl/NAND",
+          "saveId": "00010000/52534245",
+          "from": {
+            "setting": {
+              "file": "{android_data}/files/brawl/Config.toml",
+              "format": "toml",
+              "section": "paths",
+              "key": "nand_root"
+            }
+          },
+          "unless": "{android_data}/files/brawl/Saves"
+        }
+      ],
+      "places": [
+        {
+          "at": "Wii/title/{save_id}/data",
+          "path": "title/{save_id}/data"
+        }
+      ]
+    }
+  },
+  "sources": [
+    "WiiDS at 1519b79, docs/SAVE_MANAGER.md: the folders of Mario Kart Wii (PAL) and New Super Mario Bros. Wii (USA), and that saves of mods are apart",
+    "driftdroid rom/GameCatalog.kt: the games are RMCP01, SMNE01 and RSBE01, each of one region",
+    "driftdroid saves/DolphinSaveImport.java: rksys.dat and wiimj2d.sav are the files that Dolphin has",
+    "runtime/include/nand_path.h: the NAND folder is NAND beside Config.toml, or [paths] nand_root. For New Super Mario Bros. Wii and Brawl, it is that of the files first played, which NAND/.game names by a hash. Other files of the game, such as a mod or another dump, have theirs in Saves/<hash>/NAND",
+    "argosy-sigil 2.0.0 docs/platforms/wii.md: dolphin_standalone keeps a save in Wii/title/<type>/<ID>/data"
+  ]
+}
