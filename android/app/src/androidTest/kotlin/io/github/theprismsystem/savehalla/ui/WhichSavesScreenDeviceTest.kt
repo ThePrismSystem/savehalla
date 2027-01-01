@@ -35,7 +35,7 @@ class WhichSavesScreenDeviceTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val now = 1_766_400_000_000L
-    private val answers = mutableListOf<Map<String, String>>()
+    private val answers = mutableListOf<Map<String, String?>>()
     private var later = 0
 
     private fun save(
@@ -65,6 +65,18 @@ class WhichSavesScreenDeviceTest {
         choice("DuckStation").assertIsNotSelected()
         rule.onNode(hasText(context.getString(R.string.saves_use)) and hasClickAction()).performClick()
         assertEquals(listOf(mapOf("/g/ff7" to "org.RetroArch", "/g/hk" to "org.Eden Duo")), answers)
+    }
+
+    @Test
+    fun aGameCanKeepItsDifferentSaves() {
+        show()
+        val separate = rule.onAllNodes(hasText(context.getString(R.string.saves_separate)) and hasClickAction())
+        separate[0].assertIsNotSelected().performClick()
+        separate[0].assertIsSelected()
+        choice("DuckStation").assertIsNotSelected()
+        separate[1].assertIsNotSelected()
+        rule.onRoot().performKeyInput { pressKey(Key.ButtonX) }
+        assertEquals(listOf(mapOf("/g/ff7" to null, "/g/hk" to "org.Eden Duo")), answers)
     }
 
     @Test

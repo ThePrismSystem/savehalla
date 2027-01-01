@@ -61,11 +61,12 @@ private fun SharedSave.with(
     copy(members = members + (pkg to Member(hash, save.files, version, save.place)))
 } ?: this
 
-/** Decides the game at [path] from what each emulator has, by package and path. */
+/** Decides the game at [path] from what each emulator that is [on] has, by package and path. */
 internal fun decide(
     path: String,
     seen: Map<String, Map<String, SeenSave>>,
     before: ShareRecords,
+    on: Set<String>,
 ): SharePlan {
     val saves = familyOf(seen.mapNotNull { (pkg, games) -> games[path]?.let { pkg to it } }.toMap())
     val known = before.games[path]
@@ -75,7 +76,7 @@ internal fun decide(
         if (saves.size < 2) {
             ShareStep.Nothing
         } else {
-            val related = known?.copy(members = known.members - unrelated)
+            val related = known?.copy(members = (known.members - unrelated).filterKeys { it in on })
             decideShare(saves.mapValues { it.value.hash }, related, answer).orAsk(saves, unrelated, answer)
         }
     return SharePlan(step, saves, known, answer != null)
@@ -133,6 +134,7 @@ internal fun ShareRecords.after(
         games.filterKeys(same::keeps) + settled,
         questions.filterKeys { it !in done && same.keeps(it) } + asked,
         answers.filterKeys { it !in done && same.keeps(it) },
+        failures.filterKeys(same::keeps),
     )
 }
 

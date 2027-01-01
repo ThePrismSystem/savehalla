@@ -71,19 +71,19 @@ data class DifferentSaves(
 
 /**
  * Asks for each of [games] which save to continue with. The last one played is chosen until the player picks
- * another. [onAnswer] gets the package chosen for each path.
+ * another. [onAnswer] gets the package chosen for each path, or null to keep the saves separate.
  */
 @Composable
 fun WhichSavesScreen(
     games: List<DifferentSaves>,
     now: Long,
-    onAnswer: (Map<String, String>) -> Unit,
+    onAnswer: (Map<String, String?>) -> Unit,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onLater)
-    var picks by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
-    val chosen = { game: DifferentSaves -> picks[game.path] ?: game.saves.first().pkg }
+    var picks by rememberSaveable { mutableStateOf(emptyMap<String, String?>()) }
+    val chosen = { game: DifferentSaves -> if (game.path in picks) picks[game.path] else game.saves.first().pkg }
     val answer = { onAnswer(games.associate { it.path to chosen(it) }) }
     val first = remember { FocusRequester() }
     BoxWithConstraints(
@@ -151,11 +151,11 @@ private fun Heading(count: Int) =
 @Composable
 private fun Game(
     game: DifferentSaves,
-    chosen: String,
+    chosen: String?,
     now: Long,
     wide: Boolean,
     first: FocusRequester?,
-    onChoose: (String) -> Unit,
+    onChoose: (String?) -> Unit,
 ) {
     val title = @Composable { modifier: Modifier ->
         Text(game.title, modifier, style = MaterialTheme.typography.labelLarge, color = Tokens.Text)
@@ -169,8 +169,15 @@ private fun Game(
         ) {
             game.saves.forEachIndexed { index, save ->
                 val requester = first?.takeIf { index == 0 }
-                Save(save, save.pkg == chosen, now, Modifier.weight(1f).focusOn(requester)) { onChoose(save.pkg) }
+                val at = save.atMs?.let { time(it, now) }
+                Choice(save.name, at, save.pkg == chosen, Modifier.weight(1f).focusOn(requester)) { onChoose(save.pkg) }
             }
+            Choice(
+                stringResource(R.string.saves_separate),
+                null,
+                chosen == null,
+                Modifier.weight(1f),
+            ) { onChoose(null) }
         }
     }
     if (wide) {
@@ -196,10 +203,10 @@ private fun Game(
 private fun Modifier.focusOn(requester: FocusRequester?) = if (requester == null) this else focusRequester(requester)
 
 @Composable
-private fun Save(
-    save: SaveToChoose,
+private fun Choice(
+    name: String,
+    detail: String?,
     chosen: Boolean,
-    now: Long,
     modifier: Modifier,
     onChoose: () -> Unit,
 ) {
@@ -221,9 +228,9 @@ private fun Save(
         interactionSource = interaction,
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(save.name, style = MaterialTheme.typography.bodyMedium, color = Tokens.Text)
-            save.atMs?.let {
-                Text(time(it, now), style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
+            Text(name, style = MaterialTheme.typography.bodyMedium, color = Tokens.Text)
+            detail?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
             }
         }
     }

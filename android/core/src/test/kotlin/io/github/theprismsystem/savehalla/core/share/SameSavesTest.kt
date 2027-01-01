@@ -44,6 +44,15 @@ class SameSavesTest {
             asked.copy(answers = mapOf("/x" to ShareAnswer("a", "1"))).openQuestions(watching).keys,
         )
         assertEquals(emptySet(), asked.openQuestions(watching.copy(watched = setOf("a"))).keys)
+        // A save of an emulator that is turned off now is no choice.
+        val three =
+            ShareRecords(
+                questions =
+                    mapOf(
+                        "/x" to ShareQuestion(question.choices + ("off" to ShareChoice("9", 9))),
+                    ),
+            )
+        assertEquals(mapOf("/x" to question), three.openQuestions(watching))
         assertEquals(emptySet(), asked.openQuestions(watching.copy(sameSaves = SameSaves())).keys)
     }
 }

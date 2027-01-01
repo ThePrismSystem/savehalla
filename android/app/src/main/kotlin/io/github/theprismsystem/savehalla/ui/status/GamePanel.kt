@@ -139,6 +139,7 @@ private fun State(
         }
     Text(fullState(row, state, details), style = MaterialTheme.typography.bodyMedium, color = color)
     row.problem?.let { Small(it) }
+    row.notCopied.forEach { (name, why) -> Small(stringResource(R.string.detail_not_copied, name, why), Tokens.Error) }
 }
 
 @Composable

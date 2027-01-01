@@ -26,16 +26,13 @@ import io.github.theprismsystem.savehalla.core.share.restorable
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
-import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.status.OlderSave
-import io.github.theprismsystem.savehalla.work.EmulatorTools
 import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
-import io.github.theprismsystem.savehalla.work.ensureHelper
 import io.github.theprismsystem.savehalla.work.lockKeys
 import io.github.theprismsystem.savehalla.work.sharing
-import kotlinx.coroutines.CoroutineScope
+import io.github.theprismsystem.savehalla.work.withTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -209,43 +206,31 @@ class VersionsViewModel(
             VersionRow(save.id, save.played?.atMs ?: RommTime.epochMs(save.updatedAt) ?: 0, name)
         }
 
-    private suspend fun CoroutineScope.restoreWithHelper(
+    private suspend fun restoreWithHelper(
         pkg: String,
         how: suspend Versions.() -> RestoreOutcome,
     ): VersionsMessage {
-        val client = graph.romm()
-        val launched = graph.ensureHelper(this, pkg)
         val app = getApplication<Application>()
-        return if (client == null || launched !is LaunchResult.Running) {
-            VersionsMessage.Failed(app.getString(R.string.status_helper_stopped))
-        } else {
-            try {
-                val session = launched.session
-                val tools = EmulatorTools(graph, client, session, pkg)
-                val versions =
-                    Versions(
-                        tools.puller,
-                        tools.access,
-                        { tools.sync.glance(it, tools.access) },
-                        tools.collector::subdirs,
-                    ) {
-                        session.seesBeforeWrite(graph.sharing(it))
-                    }
-                when (val outcome = versions.how()) {
-                    RestoreOutcome.Restored ->
-                        VersionsMessage.Restored.also {
-                            SyncEmulatorWorker.enqueue(app, pkg)
-                            ShareSavesWorker.enqueue(app, pkg)
-                        }
-                    // The sync puts back the save from before.
-                    RestoreOutcome.Incomplete ->
-                        VersionsMessage.Incomplete.also { SyncEmulatorWorker.enqueue(app, pkg) }
-                    RestoreOutcome.EmulatorRunning -> VersionsMessage.Running(graph.nameOf(pkg))
-                    is RestoreOutcome.Failed -> VersionsMessage.Failed(outcome.message)
-                }
-            } finally {
-                launched.session.close()
+        val outcome =
+            graph.withTools(pkg, { null }) { tools, session ->
+                Versions(
+                    tools.puller,
+                    tools.access,
+                    { tools.sync.glance(it, tools.access) },
+                    tools.collector::subdirs,
+                ) { session.seesBeforeWrite(graph.sharing(it)) }.how()
             }
+        return when (outcome) {
+            null -> VersionsMessage.Failed(app.getString(R.string.status_helper_stopped))
+            RestoreOutcome.Restored ->
+                VersionsMessage.Restored.also {
+                    SyncEmulatorWorker.enqueue(app, pkg)
+                    ShareSavesWorker.enqueue(app, pkg)
+                }
+            // The sync puts back the save from before.
+            RestoreOutcome.Incomplete -> VersionsMessage.Incomplete.also { SyncEmulatorWorker.enqueue(app, pkg) }
+            RestoreOutcome.EmulatorRunning -> VersionsMessage.Running(graph.nameOf(pkg))
+            is RestoreOutcome.Failed -> VersionsMessage.Failed(outcome.message)
         }
     }
 }

@@ -161,6 +161,7 @@ private fun detail(
         row.has == ShareTarget.Has.SAME_SAVE -> stringResource(R.string.use_has)
         outcome == CopyOutcome.Open -> stringResource(R.string.use_open, row.name)
         outcome == CopyOutcome.NoSave -> stringResource(R.string.use_unread)
+        outcome == CopyOutcome.Changed -> stringResource(R.string.use_changed)
         outcome is CopyOutcome.Failed -> outcome.message
         same -> stringResource(R.string.use_later)
         row.has == ShareTarget.Has.NO_SAVE -> stringResource(R.string.use_starts)

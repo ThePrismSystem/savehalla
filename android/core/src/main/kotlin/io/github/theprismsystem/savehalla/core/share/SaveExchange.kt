@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import java.io.File
 import java.io.IOException
 
@@ -17,37 +18,44 @@ class SaveExchange(
 
     /**
      * Copies the saves of [from] to the emulators in [games], each with the paths of the games it gets. [same] is
-     * as in [ShareSide.give].
+     * as in [ShareSide.give], and [seen] gives the files that an emulator had of a game.
      */
     suspend fun copy(
         from: String,
         games: Map<String, List<String>>,
         same: Boolean = false,
+        seen: (pkg: String, path: String) -> Map<String, FileEntry>? = { _, _ -> null },
     ): Map<String, Map<String, CopyOutcome>> {
         folder.deleteRecursively()
         return try {
             val paths = games.values.flatten().distinct()
-            val units = attempt { tools.with(from) { it.take(paths, folder) } }
+            val taken =
+                try {
+                    tools.with(from) { it.take(paths, folder) }
+                } catch (e: IOException) {
+                    Taken(emptyMap(), paths.associateWith { e.toCopy() })
+                }
             games.mapValues { (pkg, wanted) ->
-                val there = units.found.filterKeys { it in wanted }
-                val given =
-                    if (there.isEmpty()) Attempt(emptyMap()) else attempt { tools.with(pkg) { it.give(there, same) } }
-                wanted.associateWith { units.failed ?: given.failed ?: given.found[it] ?: CopyOutcome.NoSave }
+                val there = taken.units.filterKeys { it in wanted }
+                val given = if (there.isEmpty()) emptyMap() else give(pkg, there, same) { seen(pkg, it) }
+                wanted.associateWith { given[it] ?: taken.failed[it] ?: CopyOutcome.NoSave }
             }
         } finally {
             folder.deleteRecursively()
         }
     }
 
-    private class Attempt<T>(
-        val found: Map<String, T>,
-        val failed: CopyOutcome? = null,
-    )
-
-    private suspend fun <T> attempt(block: suspend () -> Map<String, T>): Attempt<T> =
+    private suspend fun give(
+        pkg: String,
+        units: Map<String, SharedUnit>,
+        same: Boolean,
+        seen: (path: String) -> Map<String, FileEntry>?,
+    ): Map<String, CopyOutcome> =
         try {
-            Attempt(block())
+            tools.with(pkg) { it.give(units, same, seen) }
         } catch (e: IOException) {
-            Attempt(emptyMap(), CopyOutcome.Failed(e.message.orEmpty()))
+            units.mapValues { e.toCopy() }
         }
+
+    private fun IOException.toCopy() = CopyOutcome.Failed(message.orEmpty())
 }

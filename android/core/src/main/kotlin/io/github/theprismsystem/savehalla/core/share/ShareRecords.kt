@@ -1,5 +1,8 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.SyncedAs
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import kotlinx.serialization.Serializable
@@ -10,6 +13,8 @@ data class ShareRecords(
     val games: Map<String, SharedSave> = emptyMap(),
     val questions: Map<String, ShareQuestion> = emptyMap(),
     val answers: Map<String, ShareAnswer> = emptyMap(),
+    /** Why each emulator, by package, didn't get or give the save the last time. */
+    val failures: Map<String, Map<String, String>> = emptyMap(),
 ) {
     /** The emulators that have the same save of the game at [path], as last seen. */
     fun sharing(path: String): Set<String> {
@@ -21,13 +26,12 @@ data class ShareRecords(
         }
     }
 
-    /** The [questions] that the player still has to answer, by the game's path. */
+    /** The [questions] that the player still has to answer, by the game's path, with the saves to choose from. */
     fun openQuestions(settings: Settings): Map<String, ShareQuestion> =
-        questions.filter { (path, question) ->
-            path !in answers &&
-                settings.sameSaves.keeps(path) &&
-                question.choices.keys.count { it in settings.watched } > 1
-        }
+        questions
+            .filterKeys { it !in answers && settings.sameSaves.keeps(it) }
+            .mapValues { (_, asked) -> ShareQuestion(asked.choices.filterKeys { it in settings.watched }) }
+            .filterValues { it.choices.size > 1 }
 }
 
 /**
@@ -84,3 +88,58 @@ data class ShareAnswer(
     val hash: String,
     val over: Set<String> = emptySet(),
 )
+
+/**
+ * These records, with each save in [seen] that came from RomM counted as the shared one when an emulator that has
+ * the shared one is in [synced] with that save of RomM too.
+ */
+internal fun ShareRecords.withPulled(
+    seen: Map<String, Map<String, SeenSave>>,
+    synced: SyncRecords,
+): ShareRecords {
+    val inRomm = { pkg: String, path: String, files: Map<String, FileEntry> ->
+        val game = synced.game(pkg, path)
+        val isSynced = files.isNotEmpty() && files.all { (file, entry) -> game?.snapshot?.get(file) == entry }
+        SyncedAs.of(game)?.base.takeIf { isSynced }
+    }
+    return copy(
+        games =
+            games.mapValues { (path, shared) ->
+                val current = shared.members.filterValues { it.version == shared.version }
+                val bases = current.mapNotNull { (pkg, member) -> inRomm(pkg, path, member.files) }
+                seen.entries.filter { it.key !in current }.fold(shared) { now, (pkg, saves) ->
+                    val save = saves[path]?.takeIf { inRomm(pkg, path, it.files) in bases }
+                    if (save == null) now else now.reached(pkg, save)
+                }
+            },
+    )
+}
+
+/**
+ * These records after a run that had each of [looks], by package, and made copies with these [outcomes]. What was
+ * told of an emulator that wasn't looked at stays.
+ */
+internal fun ShareRecords.failing(
+    looks: Map<String, Look>,
+    outcomes: Map<String, Map<String, CopyOutcome>>,
+    settings: Settings,
+): ShareRecords {
+    val hidden =
+        looks.flatMap { (pkg, look) ->
+            val paths = games.filter { (path, save) -> pkg in save.members && path !in look.saves }.keys
+            paths.mapNotNull { path -> look.problem?.let { Triple(path, pkg, it) } } +
+                look.unread.map { (path, why) -> Triple(path, pkg, why) }
+        }
+    val failed =
+        outcomes.flatMap { (pkg, games) ->
+            games.mapNotNull { (path, outcome) ->
+                (outcome as? CopyOutcome.Failed)?.let { Triple(path, pkg, it.message) }
+            }
+        }
+    val kept =
+        failures.flatMap { (path, those) ->
+            those.filterKeys { it !in looks && it in settings.watched }.map { (pkg, why) -> Triple(path, pkg, why) }
+        }
+    val all = (kept + hidden + failed).filter { settings.sameSaves.keeps(it.first) }
+    return copy(failures = all.groupBy { it.first }.mapValues { (_, of) -> of.associate { it.second to it.third } })
+}

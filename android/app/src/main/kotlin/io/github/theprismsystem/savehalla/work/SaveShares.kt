@@ -1,21 +1,20 @@
 package io.github.theprismsystem.savehalla.work
 
+import android.content.Context
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
+import io.github.theprismsystem.savehalla.core.share.OutOfReach
 import io.github.theprismsystem.savehalla.core.share.SaveExchange
 import io.github.theprismsystem.savehalla.core.share.SaveSharer
 import io.github.theprismsystem.savehalla.core.share.ShareSide
 import io.github.theprismsystem.savehalla.core.share.ShareTargets
 import io.github.theprismsystem.savehalla.core.share.ShareTools
-import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 
 /** Copies saves from one emulator on this device to another. [onChange] hears of each that got a save. */
 @DeviceOnly
@@ -97,27 +96,20 @@ private class HelperShareTools(
         block: suspend (ShareSide) -> T,
     ): T =
         withContext(Dispatchers.IO) {
-            coroutineScope {
-                val client = graph.romm() ?: throw IOException(SIGN_IN)
-                val launched = graph.ensureHelper(this, pkg) as? LaunchResult.Running ?: throw IOException(NO_HELPER)
-                val session = launched.session
-                try {
-                    val tools = EmulatorTools(graph, client, session, pkg)
-                    block(
-                        ShareSide(
-                            pkg,
-                            tools.puller,
-                            tools.collector,
-                            tools.access,
-                            { toWrite ->
-                                val builds = graph.sharing(pkg)
-                                if (toWrite) session.seesBeforeWrite(builds) else session.sees(builds)
-                            },
-                        ) { tools.sync.glance(pkg, tools.access) },
-                    )
-                } finally {
-                    session.close()
-                }
+            val without = { throw OutOfReach(if (graph.romm() == null) SIGN_IN else NO_HELPER) }
+            graph.withTools(pkg, without) { tools, session ->
+                block(
+                    ShareSide(
+                        pkg,
+                        tools.puller,
+                        tools.collector,
+                        tools.access,
+                        { toWrite ->
+                            val builds = graph.sharing(pkg)
+                            if (toWrite) session.seesBeforeWrite(builds) else session.sees(builds)
+                        },
+                    ) { tools.sync.glance(pkg, tools.access) },
+                )
             }
         }
 
@@ -125,4 +117,17 @@ private class HelperShareTools(
         const val SIGN_IN = "Sign in to RomM, then try again."
         const val NO_HELPER = "The root helper is not running. Start it on the Status screen, then try again."
     }
+}
+
+/** Each emulator with the game at [path], as in [pkg], goes back to its own saves in RomM. What it has now goes up. */
+@DeviceOnly
+suspend fun SyncGraph.keepSeparate(
+    context: Context,
+    path: String,
+    pkg: String? = null,
+) {
+    val had = shares.targets().playing(path) + setOfNotNull(pkg)
+    val settings = settings.update { it.copy(sameSaves = it.sameSaves.with(path, false)) }
+    shares.run(pkg)
+    had.filter(settings::backsUp).forEach { SyncEmulatorWorker.enqueue(context, it, check = true) }
 }

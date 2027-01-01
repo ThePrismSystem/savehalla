@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import io.github.theprismsystem.savehalla.core.sync.askedByPlayer
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import java.io.File
+import java.io.IOException
 
 /** Opens one emulator at a time. A session of the helper reaches the folders of one emulator only. */
 interface ShareTools {
@@ -34,6 +35,11 @@ interface ShareTools {
         block: suspend (ShareSide) -> T,
     ): T
 }
+
+/** No emulator can be reached now. This says nothing about one of them or its games. */
+class OutOfReach(
+    message: String,
+) : IOException(message)
 
 /** A save as one file, as sigil collects it, with the [name] and [hash] it gave. */
 class SharedUnit(
@@ -58,6 +64,22 @@ class SeenSave(
     val changedAtMs: Long? get() = files.changedAtMs()
 }
 
+/**
+ * What an emulator has: the [saves] by the game's path, why each of the [unread] ones can't be read, and the
+ * [problem] that hides the others.
+ */
+class Look(
+    val saves: Map<String, SeenSave>,
+    val unread: Map<String, String> = emptyMap(),
+    val problem: String? = null,
+)
+
+/** The [units] to copy, and why there is none of the [failed] games, by path. */
+class Taken(
+    val units: Map<String, SharedUnit>,
+    val failed: Map<String, CopyOutcome>,
+)
+
 /** What became of one copy. */
 sealed interface CopyOutcome {
     data object Copied : CopyOutcome
@@ -68,7 +90,10 @@ sealed interface CopyOutcome {
     /** The emulator to copy from has no save of the game. */
     data object NoSave : CopyOutcome
 
-    /** The save is as it was. */
+    /** The emulator's save changed since it was looked at, so it stays. */
+    data object Changed : CopyOutcome
+
+    /** The save is as it was, or the next sync puts it back. */
     data class Failed(
         val message: String,
     ) : CopyOutcome
@@ -87,35 +112,36 @@ class ShareSide(
     private val glance: suspend () -> LaunchGlances,
 ) {
     /**
-     * The save of each game that [wanted] takes by path, or null while the emulator runs. A save whose files are
-     * those in [known] isn't read again. A game whose save can't be read is left out.
+     * The save of each game that [wanted] takes, or null while the emulator runs. A save whose files are those in
+     * [known] isn't read again.
      */
     suspend fun look(
         known: Map<String, Member>,
         wanted: (path: String) -> Boolean,
-    ): Map<String, SeenSave>? {
+    ): Look? {
         if (running(false)) return null
-        val seen =
-            glance().seen.flatMap { glance ->
-                glance.targets.filter { wanted(it.game.path) }.mapNotNull { target ->
-                    val path = target.game.path
-                    val files = glance.plan.entries[path].orEmpty()
-                    val place = placeOf(glance, target, files.keys)
-                    val before = known[path]?.takeIf { it.files == files && !it.place.isElsewhere(place) }
-                    val read = if (before == null) read(glance, path) else Read(before.hash)
-                    read?.let {
-                        val gone =
-                            puller.records
-                                .read()
-                                .game(pkg, path)
-                                ?.saveMissing == true
-                        val layout = glance.run.definition.layout
-                        path to SeenSave(it.hash, files, layout, target.game.platform, place, gone)
-                    }
+        val glances = glance()
+        val saves = HashMap<String, SeenSave>()
+        val unread = HashMap<String, String>()
+        glances.seen.forEach { glance ->
+            glance.targets.filter { wanted(it.game.path) }.forEach { target ->
+                val path = target.game.path
+                val files = glance.plan.entries[path].orEmpty()
+                val place = placeOf(glance, target, files.keys)
+                val before = known[path]?.takeIf { it.files == files && !it.place.isElsewhere(place) }
+                val read = if (before == null) read(glance, path) else Read(before.hash)
+                if (read?.refused != null) {
+                    unread[path] = read.refused
+                } else if (read != null) {
+                    val game = puller.records.read().game(pkg, path)
+                    val layout = glance.run.definition.layout
+                    val gone = game?.saveMissing == true
+                    saves[path] = SeenSave(read.hash, files, layout, target.game.platform, place, gone)
                 }
             }
+        }
         // Started meanwhile, it could have written half a save.
-        return if (running(false)) null else seen.toMap()
+        return if (running(false)) null else Look(saves, unread, glances.problem)
     }
 
     private fun placeOf(
@@ -129,6 +155,7 @@ class ShareSide(
 
     private class Read(
         val hash: String?,
+        val refused: String? = null,
     )
 
     private fun read(
@@ -140,7 +167,8 @@ class ShareSide(
             when (val result = collect(glance, path, unit)) {
                 is CollectResult.Collected -> Read(result.contentHash)
                 is CollectResult.NoSaves -> Read(null)
-                is CollectResult.Refused, null -> null
+                is CollectResult.Refused -> Read(null, result.why.message)
+                null -> null
             }
         } finally {
             unit.delete()
@@ -177,18 +205,23 @@ class ShareSide(
     suspend fun take(
         paths: Collection<String>,
         folder: File,
-    ): Map<String, SharedUnit> {
-        if (running(false)) return emptyMap()
-        val seen = glance().seen
+    ): Taken {
+        val none = Taken(emptyMap(), emptyMap())
+        if (running(false)) return none
+        val glances = glance()
         folder.mkdirs()
-        val units =
-            paths.withIndex().mapNotNull { (i, path) ->
-                val file = File(folder, "$i.unit")
-                val from = seen.holding(path)
-                val taken = from?.let { collect(it, path, file) } as? CollectResult.Collected
-                taken?.let { path to unitOf(from, path, file, it) }
+        val units = HashMap<String, SharedUnit>()
+        val failed = HashMap<String, CopyOutcome>()
+        paths.forEachIndexed { i, path ->
+            val file = File(folder, "$i.unit")
+            val from = glances.seen.holding(path)
+            when (val taken = from?.let { collect(it, path, file) }) {
+                is CollectResult.Collected -> units[path] = unitOf(from, path, file, taken)
+                is CollectResult.Refused -> failed[path] = CopyOutcome.Failed(taken.why.message)
+                else -> if (from == null) glances.problem?.let { failed[path] = CopyOutcome.Failed(it) }
             }
-        return if (running(false)) emptyMap() else units.toMap()
+        }
+        return if (running(false)) none else Taken(units, failed)
     }
 
     private fun unitOf(
@@ -205,35 +238,60 @@ class ShareSide(
 
     /**
      * Puts each of [units], by the game's path, in place of the emulator's save. The save from before is kept.
-     * [same] says that the games are kept the same, so that RomM has one save for both emulators.
+     * [same] says that the games are kept the same, so that RomM has one save for both emulators. A save whose
+     * files are no longer those that [seen] gives stays.
      */
     suspend fun give(
         units: Map<String, SharedUnit>,
         same: Boolean = false,
+        seen: (path: String) -> Map<String, FileEntry>? = { null },
     ): Map<String, CopyOutcome> {
         if (running(true)) return units.mapValues { CopyOutcome.Open }
         val glances = glance()
+        // The games of one memory card share its file, so each copy changes what the next one finds.
+        val written = HashMap<String, FileEntry>()
         return units.mapValues { (path, unit) ->
-            val seen = glances.seen.holding(path)
-            val target = seen?.targetOf(path)
-            if (seen == null || target == null) {
-                CopyOutcome.Failed(glances.problem ?: NOT_FOUND)
-            } else if (unit.layout !in familyOf(seen, target)) {
-                CopyOutcome.Failed(OTHER_FORMAT)
-            } else {
-                val here = SaveFiles(seen.plan.entries[path].orEmpty())
-                val pass = seen.run.pullPass(access) { !running(true) }
-                // In two-way sync, emulators with one layout share their saves in RomM anyway.
-                val oneInRomm =
-                    puller.settings().mode == SyncMode.TWO_WAY && unit.layout == seen.run.definition.layout
-                val synced = unit.synced?.takeIf { same || oneInRomm }
-                puller.records
-                    .askedByPlayer(GameKey(pkg, path)) { puller.restoreUnit(pass, target, unit, here, synced) }
-                    .toCopy()
+            val at = glances.seen.holding(path)
+            val target = at?.targetOf(path)
+            val here = at?.filesOf(path).orEmpty()
+            when {
+                at == null || target == null -> CopyOutcome.Failed(glances.problem ?: NOT_FOUND)
+                unit.layout !in familyOf(at, target) -> CopyOutcome.Failed(OTHER_FORMAT)
+                (seen(path) ?: here) != here -> CopyOutcome.Changed
+                else ->
+                    put(at, target, unit, here.mapValues { (file, was) -> written[file] ?: was }, same).also {
+                        if (it == CopyOutcome.Copied && units.size > 1) {
+                            written +=
+                                glance()
+                                    .seen
+                                    .holding(path)
+                                    ?.filesOf(path)
+                                    .orEmpty()
+                        }
+                    }
             }
         }
     }
+
+    private suspend fun put(
+        at: LaunchGlance,
+        target: GameTarget,
+        unit: SharedUnit,
+        here: Map<String, FileEntry>,
+        same: Boolean,
+    ): CopyOutcome {
+        val pass = at.run.pullPass(access) { !running(true) }
+        // In two-way sync, emulators with one layout share their saves in RomM anyway.
+        val oneInRomm = puller.settings().mode == SyncMode.TWO_WAY && unit.layout == at.run.definition.layout
+        val synced = unit.synced?.takeIf { same || oneInRomm }
+        return puller.records
+            .askedByPlayer(GameKey(pkg, target.game.path)) {
+                puller.restoreUnit(pass, target, unit, SaveFiles(here), synced)
+            }.toCopy()
+    }
 }
+
+private fun LaunchGlance.filesOf(path: String) = plan.entries[path].orEmpty()
 
 private fun familyOf(
     seen: LaunchGlance,
@@ -249,11 +307,10 @@ internal fun PullOutcome.toCopy(): CopyOutcome =
         is PullOutcome.Retry -> CopyOutcome.Failed(reason)
         is PullOutcome.NeedsProfile -> CopyOutcome.Failed(PICK_PROFILE)
         PullOutcome.Incomplete -> CopyOutcome.Failed(PullRunner.INCOMPLETE)
-        PullOutcome.Conflict, PullOutcome.SignedOut -> CopyOutcome.Failed(CHANGED)
+        PullOutcome.Conflict, PullOutcome.SignedOut -> CopyOutcome.Changed
     }
 
 private const val NOT_FOUND =
     "SaveHalla can't tell yet where this emulator keeps the save. Play the game in it once, then try again."
 private const val OTHER_FORMAT = "The emulator plays this game with a core that can't use this save."
 private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
-private const val CHANGED = "The save changed meanwhile, so it wasn't replaced. Try again."

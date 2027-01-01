@@ -31,6 +31,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If more than one of your emulators can play a game that has no save, SaveHalla now names all of them.
 - In Back up only, each emulator now has its own slot in RomM. The slot has the name of the device and the
   package name of the emulator. Your older saves stay in RomM and in "Older saves".
+- "Use in another emulator" now selects only the emulators without a save. To replace the save of an emulator,
+  select it.
+- If your emulators have different saves of a game, you can now choose "Keep them separate".
 - An emulator now gets only the save states that it made, or that an emulator it can share states with made.
 
 ### Fixed
@@ -56,6 +59,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If a restore stops and you then take the SD card out, SaveHalla now waits for the card and puts the save back.
 - If you choose a new, empty save folder in Eden, SaveHalla now uses that folder immediately.
 - The Status screen now shows all notes of an emulator. Before, it showed only the first one.
+- If SaveHalla cannot copy a save that you keep the same in your emulators, the Status screen now shows
+  "Copy failed" and the reason.
+- If you save in an emulator while SaveHalla copies a save to it, SaveHalla keeps the save that you made.
+- SaveHalla can now copy the saves of more than one game to the same memory card in one run.
+- If you turn off an emulator, SaveHalla still keeps the saves in your other emulators the same.
+- If a game gets its newest save from RomM when it starts, SaveHalla no longer asks which save to continue with.
+- On Wi-Fi without internet, SaveHalla now copies saves between your emulators too.
 - SaveHalla no longer holds a full hakuX save in memory, so large saves do not fill the memory.
 
 ## [0.1.0-alpha.13] - 2027-01-01

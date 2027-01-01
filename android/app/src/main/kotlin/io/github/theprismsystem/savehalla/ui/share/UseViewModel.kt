@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.StatusRow
-import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.keepSeparate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +47,7 @@ class UseViewModel(
         work(game) {
             val outcomes = graph.shares.copy(game.path, game.pkg, to)
             val now = build(game)
-            now?.copy(rows = now.rows.map { it.after(outcomes[it.pkg]) })
+            now?.copy(rows = now.rows.map { row -> outcomes[row.pkg]?.let { row.after(it) } ?: row })
         }
     }
 
@@ -59,20 +59,13 @@ class UseViewModel(
         val game = opened ?: return
         work(game) {
             if (!on) {
-                stop(game)
+                graph.keepSeparate(getApplication(), game.path, game.pkg)
             } else if (graph.shares.keepSame(game.path, game.pkg)) {
-                onAsk()
+                // The player can be on another screen by now. The Status screen has the question too.
+                withContext(Dispatchers.Main) { if (opened === game) onAsk() }
             }
             build(game)
         }
-    }
-
-    /** Each emulator goes back to its own saves in RomM, so what it has now goes up as its own. */
-    private suspend fun stop(game: Opened) {
-        val had = graph.shares.targets().playing(game.path, game.pkg)
-        val settings = graph.settings.update { it.copy(sameSaves = it.sameSaves.with(game.path, false)) }
-        graph.shares.run(game.pkg)
-        had.filter(settings::backsUp).forEach { SyncEmulatorWorker.enqueue(getApplication(), it, check = true) }
     }
 
     /** Runs [how] in the app's own scope, as leaving the page must not stop a copy between two files. */
@@ -94,7 +87,7 @@ class UseViewModel(
     }
 
     /** The time of a save that a copy replaced says nothing any more. */
-    private fun UseRow.after(outcome: CopyOutcome?): UseRow =
+    private fun UseRow.after(outcome: CopyOutcome): UseRow =
         if (outcome == CopyOutcome.Copied) {
             copy(outcome = outcome, has = ShareTarget.Has.SAME_SAVE, atMs = null)
         } else {
@@ -105,10 +98,15 @@ class UseViewModel(
         val games = graph.library.read().games
         val game = games.firstOrNull { it.path == of.path } ?: return null
         val targets = graph.shares.targets()
+        val failures =
+            graph.shared
+                .read()
+                .failures[of.path]
+                .orEmpty()
         val rows =
             targets.of(game, of.pkg).map {
                 val atMs = if (it.has == ShareTarget.Has.OWN_SAVE) targets.changedAtMs(of.path, it.pkg) else null
-                UseRow(it.pkg, graph.nameOf(it.pkg), it.has, atMs)
+                UseRow(it.pkg, graph.nameOf(it.pkg), it.has, atMs, failures[it.pkg]?.let(CopyOutcome::Failed))
             }
         val same =
             graph.settings

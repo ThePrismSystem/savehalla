@@ -34,8 +34,8 @@ data class UseUiState(
 class UsePanel {
     var state by mutableStateOf<UseUiState?>(null)
 
-    /** The emulators the player took out of the copy. */
-    private var left by mutableStateOf(emptySet<String>())
+    /** The emulators the player put into the copy or took out of it. One with a save of its own starts out of it. */
+    private var changed by mutableStateOf(emptySet<String>())
 
     /** The place of the one the gamepad is on in the rows of [state]. The one after them is the switch. */
     var picked by mutableIntStateOf(0)
@@ -52,21 +52,22 @@ class UsePanel {
                 ?.takeUnless { it.same }
                 ?.rows
                 .orEmpty()
-                .filter { it.has != ShareTarget.Has.SAME_SAVE && it.pkg !in left }
+                .filter { it.has != ShareTarget.Has.SAME_SAVE }
+                .filter { (it.has == ShareTarget.Has.NO_SAVE) != (it.pkg in changed) }
                 .map { it.pkg }
 
     /** Whether the gamepad is on the switch. While the saves are kept the same, there is nothing else to choose. */
     val onSwitch: Boolean get() = state?.let { it.rows.isNotEmpty() && (it.same || picked >= it.rows.size) } == true
 
     fun open(row: StatusRow) {
-        left = emptySet()
+        changed = emptySet()
         picked = 0
         state = null
         onOpen(row)
     }
 
     fun toggle(pkg: String) {
-        left = if (pkg in left) left - pkg else left + pkg
+        changed = if (pkg in changed) changed - pkg else changed + pkg
     }
 
     fun move(by: Int) {

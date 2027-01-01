@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.share.Member
 import io.github.theprismsystem.savehalla.core.share.ShareRecords
 import io.github.theprismsystem.savehalla.core.share.SharedSave
+import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.upload.UploadFailure
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
 import io.github.theprismsystem.savehalla.core.upload.UploadRecord
@@ -368,5 +369,16 @@ class GameListTest {
         assertEquals(listOf("a + b", "c"), rows.map { it.group })
         assertEquals(listOf(true, false), rows.map { it.sharesSave })
         assertEquals(listOf(true, false), rows.map { it.usable })
+    }
+
+    @Test
+    fun aCopyThatFailedIsToldByTheNameOfTheEmulator() {
+        val path = "/s/resonance.nsp"
+        val records = SyncRecords(mapOf(GameKey("org.a", path) to GameRecord(1, pkg = "org.a")))
+        val shares = ShareRecords(failures = mapOf(path to mapOf("org.b" to "full", "org.off" to "gone")))
+        val notes = RowNotes(records, setOf("org.a", "org.b"), shares = shares) { it.removePrefix("org.") }
+        val row = GameList.rows(listOf(game(path, "switch")), emptyMap(), emptyMap(), notes).single()
+        assertEquals(mapOf("b" to "full"), row.notCopied)
+        assertEquals(row.notCopied, StatusRows.all(emptyList(), emptyList(), listOf(row)).single().notCopied)
     }
 }

@@ -4,7 +4,8 @@ import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 
 /**
  * The sigil layouts of each console whose saves sigil can put in one another's place.
- * `SaveFamiliesDeviceTest` copies a save through each pair, so a layout goes in only with a case there.
+ * `SaveFamiliesDeviceTest` copies a save through each pair, and `XboxDriveDeviceTest` those of the Xbox, so a layout
+ * goes in only with a case there.
  */
 object SaveFamilies {
     private val GAME_BOY = setOf("gambatte", "mgba", "mgba_standalone", "sameboy", "vbam")

@@ -174,7 +174,8 @@ You can continue a game in another emulator with the save that you have. Select 
 screen and press R1, or tap "Use in another emulator". SaveHalla shows the emulators that can use the save
 and are turned on. There are two ways:
 
-- **Copy** puts the save in the emulators that you select, one time.
+- **Copy** puts the save in the emulators that you select, one time. SaveHalla selects the emulators without a
+  save. Select an emulator that has its own save to replace that save.
 - **Keep the saves the same** gives each new save of the game to the others after you close one of these
   emulators. "Same save in all emulators" on the Emulators screen does this for all games. You can still
   turn it off for one game.
@@ -212,7 +213,11 @@ theirs. If their saves are kept the same, SaveHalla then puts the save back in t
 If the emulators have different saves when you turn this on, or if you played in two of them before
 SaveHalla could copy, SaveHalla asks which save to continue with. It also asks if an emulator now uses
 another profile or save folder. The save that changed last is selected. Until you answer, all saves
-stay as they are. The save that you choose goes to RomM as the newest.
+stay as they are. The save that you choose goes to RomM as the newest. If you choose "Keep them separate",
+each emulator keeps its own save of that game.
+
+If SaveHalla cannot copy a save, the Status screen shows "Copy failed" for the game. Select the game to see
+the reason. SaveHalla tries again after you close one of the emulators, and at each periodic check.
 
 If you start a new game in one of these emulators, for example after you install it again, its save is
 the newest, and SaveHalla copies it to the others. To get the earlier save back, use Older saves.
