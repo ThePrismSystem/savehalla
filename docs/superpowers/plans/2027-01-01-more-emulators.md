@@ -160,11 +160,11 @@ Vita Native goes to PR 6. Its slot files have other names than those of Vita3K, 
 
 ## PR 6: SaveHalla's packer (`feat/folder-unit`)
 
-- [ ] **Hold hakuX's bytes.** A test with a unit that the code on `main` wrote: the same zip and the same hash.
-- [ ] **`FolderUnit`** replaces `XboxSaveUnit`, `XboxFolderCollector` and `XboxFolderRestorer`. It follows `request.redirects`. Test `aRedirectedFileIsPackedAndPutBack`.
-- [ ] **Tag.** `EmulatorDefinition.tag: String`, by default the layout, is the emulator name in RomM.
-- [ ] Confirm the platform names of PICO-8 and ScummVM with `scripts/romm-test-server.sh`.
-- [ ] Emulators: Vita Native, Play!, PICO-8, ScummVM, WiiDS's Galaxy and Sunshine.
+- [x] **Hold hakuX's bytes.** The tests of the packer on `main` run against the new one, with the same hashes.
+- [x] **`FolderUnit`** replaces `XboxSaveUnit`, `XboxFolderCollector` and `XboxFolderRestorer`. It follows `request.redirects`. Test `aRedirectedFileIsPackedAndPutBack`.
+- [x] **Files of a game.** `EmulatorDefinition.packed` has the paths. Each emulator has its own layout name, which is its name in RomM, so no `tag` is necessary.
+- [x] The platform names are `pico` and `scummvm`.
+- [x] Emulators: Vita Native, Play!, PICO-8, ScummVM.
 
 ## PR 7: X1 BOX (`feat/x1-box`)
 
@@ -173,6 +173,7 @@ Vita Native goes to PR 6. Its slot files have other names than those of Vita3K, 
 
 ## PR 8: PokeDaisy (`feat/pokedaisy`)
 
+- [ ] WiiDS's Galaxy and Sunshine. Each needs a group of its own.
 - [ ] `EmulatorSync` takes redirects and groups in one run. Test `aGroupFollowsItsRedirects`.
 - [ ] The save folders in PokeDaisy's order: one game's folder, the saves folder, the "also look in" folders. A DS game looks beside the game first.
 

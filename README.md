@@ -77,9 +77,11 @@ The screenshots show sample games. The screen has the same size as the top scree
 | ARMSX1 | PlayStation | No |
 | NetherSX2, including NetherSX2-Turnip | PlayStation 2 | Yes |
 | ARMSX2 | PlayStation 2 | Yes |
+| Play! | PlayStation 2 | Yes |
 | EmuCoreX | PlayStation 2 | Yes |
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
 | Vita3K, including Vita3K+ | PS Vita | No |
+| Vita Native | PS Vita | No |
 | aPS3e | PS3 | No |
 | RPCSX | PS3 | No |
 | ARMSX3 | PS3 | No |
@@ -98,6 +100,8 @@ The screenshots show sample games. The screen has the same size as the top scree
 | Flycast | Dreamcast | Yes |
 | Gopher64 | Nintendo 64 | Yes |
 | Joey64 | Nintendo 64 | Yes |
+| PICO-8 | PICO-8 | No |
+| ScummVM | ScummVM | No |
 | Lemuroid | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, Master System, Game Gear, Sega CD, PlayStation | Yes, but not for Nintendo DS |
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
 

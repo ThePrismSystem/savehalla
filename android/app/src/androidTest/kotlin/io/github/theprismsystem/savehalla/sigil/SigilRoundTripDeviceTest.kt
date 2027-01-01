@@ -454,8 +454,12 @@ class SigilRoundTripDeviceTest {
                 "citron" to YUZU,
                 "eden" to YUZU,
                 "lemon" to YUZU,
-                // SaveHalla reads the Xbox drive's folders itself, and melonDS keeps saves in the folder's top.
+                // SaveHalla packs the saves of these itself, and melonDS keeps saves in the folder's top.
                 "hakux" to emptySet(),
+                "pico8" to emptySet(),
+                "play" to emptySet(),
+                "scummvm" to emptySet(),
+                "vitanative" to emptySet(),
                 "desmume" to emptySet(),
                 "libretro" to emptySet(),
                 "melonds" to emptySet(),
