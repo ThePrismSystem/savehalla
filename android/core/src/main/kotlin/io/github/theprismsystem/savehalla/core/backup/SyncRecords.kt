@@ -84,6 +84,14 @@ enum class LeftOut {
     /** Its save isn't in the folder of an installed core, so RetroArch doesn't read it. */
     @SerialName("NO_CORE_FOLDER")
     NO_CORE_FOLDER,
+
+    /** The emulator has a newer save of its own that it hasn't put in the player's save folder yet. */
+    @SerialName("NEWER_IN_APP")
+    NEWER_IN_APP,
+
+    /** The player's save folder keeps saves in a format that SaveHalla can't read. */
+    @SerialName("OTHER_FORMAT")
+    OTHER_FORMAT,
 }
 
 /** The questions which core plays a game that keep its save from syncing. */

@@ -71,6 +71,7 @@
         <package android:name="dev.eden.eden_nightly" />
         <package android:name="io.github.pocketnative" />
         <package android:name="io.github.rfandango.azahar" />
+        <package android:name="com.joeysretro.joey64" />
         <package android:name="com.seedlessds.app" />
         <package android:name="com.swordfish.lemuroid" />
         <package android:name="com.seedlessds.app.playstore" />

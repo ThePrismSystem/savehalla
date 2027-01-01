@@ -540,6 +540,8 @@ class StatusScreenDeviceTest {
                 NotBackedUp.SHARED_FOLDER to R.string.games_shared_folder,
                 NotBackedUp.NO_CORE to R.string.games_no_core,
                 NotBackedUp.NO_CORE_FOLDER to R.string.games_no_core_folder,
+                NotBackedUp.NEWER_IN_APP to R.string.games_newer_in_app,
+                NotBackedUp.OTHER_FORMAT to R.string.games_other_format,
                 NotBackedUp.CARD_SAVE to R.string.games_card_save,
                 NotBackedUp.NOT_IN_ROMM to R.string.game_not_in_romm_detail,
             )

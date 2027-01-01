@@ -215,6 +215,10 @@
     <string name="reason_card_save">No game for this save</string>
     <string name="games_card_save">This save is on a shared memory card. You said that it is from none of your games, or its game has not synced since you answered. To change your answer, select Wrong game?</string>
     <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>
+    <string name="reason_newer_in_app">Newer save in the emulator</string>
+    <string name="reason_other_format">Other save format</string>
+    <string name="games_newer_in_app">The emulator has a newer save of this game that isn\'t in your save folder yet. Start the game in the emulator and close it, then sync again.</string>
+    <string name="games_other_format">Your save folder keeps saves in a format that SaveHalla can\'t read. In the emulator\'s settings, change the save format to RetroArch, then sync again.</string>
     <string name="which_title">Which game is this?</string>
     <string name="which_body">More than one RomM game matches %s. Pick the one this file is.</string>
     <string name="which_body_shared">Another file with its own saves matches the same RomM game as %s, and RomM can keep the saves of only one. Pick the game to sync this file.</string>

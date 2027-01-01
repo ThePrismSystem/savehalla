@@ -29,6 +29,8 @@ data class FileSaves(
     val place: SavePlace = SavePlace.BESIDE_GAME,
     /** The chosen folder, or a string set whose first value it is. */
     val folderKey: String? = null,
+    /** The folder in the chosen one that has the saves. Without it, the chosen folder itself does. */
+    val chosenSubfolder: String? = null,
     /** Where saves go when the player's choice is a folder and none is chosen. */
     val unchosen: SavePlace = SavePlace.BESIDE_GAME,
     /** The app's own folder, which also has the saves of a game whose own folder the app doesn't know. */
@@ -45,6 +47,21 @@ data class FileSaves(
     val profile: SaveProfile? = null,
     /** The core of each platform, for an app that has one for each. */
     val cores: Map<String, PlatformCore> = emptyMap(),
+    /** The app plays from copies in [appFolder] and puts them in the chosen folder. */
+    val workingCopies: WorkingCopies? = null,
+)
+
+/**
+ * How an app that plays from copies of the saves in the chosen folder tells which are in step. The preference in
+ * [stamps] with the name of the save, without its ending, is the time its copy had when it last was. [formatKey],
+ * before the link of the chosen folder, is the preference with the folder's save format, of which SaveHalla reads
+ * [format] only. A folder without one has that format.
+ */
+@Serializable
+data class WorkingCopies(
+    val stamps: String,
+    val formatKey: String,
+    val format: String,
 )
 
 /** The [layout] of a core's saves, and the folder of its states beside that of the saves, if they sync. */

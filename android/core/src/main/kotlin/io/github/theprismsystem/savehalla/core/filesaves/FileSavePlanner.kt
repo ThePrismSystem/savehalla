@@ -48,21 +48,28 @@ class FileSavePlanner(
         val inApp = if (looksInApp) timesIn(app) else emptyMap()
         val layouts = layouts(prefs, profile, games, inApp)
         val ownFolder = folders(prefs, place, chosen) ?: return CorePlan.Groups(emptyList(), emptySet())
+        val leftOut =
+            saves.workingCopies?.takeIf { place == SavePlace.CHOSEN && chosen != null }?.let { copies ->
+                val saveOf = games.associate { it.path to "${ownFolder(it)}/${stemOf(it)}${endingOf(layouts(it))}" }
+                CopiesInStep(access, copies, pkg).leftOut(prefs, chosen.orEmpty(), saveOf, app, inApp)
+            } ?: emptyMap()
         val groups =
             games
+                .filter { it.path !in leftOut }
                 .groupBy { game ->
                     val own = ownFolder(game)?.plus(profile.folder)
                     val layout = layouts(game)
-                    val name = stemOf(game) + ENDINGS[layout]
+                    val name = stemOf(game) + endingOf(layout)
                     val waits = saves.movesOut && name in inApp && !access.exists("$own/$name")
                     val states = saves.cores[game.platform]?.states
                     if (own == null || waits) Folder(app, true, layout, states) else Folder(own, false, layout, states)
                 }.map { (folder, held) -> group(folder, held, statesWithSaves(prefs, place)) }
-        return CorePlan.Groups(groups, emptySet())
+        return CorePlan.Groups(groups, emptySet(), leftOut, waiting = leftOut.keys)
     }
 
     /** Whether the files in the app's folder tell where a game's save is, or which one it is. */
-    private val looksInApp = saves.movesOut || saves.cores.any { it.value.orNewer.isNotEmpty() }
+    private val looksInApp =
+        saves.movesOut || saves.workingCopies != null || saves.cores.any { it.value.orNewer.isNotEmpty() }
 
     private fun placeOf(
         prefs: PrefsXml,
@@ -81,8 +88,9 @@ class FileSavePlanner(
         when (place) {
             SavePlace.APP -> { _ -> null }
             SavePlace.CHOSEN -> {
-                val folder = chosen?.let { DocumentTree.settingPath(it)?.trimEnd('/') } ?: return null;
-                { _ -> folder }
+                val folder = chosen?.let { DocumentTree.settingPath(it)?.trimEnd('/') } ?: return null
+                val saveFolder = listOfNotNull(folder, saves.chosenSubfolder).joinToString("/");
+                { _ -> saveFolder }
             }
             SavePlace.BESIDE_GAME -> {
                 val library =
@@ -152,7 +160,7 @@ class FileSavePlanner(
         inAppFolder: Map<String, Long>,
     ): String {
         val core = saves.cores[game.platform] ?: return definition.layout
-        return (listOf(core.layout) + core.orNewer).maxBy { inAppFolder[stemOf(game) + ENDINGS[it]] ?: 0 }
+        return (listOf(core.layout) + core.orNewer).maxBy { inAppFolder[stemOf(game) + endingOf(it)] ?: 0 }
     }
 
     private suspend fun profile(): Profile {
@@ -182,9 +190,6 @@ class FileSavePlanner(
     private companion object {
         const val SAVE_DIR = "save_dir"
         const val ROM_DIR = "rom_dir"
-
-        /** The ending of a save's name in sigil's layouts that [FileSaves] can have. */
-        val ENDINGS = mapOf("melonds" to ".sav", "desmume" to ".dsv", "libretro" to ".srm")
     }
 }
 
@@ -197,4 +202,12 @@ private fun folderOf(
 ): String? =
     game.substringBeforeLast('/').takeIf {
         library == null || library.any { folder -> folder == null || game.startsWith("$folder/") }
+    }
+
+/** The ending of a save's name in one of sigil's layouts that [FileSaves] can have. */
+private fun endingOf(layout: String): String =
+    when (layout) {
+        "melonds" -> ".sav"
+        "desmume" -> ".dsv"
+        else -> ".srm"
     }

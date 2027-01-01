@@ -30,6 +30,7 @@ object DefinitionLoader {
             "emucorex",
             "fractal",
             "hakux",
+            "joey64",
             "lemon",
             "lemuroid",
             "melonds",

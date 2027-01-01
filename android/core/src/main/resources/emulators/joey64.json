@@ -1,0 +1,60 @@
+{
+  "id": "joey64",
+  "name": "Joey64",
+  "packages": [
+    "com.joeysretro.joey64"
+  ],
+  "layout": "mupen64plus_next",
+  "platforms": [
+    "n64"
+  ],
+  "extensions": {
+    "n64": [
+      "n64",
+      "z64",
+      "v64"
+    ]
+  },
+  "zipped": [
+    "n64"
+  ],
+  "saveRoot": [
+    "{app_data}/files"
+  ],
+  "states": [
+    {
+      "folder": "",
+      "pattern": "^(?<id>.+)\\.state(?<slot>\\d*)$",
+      "id": "CONTENT_STEM"
+    }
+  ],
+  "fileSaves": {
+    "file": "{app_data}/shared_prefs/data_folder.xml",
+    "place": "CHOSEN",
+    "folderKey": "tree",
+    "chosenSubfolder": "saves",
+    "unchosen": "APP",
+    "appFolder": "{app_data}/files/saves",
+    "cores": {
+      "n64": {
+        "layout": "mupen64plus_next",
+        "states": "states"
+      }
+    },
+    "workingCopies": {
+      "stamps": "{app_data}/shared_prefs/srm_sync.xml",
+      "formatKey": "format|",
+      "format": "retroarch"
+    }
+  },
+  "sources": [
+    "Joey64 at 0f33394, app/build.gradle.kts: the app is com.joeysretro.joey64",
+    "launcher/storage/DataFolders.kt: tree in data_folder.xml is the data folder. Without one, the data is in the app's files",
+    "launcher/storage/DataFolders.kt SrmSync: the core plays files/saves/<game>.srm. With a data folder that is a working copy, and <game> in srm_sync.xml is its time when both were last the same",
+    "launcher/storage/DataFolders.kt pullFile and pushFile: a working copy that changed since goes to the data folder first, but to the backups when the save there changed too",
+    "launcher/storage/SaveFormats.kt: format|<tree> in data_folder.xml has the data folder's save format, retroarch or rmg. Without it, it is retroarch",
+    "states/GameStates.kt saveNameOf: saves are named after the game's file without its extension, which for a zip or 7z is the archive",
+    "states/StateFormat.kt StateSlots: states are states/<game>.state and .state<number>. Those made on leaving a game end in .auto",
+    "argosy-sigil 2.0.0 docs/platforms/n64.md: layout mupen64plus_next is {stem}.srm"
+  ]
+}

@@ -439,6 +439,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "me.magnum.melondualds",
                 "me.magnum.melonds",
                 "com.seedlessds.app",
+                "com.joeysretro.joey64",
                 "com.swordfish.lemuroid",
                 "com.retroarch.aarch64",
             )
