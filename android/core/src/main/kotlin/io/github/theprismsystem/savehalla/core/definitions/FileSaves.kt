@@ -59,6 +59,8 @@ data class FileSaves(
     /** The app plays from copies in [appFolder] and puts them in the chosen folder. */
     val workingCopies: WorkingCopies? = null,
     val name: SaveName = SaveName.GAME_FILE,
+    /** A game in an archive has saves named after the archive. If not, SaveHalla leaves those games alone. */
+    val archives: Boolean = true,
 )
 
 /**
@@ -81,6 +83,21 @@ data class PlatformCore(
     val states: String? = null,
     /** Layouts of files the core also opens: of them all, the newest one is the save. */
     val orNewer: List<String> = emptyList(),
+    /** The layout of a file the core opens only when there is none of the above. */
+    val orElse: String? = null,
+    val other: OtherCore? = null,
+)
+
+/**
+ * Another core the player can pick, which opens saves of [layout] only. It's picked when [key] holds [value] in the
+ * [HarmonyPrefs] in [folder]. Without a pick, it's in use while the app's folder has any of its saves.
+ */
+@Serializable
+data class OtherCore(
+    val folder: String,
+    val key: String,
+    val value: String,
+    val layout: String,
 )
 
 /** The [layout] of the saves while the preference [key] is on. */

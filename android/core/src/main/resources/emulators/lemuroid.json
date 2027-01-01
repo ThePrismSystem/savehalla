@@ -69,6 +69,7 @@
   "fileSaves": {
     "place": "APP",
     "appFolder": "{android_data}/files/saves",
+    "archives": false,
     "cores": {
       "gb": {
         "layout": "gambatte",
@@ -89,9 +90,15 @@
       "nds": {
         "layout": "libretro",
         "orNewer": [
-          "desmume",
-          "melonds"
-        ]
+          "desmume"
+        ],
+        "orElse": "melonds",
+        "other": {
+          "folder": "{app_data}/files/harmony_prefs/harmony_options",
+          "key": "pref_key_core_selection_nds",
+          "value": "desmume",
+          "layout": "desmume"
+        }
       },
       "genesis": {
         "layout": "genesis_plus_gx",
@@ -121,6 +128,9 @@
     "saves/SavesManager.kt: the save is <game>.srm, the save RAM its core gives, named as RetroArch names it",
     "library/GameSystem.kt: each system has one core, but for DS (melonDS or DeSmuME) and 3DS",
     "migration/DesmumeMigrationHandler.kt: melonDS takes <game>.dsv when it is newer than <game>.srm, and DeSmuME keeps the .dsv",
+    "core/CoresSelection.kt: the player's pick is pref_key_core_selection_nds. Without one, DeSmuME plays while there is any .dsv, else melonDS",
+    "preferences/SharedPreferencesHelper.kt, keys.xml: settings are in harmony_options, kept by Harmony 1.1.9",
+    "Harmony at 1.1.9, Harmony.kt and HarmonyJsonUtils.kt: files/harmony_prefs/<name> has prefs.data and the log prefs.transaction.data",
     "saves/migrators/MelonDsSavesMigrator.kt: without an .srm, melonDS takes <game>.sav",
     "saves/StatesManager.kt: states are states/<core>/<game file>.slot1 to .slot4, compressed with gzip. <game file>.state is made on leaving a game",
     "saves/SavesCoherencyEngine.kt: the state made on leaving a game goes before a save that isn't 30 seconds newer, so SaveHalla leaves that state alone",

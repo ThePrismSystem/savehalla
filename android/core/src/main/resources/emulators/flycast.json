@@ -63,6 +63,11 @@
       "option": "PerGameVmu"
     }
   ],
+  "gameSettings": {
+    "folder": "",
+    "naming": "serial",
+    "sectionsIn": "{above_root}/emu.cfg"
+  },
   "states": [
     {
       "folder": "",
@@ -77,6 +82,7 @@
     "core/oslib/oslib.cpp getVmuPath: a memory card is read from Dreamcast.VMUPath when it is there, else from data. New ones go to Dreamcast.VMUPath",
     "core/oslib/oslib.cpp getSavestatePath: a state is read from the first of the Dreamcast.SavestatePath folders that has it, else from data. It is <game>.state, or <game>_<slot>.state",
     "core/cfg/option.cpp: PerGameVmu, on by default, gives each game its own card in the first slot",
+    "core/cfg/option.h, core/emulator.cpp loadGameSpecificSettings: a game's own settings are in the section named after its product number, as config.<key>",
     "core/cfg/option.h: a list of folders is separated by semicolons",
     "argosy-sigil 2.0.0 docs/platforms/dreamcast.md: layout flycast_standalone, with the folder of the memory cards as the save root"
   ]

@@ -18,12 +18,15 @@ import kotlin.test.assertTrue
 class LemuroidSavesTest {
     private val definition = DefinitionLoader.loadAll().single { it.id == "lemuroid" }
     private val saves = mutableListOf<FileEntry>()
+    private var picked: String? = null
     private val access =
         object : SaveRootAccess by LocalRootAccess() {
             override suspend fun walk(
                 root: String,
                 maxDepth: Int,
             ) = Walked(saves).takeIf { root == "$FILES/saves" }
+
+            override suspend fun readText(path: String) = picked.takeIf { path == "$PICKS/prefs.data" }
         }
 
     private fun save(
@@ -53,19 +56,64 @@ class LemuroidSavesTest {
         assertEquals(definition.platforms.toSet(), definition.fileSaves?.cores?.keys)
     }
 
+    private fun pick(core: String) {
+        picked = """{"data":[{"type":"string","key":"pref_key_core_selection_nds","value":"$core"}]}"""
+    }
+
+    private fun dsLayout(game: String) = plan("$game.nds", "nds").definition.layout
+
     @Test
-    fun aDsGameHasTheSaveThatIsNewest() {
-        assertEquals("libretro", plan("Kart.nds", "nds").definition.layout)
+    fun melonDsPlaysTheNewerOfItsSaveAndDeSmuMEs() {
+        pick("melonds")
+        assertEquals("libretro", dsLayout("Kart"))
         save("Kart.srm", 2)
         save("Kart.dsv", 1)
-        assertEquals("libretro", plan("Kart.nds", "nds").definition.layout)
-        save("Kart.sav", 9, size = 0)
-        assertEquals("libretro", plan("Kart.nds", "nds").definition.layout)
+        assertEquals("libretro", dsLayout("Kart"))
         save("Dogs.srm", 1)
         save("Dogs.dsv", 2)
-        assertEquals("desmume", plan("Dogs.nds", "nds").definition.layout)
+        assertEquals("desmume", dsLayout("Dogs"))
+    }
+
+    @Test
+    fun melonDsTakesAnOldSaveOnlyWithoutAnother() {
+        pick("melonds")
+        save("Kart.srm", 1)
+        save("Kart.sav", 9)
+        assertEquals("libretro", dsLayout("Kart"))
         save("Old.sav", 1)
-        assertEquals("melonds", plan("Old.nds", "nds").definition.layout)
+        assertEquals("melonds", dsLayout("Old"))
+        save("Empty.sav", 1, size = 0)
+        assertEquals("libretro", dsLayout("Empty"))
+    }
+
+    @Test
+    fun deSmuMEPlaysItsOwnSavesOnly() {
+        pick("desmume")
+        save("Kart.srm", 9)
+        assertEquals("desmume", dsLayout("Kart"))
+        assertEquals("mgba", plan("Kart.gba", "gba").definition.layout)
+    }
+
+    @Test
+    fun withoutAPickDeSmuMEIsInUseWhileItHasASave() {
+        save("Kart.srm", 9)
+        assertEquals("libretro", dsLayout("Kart"))
+        save("Dogs.dsv", 1, size = 0)
+        assertEquals("libretro", dsLayout("Kart"))
+        save("Cats.dsv", 1)
+        assertEquals("desmume", dsLayout("Kart"))
+    }
+
+    @Test
+    fun aGameInAnArchiveIsLeftAloneAsItsSaveHasAnotherName() {
+        listOf("zip", "7Z").forEach { ending ->
+            val game = LocalGame("/storage/SD/roms/Kart.$ending", 1, 1, "gba", null, null)
+            val groups =
+                runBlocking {
+                    FileSavePlanner(access, definition, "com.swordfish.lemuroid").plan(listOf(game)).groups
+                }
+            assertTrue(groups.isEmpty())
+        }
     }
 
     @Test
@@ -85,5 +133,6 @@ class LemuroidSavesTest {
 
     private companion object {
         const val FILES = "/storage/emulated/0/Android/data/com.swordfish.lemuroid/files"
+        const val PICKS = "/data/data/com.swordfish.lemuroid/files/harmony_prefs/harmony_options"
     }
 }

@@ -314,8 +314,8 @@ These facts come from the app itself, and SaveHalla was not tested with it on a 
 - Systems: Dreamcast, from `.gdi`, `.cdi`, `.chd` and `.cue` files
 - Save folder: `data` in the folder that `home_directory` names in `{app_data}/shared_prefs/{package}_preferences.xml`. By default, that is `{android_data}/files`
 - Settings: `emu.cfg` in the same folder that holds `data`
-- Moved saves: `Dreamcast.VMUPath` names a folder for memory cards, and `Dreamcast.SavestatePath` names one or more folders for states. Flycast reads a file from there if it is there, and from `data` if it is not. SaveHalla does the same
-- Memory cards: if `PerGameVmu` is on, each game has its own card in the first slot, `<game ID>_vmu_save_A1.bin`. If it is off, all games share `vmu_save_A1.bin`. SaveHalla reads a missing value as on, which is the default from Flycast 2.7. In Flycast 2.6 and older, the default is off, so update Flycast
+- Moved saves: `Dreamcast.VMUPath` names a folder for memory cards, and `Dreamcast.SavestatePath` names one or more folders for states. Flycast reads a file from there if it is there, and from `data` if it is not. SaveHalla does the same. A card or state that is new on this device goes to `data`
+- Memory cards: if `PerGameVmu` is on, each game has its own card in the first slot, `<game ID>_vmu_save_A1.bin`. If it is off, all games share `vmu_save_A1.bin`. SaveHalla reads a missing value as on, which is the default from Flycast 2.7. In Flycast 2.6 and older, the default is off, so update Flycast. A game can have its own value, `config.PerGameVmu` in the section with the ID of the game
 - Save layout in sigil: `flycast_standalone`
 - Save states: `<game file name>.state` and `<game file name>_<slot>.state`
 - Not synced: arcade games
@@ -344,7 +344,8 @@ These facts come from the app itself, and SaveHalla was not tested with it on a 
 
 - Packages: `com.swordfish.lemuroid`
 - Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, Master System, Game Gear, Sega CD, PlayStation
-- Save folder: `{android_data}/files/saves`, files named `<game file name>.srm`. For Nintendo DS, the newest of `.srm`, `.dsv` and `.sav` is the save
+- Save folder: `{android_data}/files/saves`, files named `<game file name>.srm`. For Nintendo DS, see the next item
+- Nintendo DS: if melonDS is the core, the newer of `.srm` and `.dsv` is the save. Lemuroid uses a `.sav` file only if there is no other. If DeSmuME is the core, `.dsv` is the save. The core is `pref_key_core_selection_nds` in `{app_data}/files/harmony_prefs/harmony_options`. If it is not set, the core is DeSmuME when there is a `.dsv` file, else melonDS
 - Save layout in sigil: the layout of the core that Lemuroid has for the system, as in RetroArch
 - Save states: `{android_data}/files/states/<core>`, `<game file>.slot1` to `.slot4`. SaveHalla does not back up the state that Lemuroid makes when you close a game, because Lemuroid can load it in place of a newer save. It also does not back up Nintendo DS states, which need a second file
 - Not synced: games in a zip, and PSP, PlayStation 2, GameCube and 3DS games

@@ -223,6 +223,21 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun aFlycastGamesOwnSettingSaysWhichCardItHas() {
+        val pkg = "com.flycast.emulator"
+        game("Sonic.gdi", GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0), "dc")
+        game("Crazy Taxi.chd", GameIdentity("dreamcast", "T40509D", "T40509D", "T40509D", 0), "dc", id = 21)
+        put("${data(pkg)}/emu.cfg", "[config]\nPerGameVmu = yes\n\n[MK-51000]\nconfig.PerGameVmu = no\n")
+        put("${data(pkg)}/data/MK-51000_vmu_save_A1.bin")
+        put("${data(pkg)}/data/T40509D_vmu_save_A1.bin")
+        run(pkg)
+        assertEquals(
+            mapOf("MK-51000" to "no", "T40509D" to "yes"),
+            requests.associate { it.game.titleId to it.options["PerGameVmu"] },
+        )
+    }
+
+    @Test
     fun flycastReadsEachFileFromTheFolderThatHasIt() {
         val pkg = "com.flycast.emulator"
         val home = "$SHARED/Flycast"

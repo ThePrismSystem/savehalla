@@ -307,6 +307,11 @@ data class GameSettingsFiles(
     val shipped: String? = null,
     /** NetherSX2's list of games, a [PathTemplate]: with it, files named `<CRC>.ini` count for the game it lists. */
     val gameList: String? = null,
+    /**
+     * One file for all games, a [PathTemplate], in place of [folder]: a game's settings are in the section named after
+     * its serial, each as `<section>.<key>`. Flycast's are so.
+     */
+    val sectionsIn: String? = null,
 )
 
 /**

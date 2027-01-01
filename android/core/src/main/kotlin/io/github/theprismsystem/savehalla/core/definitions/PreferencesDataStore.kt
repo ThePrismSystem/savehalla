@@ -15,7 +15,9 @@ object PreferencesDataStore {
     fun decode(
         path: String,
         bytes: ByteArray,
-    ): String = bytes.toString(if (File(path).name.endsWith(ENDING)) Charsets.ISO_8859_1 else Charsets.UTF_8)
+    ): String = bytes.toString(if (isBinary(File(path).name)) Charsets.ISO_8859_1 else Charsets.UTF_8)
+
+    private fun isBinary(name: String) = name.endsWith(ENDING) || name == HarmonyPrefs.LOG
 
     /** What each setting in a file's [text] holds: one value, or each of a set's. Fractions and bytes are left out. */
     fun read(text: String): Map<String, List<String>> =

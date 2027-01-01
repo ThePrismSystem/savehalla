@@ -41,7 +41,8 @@ class FileSavePlanner(
 
     /** The games grouped by save folder. Throws when the chosen folder is one SaveHalla can't reach. */
     suspend fun plan(all: List<LocalGame>): CorePlan.Groups {
-        val games = if (saves.name == SaveName.N64_HASH) all.filter { it.n64 != null } else all
+        val games =
+            all.filter { (saves.name != SaveName.N64_HASH || it.n64 != null) && (saves.archives || !isArchive(it)) }
         val profile = profile()
         val prefs = PrefsXml(saves.file?.let { access.readSettings(path(it, profile)) })
         val chosen = saves.folderKey?.let(prefs::text)
@@ -148,7 +149,8 @@ class FileSavePlanner(
         games: List<LocalGame>,
         inAppFolder: Map<String, Long>,
     ): (LocalGame) -> String {
-        val other = saves.otherLayout ?: return { coreLayout(it, inAppFolder) }
+        val other =
+            saves.otherLayout ?: return PlayedCores(access, definition) { path(it, profile) }.layouts(inAppFolder)
         val all = prefs.flag(other.key, false)
         val own = other.perGame
         val folder = own?.let { path(it.folder, profile) }
@@ -161,14 +163,6 @@ class FileSavePlanner(
                     set?.takeIf { it.flag(own.onKey, false) }?.let { game.path to it.flag(other.key, all) }
                 }.toMap()
         return { game -> if (perGame[game.path] ?: all) other.layout else definition.layout }
-    }
-
-    private fun coreLayout(
-        game: LocalGame,
-        inAppFolder: Map<String, Long>,
-    ): String {
-        val core = saves.cores[game.platform] ?: return definition.layout
-        return (listOf(core.layout) + core.orNewer).maxBy { inAppFolder[stemOf(game) + endingOf(it)] ?: 0 }
     }
 
     private suspend fun profile(): Profile {
@@ -201,7 +195,9 @@ class FileSavePlanner(
     }
 }
 
-private fun stemOf(game: LocalGame) = game.path.substringAfterLast('/').substringBeforeLast('.')
+private fun isArchive(game: LocalGame) = game.path.substringAfterLast('.').lowercase() in setOf("zip", "7z")
+
+internal fun stemOf(game: LocalGame) = game.path.substringAfterLast('/').substringBeforeLast('.')
 
 /** The game's own folder when the [library] covers it, or may: a folder there SaveHalla can't place is null. */
 private fun folderOf(
@@ -213,7 +209,7 @@ private fun folderOf(
     }
 
 /** The ending of a save's name in one of sigil's layouts that [FileSaves] can have. */
-private fun endingOf(layout: String): String =
+internal fun endingOf(layout: String): String =
     when (layout) {
         "melonds" -> ".sav"
         "desmume" -> ".dsv"

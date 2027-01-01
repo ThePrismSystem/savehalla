@@ -41,5 +41,16 @@ object IniFile {
         return sections
     }
 
+    /**
+     * The sections of [text] that are a game's own, each as the text of an INI file: `<section>.<key>` in them is
+     * [key][Setting.key] in that section.
+     */
+    fun gameSections(text: String): Map<String, String> =
+        entries(text)
+            .filter { it.section != null && '.' in it.key }
+            .groupBy({ it.section.orEmpty() }) {
+                "[${it.key.substringBefore('.')}]\n${it.key.substringAfter('.')} = ${it.value}\n"
+            }.mapValues { it.value.joinToString("") }
+
     private fun <T> anyCase() = TreeMap<String, T>(String.CASE_INSENSITIVE_ORDER)
 }
