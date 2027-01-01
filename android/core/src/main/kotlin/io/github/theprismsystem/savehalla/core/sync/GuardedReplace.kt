@@ -135,7 +135,9 @@ internal class GuardedReplace(
         val key = GameKey(pkg, target.game.path)
         val why = result.why
         val touched = why is Refusal.Io || kept.wrote
-        if (touched && !putBacks.write(kept, pass.access)) {
+        // An emulator that started has the drive open. A save file is replaced whole, but a drive is changed in place.
+        val waits = touched && pass.isOnDrive && !pass.proceed()
+        if (waits || touched && !putBacks.write(kept, pass.access)) {
             // Half restored, and the copy couldn't go back either: the next run puts it back first.
             putBacks.noteLeft(kept, pass.access)
             noteUnfinished(pass, target, why)

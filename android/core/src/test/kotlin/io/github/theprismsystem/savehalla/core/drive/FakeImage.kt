@@ -5,13 +5,15 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
 import java.io.File
+import java.util.zip.ZipFile
 import kotlin.test.assertEquals
 
-/** A drive image in which one game's unit is the text [saved]. */
+/** A drive image in which one game's save is a file with the text [saved]. */
 internal class FakeImage :
     SaveCollector,
     SaveRestorer {
@@ -31,7 +33,7 @@ internal class FakeImage :
         return when {
             why != null -> CollectResult.Refused(why)
             unit == null -> CollectResult.NoSaves(emptyList())
-            else -> collected(unit).also { into.writeText(unit) }
+            else -> collected(unit).also { write(unit, into) }
         }
     }
 
@@ -52,8 +54,20 @@ internal class FakeImage :
     ): RestoreResult {
         refusal?.let { return RestoreResult.Refused(it) }
         request.note("${request.collect.saveRoot}/${XboxDriveImage.FILE}")
-        saved = unit.readText()
+        saved = read(unit)
         afterWrite()
         return RestoreResult.Restored(byteArrayOf(9))
+    }
+
+    companion object {
+        private const val ENTRY = "UDATA/4d530064/save"
+
+        fun write(
+            text: String,
+            into: File,
+        ) = FolderUnit.write(listOf(FolderUnit.Entry(ENTRY, text.encodeToByteArray(), 0)), into)
+
+        fun read(unit: File): String =
+            ZipFile(unit).use { zip -> zip.getInputStream(zip.getEntry(ENTRY)).use { it.readBytes() }.decodeToString() }
     }
 }

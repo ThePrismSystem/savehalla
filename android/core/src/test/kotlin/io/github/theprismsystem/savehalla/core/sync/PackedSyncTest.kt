@@ -129,6 +129,19 @@ class PackedSyncTest : ShippedSyncFixture() {
         put("$drive/Partition1/UDATA/4d530004/a")
         assertEquals(setOf("UDATA/4d530064/a", "UDATA/4d530004/a"), listed(X1))
         assertEquals("$drive/Partition1", requests.single().saveRoot)
+        // An image that the settings name counts while it is there.
+        val named = { path: String -> prefs(X1, text("hddPath", path), "x1box_prefs") }
+        named("$SHARED/Xbox/gone.img")
+        put("$drive/Partition1/UDATA/4d530064/a", "newer")
+        assertEquals("$drive/Partition1", collected(X1).saveRoot)
+        put("$SHARED/Xbox/hdd.img")
+        cards["hdd.img"] = listOf("4D530064")
+        named("$SHARED/Xbox/hdd.img")
+        assertEquals("$SHARED/Xbox", collected(X1).saveRoot)
+        put("$SHARED/Xbox/xbox.qcow2")
+        named("$SHARED/Xbox/xbox.qcow2")
+        assertTrue("hdd.img" in assertFailsWith<IOException> { run(X1) }.message.orEmpty())
+        named("$SHARED/Xbox/hdd.img")
         // The last run's saves of the second core aren't in the image yet.
         put("$drive/.x1box-sync")
         assertTrue("Open X1 BOX" in assertFailsWith<IOException> { run(X1) }.message.orEmpty())

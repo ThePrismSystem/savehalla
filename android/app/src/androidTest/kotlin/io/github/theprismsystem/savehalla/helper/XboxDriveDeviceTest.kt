@@ -134,7 +134,9 @@ class XboxDriveDeviceTest {
 
         // A safety copy goes back over a larger save, and the other game's stays as it is.
         val others = hash(other)
-        val access = DriveSaves(collector, restorer) { halo }.over(HelperRootAccess(session), folder.path, "/a.iso")
+        // All that a put-back knows of a game that left the library is its ID.
+        val known = GameIdentity("xbox", halo.saveId, halo.saveId, halo.saveId, 0)
+        val access = DriveSaves(collector, restorer).over(HelperRootAccess(session), folder.path, known)
         val kept = File(folder, "kept")
         runBlocking { access.copy(drive.path, kept) }
         restore(halo, unit(halo, 3, size = 900_000))

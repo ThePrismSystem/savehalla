@@ -32,10 +32,11 @@ internal suspend fun SaveRootAccess.saveRoot(
     definition: EmulatorDefinition,
     pkg: String,
 ): FoundRoot? {
+    requireFinished(definition, pkg)
     val named =
         definition.saveRootFrom
             .filterNot { it.needsAllFiles && grants(pkg)?.allFiles == false }
-            .firstNotNullOfOrNull { rootFrom(it, definition.name, pkg) }
+            .firstNotNullOfOrNull { if (it.holds == null) rootFrom(it, definition.name, pkg) else rootHolding(it, pkg) }
     if (named != null && !exists(named)) {
         // A card taken out, or a folder gone: the default folder would hold other saves, or none.
         throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")
@@ -51,6 +52,16 @@ internal suspend fun SaveRootAccess.saveRoot(
         }
     return (used ?: found.firstOrNull())?.let { FoundRoot(it, named = false) }
 }
+
+/** The folder of the file that [source] names, while it is there. */
+private suspend fun SaveRootAccess.rootHolding(
+    source: SaveRootSource,
+    pkg: String,
+): String? =
+    readSettings(PathTemplate.resolve(source.file, pkg))
+        ?.let(source::read)
+        ?.takeIf { exists(it) }
+        ?.let(source::folderOfFile)
 
 /** The save root [source] names for the emulator [name], or null. */
 private suspend fun SaveRootAccess.rootFrom(
@@ -100,7 +111,6 @@ internal suspend fun SyncStores.rootOfRun(
     pkg: String,
     access: SaveRootAccess,
 ): String? {
-    access.requireFinished(definition, pkg)
     val found = access.saveRoot(definition, pkg)
     val last = records.read().saveRoots[pkg]
     if (found == null) {

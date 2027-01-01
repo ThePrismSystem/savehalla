@@ -312,14 +312,15 @@ restore was tested on an empty drive of the same size.
 - Packages: `com.izzy2lost.x1box`
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Game folders: `gamesFolderUri` in `{app_data}/shared_prefs/x1box_prefs.xml`
-- Save folder: `{android_data}/files/x1box` or `{app_data}/files/x1box`, whichever has the drive image `hdd.img`. X1 BOX copies the image that you select to this file. If there is no image, the saves are in `{app_data}/files/hakux/hdd/Partition1`, as plain folders.
+- Save folder: `{android_data}/files/x1box` or `{app_data}/files/x1box`, whichever has the drive image `hdd.img`. X1 BOX copies the image that you select to this file. If `hddPath` in `x1box_prefs.xml` names a different file that is there, SaveHalla uses the folder of that file. If there is no image, the saves are in `{app_data}/files/hakux/hdd/Partition1`, as plain folders.
 - Save layout in sigil: `x1box`. The saves are the same as those of hakuX, so the two apps can use the same save.
-- Not synced: a drive image in a different folder, or with a different name
+- Not synced: a drive image with a name other than `hdd.img`. SaveHalla tells you about it.
 - Save states: not backed up
 
 The drive image has the saves of all games and a size of about 8 GB. SaveHalla reads and writes only the
 saves of one game in it. The copy that SaveHalla keeps before a restore also has only that game. If the
-game had no save before the restore, SaveHalla cannot remove the new one from the image.
+game had no save before the restore, SaveHalla cannot remove the new one from the image. If X1 BOX
+starts during a restore, SaveHalla stops. It puts the save back after you close X1 BOX.
 
 The hakuX core of X1 BOX uses a copy of the saves, and X1 BOX puts them back in the image after you
 close the game. While X1 BOX still has to do this, SaveHalla does not sync. It asks you to open X1 BOX

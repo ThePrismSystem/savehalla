@@ -1,6 +1,5 @@
 package io.github.theprismsystem.savehalla.core.drive
 
-import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -18,7 +17,7 @@ class XboxDrive(
     private val data: Long
 
     init {
-        if (head.getInt(0) != MAGIC || cluster !in SECTOR..LARGEST_CLUSTER) throw IOException("No Xbox drive")
+        if (head.getInt(0) != MAGIC || cluster !in SECTOR..LARGEST_CLUSTER) throw DamagedDrive("No Xbox drive")
         clusters = E_SIZE / cluster + 1
         val table = clusters * Int.SIZE_BYTES
         data = E_AT + PAGE + (table + PAGE - 1) / PAGE * PAGE
@@ -59,7 +58,7 @@ class XboxDrive(
             var at = first.toLong() and UNSIGNED
             var count = 0
             while (at != END) {
-                if (at !in 1 until clusters || count++ > LONGEST_CHAIN) throw IOException("The Xbox drive is damaged")
+                if (at !in 1 until clusters || count++ > LONGEST_CHAIN) throw DamagedDrive("The Xbox drive is damaged")
                 yield(at)
                 at = bytes(E_AT + PAGE + at * Int.SIZE_BYTES, Int.SIZE_BYTES).getInt(0).toLong() and UNSIGNED
             }

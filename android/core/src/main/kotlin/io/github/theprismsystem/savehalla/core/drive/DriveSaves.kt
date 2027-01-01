@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
@@ -11,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipFile
 
 /**
  * The saves of X1 BOX, which has the Xbox's drive in an image, or as folders while the player gave it no image. Both
@@ -23,6 +25,21 @@ object XboxDriveImage {
     const val FILE = "hdd.img"
 
     internal fun isIn(listing: Collection<String>) = FILE in listing
+
+    /** The game that the safety copy [unit] is of. Null for an empty one, of a game that had no save. */
+    internal fun gameIn(unit: File): GameIdentity? {
+        if (unit.length() == 0L) return null
+        val id =
+            ZipFile(unit).use { zip ->
+                zip
+                    .entries()
+                    .nextElement()
+                    .name
+                    .split('/')[1]
+                    .uppercase()
+            }
+        return GameIdentity("xbox", id, id, id, 0)
+    }
 }
 
 /** Collects from the image with [image], and from folders with [folders]. [read] opens the image at a path. */
@@ -52,7 +69,12 @@ class DriveCollector(
         layout: String,
         saveRoot: String,
         cardPath: String,
-    ): List<String> = XboxDrive(DiskImage.of(read(cardPath))).gameIds()
+    ): List<String> =
+        try {
+            XboxDrive(DiskImage.of(read(cardPath))).gameIds()
+        } catch (e: DamagedDrive) {
+            throw UnreadableCard(e.message.orEmpty()).apply { initCause(e) }
+        }
 
     override fun subdirs(layout: String): List<String> = folders.subdirs(layout)
 }
@@ -104,16 +126,12 @@ class DriveRestorer(
 class DriveSaves(
     private val collector: SaveCollector,
     private val restorer: SaveRestorer,
-    private val identityOf: (gamePath: String) -> GameIdentity?,
 ) {
     fun over(
         access: SaveRootAccess,
         root: String,
-        gamePath: String,
-    ): SaveRootAccess {
-        val game = identityOf(gamePath) ?: return access
-        return OneGame(access, root, game)
-    }
+        game: GameIdentity,
+    ): SaveRootAccess = OneGame(access, root, game)
 
     private inner class OneGame(
         private val inner: SaveRootAccess,

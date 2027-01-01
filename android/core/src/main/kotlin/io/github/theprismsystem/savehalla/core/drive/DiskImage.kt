@@ -5,6 +5,11 @@ import java.nio.ByteBuffer
 import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
+/** What a drive image holds can't be read, now or later. A file that can't be reached throws another error. */
+class DamagedDrive(
+    why: String,
+) : IOException(why)
+
 /** A file read at any place: [read] gives up to the asked number of bytes, fewer only at the end. */
 fun interface ReadAt {
     fun read(
@@ -36,7 +41,7 @@ private fun ReadAt.whole(
     length: Int,
 ): ByteArray = read(at, length).also { if (it.size < length) throw damaged() }
 
-private fun damaged() = IOException("The drive image ends too early or is damaged")
+private fun damaged() = DamagedDrive("The drive image ends too early or is damaged")
 
 /** A qcow2 image, as qemu's docs/interop/qcow2.txt describes it. One with a feature not read here throws. */
 private class Qcow2(
@@ -49,7 +54,7 @@ private class Qcow2(
 
     init {
         val isPlain = head.getLong(BACKING_AT) == 0L && head.getInt(CRYPT_AT) == 0 && features == 0L
-        if (!isPlain || bits !in SMALLEST_BITS..LARGEST_BITS) throw IOException("A drive image of an unknown form")
+        if (!isPlain || bits !in SMALLEST_BITS..LARGEST_BITS) throw DamagedDrive("A drive image of an unknown form")
     }
 
     private val cluster = 1 shl bits

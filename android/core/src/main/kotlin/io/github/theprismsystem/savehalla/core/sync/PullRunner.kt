@@ -198,14 +198,18 @@ class PullRunner(
         replaced: List<String>,
     ): PullOutcome {
         val root = pass.run.saveRoot
-        val onDrive = pass.onDrive(target, environment.drives)
         val files = copy.paths.associateWith { "$root/$it" } + copy.moved
         val there = copy.paths.filter { pass.access.exists("$root/$it") }
+        val game = target.game.identity
         return when {
+            pass.isOnDrive && game == null -> records.failed(target, pass.run.pkg, NO_ID)
             KeptCopy(copy.folder).whole(read = true) == null -> records.failed(target, pass.run.pkg, COPY_GONE)
             SwitchFolders.holdOthers(copy.paths) -> records.failed(target, pass.run.pkg, COPY_MIXED)
+            pass.isOnDrive && copy.paths.all { File(copy.folder, it).length() == 0L } ->
+                records.failed(target, pass.run.pkg, COPY_EMPTY)
             !pass.proceed() -> PullOutcome.Running
-            else ->
+            else -> {
+                val onDrive = pass.onDrive(game, environment.drives)
                 replace.run(onDrive, target, (there + replaced).distinct(), { all, _ ->
                     all.withGame(target.game.path, target.romId, pass.run.pkg) {
                         it.copy(errors = copy.restoredIn(it), putBackHere = true, copyOf = null)
@@ -221,6 +225,7 @@ class PullRunner(
                     }
                     RestoreResult.Restored(ByteArray(0))
                 }
+            }
         }
     }
 
@@ -321,7 +326,7 @@ class PullRunner(
                 state,
                 records.read().claimedBy(run.pkg, layout, save.target.game.path),
             )
-        return replace.run(pass.onDrive(save.target, environment.drives), save.target, save.here.paths, { all, done ->
+        return replace.run(pass.onDrive(save.identity, environment.drives), save.target, save.here.paths, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
                 now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
@@ -421,6 +426,8 @@ class PullRunner(
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
         private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
+        private const val COPY_EMPTY =
+            "The game had no save when that backup was made, and SaveHalla can't remove a save from the Xbox drive"
         internal const val COPY_GONE = "That backup is gone or damaged"
     }
 }

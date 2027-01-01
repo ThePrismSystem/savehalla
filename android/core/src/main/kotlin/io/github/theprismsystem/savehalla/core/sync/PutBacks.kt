@@ -79,7 +79,7 @@ class PutBacks(
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
             val manifest = kept.whole(read = true)
-            val files = manifest?.takeIf(::isOfDrive)?.let { drives?.over(access, it.root, it.game) } ?: access
+            val files = reach(kept, manifest, access)
             if (manifest == null) {
                 lost += key.path
                 records.update { it.withoutPutBack(key, COPY_LOST) }
@@ -90,7 +90,7 @@ class PutBacks(
                 // An earlier version took a folder of many games for one save. The others may be played since.
                 mixed += key.path
                 records.update { it.withoutPutBack(key, COPY_MIXED) }
-            } else if (savedSince(kept, files)) {
+            } else if (files == null || savedSince(kept, files)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
                 records.update { it.withoutPutBack(key) }
             } else if (asLeft(kept, files) && write(kept, files)) {
@@ -101,7 +101,22 @@ class PutBacks(
         return Done(lost, replaced, mixed)
     }
 
-    private fun isOfDrive(manifest: KeptCopy.Manifest) = manifest.paths == listOf(XboxDriveImage.FILE)
+    /**
+     * What to write [kept] back with. For one of a drive, that is the one game's saves there. Null when there is
+     * nothing to write back, as the game had no save and sigil can't take one off a drive.
+     */
+    private fun reach(
+        kept: KeptCopy,
+        manifest: KeptCopy.Manifest?,
+        access: SaveRootAccess,
+    ): SaveRootAccess? =
+        if (manifest != null && XboxDriveImage.FILE in manifest.paths) {
+            XboxDriveImage.gameIn(File(kept.folder, XboxDriveImage.FILE))?.let { game ->
+                checkNotNull(drives).over(access, manifest.root, game)
+            }
+        } else {
+            access
+        }
 
     /**
      * Keeps a copy of the files as they are when nothing says what the restore left in them, as

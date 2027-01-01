@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.Serializable
+import java.io.IOException
 
 /** An emulator's [setting] that names its save root, or the folder that holds it in [subfolder]. */
 @Serializable
@@ -15,6 +16,8 @@ data class SaveRootSource(
      * compares the whole path below the volume of a folder from Android's picker, and the last name in a plain path.
      */
     val ownFolder: String? = null,
+    /** The setting names this file in the save root. While there is no such file, it counts for nothing. */
+    val holds: String? = null,
     /** The emulator uses the folder only while it has access to all files. */
     val needsAllFiles: Boolean = false,
 ) {
@@ -45,6 +48,12 @@ data class SaveRootSource(
             subfolder == null -> path
             else -> "$path/$subfolder"
         }
+    }
+
+    /** The folder of the file at [path]. SaveHalla can't use one with another name than [holds]. */
+    fun folderOfFile(path: String): String {
+        if (path.substringAfterLast('/') != holds) throw IOException("SaveHalla needs the name $holds for $path")
+        return path.substringBeforeLast('/')
     }
 
     /** The save root the file's [text] names: a path or a document tree link, or null. */

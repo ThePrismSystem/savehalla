@@ -255,14 +255,7 @@ class SyncGraph private constructor(
             safety,
             System::currentTimeMillis,
             File(cacheDir, "pull/$pkg"),
-            drives =
-                DriveSaves(SaveTools.collector(session), SaveTools.restorer(session)) { path ->
-                    library
-                        .read()
-                        .games
-                        .firstOrNull { it.path == path }
-                        ?.identity
-                },
+            drives = DriveSaves(SaveTools.collector(session), SaveTools.restorer(session)),
         ),
     )
 

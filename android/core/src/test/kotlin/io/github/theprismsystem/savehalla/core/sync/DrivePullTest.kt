@@ -29,14 +29,15 @@ class DrivePullTest : PullRunnerFixture() {
             image,
             records,
             { settings },
-            PullEnvironment(safety, { NOW }, tempDir, drives = DriveSaves(image, image) { halo }),
+            PullEnvironment(safety, { NOW }, tempDir, drives = DriveSaves(image, image)),
         )
     private val definition = DefinitionLoader.loadAll().single { it.id == "x1-box" }
+    private var closed = true
     private val over =
-        PullPass(EmulatorRun(PKG, definition, root.path, listOf(drive.name), emptyMap()), access) { true }
+        PullPass(EmulatorRun(PKG, definition, root.path, listOf(drive.name), emptyMap()), access) { closed }
 
     init {
-        source.unit = "new".toByteArray()
+        source.unit = File(dir, "new").also { FakeImage.write("new", it) }.readBytes()
     }
 
     private fun pull(vararg here: String) = runBlocking { puller.pullSave(over, target, remoteSave, here(*here), true) }
@@ -46,7 +47,7 @@ class DrivePullTest : PullRunnerFixture() {
         assertEquals(PullOutcome.Pulled, pull(drive.name))
         assertEquals("new", image.saved)
         val copy = safety.of(target.game.path).single()
-        assertEquals("old", File(copy.folder, drive.name).readText())
+        assertEquals("old", FakeImage.read(File(copy.folder, drive.name)))
         assertEquals(
             PullOutcome.Pulled,
             runBlocking { puller.restoreCopy(over, target, copy, listOf(drive.name)) },
@@ -98,5 +99,41 @@ class DrivePullTest : PullRunnerFixture() {
         image.saved = "played on"
         runBlocking { puller.putBacks.pending(PKG, access) }
         assertEquals("played on", image.saved)
+    }
+
+    @Test
+    fun anOpenDriveIsLeftAloneUntilItsEmulatorCloses() {
+        image.afterWrite = {
+            image.afterWrite = {}
+            closed = false
+            throw IOException("The emulator started")
+        }
+        assertEquals(PullOutcome.Incomplete, pull(drive.name))
+        assertEquals("new", image.saved)
+        runBlocking { puller.putBacks.pending(PKG, access) }
+        assertEquals("old", image.saved)
+        assertEquals("8 GB", drive.readText())
+    }
+
+    @Test
+    fun anEmptyCopyIsNotRestored() {
+        image.saved = null
+        assertEquals(PullOutcome.Pulled, pull(drive.name))
+        val copy = safety.of(target.game.path).single()
+        assertIs<PullOutcome.Failed>(runBlocking { puller.restoreCopy(over, target, copy, listOf(drive.name)) })
+        assertEquals("new", image.saved)
+        val unnamed = target.copy(game = target.game.copy(identity = null))
+        assertIs<PullOutcome.Failed>(runBlocking { puller.restoreCopy(over, unnamed, copy, listOf(drive.name)) })
+    }
+
+    @Test
+    fun aFirstSaveCutOffWithTheAppIsNoLongerWaitedFor() {
+        image.saved = null
+        image.afterWrite = { throw OutOfMemoryError("killed") }
+        assertFailsWith<OutOfMemoryError> { pull(drive.name) }
+        runBlocking { puller.putBacks.pending(PKG, access) }
+        assertEquals("new", image.saved)
+        assertEquals("8 GB", drive.readText())
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
     }
 }

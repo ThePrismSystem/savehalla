@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
+import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
@@ -21,7 +22,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertSame
 
 class DriveSavesTest {
     private val dir: File = Files.createTempDirectory("drive").toFile()
@@ -58,7 +58,7 @@ class DriveSavesTest {
         listing: List<String> = listOf("hdd.img"),
     ) = CollectRequest(game, "x1box", "", dir.path, listing, emptyMap(), null, state?.encodeToByteArray())
 
-    private fun unit(text: String) = File(dir, "unit").apply { writeText(text) }
+    private fun unit(text: String) = File(dir, "unit").apply { FakeImage.write(text, this) }
 
     @Test
     fun aSaveOnTheImageIsKnownByTheHashOfItsUnit() {
@@ -72,6 +72,14 @@ class DriveSavesTest {
         assertIs<CollectResult.NoSaves>(collector.collect(request(), into))
         assertEquals(listOf("4D530004", "4D530064", "54540001"), collector.cardIds("x1box", "", "hdd.img"))
         assertEquals(listOf("UDATA"), collector.subdirs("x1box"))
+    }
+
+    @Test
+    fun aDamagedImageIsACardThatCantBeRead() {
+        val damaged = DriveCollector(image, inFolders) { ReadAt { _, length -> ByteArray(length) } }
+        assertFailsWith<UnreadableCard> { damaged.cardIds("x1box", "", "hdd.img") }
+        val gone = DriveCollector(image, inFolders) { throw IOException("gone") }
+        assertFailsWith<IOException> { gone.cardIds("x1box", "", "hdd.img") }
     }
 
     @Test
@@ -101,8 +109,7 @@ class DriveSavesTest {
     private val files = LocalRootAccess()
     private val path = "${dir.path}/hdd.img"
 
-    private fun access() =
-        DriveSaves(image, image) { game.takeIf { _ -> it == "/a.iso" } }.over(files, dir.path, "/a.iso")
+    private fun access() = DriveSaves(image, image).over(files, dir.path, game)
 
     @Test
     fun aSafetyCopyIsTheGamesUnitAndNotTheDrive() =
@@ -110,7 +117,7 @@ class DriveSavesTest {
             File(path).writeText("8 GB")
             val kept = File(dir, "kept")
             access().copy(path, kept)
-            assertEquals("old", kept.readText())
+            assertEquals("old", FakeImage.read(kept))
             assertEquals("hash of old", access().sha256(path))
             saved = "half"
             access().write(path, kept)
@@ -154,15 +161,14 @@ class DriveSavesTest {
         }
 
     @Test
-    fun otherFilesAndUnknownGamesAreReachedAsTheyAre() =
+    fun otherFilesAreReachedAsTheyAre() =
         runBlocking {
             val other = File(dir, "other").apply { writeText("text") }
             access().copy(other.path, File(dir, "copy"))
             assertEquals("text", File(dir, "copy").readText())
             assertEquals(files.sha256(other.path), access().sha256(other.path))
-            access().write(other.path, unit("more"))
+            access().write(other.path, File(dir, "more").apply { writeText("more") })
             assertEquals("more", other.readText())
-            assertSame(files, DriveSaves(image, image) { null }.over(files, dir.path, "/b.iso"))
             Unit
         }
 }
