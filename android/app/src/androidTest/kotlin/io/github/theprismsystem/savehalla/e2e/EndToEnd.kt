@@ -240,7 +240,7 @@ class EndToEnd(
         assertEquals(mode, graph.settings.read().mode)
     }
 
-    /** Starts the stand-in, which writes a new save and state, then closes itself. [moved] moves them to [MOVED]. */
+    /** Starts the stand-in, which writes a new save and state and stays open. [moved] moves them to [MOVED]. */
     fun startStandIn(moved: Boolean = false) {
         shell("am start -n $STAND_IN_PACKAGE/.WriteSavesActivity --ez moved $moved --ez stay true")
     }

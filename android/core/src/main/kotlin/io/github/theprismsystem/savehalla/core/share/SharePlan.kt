@@ -25,26 +25,23 @@ internal class SharePlan(
     fun question(ask: ShareStep.Ask) =
         ShareQuestion(
             ask.choices.associate { pkg ->
-                val played = copiesOf(pkg).minBy { saves.getValue(it).changedAtMs ?: Long.MAX_VALUE }
-                played to ShareChoice(saves.getValue(played).hash.orEmpty(), playedAt(pkg))
+                val played = copiesOf(pkg).minWith(compareBy(nullsLast()) { saves.getValue(it).changedAtMs })
+                played to ShareChoice(hashes.getValue(played), playedAt(pkg))
             },
         )
 
+    private val hashes = saves.mapNotNull { (pkg, save) -> save.hash?.let { pkg to it } }.toMap()
+
     /** When the save of [pkg] was played last. The first of its copies has that time, unless that one is open. */
-    private fun playedAt(pkg: String): Long? =
-        (copiesOf(pkg).map { saves.getValue(it).changedAtMs } + known?.changedAtMs?.takeIf { isShared(pkg) })
-            .filterNotNull()
-            .minOrNull()
+    private fun playedAt(pkg: String): Long? {
+        val before = known?.takeIf { it.isHeldBy(pkg, hashes[pkg]) }?.changedAtMs
+        return (copiesOf(pkg).map { saves.getValue(it).changedAtMs } + before).filterNotNull().minOrNull()
+    }
 
     /** The emulators with the same save as [pkg]. */
-    private fun copiesOf(pkg: String): List<String> =
-        saves.keys.filter { saves[it]?.hash == saves[pkg]?.hash || (isShared(it) && isShared(pkg)) }
-
-    /** Whether [pkg] has the save that all are to have. */
-    private fun isShared(pkg: String): Boolean {
-        val hash = saves[pkg]?.hash
-        val member = known?.members?.get(pkg)
-        return hash != null && (hash == known?.hash || (member?.hash == hash && member.version == known.version))
+    private fun copiesOf(pkg: String): List<String> {
+        val holders = hashes.keys.filter { known.isHeldBy(it, hashes[it]) }
+        return if (pkg in holders) holders else hashes.keys.filter { hashes[it] == hashes[pkg] }
     }
 }
 

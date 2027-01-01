@@ -112,8 +112,9 @@ class ShareTargets(
         from: String,
         pkg: String,
     ): Boolean {
-        val hash = records.game(from, path)?.takeIf { !it.putBackHere }?.contentHash
-        return hash != null && records.game(pkg, path)?.takeIf { !it.putBackHere }?.contentHash == hash
+        val saves = listOfNotNull(records.game(from, path), records.game(pkg, path))
+        val hashes = saves.filterNot { it.putBackHere }.mapNotNull { it.contentHash }
+        return hashes.size == 2 && hashes.distinct().size == 1
     }
 
     private fun hasOf(

@@ -114,13 +114,10 @@ class EventLogParser(
         watched: Set<String>,
         atMs: Long,
     ): HelperEvent? {
-        val pkg = fields.getOrNull(CREATED_COMPONENT)?.substringBefore('/')?.trim()
-        val pid = packages.entries.firstOrNull { it.value == pkg }?.key
-        return if (pkg != null && pkg in watched && pid != null) {
-            HelperEvent(EventType.DESTROYED, pkg, pid, atMs)
-        } else {
-            null
-        }
+        val component = fields.getOrElse(CREATED_COMPONENT) { "" }.trim()
+        return packages.entries
+            .firstOrNull { it.value in watched && component.startsWith("${it.value}/") }
+            ?.let { HelperEvent(EventType.DESTROYED, it.value, it.key, atMs) }
     }
 
     /** `[token,component,reason]`, logged by the activity's own process. */

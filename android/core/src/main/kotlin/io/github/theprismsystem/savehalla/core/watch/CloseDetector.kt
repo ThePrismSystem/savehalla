@@ -18,7 +18,7 @@ class CloseDetector(
         var closed = false
 
         /** When its last activity to end did, until it starts again or is found to have ended. */
-        var destroyedAt: Long? = null
+        var destroyedAt = NEVER
     }
 
     private val packages = HashMap<String, Watched>()
@@ -30,7 +30,7 @@ class CloseDetector(
                 state.pids += event.pid
                 state.pausedAt = null
                 state.closed = false
-                state.destroyedAt = null
+                state.destroyedAt = NEVER
                 emptyList()
             }
             EventType.PAUSED -> {
@@ -51,7 +51,7 @@ class CloseDetector(
                 emptyList()
             }
             EventType.ENDED -> {
-                state.destroyedAt = null
+                state.destroyedAt = NEVER
                 state.pausedAt = null
                 state.closed = true
                 listOf(event.pkg)
@@ -75,7 +75,7 @@ class CloseDetector(
      * takes a moment to let go of them, and another activity of the app can still be there.
      */
     fun ending(nowMs: Long): Map<String, Set<Int>> =
-        processes().filterKeys { pkg -> packages[pkg]?.destroyedAt?.let { nowMs - it < ENDING_MS } == true }
+        processes().filterKeys { nowMs - packages.getValue(it).destroyedAt < ENDING_MS }
 
     /**
      * Events that bring a client connecting now to where this detector is for [pkgs]: each running
@@ -111,5 +111,8 @@ class CloseDetector(
 
     private companion object {
         const val ENDING_MS = 120_000L
+
+        /** Long ago, with room to count from it. */
+        const val NEVER = Long.MIN_VALUE / 2
     }
 }

@@ -119,6 +119,20 @@ class SaveSharerTest : ShareFixture() {
         }
 
     @Test
+    fun aCopyWithAHashOfItsOwnIsAskedAboutAsTheSaveItWasMadeFrom() =
+        runTest {
+            rewriting += root(DUCK).path
+            play(RETRO, "one")
+            open += ARMS
+            sharer.run()
+            play(ARMS, "mine")
+            open.clear()
+            sharer.run()
+            assertEquals(setOf(RETRO, ARMS), choices().keys)
+            assertEquals(1_010_000, choices().getValue(RETRO).changedAtMs)
+        }
+
+    @Test
     fun aCopyKeepsTheTimeOfASaveInAnOpenEmulator() =
         runTest {
             play(RETRO, "one")
