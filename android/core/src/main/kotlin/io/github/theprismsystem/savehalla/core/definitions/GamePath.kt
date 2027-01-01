@@ -28,20 +28,21 @@ enum class GamePart(
         }
 }
 
-/** What a title ID gives: itself, and for one of 16 digits its halves and the extra data that sigil expects. */
+/**
+ * What a title ID gives: itself, and for one of 16 digits its halves. A 3DS game also has the ID of the extra data
+ * that sigil expects. Its update and its DLC would give the same one, and have no saves.
+ */
 internal fun partsOf(titleId: String): Map<GamePart, String> {
     val id = mapOf(GamePart.TITLE_ID to titleId)
     if (!TITLE.matches(titleId)) return id
+    val high = titleId.take(HALF)
     val low = titleId.takeLast(HALF)
-    return id +
-        mapOf(
-            GamePart.HIGH to titleId.take(HALF).lowercase(),
-            GamePart.LOW to low.lowercase(),
-            GamePart.EXTDATA_ID to "00" + low.dropLast(2).uppercase(),
-        )
+    val extra = if (high == GAME_3DS) mapOf(GamePart.EXTDATA_ID to "00" + low.dropLast(2).uppercase()) else emptyMap()
+    return id + extra + mapOf(GamePart.HIGH to high.lowercase(), GamePart.LOW to low.lowercase())
 }
 
 private const val HALF = 8
+private const val GAME_3DS = "00040000"
 private val TITLE = Regex("[0-9A-Fa-f]{16}")
 
 /**

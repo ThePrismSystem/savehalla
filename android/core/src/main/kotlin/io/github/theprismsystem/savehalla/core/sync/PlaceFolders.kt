@@ -26,7 +26,17 @@ internal fun Redirects.withGames(
     if (places.isEmpty()) return this
     val titles = games.mapNotNull { it.identity }.filter { it.platform in definition.platforms }.map { it.titleId }
     val own = titles.distinct().map { id -> places.ofGame(id) { PathTemplate.resolve(it, pkg, root = root) } }
-    return Redirects(own.fold(folders) { all, game -> all + game })
+    return Redirects(own.fold(emptyMap<String, String>()) { all, game -> all + game } + folders)
+}
+
+/** This access, with the places of saves that came down since its redirects were found. */
+internal suspend fun SaveRootAccess.withNewPlaces(
+    definition: EmulatorDefinition,
+    pkg: String,
+    root: String,
+): SaveRootAccess {
+    val places = definition.saveFolders?.places.orEmpty()
+    return Redirects(gamePlaces(places) { PathTemplate.resolve(it, pkg, root = root) }).over(this, root)
 }
 
 /** What is where a game's own [places] are, by where the layout has it. No other folder is looked through. */

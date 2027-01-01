@@ -63,7 +63,7 @@ class PlacesTest {
     @Test
     fun extraDataOfAnotherGamesIdIsNoOnes() {
         val other = "0004000000055E00"
-        listOf(ID, other).forEach {
+        listOf(ID, other, "0004000E00055D00").forEach {
             File(root, "$it/user/extdata/000000000000055D/a").apply { parentFile.mkdirs() }.writeText(it)
         }
         assertEquals("${root.path}/$ID/user/extdata/000000000000055D", redirects().folders["$extra/user"])
@@ -81,11 +81,13 @@ class PlacesTest {
         runBlocking {
             val game = LocalGame("/a.3ds", 1, 1, "3ds", GameIdentity("3ds", ID, "00040000/00055d00", ID, 0), null)
             val others = listOf(game.copy(identity = null), game.copy(identity = game.identity?.copy(platform = "psp")))
-            val all = redirects().withGames(threeComp, "p", root.path, others + game)
+            val update = game.copy(identity = game.identity?.copy(titleId = "0004000E00055D00"))
+            val all = redirects().withGames(threeComp, "p", root.path, others + game + update)
+            assertEquals("${root.path}/$ID/user/extdata/000000000000055D", all.folders["$extra/user"])
             val from = File(root, "copy").apply { writeText("copy") }
             all.over(LocalRootAccess(), root.path).write("${root.path}/$data/00000001/main", from)
             assertEquals("copy", File(root, "$ID/user/savedata/$ID/main").readText())
-            assertEquals(4, all.folders.size)
+            assertEquals(6, all.folders.size)
         }
 
     @Test

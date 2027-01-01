@@ -37,7 +37,8 @@ data class Place(
     ): String? =
         path.match(real)?.let { found ->
             val parts = partsOf(found[GamePart.TITLE_ID].orEmpty())
-            GamePath(at).of(parts + found).takeIf { found.all { (part, value) -> parts[part] in setOf(null, value) } }
+            val extra = found[GamePart.EXTDATA_ID]
+            if (extra == null || extra == parts[GamePart.EXTDATA_ID]) GamePath(at).of(parts + found) else null
         }
 }
 

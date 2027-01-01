@@ -69,6 +69,8 @@ class GamePathTest {
         assertEquals("extdata/0000055D", GamePath("extdata/{extdata_id}").of(parts))
         assertEquals("00040000/00055d00", GamePath("{high}/{low}").of(parts))
         assertEquals(mapOf(GamePart.TITLE_ID to "4D5307E6"), partsOf("4D5307E6"))
+        // The update of a game would give the extra data of the game.
+        assertEquals(null, partsOf("0004000E00055D00")[GamePart.EXTDATA_ID])
     }
 
     @Test
