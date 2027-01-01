@@ -18,14 +18,20 @@
       "id": "CONTENT_STEM"
     }
   ],
-  "melonSaves": {
+  "fileSaves": {
     "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-    "besideGameKey": "use_rom_dir",
+    "placeKey": "use_rom_dir",
+    "places": {
+      "false": "CHOSEN"
+    },
     "folderKey": "sram_dir",
-    "srmKey": "save_file_use_srm_extension",
+    "appFolder": "{android_data}/files/saves",
+    "otherLayout": {
+      "key": "save_file_use_srm_extension",
+      "layout": "libretro"
+    },
     "stateLocationKey": "save_state_location",
-    "searchDirsKey": "rom_search_dirs",
-    "elsewhere": "{android_data}/files/saves"
+    "searchDirsKey": "rom_search_dirs"
   },
   "sources": [
     "WatermelonDS (a melonDS Android fork) impl/SharedPreferencesSettingsRepository.kt: use_rom_dir (default true) puts saves beside the game; otherwise sram_dir, a string set holding a tree URI, is the save folder",

@@ -4,8 +4,10 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
-import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
+import io.github.theprismsystem.savehalla.core.definitions.OtherLayout
+import io.github.theprismsystem.savehalla.core.definitions.SavePlace
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -35,20 +37,21 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
             mapOf("nds" to listOf("nds")),
             listOf(dir.path),
             states = listOf(StateRule("", "^(?<id>.+)\\.ml(?<slot>\\d)$", IdForm.CONTENT_STEM)),
-            melonSaves =
-                MelonSaves(
+            fileSaves =
+                FileSaves(
                     melonPrefs.path,
                     "use_rom_dir",
+                    mapOf("false" to SavePlace.CHOSEN),
                     "sram_dir",
-                    "save_file_use_srm_extension",
-                    "save_state_location",
-                    "rom_search_dirs",
-                    File(dir, "elsewhere").path,
+                    appFolder = File(dir, "elsewhere").path,
+                    otherLayout = OtherLayout("save_file_use_srm_extension", "libretro"),
+                    stateLocationKey = "save_state_location",
+                    searchDirsKey = "rom_search_dirs",
                 ),
         )
 
     @Test
-    fun melonSavesBesideTheGameAreBackedUp() {
+    fun fileSavesBesideTheGameAreBackedUp() {
         melonGame()
         write("Kart (USA).sav", under = games)
         write("Kart (USA).ml1", "state", under = games)

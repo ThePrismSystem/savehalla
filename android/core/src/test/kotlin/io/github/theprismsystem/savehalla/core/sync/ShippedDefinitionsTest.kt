@@ -120,6 +120,19 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun seedlessDsSyncsBesideTheGameAndFromItsOwnStorage() {
+        val pkg = "com.seedlessds.app"
+        val own = "/data/data/$pkg/files"
+        game("Kart.nds", GameIdentity("nds", "AMCE", "AMCE", "AMCE", 0))
+        put("$own/SeedlessDS/user/backup/Kart.dsv")
+        val inApp = collected(pkg)
+        assertEquals("$own/SeedlessDS/user/backup", inApp.saveRoot)
+        assertEquals("desmume", inApp.layout)
+        put("${games.path}/Kart.dsv")
+        assertEquals(games.path, collected(pkg).saveRoot)
+    }
+
+    @Test
     fun citronReadsItsOwnSaveFolderAndNotThatOfEden() {
         game("a.xci", switch)
         val config = "${data("org.citron.citron_emu")}/config/config.ini"
@@ -425,6 +438,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "emu.x360mobile.com",
                 "me.magnum.melondualds",
                 "me.magnum.melonds",
+                "com.seedlessds.app",
                 "com.retroarch.aarch64",
             )
         val switch = GameIdentity("switch", SWITCH, SWITCH, SWITCH, 0)

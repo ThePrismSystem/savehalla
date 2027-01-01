@@ -625,16 +625,17 @@ class DefinitionFixturesTest {
         assertEquals("melonds", melon.layout)
         assertEquals(listOf("nds"), melon.extensions["nds"])
         assertEquals(
-            MelonSaves(
+            FileSaves(
                 "{app_data}/shared_prefs/{package}_preferences.xml",
                 "use_rom_dir",
+                mapOf("false" to SavePlace.CHOSEN),
                 "sram_dir",
-                "save_file_use_srm_extension",
-                "save_state_location",
-                "rom_search_dirs",
-                "{android_data}/files/saves",
+                appFolder = "{android_data}/files/saves",
+                otherLayout = OtherLayout("save_file_use_srm_extension", "libretro"),
+                stateLocationKey = "save_state_location",
+                searchDirsKey = "rom_search_dirs",
             ),
-            melon.melonSaves,
+            melon.fileSaves,
         )
         val game = GameIdentity("nds", "Kart (USA)", "Kart (USA)", "Kart (USA)", 0)
         assertEquals(3, melon.states.single().matches("Kart (USA).ml3", game, "Kart (USA)"))

@@ -37,6 +37,7 @@ object DefinitionLoader {
             "ppsspp",
             "retroarch",
             "rpcsx",
+            "seedlessds",
             "vita3k",
             "watermelonds",
             "x360-mobile",

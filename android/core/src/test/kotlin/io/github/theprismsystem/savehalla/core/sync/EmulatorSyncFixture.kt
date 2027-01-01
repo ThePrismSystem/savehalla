@@ -392,6 +392,7 @@ abstract class EmulatorSyncFixture {
                 val path =
                     when (collect.layout) {
                         "melonds" -> "$stem.sav"
+                        "desmume" -> "$stem.dsv"
                         "libretro", "mgba" -> "$stem.srm"
                         "azahar" -> "$CONSOLE/title/${collect.game.saveId}/data/00000001/main"
                         else -> gci

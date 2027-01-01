@@ -1,18 +1,23 @@
-package io.github.theprismsystem.savehalla.core.melonds
+package io.github.theprismsystem.savehalla.core.filesaves
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
-import io.github.theprismsystem.savehalla.core.definitions.MelonSaves
+import io.github.theprismsystem.savehalla.core.definitions.OtherLayout
+import io.github.theprismsystem.savehalla.core.definitions.SavePlace
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
+import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
+import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-class MelonPlannerTest {
+class FileSavePlannerTest {
     private val definition =
         EmulatorDefinition(
             "watermelonds",
@@ -23,15 +28,16 @@ class MelonPlannerTest {
             mapOf("nds" to listOf("nds")),
             listOf("{app_data}"),
             states = listOf(StateRule("", "^(?<id>.+)\\.ml(?<slot>\\d)$", IdForm.CONTENT_STEM)),
-            melonSaves =
-                MelonSaves(
+            fileSaves =
+                FileSaves(
                     "{app_data}/shared_prefs/{package}_preferences.xml",
                     "use_rom_dir",
+                    mapOf("false" to SavePlace.CHOSEN),
                     "sram_dir",
-                    "save_file_use_srm_extension",
-                    "save_state_location",
-                    "rom_search_dirs",
-                    "{android_data}/files/saves",
+                    appFolder = "{android_data}/files/saves",
+                    otherLayout = OtherLayout("save_file_use_srm_extension", "libretro"),
+                    stateLocationKey = "save_state_location",
+                    searchDirsKey = "rom_search_dirs",
                 ),
         )
     private val kart = game("/storage/SD/roms/nds/Kart (USA).nds")
@@ -62,7 +68,13 @@ class MelonPlannerTest {
     private fun prefs(vararg lines: String) = lines.joinToString("", "<map>$LIBRARY", "</map>")
 
     private fun plan(settings: String?) =
-        MelonPlanner.plan(definition, "me.magnum.melondualds", settings, listOf(kart, dogs)).groups
+        runBlocking {
+            val access =
+                object : SaveRootAccess by LocalRootAccess() {
+                    override suspend fun readText(path: String) = settings
+                }
+            FileSavePlanner(access, definition, "me.magnum.melondualds").plan(listOf(kart, dogs)).groups
+        }
 
     private fun folderOf(group: CoreGroup) = "${group.root}/${group.saveFolder}"
 

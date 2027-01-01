@@ -422,6 +422,7 @@ class SigilRoundTripDeviceTest {
                 "lemon" to YUZU,
                 // SaveHalla reads the Xbox drive's folders itself, and melonDS keeps saves in the folder's top.
                 "hakux" to emptySet(),
+                "desmume" to emptySet(),
                 "melonds" to emptySet(),
                 "pcsx2_standalone" to setOf("memcards"),
                 "peanuts" to setOf("saves"),

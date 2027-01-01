@@ -20,13 +20,13 @@ import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.holds
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
 import io.github.theprismsystem.savehalla.core.files.Walked
+import io.github.theprismsystem.savehalla.core.filesaves.FileSavePlanner
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -37,7 +37,6 @@ import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
-import io.github.theprismsystem.savehalla.core.melonds.MelonPlanner
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
@@ -803,10 +802,7 @@ private suspend fun corePlan(
             .games
             .filter(definition::plays)
     return when (model) {
-        is SaveModel.Melon -> {
-            val settings = access.readSettings(PathTemplate.resolve(model.keys.file, at.pkg))
-            MelonPlanner.plan(definition, at.pkg, settings, games)
-        }
+        is SaveModel.FileNamed -> FileSavePlanner(access, definition, at.pkg).plan(games)
         SaveModel.PerCore ->
             RetroArchPlanner(
                 access,
