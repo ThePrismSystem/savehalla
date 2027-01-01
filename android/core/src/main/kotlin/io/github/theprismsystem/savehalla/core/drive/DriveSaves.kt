@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.zip.ZipFile
 
 /**
@@ -167,7 +168,7 @@ class DriveSaves(
 
         override suspend fun sha256(path: String): String {
             if (!isImage(path)) return inner.sha256(path)
-            val unit = File.createTempFile("drive", ".zip")
+            val unit = Files.createTempFile("drive", ".zip").toFile()
             return try {
                 when (val result = collector.collect(request, unit)) {
                     is CollectResult.Collected -> result.contentHash
