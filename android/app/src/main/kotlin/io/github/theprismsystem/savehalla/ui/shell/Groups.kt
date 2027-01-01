@@ -79,7 +79,7 @@ internal fun GroupHeader(
             .fillMaxWidth()
             .heightIn(min = LIST_ROW_HEIGHT)
             // Its games scroll under it.
-            .background(Tokens.Ground)
+            .background(if (groups.focused == name) Tokens.SurfaceHigh else Tokens.Ground)
             .topDivider()
             .focusRequester(requester)
             .onFocusChanged { current.onFocus(name, it.isFocused) }

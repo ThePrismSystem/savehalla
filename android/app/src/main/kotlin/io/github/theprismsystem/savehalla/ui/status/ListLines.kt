@@ -14,6 +14,9 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.ui.shell.GroupsState
 import io.github.theprismsystem.savehalla.ui.shell.rememberGroups
 
+/** What A does with a line of the list that isn't a game. */
+enum class LineAction { OPEN, CLOSE, NOTHING }
+
 /** What the player can open and close in the list, and the line of it that has the focus. */
 internal class ListLines(
     val problems: ProblemsState,
@@ -34,6 +37,19 @@ internal class ListLines(
             row = null
         }
     }
+
+    /** What A does with the line that has the focus. Null while a game or nothing has it. */
+    val action: LineAction?
+        get() {
+            val problem = problems.focused
+            val console = consoles.focused
+            return when {
+                problem == 0 -> if (problems.open) LineAction.CLOSE else LineAction.OPEN
+                problem != null -> LineAction.NOTHING
+                console != null -> if (consoles.isOpen(console)) LineAction.CLOSE else LineAction.OPEN
+                else -> null
+            }
+        }
 
     /** Opens the line that has the focus, or closes it. False when none has it. */
     private fun open(onOpen: (StatusRow) -> Unit): Boolean {

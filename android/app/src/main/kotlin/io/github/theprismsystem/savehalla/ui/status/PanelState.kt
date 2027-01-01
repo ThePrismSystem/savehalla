@@ -41,6 +41,9 @@ class PanelState {
     /** That game's row when the page opened. */
     private var before: StatusRow? = null
 
+    /** What A does while a line of the list that isn't a game has the focus. The game stays in the panel. */
+    var line by mutableStateOf<LineAction?>(null)
+
     /** A button in the panel has the focus, so that Enter is for the button. */
     var buttonFocused = false
 

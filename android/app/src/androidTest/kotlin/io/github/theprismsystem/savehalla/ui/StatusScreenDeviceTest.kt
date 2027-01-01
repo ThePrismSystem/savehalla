@@ -457,6 +457,34 @@ class StatusScreenDeviceTest {
         gameRow("Celeste").assertIsFocused().assertIsDisplayed()
     }
 
+    @Test
+    fun aHeadingNamesWhatADoes() {
+        shows(library)
+        header("Xbox").assertIsFocused()
+        inLegend(R.string.legend_open).assertIsDisplayed()
+        inLegend(R.string.action_older_saves).assertDoesNotExist()
+        press(Key.ButtonA)
+        inLegend(R.string.legend_close).assertIsDisplayed()
+        press(Key.DirectionDown)
+        gameRow("Fable").assertIsFocused()
+        inLegend(R.string.action_older_saves).assertIsDisplayed()
+        inLegend(R.string.legend_close).assertDoesNotExist()
+        // A touched one has the focus too.
+        header("Xbox").performClick().assertIsFocused()
+        inLegend(R.string.legend_open).assertIsDisplayed()
+    }
+
+    @Test
+    fun theProblemsNameWhatADoes() {
+        show(Summary.Noted(2), failures = many.take(2))
+        rule.onNodeWithText(problems(2)).performClick().assertIsFocused()
+        inLegend(R.string.legend_close).assertIsDisplayed()
+        press(Key.DirectionDown)
+        rule.onNodeWithText(many[0]).assertIsFocused()
+        inLegend(R.string.legend_close).assertDoesNotExist()
+        rule.onNodeWithText("A ${text(R.string.action_answer)}").assertDoesNotExist()
+    }
+
     /** Far more games than fit, so the next console isn't on the screen and its line stays over its games. */
     @Test
     fun aLongConsoleKeepsItsLineInView() {
