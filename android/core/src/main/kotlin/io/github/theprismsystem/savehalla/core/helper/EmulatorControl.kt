@@ -12,10 +12,13 @@ interface EmulatorControl {
     fun seesApps(): Boolean
 
     /**
-     * The watched packages that are open, after also watching [look]. Ends what is left of those in [look] that
-     * closed, so that they read their saves again at the next start.
+     * The watched packages that are open, after also watching [look]. With [end] it ends what is left of those in
+     * [look] that closed, so that they read their saves again at the next start.
      */
-    fun running(look: Collection<String>): Set<String>
+    fun running(
+        look: Collection<String>,
+        end: Boolean,
+    ): Set<String>
 
     /** Keeps [pkg]'s process held while the app asks RomM. False when it isn't held any more. */
     fun ack(

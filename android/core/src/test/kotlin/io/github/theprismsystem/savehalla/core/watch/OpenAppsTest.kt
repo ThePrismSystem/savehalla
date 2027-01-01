@@ -77,6 +77,9 @@ class OpenAppsTest {
     @Test
     fun whatCannotBeToldIsOpen() {
         assertEquals(setOf("org.new"), open("org.new" to setOf(9)))
+        val whole = dump
+        dump = "$whole\n*** SERVICE 'activity' DUMP TIMEOUT (10000ms) EXPIRED ***"
+        assertEquals(setOf("org.left"), open("org.left" to setOf(1)))
         dump = null
         assertEquals(setOf("org.left"), open("org.left" to setOf(1)))
         dump = "Can't find service: activity"

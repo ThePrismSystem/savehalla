@@ -25,7 +25,7 @@ class OlderSavesTest {
             ),
         )
     private val same = SameSaves().with(KART, true)
-    private val settings = Settings(deviceName = "Thor")
+    private val settings = Settings(deviceName = "Thor", watched = setOf(EDEN, PEANUTS))
 
     private fun copy(
         name: String,
@@ -51,10 +51,13 @@ class OlderSavesTest {
         val all = listOf(eden, peanuts, state, unknown)
         assertEquals(
             mapOf(eden to EDEN, peanuts to PEANUTS, state to PEANUTS, unknown to EDEN),
-            all.restorable(KART, EDEN, records, same),
+            all.restorable(KART, EDEN, records, settings.copy(sameSaves = same)),
         )
-        assertEquals(mapOf(eden to EDEN, unknown to EDEN), all.restorable(KART, EDEN, records, SameSaves()))
-        assertEquals(setOf(peanuts, state, unknown), all.restorable(KART, PEANUTS, records, SameSaves()).keys)
+        assertEquals(mapOf(eden to EDEN, unknown to EDEN), all.restorable(KART, EDEN, records, settings))
+        assertEquals(setOf(peanuts, state, unknown), all.restorable(KART, PEANUTS, records, settings).keys)
+        // Peanuts is turned off, so Eden wouldn't get its save.
+        val edenOnly = settings.copy(sameSaves = same, watched = setOf(EDEN))
+        assertEquals(mapOf(eden to EDEN, unknown to EDEN), all.restorable(KART, EDEN, records, edenOnly))
     }
 
     private companion object {

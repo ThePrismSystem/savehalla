@@ -16,7 +16,7 @@ class OpenApps(
     /** The packages in [processes] that are open. One that can't be told counts as open. */
     fun of(processes: Map<String, Set<Int>>): Set<String> {
         val cached = processes.filterValues { pids -> pids.all { (adjOf(it) ?: 0) >= CACHED_ADJ } }.keys
-        val shown = if (cached.isEmpty()) null else activities()?.let(::packagesIn)
+        val shown = if (cached.isEmpty()) null else activities()?.takeUnless { TIMEOUT in it }?.let(::packagesIn)
         return if (shown.isNullOrEmpty()) processes.keys else processes.keys - (cached - shown)
     }
 
@@ -49,6 +49,9 @@ class OpenApps(
     private companion object {
         /** Android's CACHED_APP_MIN_ADJ. */
         const val CACHED_ADJ = 900
+
+        /** In a dump that Android cut off, which can lack activities. */
+        const val TIMEOUT = "DUMP TIMEOUT"
 
         /** Other lines can still name an activity that ended, such as the last one that turned the screen. */
         val ACTIVITY = Regex("""Hist\s+#\d+: ActivityRecord\{\S+ u\d+ ([^/\s]+)/""")

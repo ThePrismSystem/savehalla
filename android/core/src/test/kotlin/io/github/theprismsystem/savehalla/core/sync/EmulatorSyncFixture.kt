@@ -264,6 +264,9 @@ abstract class EmulatorSyncFixture {
     /** Whether the emulator is open. */
     protected var running = false
 
+    /** How often a sync asked, right before a write, whether the emulator runs. */
+    protected var asked = 0
+
     /** Walks list everything but say they stopped short, as past the helper's entry limit. */
     protected var truncateWalks = false
 
@@ -397,7 +400,10 @@ abstract class EmulatorSyncFixture {
                 settings::read,
                 PullEnvironment(SafetyCopies(File(dir, "safety"), { now }), { now }, File(dir, "tmp")),
             ),
-        ) { running }
+        ) {
+            asked++
+            running
+        }
 
     protected fun glanceSync(definitions: List<EmulatorDefinition> = listOf(dolphin)) =
         EmulatorSync(

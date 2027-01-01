@@ -73,13 +73,16 @@ sealed interface CopyOutcome {
     ) : CopyOutcome
 }
 
-/** One emulator's saves, within a session of the helper. */
+/**
+ * One emulator's saves, within a session of the helper. [running] says whether the emulator is open, and is told
+ * whether a save is to be written next.
+ */
 class ShareSide(
     private val pkg: String,
     private val puller: PullRunner,
     private val collector: SaveCollector,
     private val access: SaveRootAccess,
-    private val running: suspend () -> Boolean,
+    private val running: suspend (toWrite: Boolean) -> Boolean,
     private val glance: suspend () -> LaunchGlances,
 ) {
     /**
@@ -90,7 +93,7 @@ class ShareSide(
         known: Map<String, Member>,
         wanted: (path: String) -> Boolean,
     ): Map<String, SeenSave>? {
-        if (running()) return null
+        if (running(false)) return null
         val seen =
             glance().seen.flatMap { glance ->
                 glance.targets.filter { wanted(it.game.path) }.mapNotNull { target ->
@@ -111,7 +114,7 @@ class ShareSide(
                 }
             }
         // Started meanwhile, it could have written half a save.
-        return if (running()) null else seen.toMap()
+        return if (running(false)) null else seen.toMap()
     }
 
     private fun placeOf(
@@ -174,7 +177,7 @@ class ShareSide(
         paths: Collection<String>,
         folder: File,
     ): Map<String, SharedUnit> {
-        if (running()) return emptyMap()
+        if (running(false)) return emptyMap()
         val seen = glance().seen
         folder.mkdirs()
         val units =
@@ -184,7 +187,7 @@ class ShareSide(
                 val taken = from?.let { collect(it, path, file) } as? CollectResult.Collected
                 taken?.let { path to unitOf(from, path, file, it) }
             }
-        return if (running()) emptyMap() else units.toMap()
+        return if (running(false)) emptyMap() else units.toMap()
     }
 
     private fun unitOf(
@@ -207,7 +210,7 @@ class ShareSide(
         units: Map<String, SharedUnit>,
         same: Boolean = false,
     ): Map<String, CopyOutcome> {
-        if (running()) return units.mapValues { CopyOutcome.Open }
+        if (running(true)) return units.mapValues { CopyOutcome.Open }
         val glances = glance()
         return units.mapValues { (path, unit) ->
             val seen = glances.seen.holding(path)
@@ -218,7 +221,7 @@ class ShareSide(
                 CopyOutcome.Failed(OTHER_FORMAT)
             } else {
                 val here = SaveFiles(seen.plan.entries[path].orEmpty())
-                val pass = seen.run.pullPass(access) { !running() }
+                val pass = seen.run.pullPass(access) { !running(true) }
                 // In two-way sync, emulators with one layout share their saves in RomM anyway.
                 val oneInRomm =
                     puller.settings().mode == SyncMode.TWO_WAY && unit.layout == seen.run.definition.layout

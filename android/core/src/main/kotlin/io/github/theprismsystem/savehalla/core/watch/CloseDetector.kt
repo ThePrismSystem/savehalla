@@ -72,10 +72,11 @@ class CloseDetector(
 
     /**
      * The processes of each package that lost an activity a short time ago and may have ended with it. Android
-     * takes a moment to let go of them, and another activity of the app can still be there.
+     * takes a moment to let go of them, and another activity of the app can still be there. The first seconds are
+     * left out, as the emulator can still write its save then.
      */
     fun ending(nowMs: Long): Map<String, Set<Int>> =
-        processes().filterKeys { nowMs - packages.getValue(it).destroyedAt < ENDING_MS }
+        processes().filterKeys { nowMs - packages.getValue(it).destroyedAt in SETTLED_MS until ENDING_MS }
 
     /**
      * Events that bring a client connecting now to where this detector is for [pkgs]: each running
@@ -110,6 +111,7 @@ class CloseDetector(
     }
 
     private companion object {
+        const val SETTLED_MS = 5_000L
         const val ENDING_MS = 120_000L
 
         /** Long ago, with room to count from it. */

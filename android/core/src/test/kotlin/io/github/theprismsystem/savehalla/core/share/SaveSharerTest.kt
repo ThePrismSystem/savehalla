@@ -58,6 +58,17 @@ class SaveSharerTest : ShareFixture() {
         }
 
     @Test
+    fun onlyAnEmulatorThatGetsASaveIsReadyForAWrite() =
+        runTest {
+            play(DUCK, "one")
+            sharer.run()
+            assertEquals(setOf(RETRO, ARMS), asksToWrite)
+            asksToWrite.clear()
+            sharer.run()
+            assertEquals(emptySet(), asksToWrite)
+        }
+
+    @Test
     fun anOpenEmulatorGetsItLater() =
         runTest {
             play(DUCK, "one")

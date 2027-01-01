@@ -413,7 +413,12 @@ class EmulatorSync(
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 // Not under a running emulator, which would write its own over it.
-                val closed = runner.twoWay?.takeUnless { it.running(pkg) }
+                val waiting =
+                    stores.records
+                        .read()
+                        .pendingPutBacks.keys
+                        .any { it.pkg == pkg }
+                val closed = runner.twoWay?.takeIf { waiting && !it.running(pkg) }
                 val putBack =
                     closed
                         ?.puller

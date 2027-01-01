@@ -5,7 +5,7 @@ status: completed
 type: bug
 priority: high
 created_at: 2027-01-01T02:51:24Z
-updated_at: 2027-01-01T02:51:24Z
+updated_at: 2027-01-01T03:11:52Z
 parent: savehalla-wfo5
 ---
 
@@ -24,3 +24,10 @@ Found with a test build of alpha.13 on the Thor, with Mario Kart 8 Deluxe and Ki
 ## Summary of Changes
 
 OpenApps tells open emulators from leftover processes, and the helper ends those before SaveHalla writes. A new ENDED event reports such a close. A shared save keeps the time it was played. Older saves asks for the slots of all emulators of a game kept the same, and restores a backup to the emulator it is from.
+
+## From the review
+
+- [x] The helper ended a leftover process at every sync, also when nothing was written. Now it does so only right before a write, and it reports a close 5 seconds after the last window is gone, so the emulator can finish its save
+- [x] A backup of an emulator that is turned off is no longer offered under another emulator
+- [x] A list of windows that Android cut off counts as unknown, so the emulator counts as open
+- [x] A close is dropped if the emulator started again meanwhile

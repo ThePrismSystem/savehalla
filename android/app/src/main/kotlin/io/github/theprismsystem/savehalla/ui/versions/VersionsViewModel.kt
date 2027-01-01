@@ -8,7 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
@@ -129,7 +129,7 @@ class VersionsViewModel(
         val title = found?.rom?.title ?: stem
         val records = graph.records.read()
         val copies =
-            found?.let { graph.safety.of(path).restorable(path, it.pkg, records, settings.sameSaves) }.orEmpty()
+            found?.let { graph.safety.of(path).restorable(path, it.pkg, records, settings) }.orEmpty()
         val rows = found?.let { game -> copies.map { (copy, pkg) -> rowOf(copy, game, pkg) } }.orEmpty()
         var saves = emptyList<RommSave>()
         var message: VersionsMessage? = null
@@ -229,7 +229,7 @@ class VersionsViewModel(
                         { tools.sync.glance(it, tools.access) },
                         tools.collector::subdirs,
                     ) {
-                        session.sees(graph.sharing(it))
+                        session.seesBeforeWrite(graph.sharing(it))
                     }
                 when (val outcome = versions.how()) {
                     RestoreOutcome.Restored ->

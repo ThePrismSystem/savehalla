@@ -20,7 +20,10 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.share.layoutsByRom
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
-/** What two-way sync needs besides the backup: RomM's lists, pulls, and which emulators run now. */
+/**
+ * What two-way sync needs besides the backup: RomM's lists, pulls, and which emulators run now. It asks [running]
+ * only right before it writes.
+ */
 class TwoWay(
     val source: SaveSource,
     val puller: PullRunner,

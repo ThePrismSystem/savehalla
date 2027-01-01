@@ -229,6 +229,9 @@ class EndToEnd(
 
         showing(R.string.setup_emulators_body)
         await(STAND_IN) { exists(hasText(STAND_IN)) }
+        // On a small screen the address field's keyboard, slow to start the first time, can still cover the list.
+        await("the keyboard to close") { "mInputShown=true" !in shell("dumpsys input_method") }
+        rule.waitForIdle()
         click(hasText(STAND_IN))
         continueWhenReady()
 

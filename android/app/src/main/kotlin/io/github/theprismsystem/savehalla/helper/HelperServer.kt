@@ -84,11 +84,14 @@ class HelperServer(
 
             override fun seesApps() = PackagesList.showsApps(File("/"))
 
-            override fun running(look: Collection<String>): Set<String> {
+            override fun running(
+                look: Collection<String>,
+                end: Boolean,
+            ): Set<String> {
                 // Reads /proc each time. The event log can miss a start, as while logcat restarts.
                 watch(look.toSet())
                 val processes = synchronized(detector) { detector.processes() }
-                return openApps.afterEnding(processes, look, AppOps::end)
+                return if (end) openApps.afterEnding(processes, look, AppOps::end) else openApps.of(processes)
             }
 
             override fun ack(
@@ -164,6 +167,8 @@ class HelperServer(
     private fun onEvent(event: HelperEvent) {
         val (closed, hold) =
             synchronized(detector) {
+                // It started again while the helper asked Android about it.
+                if (event.type == EventType.ENDED && event.pkg !in detector.ending(event.atMs)) return
                 val closed = detector.onEvent(event)
                 closed to gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis())
             }

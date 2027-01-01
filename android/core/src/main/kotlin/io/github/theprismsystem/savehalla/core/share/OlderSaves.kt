@@ -21,19 +21,20 @@ fun Settings.olderSlots(
 
 /**
  * These copies of the game at [path] that can go back while the player looks at it in [pkg], each with the emulator
- * it is from. Another emulator's only can when the game's saves are kept the same, since [pkg] then gets it too.
+ * it is from. Another emulator's only can when it is turned on and the game's saves are kept the same, since [pkg]
+ * then gets it too.
  */
 fun List<SafetyCopy>.restorable(
     path: String,
     pkg: String,
     records: SyncRecords,
-    same: SameSaves,
+    settings: Settings,
 ): Map<SafetyCopy, String> {
     val known = records.recordsOf(path)
     return associateWith { copy ->
         val owners = known.filterValues { it.hasFilesOf(copy) }.keys
-        if (pkg in owners) pkg else owners.firstOrNull() ?: pkg
-    }.filterValues { it == pkg || same.keeps(path) }
+        if (pkg in owners || owners.isEmpty()) pkg else owners.find { it in settings.watched } ?: owners.first()
+    }.filterValues { it == pkg || (it in settings.watched && settings.sameSaves.keeps(path)) }
 }
 
 private fun SyncRecords.recordsOf(path: String): Map<String, GameRecord> =

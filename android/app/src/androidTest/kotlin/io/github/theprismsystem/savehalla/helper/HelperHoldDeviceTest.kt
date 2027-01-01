@@ -20,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.helper.Stat
 import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -108,8 +109,10 @@ class HelperHoldDeviceTest {
                 while (saveSize() == null) delay(POLL_MS)
                 assertEquals(FAKE, ended.await().pkg)
                 assertTrue(shell("pidof $FAKE").isNotBlank(), "Android ended the process itself")
-                // Before its saves are written, what is left of it ends.
+                // Reading its saves leaves it. Before they are written, it ends.
                 assertFalse(session.sees(FAKE))
+                assertTrue(shell("pidof $FAKE").isNotBlank(), "a look ended the process")
+                assertFalse(session.seesBeforeWrite(setOf(FAKE)))
                 assertEquals("", shell("pidof $FAKE").trim())
             }
         }

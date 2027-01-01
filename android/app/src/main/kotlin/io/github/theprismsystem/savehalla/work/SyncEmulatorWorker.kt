@@ -21,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import io.github.theprismsystem.savehalla.core.match.covers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
@@ -173,7 +174,7 @@ class SyncEmulatorWorker(
         )
         // Another build that runs can write its saves in the same folder.
         val sees: suspend (String) -> Boolean = { session.sees(graph.sharing(it)) }
-        val twoWay = TwoWay(client.sync, tools.puller, sees)
+        val twoWay = TwoWay(client.sync, tools.puller) { session.seesBeforeWrite(graph.sharing(it)) }
         val before = graph.records.read()
         // A check, unlike a close, can find the emulator open and halfway through writing a save.
         val unlessRunning = if (inputData.getBoolean(KEY_CHECK, false)) sees else null
