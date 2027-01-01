@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.settings
 
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.definitions.installed
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.nio.file.Files
 import kotlin.test.Test
@@ -116,6 +118,17 @@ class SettingsTest {
         assertEquals(true, twoWay.pullsFor("org.dolphinemu.dolphinemu"))
         assertEquals(false, twoWay.pullsFor("dev.eden.eden_emulator"))
         assertEquals(false, twoWay.copy(signedOut = true).pullsFor("org.dolphinemu.dolphinemu"))
+    }
+
+    @Test
+    fun anAppThatIsNoEmulatorAnyMoreIsNeitherWatchedNorHeld() {
+        val game = "com.miHoYo.Yuanshen"
+        val eden = "dev.eden.eden_emulator"
+        val settings = ready.copy(watched = setOf(game, eden), mode = SyncMode.TWO_WAY)
+        val all = DefinitionLoader.loadAll()
+        assertEquals(listOf(eden), settings.watchRequest(1, all.installed { "Genshin Impact" }).hold)
+        assertEquals(listOf(eden), settings.watchRequest(1, all.installed { "Genshin Impact" }).packages)
+        assertEquals(listOf(game, eden), settings.watchRequest(1, all.installed { "Eden Optimized" }).hold)
     }
 
     @Test

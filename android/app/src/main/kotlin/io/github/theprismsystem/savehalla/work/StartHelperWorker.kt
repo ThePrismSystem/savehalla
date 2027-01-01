@@ -61,7 +61,7 @@ class StartHelperWorker(
         session: HelperSession,
         settings: Settings,
     ): String? {
-        val watching = session.call { settings.watchRequest(it) }.first
+        val watching = session.call { settings.watchRequest(it, SyncGraph.get(applicationContext).definitions) }.first
         val boot =
             if (settings.starter == StartFile.STARTER) {
                 session.call { SetBootLine(it, settings.startAtBoot) }.first

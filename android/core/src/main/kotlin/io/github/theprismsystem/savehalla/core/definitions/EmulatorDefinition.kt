@@ -31,12 +31,22 @@ data class EmulatorDefinition(
     /** The emulator's settings that move games' save folders out of the save root. */
     val saveFolders: SaveFolders? = null,
     val options: List<OptionSource> = emptyList(),
+    /**
+     * The [options] that name the card in each slot, where a slot can be empty. Sigil would then take a card with
+     * its default name, which the emulator doesn't use.
+     */
+    val cardSlots: List<String> = emptyList(),
     val states: List<StateRule> = emptyList(),
     /**
      * The name that RomM keeps with the states of each package. A package gets only the states with its own, so
      * those that can load each other's have the same one. One without a name here has its states to itself.
      */
     val stateMakers: Map<String, String> = emptyMap(),
+    /**
+     * Whether a state in RomM without a maker can be this emulator's. Earlier versions sent them so, but another
+     * emulator with the same layout has to have made one if SaveHalla didn't support this one then.
+     */
+    val unnamedStates: Boolean = true,
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
     val cardsNamedByTitle: Boolean = false,
     /** The emulator's settings that name its game folders. */
@@ -84,8 +94,21 @@ data class EmulatorDefinition(
         require(packages.containsAll(labels.keys)) { "$id has a label for a package it doesn't have" }
     }
 
+    /**
+     * [options] with the cards in use first in [cardSlots], and the name of no card after them. Sigil makes the card
+     * of the first slot when it isn't there, and refuses one card in two slots.
+     */
+    fun withCards(options: Map<String, String>): Map<String, String> {
+        val used = cardSlots.mapNotNull { options[it]?.ifEmpty { null } }
+        return options + cardSlots.zip(used + List(cardSlots.size) { NO_CARD })
+    }
+
     /** The name of [pkg] in [stateMakers]. */
     fun stateMaker(pkg: String): String = stateMakers[pkg] ?: pkg
+
+    /** The makers in RomM of the states that [pkg] can use, with null for a state that has none. */
+    fun usableMakers(pkg: String): Set<String?> =
+        if (unnamedStates) setOf(stateMaker(pkg), null) else setOf(stateMaker(pkg))
 
     /** How the emulator lays out its saves. */
     val saveModel: SaveModel
@@ -96,6 +119,9 @@ data class EmulatorDefinition(
                 else -> SaveModel.Plain
             }
 }
+
+/** The name of no card, for an emulator with none in use. */
+private const val NO_CARD = "no card in use.ps2"
 
 /** How an emulator lays out its saves, which decides how a sync finds them. */
 sealed interface SaveModel {

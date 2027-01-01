@@ -15,6 +15,8 @@ data class SaveRootSource(
      * compares the whole path below the volume of a folder from Android's picker, and the last name in a plain path.
      */
     val ownFolder: String? = null,
+    /** The emulator uses the folder only while it has access to all files. */
+    val needsAllFiles: Boolean = false,
 ) {
     val file: String get() = setting.file
 

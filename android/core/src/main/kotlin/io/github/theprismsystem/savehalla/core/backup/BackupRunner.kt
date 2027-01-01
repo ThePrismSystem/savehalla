@@ -95,8 +95,10 @@ data class EmulatorRun(
     /** [options], changed by [game]'s own settings, and its own card when it plays one. */
     fun optionsFor(game: GameIdentity): Map<String, String> {
         val options =
-            options + definition.gameOptions(shippedSettings, game) + definition.gameOptions(gameSettings, game) +
-                definition.preferredOptions(gamePreferences, game)
+            definition.withCards(
+                options + definition.gameOptions(shippedSettings, game) + definition.gameOptions(gameSettings, game) +
+                    definition.preferredOptions(gamePreferences, game),
+            )
         val own = definition.ownCards?.takeIf { ownCards && game.titleId.isNotBlank() } ?: return options
         val slot = options[own.option]
         return if (slot == null || slot.equals(own.defaultCard, ignoreCase = true)) {

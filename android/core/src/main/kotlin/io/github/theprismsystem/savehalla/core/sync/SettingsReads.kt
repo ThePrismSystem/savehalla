@@ -32,7 +32,10 @@ internal suspend fun SaveRootAccess.saveRoot(
     definition: EmulatorDefinition,
     pkg: String,
 ): FoundRoot? {
-    val named = definition.saveRootFrom.firstNotNullOfOrNull { rootFrom(it, definition.name, pkg) }
+    val named =
+        definition.saveRootFrom
+            .filterNot { it.needsAllFiles && grants(pkg)?.allFiles == false }
+            .firstNotNullOfOrNull { rootFrom(it, definition.name, pkg) }
     if (named != null && !exists(named)) {
         // A card taken out, or a folder gone: the default folder would hold other saves, or none.
         throw IOException("Can't find ${definition.name}'s saves. Its settings point to $named")

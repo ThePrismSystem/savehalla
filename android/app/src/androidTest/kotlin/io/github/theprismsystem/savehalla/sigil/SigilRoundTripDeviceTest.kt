@@ -214,18 +214,27 @@ class SigilRoundTripDeviceTest {
                 .map { it.option }
         assertTrue("Slot1_Filename" in names, names.toString())
         val games = id("ps2", "SLUS-20152") to id("ps2", "SLUS-20312")
-        val case =
-            Case("pcsx2_standalone", games.first, games.second, mapOf("Slot1_Filename" to "Mine.ps2")) { root, saves ->
-                val card = File(root, "memcards/Mine.ps2").apply { mkdirs() }
-                // PCSX2's folder card is formatted once this file says so.
-                val formatted = ByteArray(0x2000).also { it[0x151] = 0x2B }
-                "Sony PS2 Memory Card Format 1.2.0.0".toByteArray().copyInto(formatted)
-                File(card, "_pcsx2_superblock").writeBytes(formatted)
-                saves.forEach { (of, fill) -> card.fill("$SAVE_PREFIX${of.titleId}/data.bin", fill) }
-            }
-        val made = case.roundTrip()
-        // With no card there, sigil makes the file card PCSX2 would.
-        assertEquals(setOf("memcards/Mine.ps2"), made)
+        // EmuCoreX can have only the second slot in use.
+        val second =
+            DefinitionLoader.loadAll().single { it.id == "emucorex" }.withCards(
+                mapOf(
+                    "Slot2_Filename" to "Mine.ps2",
+                ),
+            )
+        listOf(mapOf("Slot1_Filename" to "Mine.ps2"), second).forEach { options ->
+            clean()
+            val case =
+                Case("pcsx2_standalone", games.first, games.second, options) { root, saves ->
+                    val card = File(root, "memcards/Mine.ps2").apply { mkdirs() }
+                    // PCSX2's folder card is formatted once this file says so.
+                    val formatted = ByteArray(0x2000).also { it[0x151] = 0x2B }
+                    "Sony PS2 Memory Card Format 1.2.0.0".toByteArray().copyInto(formatted)
+                    File(card, "_pcsx2_superblock").writeBytes(formatted)
+                    saves.forEach { (of, fill) -> card.fill("$SAVE_PREFIX${of.titleId}/data.bin", fill) }
+                }
+            // With no card there, sigil makes the file card PCSX2 would.
+            assertEquals(setOf("memcards/Mine.ps2"), case.roundTrip(), "$options")
+        }
     }
 
     @Test

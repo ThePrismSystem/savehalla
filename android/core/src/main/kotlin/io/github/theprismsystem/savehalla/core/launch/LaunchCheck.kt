@@ -139,7 +139,7 @@ class LaunchCheck(
                 saves,
                 emptyList(),
                 definition.layout,
-                definition.stateMaker(seen.run.pkg),
+                definition.usableMakers(seen.run.pkg),
                 layoutsOf = settings().layoutsByRom(seen.targets, definition.layout),
             )
         return TwoWayPlanner(seen.run, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {

@@ -11,7 +11,8 @@
         "file": "{app_data}/shared_prefs/data_folder.xml",
         "format": "prefs",
         "key": "path"
-      }
+      },
+      "needsAllFiles": true
     }
   ],
   "sources": [

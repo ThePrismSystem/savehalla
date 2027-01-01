@@ -27,18 +27,18 @@ data class RemoteView(
     val othersStates: Map<Int, Set<String>> = emptyMap(),
 ) {
     companion object {
-        /** [maker] is this emulator's name in [RommState.maker]. A state without one counts as its own. */
+        /** [makers] are the names in [RommState.maker] of the states this emulator can use, null for one without. */
         fun of(
             saves: List<RommSave>,
             states: List<RommState>,
             layout: String,
-            maker: String,
+            makers: Set<String?>,
             /** The layouts whose saves count as this emulator's, by RomM's game. */
             layoutsOf: (romId: Int) -> Set<String> = { setOf(layout) },
         ): RemoteView {
             val (own, others) =
                 states.partition {
-                    it.emulator == layout && (it.maker == null || it.maker == maker)
+                    it.emulator == layout && it.maker in makers
                 }
             return RemoteView(
                 saves

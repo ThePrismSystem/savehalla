@@ -24,7 +24,7 @@ class SaveSharer(
     private val records: JsonFileStore<ShareRecords>,
     private val synced: JsonFileStore<SyncRecords>,
     private val settings: () -> Settings,
-    private val definitions: List<EmulatorDefinition>,
+    private val definitions: () -> List<EmulatorDefinition>,
     private val tools: ShareTools,
     private val exchange: SaveExchange,
 ) {
@@ -39,7 +39,7 @@ class SaveSharer(
         val on = settings().let { now -> now.watched.filter(now::backsUp) }.sorted()
         val consoles =
             on.associateWith {
-                definitions
+                definitions()
                     .forPackage(it)
                     ?.platforms
                     .orEmpty()
@@ -94,7 +94,7 @@ class SaveSharer(
         val family = SaveFamilies.layoutsWith(save.layout, save.platform.orEmpty())
         val emulators =
             settings().watched.filter { pkg ->
-                val layout = all.game(pkg, path)?.let { it.layout ?: definitions.forPackage(pkg)?.layout }
+                val layout = all.game(pkg, path)?.let { it.layout ?: definitions().forPackage(pkg)?.layout }
                 pkg == from || layout in family
             }
         val inRomm =

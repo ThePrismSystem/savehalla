@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.settings
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.retroarch.CoreAnswers
 import io.github.theprismsystem.savehalla.core.share.SameSaves
@@ -157,5 +158,14 @@ enum class SyncMode {
     TWO_WAY,
 }
 
-/** The watch that tells the helper these settings' emulators and holds. */
-fun Settings.watchRequest(id: Long): Watch = Watch(id, watched.toList(), holds)
+/**
+ * The watch that tells the helper these settings' emulators and holds. One that [definitions] don't have is left out:
+ * its package can be another app's now.
+ */
+fun Settings.watchRequest(
+    id: Long,
+    definitions: List<EmulatorDefinition>,
+): Watch {
+    val known = copy(watched = watched.filter { definitions.forPackage(it) != null }.toSet())
+    return Watch(id, known.watched.toList(), known.holds)
+}

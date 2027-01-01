@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import java.io.File
@@ -176,6 +177,16 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         prefs("dev.dfd.fractal", text("path", "$SHARED/Fractal"), "data_folder")
         put("$SHARED/Fractal/mlc01/usr/save/00050000/101C9500/user/80000001/s")
         assertEquals("$SHARED/Fractal", collected("dev.dfd.fractal").saveRoot)
+    }
+
+    @Test
+    fun fractalUsesItsOwnFolderWithoutAccessToAllFiles() {
+        game("a.wua", wiiu)
+        prefs("dev.dfd.fractal", text("path", "$SHARED/Fractal"), "data_folder")
+        put("$SHARED/Fractal/mlc01/usr/save/00050000/101C9500/user/80000001/s")
+        put("${data("dev.dfd.fractal")}/mlc01/usr/save/00050000/101C9500/user/80000001/s")
+        grants = FolderGrants(emptySet(), allFiles = false)
+        assertEquals(data("dev.dfd.fractal"), collected("dev.dfd.fractal").saveRoot)
     }
 
     @Test

@@ -285,6 +285,25 @@ class DefinitionFixturesTest {
     }
 
     @Test
+    fun anEmptyCardSlotOfEmucorexNeverStandsForACardItDoesNotUse() {
+        val definition = definition("emucorex")
+        val (one, two) = listOf("Slot1_Filename", "Slot2_Filename")
+        val no = "no card in use.ps2"
+        val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
+        val slots = { options: Map<String, String>, own: Map<String, String> ->
+            EmulatorRun("com.sbro.emucorex", definition, "/r", emptyList(), options, gamePreferences = own)
+                .optionsFor(game)
+                .let { it[one] to it[two] }
+        }
+        assertEquals("My.ps2" to no, slots(mapOf(two to "My.ps2"), emptyMap()))
+        assertEquals("My.ps2" to no, slots(mapOf(one to "My.ps2"), emptyMap()))
+        assertEquals("A.ps2" to "B.ps2", slots(mapOf(one to "A.ps2", two to "B.ps2"), emptyMap()))
+        val noFirst = mapOf(game.titleId to """{"memoryCardSlot1":""}""")
+        assertEquals("B.ps2" to no, slots(mapOf(one to "A.ps2", two to "B.ps2"), noFirst))
+        assertEquals(no to no, slots(emptyMap(), emptyMap()))
+    }
+
+    @Test
     fun armsx2PerGameCardsReplaceOnlyTheDefaultCard() {
         val pcsx2 = definition("armsx2")
         val game = GameIdentity("ps2", "SCUS-97199", "SCUS-97199", "SCUS-97199", 0)

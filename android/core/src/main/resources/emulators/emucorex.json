@@ -32,6 +32,11 @@
       "option": "Slot2_Filename"
     }
   ],
+  "unnamedStates": false,
+  "cardSlots": [
+    "Slot1_Filename",
+    "Slot2_Filename"
+  ],
   "gameFolders": [
     {
       "file": "{app_data}/files/datastore/settings.preferences_pb",

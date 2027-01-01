@@ -153,7 +153,7 @@ stops, and the Status screen shows the cause.
 - Systems: PlayStation 2
 - Save folder: the folder that `emulator_data_path` names in `{app_data}/files/datastore/settings.preferences_pb`, else `{android_data}/files`
 - Game folders: `game_paths` and `game_path` in the same file
-- Memory cards: `memory_card_slot_1` and `memory_card_slot_2` in the same file name the cards in `memcards`. A game can have cards of its own, which `{android_data}/files/app-state/per-game-settings.json` names
+- Memory cards: `memory_card_slot_1` and `memory_card_slot_2` in the same file name the cards in `memcards`. If one slot is empty, SaveHalla uses only the card in the other slot. A game can have cards of its own, which `{android_data}/files/app-state/per-game-settings.json` names
 - Save layout in sigil: `pcsx2_standalone`
 - Save states: `sstates/<serial> (<CRC>).<slot>.p2s`. Other PlayStation 2 emulators do not get them
 
@@ -221,7 +221,7 @@ back up the saves of that game, and the Status screen tells you.
 ## Fractal
 
 - Packages: `dev.dfd.fractal`
-- Save folder: the folder that `path` names in `{app_data}/shared_prefs/data_folder.xml`, else as in Cemu. Fractal can use that folder only while it has access to all files. If you remove this access, also set the folder back to the default in Fractal
+- Save folder: the folder that `path` names in `{app_data}/shared_prefs/data_folder.xml`, else as in Cemu. Fractal and SaveHalla use that folder only while Fractal has access to all files
 - All other facts are the same as for Cemu.
 
 ## hakuX

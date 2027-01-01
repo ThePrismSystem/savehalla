@@ -154,7 +154,7 @@ class SettingsViewModel(
             val launched = graph.launcher(viewModelScope).restart(settings.starter)
             if (launched is LaunchResult.Running) {
                 try {
-                    launched.session.call { settings.watchRequest(it) }
+                    launched.session.call { settings.watchRequest(it, graph.definitions) }
                 } catch (_: IOException) {
                     // The card shows the helper stopped on its next refresh.
                 } finally {
