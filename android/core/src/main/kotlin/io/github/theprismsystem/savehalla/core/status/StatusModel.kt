@@ -47,6 +47,9 @@ data class PendingAnswers(
         paths: List<String>,
     ): String? = paths.firstOrNull { it !in byEmulator[pkg].orEmpty() }
 
+    /** Only the games of the emulators that sync. */
+    fun askingFor(watched: Set<String>) = copy(byEmulator = byEmulator.filterKeys { it in watched })
+
     fun without(path: String) = copy(byEmulator = byEmulator.mapValues { (_, paths) -> paths - path })
 
     fun emulatorOf(path: String): String? = byEmulator.entries.firstOrNull { path in it.value }?.key
@@ -114,7 +117,7 @@ object StatusModel {
         shares: ShareRecords = ShareRecords(),
     ): Int =
         shares.openQuestions(settings).size +
-            pending.count + records.conflicts.size +
+            pending.askingFor(settings.watched).count + records.conflicts.size +
             records.openCoreQuestions.keys.count { it.pkg in settings.watched } +
             records.unclaimed.count { it.pkg in settings.watched } +
             records.profileChoices.count { (pkg, choices) ->

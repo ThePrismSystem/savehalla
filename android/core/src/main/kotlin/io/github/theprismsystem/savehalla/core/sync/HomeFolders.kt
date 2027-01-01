@@ -38,6 +38,8 @@ internal class HomeFolders(
         val twice =
             all()
                 .groupBy { placesOf(it).map { (at, _) -> at } }
+                // A file or folder of the app that is no game has no places.
+                .filterKeys { it.isNotEmpty() }
                 .values
                 .filter { it.size > 1 }
                 .map { it.first().folder }

@@ -41,14 +41,16 @@ internal fun SyncGraph.firstSync(
 /** The games that wait for an answer: which RomM game one is, or which save to keep. */
 @DeviceOnly
 internal fun SyncGraph.questions(): List<StatusRow> {
+    val watched = settings.read().watched
     val asking =
         pending
             .read()
+            .askingFor(watched)
             .byEmulator
             .flatMap { (pkg, paths) -> paths.map { it to pkg } }
             .toMap()
     val games = library.read().games
-    val records = records.read().askingFor(settings.read().watched)
+    val records = records.read().askingFor(watched)
     val matches =
         StatusRows.matches(
             records,

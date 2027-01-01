@@ -52,6 +52,12 @@ class HarmonyPrefsTest {
     private fun data(value: String) = """{"data":[{"type":"string","key":"core","value":"$value"}]}"""
 
     @Test
+    fun aSettingsFileIsEmptyUntilTheFirstChangesMoveToIt() {
+        assertEquals("melonds", HarmonyPrefs.value("", change("melonds"), "core"))
+        assertNull(HarmonyPrefs.value("", null, "core"))
+    }
+
+    @Test
     fun aLoggedChangeWinsOverTheSettingsFile() {
         val key = "pref_key_core_selection_nds"
         assertEquals("melonds", HarmonyPrefs.value(text("prefs.data"), null, key))

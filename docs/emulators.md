@@ -125,7 +125,8 @@ Some emulators can use the saves of one another. The list is in
 
 ## PokeDaisy
 
-These facts come from the source code of PokeDaisy 1.7.4-beta.1. SaveHalla was not tested with it on a device.
+These facts come from the source code of PokeDaisy 1.7.4-beta.1. Backups of Game Boy, Nintendo DS and 3DS saves
+were tested on an AYN Thor with PokeDaisy 1.7.3. GameCube saves were not tested on a device.
 
 - Packages: `com.pokedaisy.app`
 - Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, 3DS, and GameCube from version 1.7.4
@@ -321,7 +322,7 @@ back up the saves of that game, and the Status screen tells you.
 
 ## hakuX
 
-- Packages: `com.rfandango.haku_x`, `com.xboxmali.emulator.debug` (Xbox-Mali, which is made from hakuX and was not tested on a device)
+- Packages: `com.rfandango.haku_x`, `com.xboxmali.emulator.debug` (Xbox-Mali, which is made from hakuX)
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Save folder: `{app_data}/files/native/hdd/Partition1`, which is the E: drive as plain folders
 - Save layout: `hakux`, which is SaveHalla's own layout
@@ -365,7 +366,8 @@ and close it again.
 
 ## X360 Mobile
 
-These facts come from the app itself, and SaveHalla was not tested with it on a device.
+These facts come from the app itself. A backup and a restore were tested on an AYN Thor, with a save that we made
+for the test.
 
 - Packages: `emu.x360mobile.com`
 - Systems: Xbox 360
@@ -377,7 +379,7 @@ These facts come from the app itself, and SaveHalla was not tested with it on a 
 
 ## Peanuts Native
 
-- Packages: `dev.nxnative.android.peanuts`, `dev.nxnative.android.mali` (Valhall Native, which is made from Peanuts Native and was not tested on a device)
+- Packages: `dev.nxnative.android.peanuts`, `dev.nxnative.android.mali` (Valhall Native, which is made from Peanuts Native)
 - Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves, one game: `folder_save_<title id>` in `{app_data}/shared_prefs/launcher.xml` names the game's own save folder. The folder holds the save directly, and `<folder>_device` next to it holds the device save. If this folder is the global save folder, the game uses the global folder

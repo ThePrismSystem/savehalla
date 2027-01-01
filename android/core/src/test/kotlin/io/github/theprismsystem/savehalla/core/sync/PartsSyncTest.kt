@@ -3,14 +3,18 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.foldersOf
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Apps that have some of their games in places and layouts of their own. */
 class PartsSyncTest : ShippedSyncFixture() {
@@ -217,6 +221,76 @@ class PartsSyncTest : ShippedSyncFixture() {
         val beside = collected(DAISY)
         assertEquals(games.path, beside.saveRoot)
         assertEquals("melonds", beside.layout)
+    }
+
+    @Test
+    fun aGameInAnAppsOwnFolderIsNotForOtherApps() {
+        val other = "com.seedlessds.app"
+        roms += rom(20, null, "nds").copy(name = "Pearl", fsName = "Pearl (USA).7z")
+        put("$app/roms/Pearl (USA).nds")
+        put("$app/roms/Pearl (USA).sav")
+        put("/data/data/$other/shared_prefs/seedless_config.xml", "<map/>")
+        collected(DAISY)
+        requests.clear()
+        run(other)
+        assertEquals(emptyList(), requests)
+        assertEquals(
+            setOf(DAISY),
+            stores.library
+                .read()
+                .games
+                .single()
+                .savedIn,
+        )
+    }
+
+    @Test
+    fun aGameInstalledInAPs3EmulatorIsForTheOthersToo() {
+        val id = GameIdentity("ps3", "NPUB31251", "NPUB31251", "NPUB31251", 0)
+        val installed =
+            LocalGame("/a/dev_hdd0/game/NPUB31251", 0, 0, "ps3", id, null, isFolder = true, installedBy = "aenu.aps3e")
+        val all = DefinitionLoader.loadAll()
+        assertTrue(listOf("aps3e", "rpcsx", "armsx3").all { name -> all.single { it.id == name }.plays(installed) })
+        val copied = LocalGame("/b/roms/Ruby.gba", 0, 0, "gba", null, null, installedBy = DAISY)
+        assertEquals(listOf("pokedaisy"), all.filter { it.plays(copied) }.map { it.id })
+    }
+
+    @Test
+    fun aChangedGameInTheAppsFolderKeepsItsMarks() {
+        put("$app/roms/Ruby (USA).gba")
+        run(DAISY)
+        stores.library.update { all ->
+            all.copy(games = all.games.map { it.copy(savedIn = setOf("x.y"), onlyInRomm = setOf("x.y")) })
+        }
+        put("$app/roms/Ruby (USA).gba", "a longer game")
+        run(DAISY)
+        val game =
+            stores.library
+                .read()
+                .games
+                .single()
+        assertEquals(13, game.size)
+        assertEquals(setOf("x.y"), game.savedIn)
+        assertEquals(setOf("x.y"), game.onlyInRomm)
+    }
+
+    @Test
+    fun onlyTheGamesWithASaveCountAsSaved() {
+        game("platinum.nds", platinum)
+        game("pearl.nds", GameIdentity("nds", "41504145", "APAE", "APAE", 0), id = 21)
+        put("${games.path}/platinum.sav")
+        put("$app/roms/Ruby (USA).gba")
+        put("$app/roms/White (USA).nds")
+        put("$app/n3ds/$CONSOLE/title/00040000/001b5000/data/00000001/main")
+        collected(DAISY)
+        assertEquals(
+            listOf("platinum.nds"),
+            stores.library
+                .read()
+                .games
+                .filter { DAISY in it.savedIn }
+                .map { it.path.substringAfterLast('/') },
+        )
     }
 
     @Test
