@@ -29,14 +29,18 @@
   "saveRoot": [],
   "saveRootFrom": [
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "key": "CITRA_DIRECTORY"
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "key": "CITRA_DIRECTORY"
+      }
     },
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "key": "LIME3DS_DIRECTORY"
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "key": "LIME3DS_DIRECTORY"
+      }
     }
   ],
   "states": [
@@ -49,12 +53,12 @@
   "gameFolders": [
     {
       "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
+      "format": "prefs",
       "key": "game_path"
     },
     {
       "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-json-list",
+      "format": "prefs-list",
       "key": "game_paths"
     }
   ],

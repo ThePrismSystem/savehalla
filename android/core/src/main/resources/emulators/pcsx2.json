@@ -28,9 +28,11 @@
   },
   "saveRootFrom": [
     {
-      "file": "{app_data}/shared_prefs/ARMSX2.xml",
-      "format": "prefs-xml",
-      "key": "systemDir"
+      "setting": {
+        "file": "{app_data}/shared_prefs/ARMSX2.xml",
+        "format": "prefs",
+        "key": "systemDir"
+      }
     }
   ],
   "saveRoot": [
@@ -42,15 +44,20 @@
         "folder": "memcards",
         "from": [
           {
-            "file": "{root}/PCSX2-Android.ini",
-            "format": "ini",
-            "section": "Folders",
-            "key": "MemoryCards"
+            "setting": {
+              "file": "{root}/PCSX2-Android.ini",
+              "format": "ini",
+              "section": "Folders",
+              "key": "MemoryCards"
+            }
           },
           {
-            "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-            "format": "prefs-xml",
-            "key": "Folders/MemoryCards"
+            "setting": {
+              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "MemoryCards"
+            }
           }
         ],
         "relativeTo": ""
@@ -59,15 +66,20 @@
         "folder": "sstates",
         "from": [
           {
-            "file": "{root}/PCSX2-Android.ini",
-            "format": "ini",
-            "section": "Folders",
-            "key": "Savestates"
+            "setting": {
+              "file": "{root}/PCSX2-Android.ini",
+              "format": "ini",
+              "section": "Folders",
+              "key": "Savestates"
+            }
           },
           {
-            "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-            "format": "prefs-xml",
-            "key": "Folders/Savestates"
+            "setting": {
+              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "Savestates"
+            }
           }
         ],
         "relativeTo": ""
@@ -76,15 +88,20 @@
         "folder": "gamesettings",
         "from": [
           {
-            "file": "{root}/PCSX2-Android.ini",
-            "format": "ini",
-            "section": "Folders",
-            "key": "GameSettings"
+            "setting": {
+              "file": "{root}/PCSX2-Android.ini",
+              "format": "ini",
+              "section": "Folders",
+              "key": "GameSettings"
+            }
           },
           {
-            "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-            "format": "prefs-xml",
-            "key": "Folders/GameSettings"
+            "setting": {
+              "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "GameSettings"
+            }
           }
         ],
         "relativeTo": ""
@@ -105,43 +122,57 @@
   },
   "options": [
     {
-      "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-      "section": "MemoryCards",
-      "key": "Slot1_Filename",
-      "option": "Slot1_Filename",
-      "format": "prefs"
-    },
-    {
-      "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-      "section": "MemoryCards",
-      "key": "Slot2_Filename",
-      "option": "Slot2_Filename",
-      "format": "prefs"
-    },
-    {
-      "file": "PCSX2-Android.ini",
-      "section": "MemoryCards",
-      "key": "Slot1_Filename",
+      "setting": {
+        "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+        "format": "prefs",
+        "section": "MemoryCards",
+        "key": "Slot1_Filename"
+      },
       "option": "Slot1_Filename"
     },
     {
-      "file": "PCSX2-Android.ini",
-      "section": "MemoryCards",
-      "key": "Slot2_Filename",
+      "setting": {
+        "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
+        "format": "prefs",
+        "section": "MemoryCards",
+        "key": "Slot2_Filename"
+      },
       "option": "Slot2_Filename"
     },
     {
-      "file": "{app_data}/shared_prefs/ARMSX2.xml",
-      "format": "prefs-json",
-      "section": "config.global",
-      "key": "memoryCardSlot1Filename",
+      "setting": {
+        "file": "{root}/PCSX2-Android.ini",
+        "format": "ini",
+        "section": "MemoryCards",
+        "key": "Slot1_Filename"
+      },
       "option": "Slot1_Filename"
     },
     {
-      "file": "{app_data}/shared_prefs/ARMSX2.xml",
-      "format": "prefs-json",
-      "section": "config.global",
-      "key": "memoryCardSlot2Filename",
+      "setting": {
+        "file": "{root}/PCSX2-Android.ini",
+        "format": "ini",
+        "section": "MemoryCards",
+        "key": "Slot2_Filename"
+      },
+      "option": "Slot2_Filename"
+    },
+    {
+      "setting": {
+        "file": "{app_data}/shared_prefs/ARMSX2.xml",
+        "format": "prefs-object",
+        "section": "config.global",
+        "key": "memoryCardSlot1Filename"
+      },
+      "option": "Slot1_Filename"
+    },
+    {
+      "setting": {
+        "file": "{app_data}/shared_prefs/ARMSX2.xml",
+        "format": "prefs-object",
+        "section": "config.global",
+        "key": "memoryCardSlot2Filename"
+      },
       "option": "Slot2_Filename"
     }
   ],
@@ -160,22 +191,24 @@
   "gameFolders": [
     {
       "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-      "format": "prefs-set",
-      "key": "GameList/RecursivePaths"
+      "format": "prefs",
+      "section": "GameList",
+      "key": "RecursivePaths"
     },
     {
       "file": "{app_data}/shared_prefs/xyz.aethersx2.android_preferences.xml",
-      "format": "prefs-set",
-      "key": "GameList/Paths"
+      "format": "prefs",
+      "section": "GameList",
+      "key": "Paths"
     },
     {
       "file": "{app_data}/shared_prefs/ARMSX2.xml",
-      "format": "prefs-json-list",
+      "format": "prefs-list",
       "key": "romsDirs"
     },
     {
       "file": "{app_data}/shared_prefs/ARMSX2.xml",
-      "format": "prefs-xml",
+      "format": "prefs",
       "key": "roms"
     }
   ],

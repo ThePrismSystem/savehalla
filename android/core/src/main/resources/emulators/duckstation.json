@@ -27,9 +27,12 @@
         "folder": "memcards",
         "from": [
           {
-            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-            "format": "prefs-xml",
-            "key": "MemoryCards/Directory"
+            "setting": {
+              "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+              "format": "prefs",
+              "section": "MemoryCards",
+              "key": "Directory"
+            }
           }
         ],
         "relativeTo": ""
@@ -38,9 +41,12 @@
         "folder": "savestates",
         "from": [
           {
-            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-            "format": "prefs-xml",
-            "key": "Folders/SaveStates"
+            "setting": {
+              "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "SaveStates"
+            }
           }
         ],
         "relativeTo": ""
@@ -49,9 +55,12 @@
         "folder": "gamesettings",
         "from": [
           {
-            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-            "format": "prefs-xml",
-            "key": "Folders/GameSettings"
+            "setting": {
+              "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+              "format": "prefs",
+              "section": "Folders",
+              "key": "GameSettings"
+            }
           }
         ],
         "relativeTo": ""
@@ -60,9 +69,12 @@
         "folder": "memcards/shared_card_1.mcd",
         "from": [
           {
-            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-            "format": "prefs-xml",
-            "key": "MemoryCards/Card1Path"
+            "setting": {
+              "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+              "format": "prefs",
+              "section": "MemoryCards",
+              "key": "Card1Path"
+            }
           }
         ],
         "relativeTo": "memcards"
@@ -71,9 +83,12 @@
         "folder": "memcards/shared_card_2.mcd",
         "from": [
           {
-            "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-            "format": "prefs-xml",
-            "key": "MemoryCards/Card2Path"
+            "setting": {
+              "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+              "format": "prefs",
+              "section": "MemoryCards",
+              "key": "Card2Path"
+            }
           }
         ],
         "relativeTo": "memcards"
@@ -82,19 +97,23 @@
   },
   "options": [
     {
-      "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-      "section": "MemoryCards",
-      "key": "Card1Type",
+      "setting": {
+        "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+        "format": "prefs",
+        "section": "MemoryCards",
+        "key": "Card1Type"
+      },
       "option": "Card1Type",
-      "default": "PerGameTitle",
-      "format": "prefs"
+      "default": "PerGameTitle"
     },
     {
-      "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-      "section": "MemoryCards",
-      "key": "Card2Type",
-      "option": "Card2Type",
-      "format": "prefs"
+      "setting": {
+        "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
+        "format": "prefs",
+        "section": "MemoryCards",
+        "key": "Card2Type"
+      },
+      "option": "Card2Type"
     }
   ],
   "gameSettings": {
@@ -126,13 +145,15 @@
   "gameFolders": [
     {
       "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-      "format": "prefs-set",
-      "key": "GameList/RecursivePaths"
+      "format": "prefs",
+      "section": "GameList",
+      "key": "RecursivePaths"
     },
     {
       "file": "{app_data}/shared_prefs/com.github.stenzek.duckstation_preferences.xml",
-      "format": "prefs-set",
-      "key": "GameList/Paths"
+      "format": "prefs",
+      "section": "GameList",
+      "key": "Paths"
     }
   ],
   "sources": [

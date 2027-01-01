@@ -11,10 +11,10 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.GameFolderSource
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
 import io.github.theprismsystem.savehalla.core.definitions.OptionSource
-import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
+import io.github.theprismsystem.savehalla.core.definitions.Setting
+import io.github.theprismsystem.savehalla.core.definitions.SettingFormat
 import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -64,7 +64,14 @@ abstract class EmulatorSyncFixture {
             listOf("gamecube"),
             mapOf("gamecube" to listOf("iso")),
             listOf(root.path),
-            options = listOf(OptionSource("Config/Dolphin.ini", "Core", "SlotA", "SlotA", "8")),
+            options =
+                listOf(
+                    OptionSource(
+                        Setting("{root}/Config/Dolphin.ini", SettingFormat.INI, "SlotA", "Core"),
+                        "SlotA",
+                        "8",
+                    ),
+                ),
             states =
                 listOf(
                     StateRule(
@@ -79,7 +86,12 @@ abstract class EmulatorSyncFixture {
         dolphin.copy(
             gameFolders =
                 listOf(
-                    GameFolderSource("{root}/Config/Dolphin.ini", SourceFormat.INI, "General", "ISOPath\\d+"),
+                    Setting(
+                        "{root}/Config/Dolphin.ini",
+                        SettingFormat.INI,
+                        section = "General",
+                        keyPattern = "ISOPath\\d+",
+                    ),
                 ),
         )
 

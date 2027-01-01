@@ -26,9 +26,11 @@
   ],
   "saveFolders": {
     "global": {
-      "file": "{app_data}/shared_prefs/peanuts.xml",
-      "format": "prefs-xml",
-      "key": "save_dir"
+      "setting": {
+        "file": "{app_data}/shared_prefs/peanuts.xml",
+        "format": "prefs",
+        "key": "save_dir"
+      }
     },
     "perGame": {
       "file": "{app_data}/shared_prefs/launcher.xml",

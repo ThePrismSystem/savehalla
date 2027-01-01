@@ -3,11 +3,6 @@ package io.github.theprismsystem.savehalla.core.definitions
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /**
  * What SaveHalla knows about one emulator:
@@ -45,13 +40,13 @@ data class EmulatorDefinition(
     /** Memory cards are named after the game's title, so a game's card is found by the IDs on it. */
     val cardsNamedByTitle: Boolean = false,
     /** The emulator's settings that name its game folders. */
-    val gameFolders: List<GameFolderSource> = emptyList(),
+    val gameFolders: List<Setting> = emptyList(),
     /** Paths relative to a folder that make it one game, such as a Vita app's `sce_sys/param.sfo`. */
     val folderGames: List<String> = emptyList(),
     /** Folders below the save root whose subfolders are installed games, found by [folderGames]. */
     val installedGames: List<String> = emptyList(),
     /** The emulator's setting naming the profile it plays as. `{root}` is the save root. */
-    val profileFrom: SaveRootSource? = null,
+    val profileFrom: Setting? = null,
     /** Each game's layout is the core that plays it, as in RetroArch, and its saves are named after its file. */
     val perCore: Boolean = false,
     /** Saves named after each game's file, placed by melonDS Android's settings. */
@@ -113,55 +108,13 @@ sealed interface SaveModel {
     sealed interface Grouped : SaveModel
 }
 
-/**
- * One of the emulator's settings that sigil takes as an option. [file] is relative to the save root, or a
- * [PathTemplate].
- */
+/** One of the emulator's settings that sigil takes as an [option]. */
 @Serializable
 data class OptionSource(
-    val file: String,
-    val section: String,
-    val key: String,
+    val setting: Setting,
     val option: String,
     val default: String? = null,
-    val format: OptionFormat = OptionFormat.INI,
-) {
-    /** The setting in the file's [text], or null. */
-    fun valueIn(text: String): String? =
-        when (format) {
-            OptionFormat.INI -> IniFile.parse(text)[section]?.get(key)
-            OptionFormat.PREFS -> preferenceValue(text, "$section/$key")
-            OptionFormat.PREFS_JSON -> preferenceValue(text, section)?.let { jsonField(it, key) }
-        }
-}
-
-@Serializable
-enum class OptionFormat {
-    /** [OptionSource.key] in the [OptionSource.section] of an INI file. */
-    @SerialName("ini")
-    INI,
-
-    /** The shared preference `<section>/<key>`, as DuckStation and NetherSX2 keep their INI settings on Android. */
-    @SerialName("prefs")
-    PREFS,
-
-    /**
-     * A shared preferences file whose string [OptionSource.section] is a JSON object, the setting being its
-     * field [OptionSource.key]: ARMSX2 keeps its settings so.
-     */
-    @SerialName("prefs-json")
-    PREFS_JSON,
-}
-
-private fun jsonField(
-    json: String,
-    name: String,
-): String? =
-    try {
-        ((Json.parseToJsonElement(json) as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
-    } catch (_: SerializationException) {
-        null
-    }
+)
 
 /**
  * Per-game memory cards that the boolean preference [key] in [file] (a [PathTemplate]) turns on. A
@@ -196,14 +149,14 @@ fun EmulatorDefinition.unreadNotes(files: List<String>): List<String> =
     unread.filter { saves -> Regex(saves.pattern).let { pattern -> files.any(pattern::matches) } }.map { it.note }
 
 /**
- * Sigil's options for this emulator. [read] gives a file's text relative to the save root, or null.
+ * Sigil's options for this emulator. [read] gives a file's text by its [PathTemplate], or null.
  * An option whose setting is missing takes its default, or is left out when it has none.
  */
 fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, String> {
-    val texts = options.map { it.file }.distinct().associateWith(read)
+    val texts = options.map { it.setting.file }.distinct().associateWith(read)
     return options
         .mapNotNull { source ->
-            val value = texts[source.file]?.let(source::valueIn) ?: source.default
+            val value = texts[source.setting.file]?.let(source.setting::value) ?: source.default
             value?.let { source.option to it }
         }.toMap()
 }
@@ -242,9 +195,9 @@ fun EmulatorDefinition.gameOptions(
 ): Map<String, String> {
     val parsed = ownSettings(files, game)
     return options
-        .filter { it.format != OptionFormat.PREFS_JSON }
-        .mapNotNull { source ->
-            parsed.mapNotNull { it[source.section]?.get(source.key) }.lastOrNull()?.let { source.option to it }
+        .filter { it.setting.format != SettingFormat.PREFS_OBJECT }
+        .mapNotNull { (setting, option) ->
+            parsed.mapNotNull { it[setting.section]?.get(setting.key) }.lastOrNull()?.let { option to it }
         }.toMap()
 }
 
@@ -255,8 +208,8 @@ fun EmulatorDefinition.preferredOptions(
 ): Map<String, String> {
     val own = preferences[game.titleId] ?: return emptyMap()
     return options
-        .filter { it.format == OptionFormat.PREFS_JSON }
-        .mapNotNull { source -> jsonField(own, source.key)?.let { source.option to it } }
+        .filter { it.setting.format == SettingFormat.PREFS_OBJECT }
+        .mapNotNull { (setting, option) -> jsonField(own, setting.key.orEmpty())?.let { option to it } }
         .toMap()
 }
 

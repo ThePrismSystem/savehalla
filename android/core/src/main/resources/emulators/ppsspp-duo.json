@@ -22,8 +22,10 @@
   ],
   "saveRootFrom": [
     {
-      "file": "{app_data}/files/memstick_dir.txt",
-      "format": "text",
+      "setting": {
+        "file": "{app_data}/files/memstick_dir.txt",
+        "format": "text"
+      },
       "ownFolder": "PSP"
     }
   ],

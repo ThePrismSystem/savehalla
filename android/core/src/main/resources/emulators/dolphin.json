@@ -39,31 +39,37 @@
   "skipEmptyRoots": true,
   "saveRootFrom": [
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "key": "customUserDirPath",
-      "onlyIf": {
-        "key": "userDirectoryMode",
-        "value": "3"
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "key": "customUserDirPath",
+        "onlyIf": {
+          "key": "userDirectoryMode",
+          "value": "3"
+        }
       }
     },
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "folder": "{shared}/dolphin-emu",
-      "onlyIf": {
-        "key": "userDirectoryMode",
-        "value": "1"
-      }
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "onlyIf": {
+          "key": "userDirectoryMode",
+          "value": "1"
+        }
+      },
+      "folder": "{shared}/dolphin-emu"
     },
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "folder": "{sd}/dolphin-emu",
-      "onlyIf": {
-        "key": "userDirectoryMode",
-        "value": "2"
-      }
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "onlyIf": {
+          "key": "userDirectoryMode",
+          "value": "2"
+        }
+      },
+      "folder": "{sd}/dolphin-emu"
     }
   ],
   "saveFolders": {
@@ -72,10 +78,12 @@
         "folder": "Wii",
         "from": [
           {
-            "file": "{root}/Config/Dolphin.ini",
-            "format": "ini",
-            "section": "General",
-            "key": "NANDRootPath"
+            "setting": {
+              "file": "{root}/Config/Dolphin.ini",
+              "format": "ini",
+              "section": "General",
+              "key": "NANDRootPath"
+            }
           }
         ]
       }
@@ -84,15 +92,21 @@
   "dolphinCards": "{root}/Config/Dolphin.ini",
   "options": [
     {
-      "file": "Config/Dolphin.ini",
-      "section": "Core",
-      "key": "SlotA",
+      "setting": {
+        "file": "{root}/Config/Dolphin.ini",
+        "format": "ini",
+        "section": "Core",
+        "key": "SlotA"
+      },
       "option": "SlotA"
     },
     {
-      "file": "Config/Dolphin.ini",
-      "section": "Core",
-      "key": "MemoryCardSize",
+      "setting": {
+        "file": "{root}/Config/Dolphin.ini",
+        "format": "ini",
+        "section": "Core",
+        "key": "MemoryCardSize"
+      },
       "option": "MemoryCardSize",
       "default": "-1"
     }

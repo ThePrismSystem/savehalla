@@ -18,7 +18,7 @@ class DefinitionFixturesTest {
 
     private fun readerFor(id: String): (String) -> String? =
         { path ->
-            File(fixture(id), path).takeIf { it.isFile }?.readText()
+            File(fixture(id), path.removePrefix("{root}/")).takeIf { it.isFile }?.readText()
         }
 
     /** Reads the fixture's copies of files in the emulator's private folder. */
@@ -196,7 +196,7 @@ class DefinitionFixturesTest {
         return definition(id)
             .gameFolders
             .filter { it.file.substringAfterLast('.') == file.substringAfterLast('.') }
-            .flatMap { it.read(text) }
+            .flatMap { it.folders(text) }
             .distinct()
     }
 
@@ -234,13 +234,13 @@ class DefinitionFixturesTest {
         val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
         assertEquals(
             listOf("/storage/emulated/0/PS2", "/storage/1234-ABCD/PS2 Games"),
-            definition("pcsx2").gameFolders.flatMap { it.read(prefs) }.distinct(),
+            definition("pcsx2").gameFolders.flatMap { it.folders(prefs) }.distinct(),
         )
         // Versions before the folder list kept one folder under "roms".
         val legacy = "<map><string name=\"roms\">/storage/emulated/0/Old PS2</string></map>"
         assertEquals(
             listOf("/storage/emulated/0/Old PS2"),
-            definition("pcsx2").gameFolders.flatMap { it.read(legacy) },
+            definition("pcsx2").gameFolders.flatMap { it.folders(legacy) },
         )
     }
 
@@ -325,8 +325,8 @@ class DefinitionFixturesTest {
         val vita3k = definition("vita3k")
         assertEquals(listOf("{android_data}/files/vita"), vita3k.saveRoot)
         val config = File(fixture("vita3k"), "config.yml").readText()
-        assertEquals("/storage/1234-ABCD/Vita3K", vita3k.saveRootFrom.first().read(config))
-        assertEquals("01", requireNotNull(vita3k.profileFrom).read(config))
+        assertEquals("/storage/1234-ABCD/Vita3K", vita3k.saveRootFrom.first().rootFrom(config))
+        assertEquals("01", requireNotNull(vita3k.profileFrom).value(config))
     }
 
     @Test
@@ -351,9 +351,7 @@ class DefinitionFixturesTest {
         assertEquals(listOf("{android_data}/files/config"), armsx3.saveRoot)
         assertEquals(
             SaveRootSource(
-                "{app_data}/shared_prefs/ARMSX2.xml",
-                SourceFormat.PREFS_XML,
-                "systemDir",
+                Setting("{app_data}/shared_prefs/ARMSX2.xml", SettingFormat.PREFS, "systemDir"),
                 subfolder = "config",
             ),
             armsx3.saveRootFrom.single(),

@@ -36,16 +36,20 @@
         "folder": "nand",
         "from": [
           {
-            "file": "{android_data}/files/config/config.ini",
-            "format": "ini",
-            "section": "UI",
-            "key": "Paths\\nand_directory"
+            "setting": {
+              "file": "{android_data}/files/config/config.ini",
+              "format": "ini",
+              "section": "UI",
+              "key": "Paths\\nand_directory"
+            }
           },
           {
-            "file": "{android_data}/files/config/config.ini",
-            "format": "ini",
-            "section": "Data%20Storage",
-            "key": "nand_directory"
+            "setting": {
+              "file": "{android_data}/files/config/config.ini",
+              "format": "ini",
+              "section": "Data%20Storage",
+              "key": "nand_directory"
+            }
           }
         ],
         "onlyIfThere": true
@@ -54,10 +58,12 @@
         "folder": "nand/user/save",
         "from": [
           {
-            "file": "{android_data}/files/config/config.ini",
-            "format": "ini",
-            "section": "UI",
-            "key": "Paths\\save_directory",
+            "setting": {
+              "file": "{android_data}/files/config/config.ini",
+              "format": "ini",
+              "section": "UI",
+              "key": "Paths\\save_directory"
+            },
             "subfolder": "user/save"
           }
         ],

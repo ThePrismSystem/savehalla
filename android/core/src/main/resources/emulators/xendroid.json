@@ -25,10 +25,12 @@
         "folder": "content",
         "from": [
           {
-            "file": "{root}/xenia-canary.config.toml",
-            "format": "toml",
-            "section": "Storage",
-            "key": "content_root"
+            "setting": {
+              "file": "{root}/xenia-canary.config.toml",
+              "format": "toml",
+              "section": "Storage",
+              "key": "content_root"
+            }
           }
         ],
         "relativeTo": ""
@@ -39,10 +41,12 @@
         "folder": "content",
         "from": [
           {
-            "file": "{root}/xenia-canary.config.toml",
-            "format": "toml",
-            "section": "Storage",
-            "key": "content_root_secondary"
+            "setting": {
+              "file": "{root}/xenia-canary.config.toml",
+              "format": "toml",
+              "section": "Storage",
+              "key": "content_root_secondary"
+            }
           }
         ],
         "depth": 3

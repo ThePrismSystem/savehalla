@@ -6,7 +6,7 @@ import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
-import io.github.theprismsystem.savehalla.core.definitions.OptionFormat
+import io.github.theprismsystem.savehalla.core.definitions.SettingFormat
 import io.github.theprismsystem.savehalla.core.definitions.duckStationWithPreferencesInRoot
 import io.github.theprismsystem.savehalla.core.definitions.writePreferences
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -155,7 +155,11 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         val armsx2 =
             pcsx2.copy(
                 saveRoot = listOf(data.path),
-                options = pcsx2.options.map { if (it.format == OptionFormat.PREFS_JSON) it.copy(file = prefs) else it },
+                options =
+                    pcsx2.options.map {
+                        val isObject = it.setting.format == SettingFormat.PREFS_OBJECT
+                        if (isObject) it.copy(setting = it.setting.copy(file = prefs)) else it
+                    },
                 ownCards = pcsx2.ownCards?.copy(file = prefs),
             )
         val global = "{&quot;memoryCardSlot1Filename&quot;:&quot;mcd001.ps2&quot;}"

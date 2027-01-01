@@ -7,7 +7,8 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsFiles
 import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
-import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
+import io.github.theprismsystem.savehalla.core.definitions.Setting
+import io.github.theprismsystem.savehalla.core.definitions.SettingFormat
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -21,7 +22,10 @@ import kotlin.test.assertIs
 class EmulatorSyncSettingsTest : EmulatorSyncFixture() {
     private val prefs = File(dir, "shared_prefs/prefs.xml").apply { parentFile.mkdirs() }
     private val moved = File(dir, "moved").apply { mkdirs() }
-    private val named = dolphin.copy(saveRootFrom = listOf(SaveRootSource(prefs.path, SourceFormat.PREFS_XML, "root")))
+    private val named =
+        dolphin.copy(
+            saveRootFrom = listOf(SaveRootSource(Setting(prefs.path, SettingFormat.PREFS, key = "root"))),
+        )
 
     private fun naming(folder: String) = "<map><string name=\"root\">$folder</string></map>"
 

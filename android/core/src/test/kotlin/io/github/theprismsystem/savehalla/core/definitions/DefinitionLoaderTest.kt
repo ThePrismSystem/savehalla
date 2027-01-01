@@ -109,7 +109,8 @@ class DefinitionLoaderTest {
         // Without the check, it would fail at the first sync instead, as no save root found.
         val noKey =
             """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +
-                """"saveRoot":[],"saveRootFrom":[{"file":"{app_data}/p.xml","format":"prefs-xml"}],"sources":[]}"""
+                """"saveRoot":[],""" +
+                """"saveRootFrom":[{"setting":{"file":"{app_data}/p.xml","format":"prefs"}}],"sources":[]}"""
         assertFails { DefinitionLoader.loadAll(listOf(noKey)) }
     }
 
@@ -117,7 +118,7 @@ class DefinitionLoaderTest {
     fun gameFolderListMissingItsElementFailsAtLoad() {
         val noElement =
             """{"id":"x","name":"X","packages":[],"layout":"eden","platforms":[],"extensions":{},""" +
-                """"saveRoot":[],"gameFolders":[{"file":"{app_data}/f.xml","format":"xml-list"}],"sources":[]}"""
+                """"saveRoot":[],"gameFolders":[{"file":"{app_data}/f.xml","format":"xml"}],"sources":[]}"""
         assertFails { DefinitionLoader.loadAll(listOf(noElement)) }
     }
 
@@ -166,11 +167,11 @@ class DefinitionLoaderTest {
     fun fieldsAFormatIgnoresAreRefused() {
         val condition = PreferenceCondition("a", "b")
         listOf(
-            { SaveRootSource("f", SourceFormat.INI, "k", onlyIf = condition) },
-            { SaveRootSource("f", SourceFormat.YAML_KEY, "k", section = "s") },
-            { GameFolderSource("f", SourceFormat.PREFS_XML, key = "k", section = "s") },
-            { GameFolderSource("f", SourceFormat.PREFS_XML, key = "k", keyPattern = "k") },
-            { GameFolderSource("f", SourceFormat.INI, keyPattern = "k", element = "e") },
+            { Setting("f", SettingFormat.INI, "k", onlyIf = condition) },
+            { Setting("f", SettingFormat.YAML, "k", section = "s") },
+            { Setting("f", SettingFormat.PREFS_LIST, "k", section = "s") },
+            { Setting("f", SettingFormat.PREFS, "k", keyPattern = "k") },
+            { Setting("f", SettingFormat.INI, keyPattern = "k", element = "e") },
             { StateRule("states", "^(?<id>.*)$", IdForm.TITLE_ID) },
             { StateRule("states", "^(?<id>.*)(?<slot>$", IdForm.TITLE_ID) },
         ).forEach { definition -> assertFailsWith<IllegalArgumentException> { definition() } }
@@ -178,8 +179,8 @@ class DefinitionLoaderTest {
 
     @Test
     fun aTomlGameFolderIsReadInItsTable() {
-        val source = GameFolderSource("f", SourceFormat.TOML, section = "Storage", key = "games")
-        assertEquals(listOf("/right"), source.read("games = '/wrong'\n[Storage]\ngames = '/right'\n"))
+        val source = Setting("f", SettingFormat.TOML, key = "games", section = "Storage")
+        assertEquals(listOf("/right"), source.folders("games = '/wrong'\n[Storage]\ngames = '/right'\n"))
     }
 
     @Test

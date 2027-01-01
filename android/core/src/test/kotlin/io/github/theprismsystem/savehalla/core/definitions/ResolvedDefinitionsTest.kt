@@ -121,7 +121,7 @@ class ResolvedDefinitionsTest {
             definition.gameFolders
                 .flatMap { source ->
                     val file = PathTemplate.resolve(source.file, pkg, root = root.path)
-                    access.readSettings(file)?.let(source::read).orEmpty()
+                    access.readSettings(file)?.let(source::folders).orEmpty()
                 }.distinct(),
             run.ownCards,
             run.gamePreferences,

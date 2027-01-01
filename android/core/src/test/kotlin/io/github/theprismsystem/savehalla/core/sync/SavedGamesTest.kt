@@ -355,7 +355,7 @@ class SavedGamesTest : ShippedSyncFixture() {
         val azahar = "org.azahar_emu.azahar"
         val link = "content://com.android.externalstorage.documents/tree/primary%3AAzahar"
         val source = definitions.single { it.id == "azahar" }.saveRootFrom.first()
-        prefs(azahar, text(checkNotNull(source.key), link))
+        prefs(azahar, text(checkNotNull(source.setting.key), link))
         put("$SHARED/Azahar/sdmc/x")
         settings.update { it.copy(watched = setOf(azahar)) }
         val note = { assertIs<SyncResult.Ran>(sync(definitions, forPackage = azahar)).fallback }

@@ -26,16 +26,14 @@ internal suspend fun EmulatorDefinition.runOf(
     val definition = this
     val optionTexts =
         definition.options
-            .map { it.file }
+            .map { it.setting.file }
             .distinct()
             .associateWith {
-                access.readSettings(
-                    PathTemplate.resolve(if (it.startsWith("{")) it else "{root}/$it", pkg, root = root),
-                )
+                access.readSettings(PathTemplate.resolve(it, pkg, root = root))
             }
     val profile =
         definition.profileFrom?.let { source ->
-            access.readSettings(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::read)
+            access.readSettings(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::value)
         }
     val gameSettings = access.gameSettings(definition, pkg, root)
     val options = definition.readOptions { optionTexts[it] }

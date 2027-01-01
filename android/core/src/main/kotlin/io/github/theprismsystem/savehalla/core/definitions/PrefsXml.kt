@@ -9,22 +9,15 @@ internal class PrefsXml(
 ) {
     private val values: Map<String, Element> = text?.let(XmlText::parse)?.let(::byName).orEmpty()
 
-    /** A string's text, or the first value of a string set. */
-    fun text(key: String): String? {
-        val element = values[key] ?: return null
-        val value =
-            if (element.tagName == "set") {
-                element.getElementsByTagName("string").item(0)?.textContent
-            } else {
-                element.textContent
-            }
-        return value?.trim()?.ifEmpty { null }
-    }
+    /** A preference's value, or the first one of a string set. */
+    fun text(key: String): String? = texts(key).firstOrNull()
 
-    /** Every value of a string set. */
+    /** Every value of a string set, or the one of any other preference. */
     fun texts(key: String): List<String> {
-        val nodes = values[key]?.getElementsByTagName("string") ?: return emptyList()
-        return (0 until nodes.length).map { nodes.item(it).textContent.trim() }.filter { it.isNotEmpty() }
+        val nodes = values[key]?.takeIf { it.tagName == "set" }?.getElementsByTagName("string")
+        val all =
+            if (nodes == null) listOfNotNull(value(key)) else (0 until nodes.length).map { nodes.item(it).textContent }
+        return all.map { it.trim() }.filter { it.isNotEmpty() }
     }
 
     fun flag(
