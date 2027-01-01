@@ -1,0 +1,45 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/com.armsx3/files/config",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.armsx3/files/config"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/com.armsx3/files/config/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.armsx3/files/config"
+  }
+ },
+ {
+  "name": "save root 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0/config",
+   "/storage/emulated/0/Android/data/com.armsx3/files/config"
+  ],
+  "files": {
+   "/data/data/com.armsx3/shared_prefs/ARMSX2.xml": "<map><string name=\"systemDir\">/storage/1234-ABCD/root0</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0/config",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "save root 0 as a link",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0/config",
+   "/storage/emulated/0/Android/data/com.armsx3/files/config"
+  ],
+  "files": {
+   "/data/data/com.armsx3/shared_prefs/ARMSX2.xml": "<map><string name=\"systemDir\">content://com.android.externalstorage.documents/tree/1234-ABCD%3Aroot0</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0/config",
+   "isNamed": true
+  }
+ }
+]

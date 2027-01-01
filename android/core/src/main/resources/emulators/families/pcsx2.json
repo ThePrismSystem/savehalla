@@ -1,0 +1,36 @@
+{
+  "layout": "pcsx2_standalone",
+  "platforms": [
+    "ps2"
+  ],
+  "extensions": {
+    "ps2": [
+      "iso",
+      "chd",
+      "cso",
+      "zso",
+      "gz",
+      "bin",
+      "cue"
+    ]
+  },
+  "saveRoot": [
+    "{android_data}/files"
+  ],
+  "gameSettings": {
+    "folder": "gamesettings",
+    "naming": "serial-crc"
+  },
+  "states": [
+    {
+      "folder": "sstates",
+      "pattern": "^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$",
+      "id": "TITLE_ID"
+    }
+  ],
+  "sources": [
+    "pcsx2/VMManager.cpp: states are <serial> (<CRC>).<slot, two digits>.p2s in sstates",
+    "pcsx2/SaveState.h and SaveState.cpp: each state holds g_SaveVersion, and one of another version doesn't load",
+    "argosy-sigil docs/platforms/ps2.md: pcsx2_standalone cards under memcards"
+  ]
+}

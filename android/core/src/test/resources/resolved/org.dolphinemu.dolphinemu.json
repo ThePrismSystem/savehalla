@@ -1,0 +1,281 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "default folder /storage/emulated/0/dolphin-emu",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/dolphin-emu/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/dolphin-emu",
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/dolphin-emu/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/dolphin-emu",
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "save root 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/data/data/org.dolphinemu.dolphinemu/shared_prefs/org.dolphinemu.dolphinemu_preferences.xml": "<map><string name=\"customUserDirPath\">/storage/1234-ABCD/root0</string><string name=\"userDirectoryMode\">3</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true,
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "save root 0 as a link",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/data/data/org.dolphinemu.dolphinemu/shared_prefs/org.dolphinemu.dolphinemu_preferences.xml": "<map><string name=\"customUserDirPath\">content://com.android.externalstorage.documents/tree/1234-ABCD%3Aroot0</string><string name=\"userDirectoryMode\">3</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true,
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "save root 0 not in use",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/data/data/org.dolphinemu.dolphinemu/shared_prefs/org.dolphinemu.dolphinemu_preferences.xml": "<map><string name=\"customUserDirPath\">/storage/1234-ABCD/root0</string><string name=\"userDirectoryMode\">other</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "save root 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/data/data/org.dolphinemu.dolphinemu/shared_prefs/org.dolphinemu.dolphinemu_preferences.xml": "<map><string name=\"userDirectoryMode\">1</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/dolphin-emu",
+   "isNamed": true,
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "save root 2",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/dolphin-emu",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/data/data/org.dolphinemu.dolphinemu/shared_prefs/org.dolphinemu.dolphinemu_preferences.xml": "<map><string name=\"userDirectoryMode\">2</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/dolphin-emu",
+   "isNamed": true,
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "move Wii 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/Config/Dolphin.ini": "[General]\nNANDRootPath = /storage/1234-ABCD/moved0\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "redirects": {
+    "Wii": "/storage/1234-ABCD/moved0"
+   },
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "option SlotA 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/Config/Dolphin.ini": "[Core]\nSlotA = Value1.ps2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "options": {
+    "MemoryCardSize": "-1",
+    "SlotA": "Value1.ps2"
+   }
+  }
+ },
+ {
+  "name": "option MemoryCardSize 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/Config/Dolphin.ini": "[Core]\nMemoryCardSize = Value2.ps2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "options": {
+    "MemoryCardSize": "Value2.ps2"
+   }
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved3",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/Config/Dolphin.ini": "[General]\nISOPath1 = /storage/1234-ABCD/moved3\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "options": {
+    "MemoryCardSize": "-1"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved3"
+   ]
+  }
+ },
+ {
+  "name": "a settings file of a game",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/GameSettings/GZLE01.ini": "[MemoryCards]\nCard1Path = /storage/1234-ABCD/own.mcd\n[Core]\nMemcardAPath = /storage/1234-ABCD/own.raw\n",
+   "/storage/1234-ABCD/own.mcd": "",
+   "/storage/1234-ABCD/own.USA.raw": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "redirects": {
+    "GC/GZLE01/MemoryCardA.USA.raw": "/storage/1234-ABCD/own.USA.raw"
+   },
+   "options": {
+    "MemoryCardSize": "-1"
+   }
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/moved3",
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/Config/Dolphin.ini": "[General]\nNANDRootPath = /storage/1234-ABCD/moved0\nISOPath1 = /storage/1234-ABCD/moved3\n[Core]\nSlotA = Value1.ps2\nMemoryCardSize = Value2.ps2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "redirects": {
+    "Wii": "/storage/1234-ABCD/moved0"
+   },
+   "options": {
+    "MemoryCardSize": "Value2.ps2",
+    "SlotA": "Value1.ps2"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved3"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files",
+   "/storage/emulated/0/dolphin-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/Config/Dolphin.ini": "[General]\nNANDRootPath = /storage/1234-ABCD/moved0\nISOPath1 = /storage/1234-ABCD/moved3\n[Core]\nSlotA = Value1.ps2\nMemoryCardSize = Value2.ps2\n"
+  },
+  "found": {
+   "error": "Can't find Dolphin's saves in /storage/1234-ABCD/moved0. Put back the SD card they're on, then sync again."
+  }
+ }
+]

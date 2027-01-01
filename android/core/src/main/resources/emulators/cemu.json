@@ -23,7 +23,7 @@
   "gameFolders": [
     {
       "file": "{root}/settings.xml",
-      "format": "xml-list",
+      "format": "xml",
       "element": "GamePaths/Entry"
     }
   ],

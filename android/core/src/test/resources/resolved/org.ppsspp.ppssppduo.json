@@ -1,0 +1,126 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files/PSP/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  }
+ },
+ {
+  "name": "default folder /storage/emulated/0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0"
+  ],
+  "files": {
+   "/storage/emulated/0/PSP/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0"
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/storage/emulated/0/PSP/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0"
+  }
+ },
+ {
+  "name": "save root 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0",
+   "/storage/emulated/0",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/data/data/org.ppsspp.ppssppduo/files/memstick_dir.txt": "/storage/1234-ABCD/root0\n"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "save root 0 named as its own folder",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/x",
+   "/storage/emulated/0",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/data/data/org.ppsspp.ppssppduo/files/memstick_dir.txt": "/storage/1234-ABCD/x/PSP\n"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/x",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files/PSP/SYSTEM/ppsspp.ini": "[General]\nCurrentDirectory = /storage/1234-ABCD/moved0\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files",
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files/PSP/SYSTEM/ppsspp.ini": "[General]\nCurrentDirectory = /storage/1234-ABCD/moved0\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files",
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0",
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files/PSP/SYSTEM/ppsspp.ini": "[General]\nCurrentDirectory = /storage/1234-ABCD/moved0\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.ppsspp.ppssppduo/files",
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ }
+]

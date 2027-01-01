@@ -36,16 +36,20 @@
         "folder": "nand",
         "from": [
           {
-            "file": "{android_data}/files/config/config.ini",
-            "format": "ini",
-            "section": "UI",
-            "key": "Paths\\nand_directory"
+            "setting": {
+              "file": "{android_data}/files/config/config.ini",
+              "format": "ini",
+              "section": "UI",
+              "key": "Paths\\nand_directory"
+            }
           },
           {
-            "file": "{android_data}/files/config/config.ini",
-            "format": "ini",
-            "section": "Data%20Storage",
-            "key": "nand_directory"
+            "setting": {
+              "file": "{android_data}/files/config/config.ini",
+              "format": "ini",
+              "section": "Data%20Storage",
+              "key": "nand_directory"
+            }
           }
         ],
         "onlyIfThere": true
@@ -54,10 +58,12 @@
         "folder": "nand/user/save",
         "from": [
           {
-            "file": "{android_data}/files/config/config.ini",
-            "format": "ini",
-            "section": "UI",
-            "key": "Paths\\save_directory",
+            "setting": {
+              "file": "{android_data}/files/config/config.ini",
+              "format": "ini",
+              "section": "UI",
+              "key": "Paths\\save_directory"
+            },
             "subfolder": "user/save"
           }
         ],
@@ -89,6 +95,8 @@
     "src/android/app/src/main/java/org/yuzu/yuzu_emu/utils/PathUtil.kt: a picked folder is stored as a path, such as /storage/<volume>/<folder>",
     "src/android/app/build.gradle.kts: nightly builds end in .nightly, and the optimized flavor is com.miHoYo.Yuanshen",
     "src/common/fs/path_util.cpp SetEdenPath: a folder that isn't there leaves the default in use",
-    "src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/<user ID>/<title ID>/0 and user/save/device/<title ID>/0 are used when they exist"
+    "src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: user/save/account/<user ID>/<title ID>/0 and user/save/device/<title ID>/0 are used when they exist",
+    "NSP files on a device: the name of a ticket starts with the title ID",
+    "src/core/file_sys/card_image.cpp: an XCI has a HFS0 list of partitions, and the game is in the one named secure"
   ]
 }

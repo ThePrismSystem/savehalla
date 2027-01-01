@@ -6,10 +6,10 @@ import kotlin.test.assertEquals
 
 class EmulatorCatalogTest {
     @Test
-    fun namesEachPackage() {
+    fun namesOnlyWhatHasNoDefinition() {
         val names = EmulatorCatalog.names()
-        assertEquals("Eden Duo", names["dev.igawa6.edenduo"])
-        val unnamed = DefinitionLoader.loadAll().flatMap { it.packages }.filter { it !in names }
-        assertEquals(emptyList(), unnamed)
+        assertEquals("Cherry Native", names["dev.nxnative.android.evolved"])
+        val defined = DefinitionLoader.loadAll().flatMap { it.packages }
+        assertEquals(emptyList(), defined.filter { it in names })
     }
 }

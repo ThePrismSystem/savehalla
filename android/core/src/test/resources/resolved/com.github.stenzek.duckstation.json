@@ -1,0 +1,358 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move memcards 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Directory\">/storage/1234-ABCD/moved0</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards": "/storage/1234-ABCD/moved0"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move memcards 0 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Directory\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/rel/x"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move savestates 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved1",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"Folders/SaveStates\">/storage/1234-ABCD/moved1</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "savestates": "/storage/1234-ABCD/moved1"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move savestates 0 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"Folders/SaveStates\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "savestates": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/rel/x"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move gamesettings 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved2",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved2</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "gamesettings": "/storage/1234-ABCD/moved2"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move gamesettings 0 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"Folders/GameSettings\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "gamesettings": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/rel/x"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move memcards/shared_card_1.mcd 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved3",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Card1Path\">/storage/1234-ABCD/moved3</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards/shared_card_1.mcd": "/storage/1234-ABCD/moved3"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move memcards/shared_card_1.mcd 0 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Card1Path\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards/shared_card_1.mcd": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/memcards/rel/x"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move memcards/shared_card_2.mcd 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved4",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Card2Path\">/storage/1234-ABCD/moved4</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards/shared_card_2.mcd": "/storage/1234-ABCD/moved4"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "move memcards/shared_card_2.mcd 0 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Card2Path\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards/shared_card_2.mcd": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/memcards/rel/x"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "option Card1Type 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Card1Type\">Value5.ps2</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "options": {
+    "Card1Type": "Value5.ps2"
+   }
+  }
+ },
+ {
+  "name": "option Card2Type 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Card2Type\">Value6.ps2</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "options": {
+    "Card1Type": "PerGameTitle",
+    "Card2Type": "Value6.ps2"
+   }
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved7",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved7</string><string>/storage/1234-ABCD/moved7 2</string></set></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "options": {
+    "Card1Type": "PerGameTitle"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved7",
+    "/storage/1234-ABCD/moved7 2"
+   ]
+  }
+ },
+ {
+  "name": "games 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved8",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved8</string><string>/storage/1234-ABCD/moved8 2</string></set></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "options": {
+    "Card1Type": "PerGameTitle"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved8",
+    "/storage/1234-ABCD/moved8 2"
+   ]
+  }
+ },
+ {
+  "name": "a settings file of a game",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files/gamesettings/GZLE01.ini": "[MemoryCards]\nCard1Path = /storage/1234-ABCD/own.mcd\n[Core]\nMemcardAPath = /storage/1234-ABCD/own.raw\n",
+   "/storage/1234-ABCD/own.mcd": "",
+   "/storage/1234-ABCD/own.USA.raw": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "memcards/own.mcd": "/storage/1234-ABCD/own.mcd"
+   },
+   "options": {
+    "Card1Type": "PerGameTitle"
+   }
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/moved1",
+   "/storage/1234-ABCD/moved2",
+   "/storage/1234-ABCD/moved3",
+   "/storage/1234-ABCD/moved4",
+   "/storage/1234-ABCD/moved7",
+   "/storage/1234-ABCD/moved8",
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Directory\">/storage/1234-ABCD/moved0</string><string name=\"Folders/SaveStates\">/storage/1234-ABCD/moved1</string><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved2</string><string name=\"MemoryCards/Card1Path\">/storage/1234-ABCD/moved3</string><string name=\"MemoryCards/Card2Path\">/storage/1234-ABCD/moved4</string><string name=\"MemoryCards/Card1Type\">Value5.ps2</string><string name=\"MemoryCards/Card2Type\">Value6.ps2</string><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved7</string><string>/storage/1234-ABCD/moved7 2</string></set><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved8</string><string>/storage/1234-ABCD/moved8 2</string></set></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files",
+   "redirects": {
+    "gamesettings": "/storage/1234-ABCD/moved2",
+    "memcards": "/storage/1234-ABCD/moved0",
+    "memcards/shared_card_1.mcd": "/storage/1234-ABCD/moved3",
+    "memcards/shared_card_2.mcd": "/storage/1234-ABCD/moved4",
+    "savestates": "/storage/1234-ABCD/moved1"
+   },
+   "options": {
+    "Card1Type": "Value5.ps2",
+    "Card2Type": "Value6.ps2"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved7",
+    "/storage/1234-ABCD/moved7 2",
+    "/storage/1234-ABCD/moved8",
+    "/storage/1234-ABCD/moved8 2"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0/Android/data/com.github.stenzek.duckstation/files"
+  ],
+  "files": {
+   "/data/data/com.github.stenzek.duckstation/shared_prefs/com.github.stenzek.duckstation_preferences.xml": "<map><string name=\"MemoryCards/Directory\">/storage/1234-ABCD/moved0</string><string name=\"Folders/SaveStates\">/storage/1234-ABCD/moved1</string><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved2</string><string name=\"MemoryCards/Card1Path\">/storage/1234-ABCD/moved3</string><string name=\"MemoryCards/Card2Path\">/storage/1234-ABCD/moved4</string><string name=\"MemoryCards/Card1Type\">Value5.ps2</string><string name=\"MemoryCards/Card2Type\">Value6.ps2</string><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved7</string><string>/storage/1234-ABCD/moved7 2</string></set><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved8</string><string>/storage/1234-ABCD/moved8 2</string></set></map>"
+  },
+  "found": {
+   "error": "Can't find DuckStation's saves in /storage/1234-ABCD/moved0. Put back the SD card they're on, then sync again."
+  }
+ }
+]

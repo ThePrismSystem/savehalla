@@ -8,11 +8,14 @@ internal fun duckStationWithPreferencesInRoot(): EmulatorDefinition {
     val prefs = "{root}/$PREFERENCES"
     val folders = checkNotNull(shipped.saveFolders)
     return shipped.copy(
-        options = shipped.options.map { it.copy(file = prefs) },
+        options = shipped.options.map { it.copy(setting = it.setting.copy(file = prefs)) },
         gameFolders = emptyList(),
         saveFolders =
             folders.copy(
-                moves = folders.moves.map { move -> move.copy(from = move.from.map { it.copy(file = prefs) }) },
+                moves =
+                    folders.moves.map { move ->
+                        move.copy(from = move.from.map { it.copy(setting = it.setting.copy(file = prefs)) })
+                    },
             ),
     )
 }

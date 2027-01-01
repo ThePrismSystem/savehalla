@@ -1,0 +1,101 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/xendroid.compose/files/compose",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  }
+ },
+ {
+  "name": "move content 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/xenia-canary.config.toml": "[Storage]\ncontent_root = \"/storage/1234-ABCD/moved0\"\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xendroid.compose/files/compose",
+   "redirects": {
+    "content": "/storage/1234-ABCD/moved0"
+   }
+  }
+ },
+ {
+  "name": "move content 0 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/xenia-canary.config.toml": "[Storage]\ncontent_root = \"./rel/x\"\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xendroid.compose/files/compose",
+   "redirects": {
+    "content": "/storage/emulated/0/Android/data/xendroid.compose/files/compose/rel/x"
+   }
+  }
+ },
+ {
+  "name": "second root content 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved1",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/xenia-canary.config.toml": "[Storage]\ncontent_root_secondary = \"/storage/1234-ABCD/moved1\"\n",
+   "/storage/1234-ABCD/moved1/A/B/C/file": "",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/content/D/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xendroid.compose/files/compose",
+   "redirects": {
+    "content/A/B/C": "/storage/1234-ABCD/moved1/A/B/C"
+   }
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/moved1",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/xenia-canary.config.toml": "[Storage]\ncontent_root = \"/storage/1234-ABCD/moved0\"\ncontent_root_secondary = \"/storage/1234-ABCD/moved1\"\n",
+   "/storage/1234-ABCD/moved1/A/B/C/file": "",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/content/D/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xendroid.compose/files/compose",
+   "redirects": {
+    "content": "/storage/1234-ABCD/moved0",
+    "content/A/B/C": "/storage/1234-ABCD/moved1/A/B/C"
+   }
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/xenia-canary.config.toml": "[Storage]\ncontent_root = \"/storage/1234-ABCD/moved0\"\ncontent_root_secondary = \"/storage/1234-ABCD/moved1\"\n",
+   "/storage/emulated/0/Android/data/xendroid.compose/files/compose/content/D/file": ""
+  },
+  "found": {
+   "error": "Can't find XenDroid's saves in /storage/1234-ABCD/moved0. Put back the SD card they're on, then sync again."
+  }
+ }
+]

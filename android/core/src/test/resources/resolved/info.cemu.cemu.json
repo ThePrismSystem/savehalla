@@ -1,0 +1,94 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/info.cemu.cemu/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  }
+ },
+ {
+  "name": "default folder /data/data/info.cemu.cemu/files",
+  "folders": [
+   "/data/data/info.cemu.cemu/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/info.cemu.cemu/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/info.cemu.cemu/files"
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/data/data/info.cemu.cemu/files",
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  ],
+  "files": {
+   "/data/data/info.cemu.cemu/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/data/data/info.cemu.cemu/files",
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files/settings.xml": "<content><GamePaths><Entry>/storage/1234-ABCD/moved0</Entry></GamePaths></content>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/info.cemu.cemu/files",
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/data/data/info.cemu.cemu/files",
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files/settings.xml": "<content><GamePaths><Entry>/storage/1234-ABCD/moved0</Entry></GamePaths></content>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/info.cemu.cemu/files",
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/data/data/info.cemu.cemu/files",
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/info.cemu.cemu/files/settings.xml": "<content><GamePaths><Entry>/storage/1234-ABCD/moved0</Entry></GamePaths></content>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/info.cemu.cemu/files",
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ }
+]

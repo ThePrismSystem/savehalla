@@ -1,10 +1,10 @@
 {
   "id": "peanuts",
   "name": "Peanuts Native",
+  "family": "nxnative",
   "packages": [
     "dev.nxnative.android.peanuts"
   ],
-  "layout": "peanuts",
   "platforms": [
     "switch"
   ],
@@ -20,15 +20,13 @@
     ]
   },
   "keyFile": "{app_data}/files/keys/prod.keys",
-  "saveRoot": [
-    "{android_data}/files",
-    "{app_data}/files"
-  ],
   "saveFolders": {
     "global": {
-      "file": "{app_data}/shared_prefs/peanuts.xml",
-      "format": "prefs-xml",
-      "key": "save_dir"
+      "setting": {
+        "file": "{app_data}/shared_prefs/peanuts.xml",
+        "format": "prefs",
+        "key": "save_dir"
+      }
     },
     "perGame": {
       "file": "{app_data}/shared_prefs/launcher.xml",
@@ -41,14 +39,7 @@
     "argosy-sigil 2.0.0 docs/platforms/switch.md: layout peanuts, saves at saves/<title id>/ and saves/<title id>_device/ in the app's files folder",
     "Peanuts on a device: saves are in Android/data/<package>/files/saves/<title id>/, with a <title id>.work copy beside each; the private files folder holds none",
     "Peanuts on a device: the global save folder is save_dir in shared_prefs/peanuts.xml and holds a <title id> folder per game",
-    "Asterwake android/app/src/main/java/dev/nxnative/android/Folders.java (the same code): a game's picked save folder is folder_save_<title id> in shared_prefs/launcher.xml, used as the save itself, with <folder>_device beside it (GameActivity.saveDir)",
-    "Users.java and UserSaveDirs.java: another user's save is <save folder>_user_<user ID>, and the first user's is the save folder itself",
-    "Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/<title id> doesn't say it lives there"
-  ],
-  "unread": [
-    {
-      "pattern": "saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+",
-      "note": "Peanuts Native has saves of more than one user. SaveHalla backs up the first user's only."
-    }
+    "Peanuts app/SavesFolder.java pick and AppStorage.save: with a global save folder set, a game still plays the app's own save while that one holds a save, the global folder holds none, and saves-folder/<title id> doesn't say it lives there",
+    "Peanuts Native on a device: an empty <title id>.lock file can be beside each save, and it is not a save"
   ]
 }

@@ -114,7 +114,12 @@
     "frontend/drivers/platform_unix.c (Android): with shared storage writable, the default folders are in <shared>/RetroArch",
     "configuration.c libretro_directory: the folder of the installed cores",
     "core_info.c: the .info file of a core names it in corename, and the systems it plays in database",
-    "runtime_file.c runtime_log_init: with content_runtime_log, on by default, closing a game writes <runtime_log_directory, else playlists/logs>/<corename>/<game>.lrtl"
+    "runtime_file.c runtime_log_init: with content_runtime_log, on by default, closing a game writes <runtime_log_directory, else playlists/logs>/<corename>/<game>.lrtl",
+    "argosy-sigil 2.0.0 docs/sync.md \"Unclaimed saves\": a client passes the names that the player gave a game in claimed, and a later claim for another game moves the save",
+    "configuration.c config_load_file: savefile_directory and savestate_directory count only if path_is_directory accepts them, and system_directory has no such check",
+    "configuration.c: cloud_sync_enable, cloud_sync_driver and webdav_url say if and where RetroArch syncs",
+    "configuration.c config_load_override: override files are <config folder>/<core name>/<core name>.cfg, <content folder name>.cfg and <game name>.cfg, appended in that order",
+    "file_path_special.c APPLICATION_SPECIAL_DIRECTORY_CONFIG: the config folder is rgui_config_directory, else the folder retroarch.cfg is in; frontend/drivers/platform_unix.c sets Android's default to config"
   ],
   "zipped": [
     "gb",

@@ -6,6 +6,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- If more than one of your emulators can play a game that has no save, SaveHalla now names all of them.
+
 ### Fixed
 
 - The clock and icons at the top of the screen are now light in Android's light theme too, so you can read

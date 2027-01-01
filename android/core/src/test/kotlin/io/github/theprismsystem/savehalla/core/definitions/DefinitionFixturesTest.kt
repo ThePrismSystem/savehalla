@@ -18,7 +18,7 @@ class DefinitionFixturesTest {
 
     private fun readerFor(id: String): (String) -> String? =
         { path ->
-            File(fixture(id), path).takeIf { it.isFile }?.readText()
+            File(fixture(id), path.removePrefix("{root}/")).takeIf { it.isFile }?.readText()
         }
 
     /** Reads the fixture's copies of files in the emulator's private folder. */
@@ -71,7 +71,7 @@ class DefinitionFixturesTest {
     @Test
     fun pcsx2StateSlot() {
         val game = GameIdentity("ps2", "SLUS-20152", "BASLUS-20152", "SLUS_201.52", 0)
-        val rule = definition("pcsx2").states.single()
+        val rule = definition("nethersx2").states.single()
         assertEquals(1, rule.matches("SLUS-20152 (1A2B3C4D).01.p2s", game))
         assertNull(rule.matches("SLUS-20152 (1A2B3C4D).01.p2s.backup", game))
     }
@@ -104,7 +104,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun pcsx2OptionsFromFixture() {
-        val options = definition("pcsx2").readOptions(appReader("pcsx2"))
+        val options = definition("nethersx2").readOptions(appReader("nethersx2"))
         assertEquals(mapOf("Slot1_Filename" to "Mcd001.ps2", "Slot2_Filename" to "Mcd002.ps2"), options)
     }
 
@@ -151,7 +151,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun armsx2ReadsItsSystemFolder() {
-        val source = definition("pcsx2").saveRootFrom.first()
+        val source = definition("armsx2").saveRootFrom.first()
         val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
         assertEquals("/storage/1234-ABCD/Android/data/com.armsx2/files", source.rootFrom(prefs))
         // Older versions stored the chosen folder as a document tree link.
@@ -161,7 +161,7 @@ class DefinitionFixturesTest {
         assertEquals("${PathTemplate.SHARED}/PCSX2", source.rootFrom(legacy))
         assertEquals(
             mapOf("memcards" to "/storage/1234-ABCD/PS2/cards", "sstates" to "/data/root/mystates"),
-            moved("pcsx2", "armsx2"),
+            moved("armsx2", "armsx2"),
         )
     }
 
@@ -196,7 +196,7 @@ class DefinitionFixturesTest {
         return definition(id)
             .gameFolders
             .filter { it.file.substringAfterLast('.') == file.substringAfterLast('.') }
-            .flatMap { it.read(text) }
+            .flatMap { it.folders(text) }
             .distinct()
     }
 
@@ -225,7 +225,7 @@ class DefinitionFixturesTest {
     fun pcsx2ReadsItsGameFolders() {
         assertEquals(
             listOf("/storage/emulated/0/PS2"),
-            folders("pcsx2", "shared_prefs/xyz.aethersx2.android_preferences.xml"),
+            folders("nethersx2", "shared_prefs/xyz.aethersx2.android_preferences.xml"),
         )
     }
 
@@ -234,20 +234,20 @@ class DefinitionFixturesTest {
         val prefs = File(fixture("armsx2"), "shared_prefs/ARMSX2.xml").readText()
         assertEquals(
             listOf("/storage/emulated/0/PS2", "/storage/1234-ABCD/PS2 Games"),
-            definition("pcsx2").gameFolders.flatMap { it.read(prefs) }.distinct(),
+            definition("armsx2").gameFolders.flatMap { it.folders(prefs) }.distinct(),
         )
         // Versions before the folder list kept one folder under "roms".
         val legacy = "<map><string name=\"roms\">/storage/emulated/0/Old PS2</string></map>"
         assertEquals(
             listOf("/storage/emulated/0/Old PS2"),
-            definition("pcsx2").gameFolders.flatMap { it.read(legacy) },
+            definition("armsx2").gameFolders.flatMap { it.folders(legacy) },
         )
     }
 
     @Test
     fun armsx2ReadsItsCardNamesFromItsOwnSettingsFile() {
         // Without its preferences, ARMSX2's PCSX2-Android.ini names the cards.
-        assertEquals("SLES-50001.ps2", definition("pcsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
+        assertEquals("SLES-50001.ps2", definition("armsx2").readOptions(readerFor("armsx2"))["Slot1_Filename"])
     }
 
     @Test
@@ -256,14 +256,14 @@ class DefinitionFixturesTest {
         val read = { path: String ->
             File(fixture("armsx2"), path.removePrefix("{app_data}/")).takeIf { it.isFile }?.readText()
         }
-        val options = definition("pcsx2").readOptions(read)
+        val options = definition("armsx2").readOptions(read)
         assertEquals("Armsx2.ps2", options["Slot1_Filename"])
         assertEquals("Mcd002.ps2", options["Slot2_Filename"])
     }
 
     @Test
     fun armsx2PerGameCardsReplaceOnlyTheDefaultCard() {
-        val pcsx2 = definition("pcsx2")
+        val pcsx2 = definition("armsx2")
         val game = GameIdentity("ps2", "SCUS-97199", "SCUS-97199", "SCUS-97199", 0)
         val slot = { own: Boolean, card: String?, id: GameIdentity ->
             val options = listOfNotNull(card?.let { "Slot1_Filename" to it }).toMap()
@@ -286,7 +286,7 @@ class DefinitionFixturesTest {
 
     @Test
     fun pcsx2GameSettingsMoveItsCard() {
-        val pcsx2 = definition("pcsx2")
+        val pcsx2 = definition("nethersx2")
         val list = "{app_data}/cache/gamelist.cache"
         assertEquals(
             GameSettingsFiles("gamesettings", GameSettingsNaming.SERIAL_CRC, gameList = list),
@@ -325,8 +325,8 @@ class DefinitionFixturesTest {
         val vita3k = definition("vita3k")
         assertEquals(listOf("{android_data}/files/vita"), vita3k.saveRoot)
         val config = File(fixture("vita3k"), "config.yml").readText()
-        assertEquals("/storage/1234-ABCD/Vita3K", vita3k.saveRootFrom.first().read(config))
-        assertEquals("01", requireNotNull(vita3k.profileFrom).read(config))
+        assertEquals("/storage/1234-ABCD/Vita3K", vita3k.saveRootFrom.first().rootFrom(config))
+        assertEquals("01", requireNotNull(vita3k.profileFrom).value(config))
     }
 
     @Test
@@ -351,9 +351,7 @@ class DefinitionFixturesTest {
         assertEquals(listOf("{android_data}/files/config"), armsx3.saveRoot)
         assertEquals(
             SaveRootSource(
-                "{app_data}/shared_prefs/ARMSX2.xml",
-                SourceFormat.PREFS_XML,
-                "systemDir",
+                Setting("{app_data}/shared_prefs/ARMSX2.xml", SettingFormat.PREFS, "systemDir"),
                 subfolder = "config",
             ),
             armsx3.saveRootFrom.single(),
@@ -558,8 +556,8 @@ class DefinitionFixturesTest {
 
     @Test
     fun ppssppDuoReadsItsMemoryStickFolder() {
-        val duo = definition("ppsspp-duo")
-        assertEquals(listOf("org.ppsspp.ppssppduo"), duo.packages)
+        val duo = definition("ppsspp")
+        assertEquals("PPSSPP Duo", duo.names["org.ppsspp.ppssppduo"])
         assertEquals("ppsspp_standalone", duo.layout)
         val tree = "6B10-F074%3Aroms%2Fpsp"
         val link = "content://com.android.externalstorage.documents/tree/$tree/document/$tree"

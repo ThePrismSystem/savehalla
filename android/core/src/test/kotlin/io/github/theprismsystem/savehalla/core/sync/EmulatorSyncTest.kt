@@ -11,7 +11,8 @@ import io.github.theprismsystem.savehalla.core.definitions.GameSettingsNaming
 import io.github.theprismsystem.savehalla.core.definitions.PerGameFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveFolders
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
-import io.github.theprismsystem.savehalla.core.definitions.SourceFormat
+import io.github.theprismsystem.savehalla.core.definitions.Setting
+import io.github.theprismsystem.savehalla.core.definitions.SettingFormat
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
@@ -144,7 +145,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     fun theEmulatorsOwnProfileIsUsedUntilThePlayerPicksOne() {
         val withProfile =
             dolphin.copy(
-                profileFrom = SaveRootSource("{root}/config.yml", SourceFormat.YAML_KEY, "user-id"),
+                profileFrom = Setting("{root}/config.yml", SettingFormat.YAML, "user-id"),
             )
         write("config.yml", "user-id: 01\n")
         write(gci)
@@ -390,7 +391,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val moved = File(dir, "moved").apply { mkdirs() }
         write(gci, under = moved)
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
-        sync(listOf(dolphin.copy(saveRootFrom = listOf(SaveRootSource(pointer.path, SourceFormat.TEXT)))))
+        sync(listOf(dolphin.copy(saveRootFrom = listOf(SaveRootSource(Setting(pointer.path, SettingFormat.TEXT))))))
         assertEquals(moved.path, requests.single().saveRoot)
     }
 
@@ -459,7 +460,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val card = File(dir, "sdcard").apply { mkdirs() }
         write(gci, under = card)
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(card.path + "\n") }
-        val definition = dolphin.copy(saveRootFrom = listOf(SaveRootSource(pointer.path, SourceFormat.TEXT)))
+        val definition = dolphin.copy(saveRootFrom = listOf(SaveRootSource(Setting(pointer.path, SettingFormat.TEXT))))
         sync(listOf(definition))
         assertEquals(mapOf(pkg to card.path), records.read().saveRoots)
         card.renameTo(File(dir, "card removed"))
@@ -480,7 +481,10 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         write(gci, under = moved)
         write("Config/Dolphin.ini", "[General]\nISOPaths = 1\nISOPath0 = ${games.path}\n", under = moved)
         val pointer = File(dir, "memstick_dir.txt").apply { writeText(moved.path + "\n") }
-        val definition = withFolders.copy(saveRootFrom = listOf(SaveRootSource(pointer.path, SourceFormat.TEXT)))
+        val definition =
+            withFolders.copy(
+                saveRootFrom = listOf(SaveRootSource(Setting(pointer.path, SettingFormat.TEXT))),
+            )
         sync(listOf(definition))
         val before = records.read().saveRoots to settings.read().emulatorFolders
         unreadable += pointer.name
@@ -493,7 +497,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
     fun withoutTheEmulatorsFileTheUsualSaveRootIsUsed() {
         write(gci)
         val missing = File(dir, "memstick_dir.txt").path
-        sync(listOf(dolphin.copy(saveRootFrom = listOf(SaveRootSource(missing, SourceFormat.TEXT)))))
+        sync(listOf(dolphin.copy(saveRootFrom = listOf(SaveRootSource(Setting(missing, SettingFormat.TEXT))))))
         assertEquals(dolphin.saveRoot.first(), requests.single().saveRoot)
     }
 
@@ -511,7 +515,8 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         val global = File(dir, "sd/saves/switch")
         write("47534845/main", under = global)
         val settings = prefs("peanuts.xml", "save_dir" to global.path)
-        val folders = SaveFolders(global = SaveRootSource(settings.path, SourceFormat.PREFS_XML, "save_dir"))
+        val folders =
+            SaveFolders(global = SaveRootSource(Setting(settings.path, SettingFormat.PREFS, key = "save_dir")))
         sync(listOf(dolphin.copy(layout = "peanuts", saveFolders = folders)))
         val request = requests.single()
         assertEquals(listOf("saves/47534845/main"), request.listing.filter { it.startsWith("saves/") })

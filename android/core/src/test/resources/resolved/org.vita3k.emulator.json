@@ -1,0 +1,71 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/org.vita3k.emulator/files/vita",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita"
+  }
+ },
+ {
+  "name": "save root 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0",
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/config.yml": "pref-path: /storage/1234-ABCD/root0\n"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "profile",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/config.yml": "user-id: Value0.ps2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita",
+   "profile": "Value0.ps2"
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/config.yml": "user-id: Value0.ps2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita",
+   "profile": "Value0.ps2"
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.vita3k.emulator/files/config.yml": "user-id: Value0.ps2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.vita3k.emulator/files/vita",
+   "profile": "Value0.ps2"
+  }
+ }
+]

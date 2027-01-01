@@ -22,9 +22,11 @@
   ],
   "saveRootFrom": [
     {
-      "file": "{android_data}/files/config.yml",
-      "format": "yaml-key",
-      "key": "pref-path"
+      "setting": {
+        "file": "{android_data}/files/config.yml",
+        "format": "yaml",
+        "key": "pref-path"
+      }
     }
   ],
   "folderGames": [
@@ -35,7 +37,7 @@
   ],
   "profileFrom": {
     "file": "{android_data}/files/config.yml",
-    "format": "yaml-key",
+    "format": "yaml",
     "key": "user-id"
   },
   "sources": [

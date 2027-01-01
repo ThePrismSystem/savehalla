@@ -209,7 +209,7 @@ class SigilRoundTripDeviceTest {
         val names =
             DefinitionLoader
                 .loadAll()
-                .single { it.id == "pcsx2" }
+                .single { it.id == "armsx2" }
                 .options
                 .map { it.option }
         assertTrue("Slot1_Filename" in names, names.toString())

@@ -1,0 +1,18 @@
+{
+  "platforms": [
+    "ps3"
+  ],
+  "extensions": {
+    "ps3": [
+      "iso",
+      "pkg"
+    ]
+  },
+  "folderGames": [
+    "PS3_GAME/PARAM.SFO",
+    "PARAM.SFO"
+  ],
+  "installedGames": [
+    "dev_hdd0/game"
+  ]
+}

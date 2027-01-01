@@ -29,14 +29,18 @@
   "saveRoot": [],
   "saveRootFrom": [
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "key": "CITRA_DIRECTORY"
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "key": "CITRA_DIRECTORY"
+      }
     },
     {
-      "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
-      "key": "LIME3DS_DIRECTORY"
+      "setting": {
+        "file": "{app_data}/shared_prefs/{package}_preferences.xml",
+        "format": "prefs",
+        "key": "LIME3DS_DIRECTORY"
+      }
     }
   ],
   "states": [
@@ -49,12 +53,12 @@
   "gameFolders": [
     {
       "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-xml",
+      "format": "prefs",
       "key": "game_path"
     },
     {
       "file": "{app_data}/shared_prefs/{package}_preferences.xml",
-      "format": "prefs-json-list",
+      "format": "prefs-list",
       "key": "game_paths"
     }
   ],
@@ -65,6 +69,7 @@
     "argosy-sigil docs/platforms/3ds.md: azahar save paths under sdmc",
     "src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt: the game folder is the default preferences' game_path",
     "rfandango/azahar-rf src/android/app/build.gradle.kts and src/android/app/src/main/java/org/citra/citra_emu/utils/GameFolders.kt: Azahar RF's default (vanilla) build is io.github.rfandango.azahar; it keeps every game folder as game_paths, a JSON list in the default preferences, and the first one as game_path too",
-    "src/android/app/src/main/java/org/citra/citra_emu/utils/CitraDirectoryUtils.kt: Lime3DS kept the user folder as LIME3DS_DIRECTORY, which Azahar takes over on an upgrade"
+    "src/android/app/src/main/java/org/citra/citra_emu/utils/CitraDirectoryUtils.kt: Lime3DS kept the user folder as LIME3DS_DIRECTORY, which Azahar takes over on an upgrade",
+    "argosy-sigil 2.0.0 docs/platforms/3ds.md: the extdata folder is the title ID shifted right 8 bits; a title with another ID or shared extdata syncs its data folder only"
   ]
 }

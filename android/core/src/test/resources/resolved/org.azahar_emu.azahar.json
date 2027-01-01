@@ -1,0 +1,134 @@
+[
+ {
+  "name": "save root 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"CITRA_DIRECTORY\">/storage/1234-ABCD/root0</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "save root 0 as a link",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root0"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"CITRA_DIRECTORY\">content://com.android.externalstorage.documents/tree/1234-ABCD%3Aroot0</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "save root 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root1"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"LIME3DS_DIRECTORY\">/storage/1234-ABCD/root1</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root1",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "save root 1 as a link",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/root1"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"LIME3DS_DIRECTORY\">content://com.android.externalstorage.documents/tree/1234-ABCD%3Aroot1</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root1",
+   "isNamed": true
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/root0"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"CITRA_DIRECTORY\">/storage/1234-ABCD/root0</string><string name=\"game_path\">/storage/1234-ABCD/moved0</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true,
+   "games": [
+    "/storage/1234-ABCD/moved0"
+   ]
+  }
+ },
+ {
+  "name": "games 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved1",
+   "/storage/1234-ABCD/root0"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"CITRA_DIRECTORY\">/storage/1234-ABCD/root0</string><string name=\"game_paths\">[\"/storage/1234-ABCD/moved1\", \"/storage/1234-ABCD/moved1 2\"]</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true,
+   "games": [
+    "/storage/1234-ABCD/moved1",
+    "/storage/1234-ABCD/moved1 2"
+   ]
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/moved1",
+   "/storage/1234-ABCD/root0"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"CITRA_DIRECTORY\">/storage/1234-ABCD/root0</string><string name=\"game_path\">/storage/1234-ABCD/moved0</string><string name=\"game_paths\">[\"/storage/1234-ABCD/moved1\", \"/storage/1234-ABCD/moved1 2\"]</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true,
+   "games": [
+    "/storage/1234-ABCD/moved0",
+    "/storage/1234-ABCD/moved1",
+    "/storage/1234-ABCD/moved1 2"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/1234-ABCD/root0"
+  ],
+  "files": {
+   "/data/data/org.azahar_emu.azahar/shared_prefs/org.azahar_emu.azahar_preferences.xml": "<map><string name=\"CITRA_DIRECTORY\">/storage/1234-ABCD/root0</string><string name=\"game_path\">/storage/1234-ABCD/moved0</string><string name=\"game_paths\">[\"/storage/1234-ABCD/moved1\", \"/storage/1234-ABCD/moved1 2\"]</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/root0",
+   "isNamed": true,
+   "games": [
+    "/storage/1234-ABCD/moved0",
+    "/storage/1234-ABCD/moved1",
+    "/storage/1234-ABCD/moved1 2"
+   ]
+  }
+ }
+]
