@@ -1,11 +1,11 @@
 ---
 # savehalla-g28h
 title: A save can go to RomM twice when two emulators with the same save sync at once
-status: todo
+status: in-progress
 type: bug
 priority: low
 created_at: 2027-01-01T02:52:13Z
-updated_at: 2027-01-01T06:21:26Z
+updated_at: 2027-01-01T06:35:09Z
 parent: savehalla-ps7n
 ---
 

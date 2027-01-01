@@ -1,11 +1,11 @@
 ---
 # savehalla-j76s
 title: The A button's label is wrong while a console heading has the focus
-status: todo
+status: in-progress
 type: bug
 priority: low
 created_at: 2027-01-01T02:51:24Z
-updated_at: 2027-01-01T06:21:26Z
+updated_at: 2027-01-01T06:35:09Z
 parent: savehalla-ps7n
 ---
 

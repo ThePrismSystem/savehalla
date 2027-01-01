@@ -1,11 +1,11 @@
 ---
 # savehalla-w5jm
 title: Status bar icons are dark on SaveHalla's dark screens
-status: todo
+status: in-progress
 type: bug
 priority: normal
 created_at: 2026-12-31T22:16:51Z
-updated_at: 2027-01-01T06:21:26Z
+updated_at: 2027-01-01T06:35:09Z
 parent: savehalla-ps7n
 ---
 

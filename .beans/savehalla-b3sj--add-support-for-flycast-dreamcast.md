@@ -1,11 +1,11 @@
 ---
 # savehalla-b3sj
 title: Add support for more emulators
-status: in-progress
+status: todo
 type: feature
 priority: normal
 created_at: 2026-12-30T17:35:30Z
-updated_at: 2027-01-01T06:21:26Z
+updated_at: 2027-01-01T06:35:09Z
 parent: savehalla-ps7n
 ---
 
