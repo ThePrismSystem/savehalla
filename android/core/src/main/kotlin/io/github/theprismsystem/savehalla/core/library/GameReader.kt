@@ -17,7 +17,9 @@ class GameReader internal constructor(
      * emulator's key is here since.
      */
     fun isUnread(game: LocalGame): Boolean =
+        // Only the helper can open a file in an emulator's own folder.
         !game.isFolder &&
+            game.installedBy == null &&
             (game.identifiedBy != version || (game.identity == null && !game.triedKey && keys.mayOpen(game.platform)))
 
     /** [game] with its ID read, if this version hasn't yet. As it was if the file can't be read. */

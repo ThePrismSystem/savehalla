@@ -259,6 +259,24 @@ class SaveFamiliesDeviceTest {
         )
     }
 
+    /** RetroArch's cores have the clock of a cart apart. Standalone mGBA, and so PokeDaisy, has it at the end. */
+    @Test
+    fun gameBoyAndAdvance() {
+        fun sides(
+            size: Int,
+            vararg cores: String,
+        ) = cores.map { Side(it, put = ownFile(".srm") { _, fill -> ByteArray(size) { fill } }) } +
+            Side("mgba_standalone", put = ownFile(".sav") { _, fill -> ByteArray(size) { fill } })
+        listOf("gb", "gbc").forEach { console ->
+            check(
+                console,
+                "POKEMON_GLDAAUE" to "ZELDA",
+                sides = sides(GB_SAVE, "gambatte", "mgba", "sameboy", "vbam"),
+            )
+        }
+        check("gba", "BPEE" to "AMTE", sides = sides(GBA_SAVE, "mgba", "gpsp", "vba_next", "vbam"))
+    }
+
     /** RetroArch's core keeps every kind of save in one file, with SRAM after the EEPROM and four controller paks. */
     @Test
     fun nintendo64() {
@@ -303,6 +321,8 @@ class SaveFamiliesDeviceTest {
 
     private companion object {
         const val PS3_USER = "dev_hdd0/home/00000001"
+        const val GB_SAVE = 0x8000
+        const val GBA_SAVE = 0x20000
         const val DS_SAVE = 8192
     }
 }

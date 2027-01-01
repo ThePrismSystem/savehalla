@@ -1,11 +1,13 @@
 package io.github.theprismsystem.savehalla.core.filesaves
 
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.definitions.SaveName
 import io.github.theprismsystem.savehalla.core.definitions.SavePlace
+import io.github.theprismsystem.savehalla.core.definitions.SaveSearch
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
@@ -39,14 +41,42 @@ class FileSavePlanner(
         val settings: String,
     )
 
-    /** The games grouped by save folder. Throws when the chosen folder is one SaveHalla can't reach. */
-    suspend fun plan(all: List<LocalGame>): CorePlan.Groups {
+    /**
+     * The games of [all] grouped by save folder, for an emulator with the save root [root]. Throws when the chosen
+     * folder is one SaveHalla can't reach.
+     */
+    suspend fun plan(
+        all: List<LocalGame>,
+        root: String? = null,
+    ): CorePlan.Groups {
         val games =
             all.filter { (saves.name != SaveName.N64_HASH || it.n64 != null) && (saves.archives || !isArchive(it)) }
+        return saves.search?.let { searched(games, it, root) } ?: placed(games)
+    }
+
+    private suspend fun searched(
+        games: List<LocalGame>,
+        search: SaveSearch,
+        root: String?,
+    ): CorePlan.Groups {
+        val prefs = PrefsXml(saves.file?.let { access.readSettings(PathTemplate.resolve(it, pkg)) })
+        val app = PathTemplate.resolve(saves.appFolder, pkg, root = root)
+        val folders = SearchedFolders(access, saves, search, prefs, app)
+        // The console of a disc image isn't known until it was opened. Those consoles have no saves named after files.
+        val places = games.filter { it.platform in saves.cores }.groupBy { folders.placeOf(it) }
+        val groups =
+            places.mapNotNull { (place, held) ->
+                place?.let { group(Folder(it.first, false, it.second, null), held, false) }
+            }
+        val leftOut = places[null].orEmpty().associate { it.path to LeftOut.NO_CARD }
+        return CorePlan.Groups(groups, emptySet(), leftOut, waiting = leftOut.keys)
+    }
+
+    private suspend fun placed(games: List<LocalGame>): CorePlan.Groups {
         val profile = profile()
         val prefs = PrefsXml(saves.file?.let { access.readSettings(path(it, profile)) })
         val chosen = saves.folderKey?.let(prefs::text)
-        val place = placeOf(prefs, chosen)
+        val place = saves.placeOf(prefs, chosen)
         val app = path(saves.appFolder, profile)
         val inApp = if (looksInApp) timesIn(app) else emptyMap()
         val layouts = layouts(prefs, profile, games, inApp)
@@ -73,14 +103,6 @@ class FileSavePlanner(
     /** Whether the files in the app's folder tell where a game's save is, or which one it is. */
     private val looksInApp =
         saves.movesOut || saves.workingCopies != null || saves.cores.any { it.value.orNewer.isNotEmpty() }
-
-    private fun placeOf(
-        prefs: PrefsXml,
-        chosen: String?,
-    ): SavePlace {
-        val wanted = saves.placeKey?.let(prefs::value)?.let(saves.places::get) ?: saves.place
-        return if (wanted == SavePlace.CHOSEN && chosen == null) saves.unchosen else wanted
-    }
 
     /** The folder of each game's save in [place], null for the app's own. Null when the chosen folder is no path. */
     private fun folders(
@@ -195,6 +217,14 @@ class FileSavePlanner(
     }
 }
 
+private fun FileSaves.placeOf(
+    prefs: PrefsXml,
+    chosen: String?,
+): SavePlace {
+    val wanted = placeKey?.let(prefs::value)?.let(places::get) ?: place
+    return if (wanted == SavePlace.CHOSEN && chosen == null) unchosen else wanted
+}
+
 private fun isArchive(game: LocalGame) = game.path.substringAfterLast('.').lowercase() in setOf("zip", "7z")
 
 internal fun stemOf(game: LocalGame) = game.path.substringAfterLast('/').substringBeforeLast('.')
@@ -211,7 +241,7 @@ private fun folderOf(
 /** The ending of a save's name in one of sigil's layouts that [FileSaves] can have. */
 internal fun endingOf(layout: String): String =
     when (layout) {
-        "melonds" -> ".sav"
+        "melonds", "mgba_standalone" -> ".sav"
         "desmume" -> ".dsv"
         else -> ".srm"
     }

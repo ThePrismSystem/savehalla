@@ -173,9 +173,9 @@ Vita Native goes to PR 6. Its slot files have other names than those of Vita3K, 
 
 ## PR 8: PokeDaisy (`feat/pokedaisy`)
 
-- [ ] WiiDS's Galaxy and Sunshine. Each needs a group of its own.
-- [ ] `EmulatorSync` takes redirects and groups in one run. Test `aGroupFollowsItsRedirects`.
-- [ ] The save folders in PokeDaisy's order: one game's folder, the saves folder, the "also look in" folders. A DS game looks beside the game first.
+- [x] WiiDS's Galaxy, Sunshine and four more games. `EmulatorDefinition.parts` has a place and a layout for each.
+- [x] `EmulatorSync` takes redirects and groups in one run. Test `aGameWithAPlaceOfItsOwnSyncsBesideTheOthers`.
+- [x] The save folders in PokeDaisy's order: one game's folder, the saves folder, the "also look in" folders. A DS game looks beside the game first.
 
 ## PR 9: how to add a fork (`docs/add-an-emulator`)
 

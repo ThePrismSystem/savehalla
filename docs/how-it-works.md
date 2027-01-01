@@ -187,9 +187,12 @@ These emulators can use the saves of one another:
 |---|---|
 | PlayStation | DuckStation, ARMSX1, Lemuroid, RetroArch (SwanStation, Beetle PSX, Beetle PSX HW, PCSX ReARMed) |
 | PSP | PPSSPP, RetroArch (PPSSPP) |
-| Nintendo DS | WatermelonDS, melonDS, SeedlessDS, Lemuroid, RetroArch (melonDS, melonDS DS, DeSmuME) |
+| Game Boy, Game Boy Color | PokeDaisy, Lemuroid, RetroArch (Gambatte, mGBA, SameBoy, VBA-M) |
+| Game Boy Advance | PokeDaisy, Lemuroid, RetroArch (mGBA, gpSP, VBA Next, VBA-M) |
+| Nintendo DS | WatermelonDS, melonDS, SeedlessDS, PokeDaisy, Lemuroid, RetroArch (melonDS, melonDS DS, DeSmuME) |
 | Nintendo 64 | Gopher64, Joey64, Lemuroid, RetroArch (Mupen64Plus-Next) |
-| 3DS | Azahar, 3comp, Pocket Native, ctrnative |
+| 3DS | Azahar, 3comp, Pocket Native, ctrnative, PokeDaisy |
+| GameCube | Dolphin, PokeDaisy |
 | Wii | Dolphin, WiiDS |
 | PS3 | aPS3e, ARMSX3, RPCSX |
 | Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native |

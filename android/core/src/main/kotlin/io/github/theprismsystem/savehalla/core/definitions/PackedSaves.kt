@@ -15,14 +15,20 @@ data class PackedSaves(
     val lowerCase: Boolean = false,
     /** What a unit calls each game, when another device can have another name for the same one. */
     val unitId: String? = null,
+    /** The IDs on the discs of the only games with these [files], such as `GMSE01`. The files don't name them. */
+    val games: List<String> = emptyList(),
 ) {
     /** The folders that have the saves of all games, without the save root itself. */
-    val folders: List<String> get() = files.map { GamePath(it).fixed }.filter { it.isNotEmpty() }.distinct()
+    val folders: List<String>
+        get() = files.map { GamePath(it).fixed.trimEnd('/') }.filter { it.isNotEmpty() }.distinct()
 
     /** The files of every game. */
     val ofAny: PackedFiles by lazy { named(GamePart.entries.associateWith { "*" }) }
 
+    fun isFor(game: GameIdentity): Boolean = games.isEmpty() || "${game.rawSerial}${game.maker.orEmpty()}" in games
+
     fun of(game: GameIdentity): PackedFiles {
+        if (!isFor(game)) return PackedFiles(emptyList())
         val parts =
             partsOf(game.titleId) + mapOf(GamePart.SAVE_ID to game.saveId, GamePart.SERIAL to game.rawSerial)
         return named(if (lowerCase) parts.mapValues { it.value.lowercase() } else parts)

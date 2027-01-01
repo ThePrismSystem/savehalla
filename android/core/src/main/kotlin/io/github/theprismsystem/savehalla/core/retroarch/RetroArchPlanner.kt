@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
+import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
 import io.github.theprismsystem.savehalla.core.sync.reaches
 
@@ -21,7 +22,8 @@ import io.github.theprismsystem.savehalla.core.sync.reaches
 data class CoreGroup(
     val definition: EmulatorDefinition,
     val root: String,
-    val saveFolder: String,
+    /** The folder below [root] with saves named after the games' files. Null for saves where the layout has them. */
+    val saveFolder: String?,
     val paths: Set<String>,
     /** The core's options that change which files it saves to. */
     val options: Map<String, String> = emptyMap(),
@@ -29,6 +31,8 @@ data class CoreGroup(
     val contents: Map<String, String> = emptyMap(),
     /** RetroArch uses this folder for states only while it can't use the one set, so what is there may be old. */
     val standsIn: Boolean = false,
+    /** Folders below [root] that the app has in another place. */
+    val redirects: Redirects = Redirects(emptyMap()),
 ) {
     /** This group with its states left alone. */
     fun withoutStates() = copy(definition = definition.copy(states = emptyList()))

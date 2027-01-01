@@ -7,12 +7,17 @@ import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
  * `SaveFamiliesDeviceTest` copies a save through each pair, so a layout goes in only with a case there.
  */
 object SaveFamilies {
+    private val GAME_BOY = setOf("gambatte", "mgba", "mgba_standalone", "sameboy", "vbam")
+
     private val FAMILIES =
         mapOf(
             "psx" to
                 setOf("duckstation", "armsx1", "swanstation", "mednafen_psx_hw", "mednafen_psx", "pcsx_rearmed"),
             "psp" to setOf("ppsspp_standalone", "ppsspp"),
             "nds" to setOf("melonds", "libretro", "melondsds", "desmume"),
+            "gb" to GAME_BOY,
+            "gbc" to GAME_BOY,
+            "gba" to setOf("mgba", "mgba_standalone", "gpsp", "vba_next", "vbam"),
             "n64" to setOf("mupen64plus_next", "mupen64plus_standalone"),
             "ps3" to setOf("aps3e", "armsx3", "rpcs3"),
             "xbox" to setOf("hakux", "x1box"),

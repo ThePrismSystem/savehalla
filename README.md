@@ -71,7 +71,8 @@ The screenshots show sample games. The screen has the same size as the top scree
 | 3comp | 3DS | No |
 | Pocket Native | 3DS | No |
 | ctrnative | 3DS | No |
-| WiiDS | Wii: Mario Kart Wii, New Super Mario Bros. Wii and Super Smash Bros. Brawl | No |
+| WiiDS | Wii and GameCube: nine games. [docs/emulators.md](docs/emulators.md#wiids) names them | No |
+| PokeDaisy | Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, 3DS, GameCube | No |
 | Citra MMJ | 3DS | No |
 | DuckStation | PlayStation | Yes |
 | ARMSX1 | PlayStation | No |

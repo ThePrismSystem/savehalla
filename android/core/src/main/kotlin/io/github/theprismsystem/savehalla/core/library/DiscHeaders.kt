@@ -6,11 +6,12 @@ import java.io.RandomAccessFile
 /**
  * [inner], with what it gets wrong about GameCube and Wii discs put right. It takes the format's name at the
  * start of a `.ciso` file for the game's ID, and any disc that starts with four letters for a GameCube game.
+ * The maker of a disc is read here too.
  */
 class DiscHeaders(
     private val inner: GameIdentifier,
 ) : GameIdentifier {
-    override val version: String get() = "${inner.version}+discs1"
+    override val version: String get() = "${inner.version}+discs2"
 
     override fun identify(
         path: String,
@@ -23,9 +24,28 @@ class DiscHeaders(
         return if (ciso != null) {
             ciso.identity
         } else {
-            inner.identify(path, platform)?.takeIf { it.platform != GAMECUBE || !isOtherDisc(path, it) }
+            inner
+                .identify(path, platform)
+                ?.takeIf { it.platform != GAMECUBE || !isOtherDisc(path, it) }
+                ?.let { if (it.platform == GAMECUBE || it.platform == WII) it.copy(maker = makerIn(path, it)) else it }
         }
     }
+
+    /** The maker on the disc at [path], when its header is where the formats that sigil reads have it. */
+    private fun makerIn(
+        path: String,
+        identity: GameIdentity,
+    ): String? =
+        RandomAccessFile(File(path), "r").use { file ->
+            val head = file.readOrNull(0, FORMAT)
+            val at =
+                when (head?.let { String(it, 0, Int.SIZE_BYTES, Charsets.ISO_8859_1) }) {
+                    "WBFS" -> 1L shl head[WBFS_SECTOR_AT].toInt().coerceIn(0, MAX_SHIFT)
+                    "RVZ\u0001", "WIA\u0001" -> RVZ_DISC
+                    else -> 0L
+                }
+            file.readOrNull(at, HEADER)?.takeIf { idIn(it) == identity.rawSerial }?.let(::makerOf)
+        }
 
     /** Whether [identity] is just the first letters of the file at [path], and that is no GameCube disc. */
     private fun isOtherDisc(
@@ -62,7 +82,22 @@ class DiscHeaders(
                 }
             if (id == null || !isDisc) return Found(null)
             val hex = id.toByteArray().joinToString("") { "%02X".format(it) }
-            return Found(GameIdentity(platform, hex, if (platform == WII) wiiFolder() else id, id, 0))
+            return Found(
+                GameIdentity(
+                    platform,
+                    hex,
+                    if (platform ==
+                        WII
+                    ) {
+                        wiiFolder()
+                    } else {
+                        id
+                    },
+                    id,
+                    0,
+                    maker = makerOf(header),
+                ),
+            )
         }
 
         /** The save folder Dolphin names after the ticket of the game's partition. Empty when it can't be read. */
@@ -127,6 +162,17 @@ class DiscHeaders(
         const val GAMECUBE_MAGIC_AT = 0x1C
         const val GAMECUBE_MAGIC = 0xC2339F3DL
         const val ID_LENGTH = 4
+        const val MAKER_LENGTH = 2
+
+        /** Enough of a file to know its format. A WBFS file has the size of its sectors, as a power of two, here. */
+        const val FORMAT = 9
+        const val WBFS_SECTOR_AT = 8
+        const val MAX_SHIFT = 30
+
+        /** Where RVZ and WIA files have a copy of the disc's header (Dolphin's WIABlob.h). */
+        const val RVZ_DISC = 0x58L
+
+        fun makerOf(header: ByteArray): String = String(header, ID_LENGTH, MAKER_LENGTH, Charsets.ISO_8859_1)
 
         /** The game's ID at the start of a disc, or null when that can't be one. */
         fun idIn(header: ByteArray): String? =

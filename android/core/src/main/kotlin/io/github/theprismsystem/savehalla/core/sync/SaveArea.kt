@@ -77,9 +77,10 @@ internal sealed class SaveArea(
         snapshot: SaveSnapshot,
         cardIds: (String) -> List<String>,
     ) : SaveArea(group.definition, snapshot, cardIds) {
+        private val folder = checkNotNull(group.saveFolder)
         private val files =
-            snapshot.files.filter { it.startsWith("${group.saveFolder}/") }.map {
-                it.removePrefix("${group.saveFolder}/")
+            snapshot.files.filter { it.startsWith("$folder/") }.map {
+                it.removePrefix("$folder/")
             }
 
         /** Lower-case, as a state counts whatever the case of its name. [holds] decides. */
@@ -90,7 +91,7 @@ internal sealed class SaveArea(
         private val needsIds = files.any(SaveClaims::needsId)
         private val saves =
             SaveSnapshot(
-                snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, group.saveFolder) } },
+                snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, folder) } },
             )
 
         /** Whether [game] can have a save here, going by its name. */
@@ -100,7 +101,7 @@ internal sealed class SaveArea(
         fun holds(game: LocalGame): Boolean {
             val platform = game.platform ?: definition.platforms.first()
             val target = GameTarget(game, 0, contentOf(game)).withStemIdentity(platform)
-            val located = SaveLocator.locateByStem(listOf(target), saves, group.saveFolder, cardIds)
+            val located = SaveLocator.locateByStem(listOf(target), saves, folder, cardIds)
             return located.values.any { it.isNotEmpty() } || hasState(target)
         }
 

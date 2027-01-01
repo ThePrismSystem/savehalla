@@ -64,13 +64,28 @@ class DiscHeadersTest {
         read = GameIdentity("gamecube", "4349534F", "CISO", "CISO", 0)
         val file = ciso(mapOf(0 to gameCube("GRSEAF")))
         assertEquals(
-            GameIdentity("gamecube", "47525345", "GRSE", "GRSE", 0),
+            GameIdentity("gamecube", "47525345", "GRSE", "GRSE", 0, maker = "AF"),
             identifier.identify(file.path, "gamecube"),
         )
         assertNull(identifier.identify(file.path, "wii"))
         // A PSP .cso file starts the same, and is sigil's to read.
         read = GameIdentity("psp", "ULUS10041", "ULUS10041", "ULUS-10041", 0)
         assertEquals(read, identifier.identify(file.path, "psp"))
+    }
+
+    @Test
+    fun aModOfAGameHasAnotherMaker() {
+        val disc = { maker: String -> gameCube("GMSE$maker").copyOf(0x20) }
+        read = GameIdentity("gamecube", "474D5345", "GMSE", "GMSE", 0)
+        val makerOf = { bytes: ByteArray ->
+            identifier.identify(File(dir, "game").apply { writeBytes(bytes) }.path, "gamecube")?.maker
+        }
+        assertEquals("01", makerOf(disc("01")))
+        assertEquals("04", makerOf(disc("04")))
+        assertEquals("04", makerOf("RVZ\u0001".toByteArray().copyOf(0x58) + disc("04")))
+        assertEquals("04", makerOf("WBFS".toByteArray().copyOf(0x200).also { it[8] = 9 } + disc("04")))
+        assertNull(makerOf("other".toByteArray().copyOf(0x40)))
+        assertNull(makerOf(byteArrayOf(1)))
     }
 
     @Test
@@ -85,7 +100,7 @@ class DiscHeadersTest {
         partition.putInt(0x1E0, 0x525A5445)
         val file = ciso(mapOf(0 to wii("RZTE01"), 2 to table, 4 to partition))
         assertEquals(
-            GameIdentity("wii", "525A5445", "00010004/525a5445", "RZTE", 0),
+            GameIdentity("wii", "525A5445", "00010004/525a5445", "RZTE", 0, maker = "01"),
             identifier.identify(file.path, "wii"),
         )
         assertNull(identifier.identify(file.path, "gamecube"))
@@ -125,7 +140,7 @@ class DiscHeadersTest {
     fun aGameCubeDiscKeepsWhatSigilRead() {
         read = GameIdentity("gamecube", "47534845", "GSHE", "GSHE", 0)
         val disc = File(dir, "disc.iso").apply { writeBytes(gameCube("GSHE01")) }
-        assertEquals(read, identifier.identify(disc.path, "gamecube"))
+        assertEquals(read?.copy(maker = "01"), identifier.identify(disc.path, "gamecube"))
         // A compressed disc starts with its format's own name, so there's no disc header to check.
         val rvz = File(dir, "disc.rvz").apply { writeBytes(header("RVZ\u0001")) }
         assertEquals(read, identifier.identify(rvz.path, "gamecube"))
@@ -135,7 +150,7 @@ class DiscHeadersTest {
 
     @Test
     fun gamesAreReadAgainWithThisReader() {
-        assertEquals("2.0.0+discs1", identifier.version)
+        assertEquals("2.0.0+discs2", identifier.version)
     }
 
     private companion object {

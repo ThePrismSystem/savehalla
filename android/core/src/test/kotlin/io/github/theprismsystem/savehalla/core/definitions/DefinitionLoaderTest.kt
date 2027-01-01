@@ -53,6 +53,7 @@ class DefinitionLoaderTest {
                 "pico8",
                 "play",
                 "pocket-native",
+                "pokedaisy",
                 "ppsspp",
                 "retroarch",
                 "rpcsx",

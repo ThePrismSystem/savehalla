@@ -110,13 +110,41 @@ Some emulators can use the saves of one another. The list is in
 ## WiiDS
 
 - Packages: `io.github.maddex712.wiids`
-- Games: Mario Kart Wii (Europe), New Super Mario Bros. Wii (USA) and Super Smash Bros. Brawl (USA)
+- Games that use the same save as Dolphin: Mario Kart Wii (Europe), New Super Mario Bros. Wii (USA) and Super Smash Bros. Brawl (USA)
+- Games with saves that only WiiDS can use: Super Mario Galaxy (USA), Super Mario Sunshine (USA), Mario Kart: Double Dash!! (USA), Pokémon XD (USA), Pokémon Colosseum (USA) and Animal Crossing: City Folk (Europe)
 - Save folder: each game has its own NAND folder: `{app_data}/files/WiiCompiled/NAND`, `{android_data}/files/nsmbw/NAND` and `{android_data}/files/brawl/NAND`. `nand_root` in the `Config.toml` file beside that folder can name a different one
 - Save layout in sigil: `dolphin_standalone`. The files of a save are the same as in Dolphin
+- Super Mario Galaxy: `title` in `nand`, `nand_slot1`, `nand_slot2`, `nand_slot3` and `nand_quick`, all in `{app_data}/files/galaxy`, and `{android_data}/files/galaxy/GalaxyData/saves`. SaveHalla always backs up and restores these folders together
+- The other games: `{android_data}/files/sms/saves/card-a`, and `saves` in `mkdd`, `pokemon-xd`, `pokemon-colosseum` and `city-folk`, which are in `{android_data}/files`
+- Save layouts of these games: `wiids-galaxy`, `wiids-sunshine`, `wiids-double-dash`, `wiids-pokemon-xd`, `wiids-pokemon-colosseum` and `wiids-city-folk`, which are SaveHalla's own
 - SaveHalla backs up and restores a game only after you start it one time in WiiDS
 - If you play New Super Mario Bros. Wii or Brawl from more than one set of files, such as a different dump or a mod, WiiDS has a save for each one in `Saves`. SaveHalla cannot tell which one is in use, so it leaves that game alone and tells you
-- Not synced: mods, such as Retro Rewind, MSMBWii and Project+. A mod has the game ID of the original game, but its save is different
+- Not synced: mods, such as Retro Rewind, MSMBWii, Eclipse, Kaizo Galaxy, Double Dash!! Plus, Pokémon XG and Project+. A mod has the game ID of the original game, but its save is different
+- SaveHalla reads the full ID of the disc, for example `GMSE01`, for the games with saves that only WiiDS can use. Thus it does not give the save of Super Mario Sunshine to Eclipse, which has the ID `GMSE04`
 - Not tested on a device with real saves
+
+## PokeDaisy
+
+These facts come from the source code of PokeDaisy 1.7.4-beta.1. SaveHalla was not tested with it on a device.
+
+- Packages: `com.pokedaisy.app`
+- Systems: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, 3DS, and GameCube from version 1.7.4
+- Settings: `{app_data}/shared_prefs/pokedaisy.xml`
+- Game folders: `roms_folders`, and `roms` in the app folder, where PokeDaisy puts the games that you import. SaveHalla cannot read the ID of a 3DS or GameCube game there, so keep the file of that game also in a folder that you chose in SaveHalla
+- App folder: `{android_data}/files`. If `{app_data}/files/storage-internal` is there, PokeDaisy could not make that folder, and it uses `{app_data}/files`
+- Game Boy, Game Boy Advance and Nintendo DS saves: `<game file name>.sav`, else `<game file name>.srm`. SaveHalla looks for them in the same order as PokeDaisy:
+  1. The folder that you set for that game (`romsavedir_<game file>`). If you set one, PokeDaisy looks only there.
+  2. For a Nintendo DS game, the folder of the game
+  3. The saves folder that you chose (`saves_dir_override`), else `saves` in the app folder
+  4. The folders in `extra_save_dirs`
+- If one of these folders is on an SD card that is not in the device, SaveHalla leaves the game alone until the card is back. It continues if it finds the save in an earlier folder.
+- A new save goes to the saves folder that you chose. If you did not choose one, it goes to the first folder in this list.
+- 3DS saves: as in Azahar, in `n3ds` in the app folder, or in the folder in `n3ds_dir_override`
+- GameCube saves: as in Dolphin, in `{android_data}/files/wii/user`
+- Save layouts in sigil: `mgba_standalone` (`mgba` for `.srm`), `melonds` (`libretro` for `.srm`), `azahar` and `dolphin_standalone`
+- SaveHalla backs up and restores 3DS and GameCube games only after you start a game of that system one time in PokeDaisy
+- Not synced: games in `.zip` and `.7z` files, Wii games, which the released app does not have, and the fan games for computers
+- Save states: not backed up
 
 ## Citra MMJ
 
