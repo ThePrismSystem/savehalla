@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.library.N64Rom
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import org.junit.After
@@ -47,6 +48,7 @@ class SigilRoundTripDeviceTest {
         val options: Map<String, String> = emptyMap(),
         val content: String = "Game (USA)",
         val name: String = layout,
+        val n64: (GameIdentity) -> N64Rom? = { null },
         /** What the emulator makes on its first start, before any save. */
         val install: (root: File) -> Unit = {},
         val put: Case.(root: File, saves: Map<GameIdentity, Byte>) -> Unit,
@@ -76,7 +78,9 @@ class SigilRoundTripDeviceTest {
             state: ByteArray? = null,
         ): CollectRequest {
             val file = if (of == game) content else "Other (USA)"
-            return CollectRequest(of, layout, "/roms/$file.chd", root.path, listing(root), options, null, state)
+            val rom = n64(of)
+            val listing = rom?.let { listing(root).map(it::forSigil) } ?: listing(root)
+            return CollectRequest(of, layout, "/roms/$file.chd", root.path, listing, options, null, state, n64 = rom)
         }
 
         fun collect(
@@ -385,6 +389,36 @@ class SigilRoundTripDeviceTest {
         assertEquals(setOf("T13301N.A1.bin"), case.roundTrip())
     }
 
+    @Test
+    fun flycastOwnUnits() {
+        val options = mapOf("PerGameVmu" to "yes")
+        val case =
+            Case("flycast_standalone", gundam, justice, options) { root, saves ->
+                saves.forEach { (of, fill) ->
+                    root.put("${of.titleId}_vmu_save_A1.bin", dreamcast(mapOf(of to fill)))
+                }
+            }
+        assertEquals(setOf("T13301N_vmu_save_A1.bin"), case.roundTrip())
+    }
+
+    @Test
+    fun flycastOneUnitForAll() {
+        val case =
+            Case("flycast_standalone", gundam, justice, mapOf("PerGameVmu" to "no")) { root, saves ->
+                root.put("vmu_save_A1.bin", dreamcast(saves))
+            }
+        assertEquals(setOf("vmu_save_A1.bin"), case.roundTrip())
+    }
+
+    @Test
+    fun gopher64() {
+        val case =
+            Case("mupen64plus_standalone", id("n64", "NSME"), id("n64", "NZLE"), n64 = ::n64) { root, saves ->
+                saves.forEach { (of, fill) -> root.put("${n64(of)?.saveName}.sra", n64Sram(fill)) }
+            }
+        assertEquals(setOf("${n64(case.game).saveName}.sra"), case.roundTrip())
+    }
+
     /** A folder sigil names differently from the emulator would leave its saves out of every sync. */
     @Test
     fun everyDefinitionsSaveFoldersAreKnown() {
@@ -427,6 +461,9 @@ class SigilRoundTripDeviceTest {
                 "pcsx2_standalone" to setOf("memcards"),
                 "peanuts" to setOf("saves"),
                 "ppsspp_standalone" to setOf("PSP/SAVEDATA"),
+                "flycast_standalone" to emptySet(),
+                "mupen64plus_next" to emptySet(),
+                "mupen64plus_standalone" to emptySet(),
                 "rpcs3" to setOf("dev_hdd0/home"),
                 "vita3k" to setOf("ux0/user"),
                 "xendroid" to setOf("content"),

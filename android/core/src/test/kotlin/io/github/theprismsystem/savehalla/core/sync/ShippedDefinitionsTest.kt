@@ -5,11 +5,17 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.N64Rom
+import io.github.theprismsystem.savehalla.core.library.n64Rom
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** Every definition as it ships, synced over the folders its emulator would leave on a device. */
@@ -130,6 +136,64 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         assertEquals("desmume", inApp.layout)
         put("${games.path}/Kart.dsv")
         assertEquals(games.path, collected(pkg).saveRoot)
+    }
+
+    @Test
+    fun gopher64SavesGoByTheGamesNameAndHash() {
+        val pkg = "io.github.gopher64.gopher64"
+        game("Mario (USA).z64", GameIdentity("n64", "NSME", "NSME", "NSME", 0))
+        game("Zelda (USA).z64", GameIdentity("n64", "NZLE", "NZLE", "NZLE", 0), id = 21)
+        File(games, "Mario (USA).z64").writeBytes(n64Rom("SUPER MARIO 64"))
+        File(games, "Zelda (USA).z64").writeBytes(n64Rom("ZELDA"))
+        val rom = checkNotNull(N64Rom.read(File(games, "Mario (USA).z64")))
+        put("${data(pkg)}/data/saves/${rom.saveName}.eep")
+        put("${data(pkg)}/data/states/${rom.saveName}.state3")
+        val request = collected(pkg)
+        assertEquals("${data(pkg)}/data/saves", request.saveRoot)
+        assertEquals(listOf("SUPER MARIO 64-${rom.md5.take(8)}.eep"), request.listing)
+        assertEquals(rom, request.n64)
+        assertEquals("NSME", request.game.titleId)
+        assertEquals(listOf(20), states.map { it.romId })
+        assertEquals(
+            setOf(rom, N64Rom.read(File(games, "Zelda (USA).z64"))),
+            library
+                .read()
+                .games
+                .map { it.n64 }
+                .toSet(),
+        )
+    }
+
+    @Test
+    fun aGopher64SaveFromRommGetsTheNameOnTheDevice() {
+        val pkg = "io.github.gopher64.gopher64"
+        game("Mario (USA).z64", GameIdentity("n64", "NSME", "NSME", "NSME", 0))
+        File(games, "Mario (USA).z64").writeBytes(n64Rom("SUPER MARIO 64"))
+        val rom = checkNotNull(N64Rom.read(File(games, "Mario (USA).z64")))
+        settings.update { it.copy(mode = SyncMode.TWO_WAY, watched = setOf(pkg)) }
+        File(at("${data(pkg)}/data/saves")).mkdirs()
+        remoteSaves =
+            listOf(
+                RommSave(
+                    5,
+                    "eeprom",
+                    Settings.SHARED_SLOT,
+                    "2026-12-23T10:00:00",
+                    "theirs",
+                    20,
+                    "mupen64plus_standalone",
+                    "dev-2",
+                ),
+            )
+        val result = sync(definitions, forPackage = pkg, twoWay = twoWay())
+        assertEquals(1, assertIs<SyncResult.Ran>(result).pulled, "$result")
+        assertEquals(rom, restored.single().collect.n64)
+        val record =
+            records
+                .read()
+                .games.values
+                .single()
+        assertEquals(setOf("saves/${rom.saveName}.eep"), record.snapshot.keys)
     }
 
     @Test
@@ -474,6 +538,7 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 "me.magnum.melonds",
                 "com.seedlessds.app",
                 "com.flycast.emulator",
+                "io.github.gopher64.gopher64",
                 "com.joeysretro.joey64",
                 "com.swordfish.lemuroid",
                 "com.retroarch.aarch64",

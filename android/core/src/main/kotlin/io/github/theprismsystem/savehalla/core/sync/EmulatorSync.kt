@@ -451,6 +451,7 @@ class EmulatorSync(
                         ) ?: PutBacks.Done()
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
+                stores.readN64Names(definition, scanner.reader, runner.backup.step)
                 stores.records.update { it.withCopiesSettled(pkg, stores.settings.read(), clock.now) }
                 val result =
                     when (val model = definition.saveModel) {

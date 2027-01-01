@@ -330,7 +330,7 @@ class PullRunner(
             val request =
                 RestoreRequest(collect, save.overwriteLocal || settled, save.unit.name) { path ->
                     // Sigil writes from its own thread and waits for this.
-                    runBlocking { note(run.pathFor(path, save.identity)) }
+                    runBlocking { note(run.pathFor(collect.n64?.onDevice(path) ?: path, save.identity)) }
                 }
             restorer.restore(request, save.unit.file).also { result ->
                 val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()

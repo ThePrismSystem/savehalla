@@ -89,8 +89,16 @@ internal class ZippedGames(
     fun find(file: File): ZippedGame? = ZippedGame.find(file, platforms.keys)
 
     /** The hashes of [file], or of the game in it, as RomM hashes an archive. */
-    fun hash(file: File): FileHashes =
-        find(file)?.let { game -> game.unpacked(game.size) { FileHasher.hash(it) } } ?: FileHasher.hash(file)
+    fun hash(file: File): FileHashes = opened(file, FileHasher::hash)
+
+    /** [block] with [file], or with the game in it when it is an archive. */
+    fun <T> opened(
+        file: File,
+        block: (File) -> T,
+    ): T {
+        val game = find(file) ?: return block(file)
+        return game.unpacked(game.size, block)
+    }
 
     /** [game] read from a copy of [zipped], the one in its archive. One over the hash limit isn't unpacked. */
     fun read(

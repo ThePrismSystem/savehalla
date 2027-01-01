@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.backup
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameMove
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
+import io.github.theprismsystem.savehalla.core.definitions.SaveName
 import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
@@ -196,19 +197,24 @@ fun EmulatorRun.collectRequest(
     profiles: Map<String, String>,
     state: ByteArray?,
     claimed: List<String>,
-) = CollectRequest(
-    identity,
-    definition.layout,
-    target.contentPath,
-    sigilRoot,
-    listingFor(identity),
-    optionsFor(identity),
-    profiles[pkg] ?: profile,
-    state,
-    redirectsFor(identity),
-    target.discIds,
-    claimed,
-)
+): CollectRequest {
+    val n64 = target.game.n64.takeIf { definition.fileSaves?.name == SaveName.N64_HASH }
+    val listing = listingFor(identity)
+    return CollectRequest(
+        identity,
+        definition.layout,
+        target.contentPath,
+        sigilRoot,
+        n64?.let { listing.map(it::forSigil) } ?: listing,
+        optionsFor(identity),
+        profiles[pkg] ?: profile,
+        state,
+        redirectsFor(identity),
+        target.discIds,
+        claimed,
+        n64,
+    )
+}
 
 sealed interface BackupOutcome {
     /** [undone] are the games, by path, whose restore came undone and whose save RomM can send again. */

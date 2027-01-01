@@ -124,6 +124,7 @@ internal class GameShelf(
                     savedIn = stored.savedIn,
                     onlyInRomm = stored.onlyInRomm,
                     standsIn = it.standsIn || stored.standsIn,
+                    n64 = it.n64 ?: stored.n64,
                 )
             }
             ?: stored

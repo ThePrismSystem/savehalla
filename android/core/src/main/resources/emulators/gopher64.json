@@ -1,0 +1,47 @@
+{
+  "id": "gopher64",
+  "name": "Gopher64",
+  "packages": [
+    "io.github.gopher64.gopher64"
+  ],
+  "layout": "mupen64plus_standalone",
+  "platforms": [
+    "n64"
+  ],
+  "extensions": {
+    "n64": [
+      "n64",
+      "z64",
+      "v64"
+    ]
+  },
+  "zipped": [
+    "n64"
+  ],
+  "saveRoot": [
+    "{android_data}/files/data"
+  ],
+  "states": [
+    {
+      "folder": "",
+      "pattern": "^(?<id>.+)\\.state(?<slot>\\d+)$",
+      "id": "CONTENT_STEM"
+    }
+  ],
+  "fileSaves": {
+    "name": "N64_HASH",
+    "place": "APP",
+    "appFolder": "{android_data}/files/data/saves",
+    "appStates": "states"
+  },
+  "sources": [
+    "Gopher64 at b8f9a70, android-project/app/build.gradle.kts: the app is io.github.gopher64.gopher64",
+    "src/ui/android.rs: the data folder is data in the app's folder for files under Android/data. No setting moves it",
+    "src/ui/storage.rs init: saves are saves/<name>-<hash>.eep, .sra, .fla and .mpk, and states are states/<name>-<hash>.state<slot>",
+    "src/ui/storage.rs get_game_name: the name is the one in the game's header with only letters, digits, _, - and spaces, or else the game's ID",
+    "src/device/cart/rom.rs calculate_hash: the hash is the SHA-256 of the full game, in capitals",
+    "src/device.rs swap_rom and get_rom_contents: the game is hashed in the order of a .z64 file, and out of a zip or 7z",
+    "src/device/cart/sram.rs: SRAM and flash are in the order the console reads them. Other emulators turn each word around",
+    "argosy-sigil 2.0.0 docs/platforms/n64.md: layout mupen64plus_standalone has the same files as *-<start of the MD5>, with SRAM and flash turned around"
+  ]
+}

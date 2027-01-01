@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
+import io.github.theprismsystem.savehalla.core.definitions.SaveName
 import io.github.theprismsystem.savehalla.core.definitions.SavePlace
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
@@ -39,7 +40,8 @@ class FileSavePlanner(
     )
 
     /** The games grouped by save folder. Throws when the chosen folder is one SaveHalla can't reach. */
-    suspend fun plan(games: List<LocalGame>): CorePlan.Groups {
+    suspend fun plan(all: List<LocalGame>): CorePlan.Groups {
+        val games = if (saves.name == SaveName.N64_HASH) all.filter { it.n64 != null } else all
         val profile = profile()
         val prefs = PrefsXml(saves.file?.let { access.readSettings(path(it, profile)) })
         val chosen = saves.folderKey?.let(prefs::text)
@@ -122,6 +124,12 @@ class FileSavePlanner(
             folder.path.substringBeforeLast('/'),
             name,
             games.map { it.path }.toSet(),
+            contents =
+                if (saves.name == SaveName.N64_HASH) {
+                    games.associate { it.path to "${folder.path}/${it.n64?.saveName}.z64" }
+                } else {
+                    emptyMap()
+                },
         )
     }
 

@@ -51,7 +51,7 @@ abstract class ShippedSyncFixture : EmulatorSyncFixture() {
         roms.clear()
     }
 
-    protected fun at(path: String) = "$device$path"
+    override fun at(path: String) = "$device$path"
 
     protected fun put(
         path: String,

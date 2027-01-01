@@ -13,6 +13,7 @@ object SaveFamilies {
                 setOf("duckstation", "armsx1", "swanstation", "mednafen_psx_hw", "mednafen_psx", "pcsx_rearmed"),
             "psp" to setOf("ppsspp_standalone", "ppsspp"),
             "nds" to setOf("melonds", "libretro", "melondsds", "desmume"),
+            "n64" to setOf("mupen64plus_next", "mupen64plus_standalone"),
             "ps3" to setOf("aps3e", "armsx3", "rpcs3"),
             "switch" to setOf("eden", "citron", "lemon", "peanuts"),
         )

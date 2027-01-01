@@ -14,6 +14,15 @@ enum class SavePlace {
     APP,
 }
 
+/** What an emulator names a game's saves after. */
+@Serializable
+enum class SaveName {
+    GAME_FILE,
+
+    /** An N64 game's own name and its SHA-256, as Gopher64 does. */
+    N64_HASH,
+}
+
 /**
  * Saves named after each game's file. Paths are [PathTemplate]s, in which `{profile}` is the folder of the player's
  * [profile] with a slash before it, and `{settings}` the end of the name of that profile's settings. Both are empty
@@ -49,6 +58,7 @@ data class FileSaves(
     val cores: Map<String, PlatformCore> = emptyMap(),
     /** The app plays from copies in [appFolder] and puts them in the chosen folder. */
     val workingCopies: WorkingCopies? = null,
+    val name: SaveName = SaveName.GAME_FILE,
 )
 
 /**

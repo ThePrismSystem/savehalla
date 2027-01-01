@@ -54,4 +54,12 @@ class GameReader internal constructor(
         } else {
             readOrNull { game.copy(hashes = zips.hash(File(game.path))) } ?: game
         }
+
+    /** The game with its [LocalGame.n64]. Without it if the file can't be read or is no N64 game. */
+    fun withN64(game: LocalGame): LocalGame =
+        if (game.n64 != null || game.isFolder) {
+            game
+        } else {
+            readOrNull { game.copy(n64 = zips.opened(File(game.path), N64Rom::read)) } ?: game
+        }
 }

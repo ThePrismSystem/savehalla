@@ -31,6 +31,8 @@ data class LocalGame(
     val standsIn: Boolean = false,
     /** It gave no ID with the emulator's key either, so the key is no reason to open it again. */
     val triedKey: Boolean = false,
+    /** What Gopher64 names its saves from. Null until a sync of it needs that. */
+    val n64: N64Rom? = null,
 ) {
     /** Its ID, or an update's or DLC's game's. Empty when the file gives none. */
     val titleId: String get() = identity?.titleId.orEmpty()

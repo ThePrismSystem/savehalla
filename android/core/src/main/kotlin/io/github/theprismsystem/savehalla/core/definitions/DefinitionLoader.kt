@@ -30,6 +30,7 @@ object DefinitionLoader {
             "emucorex",
             "flycast",
             "fractal",
+            "gopher64",
             "hakux",
             "joey64",
             "lemon",
