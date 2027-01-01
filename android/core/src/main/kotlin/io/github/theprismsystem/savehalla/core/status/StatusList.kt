@@ -33,6 +33,18 @@ data class StatusList(
         /** How many games [StatusFilter.RECENT] shows. */
         const val RECENT = 20
 
+        /** The game with [key], the one that took its place, or the one to show first. */
+        fun focused(
+            key: String?,
+            needs: List<StatusRow>,
+            games: List<StatusRow>,
+        ): StatusRow? {
+            val rows = needs + games
+            return rows.firstOrNull { it.key == key }
+                ?: key?.let { gone -> rows.firstOrNull { it.replaces(gone) } }
+                ?: firstChoice(needs, games)
+        }
+
         /** The game to show first: one that needs the player, or else the one that synced last. */
         fun firstChoice(
             needs: List<StatusRow>,
