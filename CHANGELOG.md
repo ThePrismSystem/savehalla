@@ -17,6 +17,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
   can use the same save as Dolphin.
 - SaveHalla now supports Play!, PICO-8, ScummVM and Vita Native.
 - SaveHalla now supports X1 BOX, which can use the same save as hakuX.
+- SaveHalla now supports PokeDaisy. Its games can use the same saves as your other emulators for those systems.
+- SaveHalla now supports Super Mario Galaxy, Super Mario Sunshine, Mario Kart: Double Dash!!, Pokémon XD,
+  Pokémon Colosseum and Animal Crossing: City Folk in WiiDS.
+- Lemuroid and the cores of RetroArch can use the same Game Boy, Game Boy Color and Game Boy Advance saves.
 - Gopher64, Joey64, Lemuroid and the Mupen64Plus-Next core of RetroArch can use the same Nintendo 64 save.
 - SaveHalla now finds Eden Nightly, PPSSPP Legacy and RetroArch XR.
 - The app with the package name `com.miHoYo.Yuanshen` can be Eden, Lemon or a game. SaveHalla now uses the name

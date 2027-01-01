@@ -464,6 +464,7 @@ class SigilRoundTripDeviceTest {
                 "desmume" to emptySet(),
                 "libretro" to emptySet(),
                 "melonds" to emptySet(),
+                "mgba_standalone" to emptySet(),
                 "pcsx2_standalone" to setOf("memcards"),
                 "peanuts" to setOf("saves"),
                 "ppsspp_standalone" to setOf("PSP/SAVEDATA"),
