@@ -6,6 +6,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The notification about a stopped helper now says that a tap opens SaveHalla, where you start the helper.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added

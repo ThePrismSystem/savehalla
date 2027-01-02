@@ -458,7 +458,7 @@
     <string name="notif_checking">Checking your saves</string>
     <string name="notif_waiting">Waiting for RomM</string>
     <string name="notif_helper_stopped_title">Root helper stopped</string>
-    <string name="notif_helper_stopped_text">SaveHalla can\'t back up your saves. Tap to start it.</string>
+    <string name="notif_helper_stopped_text">SaveHalla can\'t back up your saves. Tap to open SaveHalla and start it.</string>
     <string name="notif_signed_out_title">Sign in to RomM again</string>
     <string name="notif_signed_out_text">RomM didn\'t accept this device\'s sign-in, so SaveHalla can\'t back up your saves.</string>
     <string name="notif_which_title">Which game is this?</string>
