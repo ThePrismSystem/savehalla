@@ -27,7 +27,9 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If a file of a save disappears during a sync, SaveHalla no longer uploads the save without that file.
 - In Back up only, SaveHalla now tells you if RomM does not list your saves. SaveHalla then cannot find the saves that
   RomM lost.
-- The first sync no longer reads the saves of an emulator that is open. It syncs them when you close the emulator.
+- The first sync no longer reads the saves of an emulator that is open. It tries again until you close the emulator.
+- If SaveHalla cannot read all saves and you have two files of one game, it no longer uploads the save of one file as
+  if the other file had none.
 
 ## [0.1.0-beta.1] - 2027-01-02
 
