@@ -6,7 +6,6 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
-import java.security.MessageDigest
 
 /**
  * One game's files as they were at [atMs], in [folder]. [paths] are relative to [root], the save root
@@ -34,6 +33,7 @@ data class SafetyCopy(
 class SafetyCopies(
     private val dir: File,
     private val now: () -> Long,
+    internal val ages: CopyAges,
     private val shared: SharedCopies? = null,
     /** Null keeps the copies for good. */
     private val keepMs: () -> Long? = { KEEP_MS },
@@ -82,15 +82,7 @@ class SafetyCopies(
         val manifest = kept.manifest()
         val there = (manifest.origins.values + kept.added()).distinct().filter { exists(it) }
         if (there.isEmpty()) return null
-        val now = open(manifest.game, manifest.root, emptyList(), copy)
-        var whole = false
-        try {
-            now.add(there, copy)
-            whole = true
-        } finally {
-            if (!whole) now.discard()
-        }
-        return now.folder
+        return copyOf(there, manifest.game, manifest.root, copy)
     }
 
     /** The copies kept of [game]'s files, newest first. */
@@ -143,32 +135,35 @@ class SafetyCopies(
     }
 
     /**
-     * Deletes the copies [keepMs] old or older, unless they are kept for good. Those in [pending] stay,
-     * as a stopped restore still needs them. A copy named with a time no clock should have shown gets
-     * the present one. Its age can't be told, so it's kept [keepMs] from now. One from before a reset stays:
-     * the player chose for how long back then.
+     * Deletes the copies [keepMs] old or older, unless they are kept for good. Their age is the time since a prune
+     * first saw them, as [CopyAges] counts it, whatever the device's clock shows. Those in [pending] stay, as a
+     * stopped restore still needs them. One from before a reset stays too: the player chose for how long back then.
+     * A copy named with a time no clock should have shown gets the one of its age, so the list of
+     * older saves keeps its order.
      */
     fun prune(pending: Set<String> = emptySet()) {
         val now = now()
-        // Before the clock is set nothing's age can be told.
-        val keep = keepMs()
-        if (now < EARLIEST || keep == null) return
-        (folders(dir) + folders(shared?.dir))
-            .filter { (folder, _) ->
-                val known = shared?.trusts(KeptCopy(folder), isShared = folder.parentFile != dir) ?: true
-                folder.path !in pending && known
-            }.forEach { (folder, atMs) ->
-                if (atMs !in EARLIEST..now) {
-                    folder.renameTo(freeName("$now-${folder.name.substringAfter('-')}", folder.parentFile))
-                } else if (atMs <= now - keep) {
-                    folder.deleteRecursively()
-                }
+        val known =
+            (folders(dir) + folders(shared?.dir)).filter { (folder, _) ->
+                shared?.made(KeptCopy(folder), isShared = folder.parentFile != dir) ?: true
             }
+        // Also for copies kept for good, so their age is known once the player wants them kept no longer.
+        val age = ages.of(known.map { it.first.name }, now)
+        val keep = keepMs() ?: return
+        known.filter { it.first.path !in pending }.forEach { (folder, atMs) ->
+            if (age.getValue(folder.name) >= keep) {
+                folder.deleteRecursively()
+            } else if (now >= EARLIEST && atMs !in EARLIEST..now) {
+                val madeMs = maxOf(now - age.getValue(folder.name), EARLIEST)
+                val named = freeName("$madeMs-${folder.name.substringAfter('-')}", folder.parentFile)
+                if (folder.renameTo(named)) ages.rename(folder.name, named.name)
+            }
+        }
     }
 
     /** A new folder for [game]'s copy. Throws when it can't be made, as on a full or read-only card. */
     private fun newFolder(game: String): File {
-        val base = "${now()}-${sha256(game).take(NAME_HASH)}"
+        val base = "${now()}-${FileHasher.sha256(game.toByteArray()).take(NAME_HASH)}"
         Files.createDirectories(dir.toPath())
         for (n in 1..MAX_TRIES) {
             val folder = File(dir, if (n == 1) base else "$base-$n")
@@ -196,9 +191,6 @@ class SafetyCopies(
     }
 }
 
-private fun sha256(text: String): String =
-    FileHasher.hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
-
 private val NAME = Regex("""(\d+)-[0-9a-f]{12}(-\d+)?""")
 
 /** The folders of copies in [dir], each with the time in its name. Nothing else there is SaveHalla's. */
@@ -216,3 +208,21 @@ internal fun freeName(
     generateSequence(1) { it + 1 }
         .map { File(within, if (it == 1) base else "$base-$it") }
         .first { !it.exists() }
+
+/** A new copy for [game] of the files at [paths], full paths, of which some can be outside [root]. */
+internal suspend fun SafetyCopies.copyOf(
+    paths: List<String>,
+    game: String,
+    root: String,
+    copy: suspend (String, File) -> Unit,
+): File {
+    val now = open(game, root, emptyList(), copy)
+    var whole = false
+    try {
+        now.add(paths, copy)
+        whole = true
+    } finally {
+        if (!whole) now.discard()
+    }
+    return now.folder
+}

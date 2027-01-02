@@ -49,7 +49,12 @@ class TwoWayPullsTest : PullRunnerFixture() {
         val held = mapOf(gshe.game.path to entries.filter { firstIsOnIt }, gale.game.path to entries)
         val plan = BackupPlan(emptyList(), emptyList(), held)
         val input =
-            TwoWayInput(passOver(over, CARD), listOf(gshe, gale), plan, SaveSnapshot(entries)) { error("not used") }
+            TwoWayInput(
+                passOver(over, CARD),
+                listOf(gshe, gale),
+                plan,
+                SaveSnapshot(entries),
+            ) { SaveSnapshot(entries) to plan }
         val pulls = TwoWayPulls(TwoWay(source, runner) { false }, records, input) { emptyMap() }
         return runBlocking { pulls.pull(listOf(step(gshe), step(gale))) }
     }

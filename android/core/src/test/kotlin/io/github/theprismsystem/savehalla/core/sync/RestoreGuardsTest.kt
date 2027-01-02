@@ -242,7 +242,7 @@ class RestoreGuardsTest : PullRunnerFixture() {
     }
 
     private fun copyOf(vararg paths: String): SafetyCopy {
-        val safety = SafetyCopies(safetyDir, { NOW })
+        val safety = safetyIn(safetyDir) { NOW }
         runBlocking { safety.keep(gshe.game.path, root.path, paths.toList()) { path, into -> access.copy(path, into) } }
         return safety.of(gshe.game.path).first()
     }

@@ -288,7 +288,7 @@ class DefinitionFixturesTest {
     fun anEmptyCardSlotOfEmucorexNeverStandsForACardItDoesNotUse() {
         val definition = definition("emucorex")
         val (one, two) = listOf("Slot1_Filename", "Slot2_Filename")
-        val no = "no card in use.ps2"
+        val no = "savehalla no card.ps2"
         val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
         val slots = { options: Map<String, String>, own: Map<String, String> ->
             EmulatorRun("com.sbro.emucorex", definition, "/r", emptyList(), options, gamePreferences = own)

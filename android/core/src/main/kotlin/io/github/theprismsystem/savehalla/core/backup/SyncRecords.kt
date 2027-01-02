@@ -74,10 +74,10 @@ data class SyncRecords(
     /** The games in RetroArch's history by package, the last played first. */
     val lastPlayed: Map<String, List<String>> = emptyMap(),
     /**
-     * The games whose save went back over files that the player may have saved since, until a finished run tells of
-     * it. They are about this device's files, so they outlive a change of server.
+     * What became of the safety copies that wait no longer, until a finished run tells of it. It is about this
+     * device's files, so it outlives a change of server.
      */
-    val putBackOver: Set<GameKey> = emptySet(),
+    val putBackNews: Map<GameKey, PutBackNews> = emptyMap(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
@@ -154,6 +154,16 @@ data class UnfinishedRestore(
     val key: SigilStateKey,
     val state: String,
 )
+
+/** What to tell of a safety copy that waits no longer. [cards] went back with it and have other games' saves too. */
+@Serializable
+data class PutBackNews(
+    val end: PutBackEnd,
+    val cards: Set<String> = emptySet(),
+)
+
+/** How a safety copy's wait ended, where the player should know. PutBacks.Done says what each one means. */
+enum class PutBackEnd { LOST, REPLACED, MIXED, ON_DRIVE, PLAYED_ON, CARD_GONE }
 
 /** What stopped an emulator's last sync run, or what a run that finished says the player should look at, and when. */
 @Serializable
@@ -245,16 +255,23 @@ sealed interface SyncedBase {
 
     companion object {
         fun of(save: RommSave): SyncedBase = save.contentHash?.let(::Hash) ?: RommId(save.id)
+
+        /** As stored: a [hash], or the [id] of a save without one. */
+        internal fun of(
+            hash: String?,
+            id: Int?,
+        ): SyncedBase? = hash?.let(::Hash) ?: id?.let(::RommId)
     }
 }
 
 /** The save last synced, with whichever slot. Null when none was. */
 val GameRecord.base: SyncedBase?
-    get() = contentHash?.let { SyncedBase.Hash(it) } ?: pulledSaveId?.let { SyncedBase.RommId(it) }
+    get() = SyncedBase.of(contentHash, pulledSaveId)
 
 /**
  * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt] and [madeIn]
- * a layout, are the same. The only way these fields change, so they always tell of one save.
+ * a layout, are the same. All of these fields change here, so they tell of one save. Only [GameRecord.slot] and
+ * [GameRecord.syncedSaveAt] can be completed or cleared elsewhere, for the save they are already about.
  */
 fun GameRecord.syncedWith(
     base: SyncedBase,

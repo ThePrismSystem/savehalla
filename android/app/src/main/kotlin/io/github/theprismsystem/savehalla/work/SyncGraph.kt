@@ -2,7 +2,9 @@ package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
 import android.os.Environment
+import android.os.SystemClock
 import android.os.storage.StorageManager
+import android.provider.Settings.Global
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.BuildConfig
@@ -47,6 +49,8 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.AgeNotes
+import io.github.theprismsystem.savehalla.core.sync.CopyAges
 import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.EmulatorLocks
 import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
@@ -57,6 +61,7 @@ import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.core.sync.Uptime
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.update.UpdateState
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
@@ -240,6 +245,12 @@ class SyncGraph private constructor(
         SafetyCopies(
             File(filesDir, DataFolder.SAFETY),
             System::currentTimeMillis,
+            CopyAges(store("copy-ages.json", AgeNotes.serializer()) { AgeNotes() }) {
+                Uptime(
+                    Global.getInt(context.contentResolver, Global.BOOT_COUNT, 0),
+                    SystemClock.elapsedRealtime(),
+                )
+            },
             SharedCopies(
                 { data.current?.takeIf { data.missing == null }?.let { File(it, DataFolder.SAFETY) } },
                 store("copy-trust.json", CopyTrust.serializer()) { CopyTrust() },

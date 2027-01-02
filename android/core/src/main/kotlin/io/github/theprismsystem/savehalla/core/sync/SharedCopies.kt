@@ -18,6 +18,8 @@ data class CopyTrust(
     val shared: Set<String> = emptySet(),
     /** Those moved in from there that weren't known. */
     val doubtful: Set<String> = emptySet(),
+    /** Those moved in from there that SaveHalla made, but without the hashes that show a change since. */
+    val unsealed: Set<String> = emptySet(),
 )
 
 /** The safety copies in the player's [dir], when there is one that can be opened, and their way there and back. */
@@ -27,14 +29,33 @@ class SharedCopies(
 ) {
     val dir: File? get() = folder()
 
-    /** Whether [copy] is as SaveHalla made it. [isShared] says that it's in [dir]. One that just went isn't. */
+    /**
+     * Whether [copy] is as SaveHalla made it. [isShared] says that it's in [dir]. Another app could have changed a
+     * file there that has no hash in the manifest, as in the copies of the first versions.
+     */
     internal fun trusts(
         copy: KeptCopy,
         isShared: Boolean,
     ): Boolean =
+        if (isShared) {
+            made(copy, isShared = true) && copy.whole()?.isSealed == true
+        } else {
+            asked(copy) { it !in doubtful && it !in unsealed }
+        }
+
+    /** Whether SaveHalla made [copy], whatever its files hold now. */
+    internal fun made(
+        copy: KeptCopy,
+        isShared: Boolean,
+    ): Boolean = asked(copy) { if (isShared) it in shared else it !in doubtful }
+
+    /** What [answer] says of the hash of [copy]'s manifest. No for one that just went. */
+    private fun asked(
+        copy: KeptCopy,
+        answer: CopyTrust.(seal: String) -> Boolean,
+    ): Boolean =
         try {
-            val seal = copy.seal()
-            trust.read().let { if (isShared) seal in it.shared else seal !in it.doubtful }
+            trust.read().answer(copy.seal())
         } catch (_: IOException) {
             false
         }
@@ -56,9 +77,11 @@ class SharedCopies(
         val (old, new) = done.partition { now - KeptCopy(it).madeAtMs >= SafetyCopies.SETTLED_MS }
         old.forEach { folder ->
             // Of the private copy: another app can change the one in the player's folder at any time.
-            val seal = KeptCopy(folder).seal()
-            val trusted = trusts(KeptCopy(folder), isShared = false)
-            move(folder, to, seal) { if (trusted) trust.update { it.copy(shared = it.shared + seal) } }
+            val copy = KeptCopy(folder)
+            val isMade = made(copy, isShared = false)
+            if (trusts(copy, isShared = false)) copy.sealAll()
+            val seal = copy.seal()
+            move(folder, to, seal) { if (isMade) trust.update { it.copy(shared = it.shared + seal) } }
         }
         return new.isNotEmpty()
     }
@@ -71,8 +94,10 @@ class SharedCopies(
         folders(from).map { it.first }.filter { KeptCopy(it).whole(read = true) != null }.forEach { folder ->
             move(folder, to) { arrived ->
                 // Asked of the private copy, for the same reason.
-                if (!trusts(arrived, isShared = true)) {
+                if (!made(arrived, isShared = true)) {
                     trust.update { it.copy(doubtful = it.doubtful + arrived.seal()) }
+                } else if (!trusts(arrived, isShared = true)) {
+                    trust.update { it.copy(unsealed = it.unsealed + arrived.seal()) }
                 }
             }
         }

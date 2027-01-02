@@ -192,6 +192,32 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
         assertEquals(listOf(copy.path), requests.map { it.contentPath })
     }
 
+    /** Also without a record of it, as after a first restore that was cut off. */
+    @Test
+    fun aSaveThatWaitsToGoBackHoldsBackTheGameInAnotherCore() {
+        val game = retroArchGame()
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        val copy = File(games, "Quest (Europe).gba").apply { writeText("rom 2") }
+        identities[copy.name] = quest
+        File(raData, "info/vba_libretro.info").writeText("corename = \"VBA\"\n")
+        File(raData, "content_history.lpl").writeText(
+            "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}," +
+                "{\"path\":\"${copy.path}\",\"core_path\":\"/cores/vba_libretro_android.so\"}]}",
+        )
+        write("saves/mGBA/Quest (USA).srm", "half", under = ra)
+        write("saves/VBA/Quest (Europe).srm", under = ra)
+        val asked = listOf(game, copy).map { Conflict(it.path, 9, raPkg, remoteId = 70) }
+        records.update { all ->
+            asked.fold(all) { known, conflict -> known.withConflict(conflict) }.copy(
+                pendingPutBacks = mapOf(GameKey(raPkg, game.path) to "/safety/1"),
+            )
+        }
+        running = true
+        sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
+        assertEquals(emptyList(), saves)
+        assertEquals(asked.map { it.key }.toSet(), records.read().conflicts.keys)
+    }
+
     /** The listing that stopped short hides the save, so the other file looks like the only one with one. */
     @Test
     fun aCutFolderOfOneCoreKeepsTheQuestionAboutItsGame() {

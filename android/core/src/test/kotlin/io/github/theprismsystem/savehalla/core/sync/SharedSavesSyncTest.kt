@@ -236,7 +236,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
         backUp()
         val games = records.read().games
         val waits = games.getValue(GameKey("org.third", gshe.game.path)).copyOf
-        assertEquals(third.copy(pkg = PKG, before = "older"), waits)
+        assertEquals(third.copy(pkg = PKG, before = "older", isBaseKnown = true), waits)
         assertEquals(third, games.getValue(GameKey("org.third", "/other")).copyOf)
     }
 

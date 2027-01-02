@@ -92,7 +92,7 @@ class PartsSyncTest : ShippedSyncFixture() {
         run(WIIDS)
         val kept =
             runBlocking {
-                SafetyCopies(File(dir, "safety"), { now })
+                safetyIn(File(dir, "safety")) { now }
                     .open("galaxy", "$files/galaxy", listOf(nand, "saves/GameData.bin")) { path, into ->
                         val real = path.replace("$files/galaxy/saves", "${data(WIIDS)}/galaxy/GalaxyData/saves")
                         File(at(real)).copyTo(into)
@@ -116,13 +116,14 @@ class PartsSyncTest : ShippedSyncFixture() {
         assertEquals("before", File(at("${data(WIIDS)}/galaxy/GalaxyData/saves/GameData.bin")).readText())
         assertEquals(false, File(at("$files/galaxy/saves")).exists())
 
-        // A run that stops for new folders still tells what became of a copy.
+        // After a run that stops for new folders, the next one tells what became of a copy.
         kept.deleteRecursively()
         stores.records.update { it.copy(pendingPutBacks = mapOf(key to kept.path), groupFolders = emptyMap()) }
         newFoldersStop = true
         val stopped = assertIs<SyncResult.Skipped>(sync(definitions, forPackage = WIIDS, twoWay = twoWay()))
         assertEquals(SkipReason.NEW_FOLDERS, stopped.reason)
-        assertContains(stopped.note.orEmpty(), "is gone")
+        val ran = assertIs<SyncResult.Ran>(sync(definitions, forPackage = WIIDS, twoWay = twoWay()))
+        assertContains(ran.fallback.orEmpty(), "is gone")
     }
 
     @Test

@@ -20,7 +20,18 @@ data class CopyOf(
     val sinceMs: Long? = null,
     /** The other emulator didn't send it in time, so this one does, unless the other still comes first. */
     val isOverdue: Boolean = false,
-)
+    /** RomM's ID for the save that [before] is of, when RomM had no hash for it. */
+    val beforeId: Int? = null,
+    /**
+     * Whether [before] and [beforeId] tell all there is. Version 0.1.0-beta.1 noted no ID, so without a hash its
+     * records don't say whether the other emulator had synced at all.
+     */
+    val isBaseKnown: Boolean = false,
+) {
+    /** Whether [theirs], what the other emulator synced last, is a later save than the one before this copy. */
+    internal fun isAfter(theirs: GameRecord): Boolean =
+        if (isBaseKnown) theirs.base != SyncedBase.of(before, beforeId) else theirs.contentHash != before
+}
 
 /** The save in this record's files waits for another emulator to send it, unless it [changed] since. */
 internal fun GameRecord?.waitsForSource(changed: Boolean): Boolean = this?.copyOf?.isOverdue == false && !changed
@@ -34,7 +45,7 @@ internal fun SyncRecords.sourceOf(
 ): CopyOf {
     val record = game(pkg, path)
     return record?.copyOf?.takeIf { it.here == hash }?.copy(here = here, sinceMs = null, isOverdue = false)
-        ?: CopyOf(pkg, hash, record?.contentHash, here)
+        ?: CopyOf(pkg, hash, record?.contentHash, here, beforeId = record?.pulledSaveId, isBaseKnown = true)
 }
 
 /**
@@ -74,7 +85,8 @@ internal fun SyncRecords.withSender(
                 if (waits == null || other == key) {
                     record
                 } else {
-                    record.copy(copyOf = waits.copy(pkg = key.pkg, hash = hash, before = sender.contentHash))
+                    val next = waits.copy(pkg = key.pkg, hash = hash, isBaseKnown = true)
+                    record.copy(copyOf = next.copy(before = sender.contentHash, beforeId = sender.pulledSaveId))
                 }
             },
     )
@@ -100,7 +112,7 @@ private fun GameRecord.settledCopy(
     now: () -> Long,
 ): GameRecord {
     val theirs = source.forRom(romId) ?: GameRecord(romId)
-    val sent = SyncedAs.of(theirs)?.takeIf { theirs.contentHash == copy.hash || theirs.contentHash != copy.before }
+    val sent = SyncedAs.of(theirs)?.takeIf { theirs.contentHash == copy.hash || copy.isAfter(theirs) }
     // In two-way sync the emulators share RomM's save, also when they are no longer kept the same.
     val isShared = settings.sameSaves.keeps(path) || (sent != null && settings.mode == SyncMode.TWO_WAY)
     return when {

@@ -25,7 +25,8 @@ object FolderWalk {
 
     /**
      * Entries below [root], relative to it with `/` between names, at most [maxDepth] levels down
-     * (capped at [MAX_DEPTH]). Stops after [MAX_ENTRIES] and skips what it can't open, and says so.
+     * (capped at [MAX_DEPTH]). Stops after [MAX_ENTRIES] and skips what it can't open, and says so. It
+     * doesn't say that a folder at the last level has more below it, as no known save is that deep.
      */
     fun walk(
         root: File,

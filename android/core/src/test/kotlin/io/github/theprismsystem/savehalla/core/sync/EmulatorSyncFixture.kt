@@ -420,7 +420,7 @@ abstract class EmulatorSyncFixture {
                 restorer,
                 records,
                 settings::read,
-                PullEnvironment(SafetyCopies(File(dir, "safety"), { now }), { now }, File(dir, "tmp")),
+                PullEnvironment(safetyIn(File(dir, "safety")) { now }, { now }, File(dir, "tmp")),
             ),
         ) {
             asked++

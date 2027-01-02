@@ -22,6 +22,9 @@ class CopyOfTest {
             watched = setOf(HERE, SOURCE),
         ).let { it.copy(sameSaves = it.sameSaves.with(PATH, true)) }
 
+    /** A copy of the save [hash] that this emulator never synced before. */
+    private fun ofThisOne(hash: String) = CopyOf(HERE, hash, null, "third", isBaseKnown = true)
+
     private fun records(
         here: CopyOf?,
         source: GameRecord?,
@@ -54,9 +57,44 @@ class CopyOfTest {
         val passedOn = copy.copy(here = "third")
         assertEquals(passedOn, ofHere("one here", records(copy.copy(sinceMs = 1, isOverdue = true), null)))
         // The player saved there since, so the save is that emulator's own.
-        assertEquals(CopyOf(HERE, "two", null, "third"), ofHere("two", records(copy, null)))
-        assertEquals(CopyOf(HERE, "one here", null, "third"), ofHere("one here", records(null, null)))
-        assertEquals(CopyOf(HERE, "one here", null, "third"), ofHere("one here", SyncRecords()))
+        assertEquals(ofThisOne("two"), ofHere("two", records(copy, null)))
+        assertEquals(
+            ofThisOne("one here"),
+            ofHere("one here", records(null, null)),
+        )
+        assertEquals(ofThisOne("one here"), ofHere("one here", SyncRecords()))
+    }
+
+    /** RomM has no hash for some saves, and then only their IDs tell them apart. */
+    @Test
+    fun aSourceWhoseSavesHaveNoHashIsSeenToSyncAnother() {
+        val source = GameRecord(ROM, pulledSaveId = 5, slot = "slot")
+        val waiting = records(null, source).sourceOf(SOURCE, PATH, "one", "one here")
+        assertEquals(5, waiting.beforeId)
+        assertEquals(waiting.copy(sinceMs = NOW), settled(source, waiting).copyOf)
+        assertNull(settled(source.copy(pulledSaveId = 6), waiting).copyOf)
+        // One that never synced before did so now.
+        val first = records(null, null).sourceOf(SOURCE, PATH, "one", "one here")
+        assertNull(settled(source, first).copyOf)
+    }
+
+    /**
+     * It can mean that the source never synced, or that RomM had no hash for its save. Taken for sent, the copy would
+     * be replaced by RomM's older save.
+     */
+    @Test
+    fun aCopyThatBeta1NotedWithoutAHashIsNotTakenForSent() {
+        val stored = """{"pkg":"$SOURCE","hash":"one","before":null,"here":"one here"}"""
+        val waiting = Json.decodeFromString(CopyOf.serializer(), stored)
+        val source = GameRecord(ROM, pulledSaveId = 5, slot = "slot")
+        assertEquals(waiting.copy(sinceMs = NOW), settled(source, waiting).copyOf)
+        assertNull(settled(source.copy(contentHash = "one", pulledSaveId = null), waiting).copyOf)
+    }
+
+    @Test
+    fun aCopyThatAnEarlierVersionNotedStillReads() {
+        val stored = """{"pkg":"$SOURCE","hash":"one","before":"before","here":"one here"}"""
+        assertEquals(copy, Json.decodeFromString(CopyOf.serializer(), stored))
     }
 
     @Test
@@ -94,7 +132,7 @@ class CopyOfTest {
                 .copyOf
         }
         val same = copy.copy(here = "third")
-        assertEquals(CopyOf(HERE, "one here", null, "third"), after(same, "one here"))
+        assertEquals(ofThisOne("one here"), after(same, "one here"))
         assertEquals(same, after(same, "something else"))
         val others = listOf(null, same.copy(pkg = "org.other"), same.copy(hash = "two"))
         others.forEach { assertEquals(it, after(it, "one here")) }

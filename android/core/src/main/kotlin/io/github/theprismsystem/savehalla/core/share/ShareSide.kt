@@ -7,11 +7,10 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SyncedAs
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
-import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
 import io.github.theprismsystem.savehalla.core.backup.waitsForSource
+import io.github.theprismsystem.savehalla.core.files.withTemp
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
@@ -22,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.core.sync.askedByPlayer
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import java.io.File
@@ -185,16 +185,12 @@ class ShareSide(
         glance: LaunchGlance,
         path: String,
     ): Read? {
-        val unit = File(puller.environment.tempDir.apply { mkdirs() }, "look.unit")
-        return try {
-            when (val result = collect(glance, path, unit)) {
-                is CollectResult.Collected -> Read(result.contentHash)
-                is CollectResult.NoSaves -> Read(null)
-                is CollectResult.Refused -> Read(null, result.why.message)
-                null -> null
-            }
-        } finally {
-            unit.delete()
+        val result = puller.environment.tempDir.withTemp("look.unit") { collect(glance, path, it) }
+        return when (result) {
+            is CollectResult.Collected -> Read(result.contentHash)
+            is CollectResult.NoSaves -> Read(null)
+            is CollectResult.Refused -> Read(null, result.why.message)
+            null -> null
         }
     }
 
@@ -216,13 +212,15 @@ class ShareSide(
         glance: LaunchGlance,
         target: GameTarget,
         identity: GameIdentity,
-    ): CollectRequest {
-        val records = puller.records.read()
-        val layout = glance.run.definition.layout
-        val state = records.sigilStateFor(pkg, identity, layout)
-        val claimed = records.claimedBy(pkg, layout, target.game.path)
-        return glance.run.collectRequest(target, identity, puller.settings().profiles, state, claimed)
-    }
+    ): CollectRequest = glance.run.collectRequest(target, identity, puller.settings().profiles, puller.records.read())
+
+    /** Why the game at [path] isn't in [glances], if that is known. */
+    private fun whyMissing(
+        glances: LaunchGlances,
+        path: String,
+    ): String? =
+        // A glance leaves out a game whose last restore stopped partway.
+        if (GameKey(pkg, path) in puller.records.read().pendingPutBacks) PullRunner.INCOMPLETE else glances.problem
 
     /** Collects the saves of [paths] into [folder]. A game without one isn't in the answer. */
     suspend fun take(
@@ -241,7 +239,7 @@ class ShareSide(
             when (val taken = from?.let { collect(it, path, file) }) {
                 is CollectResult.Collected -> units[path] = unitOf(from, path, file, taken)
                 is CollectResult.Refused -> failed[path] = CopyOutcome.Failed(taken.why.message)
-                else -> if (from == null) glances.problem?.let { failed[path] = CopyOutcome.Failed(it) }
+                else -> if (from == null) whyMissing(glances, path)?.let { failed[path] = CopyOutcome.Failed(it) }
             }
         }
         return if (running(false)) none else Taken(units, failed)
@@ -283,7 +281,7 @@ class ShareSide(
                         .orEmpty(),
                 )
             when {
-                at == null || target == null -> CopyOutcome.Failed(glances.problem ?: NOT_FOUND)
+                at == null || target == null -> CopyOutcome.Failed(whyMissing(glances, path) ?: NOT_FOUND)
                 unit.layout !in familyOf(at, target) -> CopyOutcome.Failed(OTHER_FORMAT)
                 (known.seen(path)?.let(known::now) ?: here) != here -> CopyOutcome.Changed
                 else ->
@@ -326,7 +324,7 @@ internal fun PullOutcome.toCopy(): CopyOutcome =
         PullOutcome.Running -> CopyOutcome.Open
         is PullOutcome.Failed -> CopyOutcome.Failed(reason)
         is PullOutcome.Retry -> CopyOutcome.Failed(reason)
-        is PullOutcome.NeedsProfile -> CopyOutcome.Failed(PICK_PROFILE)
+        is PullOutcome.NeedsProfile -> CopyOutcome.Failed(Versions.PICK_PROFILE)
         PullOutcome.Incomplete -> CopyOutcome.Failed(PullRunner.INCOMPLETE)
         PullOutcome.Conflict, PullOutcome.SignedOut -> CopyOutcome.Changed
     }
@@ -334,4 +332,3 @@ internal fun PullOutcome.toCopy(): CopyOutcome =
 private const val NOT_FOUND =
     "SaveHalla can't tell yet where this emulator keeps the save. Play the game in it once, then try again."
 private const val OTHER_FORMAT = "The emulator plays this game with a core that can't use this save."
-private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."

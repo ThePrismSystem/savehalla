@@ -41,7 +41,7 @@ abstract class PullRunnerFixture {
             restorer,
             records,
             { settings },
-            PullEnvironment(SafetyCopies(safetyDir, { NOW }), { NOW }, tempDir),
+            PullEnvironment(safetyIn(safetyDir) { NOW }, { NOW }, tempDir),
         )
     protected val run = EmulatorRun(PKG, dolphin, root.path, listOf(gci(gshe)), mapOf("SlotA" to "8"))
     protected val pass = passOver(access)
