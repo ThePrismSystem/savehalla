@@ -47,7 +47,20 @@ sealed interface Refusal {
         val names: List<String>,
     ) : Refusal {
         override val message get() =
-            "The shared card already has ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
+            "$IN_THE_WAY ${names.joinToString(", ")}$CLAIM_IT"
+
+        companion object {
+            private const val IN_THE_WAY = "The shared card already has"
+            private const val CLAIM_IT = ". Tell SaveHalla which game it is from."
+
+            /** Whether [error] is the [message] of a refusal that had [name] among its names. */
+            fun isOver(
+                error: String,
+                name: String,
+            ): Boolean =
+                error.startsWith(IN_THE_WAY) &&
+                    ", ${error.removePrefix("$IN_THE_WAY ").substringBeforeLast(CLAIM_IT)}, ".contains(", $name, ")
+        }
     }
 
     /** Another client uploaded an Xbox save with signatures that no console has, to be made again for this one. */

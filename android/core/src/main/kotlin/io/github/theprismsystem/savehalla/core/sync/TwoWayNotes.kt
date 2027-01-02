@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
+import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
@@ -8,13 +10,14 @@ import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.holdsSave
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /**
  * Notes which synced games of [pkg] have no save on the device now. The next save of such a game is a
  * new one, so it must not replace RomM's without a question. A save that is back as it was is no
- * longer missing.
+ * longer missing. An answer that keeps a save counts no longer once that is gone, or when sigil had found none.
  */
 fun JsonFileStore<SyncRecords>.noteMissing(
     pkg: String,
@@ -28,10 +31,15 @@ fun JsonFileStore<SyncRecords>.noteMissing(
         val record = known[path].forRom(target.romId)?.takeIf { it.base != null }
         when {
             record == null -> null
-            plan.entries[path].isNullOrEmpty() -> record.copy(saveMissing = true)
+            !plan.holdsSave(path) -> record.copy(saveMissing = true)
             path !in changed -> record.copy(saveMissing = false)
             else -> null
         }?.takeIf { it != record }?.let { next -> { now: GameRecord -> now.copy(saveMissing = next.saveMissing) } }
+    }
+    update { all ->
+        val keys = targets.map { GameKey(pkg, it.game.path) }
+        val none = keys.filter { !plan.holdsSave(it.path) || it in all.withoutSave }.map { ConflictKey(it) }.toSet()
+        all.copy(answers = all.answers.filterNot { (key, it) -> key in none && it.choice == Choice.KEEP_DEVICE })
     }
 }
 

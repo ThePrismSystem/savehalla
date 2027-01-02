@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -25,13 +26,20 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
     protected val second = File(games, "Two Discs (USA) (Disc 2).iso")
     protected var minute = 0
 
+    /** The game in RomM whose saves don't come down. */
+    protected var failing: Int? = null
+
     protected val romm =
         object : SaveSource by saveSource {
             override suspend fun downloadSave(
                 id: Int,
                 deviceId: String,
                 into: File,
-            ) = into.writeText(remoteSaves.single { it.id == id }.contentHash.orEmpty())
+            ) {
+                val save = remoteSaves.single { it.id == id }
+                if (save.romId == failing) throw RommException.Http(500, null)
+                into.writeText(save.contentHash.orEmpty())
+            }
         }
 
     protected val sigil =
@@ -79,7 +87,12 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
             val hash = save.readText()
             val isLast = requests.last().state?.decodeToString() == hash
             val change = if (isLast) SaveChange.UNCHANGED else SaveChange.CHANGED
-            answer = CollectResult.Collected("save.gci", hash, change, hash.encodeToByteArray())
+            answer =
+                if (hash == BLANK || hash.startsWith(ODD)) {
+                    CollectResult.NoSaves()
+                } else {
+                    CollectResult.Collected("save.gci", hash, change, hash.encodeToByteArray())
+                }
         }
         storedAt = { add(it.romId, it.contentHash).updatedAt }
     }
@@ -110,7 +123,7 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
                 ),
             )
         // Not hashed, as discs of their size aren't.
-        return sync(hashLimit = 1, twoWay = TwoWay(romm, puller) { false }).also { now += 60_000 }
+        return sync(hashLimit = 1, twoWay = TwoWay(romm, puller) { running }).also { now += 60_000 }
     }
 
     protected fun play(text: String) {
@@ -185,5 +198,21 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
                 ) <= Instant.parse("${newest.getValue(1).updatedAt}Z")
             }
         saves.clear()
+    }
+
+    protected fun change(
+        disc: File,
+        to: (GameRecord) -> GameRecord,
+    ) = records.update { all ->
+        val key = GameKey(pkg, disc.path)
+        all.copy(games = all.games + (key to to(all.games.getValue(key))))
+    }
+
+    protected companion object {
+        /** A save that holds none. */
+        const val BLANK = "\u0000\u0000\u0000"
+
+        /** Starts a save that can't be read. */
+        const val ODD = "odd"
     }
 }

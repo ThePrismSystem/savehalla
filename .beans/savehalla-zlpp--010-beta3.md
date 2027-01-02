@@ -12,6 +12,6 @@ Fixes from the second review of the whole code, which looked for lost, replaced 
 
 ## What is left
 
-- [ ] Merge the fixes for missing and empty saves
+- [x] Merge the fixes for missing and empty saves
 - [ ] Merge the fixes for two emulators that play one game
 - [ ] Test on a device and release

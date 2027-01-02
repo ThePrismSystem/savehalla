@@ -2,10 +2,14 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.areEmpty
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.holdsSave
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -78,9 +82,10 @@ internal class TwoWayPulls(
     private suspend fun pullsOf(step: TwoWayStep): List<Pull> {
         val target = step.decision.target
         val saves = input.plan.entries[step.path].orEmpty()
+        val comesDown = step.save == SyncAction.DOWNLOAD && !isInTheWay(target)
         val save =
-            step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
-                val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again
+            step.decision.remoteSave?.takeIf { comesDown }?.let { remote ->
+                val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again || saves.areEmpty()
                 when (weighed(step, remote)) {
                     // The next sync sends the newer save up for this game.
                     Weighed.OLDER -> null
@@ -105,17 +110,39 @@ internal class TwoWayPulls(
         return listOfNotNull(save) + states
     }
 
-    /** What [remote] is next to a save that this run brought down for another game. The player's answer stands. */
+    /**
+     * Whether a save that the last pull found in its way is still on the card that games share, and the player has yet
+     * to say whose it is.
+     */
+    private fun isInTheWay(target: GameTarget): Boolean {
+        val run = input.pass.run
+        val all = records.read()
+        val error = all.game(run.pkg, target.game.path)?.errors?.pull ?: return false
+        return all.unclaimed
+            .filter { it.pkg == run.pkg && it.layout == run.definition.layout && it.platform == target.game.platform }
+            .any { Refusal.Exists.isOver(error, it.name) }
+    }
+
+    /**
+     * What [remote] is next to a save that this run brought down for another game. The player's answer stands. While
+     * no save is here, the newest one of the games with this ID comes down.
+     */
     private suspend fun weighed(
         step: TwoWayStep,
         remote: RommSave,
     ): Weighed {
         val target = step.decision.target
         val isAlone = step.saveAnswer != null || questions.common.namesakes(target).isEmpty()
-        if (isAlone || pulled == 0) return Weighed.FINE
-        val plan = input.rescan().second
-        val known = records.read().forPackage(input.pass.run.pkg)
-        return questions.common.weigh(target, remote, known) { plan.entries[it.game.path].orEmpty().keys }
+        if (isAlone) return Weighed.FINE
+        val plan = if (pulled == 0) input.plan else input.rescan().second
+        val files = { game: GameTarget -> plan.entries[game.game.path].orEmpty().keys }
+        val isStillBlank = step.isBlank && plan.entries[step.path] == input.plan.entries[step.path]
+        return when {
+            isStillBlank || !plan.holdsSave(step.path) ->
+                if (questions.common.isOldOfAnother(target, remote, files)) Weighed.OLDER else Weighed.FINE
+            pulled == 0 && !step.again -> Weighed.FINE
+            else -> questions.common.weigh(target, remote, records.read().forPackage(input.pass.run.pkg), files)
+        }
     }
 
     /** Pulls the game's save and states. Returns a stop for the whole run, or null to go on. */

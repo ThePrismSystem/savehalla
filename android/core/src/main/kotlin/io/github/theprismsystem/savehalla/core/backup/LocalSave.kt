@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.core.backup
 
-import io.github.theprismsystem.savehalla.core.files.withTemp
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
-import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -16,7 +14,13 @@ enum class LocalSave {
     /** It is the one last synced, and RomM's is newer. Only the date of its file changed, as of a card games share. */
     AS_SYNCED,
 
-    /** It is another one, or it can't be told. */
+    /** The files found for the game hold no save of it, such as a blank memory card. */
+    NO_SAVE,
+
+    /** Sigil finds no save in the files, but they can hold one that it can't read. */
+    UNREAD,
+
+    /** It is another one, or sigil refuses to collect it. */
     OTHER,
 }
 
@@ -70,24 +74,11 @@ internal fun SyncRecords.withVolumeSeen(
     }
 }
 
-/** What sigil finds of [target]'s save now. Nothing is noted. */
-internal fun BackupRunner.collected(
-    emulator: EmulatorRun,
-    target: GameTarget,
-    identity: GameIdentity,
-): CollectResult =
-    environment.tempDir.withTemp("same-${emulator.definition.layout}-${target.romId}") { unit ->
-        collector.collect(emulator.collectRequest(target, identity, settings().profiles, records.read()), unit)
-    }
-
 /** The hash of [target]'s save as it is now, or null when sigil can't collect it. */
 internal fun BackupRunner.hashOf(
     emulator: EmulatorRun,
     target: GameTarget,
-): String? =
-    target.game.identity
-        ?.let { collected(emulator, target, it) as? CollectResult.Collected }
-        ?.contentHash
+): String? = (look.collected(emulator, target) as? CollectResult.Collected)?.contentHash
 
 /** When [target]'s save in [files] last changed. Null for a card with saves of other games too. */
 internal fun BackupRunner.changedAtMs(

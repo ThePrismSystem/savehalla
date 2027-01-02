@@ -92,6 +92,8 @@ class RestoreRetryTest {
     fun aSaveThatSigilFindsUnchangedIsReplaced() {
         now = collected("as sigil has it", SaveChange.UNCHANGED)
         assertIs<RestoreResult.Restored>(restore(uncollected))
+        // It came after the one last synced was gone.
+        assertEquals(RestoreResult.Conflict, restore(uncollected, known = record.copy(saveMissing = true)))
     }
 
     @Test
@@ -105,6 +107,14 @@ class RestoreRetryTest {
         now = CollectResult.NoSaves(state = byteArrayOf(4))
         assertIs<RestoreResult.Restored>(restore(uncollected))
         assertEquals(listOf<Byte>(4), tries.last())
+    }
+
+    /** Sigil finds no save in a file that it can't read. */
+    @Test
+    fun aSaveThatCannotBeReadStays() {
+        now = CollectResult.NoSaves(state = byteArrayOf(4))
+        assertEquals(RestoreResult.Conflict, restore(RestoreResult.Conflict))
+        assertEquals(1, tries.size)
     }
 
     @Test

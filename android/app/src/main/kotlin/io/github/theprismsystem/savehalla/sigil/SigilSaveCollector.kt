@@ -98,5 +98,17 @@ class SigilSaveCollector(
             }
         }
 
+    override fun isBlankCard(
+        layout: String,
+        saveRoot: String,
+        cardPath: String,
+    ): Boolean =
+        try {
+            val card = Sigil.listCard(cardPath, access(cardPath.substringBeforeLast('/')))
+            card.entries.isEmpty() && card.corruptCount == 0
+        } catch (_: SigilException) {
+            false
+        }
+
     override fun subdirs(layout: String): List<String> = Sigil.layoutSubdirs(layout)
 }

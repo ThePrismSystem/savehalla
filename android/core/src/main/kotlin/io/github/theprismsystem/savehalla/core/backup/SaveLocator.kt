@@ -44,6 +44,12 @@ object SaveLocator {
         return targets.associate { it.game.path to locateOne(it, files, cards) }
     }
 
+    /** The extensions of the files that keep only a console's clock, as Game Boy and Saturn cores make them. */
+    private const val CLOCKS = "rtc|smpc"
+
+    /** A file with a console's clock. A game that was only opened has one too, so it is no save. */
+    internal val CLOCK_FILE = Regex(""".*\.($CLOCKS)""", RegexOption.IGNORE_CASE)
+
     /**
      * What follows the game's name in the saves RetroArch's cores and melonDS keep: an extension, with a
      * card's number or a VMU's port before it. Anything longer is another game's name.
@@ -51,7 +57,7 @@ object SaveLocator {
     internal val STEM_SAVE =
         Regex(
             """(\d+\.|[A-D][12]\.)?""" +
-                "(srm|sav|rtc|brm|bkr|bcr|smpc|ram|mcr|mcd|ps2|bin|dsv|psr|eep|eeprom|sra|fla|flash|mpk|nv|ups|ips)",
+                "(srm|sav|$CLOCKS|brm|bkr|bcr|ram|mcr|mcd|ps2|bin|dsv|psr|eep|eeprom|sra|fla|flash|mpk|nv|ups|ips)",
             RegexOption.IGNORE_CASE,
         )
 

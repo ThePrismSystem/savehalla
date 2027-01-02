@@ -130,25 +130,39 @@ again, SaveHalla completes the copy that it started, and the other copies wait u
 closes. The check every 6 hours does the same steps.
 
 RomM's newest save can be older than the save that this device synced last. This occurs, for
-example, after you restore RomM from a backup. SaveHalla handles it as a conflict and asks you.
+example, after you restore RomM from a backup. SaveHalla handles it as a conflict and asks you. It does
+the same for a save state.
+
+After such a restore, RomM can also give a game the number that a different game had. If RomM no longer has
+the save that this device synced last, SaveHalla first makes sure that the number is still that of the same
+game. If it is not, SaveHalla reads RomM's list of games again before it copies a save.
 
 SaveHalla does not sync the deletion of a save. If you delete a save on the device, SaveHalla
 copies it from RomM again. If you delete a save in RomM, SaveHalla uploads it again.
 
+An empty save file, or a new memory card that has no saves yet, counts as no save. A file that has
+only the console's clock does not count as a save either. SaveHalla then copies the save from RomM
+and does not ask you. If SaveHalla cannot read a save, it tells you. It does not replace that save
+with RomM's unless you choose this. It never uploads an empty save state.
+
 If you start a game while its save is missing, the game can make a new save. SaveHalla does not
-upload this save over the one in RomM. It handles it as a conflict and asks you.
+upload this save over the one in RomM. It handles it as a conflict and asks you. SaveHalla also finds
+missing saves while it cannot connect to RomM, and after you uninstall the emulator. If the save folder is on
+an SD card that is out, its saves do not count as missing.
 
 ### When you start a game
 
 1. The helper pauses the emulator when it starts, before it can load a save. Then the helper
    tells SaveHalla. If SaveHalla does not answer in 3 seconds, the emulator continues.
-2. SaveHalla asks RomM for newer saves of the emulator's games. It waits for a maximum of 2
-   seconds. If a sync of the same saves still runs, SaveHalla first waits some seconds for it. If
-   RomM has no newer save, or does not answer in time, the emulator continues.
+2. SaveHalla looks which saves are missing on the device. Then it asks RomM for newer saves of the
+   emulator's games. It waits for a maximum of 2 seconds. If a sync of the same saves still runs,
+   SaveHalla first waits some seconds for it. If RomM has no newer save, or does not answer in time,
+   the emulator continues.
 3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's. The
    function of B depends on the save on the device:
    - If it did not change, B is Not now. The game starts with it, and nothing changes in RomM.
-   - If it also changed, B is Keep this one. The next sync uploads it as the newest save.
+   - If it also changed, B is Keep this one. The next sync uploads it as the newest save. If no sync has
+     found a save of the game on the device yet, that sync asks you again.
 
    You can also go to an answer with the D-pad. A then gives that answer.
 4. The emulator continues after you answer, or after 45 seconds without an answer.
@@ -363,6 +377,10 @@ You then have three choices:
 - Press X to decide later.
 
 You can also go to an answer with the D-pad. A then gives that answer, and the button list shows it.
+
+Your answer is only for the save that it was about. If that save is gone before the next sync, the answer does
+not count for a new save. If SaveHalla cannot read the save that you keep, the answer counts only until the
+game changes its files. Then SaveHalla asks you again.
 
 RomM keeps no older save states. If you keep the device's state, it replaces RomM's
 state permanently.

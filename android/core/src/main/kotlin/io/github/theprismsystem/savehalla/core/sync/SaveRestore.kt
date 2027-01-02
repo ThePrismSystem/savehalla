@@ -135,6 +135,7 @@ internal fun restored(
                 it.copy(
                     errors = it.errors.saveSynced(),
                     putBackHere = pulled == null,
+                    saveMissing = false,
                     sigilBehind = false,
                     copyOf = null,
                 )
@@ -150,7 +151,10 @@ internal fun restored(
                     )
             }
         }
-    val known = recorded.withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
+    val known =
+        recorded
+            .withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
+            .let { it.copy(withoutSave = it.withoutSave - GameKey(run.pkg, path)) }
     return if (pulled == null) known else known.settled(ConflictKey(GameKey(run.pkg, path)))
 }
 
@@ -166,6 +170,6 @@ internal fun GameRecord.restoredFrom(
     return if (isState) {
         copy(errors = states)
     } else {
-        copy(errors = states.saveSynced(), putBackHere = true, copyOf = null)
+        copy(errors = states.saveSynced(), putBackHere = true, saveMissing = false, copyOf = null)
     }
 }

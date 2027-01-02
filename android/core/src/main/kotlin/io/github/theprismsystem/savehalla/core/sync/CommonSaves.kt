@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.forRom
+import io.github.theprismsystem.savehalla.core.backup.holdSave
 import io.github.theprismsystem.savehalla.core.backup.idsOf
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -151,13 +152,20 @@ internal fun BackupPlan.withoutUnsettled(
     )
 }
 
-/** The steps of one run for games that share a save, decided over [input] and the emulator's [records]. */
+/**
+ * The steps of one run for games that share a save, decided over [input] and the emulator's [records]. The games at the
+ * paths [blank] have files without a save, so they share none.
+ */
 internal class CommonSteps(
     private val common: CommonSaves,
     private val input: TwoWayInput,
     private val records: Map<String, GameRecord>,
+    private val blank: Set<String>,
 ) {
-    private val files = { game: GameTarget -> input.saveEntries(game).keys }
+    private val files = { game: GameTarget ->
+        val here = input.saveEntries(game)
+        if (game.game.path !in blank && here.holdSave()) here.keys else emptySet()
+    }
     private val changed =
         input.plan.collect
             .map { it.game.path }

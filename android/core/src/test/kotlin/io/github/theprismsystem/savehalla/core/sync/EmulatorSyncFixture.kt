@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveUploader
@@ -151,6 +152,10 @@ abstract class EmulatorSyncFixture {
 
     protected var roms = mutableListOf(rom(7, "47534845"))
     protected var platformCalls = 0
+
+    /** How often a sync asked for one of RomM's games by its ID. */
+    protected var romCalls = 0
+    protected var romFailure: RommException? = null
     protected var catalogFailure: RommException? = null
     protected var savedFailure: RommException? = null
     protected val source =
@@ -177,6 +182,12 @@ abstract class EmulatorSyncFixture {
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
 
+            override suspend fun rom(id: Int): CatalogRom? {
+                romCalls++
+                romFailure?.let { throw it }
+                return roms.find { it.id == id }
+            }
+
             override suspend fun savedRoms(states: Boolean): Set<Int> {
                 savedFailure?.let { throw it }
                 val saves = remoteSaves.filter { it.slot == Settings.SHARED_SLOT }.map { it.romId }
@@ -189,6 +200,9 @@ abstract class EmulatorSyncFixture {
 
     protected val requests = mutableListOf<CollectRequest>()
     protected val cards = mutableMapOf<String, List<String>>()
+
+    /** Memory cards, by path below the save root, that have no save. */
+    protected val blankCards = mutableSetOf<String>()
 
     /** Memory cards, by path below the save root, that can't be read. */
     protected val unreadableCards = mutableSetOf<String>()
@@ -226,6 +240,12 @@ abstract class EmulatorSyncFixture {
                 if (path in damagedCards) throw UnreadableCard("DAMAGED")
                 return cardOwner?.let(::listOf) ?: cards[path].orEmpty()
             }
+
+            override fun isBlankCard(
+                layout: String,
+                saveRoot: String,
+                cardPath: String,
+            ) = cardPath.removePrefix("$saveRoot/") in blankCards
 
             override fun subdirs(layout: String) =
                 when (layout) {
@@ -360,6 +380,9 @@ abstract class EmulatorSyncFixture {
     protected var listings = 0
     protected var listFailure: RommException? = null
     protected val restored = mutableListOf<RestoreRequest>()
+
+    /** Why sigil won't restore, if it won't. */
+    protected var refusal: Refusal? = null
     protected val saveSource =
         object : SaveSource {
             override suspend fun saves(
@@ -396,6 +419,7 @@ abstract class EmulatorSyncFixture {
                 unit: File,
             ): RestoreResult {
                 restored += request
+                refusal?.let { return RestoreResult.Refused(it) }
                 val collect = request.collect
                 val stem = File(collect.contentPath).nameWithoutExtension
                 val path =

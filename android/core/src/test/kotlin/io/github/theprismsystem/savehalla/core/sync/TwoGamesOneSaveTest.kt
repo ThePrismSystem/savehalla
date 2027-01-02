@@ -2,17 +2,15 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.GameKey
-import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import java.io.File
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Two games in RomM that have one save file on the device. */
+/** Two games in RomM that have one save on the device. */
 class TwoGamesOneSaveTest : TwoDiscsFixture() {
     @Test
     fun eachNewSaveGoesUpForBothGames() {
@@ -336,14 +334,6 @@ class TwoGamesOneSaveTest : TwoDiscsFixture() {
             assertEquals(listOf(kept, kept, kept), listOf(save.readText(), inRomm(1), inRomm(2)))
             assertEquals(emptyList(), asked())
         }
-    }
-
-    private fun change(
-        disc: File,
-        to: (GameRecord) -> GameRecord,
-    ) = records.update { all ->
-        val key = GameKey(pkg, disc.path)
-        all.copy(games = all.games + (key to to(all.games.getValue(key))))
     }
 
     /** When nothing tells which of the two saves was the last one here, the player is asked. */

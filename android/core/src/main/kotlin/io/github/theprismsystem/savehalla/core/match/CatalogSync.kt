@@ -18,6 +18,9 @@ interface CatalogSource {
         limit: Int,
     ): RomPage
 
+    /** The game RomM has as [id], or null when there is none. */
+    suspend fun rom(id: Int): CatalogRom?
+
     /** The games RomM has a save that syncs with every device of, and with [states], those it has a state of. */
     suspend fun savedRoms(states: Boolean = true): Set<Int>
 }
@@ -72,6 +75,23 @@ class CatalogSync(
         }
     }
 
+    /**
+     * Whether RomM's games [ids] are still those of the last read. After RomM went back to a backup, a scan can give a
+     * game the ID that another one had. For more than a few, it is quicker to read the whole list. That also tells of
+     * a game that RomM can't show alone.
+     */
+    suspend fun stillHas(ids: Set<Int>): Boolean {
+        val known = store.read().roms.associateBy { it.id }
+        return try {
+            ids.size <= ASKED_ONE_BY_ONE && ids.all { client.rom(it)?.isGame(known[it]) == true }
+        } catch (_: RommException.Http) {
+            false
+        }
+    }
+
+    /** The games that RomM was last known to have a save or state of. */
+    val saved: Set<Int> get() = store.read().saved
+
     /** Whether the last read was for every one of [platforms], aliases counted. */
     fun covers(platforms: Set<String>): Boolean = store.read().covers(platforms)
 
@@ -101,5 +121,9 @@ class CatalogSync(
 
     private companion object {
         const val PAGE = 500
+        const val ASKED_ONE_BY_ONE = 10
     }
 }
+
+private fun CatalogRom.isGame(known: CatalogRom?) =
+    known != null && fsName == known.fsName && platformSlug == known.platformSlug && titleId == known.titleId

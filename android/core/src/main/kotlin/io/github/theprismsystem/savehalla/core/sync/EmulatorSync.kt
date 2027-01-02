@@ -86,7 +86,7 @@ class EmulatorSync(
         access: SaveRootAccess,
     ): LaunchGlances {
         val definition = definitions.forPackage(pkg)?.takeIf { skipReason(pkg, it) == null }
-        val found = definition?.let { access.saveRoot(it, pkg) }
+        val found = definition?.let { stores.foundRoot(it, pkg, access) }
         return when {
             definition == null || found == null -> LaunchGlances(emptyList())
             stores.isDoubtful(definition, pkg, found) ->
@@ -192,6 +192,8 @@ class EmulatorSync(
         val backup: BackupRunner,
         val twoWay: TwoWay?,
         val stop: StopWhen,
+        /** As [TwoWaySync] asks it. */
+        val sameGames: suspend (Set<Int>) -> Boolean = { true },
     ) {
         val ages get() = twoWay?.puller?.putBacks?.ages
     }
@@ -233,20 +235,15 @@ class EmulatorSync(
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 val putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
                 scanner.keys.offer(watch.keysOf(definition, pkg))
-                refresh(definition, pkg)
-                stores.readN64Names(definition, scanner.reader, runner.backup.step)
-                stores.records.update { it.withCopiesSettled(pkg, stores.settings.read(), clock.now) }
                 val result =
-                    when (val model = definition.saveModel) {
-                        SaveModel.Plain ->
-                            backUp(
-                                SyncPlace(definition, root, redirects = redirects, cut = watch.cut),
-                                pkg,
-                                routed,
-                                runner,
-                            )
-                        is SaveModel.Grouped ->
-                            GroupedRun(this, model, definition.at(pkg, root, redirects), routed, runner).run(watch.cut)
+                    notingMissing(pkg, access, runner) {
+                        refresh(definition, pkg)
+                        stores.readN64Names(definition, scanner.reader, runner.backup.step)
+                        stores.records.update { it.withCopiesSettled(pkg, stores.settings.read(), clock.now) }
+                        withSameGames({ refresh(definition, pkg, afresh = true) }) { sameGames ->
+                            val checked = Runners(runner.backup, runner.twoWay, runner.stop, sameGames)
+                            runIn(definition.at(pkg, root, redirects), routed, checked, watch.cut)
+                        }
                     }
                 val notes =
                     listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote, unread) +
@@ -313,7 +310,7 @@ class EmulatorSync(
                         cards.forget()
                         place.lookAgain(folders, access, pkg).let { it to scan.plan(it, pkg).plan }
                     }
-                TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
+                TwoWaySync(stores.records, twoWay, runner.sameGames).run(input, runner.backup, deviceId)
             } else {
                 stores.backUpOnly(run, plan, scanned.targets, runner, pulls)
             }
@@ -348,11 +345,13 @@ class EmulatorSync(
     /**
      * Lists the game folders and rereads RomM's games when a day has passed. RomM's games are read again
      * sooner while a game with saves isn't among them, as the player may have added it since. Asks every
-     * time which games RomM has saves of. When RomM fails, the last copy stays.
+     * time which games RomM has saves of. When RomM fails, the last copy stays. If the games must be read [afresh],
+     * the last copy is no use.
      */
     private suspend fun refresh(
         definition: EmulatorDefinition,
         pkg: String,
+        afresh: Boolean = false,
     ) {
         val platforms = stores.settings.read().watchedPlatforms(definitions)
         val now =
@@ -377,9 +376,14 @@ class EmulatorSync(
             platforms,
             stores.times,
             now,
-            if (matched.anyMissing(definition, pkg, catalog.cached())) SOON_MS else DAY_MS,
+            when {
+                afresh -> 0
+                matched.anyMissing(definition, pkg, catalog.cached()) -> SOON_MS
+                else -> DAY_MS
+            },
             needed = definition.platforms.toSet(),
         )
+        if (afresh) catalog.reads.failure?.let { throw it }
         catalog.refreshSaved()
     }
 
@@ -387,6 +391,19 @@ class EmulatorSync(
         const val SOON_MS = 15L * 60 * 1000
     }
 }
+
+/** Syncs the emulator [at] its root. [cut] holds the folders whose listing stopped short before this. */
+private suspend fun EmulatorSync.runIn(
+    at: Installed,
+    access: SaveRootAccess,
+    runner: EmulatorSync.Runners,
+    cut: Set<String>,
+): SyncResult =
+    when (val model = at.definition.saveModel) {
+        SaveModel.Plain ->
+            backUp(SyncPlace(at.definition, at.root, redirects = at.redirects, cut = cut), at.pkg, access, runner)
+        is SaveModel.Grouped -> GroupedRun(this, model, at, access, runner).run(cut)
+    }
 
 /** Asked again before each write, as the player can start the emulator meanwhile, or turn it off. */
 private fun SyncStores.passOver(
