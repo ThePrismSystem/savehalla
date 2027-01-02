@@ -71,7 +71,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.runtime.compose)
     // argosy-sigil, unmodified (MPL-2.0). scripts/verify-sigil.sh checks its SHA-256.
-    implementation(files("libs/sigil-v2.0.0-android.aar"))
+    implementation(files("libs/sigil-v2.3.0-android.aar"))
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.libsu.core)
     implementation(libs.zxing.core)

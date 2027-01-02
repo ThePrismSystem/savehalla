@@ -6,6 +6,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- SaveHalla no longer puts the large game data of Monster Hunter Freedom Unite (Europe) and Metal Gear Solid:
+  Peace Walker (USA) in the PSP save. After the update, it uploads the save of each of these games one more
+  time, without this data. Update SaveHalla on all your devices before you sync these games again.
+- If another app uploaded an Xbox save in a form that X1 BOX cannot use, SaveHalla now tells you.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added

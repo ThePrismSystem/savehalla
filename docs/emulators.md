@@ -32,7 +32,7 @@ Some emulators can use the saves of one another. The list is in
 - Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names the file of memory card A, and `GCIFolderAPath` names its GCI folder. Dolphin adds the game's region to each of these. `GCIFolderAPathOverride` names the GCI folder without a change.
 - Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game, and `MemcardAPath` gives the game a card file of its own. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
 - Not backed up: a memory card in slot B. If there is one, the Status screen tells you.
-- Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.0.0 cannot. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
+- Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.3.0 cannot. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`. Dolphin and DolphinCS do not get each other's states.
 
@@ -250,6 +250,7 @@ stops, and the Status screen shows the cause.
 - Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`. For a folder from Android's file picker, this applies only if the folder is at the top of its volume. Thus PPSSPP makes a `PSP` folder in a folder such as `roms/psp`.
 - Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, which is the last folder of the game browser
 - Save layout in sigil: `ppsspp_standalone`
+- Not backed up: game data that a game installs on the memory stick
 - Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
 
 ## Vita3K
@@ -576,5 +577,5 @@ SaveHalla does not scan these archives:
 SaveHalla does not back up RetroArch's automatic states (`.state.auto`).
 
 RetroArch's own cloud sync can send saves to the RetroArch sync path of the same RomM server. In this
-case, SaveHalla does not sync RetroArch. Sigil 2.0.0 finds the saves of SNES, NES, PC Engine, Neo Geo
+case, SaveHalla does not sync RetroArch. Sigil 2.3.0 finds the saves of SNES, NES, PC Engine, Neo Geo
 Pocket, WonderSwan and Lynx, but cannot sync them. Thus this page does not list those systems.

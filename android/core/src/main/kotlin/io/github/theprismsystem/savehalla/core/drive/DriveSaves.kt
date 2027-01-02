@@ -46,6 +46,12 @@ object XboxDriveImage {
     }
 }
 
+/**
+ * This request as sigil gets it for the image. It sees no other file: an eeprom.bin that it can't open would stop
+ * the sync, and the saves go as they are, without a new signature for another console.
+ */
+private fun CollectRequest.onImage(state: ByteArray?) = copy(listing = listOf(XboxDriveImage.FILE), state = state)
+
 /** Collects from the image with [image], and from folders with [folders]. [read] opens the image at a path. */
 class DriveCollector(
     private val image: SaveCollector,
@@ -59,7 +65,7 @@ class DriveCollector(
         if (XboxDriveImage.isIn(request.listing)) {
             // Any other state is sigil's own, of a restore that stopped. It knows from that what was left half written.
             val unfinished = request.state?.takeUnless { HASH.matches(it.decodeToString()) }
-            val result = image.collect(request.copy(state = unfinished), into)
+            val result = image.collect(request.onImage(unfinished), into)
             when {
                 result !is CollectResult.Collected || result.change == SaveChange.RESTORE_UNDONE -> result
                 else -> result.since(request.state)
@@ -121,7 +127,7 @@ class DriveRestorer(
         unit: File,
         temp: File,
     ): RestoreResult {
-        val collect = request.collect.copy(state = null)
+        val collect = request.collect.onImage(state = null)
         val result = image.restore(request.copy(collect = collect, overwriteLocal = true), unit)
         if (result !is RestoreResult.Restored) return result
         return when (val now = collector.collect(collect, temp)) {
