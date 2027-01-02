@@ -66,6 +66,7 @@ import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import io.github.theprismsystem.savehalla.start.Connection
 import io.github.theprismsystem.savehalla.start.HelperLauncher
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.ScriptStarter
 import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
@@ -102,6 +103,7 @@ class SyncGraph private constructor(
     private val filesDir = context.filesDir
     private val cacheDir = context.cacheDir
     private val packageName = context.packageName
+    private val appContext = context.applicationContext
     private val helperClient = HelperClient(context)
 
     /** Hears of each change to the stores the player's folder has a copy of. */
@@ -151,6 +153,15 @@ class SyncGraph private constructor(
      */
     val helperRunning = MutableStateFlow(false)
 
+    /** Why the last start of the helper didn't work, for the player. Null once it runs, or before any start. */
+    val helperProblem = MutableStateFlow<LaunchResult?>(null)
+
+    /** The problem the player was last notified of. Null once the helper runs. */
+    val helperTold = MutableStateFlow<LaunchResult?>(null)
+
+    /** Has a running helper told the settings again. */
+    val tellHelper: () -> Unit = { StartHelperWorker.enqueue(appContext, ifRunning = true) }
+
     /** For work that must finish although the screen that started it closes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -193,6 +204,7 @@ class SyncGraph private constructor(
 
     init {
         scope.launch { Leftovers.clear(cacheDir, System.currentTimeMillis()) }
+        scope.launch { if (ScriptStarter().deleteLeftOver()) StartFileWorker.enqueue(appContext, isNew = false) }
     }
 
     /** Looked at anew each time, as the player can install an app while SaveHalla runs. */
@@ -293,7 +305,14 @@ class SyncGraph private constructor(
     fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
 
     /** The ways of starting the helper this app knows, tried in this order after the preferred one. */
-    fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
+    fun starters(): List<Starter> =
+        listOf(
+            ThorServiceStarter(),
+            SuStarter(),
+            ScriptStarter(onWritten = {
+                StartFileWorker.enqueue(appContext, isNew = true)
+            }),
+        )
 
     /**
      * Starts and connects to the helper. A session made here reaches the folders of [pkg] alone, or

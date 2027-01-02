@@ -289,6 +289,24 @@ class EventLogParserTest {
         assertEquals(HelperEvent(EventType.BOUND, "com.android.settings", 5316, 1_700_000_000_250), event)
     }
 
+    @Test
+    fun anotherUsersCloneOfTheEmulatorIsIgnored() {
+        val parser = EventLogParser(processes)
+        val watched = setOf("org.emu")
+        parser.read("I/am_proc_start(477): [0,7001,10150,org.emu,activity,x]", watched)
+        val clones =
+            listOf(
+                "I/am_proc_start(477): [10,7002,1010150,org.emu,activity,x]",
+                "I/am_proc_bound(477): [10,7002,org.emu]",
+                "I/wm_create_activity(477): [10,1,2,org.emu/.Main,x]",
+                "I/wm_destroy_activity(477): [10,1,2,org.emu/.Main,x]",
+                "I/am_kill(477): [10,7002,org.emu,0,x]",
+                "I/am_proc_died(477): [10,7002,org.emu]",
+            )
+        assertEquals(emptyList(), clones.mapNotNull { parser.read(it, watched) })
+        assertEquals(EventType.DIED, parser.read("I/am_proc_died(477): [0,7001,org.emu]", watched)?.type)
+    }
+
     private companion object {
         const val CREATE_SETTINGS =
             "I/wm_create_activity(  530): [0,75024936,957,com.android.settings/.homepage.SettingsHomepageActivity," +

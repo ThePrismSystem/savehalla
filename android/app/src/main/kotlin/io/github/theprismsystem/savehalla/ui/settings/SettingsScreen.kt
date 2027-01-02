@@ -41,6 +41,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.DataUi
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
@@ -55,6 +56,8 @@ data class HelperCardState(
     val running: Boolean,
     val starter: String?,
     val startedAtMs: Long?,
+    /** What the last start ran into. */
+    val problem: LaunchResult? = null,
 )
 
 data class SettingsUiState(
@@ -90,6 +93,8 @@ data class SettingsActions(
     val onKeepBackups: (Boolean) -> Unit = {},
     val data: DataActions = DataActions(),
     val update: UpdateActions = UpdateActions(),
+    /** Starts the helper with the start file, after root didn't work. */
+    val onStartFile: () -> Unit = {},
 )
 
 data class UpdateActions(
@@ -111,7 +116,7 @@ fun SettingsScreen(
         if (maxWidth >= WIDE_DP.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 LazyColumn(Modifier.width(540.dp)) { rows(state, actions, helper = false) }
-                HelperCard(state, actions.onRestartHelper, Modifier.weight(1f))
+                HelperCard(state, actions, Modifier.weight(1f))
             }
         } else {
             LazyColumn { rows(state, actions, helper = true) }
@@ -145,7 +150,7 @@ private fun LazyListScope.rows(
         item { UpdateRow(update, actions.update) }
         item { AutoUpdateRow(update, actions.update.onAuto) }
     }
-    if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
+    if (helper) item { HelperCard(state, actions, Modifier.padding(vertical = 12.dp)) }
     item { KofiRow() }
 }
 
