@@ -75,14 +75,16 @@ class ProcessOwner(
         pkg: String,
     ): Boolean = uid(pid)?.let { isUidOf(it, pkg) } ?: true
 
-    /** The processes of [packages] that a signal stopped, such as the hold of a helper that was killed. */
-    fun stopped(packages: Collection<String>): List<Int> =
-        procRoot
-            .list()
-            .orEmpty()
-            .mapNotNull { it.toIntOrNull() }
-            .filter { status(it, "State:") == STOPPED }
-            .filter { pid -> packages.any { owns(pid, it) } }
+    /** Whether [pid] is one of [packages]' processes, stopped by a signal. */
+    fun isStopped(
+        pid: Int,
+        packages: Collection<String>,
+    ): Boolean = status(pid, "State:") == STOPPED && packages.any { owns(pid, it) }
+
+    /** When [pid] started, in the kernel's ticks. With the ID it names one process until the device restarts. */
+    fun startOf(pid: Int): String? =
+        // The name in brackets before it can hold spaces.
+        read(pid, "stat")?.substringAfterLast(") ", "")?.split(' ')?.getOrNull(START_FIELD)
 
     private fun name(pid: Int): String? = read(pid, "cmdline")?.substringBefore('\u0000')
 
@@ -118,6 +120,9 @@ class ProcessOwner(
 
         /** /proc's letter for a process that a signal stopped. */
         const val STOPPED = "T"
+
+        /** Where the start time is in /proc's stat, counted from the state. */
+        const val START_FIELD = 19
         val WHITESPACE = Regex("\\s+")
     }
 }

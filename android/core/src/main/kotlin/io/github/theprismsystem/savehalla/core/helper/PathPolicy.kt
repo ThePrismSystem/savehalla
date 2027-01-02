@@ -2,10 +2,12 @@ package io.github.theprismsystem.savehalla.core.helper
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 
 class PathRejected(
     path: String,
-) : IOException("$path is outside the allowed folders")
+    reason: String = "$path is outside the allowed folders",
+) : IOException(reason)
 
 /** A shared storage volume as apps see it ([fuse]) and the folder behind it that root reads ([backing]). */
 data class Volume(
@@ -62,19 +64,37 @@ class PathPolicy(
      */
     fun check(path: String): File {
         if (!path.startsWith("/") || '\u0000' in path) throw PathRejected(path)
-        val mapped =
-            volumes.firstNotNullOfOrNull { volume ->
-                when {
-                    path == volume.fuse -> volume.backing
-                    path.startsWith(volume.fuse + "/") -> volume.backing + path.removePrefix(volume.fuse)
-                    else -> null
-                }
-            } ?: path
-        val named = File(rootPrefix + mapped).normalize()
-        val file = named.canonicalFile
+        val named = File(rootPrefix + backing(path)).normalize()
+        // A link can lead to a card by the path apps see.
+        val file = File(rootPrefix + backing(named.canonicalPath.removePrefix(rootPrefix))).canonicalFile
         val owners = allowed.filter { named.isIn(it.named) || named.isIn(it.real) }.map { it.pkg }
-        if (allowed.none { it.pkg in owners && file.isIn(it.real) }) throw PathRejected(path)
+        if (allowed.none { it.pkg in owners && file.isIn(it.real) }) throw rejected(path, named)
         return file
+    }
+
+    /** [path] on the volume behind it, or as it is when it isn't on one. */
+    private fun backing(path: String): String =
+        volumes.firstNotNullOfOrNull { volume ->
+            when {
+                path == volume.fuse -> volume.backing
+                path.startsWith(volume.fuse + "/") -> volume.backing + path.removePrefix(volume.fuse)
+                else -> null
+            }
+        } ?: path
+
+    private fun rejected(
+        path: String,
+        named: File,
+    ): PathRejected {
+        val linked = allowed.map { it.named }.firstOrNull { named.isIn(it) && Files.isSymbolicLink(it.toPath()) }
+        val folder = linked?.path?.removePrefix(rootPrefix) ?: return PathRejected(path)
+        val seen = volumes.firstOrNull { folder.startsWith(it.backing + "/") }
+        val shown = seen?.let { it.fuse + folder.removePrefix(it.backing) } ?: folder
+        return PathRejected(
+            path,
+            "$shown is a link to another place, and SaveHalla does not follow it. Move the folder back, " +
+                "or use the emulator's own setting for its save folder.",
+        )
     }
 }
 

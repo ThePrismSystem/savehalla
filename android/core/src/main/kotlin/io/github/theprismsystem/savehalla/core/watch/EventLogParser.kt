@@ -34,11 +34,7 @@ class EventLogParser(
         line: String,
         watched: Set<String>,
     ): HelperEvent? {
-        val match =
-            LINE
-                .matchEntire(
-                    line.trim(),
-                )?.takeIf { trusted(it.destructured) }
+        val match = LINE.matchEntire(line.trim())?.takeIf { trusted(it.destructured) }
         val stamp = match?.let { STAMP.find(line) } ?: return null
         val (linePid, tag, body) = match.destructured
         val atMs = "${stamp.groupValues[1]}${stamp.groupValues[2]}".toLong()

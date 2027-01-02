@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProcessOwnerTest {
@@ -112,10 +113,18 @@ class ProcessOwnerTest {
         process(103, EMU, 10200, "T (stopped)")
         // A debugger holds this one.
         process(104, EMU, EMU_UID, "t (tracing stop)")
-        File(proc, "self").mkdirs()
-        assertEquals(listOf(100, 102), owner.stopped(listOf("org.other", EMU)).sorted())
-        assertEquals(emptyList(), owner.stopped(listOf("org.other")))
-        assertEquals(emptyList(), ProcessOwner(File(proc, "none")) { EMU_UID }.stopped(listOf(EMU)))
+        assertEquals(listOf(100, 102), (100..105).filter { owner.isStopped(it, listOf("org.other", EMU)) })
+        assertFalse(owner.isStopped(100, listOf("org.other")))
+    }
+
+    @Test
+    fun aProcessStartTimeIsReadPastItsName() {
+        val dir = File(proc, "100").apply { mkdirs() }
+        File(dir, "stat").writeText("100 (my) emu (x) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4242 20 21")
+        assertEquals("4242", owner.startOf(100))
+        File(dir, "stat").writeText("100 (emu) S 1 2")
+        assertNull(owner.startOf(100))
+        assertNull(owner.startOf(101))
     }
 
     private companion object {

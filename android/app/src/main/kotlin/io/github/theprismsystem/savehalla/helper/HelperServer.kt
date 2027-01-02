@@ -33,6 +33,7 @@ import io.github.theprismsystem.savehalla.core.start.BootScript
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
+import io.github.theprismsystem.savehalla.core.watch.HoldRecord
 import io.github.theprismsystem.savehalla.core.watch.HoldTime
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import io.github.theprismsystem.savehalla.core.watch.OpenApps
@@ -72,6 +73,7 @@ class HelperServer(
         ProcessOwner(File("/proc")) { pkg ->
             runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
         }
+    private val record = HoldRecord(File(HelperNames.holdRecord(BuildConfig.APPLICATION_ID)), owner::startOf)
     private val follower = EventFollower(::onEvent, owner)
 
     @Volatile
@@ -127,11 +129,11 @@ class HelperServer(
 
     fun run() {
         if (starter == StartFile.STARTER) BootLine.refresh()
-        // A helper that was killed can't let go of what it held.
-        owner.stopped(known).forEach {
-            Log.i(TAG, "Resuming $it, which an earlier helper left stopped")
+        record.left().filter { owner.isStopped(it, known) }.forEach {
+            Log.i(TAG, "Resuming $it, which a helper that was killed had held")
             Signals.resume(it)
         }
+        record.settled()
         follower.start()
         thread(isDaemon = true, name = "close-ticker") {
             while (true) {
@@ -192,7 +194,10 @@ class HelperServer(
             Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
             synchronized(detector) { gate.release(hold.pkg, hold.pid) }
         }
-        if (held != null) Signals.stop(held.pid)
+        if (held != null) {
+            record.add(held.pid)
+            Signals.stop(held.pid)
+        }
         push(event)
         if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
@@ -208,6 +213,7 @@ class HelperServer(
     private fun release(hold: LaunchGate.Hold) {
         Log.i(TAG, "Resuming ${hold.pkg} (${hold.pid})")
         Signals.resume(hold.pid)
+        record.remove(hold.pid)
         push(HelperEvent(EventType.RELEASED, hold.pkg, hold.pid, System.currentTimeMillis()))
     }
 

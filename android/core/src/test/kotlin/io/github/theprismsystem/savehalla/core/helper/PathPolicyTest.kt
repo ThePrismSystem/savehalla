@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class PathPolicyTest {
     private val root: File = Files.createTempDirectory("policy").toFile().canonicalFile
@@ -148,15 +149,58 @@ class PathPolicyTest {
         assertEquals(File(shared, "x"), linked.check("/data/user/0/org.pkg/shared/x"))
     }
 
+    private val card = "mnt/media_rw/1234-ABCD/Android/data/org.pkg"
+    private val withCard by lazy { PathPolicy(setOf("org.pkg"), Volume.defaults(listOf("1234-ABCD")), root.path) }
+
+    /** Puts a link to [target] in the place of the package's folder in internal storage. */
+    private fun linkInternal(target: File) {
+        val folder = File(root, "data/media/0/Android/data/org.pkg")
+        folder.deleteRecursively()
+        Files.createSymbolicLink(folder.toPath(), target.toPath())
+    }
+
     @Test
-    fun aLinkInPlaceOfAPackagesFolderIsRefused() {
-        val data = File(root, "mnt/media_rw/1234-ABCD/Android/data").also { it.mkdirs() }
-        File(root, "etc/files").mkdirs()
-        Files.createSymbolicLink(File(data, "org.pkg").toPath(), File(root, "etc").toPath())
-        val card = PathPolicy(setOf("org.pkg"), Volume.defaults(listOf("1234-ABCD")), root.path)
+    fun aLinkInPlaceOfAPackagesFolderIsRefusedWithTheWayOut() {
+        linkInternal(File(root, "etc"))
         listOf("", "/passwd", "/files").forEach {
-            assertFailsWith<PathRejected>(it) { card.check("/storage/1234-ABCD/Android/data/org.pkg$it") }
+            val e =
+                assertFailsWith<PathRejected>(it) {
+                    withCard.check("/storage/emulated/0/Android/data/org.pkg$it")
+                }
+            val said = e.message.orEmpty()
+            assertTrue(said.startsWith("/storage/emulated/0/Android/data/org.pkg is a link to another place"), said)
         }
-        assertFailsWith<PathRejected> { card.check("/etc/passwd") }
+        assertFailsWith<PathRejected> { withCard.check("/etc/passwd") }
+        // The private folder is no link and has nothing to do with it.
+        withCard.check("/data/data/org.pkg/files")
+    }
+
+    @Test
+    fun aLinkedPrivateFolderIsNamedByItsOwnPath() {
+        File(root, "data/data/org.pkg").deleteRecursively()
+        Files.createSymbolicLink(File(root, "data/data/org.pkg").toPath(), File(root, "etc").toPath())
+        val e = assertFailsWith<PathRejected> { withCard.check("/data/data/org.pkg/passwd") }
+        assertTrue(e.message.orEmpty().startsWith("/data/data/org.pkg is a link"), e.message)
+    }
+
+    @Test
+    fun aFolderLinkedToThePackagesOwnFolderOnTheCardIsServed() {
+        val saves = File(root, "$card/files").also { it.mkdirs() }
+        // By the path root uses, and by the path apps see, where the card shows the same files.
+        File(root, "storage/1234-ABCD/Android/data/org.pkg/files").mkdirs()
+        listOf(card, "storage/1234-ABCD/Android/data/org.pkg").forEach { target ->
+            linkInternal(File(root, target))
+            val file = withCard.check("/storage/emulated/0/Android/data/org.pkg/files/x")
+            assertEquals(File(saves, "x"), file, target)
+            assertEquals(File(root, card), withCard.rootOf(file))
+            assertTrue(withCard.ownerless(file))
+        }
+    }
+
+    @Test
+    fun aLinkToAnotherFolderOfTheCardIsRefused() {
+        File(root, "storage/1234-ABCD/Saves").mkdirs()
+        linkInternal(File(root, "storage/1234-ABCD/Saves"))
+        assertFailsWith<PathRejected> { withCard.check("/storage/emulated/0/Android/data/org.pkg/x") }
     }
 }
