@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.emulators
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -22,6 +23,8 @@ data class EmulatorRow(
     val syncsItself: Boolean = false,
     /** The games in RomM it has a save of but whose file SaveHalla hasn't found, so they aren't backed up. */
     val withoutFile: List<String> = emptyList(),
+    /** Its saves that no game is known for, by name. */
+    val unknown: UnknownNames = UnknownNames(),
     /** The last sync found no save folder, and none before it did. */
     val notSetUp: Boolean = false,
 )
@@ -39,6 +42,7 @@ data class EmulatorFacts(
     val profiles: Map<String, List<String>> = emptyMap(),
     val ownSync: Set<String> = emptySet(),
     val withoutFile: Map<String, List<String>> = emptyMap(),
+    val unknown: Map<String, UnknownNames> = emptyMap(),
     val notSetUp: Set<String> = emptySet(),
 )
 
@@ -70,7 +74,12 @@ object InstalledEmulators {
                             .takeIf { it.size > 1 }
                             .orEmpty(),
                         pkg in facts.ownSync,
-                        facts.withoutFile[pkg].orEmpty(),
+                        // Of an emulator that is off, they are as its last sync found them.
+                        facts.withoutFile[pkg]
+                            .orEmpty()
+                            .takeIf { pkg in settings.watched }
+                            .orEmpty(),
+                        facts.unknown[pkg]?.takeIf { pkg in settings.watched } ?: UnknownNames(),
                         pkg in facts.notSetUp,
                     )
                 }

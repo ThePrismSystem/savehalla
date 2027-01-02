@@ -230,6 +230,37 @@ class StatusModelTest {
         assertEquals(0, StatusModel.withoutFile(records, emptySet()))
     }
 
+    /** Each combination of what can be going on. What is more urgent hides the rest. */
+    @Test
+    fun allInRommIsSaidOnlyWhenNothingElseIs() {
+        val states =
+            listOf<Pair<Summary, (StatusInput) -> StatusInput>>(
+                Summary.SignedOut to { it.copy(signedOut = true) },
+                Summary.HelperStopped to { it.copy(helperRunning = false) },
+                Summary.NoFilesAccess to { it.copy(filesAccess = false) },
+                Summary.NeedsAnswer(1) to { it.copy(needsAnswer = 1) },
+                Summary.Failing(1) to { it.copy(failing = 1) },
+                Summary.Scanning(5) to { it.copy(scanned = 5) },
+                Summary.Uploading(listOf("A")) to { it.copy(uploading = listOf("A")) },
+                Summary.Checking(listOf("B")) to { it.copy(checking = listOf("B")) },
+                Summary.Waiting(1) to { it.copy(waiting = 1) },
+                Summary.Noted(1) to { it.copy(noted = 1) },
+                Summary.LeftOut(1) to { it.copy(leftOut = it.leftOut + 1) },
+                Summary.LeftOut(1) to { it.copy(withoutFile = it.withoutFile + 1) },
+            )
+        for (bits in 0 until (1 shl states.size)) {
+            val chosen = states.filterIndexed { index, _ -> bits shr index and 1 == 1 }
+            val input = chosen.fold(calm) { input, (_, change) -> change(input) }
+            val expected =
+                when {
+                    chosen.isEmpty() -> Summary.AllInRomm
+                    chosen.all { it.first is Summary.LeftOut } -> Summary.LeftOut(chosen.size)
+                    else -> chosen.first().first
+                }
+            assertEquals(expected, StatusModel.summary(input), input.toString())
+        }
+    }
+
     @Test
     fun onlyAGameNotAskedAboutBeforeIsNew() {
         val asked = PendingAnswers(mapOf("org.a" to listOf("/a.iso")))

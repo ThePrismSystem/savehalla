@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.ui.emulators
 
 import android.app.Application
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorCatalog
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorFacts
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
@@ -49,6 +50,7 @@ class EmulatorsViewModel(
                 records.profileChoices,
                 records.ownSync,
                 records.withoutFile,
+                UnknownNames.inAll(records),
                 records.notSetUp,
             )
         val (supported, unsupported) =

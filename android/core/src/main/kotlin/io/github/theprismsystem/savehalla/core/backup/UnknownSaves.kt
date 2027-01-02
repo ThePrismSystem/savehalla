@@ -8,7 +8,15 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 data class UnknownNames(
     val withoutGame: List<String> = emptyList(),
     val ofOtherSystems: List<String> = emptyList(),
-)
+) {
+    companion object {
+        /** Those that the last runs noted in [records], by package. */
+        fun inAll(records: SyncRecords): Map<String, UnknownNames> =
+            (records.savesWithoutGame.keys + records.savesOfOtherSystems.keys).associateWith {
+                UnknownNames(records.savesWithoutGame[it].orEmpty(), records.savesOfOtherSystems[it].orEmpty())
+            }
+    }
+}
 
 /** What to call the saves of games that SaveHalla doesn't know. */
 object UnknownSaves {

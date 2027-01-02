@@ -375,6 +375,8 @@ search, or you show only the games that are not backed up.
 
 The sentence at the top is about the saves that SaveHalla knows. For an emulator that plays systems
 that SaveHalla cannot back up, such as RetroArch, the Emulators screen names some of these systems.
+It also names the saves whose game SaveHalla does not know. If you still have such a game, add its
+folder in Settings, then play the game once.
 
 Select a game to see the times of its latest save and its latest save state, on this device and in
 RomM. The Details button also shows:
@@ -610,7 +612,7 @@ same name, SaveHalla does not send the game, and the details of the game show a 
   - games for which you answered "Which game is this?"
   - games that are folders
   - games that you installed in an emulator
-  - playlists with more than one disc
+  - playlists (`.m3u`). The details of such a game tell you this.
 - SaveHalla uploads a cue or gdi sheet first. It uploads the track files after RomM lists the game.
 - After the upload, SaveHalla asks RomM to scan that system, so that RomM shows the game. It looks
   again after 15 minutes. If RomM does not allow the scan, the details of the game show that the upload

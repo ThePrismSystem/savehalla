@@ -24,6 +24,9 @@
     <plurals name="status_scanning"><item quantity="one">Scanning your game folders. One game so far.</item><item quantity="other">Scanning your game folders. %d games so far.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
+    <string name="status_old_catalog">SaveHalla can\'t read the list of games in RomM: %1$s. It uses its list from %2$s, so it doesn\'t know newer games. Check that RomM is on. SaveHalla tries again by itself.</string>
+    <string name="status_sign_in_ends">Your sign-in to RomM ends on %s. After that, saves don\'t sync. To get a new sign-in, sign out in Settings, then sign in again.</string>
+    <plurals name="names_and_more"><item quantity="one">%1$s and %2$d more</item><item quantity="other">%1$s and %2$d more</item></plurals>
     <plurals name="status_problems"><item quantity="one">%d problem to check</item><item quantity="other">%d problems to check</item></plurals>
     <string name="status_notifications_off">Notifications are off, so SaveHalla can\'t tell you when it has a question or a problem. Turn them on, or look here from time to time.</string>
     <string name="action_allow_notifications">Turn on notifications</string>
@@ -171,6 +174,7 @@
     <string name="upload_progress">Uploading %1$s to RomM</string>
     <string name="upload_waiting_for_scan">%1$s is uploaded. RomM adds it at its next library scan, and its saves sync after that.</string>
     <string name="upload_no_platform">%2$s can\'t be uploaded because RomM has no %1$s platform. SaveHalla tries again once you add the platform in RomM.</string>
+    <string name="upload_playlist">SaveHalla doesn\'t upload playlists (.m3u), so it can\'t send %1$s. Add the game to RomM yourself. Its saves sync after that.</string>
     <string name="upload_failed_again">Couldn\'t upload %1$s: %2$s. SaveHalla will try again.</string>
     <string name="upload_failed">Couldn\'t upload %1$s: %2$s. SaveHalla tries again once the file changes.</string>
     <string name="versions_empty">RomM has no older saves of this game.</string>
@@ -269,6 +273,8 @@
     <string name="emu_row_version">Version %s</string>
     <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up. If you still have the file, add its folder in Settings.</string>
     <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up. If you still have the files, add their folders in Settings.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up. If you still have the files, add their folders in Settings.</item></plurals>
+    <string name="emu_without_game">SaveHalla doesn\'t know the games of these saves, so it doesn\'t back them up: %s. If you still have the games, add their folders in Settings, then play each game once.</string>
+    <string name="emu_other_systems">SaveHalla doesn\'t support the systems of these saves, so it doesn\'t back them up: %s. Make a copy of them yourself.</string>
     <string name="emu_not_set_up">SaveHalla can\'t find its saves, so it doesn\'t back them up. If the emulator is new, start a game in it once.</string>
     <string name="emu_left_out_systems">SaveHalla can\'t back up some systems in %1$s yet, such as %2$s.</string>
     <string name="emu_saves_in">Saves in %s</string>
@@ -304,6 +310,7 @@
     <string name="settings_look_again_help">Reads your game folders and RomM\'s list of games again. SaveHalla also does this once a day.</string>
     <string name="action_remove_folder">Remove %s</string>
     <string name="settings_account">RomM account</string>
+    <string name="settings_signed_in_until">Signed in to %1$s until %2$s</string>
     <string name="settings_signed_in">Signed in to %s</string>
     <string name="action_sign_out">Sign out</string>
     <string name="sign_out_title">Sign out of RomM?</string>
@@ -395,6 +402,9 @@
     <string name="action_restore_settings">Restore settings</string>
     <string name="action_start_fresh">Start fresh</string>
     <string name="err_data_folder">SaveHalla can\'t use that folder. Pick another one on this device\'s storage or SD card, and check that it has free space.</string>
+    <string name="data_folder_full">SaveHalla\'s data folder %s has no free space. Saves still sync. Make some space there, and SaveHalla copies its data again.</string>
+    <string name="data_folder_not_copied">SaveHalla couldn\'t copy its data to %s. Saves still sync. SaveHalla tries again by itself. If this stays, choose another folder in Settings.</string>
+    <string name="data_files_unreadable">SaveHalla couldn\'t read all of the data that you restored, so it started these files again: %s. Check your settings and your emulators.</string>
     <string name="data_folder_missing">SaveHalla can\'t open its data folder %s. Saves still sync. New backups stay in the private folder until it\'s back.</string>
     <string name="settings_data">Settings and backups</string>
     <string name="settings_data_private">Kept in SaveHalla\'s private folder. Android deletes them if you uninstall SaveHalla or reset the device.</string>

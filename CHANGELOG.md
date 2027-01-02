@@ -13,6 +13,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla now finds games on RomM's systems New Nintendo 3DS, Nintendo DSi and PSP Minis.
 - Settings now has a Licences page. It names the libraries in SaveHalla, with their licences.
 - The Emulators screen now names systems in RetroArch that SaveHalla cannot back up yet, such as SNES and NES.
+- The Emulators screen now names the saves that SaveHalla does not back up because it does not know their games
+  or does not support their systems.
+- The Status screen now tells you if your sign-in to RomM ends in less than 7 days, if SaveHalla cannot copy its
+  data to your folder, or if it could not read the games in RomM for more than a day. Settings shows when the
+  sign-in ends.
+- If SaveHalla could not read some of the data that you restored, Settings now names the files.
+- If you let SaveHalla upload games, the details of a playlist (`.m3u`) now tell you that SaveHalla cannot send it.
 - If SaveHalla cannot find the game file of a save, the Status screen now tells you, and tells you what to do.
 
 ### Changed

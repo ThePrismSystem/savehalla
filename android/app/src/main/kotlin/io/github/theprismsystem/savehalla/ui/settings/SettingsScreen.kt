@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,6 +51,7 @@ import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
 import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.shell.modeDetail
+import io.github.theprismsystem.savehalla.ui.status.dateOf
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 import io.github.theprismsystem.savehalla.ui.update.UpdateUi
 
@@ -148,7 +150,7 @@ private fun LazyListScope.rows(
     item { UploadGamesRow(state.uploads, actions.onUploadGames) }
     item { DataFolderRow(state.data, actions.data) }
     item { KeepBackupsRow(state.settings.keepBackups, actions.onKeepBackups) }
-    state.server?.let { server -> item { AccountRow(server, actions.onSignOut) } }
+    state.server?.let { server -> item { AccountRow(server, state.settings.signInEndsAtMs, actions.onSignOut) } }
     state.update?.let { update ->
         item { UpdateRow(update, actions.update) }
         item { AutoUpdateRow(update, actions.update.onAuto) }
@@ -284,10 +286,15 @@ private fun StartAtBootRow(
 @Composable
 private fun AccountRow(
     server: String,
+    endsAtMs: Long?,
     onSignOut: () -> Unit,
 ) {
     var asking by remember { mutableStateOf(false) }
-    SettingRow(stringResource(R.string.settings_account), stringResource(R.string.settings_signed_in, server)) {
+    val context = LocalContext.current
+    val detail =
+        endsAtMs?.let { stringResource(R.string.settings_signed_in_until, server, context.dateOf(it)) }
+            ?: stringResource(R.string.settings_signed_in, server)
+    SettingRow(stringResource(R.string.settings_account), detail) {
         SecondaryButton(stringResource(R.string.action_sign_out), { asking = true })
     }
     if (asking) {

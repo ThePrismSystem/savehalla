@@ -26,11 +26,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.ui.shell.AppSwitch
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
 import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.status.someOf
 import io.github.theprismsystem.savehalla.ui.status.withoutFile
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -170,6 +172,7 @@ private fun Supported(
             AppSwitch(row.watched, Modifier.semantics { contentDescription = watch })
         }
         WithoutFile(row.withoutFile)
+        UnknownSaves(row.unknown)
         if (row.syncsItself) SyncsItself() else LeftOutSystems(row)
         if (row.profiles.isNotEmpty()) {
             Small(
@@ -194,6 +197,19 @@ private fun SharesWith(names: List<String>?) {
 private fun WithoutFile(titles: List<String>) {
     val text = LocalResources.current.withoutFile(titles) ?: return
     Small(text, Modifier.padding(top = 4.dp, bottom = 6.dp), Tokens.NeedsAnswer)
+}
+
+/** The saves here that no game is known for. */
+@Composable
+private fun UnknownSaves(names: UnknownNames) {
+    val resources = LocalResources.current
+    val padding = Modifier.padding(top = 4.dp, bottom = 6.dp)
+    if (names.withoutGame.isNotEmpty()) {
+        Small(stringResource(R.string.emu_without_game, resources.someOf(names.withoutGame)), padding)
+    }
+    if (names.ofOtherSystems.isNotEmpty()) {
+        Small(stringResource(R.string.emu_other_systems, resources.someOf(names.ofOtherSystems)), padding)
+    }
 }
 
 /** The systems that the emulator plays and whose saves stay on the device. */

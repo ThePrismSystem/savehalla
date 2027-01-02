@@ -3,22 +3,50 @@ package io.github.theprismsystem.savehalla.ui.status
 import android.content.Context
 import android.content.res.Resources
 import io.github.theprismsystem.savehalla.R
-import io.github.theprismsystem.savehalla.core.status.StatusModel
+import io.github.theprismsystem.savehalla.core.data.DataTrouble
+import io.github.theprismsystem.savehalla.core.status.Problem
 import io.github.theprismsystem.savehalla.work.SyncGraph
 
 /** What the Status list has at its top: a line for each thing that went wrong and that no game's row tells. */
 internal fun SyncGraph.problems(context: Context): List<String> {
-    val records = records.read()
-    val watched = settings.read().watched
+    val around = Problem.Around(DataTrouble.of(data), catalogReads.problem.value, times.read().catalogMs)
+    return Problem.all(records.read(), settings.read(), around, System.currentTimeMillis()).map { textOf(it, context) }
+}
+
+private fun SyncGraph.textOf(
+    problem: Problem,
+    context: Context,
+): String {
     val line = { pkg: String, text: String -> context.getString(R.string.status_emulator_failed, nameOf(pkg), text) }
-    return buildList {
-        StatusModel.emulatorFailures(records, watched).forEach { (pkg, reason) -> add(line(pkg, reason)) }
-        records.withoutFile.filterKeys { it in watched }.forEach { (pkg, titles) ->
-            context.resources.withoutFile(titles)?.let { add(line(pkg, it)) }
-        }
-        data.missing?.let { add(context.getString(R.string.data_folder_missing, it.path)) }
+    return when (problem) {
+        is Problem.OfEmulator -> line(problem.pkg, problem.reason)
+        is Problem.NoGameFile -> line(problem.pkg, context.resources.withoutFile(problem.titles).orEmpty())
+        is Problem.OfData -> context.resources.textOf(problem.trouble)
+        is Problem.OldCatalog ->
+            context.getString(R.string.status_old_catalog, problem.reason, context.dateOf(problem.readAtMs))
+        is Problem.SignInEnds -> context.getString(R.string.status_sign_in_ends, context.dateOf(problem.atMs))
     }
 }
+
+/** What is wrong with the folder for SaveHalla's data. */
+internal fun Resources.textOf(trouble: DataTrouble): String =
+    when (trouble) {
+        is DataTrouble.Missing -> getString(R.string.data_folder_missing, trouble.folder.path)
+        is DataTrouble.NotCopied ->
+            getString(
+                if (trouble.isFull) R.string.data_folder_full else R.string.data_folder_not_copied,
+                trouble.folder.path,
+            )
+    }
+
+/** The first few of [names], and how many more there are. */
+internal fun Resources.someOf(names: List<String>): String {
+    val first = names.take(NAMES_SHOWN).joinToString(", ")
+    val more = names.size - NAMES_SHOWN
+    return if (more > 0) getQuantityString(R.plurals.names_and_more, more, first, more) else first
+}
+
+private const val NAMES_SHOWN = 5
 
 /** That SaveHalla hasn't found the game files of the games with [titles]. Null without one. */
 internal fun Resources.withoutFile(titles: List<String>): String? {

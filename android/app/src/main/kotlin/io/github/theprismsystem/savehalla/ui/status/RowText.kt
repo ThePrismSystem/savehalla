@@ -71,6 +71,7 @@ internal fun uploadText(row: StatusRow): String? =
     when (val note = row.upload) {
         UploadNote.WaitingForScan -> stringResource(R.string.upload_waiting_for_scan, row.title)
         is UploadNote.NoPlatform -> stringResource(R.string.upload_no_platform, note.platform, row.title)
+        UploadNote.Playlist -> stringResource(R.string.upload_playlist, row.title)
         is UploadNote.Failed ->
             stringResource(
                 if (note.again) R.string.upload_failed_again else R.string.upload_failed,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -13,6 +14,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.data.FoundData
 import io.github.theprismsystem.savehalla.ui.shell.PrimaryButton
 import io.github.theprismsystem.savehalla.ui.shell.Small
+import io.github.theprismsystem.savehalla.ui.status.textOf
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The first step: where SaveHalla's settings and save backups go, or what to do with those already there. */
@@ -63,10 +65,13 @@ private fun ColumnScope.Found(
 /** What is wrong with the folder in use, or with the one just picked. */
 @Composable
 internal fun DataProblem(data: DataUi) {
+    val trouble = data.trouble
     val text =
         when {
             data.error -> stringResource(R.string.err_data_folder)
-            data.missing -> stringResource(R.string.data_folder_missing, data.folder.orEmpty())
+            trouble != null -> LocalResources.current.textOf(trouble)
+            data.unreadable.isNotEmpty() ->
+                stringResource(R.string.data_files_unreadable, data.unreadable.joinToString(", "))
             else -> return
         }
     Small(text, color = Tokens.Error)

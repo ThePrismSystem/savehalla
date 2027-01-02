@@ -38,6 +38,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -291,6 +292,25 @@ class ScreensDeviceTest {
         rule.runOnIdle { assertEquals(1, all) }
         rows = rows.map { it.copy(watched = true) }
         rule.onNodeWithText(text(R.string.emu_turn_on_all)).assertDoesNotExist()
+    }
+
+    @Test
+    fun anEmulatorNamesTheSavesOfGamesItDoesNotKnow() {
+        val names = UnknownNames((1..7).map { "Game $it" }, listOf("Mario"))
+        val row = EmulatorRow(null, "a", "RetroArch", "1.20", null, null, true, emptyList(), unknown = names)
+        rule.setContent {
+            SaveHallaTheme {
+                EmulatorsScreen(
+                    EmulatorsUiState(listOf(row), emptyList(), emptyMap()),
+                    EmulatorsActions(),
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val some = "Game 1, Game 2, Game 3, Game 4, Game 5"
+        val shown = context.resources.getQuantityString(R.plurals.names_and_more, 2, some, 2)
+        rule.onNodeWithText(context.getString(R.string.emu_without_game, shown)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.emu_other_systems, "Mario")).assertExists()
     }
 
     @Test
