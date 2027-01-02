@@ -23,15 +23,20 @@ sealed interface Problem {
         val trouble: DataTrouble,
     ) : Problem
 
-    /** RomM's list of games is the one of [readAtMs], as it can't be read now for [reason]. */
+    /**
+     * RomM's list of games is the one of [readAtMs], as it can't be read now for [reason]. [isAway] says that RomM
+     * doesn't answer or has failed itself.
+     */
     data class OldCatalog(
         val readAtMs: Long,
         val reason: String,
+        val isAway: Boolean,
     ) : Problem
 
-    /** The sign-in to RomM ends before long. */
+    /** The sign-in to RomM ends before long, or [hasEnded] and RomM hasn't refused it yet. */
     data class SignInEnds(
         val atMs: Long,
+        val hasEnded: Boolean,
     ) : Problem
 
     /** What the records don't hold: trouble with the data folder, and why RomM's list, [catalogMs] old, isn't newer. */
@@ -57,7 +62,7 @@ sealed interface Problem {
             val signInEnds = settings.signInEndsAtMs?.takeIf { settings.signInEndsSoon(now) }
             return failures + missing +
                 listOfNotNull(
-                    signInEnds?.let(::SignInEnds),
+                    signInEnds?.let { SignInEnds(it, hasEnded = it <= now) },
                     around.data?.let(::OfData),
                     around.oldCatalog(now)?.takeIf { settings.signedIn != null },
                 )
@@ -65,7 +70,14 @@ sealed interface Problem {
 
         private fun Around.oldCatalog(now: Long): OldCatalog? {
             val isOld = catalogMs > 0 && now - catalogMs > OLD_MS
-            return catalog?.takeIf { isOld }?.let { OldCatalog(catalogMs, it.message.orEmpty()) }
+            return catalog?.takeIf { isOld }?.let { OldCatalog(catalogMs, it.message.orEmpty(), it.isAway) }
         }
+
+        private val RommException.isAway: Boolean
+            get() =
+                (this is RommException.Unreachable && !isUntrusted) ||
+                    (this is RommException.Http && code >= SERVER_ERROR)
+
+        private const val SERVER_ERROR = 500
     }
 }

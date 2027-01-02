@@ -74,7 +74,8 @@ internal fun DataProblem(data: DataUi) {
                 stringResource(R.string.data_files_unreadable, data.unreadable.joinToString(", "))
             else -> return
         }
-    Small(text, color = Tokens.Error)
+    // What a restore couldn't read stays here until the folder changes, so it isn't an alarm.
+    Small(text, color = if (data.error || trouble != null) Tokens.Error else Tokens.TextSecondary)
 }
 
 @Composable

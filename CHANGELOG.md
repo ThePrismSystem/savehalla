@@ -140,7 +140,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
   or answered a question.
 - The Status screen now notices when the root helper stops, also if the notification is off.
 - If you turn off an emulator, SaveHalla no longer counts its open questions about two different saves.
-  The list shows such a game as not backed up, because its save is not the same as the one in RomM.
+  The row of such a game says that the emulator is off. Before, it showed the save as synced.
 - If the device has no page to let SaveHalla install updates, SaveHalla now tells you. Before, it closed.
 
 ## [0.1.0-beta.1] - 2027-01-02

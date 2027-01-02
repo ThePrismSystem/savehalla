@@ -230,7 +230,28 @@ class StatusModelTest {
         assertEquals(0, StatusModel.withoutFile(records, emptySet()))
     }
 
-    /** Each combination of what can be going on. What is more urgent hides the rest. */
+    /** The count comes from the rows that the list shows, without those the player chose by turning an emulator off. */
+    @Test
+    fun eachGameThatIsNotBackedUpCountsOnce() {
+        val row = { path: String, kind: RowKind, reason: NotBackedUp? ->
+            StatusRow(path, "a.emu", path, "A", kind, reason = reason)
+        }
+        val rows =
+            listOf(
+                row("/g/1", RowKind.LEFT_OUT, NotBackedUp.NO_ID),
+                row("/g/1", RowKind.LEFT_OUT, NotBackedUp.SHARED_NAME),
+                row("/g/2", RowKind.NOT_IN_ROMM, NotBackedUp.NOT_IN_ROMM),
+                row("/g/3", RowKind.LEFT_OUT, NotBackedUp.EMULATOR_OFF),
+                row("/g/4", RowKind.UPLOADED, null),
+            )
+        assertEquals(2, StatusModel.leftOut(rows))
+        assertEquals(0, StatusModel.leftOut(rows.takeLast(2)))
+    }
+
+    /**
+     * Each combination of what can be going on. What is more urgent hides the rest. This is only the order: the
+     * counts have tests of their own.
+     */
     @Test
     fun allInRommIsSaidOnlyWhenNothingElseIs() {
         val states =
