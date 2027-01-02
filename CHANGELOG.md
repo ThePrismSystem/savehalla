@@ -6,6 +6,11 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If a PlayStation 2 save on a folder memory card had more folders than the newer save in RomM, SaveHalla could not
+  copy the newer save to the device. Now it can.
+
 ## [0.1.0-beta.2] - 2027-01-02
 
 ### Added
