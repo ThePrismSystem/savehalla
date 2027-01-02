@@ -50,6 +50,7 @@ class EmulatorSync(
 ) {
     internal val matched = MatchedGames(stores, scanner.reader)
     private val scans = LibraryScans(stores, scanner, clock)
+    private val waiting = WaitingPutBacks(stores, definitions)
 
     /** Backs up [pkg]. With [twoWay], and two-way sync on, newer saves in RomM come back too. */
     suspend fun sync(
@@ -137,13 +138,17 @@ class EmulatorSync(
         val times = members.flatMap { (_, games) -> games.map { it.romId }.distinct() }.groupingBy { it }.eachCount()
         val sharing = members.map { (place, games) -> place to games.filter { times.getValue(it.romId) > 1 } }
         val files = HashMap<String, Set<String>>()
+        var isSure = true
         sharing.filter { it.second.isNotEmpty() }.forEach { (place, games) ->
-            val scan = PlaceScan(stores, place, access, games, place.cards(collector)::ids)
-            val (_, plan) =
-                scan.placed(place.look(place.folders(collector), place.reach(access)), pkg)
+            val cards = place.cards(collector)
+            val snapshot = place.look(place.folders(collector), place.reach(access))
+            val (_, plan) = PlaceScan(stores, place, access, games, cards::ids).placed(snapshot, pkg)
             games.forEach { files[it.game.path] = plan.filesOf(it) }
+            if (snapshot.truncated || cards.unreadable.isNotEmpty()) isSure = false
         }
-        return OneFilePerRom.settle(sharing.flatMap { it.second }) { files[it.game.path].orEmpty() }
+        return OneFilePerRom
+            .settle(sharing.flatMap { it.second }) { files[it.game.path].orEmpty() }
+            .copy(isSure = isSure)
     }
 
     private suspend fun glanceOf(
@@ -165,15 +170,7 @@ class EmulatorSync(
         val scanned = if (snapshot.truncated) null else scan.plan(snapshot, pkg)
         return if (scanned == null || cards.unreadable.isNotEmpty()) {
             val card = cards.unreadable.keys.firstOrNull()
-            problem(
-                if (card ==
-                    null
-                ) {
-                    unreadFolder(root)
-                } else {
-                    "SaveHalla can't read the memory card $card."
-                },
-            )
+            problem(card?.let { "SaveHalla can't read the memory card $it." } ?: unreadFolder(root))
             null
         } else {
             val watch = WalkWatch(access)
@@ -225,19 +222,7 @@ class EmulatorSync(
                 val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
-                // Not under a running emulator, which would write its own over it.
-                val closed = runner.twoWay?.takeIf { stores.hasPutBack(pkg) && !it.running(pkg) }
-                putBack =
-                    closed
-                        ?.puller
-                        ?.putBacks
-                        ?.pending(
-                            pkg,
-                            redirects
-                                .withGames(definition, pkg, root, stores.library.read().games)
-                                .over(access, root)
-                                .overParts(definition, pkg, root),
-                        ) ?: PutBacks.Done()
+                putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 stores.readN64Names(definition, scanner.reader, runner.backup.step)
@@ -257,7 +242,8 @@ class EmulatorSync(
                 val notes =
                     listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote) +
                         access.homeFolders(definition, pkg, root).notes()
-                if (result is SyncResult.Ran) notes.foldRight(result) { note, ran -> ran.telling(note) } else result
+                val told = (result as? SyncResult.Ran)?.let { notes.foldRight(it) { note, ran -> ran.telling(note) } }
+                told?.let { waiting.tell(pkg, it) } ?: result
             }
         } catch (_: NewFolders) {
             SyncResult.Skipped(SkipReason.NEW_FOLDERS, putBack.note())
@@ -292,22 +278,24 @@ class EmulatorSync(
         stores.forgetLaterDiscs(pkg, games)
         if (group == null) stores.noteLeftOut(pkg, all, shared.keys) else stores.noteShared(pkg, shared.keys)
         val scan = PlaceScan(stores, place, access, games, cards::ids)
-        val scanned = scan.plan(snapshot, pkg)
-        stores.dropQuestions(pkg, scanned.settled.leftOut)
+        val found = scan.plan(snapshot, pkg)
         stores.forgetGoneStates(pkg, games, snapshot)
         val watch = WalkWatch(access)
         val settings = stores.settings.read()
         val run =
             place
-                .runOf(definition.runOf(pkg, root, snapshot, watch, scanned.targets), games)
+                .runOf(definition.runOf(pkg, root, snapshot, watch, found.targets), games)
         val short = if (snapshot.truncated) root else (place.cut + watch.cut).firstOrNull()
+        val isWhole = short == null && cards.unreadable.isEmpty()
+        val scanned = if (isWhole) found else found.partly()
         val plan = profiled(run, scanned)
         stores.records.noteProfile(pkg, scanned.targets, plan, settings.profileOf(pkg, run.profile).orEmpty())
         val deviceId = settings.signedIn?.deviceId
         val pulls = settings.pullsFor(pkg) && deviceId != null
         // A save the walk missed or on a card that can't be read would look absent here and be pulled
         // over without a safety copy.
-        val twoWay = runner.twoWay?.takeIf { pulls && short == null && cards.unreadable.isEmpty() }
+        if (isWhole) stores.dropQuestions(pkg, scanned.settled.leftOut)
+        val twoWay = runner.twoWay?.takeIf { pulls && isWhole }
         val result =
             if (twoWay != null && deviceId != null) {
                 val pass = stores.passOver(run, place.over(run, access), twoWay)
@@ -318,10 +306,7 @@ class EmulatorSync(
                     }
                 TwoWaySync(stores.records, twoWay).run(input, runner.backup, deviceId)
             } else {
-                val known = stores.records.read().forPackage(pkg)
-                val source = runner.twoWay?.source?.takeUnless { pulls }
-                val all = plan.withLost(source, scanned.targets, known, settings, run.definition.layout)
-                TwoWayResult(runner.backup.run(run, all.withoutOld(run, known)))
+                stores.backUpOnly(run, plan, scanned.targets, runner, pulls)
             }
         val outcome = result.outcome
         stores.notePlaces(run, scanned.targets, plan)
@@ -332,8 +317,10 @@ class EmulatorSync(
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
-        val told = (notes + definition.unreadNotes(snapshot.files)).joinToString(" ").ifEmpty { result.fallback }
-        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told)
+        val told =
+            notes + listOfNotNull(byAbsenceNote(scanned.held)) + definition.unreadNotes(snapshot.files) +
+                listOfNotNull(result.fallback)
+        return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told.joinToString(" ").ifEmpty { null })
     }
 
     /** [scanned]'s plan, with the saves of the profile now in use where the last sync had another's. */
@@ -399,14 +386,26 @@ private fun SyncStores.passOver(
     twoWay: TwoWay,
 ) = PullPass(run, access) { settings.read().pullsFor(run.pkg) && !twoWay.running(run.pkg) }
 
+/**
+ * Sends what changed, and nothing comes down. In two-way sync ([pulls]) that is as not all was seen. Else this also
+ * sends what RomM lost.
+ */
+private suspend fun SyncStores.backUpOnly(
+    run: EmulatorRun,
+    plan: BackupPlan,
+    targets: List<GameTarget>,
+    runner: EmulatorSync.Runners,
+    pulls: Boolean,
+): TwoWayResult {
+    if (pulls) return TwoWayResult(runner.backup.run(run, plan.unweighed(run, records.read())))
+    val known = records.read().forPackage(run.pkg)
+    val (all, unasked) =
+        plan.withLost(runner.twoWay?.source, targets, known, settings.read(), run.definition.layout)
+    return TwoWayResult(runner.backup.run(run, all.withoutOld(run, known)), fallback = unasked)
+}
+
 internal fun SyncStores.searchFor(
     pkg: String,
     catalog: RommCatalog,
     step: (SyncStep) -> Unit,
 ) = GameSearch(catalog, settings.read().pullsFor(pkg), step)
-
-private fun SyncStores.hasPutBack(pkg: String): Boolean =
-    records
-        .read()
-        .pendingPutBacks.keys
-        .any { it.pkg == pkg }

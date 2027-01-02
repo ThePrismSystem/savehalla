@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.ui.games.WhichGameViewModel
 import io.github.theprismsystem.savehalla.work.UploadGamesWorker
 import kotlinx.coroutines.flow.first
@@ -72,7 +73,7 @@ class SetupEndToEndDeviceTest {
             e2e.graph.times.update { it.copy(libraryMs = 0) }
             e2e.playOnce()
             // Only a game with a save is sent, so this one gets a state among the stand-in's.
-            e2e.shell("cp $STATE_FILE ${STATE_FILE.replace("GSHE01", OTHER_GAME_ID)}")
+            shell("cp $STATE_FILE ${STATE_FILE.replace("GSHE01", OTHER_GAME_ID)}")
             e2e.playOnce()
             e2e.await("the game with a save in the library") {
                 e2e.graph.library

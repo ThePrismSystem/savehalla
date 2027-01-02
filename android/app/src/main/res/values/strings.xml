@@ -289,7 +289,7 @@
     <plurals name="settings_versions_help"><item quantity="other">RomM keeps the last %d saves of each game. In Back up only, it keeps that many for each emulator on each device.</item></plurals>
     <string name="settings_versions_off_help">RomM keeps every save of each game, up to its own limit.</string>
     <string name="settings_start_at_boot">Start at boot</string>
-    <string name="settings_start_at_boot_help">Starts the root helper after every restart. With Run script as Root, this works only if the firmware runs a script at boot.</string>
+    <string name="settings_start_at_boot_help">Starts the root helper after every restart. If this is off, SaveHalla doesn\'t see you close a game until the helper starts, at the next check or when you start it. SaveHalla checks every 6 hours. With Run script as Root, this works only if the firmware runs a script at boot.</string>
     <string name="settings_game_folders">Game folders</string>
     <string name="settings_folders_emulators">Also read from emulator settings</string>
     <string name="settings_folder_unreadable">SaveHalla can\'t read this folder right now. Its games stay listed until it can.</string>
@@ -312,8 +312,9 @@
     <string name="root_thor">Thor root service</string>
     <string name="root_su">Root manager (su)</string>
     <string name="starter_script">Run script as Root</string>
-    <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. Do it right away: until then another app could change the file, which runs as root. SaveHalla deletes it once the root helper starts. If there\'s no such setting, this device needs Magisk, KernelSU or APatch first.</string>
-    <string name="helper_start_script">The root helper stopped, so SaveHalla can\'t back up your saves. To start it, choose Run script as Root in your handheld\'s settings and pick %1$s.</string>
+    <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. Do it right away: until then another app could change the file, which runs as root. SaveHalla deletes the file when the root helper starts, or after 5 minutes. If there\'s no such setting, this device needs a root manager. If you use KernelSU or APatch, allow SaveHalla in its app first, then try again.</string>
+    <string name="helper_needs_tap_here">SaveHalla needs your help to start the root helper. Tap the button below and follow the steps. Don\'t run a start file that is already in Download: another app could have changed it.</string>
+    <string name="helper_needs_tap">SaveHalla needs your help to start the root helper. Open SaveHalla, tap Start root helper on the Status screen, and follow the steps there. Don\'t run a start file that is already in Download: another app could have changed it.</string>
     <string name="settings_updates">Updates</string>
     <string name="settings_updates_unchecked">You have %1$s.</string>
     <string name="settings_updates_newest">You have %1$s, the newest version. Last check: %2$s.</string>
@@ -415,6 +416,7 @@
     <string name="action_try_again">Try again</string>
     <string name="setup_helper_title">Start the root helper</string>
     <string name="setup_helper_body">Emulators keep their saves where other apps can\'t reach them. The root helper reads them. For two-way sync and restores, it also writes and deletes save files. It takes requests from SaveHalla only.</string>
+    <string name="setup_allow_root">If you use KernelSU or APatch, first allow SaveHalla in its app, then come back here. They hide root from SaveHalla until you do.</string>
     <string name="action_start_thor">Start with the Thor\'s root service</string>
     <string name="action_start_su">Start with root (su)</string>
     <string name="helper_no_root">SaveHalla can\'t find root on this device. It needs Magisk, KernelSU, APatch, a Thor\'s root service or a Run script as Root setting.</string>
@@ -462,7 +464,7 @@
     <string name="notif_checking">Checking your saves</string>
     <string name="notif_waiting">Waiting for RomM</string>
     <string name="notif_helper_stopped_title">Root helper stopped</string>
-    <string name="notif_helper_stopped_text">SaveHalla can\'t back up your saves. Tap to start it.</string>
+    <string name="notif_helper_stopped_text">SaveHalla can\'t back up your saves. Tap to open SaveHalla, then start the root helper.</string>
     <string name="notif_signed_out_title">Sign in to RomM again</string>
     <string name="notif_signed_out_text">RomM didn\'t accept this device\'s sign-in, so SaveHalla can\'t back up your saves.</string>
     <string name="notif_which_title">Which game is this?</string>

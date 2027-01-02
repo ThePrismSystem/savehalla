@@ -48,7 +48,7 @@ class FolderRestorer(
         files: PackedFiles,
     ): Boolean {
         if (request.overwriteLocal) return false
-        val current = PackedFolder(request.collect, access).entries(files)
+        val current = PackedFolder(request.collect, access).entriesLeft(files)
         return current.isNotEmpty() && FolderUnit.contentHash(current) != request.collect.state?.decodeToString()
     }
 

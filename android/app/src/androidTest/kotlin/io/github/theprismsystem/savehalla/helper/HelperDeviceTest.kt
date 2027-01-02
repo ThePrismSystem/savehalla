@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.helper
 
 import android.os.Environment
-import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,6 +37,7 @@ import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.files.RootFileAccess
 import io.github.theprismsystem.savehalla.packed.FolderCollector
 import io.github.theprismsystem.savehalla.packed.FolderRestorer
+import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -332,11 +332,6 @@ class HelperDeviceTest {
             .split(' ')
             .mapNotNull { it.toIntOrNull() }
             .toSet()
-
-    private fun shell(command: String): String {
-        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }.decodeToString()
-    }
 
     private companion object {
         const val KNOCK_WAIT_MS = 20_000L

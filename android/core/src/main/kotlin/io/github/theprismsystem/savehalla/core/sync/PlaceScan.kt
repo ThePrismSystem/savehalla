@@ -19,7 +19,15 @@ internal class Scanned(
     val targets: List<GameTarget>,
     val plan: BackupPlan,
     val settled: OneFilePerRom.Settled,
-)
+    /** Games with a save that waits, by path. */
+    val held: Set<String> = emptySet(),
+) {
+    /** This after a look that missed something: a file waits when another one of its game can have a save too. */
+    fun partly(): Scanned {
+        val held = settled.byAbsence
+        return Scanned(targets.filter { it.game.path !in held }, plan.without(held), settled, held)
+    }
+}
 
 /** Places the matched games' saves in a snapshot of the save root and plans their backup. */
 internal class PlaceScan(
