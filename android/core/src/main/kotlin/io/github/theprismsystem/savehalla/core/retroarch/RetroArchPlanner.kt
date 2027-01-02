@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 
 /**
  * One core's games, synced as an emulator of their own: [definition] has the core as its layout and
@@ -219,9 +220,7 @@ class RetroArchPlanner(
     ): Map<String, PlayedWith> {
         val playlists =
             access
-                .walk(config.playlistDir, 1)
-                ?.entries
-                .orEmpty()
+                .entriesIn(config.playlistDir)
                 .filter { !it.isDirectory && it.path.endsWith(PLAYLIST) }
                 .sortedBy { it.path }
                 .mapNotNull { coresIn("${config.playlistDir}/${it.path}") }

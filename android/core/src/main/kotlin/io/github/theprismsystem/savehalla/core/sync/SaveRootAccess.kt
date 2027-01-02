@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.files.Walked
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import java.io.File
 
@@ -43,3 +44,9 @@ interface SaveRootAccess {
     /** The folders the player gave [pkg] access to, or null when that isn't known. */
     suspend fun grants(pkg: String): FolderGrants? = null
 }
+
+/** What is in [folder], at most [depth] levels down. None when it isn't a folder. */
+internal suspend fun SaveRootAccess.entriesIn(
+    folder: String,
+    depth: Int = 1,
+): List<FileEntry> = walk(folder, depth)?.entries.orEmpty()
