@@ -171,3 +171,15 @@ fun EmulatorRun.collectRequest(
         n64,
     )
 }
+
+/** As the other [collectRequest], with what [records] hold of the save. */
+fun EmulatorRun.collectRequest(
+    target: GameTarget,
+    identity: GameIdentity,
+    profiles: Map<String, String>,
+    records: SyncRecords,
+): CollectRequest {
+    val state = records.sigilStateFor(pkg, identity, definition.layout)
+    val claimed = records.claimedBy(pkg, definition.layout, target.game.path)
+    return collectRequest(target, identity, profiles, state, claimed)
+}

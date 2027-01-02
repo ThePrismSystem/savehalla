@@ -113,18 +113,10 @@ class BackupRunner(
     ): Boolean {
         val identity = target.game.identity?.takeIf { remote.contentHash != null } ?: return false
         val layout = emulator.definition.layout
-        val base = records.read().sigilStateFor(emulator.pkg, identity, layout)
         val unit = File(environment.tempDir.apply { mkdirs() }, "same-$layout-${target.romId}")
         val result =
             try {
-                val request =
-                    emulator.collectRequest(
-                        target,
-                        identity,
-                        settings().profiles,
-                        base,
-                        records.read().claimedBy(emulator, target),
-                    )
+                val request = emulator.collectRequest(target, identity, settings().profiles, records.read())
                 collector.collect(request, unit)
             } finally {
                 unit.delete()
