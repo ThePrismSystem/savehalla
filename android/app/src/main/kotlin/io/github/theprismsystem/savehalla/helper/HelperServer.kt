@@ -91,11 +91,17 @@ class HelperServer(
             override fun running(
                 look: Collection<String>,
                 end: Boolean,
+                besides: Int?,
             ): Set<String> {
                 // Reads /proc each time. The event log can miss a start, as while logcat restarts.
                 watch(look.toSet())
                 val now = System.currentTimeMillis()
-                val (processes, settling) = synchronized(detector) { detector.processes() to detector.settling(now) }
+                val (all, settling) = synchronized(detector) { detector.processes() to detector.settling(now) }
+                val processes =
+                    all
+                        .mapValues { (_, pids) ->
+                            pids - setOfNotNull(besides)
+                        }.filterValues { it.isNotEmpty() }
                 return if (end) {
                     openApps.afterEnding(processes, look, settling, AppOps::end)
                 } else {
@@ -181,26 +187,36 @@ class HelperServer(
     }
 
     private fun onEvent(event: HelperEvent) {
-        val (closed, hold) =
+        val (closed, held) =
             synchronized(detector) {
                 // It started again while the helper asked Android about it.
                 if (event.type == EventType.ENDED && event.pkg !in detector.ending(event.atMs)) return
                 val closed = detector.onEvent(event)
-                closed to gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis())
+                val others = { detector.processes()[event.pkg].orEmpty() - event.pid }
+                val hold =
+                    gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis()) {
+                        openApps.anyInUse(others())
+                    }
+                closed to hold?.takeIf(::stop)
             }
-        // Only a process that really is the emulator gets paused, whatever the event says.
-        val held = hold?.takeIf { owner.owns(it.pid, it.pkg) }
-        if (hold != null && held == null) {
-            Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
-            synchronized(detector) { gate.release(hold.pkg, hold.pid) }
-        }
-        if (held != null) {
-            record.add(held.pid)
-            Signals.stop(held.pid)
-        }
         push(event)
         if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
+    }
+
+    /**
+     * Pauses the process of [hold]. This is under the lock that a release takes the hold with, so its resume can't come
+     * before the pause. False for a process that isn't really the emulator, whatever the event said.
+     */
+    private fun stop(hold: LaunchGate.Hold): Boolean {
+        if (!owner.owns(hold.pid, hold.pkg)) {
+            Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
+            gate.release(hold.pkg, hold.pid)
+            return false
+        }
+        record.add(hold.pid)
+        Signals.stop(hold.pid)
+        return true
     }
 
     private fun held(hold: LaunchGate.Hold) {

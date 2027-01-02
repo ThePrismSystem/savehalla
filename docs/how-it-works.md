@@ -162,6 +162,11 @@ There is no popup if the emulator already runs in the background, or if another 
 same save folder runs. Such a process can write the old save over the new one. A notification tells
 you to close the game. SaveHalla copies the save when the emulator stops.
 
+Some emulators, such as XenDroid and Asterwake, run the game in a process of its own. If such a game is
+open, SaveHalla does not pause the emulator and does not write its saves. XenDroid can also start a game
+directly from a frontend or a shortcut. SaveHalla does not do this check then, so start XenDroid itself first
+if you played on another device.
+
 If you do not answer, the emulator starts with the save on the device. Your choice waits on the
 Status screen until the next sync. At that sync, SaveHalla does not ask about a save that changed
 only in RomM, and copies it to the device. If SaveHalla cannot download a save, the choice also

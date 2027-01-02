@@ -118,6 +118,7 @@ class FakeHelper(
         override fun running(
             look: Collection<String>,
             end: Boolean,
+            besides: Int?,
         ) = emptySet<String>()
 
         override fun grants(pkg: String) = FolderGrants(setOf(FOLDER), allFiles = false).takeIf { pkg == WITH_FOLDER }

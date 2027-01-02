@@ -10,6 +10,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 - If a PlayStation 2 save on a folder memory card had more folders than the newer save in RomM, SaveHalla could not
   copy the newer save to the device. Now it can.
+- SaveHalla no longer shows the popup for a newer save, or writes that save, while a game of the same emulator is
+  open. This could occur in emulators that run the game apart from their own screens, such as XenDroid and Asterwake.
 
 ## [0.1.0-beta.2] - 2027-01-02
 

@@ -11,15 +11,13 @@ class PopupCheckTest {
 
     private fun offers(
         warm: Boolean = false,
-        others: Set<String> = emptySet(),
         running: Boolean = false,
         canShow: Boolean = true,
     ) = runBlocking {
         mayOfferPull(
             warm,
-            others,
             {
-                asked += "running $it"
+                asked += "running"
                 running
             },
             {
@@ -32,21 +30,20 @@ class PopupCheckTest {
     @Test
     fun aColdStartAloneIsOffered() {
         assertTrue(offers())
-        assertEquals(listOf("popup"), asked)
+        assertEquals(listOf("running", "popup"), asked)
     }
 
     @Test
     fun aProcessThatRanBeforeKeepsItsSave() {
         // It has the old save in memory and would write it over the new one.
-        assertFalse(offers(warm = true, others = setOf("org.other")))
+        assertFalse(offers(warm = true))
         assertEquals(emptyList(), asked)
     }
 
     @Test
-    fun anotherBuildThatRunsWithTheSameFolderKeepsItsSave() {
-        assertFalse(offers(others = setOf("org.other"), running = true))
-        assertEquals(listOf("running [org.other]"), asked)
-        assertTrue(offers(others = setOf("org.other"), running = false))
+    fun anotherProcessThatRunsWithTheSameSaveKeepsIt() {
+        assertFalse(offers(running = true))
+        assertEquals(listOf("running"), asked)
     }
 
     @Test

@@ -9,7 +9,7 @@ import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
-import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
+import io.github.theprismsystem.savehalla.core.helper.seesBesides
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -134,7 +134,10 @@ class LaunchGuard(
                         val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
-                        val pass = glance.run.pullPass(tools.access) { held.isStillHeld(System.currentTimeMillis()) }
+                        val pass =
+                            glance.run.pullPass(tools.access) {
+                                held.isStillHeld(System.currentTimeMillis()) && !runsBesides(held)
+                            }
                         tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.conflict)
                     }
                 if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
@@ -154,10 +157,12 @@ class LaunchGuard(
     private suspend fun mayOffer(held: Held): Boolean =
         mayOfferPull(
             held.warm,
-            graph.sharing(held.pkg) - held.pkg,
-            running = { held.session.seesBeforeWrite(it) },
+            running = { runsBesides(held) },
             canShow = { overlayAllowed(held.session) },
         )
+
+    /** Whether another process of the held emulator runs, such as that of its game, or another emulator in its folder. */
+    private suspend fun runsBesides(held: Held): Boolean = held.session.seesBesides(held.pid, graph.sharing(held.pkg))
 
     private fun ui(
         offer: LaunchDecision.Offer,
