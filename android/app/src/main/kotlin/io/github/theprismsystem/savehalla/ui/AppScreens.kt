@@ -42,6 +42,7 @@ import io.github.theprismsystem.savehalla.ui.theme.Tokens
 import io.github.theprismsystem.savehalla.ui.update.UpdateScreen
 import io.github.theprismsystem.savehalla.ui.update.UpdateViewModel
 import io.github.theprismsystem.savehalla.ui.update.WhatsNewScreen
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** First setup until backups have started, then the app's screens. */
 @Composable
@@ -180,6 +181,7 @@ private fun Destinations(
     when (destination) {
         Destination.STATUS -> Status(models, addFolder)
         Destination.EMULATORS -> {
+            val ask = whileShown(models.asks.questions.saves::open)
             val state by models.emulators.state.collectAsStateWithLifecycle()
             state?.let {
                 EmulatorsScreen(
@@ -188,12 +190,20 @@ private fun Destinations(
                         models.emulators::watch,
                         models.emulators::profile,
                         models.emulators::watchAll,
-                    ) { on -> models.emulators.keepSame(on, models.asks.questions.saves::open) },
+                    ) { on -> models.emulators.keepSame(on, ask) },
                 )
             }
         }
         Destination.SETTINGS -> Settings(models, addFolder)
     }
+}
+
+/** [action], but nothing once the player left the screen: no question may open over another one. */
+@Composable
+private fun whileShown(action: () -> Unit): () -> Unit {
+    val shown = remember { AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { shown.set(false) } }
+    return { if (shown.get()) action() }
 }
 
 @Composable

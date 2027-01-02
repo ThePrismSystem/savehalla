@@ -220,11 +220,11 @@ class PanelStateTest {
     @Test
     fun aSelectsAndXCopies() {
         openUse(ShareTarget.Has.NO_SAVE, ShareTarget.Has.OWN_SAVE, ShareTarget.Has.SAME_SAVE)
-        assertEquals(listOf("org.0", "org.1"), panel.use.chosen)
-        press(Key.DirectionDown, usable)
-        press(Key.ButtonA, usable)
+        // A save of the emulator's own is only replaced when the player says so.
+        assertEquals(listOf("org.0"), panel.use.chosen)
         press(Key.ButtonX, usable)
         assertEquals(listOf(listOf("org.0")), copied)
+        press(Key.DirectionDown, usable)
         press(Key.ButtonA, usable)
         assertEquals(listOf("org.0", "org.1"), panel.use.chosen)
         press(Key.DirectionUp, usable)

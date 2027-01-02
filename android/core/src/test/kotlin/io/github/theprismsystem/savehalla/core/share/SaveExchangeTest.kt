@@ -131,7 +131,7 @@ class SaveExchangeTest : ShareFixture() {
             play(DUCK, "one")
             play(ARMS, "mine")
             stale += ARMS
-            assertIs<CopyOutcome.Failed>(exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
+            assertEquals(CopyOutcome.Changed, exchange.copy(FF7, DUCK, listOf(ARMS)).getValue(ARMS))
             assertEquals("mine", file(ARMS, FF7).readText())
         }
 
@@ -140,9 +140,9 @@ class SaveExchangeTest : ShareFixture() {
         assertEquals(CopyOutcome.Failed("busy"), PullOutcome.Retry("busy").toCopy())
         assertEquals(CopyOutcome.Failed(PullRunner.INCOMPLETE), PullOutcome.Incomplete.toCopy())
         val texts =
-            listOf(PullOutcome.NeedsProfile(emptyList()), PullOutcome.Conflict, PullOutcome.SignedOut)
-                .map { assertIs<CopyOutcome.Failed>(it.toCopy()).message }
-        assertEquals(2, texts.toSet().size)
+            listOf(PullOutcome.Conflict, PullOutcome.SignedOut).map { it.toCopy() }
+        assertEquals(setOf<CopyOutcome>(CopyOutcome.Changed), texts.toSet())
+        assertIs<CopyOutcome.Failed>(PullOutcome.NeedsProfile(emptyList()).toCopy())
     }
 
     @Test
@@ -162,5 +162,24 @@ class SaveExchangeTest : ShareFixture() {
             assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy(FF7, DUCK, listOf(ARMS)))
             val unit = SharedUnit(file(DUCK, FF7), "FF7.sav", "h", "duckstation")
             assertIs<CopyOutcome.Failed>(side(ARMS).give(mapOf(FF7 to unit)).getValue(FF7))
+        }
+
+    @Test
+    fun aSaveThatCannotBeReadToCopySaysWhy() =
+        runTest {
+            play(DUCK, "locked")
+            assertEquals(mapOf(ARMS to CopyOutcome.Failed("IO: locked")), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            problems[DUCK] = "the card is damaged"
+            val why = exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertEquals(mapOf(ARMS to CopyOutcome.Failed("the card is damaged")), why)
+        }
+
+    @Test
+    fun anEmulatorWhoseFoldersCannotBeReadSaysWhy() =
+        runTest {
+            play(DUCK, "one")
+            problems[ARMS] = "the card is damaged"
+            val why = exchange.copy(FF7, DUCK, listOf(ARMS))
+            assertEquals(mapOf(ARMS to CopyOutcome.Failed("the card is damaged")), why)
         }
 }

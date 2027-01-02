@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
@@ -33,6 +34,7 @@ import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 internal const val FF7 = "/games/FF7.chd"
 internal const val CRASH = "/games/Crash.chd"
@@ -64,6 +66,10 @@ abstract class ShareFixture {
     protected val open = mutableSetOf<String>()
     protected val gone = mutableSetOf<String>()
 
+    /** Why each of these can't be reached, or why its saves can't be read. */
+    protected val failing = mutableMapOf<String, String>()
+    protected val problems = mutableMapOf<String, String>()
+
     /** How many more times each of these is seen closed before it opens. */
     protected val looks = mutableMapOf<String, Int>()
 
@@ -83,6 +89,10 @@ abstract class ShareFixture {
     /** The emulators whose saves are still to go to RomM. */
     protected val unsent = mutableSetOf<String>()
 
+    /** The emulators that keep the saves of all games on one card, and what the last look found for one of them. */
+    protected val onCard = mutableSetOf<String>()
+    protected var afterLook: (String) -> Unit = {}
+
     /** The save folders whose format gives a save a hash of its own. */
     protected val rewriting = mutableSetOf<String>()
     protected val sessions = mutableListOf<String>()
@@ -100,7 +110,7 @@ abstract class ShareFixture {
     protected fun file(
         pkg: String,
         game: String,
-    ) = File(root(pkg), File(game).nameWithoutExtension + ".sav")
+    ) = File(root(pkg), if (pkg in onCard) CARD else File(game).nameWithoutExtension + ".sav")
 
     protected var clock = 1_000_000L
 
@@ -115,6 +125,12 @@ abstract class ShareFixture {
         setLastModified(clock)
     }
 
+    /** What the card of [pkg] has, by game. */
+    protected fun cardOf(pkg: String): Map<String, String> =
+        File(root(pkg), CARD).takeIf(File::exists)?.readLines().orEmpty().associate {
+            it.substringBefore('=') to it.substringAfter('=')
+        }
+
     protected fun saves(game: String = FF7) = layouts.keys.map { file(it, game).takeIf(File::exists)?.readText() }
 
     protected val tools =
@@ -124,8 +140,9 @@ abstract class ShareFixture {
                 block: suspend (ShareSide) -> T,
             ): T {
                 if (pkg in gone) throw HelperGone()
+                failing[pkg]?.let { throw if (it == SIGNED_OUT) OutOfReach(it) else IOException(it) }
                 sessions += pkg
-                return block(side(pkg))
+                return block(side(pkg)).also { afterLook(pkg) }
             }
         }
 
@@ -151,7 +168,7 @@ abstract class ShareFixture {
                 if (toWrite) asksToWrite += pkg
                 pkg in open || opensNow(pkg)
             },
-        ) { LaunchGlances(listOf(glance(pkg))) }
+        ) { problems[pkg]?.let { LaunchGlances(emptyList(), it) } ?: LaunchGlances(listOf(glance(pkg))) }
 
     /** The emulators asked about right before a write. */
     protected val asksToWrite = mutableSetOf<String>()
@@ -164,13 +181,13 @@ abstract class ShareFixture {
     protected fun glance(pkg: String): LaunchGlance {
         val root = root(pkg)
         val targets =
-            games.map {
+            games.filter { GameKey(pkg, it) !in records.read().pendingPutBacks }.map {
                 val name = File(it).nameWithoutExtension
                 val identity = GameIdentity("psx", name, name, name, 0).takeIf { pkg !in withoutId }
                 GameTarget(LocalGame(it, 0, 0, "psx", identity, null), 1, it)
             }
         val entries =
-            games.associateWith {
+            targets.map { it.game.path }.associateWith {
                 val save = file(pkg, it)
                 if (save.exists()) {
                     mapOf(
@@ -208,9 +225,12 @@ abstract class ShareFixture {
                 into: File,
             ): CollectResult {
                 collected++
-                val save = File(request.saveRoot, request.game.titleId + ".sav")
-                val text = save.readText()
-                if (text == "locked") return CollectResult.Refused(Refusal.Io("locked"))
+                val card = File(request.saveRoot, CARD)
+                val save = if (card.exists()) card else File(request.saveRoot, request.game.titleId + ".sav")
+                val text = if (card.exists()) cardOf(card.parentFile.name)[request.game.titleId] else save.readText()
+                if (text == null || text == "locked") {
+                    return if (text == null) CollectResult.NoSaves() else CollectResult.Refused(Refusal.Io(text))
+                }
                 into.writeText(text)
                 val hash = if (request.saveRoot in rewriting) "rewritten $text" else "hash of $text"
                 return CollectResult.Collected(save.name, hash, SaveChange.CHANGED, byteArrayOf(1))
@@ -232,9 +252,17 @@ abstract class ShareFixture {
                 unit: File,
             ): RestoreResult {
                 if (pkg in refusing) return RestoreResult.Refused(Refusal.Io("full"))
-                val save = File(request.collect.saveRoot, request.collect.game.titleId + ".sav")
+                val id = request.collect.game.titleId
+                val save = File(request.collect.saveRoot, if (pkg in onCard) CARD else "$id.sav")
                 request.note(save.path)
-                unit.copyTo(save, overwrite = true)
+                if (pkg in onCard) {
+                    val now = cardOf(pkg) + (id to unit.readText())
+                    save.writeText(now.entries.joinToString("\n") { "${it.key}=${it.value}" })
+                    clock += 10_000
+                    save.setLastModified(clock)
+                } else {
+                    unit.copyTo(save, overwrite = true)
+                }
                 beforeWrite(pkg)
                 return RestoreResult.Restored(byteArrayOf(2))
             }
@@ -277,4 +305,11 @@ abstract class ShareFixture {
         }
 
     protected fun record(pkg: String) = checkNotNull(records.read().game(pkg, FF7))
+
+    protected companion object {
+        const val CARD = "card.mcd"
+
+        /** In [failing], that nothing can be reached. */
+        const val SIGNED_OUT = "signed out"
+    }
 }

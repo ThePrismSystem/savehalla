@@ -16,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.packed.FolderUnit
+import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.sigil.SaveTools
@@ -33,6 +34,7 @@ import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -194,6 +196,42 @@ class XboxDriveDeviceTest {
         runBlocking { access.write(drive.path, kept) }
         assertEquals(again.contentHash, runBlocking { access.sha256(drive.path) })
         assertEquals(others, hash(other))
+    }
+
+    /** hakuX keeps the same saves as plain folders. The two are one of the SaveFamilies. */
+    @Test
+    fun aSaveGoesFromHakuxToTheDriveAndBack() {
+        folder.mkdirs()
+        emptyDrive()
+        val collector = SaveTools.collector(session)
+        val restorer = SaveTools.restorer(session)
+        assertEquals(setOf("hakux", XboxDriveImage.LAYOUT), SaveFamilies.layoutsWith("hakux", "xbox"))
+        val inFolders = { name: String ->
+            val root = File(folder, name).apply { mkdirs() }
+            val files =
+                root
+                    .walk()
+                    .filter(File::isFile)
+                    .map { it.relativeTo(root).path }
+                    .toList()
+            CollectRequest(halo, "hakux", "", root.path, files, emptyMap(), null, null)
+        }
+        val played = File(folder, "played/UDATA/${halo.saveId.lowercase()}/0001/save.bin")
+        played.apply { parentFile?.mkdirs() }.writeBytes(ByteArray(200_000) { 7 })
+        val move = { from: CollectRequest, to: CollectRequest ->
+            val unit = File(folder, "move.zip")
+            val taken = assertIs<CollectResult.Collected>(collector.collect(from, unit))
+            assertIs<RestoreResult.Restored>(restorer.restore(RestoreRequest(to, true, taken.artifact), unit))
+            taken.contentHash
+        }
+        restorer.restore(RestoreRequest(request(other), true), unit(other, 2))
+        val first = move(inFolders("played"), request(halo))
+        assertEquals(first, move(request(halo), inFolders("back")))
+        val back = File(folder, "back").walk().filter(File::isFile).single { it.name == "save.bin" }
+        assertContentEquals(played.readBytes(), back.readBytes())
+        val left = assertIs<CollectResult.Collected>(collector.collect(request(other), File(folder, "left.zip")))
+        val packed = DefinitionLoader.packed.getValue("hakux").of(other)
+        assertEquals(FolderUnit.read(unit(other, 2), packed, FolderUnit::contentHash), left.contentHash)
     }
 
     /** A drive of 8 GB with nothing on E:, which takes only the space of what is written. */

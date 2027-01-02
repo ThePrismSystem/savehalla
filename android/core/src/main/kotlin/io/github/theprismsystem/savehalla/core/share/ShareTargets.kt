@@ -60,15 +60,12 @@ class ShareTargets(
                 if (perCore || other.perCore) known.size > 1 else other.layout in family
         }
 
-    /** The emulators that have a save of the game at [path], as [from] does. */
-    fun playing(
-        path: String,
-        from: String,
-    ): Set<String> =
+    /** The emulators that have a save of the game at [path]. */
+    fun playing(path: String): Set<String> =
         records.games.keys
             .filter { it.path == path && it.pkg in settings.watched }
             .map { it.pkg }
-            .toSet() + from
+            .toSet()
 
     /** When the save of the game at [path] in [pkg] last changed, as the last sync saw it. */
     fun changedAtMs(

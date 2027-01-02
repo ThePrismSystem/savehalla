@@ -47,6 +47,8 @@ data class GameRow(
     val stopped: String? = null,
     /** Another emulator can use this save. */
     val usable: Boolean = false,
+    /** Why the save, which is kept the same, isn't in each of these emulators, by name. */
+    val notCopied: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -66,6 +68,12 @@ class RowNotes(
         game: LocalGame,
         having: List<String>,
     ) = having.isNotEmpty() && usable(game, having.first())
+
+    internal fun notCopied(path: String) =
+        shares.failures[path]
+            .orEmpty()
+            .filterKeys { it in watched }
+            .mapKeys { nameOf(it.key) }
 }
 
 object GameList {
@@ -148,6 +156,7 @@ object GameList {
                                     ?.message
                             },
                         usable = notes.isUsable(game, group),
+                        notCopied = notes.notCopied(game.path),
                     )
                 }
                 notes.records

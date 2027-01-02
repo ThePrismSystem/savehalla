@@ -12,6 +12,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SaveSharerTest : ShareFixture() {
+    /** Nothing catches it, as when Android ends the app. */
+    private class AppEnds : Error()
+
     @Test
     fun aNewSaveReachesTheOtherEmulators() =
         runTest {
@@ -81,11 +84,15 @@ class SaveSharerTest : ShareFixture() {
             play(DUCK, "one")
             sharer.run()
             play(DUCK, "two")
-            beforeWrite = { if (it == RETRO) error("the app ends") }
+            beforeWrite = { if (it == RETRO) throw AppEnds() }
             runCatching { sharer.run() }
             beforeWrite = {}
-            // The next sync would put the save that was cut off back.
+            // Until the next sync puts back the save that was cut off, no run touches it.
+            file(RETRO, FF7).writeText("tw")
+            sharer.run()
+            assertEquals("tw", file(RETRO, FF7).readText())
             play(RETRO, "one").also { file(RETRO, FF7).setLastModified(1_010_000) }
+            records.update { it.copy(pendingPutBacks = emptyMap()) }
             sharer.run()
             assertEquals(listOf("two", "two", "two"), saves())
             assertTrue(shared.read().questions.isEmpty())

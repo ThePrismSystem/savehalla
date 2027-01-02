@@ -41,7 +41,11 @@ internal fun shortState(
                 row,
             )
         RowKind.UPLOADED, RowKind.DOWNLOADED ->
-            stringResource(R.string.state_synced, row.atMs?.let { time(it, now) }.orEmpty()).trim()
+            if (row.notCopied.isEmpty()) {
+                stringResource(R.string.state_synced, row.atMs?.let { time(it, now) }.orEmpty()).trim()
+            } else {
+                stringResource(R.string.state_not_copied)
+            }
         RowKind.UPLOADING -> stringResource(R.string.state_uploading)
         RowKind.WAITING -> stringResource(R.string.state_waiting)
         RowKind.QUEUED -> stringResource(R.string.state_queued)

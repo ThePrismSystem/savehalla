@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
@@ -49,7 +50,10 @@ class ShareSavesWorker(
             context: Context,
             pkg: String,
         ) {
-            if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) enqueue(context, pkg)
+            val networks = context.getSystemService(ConnectivityManager::class.java)
+            val reached = networks.getNetworkCapabilities(networks.activeNetwork)
+            // A sync waits for a network that works, so one without the internet counts as none.
+            if (reached?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true) enqueue(context, pkg)
         }
 
         /** Queues a run for the games of [pkg], or of all emulators, unless no game is kept the same. */

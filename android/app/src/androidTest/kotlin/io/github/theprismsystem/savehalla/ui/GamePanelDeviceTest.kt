@@ -298,9 +298,11 @@ class GamePanelDeviceTest {
         openUse(UseUiState("DuckStation", now, others))
         sees(text(R.string.use_starts))
         sees(text(R.string.use_replaces))
-        rule.onNode(hasText("RetroArch") and isToggleable()).performScrollTo().performClick()
+        // An emulator with a save of its own loses it, so the player has to add that one.
         rule.onNodeWithText(context.resources.getQuantityString(R.plurals.use_copy_to, 1, 1)).performClick()
-        assertEquals(listOf(listOf("org.arms")), copied)
+        rule.onNode(hasText("RetroArch") and isToggleable()).performScrollTo().performClick()
+        rule.onNodeWithText(context.resources.getQuantityString(R.plurals.use_copy_to, 2, 2)).performClick()
+        assertEquals(listOf(listOf("org.arms"), listOf("org.arms", "org.retro")), copied)
         rule.runOnIdle {
             panel.use.state =
                 UseUiState(

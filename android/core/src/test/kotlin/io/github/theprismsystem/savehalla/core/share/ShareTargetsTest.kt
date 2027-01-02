@@ -149,7 +149,7 @@ class ShareTargetsTest {
                 ),
             )
         val targets = ShareTargets(settings, records, ShareRecords(), definitions)
-        assertEquals(setOf(ARMS, DUCK), targets.playing(FF7, DUCK))
+        assertEquals(setOf(ARMS), targets.playing(FF7))
     }
 
     @Test

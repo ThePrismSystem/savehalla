@@ -88,4 +88,17 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         assertTrue("SaveHalla Disc (USA)" in result.fallback.orEmpty(), result.fallback)
         assertNull(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback)
     }
+
+    @Test
+    fun glanceLeavesOutAGameThatWaitsForItsPutBack() {
+        write(gci)
+        sync()
+        val path =
+            stores.records
+                .read()
+                .games.keys
+                .single()
+        stores.records.update { it.copy(pendingPutBacks = mapOf(path to "/safety/1")) }
+        assertEquals(emptyList(), runBlocking { glanceSync().glance(pkg, access).seen }.flatMap { it.targets })
+    }
 }

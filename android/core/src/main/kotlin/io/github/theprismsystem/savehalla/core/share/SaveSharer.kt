@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -54,19 +55,24 @@ class SaveSharer(
     suspend fun run(pkg: String? = null): Ran {
         val emulators = if (settings().sameSaves.any) emulators(pkg) else emptyList()
         val before = records.read()
-        val seen = emulators.mapNotNull { name -> look(name, before)?.let { name to it } }.toMap()
+        val looks = emulators.mapNotNull { name -> look(name, before)?.let { name to it } }.toMap()
+        val seen = looks.mapValues { it.value.saves }
+        val known = before.withPulled(seen, synced.read())
+        val on = emulators().toSet()
         val steps =
             seen.values
                 .flatMap { it.keys }
                 .distinct()
-                .associateWith { decide(it, seen, before) }
+                .associateWith { decide(it, seen, known, on) }
         // Before the answer is gone from the records, as a run can end at any point.
         val chosen =
             steps.mapNotNull { (path, plan) ->
                 plan.source?.takeIf { choose(path, it, plan.saves.getValue(it)) }
             }
-        records.update { it.after(steps, settings().sameSaves) }
-        val changed = copy(steps) + chosen
+        records.update { it.copy(games = known.games).after(steps, settings().sameSaves) }
+        val outcomes = mutableMapOf<String, Map<String, CopyOutcome>>()
+        val changed = copy(steps) { pkg, of -> outcomes[pkg] = outcomes[pkg].orEmpty() + of } + chosen
+        records.update { it.failing(looks, outcomes, settings().sameSaves, on) }
         return Ran(changed, records.read().questions.keys - before.questions.keys)
     }
 
@@ -119,23 +125,35 @@ class SaveSharer(
         return true
     }
 
-    /** Null while the emulator is open or can't be reached. It gets its turn in a later run. */
+    /** Null while the emulator is open or nothing can be reached. It gets its turn in a later run. */
     private suspend fun look(
         pkg: String,
         before: ShareRecords,
-    ): Map<String, SeenSave>? =
+    ): Look? =
         try {
             val known = before.games.mapNotNull { (path, save) -> save.members[pkg]?.let { path to it } }.toMap()
             tools.with(pkg) { side -> side.look(known) { settings().sameSaves.keeps(it) } }
-        } catch (_: IOException) {
+        } catch (_: HelperUnavailable) {
             null
+        } catch (_: OutOfReach) {
+            null
+        } catch (e: IOException) {
+            Look(emptyMap(), problem = e.message.orEmpty())
         }
 
-    /** Copies what is behind, one source at a time, and notes each emulator that got a save. */
-    private suspend fun copy(steps: Map<String, SharePlan>): Set<String> {
+    /**
+     * Copies what is behind, one source at a time, and notes each emulator that got a save. [onEnd] hears how the
+     * copies to each went.
+     */
+    private suspend fun copy(
+        steps: Map<String, SharePlan>,
+        onEnd: (pkg: String, Map<String, CopyOutcome>) -> Unit,
+    ): Set<String> {
         val changed = mutableSetOf<String>()
+        val files = RunFiles { pkg, path -> steps.getValue(path).saves[pkg]?.files }
         steps.copiesBySource().forEach { (from, wanted) ->
-            exchange.copy(from, wanted, same = true).forEach { (pkg, outcomes) ->
+            exchange.copy(from, wanted, same = true, files).forEach { (pkg, outcomes) ->
+                onEnd(pkg, outcomes)
                 val done = outcomes.filterValues { it == CopyOutcome.Copied }.keys
                 val hashes =
                     done.associateWith {
@@ -164,7 +182,7 @@ class SaveSharer(
     ): Boolean {
         val now =
             try {
-                tools.with(pkg) { it.look(emptyMap(), hashes::containsKey) }
+                tools.with(pkg) { it.look(emptyMap(), hashes::containsKey) }?.saves
             } catch (_: IOException) {
                 null
             }
