@@ -370,6 +370,24 @@ class SaveSharerTest : ShareFixture() {
         }
 
     @Test
+    fun anAnswerGivenDuringARunIsForTheNextOne() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "two")
+            sharer.run()
+            afterLook = { pkg ->
+                if (pkg == RETRO) sharer.answer(FF7, DUCK, "hash of one", setOf("hash of one", "hash of two"))
+            }
+            sharer.run()
+            afterLook = {}
+            assertEquals(setOf(FF7), shared.read().answers.keys)
+            sharer.run()
+            assertEquals(listOf("one", "one", "one"), saves())
+            assertEquals(emptyMap(), shared.read().answers)
+            assertEquals(emptyMap(), shared.read().questions)
+        }
+
+    @Test
     fun anAnswerDoesNotCoverASaveMadeAfterIt() =
         runTest {
             play(DUCK, "one")
