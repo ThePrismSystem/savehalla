@@ -9,9 +9,7 @@ import java.io.RandomAccessFile
 
 /**
  * Sends RomM a game file in chunks, as `POST /api/roms/upload/start`, a `PUT` for each chunk, then
- * `complete`. An upload that fails partway is cancelled so RomM drops what it got. A file RomM
- * already has by that name counts as sent, because an earlier try got there though its answer
- * didn't arrive.
+ * `complete`. An upload that fails partway is cancelled so RomM drops what it got.
  */
 class RommGames internal constructor(
     private val api: RommHttp,
@@ -21,7 +19,7 @@ class RommGames internal constructor(
     override suspend fun uploadGame(
         upload: GameUpload,
         progress: (Long) -> Unit,
-    ) {
+    ): Boolean {
         val size = upload.file.length()
         val chunks = ((size + upload.chunkBytes - 1) / upload.chunkBytes).toInt()
         val start =
@@ -32,7 +30,7 @@ class RommGames internal constructor(
                 header("x-upload-total-chunks", chunks.toString())
                 post(jsonBody(UploadStartDto.serializer(), UploadStartDto(upload.romId, upload.fileName)))
             }
-        if (alreadyThere(start)) return
+        if (alreadyThere(start)) return false
         val id = api.decode(api.check(start), UploadStartedDto.serializer()).uploadId
         var done = false
         try {
@@ -42,6 +40,7 @@ class RommGames internal constructor(
         } finally {
             if (!done) withContext(NonCancellable) { cancel(id) }
         }
+        return true
     }
 
     /** RomM answers 409 for a file in a game's folder and 400 for one in a platform's. */

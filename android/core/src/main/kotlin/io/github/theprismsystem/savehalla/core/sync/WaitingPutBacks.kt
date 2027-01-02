@@ -1,0 +1,93 @@
+package io.github.theprismsystem.savehalla.core.sync
+
+import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
+
+/** Puts back the saves that a cut-off restore left half written, as the first step of a sync or by itself. */
+class WaitingPutBacks(
+    private val stores: SyncStores,
+    private val definitions: List<EmulatorDefinition>,
+) {
+    /**
+     * Puts back [pkg]'s saves and returns what to tell the player, if anything. This needs no RomM, no sign-in and
+     * no emulator that is turned on. Those of an emulator that runs wait until it closes. When a sync follows at once
+     * ([syncFollows]), it is the one to tell what became of them.
+     */
+    suspend fun putBack(
+        pkg: String,
+        access: SaveRootAccess,
+        twoWay: TwoWay,
+        syncFollows: Boolean = false,
+    ): String? {
+        val definition = definitions.forPackage(pkg)?.takeIf { stores.hasPutBack(pkg) }
+        val root = definition?.let { stores.rootOfRun(it, pkg, access) } ?: return null
+        val redirects = access.redirectsFor(definition, pkg, root)
+        access.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
+        val done = putBack(Installed(definition, pkg, root, redirects), access, twoWay)
+        // The note of an earlier try says that the save isn't back yet.
+        if (!stores.hasPutBack(pkg)) {
+            stores.records.update { all ->
+                val isNote = all.emulatorErrors[pkg]?.message?.contains(STILL_WAITS) == true
+                if (isNote) all.copy(emulatorErrors = all.emulatorErrors - pkg) else all
+            }
+        }
+        return listOfNotNull(if (syncFollows) null else stores.news(pkg).note(), done.note())
+            .joinToString(" ")
+            .ifEmpty { null }
+    }
+
+    /**
+     * As above, for the emulator [at] the folders a sync found. This returns only those that still wait. What became
+     * of the others is noted for [tell], as the run can still stop before the player hears of it.
+     */
+    internal suspend fun putBack(
+        at: Installed,
+        access: SaveRootAccess,
+        twoWay: TwoWay?,
+    ): PutBacks.Done {
+        // Not under a running emulator, which would write its own over it.
+        val closed = twoWay?.takeIf { stores.hasPutBack(at.pkg) && !it.running(at.pkg) } ?: return PutBacks.Done()
+        val done = closed.puller.putBacks.pending(at.pkg, at.reachAll(stores, access))
+        return PutBacks.Done(waiting = done.waiting)
+    }
+
+    /** [ran], a run of [pkg], which if it finished also tells once what became of the copies. */
+    internal fun tell(
+        pkg: String,
+        ran: SyncResult.Ran,
+    ): SyncResult.Ran {
+        val note = stores.news(pkg).note()
+        if (note == null || ran.outcome !is BackupOutcome.Done) return ran
+        stores.records.update { all -> all.copy(putBackNews = all.putBackNews.filterKeys { it.pkg != pkg }) }
+        return ran.telling(note)
+    }
+}
+
+/** What became of [pkg]'s copies that no finished run has told of. */
+private fun SyncStores.news(pkg: String): PutBacks.Done {
+    val news =
+        records
+            .read()
+            .putBackNews
+            .filterKeys { it.pkg == pkg }
+            .mapKeys { it.key.path }
+
+    fun those(end: PutBackEnd) = news.filterValues { it.end == end }.keys.toList()
+    return PutBacks.Done(
+        lost = those(PutBackEnd.LOST),
+        replaced = those(PutBackEnd.REPLACED),
+        mixed = those(PutBackEnd.MIXED),
+        onDrive = those(PutBackEnd.ON_DRIVE),
+        playedOn = those(PutBackEnd.PLAYED_ON),
+        cardGone = those(PutBackEnd.CARD_GONE),
+        cards = news.values.flatMap { it.cards }.toSet(),
+    )
+}
+
+private fun SyncStores.hasPutBack(pkg: String): Boolean =
+    records
+        .read()
+        .pendingPutBacks.keys
+        .any { it.pkg == pkg }

@@ -26,7 +26,7 @@ class PullWritesTest : PullRunnerFixture() {
         restorer.writesTo = card
         restorer.writes = null
         restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
-        val outcome = runBlocking { runner.pullSave(pass, gshe, remoteSave, here(), false) }
+        val outcome = runBlocking { runner.pullSave(passOver(access, card), gshe, remoteSave, here(), false) }
         assertIs<PullOutcome.Failed>(outcome)
         assertEquals("other games", File(root, card).readText())
         assertEquals("other games", File(kept().single(), card).readText())
@@ -87,6 +87,7 @@ class PullWritesTest : PullRunnerFixture() {
                     mapOf(
                         "SCUS-94163.ini" to settings,
                     ),
+                gameFiles = setOf(own.path),
             )
         restorer.notes = "${root.path}/memcards/shared_card_1.mcd"
         restorer.afterNote = { own.writeText("half") }
@@ -98,7 +99,7 @@ class PullWritesTest : PullRunnerFixture() {
         assertEquals("own card", own.readText())
         // The copy of a card from elsewhere can be restored too.
         own.writeText("later")
-        val copy = SafetyCopies(safetyDir, { NOW }).of(psx.game.path).single()
+        val copy = safetyIn(safetyDir) { NOW }.of(psx.game.path).single()
         assertEquals(PullOutcome.Pulled, runBlocking { runner.restoreCopy(over, psx, copy, emptyList()) })
         assertEquals("own card", own.readText())
     }
@@ -120,7 +121,7 @@ class PullWritesTest : PullRunnerFixture() {
 
     @Test
     fun emulatorStartedDuringTheRestoreGetsItsOldSave() {
-        val eager = PullEnvironment(SafetyCopies(safetyDir, { NOW }), { NOW }, tempDir, Duration.ZERO)
+        val eager = PullEnvironment(safetyIn(safetyDir) { NOW }, { NOW }, tempDir, Duration.ZERO)
         val asking = PullRunner(source, restorer, records, { settings }, eager)
         var asked = 0
         restorer.adds = "GC/USA/Card A/01-GSHE-Second.gci"

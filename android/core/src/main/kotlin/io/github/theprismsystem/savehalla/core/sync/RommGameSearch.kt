@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
-import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
@@ -11,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.TitleKey
 import io.github.theprismsystem.savehalla.core.match.hasSizeOf
 import io.github.theprismsystem.savehalla.core.match.isArchive
+import io.github.theprismsystem.savehalla.core.match.roms
 import io.github.theprismsystem.savehalla.core.match.titleKeys
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 
@@ -119,12 +119,7 @@ internal class RommGameSearch(
         rom: CatalogRom,
     ): LocalGame? = shelf.open(game)?.takeIf { rom in romsOf(it) }
 
-    fun romsOf(game: LocalGame): List<CatalogRom> =
-        when (val match = matcher.match(game, catalog, answers)) {
-            is MatchResult.Matched -> listOf(match.rom)
-            is MatchResult.Several -> match.candidates
-            MatchResult.NotInRomm -> emptyList()
-        }
+    fun romsOf(game: LocalGame): List<CatalogRom> = matcher.match(game, catalog, answers).roms
 }
 
 /**

@@ -2,7 +2,6 @@ package io.github.theprismsystem.savehalla.e2e
 
 import android.app.Application
 import android.net.ConnectivityManager
-import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.WindowInsets
 import androidx.compose.ui.semantics.SemanticsActions
@@ -41,6 +40,7 @@ import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.service.SyncStatusService
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.setup.APPROVAL_LINK_TAG
 import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
@@ -129,12 +129,6 @@ class EndToEnd(
             .use { it.readBytes() }
 
     fun text(id: Int): String = app.getString(id)
-
-    fun shell(command: String): String =
-        ParcelFileDescriptor
-            .AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .bufferedReader()
-            .use { it.readText() }
 
     val metered: Boolean get() =
         checkNotNull(app.getSystemService(ConnectivityManager::class.java)).isActiveNetworkMetered

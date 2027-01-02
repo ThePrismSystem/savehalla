@@ -8,6 +8,11 @@ package io.github.theprismsystem.savehalla.core.definitions
  */
 object DolphinCards {
     private const val CARD = "MemcardAPath"
+    private const val FOLDER = "GCIFolderAPath"
+    private const val FOLDER_OVERRIDE = "GCIFolderAPathOverride"
+
+    /** Where a game's own settings can have those of [Core] (GameConfigLoader.cpp, MapINIToRealLocation). */
+    internal val CORE = listOf("Core", "Main.Core")
 
     /** Dolphin's region folder and file names. A custom GCI folder names Japan's JPN. */
     private val REGIONS = mapOf("USA" to "USA", "EUR" to "EUR", "JAP" to "JPN")
@@ -18,26 +23,30 @@ object DolphinCards {
     private val FOLDER_REGIONS = listOf("USA", "JPN", "EUR", "DEV")
 
     /**
-     * The memory card of a game's own that its settings files name, each parsed in [files], the later winning. It
-     * is in [Core], or in the newer [Main.Core] (GameConfigLoader.cpp, MapINIToRealLocation).
+     * The memory card of a game's own that its settings files name, each parsed in [files], the later winning.
      */
     fun ofGame(files: List<Map<String, Map<String, String>>>): Map<String, String> =
-        card(
-            files
-                .flatMap { ini -> listOf("Core", "Main.Core").mapNotNull { ini[it]?.get(CARD) } }
-                .lastOrNull()
-                ?.takeIf { it.startsWith("/") },
+        card(files.last(CORE, CARD)?.takeIf { it.startsWith("/") })
+
+    /** As [ofGame], of the GCI folder of a game's own. */
+    fun folderOfGame(files: List<Map<String, Map<String, String>>>): Map<String, String> =
+        gciFolder(
+            files.last(CORE, FOLDER_OVERRIDE)?.takeIf { it.startsWith("/") },
+            files.last(CORE, FOLDER)?.takeIf { it.startsWith("/") },
         )
 
-    /** Where a scan sees the [card] file of the game whose settings file is [settings], apart from every other card. */
+    /**
+     * Where a scan sees the [card] file or folder of the game whose settings file is [settings], apart from every other
+     * card.
+     */
     fun listedAs(
         card: String,
         settings: String,
-    ): String = "GC/${settings.removeSuffix(".ini")}/${card.substringAfterLast('/')}"
+    ): String = "GC/${settings.removeSuffix(".ini")}/${card.removePrefix("GC/")}"
 
     fun redirects(ini: String): Map<String, String> {
         val core = IniFile.parse(ini)["Core"].orEmpty()
-        return card(core[CARD]) + gciFolder(core["GCIFolderAPathOverride"], core["GCIFolderAPath"])
+        return card(core[CARD]) + gciFolder(core[FOLDER_OVERRIDE], core[FOLDER])
     }
 
     private fun card(setting: String?): Map<String, String> {
@@ -56,21 +65,16 @@ object DolphinCards {
         override: String?,
         setting: String?,
     ): Map<String, String> {
-        val used = override?.replace('\\', '/')?.trimEnd('/')?.takeIf { it.isNotEmpty() }
-        val base =
-            setting
-                ?.replace(
-                    '\\',
-                    '/',
-                )?.trimEnd('/')
-                ?.takeIf { it.isNotEmpty() }
-                ?.withoutRegion("/", FOLDER_REGIONS)
+        val used = override?.folder()
+        val base = setting?.folder()?.withoutRegion("/", FOLDER_REGIONS)
         return when {
             used != null -> REGIONS.keys.associate { "GC/$it/Card A" to used }
             base != null -> REGIONS.entries.associate { (layout, folder) -> "GC/$layout/Card A" to "$base/$folder" }
             else -> emptyMap()
         }
     }
+
+    private fun String.folder(): String? = replace('\\', '/').trimEnd('/').takeIf { it.isNotEmpty() }
 
     private fun String.withoutRegion(
         separator: String,

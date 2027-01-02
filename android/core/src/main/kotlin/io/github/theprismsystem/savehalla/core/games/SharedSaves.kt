@@ -15,14 +15,12 @@ internal fun SyncRecords.bySave(
     same: Set<String> = emptySet(),
 ): List<List<String>> {
     val groups = mutableListOf<MutableList<String>>()
-    packages.sortedByDescending { game(it, game.path)?.syncedAtMs ?: 0 }.forEach { pkg ->
+    packages.sortedByDescending { game(it, game.path)?.inRommAtMs ?: 0 }.forEach { pkg ->
         val same = groups.firstOrNull { group -> group.any { (it in same && pkg in same) || isOneSave(game, it, pkg) } }
         if (same != null) same += pkg else groups += mutableListOf(pkg)
     }
     return groups
 }
-
-private val GameRecord.syncedAtMs get() = maxOf(uploadedAtMs ?: 0, pulledAtMs ?: 0)
 
 /**
  * Whether both keep a file of the same name in one folder.

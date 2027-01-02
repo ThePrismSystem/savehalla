@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.match.MatchedBy
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.share.Member
+import io.github.theprismsystem.savehalla.core.share.Parted
 import io.github.theprismsystem.savehalla.core.share.ShareRecords
 import io.github.theprismsystem.savehalla.core.share.SharedSave
 import io.github.theprismsystem.savehalla.core.status.StatusRows
@@ -390,5 +391,25 @@ class GameListTest {
         val row = GameList.rows(listOf(game(path, "switch")), emptyMap(), emptyMap(), notes).single()
         assertEquals(mapOf("b" to "full"), row.notCopied)
         assertEquals(row.notCopied, StatusRows.all(emptyList(), emptyList(), listOf(row)).single().notCopied)
+    }
+
+    /** Nothing failed, so it isn't told as a copy that did. */
+    @Test
+    fun emulatorsThatNoLongerShareASaveAreNamed() {
+        val path = "/s/halo.iso"
+        val packages = setOf("org.b", "org.a")
+        val records = SyncRecords(packages.associate { GameKey(it, path) to GameRecord(1, pkg = it) })
+        val shares = ShareRecords(parted = mapOf(path to Parted(packages + "org.off", 1)))
+        val rows = { watched: Set<String>, file: String ->
+            val notes = RowNotes(records, watched, shares = shares) { it.removePrefix("org.") }
+            GameList.rows(listOf(game(file, "xbox")), emptyMap(), emptyMap(), notes)
+        }
+        val row = rows(packages, path).first()
+        assertEquals(listOf("a", "b"), row.parted)
+        assertEquals(emptyMap(), row.notCopied)
+        assertEquals(row.parted, StatusRows.all(emptyList(), emptyList(), listOf(row)).first().parted)
+        // With one of them off, there is no pair to tell of.
+        assertEquals(emptyList(), rows(setOf("org.a"), path).first().parted)
+        assertEquals(emptyList(), rows(packages, "/s/other.iso").first().parted)
     }
 }

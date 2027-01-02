@@ -78,7 +78,7 @@ suspend fun SaveRootAccess.redirectsFor(
             ?.let(DolphinCards::redirects)
             .orEmpty()
     val others =
-        cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
+        cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(definition, moved, root, read) +
             gamePlaces(folders.places, file) + homeFolders(definition, pkg, root).places() +
             firstLooks(definition, read) +
             ofGames(definition, pkg, root)
@@ -108,10 +108,10 @@ private suspend fun SaveRootAccess.firstLooks(
                 read(
                     look.setting.file,
                 )?.let(look.setting::values).orEmpty().mapNotNull(DocumentTree::settingPath)
-            offMissingCard(folders)?.let { throw cardOut(definition, it) }
+            requireCards(definition, folders)
             val name = Regex(look.files)
             folders.map { it.trimEnd('/') }.flatMap { folder ->
-                val files = walk(folder, 1)?.entries.orEmpty().filter { !it.isDirectory && name.matches(it.path) }
+                val files = entriesIn(folder).filter { !it.isDirectory && name.matches(it.path) }
                 files.map { it.path to "$folder/${it.path}" }
             }
         }
@@ -150,24 +150,25 @@ private suspend fun SaveRootAccess.gameNands(
     settings: Map<String, String>,
 ): Map<String, String> {
     val nands = DolphinNands.named(settings)
-    offMissingCard(nands.values.toList())?.let { throw cardOut(definition, it) }
+    requireCards(definition, nands.values.toList())
     return nands
         .map { (id, nand) -> DolphinNands.redirects(id, nand, walk(DolphinNands.titlesIn(nand), 2)) }
         .fold(emptyMap()) { all, more -> all + more }
 }
 
-/** The cards are listed, so that the scan sees them. */
+/** The cards and GCI folders are listed, so that the scan sees them. */
 private suspend fun SaveRootAccess.gameCards(
     definition: EmulatorDefinition,
     settings: Map<String, String>,
 ): Map<String, String> {
     val cards =
         settings.flatMap { (file, text) ->
-            DolphinCards.ofGame(listOf(IniFile.parse(text))).map { (card, path) ->
+            val ini = listOf(IniFile.parse(text))
+            (DolphinCards.ofGame(ini) + DolphinCards.folderOfGame(ini)).map { (card, path) ->
                 DolphinCards.listedAs(card, file) to path
             }
         }
-    offMissingCard(cards.map { it.second })?.let { throw cardOut(definition, it) }
+    requireCards(definition, cards.map { it.second })
     return cards.filter { (_, path) -> exists(path) }.toMap()
 }
 

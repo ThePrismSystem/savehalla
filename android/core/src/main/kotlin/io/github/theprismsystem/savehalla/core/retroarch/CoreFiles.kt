@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.retroarch
 
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 
 /**
  * RetroArch's own files for a core, in `<core>/` in the config folder. The override files are
@@ -20,15 +21,13 @@ internal class CoreFiles(
     private suspend fun namesIn(library: String): Set<String> =
         listed.getOrPut(library) {
             access
-                .walk("$dir/$library", 1)
-                ?.entries
-                .orEmpty()
+                .entriesIn("$dir/$library")
                 .filter { !it.isDirectory }
                 .map { it.path }
                 .toSet()
         }
 
-    private suspend fun text(path: String): String? = read.getOrPut(path) { access.readText(path) }
+    private suspend fun text(path: String): String? = read.getOrPut(path) { access.configText(path) }
 
     private fun folderOf(content: String) = content.substringBeforeLast('/').substringAfterLast('/')
 

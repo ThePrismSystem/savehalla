@@ -21,7 +21,7 @@ enum class IdForm {
 
 /**
  * State files in [folder] (relative to the save root) whose names match [pattern], with groups `id` and `slot`. An
- * empty [folder] is the save root itself.
+ * empty [folder] is the save root itself. A group `maker` has to be the maker of the game, where that is known.
  */
 @Serializable
 data class StateRule(
@@ -54,7 +54,12 @@ fun StateRule.matches(
         }
     val match = Regex(pattern).matchEntire(fileName)
     val named = match?.groups?.get("id")?.value
-    val sameGame = expected != null && named != null && named.equals(expected, ignoreCase = true)
+    val maker = if (MAKER in pattern) match?.groups?.get("maker")?.value else null
+    val sameGame =
+        expected != null &&
+            named != null &&
+            named.equals(expected, ignoreCase = true) &&
+            (maker == null || game.maker == null || maker == game.maker)
     // RetroArch's first slot has no number: Game.state.
     return if (sameGame) {
         match.groups["slot"]
@@ -69,6 +74,7 @@ fun StateRule.matches(
 /** Where a state named [fileName] sits, relative to the save root. */
 fun StateRule.pathOf(fileName: String): String = if (folder.isEmpty()) fileName else "$folder/$fileName"
 
+private const val MAKER = "(?<maker>"
 private const val HEX = 16
 private const val WII_TITLE = 16
 

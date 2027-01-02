@@ -1,8 +1,9 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
+import android.util.Log
 import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.account.AccountRepository
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import io.github.theprismsystem.savehalla.core.runCancellable
 import io.github.theprismsystem.savehalla.core.signin.ApprovalLink
 import io.github.theprismsystem.savehalla.core.signin.DeviceSignIn
 import io.github.theprismsystem.savehalla.core.signin.InstallId
@@ -10,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.signin.ServerAddress
 import io.github.theprismsystem.savehalla.core.signin.ServerCheck
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.core.signin.SignInResult
+import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 
 /** The sign-in step: checks the address, then runs RomM's device sign-in and keeps the token. */
@@ -88,10 +91,10 @@ class SetupSignIn(
         current.value = SignInUi.Address(typed, checking = true)
         start {
             val result =
-                server?.let { ServerCheck.check(runCancellable { graph.signInClient(it).heartbeat() }) }
+                server?.let { address -> ServerCheck.find(address) { graph.signInClient(it).heartbeat() } }
                     ?: ServerCheckResult.Unreachable
-            if (result == ServerCheckResult.Ok && server != null) {
-                signIn(server)
+            if (result is ServerCheckResult.Ok) {
+                signIn(result.address)
             } else {
                 val offer = httpOffer?.toString()?.takeIf { result == ServerCheckResult.Unreachable }
                 current.show(coroutineContext, SignInUi.Address(typed, result, httpOffer = offer))
@@ -125,20 +128,35 @@ class SetupSignIn(
                 return
             }
         context.ensureActive()
+        val isKept = result is SignInResult.SignedIn && graph.account.keep(result, server, deviceName)
         current.show(
             context,
             when (result) {
-                is SignInResult.SignedIn -> {
-                    graph.account.signIn(result, server.toString(), deviceName)
-                    SignInUi.Address(server.toString())
-                }
+                is SignInResult.SignedIn ->
+                    SignInUi.Address(server.toString(), if (isKept) null else ServerCheckResult.NotKept)
+                is SignInResult.Lacks ->
+                    SignInUi.Address(server.toString(), ServerCheckResult.Lacks(result.permissions))
                 SignInResult.Expired -> SignInUi.Expired(server.toString())
                 SignInResult.Denied -> SignInUi.Denied(server.toString())
             },
         )
-        if (result is SignInResult.SignedIn) onSignedIn()
+        if (isKept) onSignedIn()
     }
 }
+
+/** Stores the sign-in. False when the keystore or the storage can't take it. */
+private fun AccountRepository.keep(
+    result: SignInResult.SignedIn,
+    server: HttpUrl,
+    deviceName: String,
+): Boolean =
+    try {
+        signIn(result, server.toString(), deviceName)
+        true
+    } catch (e: IOException) {
+        Log.w("signin", "Couldn't keep the sign-in: ${e.forLog()}")
+        false
+    }
 
 /** Shows [ui] unless [context]'s job was cancelled, also when that happens just now. */
 private fun MutableStateFlow<SignInUi>.show(

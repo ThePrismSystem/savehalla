@@ -67,10 +67,19 @@ internal class PackedFolder(
         call: TimedFileAccess.(String, String) -> T,
     ): T = real(path).let { access(it).call(it.substringBeforeLast('/'), it.substringAfterLast('/')) }
 
-    /** The game's [files], with their times. Each is read when it's needed. */
+    /** The game's [files], with their times. Each is read when it's needed. A save without one of them isn't whole. */
     fun entries(files: PackedFiles): List<FolderUnit.Entry> =
-        files.among(request.listing).mapNotNull { path ->
-            val time = at(path) { root, name -> mtime(root, name) } ?: return@mapNotNull null
+        files.among(request.listing).map { entry(files, it) ?: throw IOException("$it is gone") }
+
+    /** As [entries], without the files that are gone since the listing. */
+    fun entriesLeft(files: PackedFiles): List<FolderUnit.Entry> =
+        files.among(request.listing).mapNotNull { entry(files, it) }
+
+    private fun entry(
+        files: PackedFiles,
+        path: String,
+    ): FolderUnit.Entry? =
+        at(path) { root, name -> mtime(root, name) }?.let { time ->
             FolderUnit.Entry(checkNotNull(files.nameOf(path)), time) {
                 at(path) { root, name -> open(root, name) }?.stream() ?: throw IOException("$path is gone")
             }

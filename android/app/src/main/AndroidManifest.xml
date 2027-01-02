@@ -21,6 +21,7 @@
     <queries>
         <!-- Emulator packages: the supported ones and those of catalog.json, to read their versions. -->
         <package android:name="aenu.aps3e" />
+        <package android:name="aenu.aps3e.premium" />
         <package android:name="aenu.ax360e" />
         <package android:name="aenu.ax360e.free" />
         <package android:name="com.armsx2" />
@@ -36,11 +37,14 @@
         <package android:name="com.rfandango.haku_x" />
         <package android:name="dev.asterwake.android" />
         <package android:name="dev.bananative.android" />
+        <package android:name="dev.bananative.app" />
         <package android:name="dev.eden.eden_emulator" />
         <package android:name="dev.eden.eden_emulator.nightly" />
         <package android:name="com.miHoYo.Yuanshen" />
+        <package android:name="com.miHoYo.Yuanshen.nightly" />
         <package android:name="dev.igawa6.edenduo" />
         <package android:name="dev.legacy.eden_emulator" />
+        <package android:name="dev.legacy.eden_emulator.nightly" />
         <package android:name="dev.nxnative.android.evolved" />
         <package android:name="dev.nxnative.android.peanuts" />
         <package android:name="dev.threedecker.nx" />
@@ -63,11 +67,13 @@
         <package android:name="org.ppsspp.ppsspplegacy" />
         <package android:name="com.retroarch.quest" />
         <package android:name="com.antutu.ABenchMark" />
+        <package android:name="com.antutu.benchmark.full" />
         <package android:name="dev.legacy.lemon_emulator" />
         <package android:name="dev.lemon.lemon_emulator.lite" />
         <package android:name="dev.lemon.lemon_emulator.experimental" />
         <package android:name="dev.lemon.lemon_emulator.nightly" />
         <package android:name="dev.lemon.lemon_emulator" />
+        <package android:name="dev.ironlemon.ironlemon_emulator" />
         <package android:name="org.citron.citron_emu.ea" />
         <package android:name="org.citron.citron_emu" />
         <package android:name="dev.eden.eden_nightly" />

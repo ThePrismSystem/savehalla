@@ -1,0 +1,1 @@
+{"games":{"/games/Crash.cue":{"size":1,"mtimeMs":2,"platformId":3,"fileName":"Crash.cue","rest":["Crash (Track 2).bin"],"waitingForScan":true}},"noPlatform":{"/games/Odd.xyz":"odd"},"failed":{"/games/Big.iso":{"message":"RomM answered 413","fileName":"Big.iso","size":6,"mtimeMs":7,"again":false}},"stopped":["/games/Big.iso"]}

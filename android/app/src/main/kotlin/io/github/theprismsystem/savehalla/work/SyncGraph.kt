@@ -2,7 +2,9 @@ package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
 import android.os.Environment
+import android.os.SystemClock
 import android.os.storage.StorageManager
+import android.provider.Settings.Global
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.BuildConfig
@@ -47,6 +49,8 @@ import io.github.theprismsystem.savehalla.core.status.StatusInput
 import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.WaitingUploads
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.AgeNotes
+import io.github.theprismsystem.savehalla.core.sync.CopyAges
 import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.EmulatorLocks
 import io.github.theprismsystem.savehalla.core.sync.EmulatorSync
@@ -57,6 +61,7 @@ import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
 import io.github.theprismsystem.savehalla.core.sync.SyncClock
 import io.github.theprismsystem.savehalla.core.sync.SyncStores
+import io.github.theprismsystem.savehalla.core.sync.Uptime
 import io.github.theprismsystem.savehalla.core.sync.forgetServer
 import io.github.theprismsystem.savehalla.core.update.UpdateState
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
@@ -66,6 +71,7 @@ import io.github.theprismsystem.savehalla.sigil.SaveTools
 import io.github.theprismsystem.savehalla.sigil.SigilGameIdentifier
 import io.github.theprismsystem.savehalla.start.Connection
 import io.github.theprismsystem.savehalla.start.HelperLauncher
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.ScriptStarter
 import io.github.theprismsystem.savehalla.start.Starter
 import io.github.theprismsystem.savehalla.start.SuStarter
@@ -102,6 +108,7 @@ class SyncGraph private constructor(
     private val filesDir = context.filesDir
     private val cacheDir = context.cacheDir
     private val packageName = context.packageName
+    private val appContext = context.applicationContext
     private val helperClient = HelperClient(context)
 
     /** Hears of each change to the stores the player's folder has a copy of. */
@@ -151,6 +158,15 @@ class SyncGraph private constructor(
      */
     val helperRunning = MutableStateFlow(false)
 
+    /** Why the last start of the helper didn't work, for the player. Null once it runs, or before any start. */
+    val helperProblem = MutableStateFlow<LaunchResult?>(null)
+
+    /** The problem the player was last notified of. Null once the helper runs. */
+    val helperTold = MutableStateFlow<LaunchResult?>(null)
+
+    /** Has a running helper told the settings again. */
+    val tellHelper: () -> Unit = { StartHelperWorker.enqueue(appContext, ifRunning = true) }
+
     /** For work that must finish although the screen that started it closes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -193,6 +209,7 @@ class SyncGraph private constructor(
 
     init {
         scope.launch { Leftovers.clear(cacheDir, System.currentTimeMillis()) }
+        scope.launch { if (ScriptStarter().deleteLeftOver()) StartFileWorker.enqueue(appContext, isNew = false) }
     }
 
     /** Looked at anew each time, as the player can install an app while SaveHalla runs. */
@@ -211,6 +228,7 @@ class SyncGraph private constructor(
 
     /** As [checkAll], for a helper that just started, but without the emulators whose sync is under way or waits. */
     val catchUpAll: (Settings) -> Unit = { now ->
+        PutBackWorker.enqueue(context)
         now.watched.filter(now::backsUp).forEach {
             SyncEmulatorWorker.enqueue(context, it, check = true, catchUp = true)
         }
@@ -227,6 +245,12 @@ class SyncGraph private constructor(
         SafetyCopies(
             File(filesDir, DataFolder.SAFETY),
             System::currentTimeMillis,
+            CopyAges(store("copy-ages.json", AgeNotes.serializer()) { AgeNotes() }) {
+                Uptime(
+                    Global.getInt(context.contentResolver, Global.BOOT_COUNT, 0),
+                    SystemClock.elapsedRealtime(),
+                )
+            },
             SharedCopies(
                 { data.current?.takeIf { data.missing == null }?.let { File(it, DataFolder.SAFETY) } },
                 store("copy-trust.json", CopyTrust.serializer()) { CopyTrust() },
@@ -293,7 +317,14 @@ class SyncGraph private constructor(
     fun signInClient(url: HttpUrl): RommClient = RommClient(url, { null }, http)
 
     /** The ways of starting the helper this app knows, tried in this order after the preferred one. */
-    fun starters(): List<Starter> = listOf(ThorServiceStarter(), SuStarter(), ScriptStarter())
+    fun starters(): List<Starter> =
+        listOf(
+            ThorServiceStarter(),
+            SuStarter(),
+            ScriptStarter(onWritten = {
+                StartFileWorker.enqueue(appContext, isNew = true)
+            }),
+        )
 
     /**
      * Starts and connects to the helper. A session made here reaches the folders of [pkg] alone, or

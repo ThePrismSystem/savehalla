@@ -73,6 +73,18 @@ class SaveExchangeTest : ShareFixture() {
             assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy("/games/other.chd", DUCK, listOf(ARMS)))
         }
 
+    /** To play the game once, as for one without a save, would be the wrong advice. */
+    @Test
+    fun aGameWhoseLastRestoreStoppedPartwayWaitsForIt() =
+        runTest {
+            play(DUCK, "far")
+            records.update { it.copy(pendingPutBacks = mapOf(GameKey(ARMS, FF7) to "/safety/1")) }
+            val incomplete = CopyOutcome.Failed(PullRunner.INCOMPLETE)
+            assertEquals(mapOf(ARMS to incomplete), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals(mapOf(DUCK to incomplete), exchange.copy(FF7, ARMS, listOf(DUCK)))
+            assertEquals("far", file(DUCK, FF7).readText())
+        }
+
     @Test
     fun aSingleCopyIsSentUnlessBothShareTheirSavesInRomm() =
         runTest {
@@ -181,5 +193,18 @@ class SaveExchangeTest : ShareFixture() {
             problems[ARMS] = "the card is damaged"
             val why = exchange.copy(FF7, DUCK, listOf(ARMS))
             assertEquals(mapOf(ARMS to CopyOutcome.Failed("the card is damaged")), why)
+        }
+
+    /** The first copy makes the card, and the second must find the first one's save on it. */
+    @Test
+    fun twoGamesGoToACardThatTheFirstOneMakes() =
+        runTest {
+            games = listOf(FF7, CRASH)
+            onCard += ARMS
+            play(DUCK, "one")
+            play(DUCK, "two", CRASH)
+            val units = side(DUCK).take(games, File(temp.root, "units")).units
+            assertEquals(setOf(CopyOutcome.Copied), side(ARMS).give(units).values.toSet())
+            assertEquals(mapOf("FF7" to "one", "Crash" to "two"), cardOf(ARMS))
         }
 }

@@ -63,6 +63,15 @@
         "java-jdk"
       ],
       "allowedVersions": "17"
+    },
+    {
+      "description": "The sigil library is a file in the repo, so Renovate can only say that a release is out. Its PR fails the hash check until a person adds the new AAR and compares what it does to saves.",
+      "matchPackageNames": [
+        "rommapp/argosy-sigil"
+      ],
+      "groupName": null,
+      "automerge": false,
+      "platformAutomerge": false
     }
   ],
   "customManagers": [
@@ -84,6 +93,16 @@
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>github-tags) depName=(?<depName>\\S+)\\s+VERSION: (?<currentValue>\\S+)\\s+COMMIT: (?<currentDigest>[0-9a-f]{40})"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "The release of the sigil library that is in android/app/libs.",
+      "managerFilePatterns": [
+        "/^scripts/verify-sigil\\.sh$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>github-releases) depName=(?<depName>\\S+)\\s+AAR=\\S+.*/sigil-(?<currentValue>v[0-9.]+)-android\\.aar"
       ]
     }
   ]

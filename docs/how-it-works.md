@@ -28,6 +28,28 @@ Saves and save states also upload over mobile data. Only game uploads and automa
 Wi-Fi or a different unmetered network. If RomM is in your home network, SaveHalla also syncs when that
 network has no internet.
 
+SaveHalla also syncs on a network without internet, if RomM answers there. If RomM does not answer, each
+try waits longer than the one before, to a maximum of 5 hours. SaveHalla tries again immediately when you
+open the app. It also does this if the device connects to a different network while the app runs, but at most one time in
+15 minutes. On a network where Android did not find the internet, SaveHalla first checks that RomM itself answers.
+It sends your sign-in only after that, so the sign-in page of a hotel does not get it.
+
+Android limits the background work of an app that you do not open for many days. A sync can then start
+late, in rare cases a day. To prevent this, open the Android settings for SaveHalla, select the battery
+settings, and select "Unrestricted". The names are different on some devices. SaveHalla does not change this
+setting.
+
+If SaveHalla can read only some of the saves of an emulator, it still uploads the saves that changed. In
+two-way sync, the save states and the questions about different saves then wait until it can read all of them.
+If two of your files are the same game in RomM and SaveHalla finds a save for only one, that save waits too.
+
+If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
+network or RomM, and it also occurs for an emulator that you turned off. Until the save is back, SaveHalla does
+not sync that game. If another of your files is the same game in RomM, that file waits too.
+
+If the save was on an SD card that is not in, SaveHalla waits for the card. If you set the emulator to a different
+folder, SaveHalla stops waiting and syncs the game there. The save from before the restore stays in Older saves.
+
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
 problem. SaveHalla does not use the emulator's default folder in this case, because that folder
@@ -210,7 +232,6 @@ These emulators can use the saves of one another:
 | Wii | Dolphin, WiiDS |
 | Wii U | Cemu, Fractal |
 | PS3 | aPS3e, ARMSX3, RPCSX |
-| Xbox | hakuX, X1 BOX |
 | Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native, Alpine |
 | Switch 2 | Asterwake, Banana Native, Alpine |
 
@@ -244,9 +265,16 @@ If the app stops before the write is complete, the next sync restores the files 
 play the game before that sync. Thus SaveHalla first makes a backup of the files as they are, and
 tells you.
 
+If SaveHalla cannot restore the files at that sync, it tells you why and tries again at each sync. Do not
+play the game until the save is back. If you play it, SaveHalla keeps your files, and tells you if the
+save can be a mix of two saves.
+
 Older saves lists the backups of a game and can restore them. SaveHalla deletes them after 30 days,
-unless you set "Keep backups" to Forever in Settings. A backup goes back only to the folder that it came
-from. If the emulator now uses a different save folder, SaveHalla cannot restore it.
+unless you set "Keep backups" to Forever in Settings. The clock of the device does not change this,
+because SaveHalla counts the time that the device is on. Each time that the device is off counts for
+one day at most, so a backup can stay longer.
+A backup goes back only to the folder that it came from. If the emulator now uses a different save folder,
+SaveHalla cannot restore it.
 
 ### Your data folder
 
@@ -406,6 +434,9 @@ package.
 - The app connects only to a helper that runs as root and has the same version as the app. After
   an update, the app stops the old helper and starts a new one. When you uninstall SaveHalla, the
   helper stops in less than one minute. It also stops if you install SaveHalla again in that time.
+  Before it stops, it removes its line in the firmware's boot script and the start file, if they are
+  there. If the helper does not run when you uninstall SaveHalla, they stay. The line then does nothing,
+  because the APK that it names is gone. You can delete `Download/SaveHalla`.
 - The helper can list folders, read file details, and read files and small text files. It can
   report when emulators start and close, and which folders an emulator has permission for. It can
   stop itself.
@@ -427,17 +458,24 @@ package.
   of an Xbox save also get the times that they had at the backup.
 - The helper reads and writes only in the folders of one emulator package. These are its private
   folder and its `Android/data` folder on each storage volume. The app names the package when it
-  connects, and it makes a new connection for each emulator that it syncs.
+  connects, and it makes a new connection for each emulator that it syncs. The helper refuses a
+  connection that names more than one package.
 - Only the main user of the device is supported. SaveHalla does not sync an emulator in a work profile, for
   a second user, or in a clone of an app.
 - The helper resolves symlinks and `..` before it checks a path. It refuses a path that goes out of
   the emulator's folders.
 - The emulator owns those folders and can replace a folder with a symlink after the check. Thus
   the helper opens each folder in the path without links. It makes a new file itself, and sets the
-  owner through the open file.
+  owner through the open file. It also refuses a symlink in the place of the emulator's own folder,
+  unless it goes to the folder of the same emulator on another storage volume.
 - To see emulators start and close, the helper reads the system event log (`logcat -b events`). It
   also checks `/proc` every 2 seconds, and before SaveHalla writes a save. A process counts as an
-  emulator only if it has the user ID of the emulator's package.
+  emulator only if it has the user ID of the emulator's package. A copy of the emulator in a second
+  Android user or a work profile does not count, because SaveHalla does not read the saves of that
+  user.
+- Before the helper pauses an emulator, it notes this in `/dev`, where only root can write. If
+  something ends the helper then, the next helper lets that emulator continue. It does not touch a game
+  that another tool paused.
 
 ### How the helper starts
 
@@ -445,23 +483,36 @@ SaveHalla starts the helper with one of these methods, which depends on the devi
 
 - su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and APatch. Your
   root manager asks you to allow SaveHalla. Magisk 31.1 and newer do not ask: open Magisk, go to
-  Superuser and turn on SaveHalla. Android hides the private folders of other apps from
-  each app, so SaveHalla asks su for a shell that can see them. If the folders are still hidden, the
-  helper does not start, and SaveHalla tells you.
+  Superuser and turn on SaveHalla. KernelSU and APatch do not ask, and they hide su from SaveHalla
+  until you allow it: open the app of your root manager, allow SaveHalla, then go back to SaveHalla.
+  Android hides the private folders of other apps from each app, so SaveHalla asks su for a shell
+  that can see them. If the folders are still hidden, the helper does not start, and SaveHalla tells
+  you.
 - The Thor's root service. The AYN Thor's firmware supplies it to run commands as root.
 - The firmware's Run script as Root menu, on devices that have one.
 
 For the menu, SaveHalla writes `Download/SaveHalla/start-savehalla.sh`. This file has one line, which
 starts the helper the same way as the other methods. You choose the file in the menu. SaveHalla
-makes a new file each time that you must start the helper, and deletes it when the helper runs.
+makes a new file only when you press the button to start the helper. It deletes the file when the
+helper runs, or after 5 minutes. If the helper stops at another time, a notification asks you to open
+SaveHalla and start it. SaveHalla uses this method if you chose it in the setup, or if the
+device has no other method. If root does not start the helper, the Status screen and Settings show the
+reason and a Run script as Root button. If the helper then starts from the file, SaveHalla
+continues to use this method.
 
 > [!WARNING]
-> Choose the file immediately after SaveHalla asks for it. The menu runs the file as root, and an
-> app with access to `Download` can change the file before you choose it.
+> First press the button to start the helper in SaveHalla. Then choose the file immediately. The menu
+> runs the file as root, and an app with access to `Download` can change the file before you choose
+> it. Do not choose a file that was there before.
 
 If Start at boot is on, SaveHalla starts the helper again after each restart of the device. If the
 helper stops, the Status screen tells you and shows a button to start it. The notification also
-tells you. Tap it to open SaveHalla. SaveHalla removes a notification when its problem is solved.
+tells you. Tap it to open SaveHalla. If a start fails, the notification, the Status screen and
+Settings show the reason. If you must do something first, such as allow root, SaveHalla does not
+keep asking your root manager. SaveHalla removes a notification when its problem is solved.
+
+If Start at boot is off, SaveHalla does not see that you close a game until the helper starts. The
+check every 6 hours also starts the helper, if it can do this without you.
 
 The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so the helper uses that file:
@@ -472,10 +523,10 @@ The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 - SaveHalla changes the file only if root or Android itself owns it.
 - The line names SaveHalla's installed APK file. Android deletes that file when you update or
   uninstall the app, so the line cannot run other code as root.
-- After an update, start the helper one time from the menu. The helper then changes the line to
-  name the new APK.
+- After an update, open SaveHalla, press Start root helper and choose the file in the menu one time.
+  The helper then changes the line to name the new APK.
 - If the device does not have the file, a notification after a restart tells you how to start the
-  helper from the menu.
+  helper from the menu. Open SaveHalla first, and press Start root helper.
 
 ## Which game a file is
 
@@ -516,7 +567,9 @@ SaveHalla matches a file to a RomM game in this order:
    match, and RomM has a file whose size agrees. For systems whose games all have an ID (Switch, 3DS,
    Wii U, PS3 and PS Vita), SaveHalla tries the ID and the name before the hash. It then calculates the
    hash only in two cases: RomM has a file of the same size without a known ID, or more than one RomM
-   game has the ID and one of them has a file of the same size.
+   game has the ID and one of them has a file of the same size. Different games can
+   have the same playlist or disc sheet (`.m3u`, `.cue` or `.gdi`). If only the hash of such a file agrees,
+   SaveHalla asks you "Which game is this?", unless the game IDs differ.
 3. By game ID: the ID in the game's header is the ID of a RomM game for that system. An example is
    `GSHE01` for a GameCube disc. If the header does not give the ID, SaveHalla can use the ID in the
    name of the file, on the device and in RomM. This applies to the systems whose games all have an ID.
@@ -524,12 +577,15 @@ SaveHalla matches a file to a RomM game in this order:
    name and size on that system. If there is only one, and its ID is not different, it is the game.
 4. By name: the name of the file agrees with the name of a RomM game for that system. SaveHalla
    ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
-   regions must agree. If SaveHalla knows both game IDs, the IDs must also agree.
+   regions must agree. SaveHalla also reads short regions such as `(U)`, `(E)` and `(J)`. If SaveHalla
+   knows both game IDs, the IDs must also agree. An exception is a later disc of a set, as RomM keeps
+   only one ID for the set.
 
 The Details button of a game on the Status screen tells you how SaveHalla found it in RomM.
 
-If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. You
-can also answer that the game is not in RomM. Its saves then stay on the device.
+If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. It also asks
+if the game ID or the name agrees, but only one of the two files is a hack, a beta, a demo or a prototype by
+the tags in its name. You can also answer that the game is not in RomM. Its saves then stay on the device.
 
 SaveHalla matches a save to a game by the ID in the save's file name or header. It matches a save
 state by the name that the emulator gives it. If SaveHalla cannot read the ID of a game from its
@@ -556,7 +612,9 @@ If "Upload games RomM doesn't have" is on, SaveHalla uploads the games with save
 have. Their saves can then sync. When you turn it on, you must sign in again, because the upload
 needs RomM's permission to add games. The upload runs when you turn it on and two times each day. It
 uses only Wi-Fi or a different unmetered network. Before it sends a game, SaveHalla compares the hash
-of the file with RomM's files, so that RomM does not get a game two times.
+of the file with RomM's files, so that RomM does not get a game two times. If only the hash of a disc sheet agrees, SaveHalla asks you
+"Which game is this?" and does not send the game. If RomM has a different file with the
+same name, SaveHalla does not send the game, and the details of the game show a note.
 
 - SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already
   have the system. If RomM does not have it, the details of the game show a note. SaveHalla tries again
@@ -601,14 +659,17 @@ one screen, all of this is beside the list, or below it if the screen is narrow.
 
 ## What SaveHalla sends to RomM
 
-- When you sign in, SaveHalla sends:
+- When you sign in, SaveHalla first looks for RomM at the address that you typed. If that address leads to
+  `https://` on the same host, SaveHalla uses `https://` from then on. It never sends your sign-in or your saves
+  to a different host because of a redirect. Then SaveHalla sends:
   - a hash of Android's ID for SaveHalla on this device, so that RomM sees the same device after
     you install SaveHalla again
   - the name of the device
   - the name and version of the app
   - the permissions that it asks for: `me.read`, `roms.read`, `platforms.read`, `assets.read`,
     `assets.write`, `devices.read` and `devices.write`. With game uploads on, it also asks for
-    `roms.write` and `tasks.run`.
+    `roms.write` and `tasks.run`. If you approve the sign-in without one of the first seven, SaveHalla
+    does not sign in, and tells you which one is missing.
 - To match games, it asks for the list of systems, the games with their files, and the saves and save
   states in RomM. These show which games have saves.
 - For each upload, it sends the save or save state file, its RomM game, the emulator and its version,
@@ -677,12 +738,15 @@ The logs do not contain the RomM address or the token.
 
 [argosy-sigil](https://github.com/rommapp/argosy-sigil) has the
 [MPL 2.0 licence](../android/app/src/main/assets/licenses/sigil-LICENSE.txt). It identifies game files, and
-finds and copies emulator saves. SaveHalla contains version 2.0.0 without changes, and
+finds and copies emulator saves. SaveHalla contains version 2.3.0 without changes, and
 `scripts/verify-sigil.sh` checks its SHA-256.
 
 Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain
 folders, so SaveHalla makes the same zip for it that sigil makes from an image. X1 BOX has a drive
 image. Sigil has no list of the games in an image, so SaveHalla reads the names of their folders itself.
+
+On a PlayStation, PlayStation 2 or GameCube memory card, each save has the ID of its game. SaveHalla does
+not restore a backup that has no save with an ID of the game. Nothing on the device changes then.
 
 Sigil does not know the saves of Play!, PICO-8, ScummVM, Vita Native and some games of WiiDS. SaveHalla
 packs the files of these saves itself, without a change to them.

@@ -54,6 +54,13 @@ data class SyncRecords(
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
     /** The games in RomM each emulator package has a save of, but no file SaveHalla knows. By RomM's title. */
     val withoutFile: Map<String, List<String>> = emptyMap(),
+    /**
+     * What the other saves of each emulator package are called, those of no game file that SaveHalla knows: the name
+     * of the game's file, or the ID of the game. RomM can lack those games too.
+     */
+    val savesWithoutGame: Map<String, List<String>> = emptyMap(),
+    /** As [savesWithoutGame], those of systems that SaveHalla doesn't sync for the emulator. */
+    val savesOfOtherSystems: Map<String, List<String>> = emptyMap(),
     /** Emulator packages whose save folder has never been there, as before their first start. */
     val notSetUp: Set<String> = emptySet(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
@@ -66,6 +73,11 @@ data class SyncRecords(
     val withoutSave: Map<GameKey, String> = emptyMap(),
     /** The games in RetroArch's history by package, the last played first. */
     val lastPlayed: Map<String, List<String>> = emptyMap(),
+    /**
+     * What became of the safety copies that wait no longer, until a finished run tells of it. It is about this
+     * device's files, so it outlives a change of server.
+     */
+    val putBackNews: Map<GameKey, PutBackNews> = emptyMap(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
@@ -106,6 +118,14 @@ enum class LeftOut {
     /** It is in an archive, and the emulator names the save after the file in it. */
     @SerialName("ARCHIVE")
     ARCHIVE,
+
+    /** Another game's file has the same name, and the emulator keeps one save for both. */
+    @SerialName("SHARED_NAME")
+    SHARED_NAME,
+    ;
+
+    /** Whether it has a save that other games use too. Its record then tells of no save that is its own. */
+    val isShared: Boolean get() = this == SHARED_FOLDER || this == SHARED_NAME
 }
 
 /** The games left out, without those whose reason a newer version added. The next sync finds the reason again. */
@@ -134,6 +154,16 @@ data class UnfinishedRestore(
     val key: SigilStateKey,
     val state: String,
 )
+
+/** What to tell of a safety copy that waits no longer. [cards] went back with it and have other games' saves too. */
+@Serializable
+data class PutBackNews(
+    val end: PutBackEnd,
+    val cards: Set<String> = emptySet(),
+)
+
+/** How a safety copy's wait ended, where the player should know. PutBacks.Done says what each one means. */
+enum class PutBackEnd { LOST, REPLACED, MIXED, ON_DRIVE, PLAYED_ON, CARD_GONE }
 
 /** What stopped an emulator's last sync run, or what a run that finished says the player should look at, and when. */
 @Serializable
@@ -225,16 +255,23 @@ sealed interface SyncedBase {
 
     companion object {
         fun of(save: RommSave): SyncedBase = save.contentHash?.let(::Hash) ?: RommId(save.id)
+
+        /** As stored: a [hash], or the [id] of a save without one. */
+        internal fun of(
+            hash: String?,
+            id: Int?,
+        ): SyncedBase? = hash?.let(::Hash) ?: id?.let(::RommId)
     }
 }
 
 /** The save last synced, with whichever slot. Null when none was. */
 val GameRecord.base: SyncedBase?
-    get() = contentHash?.let { SyncedBase.Hash(it) } ?: pulledSaveId?.let { SyncedBase.RommId(it) }
+    get() = SyncedBase.of(contentHash, pulledSaveId)
 
 /**
  * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt] and [madeIn]
- * a layout, are the same. The only way these fields change, so they always tell of one save.
+ * a layout, are the same. All of these fields change here, so they tell of one save. Only [GameRecord.slot] and
+ * [GameRecord.syncedSaveAt] can be completed or cleared elsewhere, for the save they are already about.
  */
 fun GameRecord.syncedWith(
     base: SyncedBase,
@@ -324,7 +361,7 @@ fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == rom
  * back it up. One that is left out only for its core or its ID counts when no other package syncs the game.
  */
 fun SyncRecords.packagesByGame(watched: Set<String>): Map<String, List<String>> {
-    val left = leftOut.filter { (key, why) -> why == LeftOut.SHARED_FOLDER || onlyThere(key) }.keys
+    val left = leftOut.filter { (key, why) -> why.isShared || onlyThere(key) }.keys
     return (games.keys + left + noCore.filter(::onlyThere))
         .filter { it.pkg in watched }
         .distinct()

@@ -50,7 +50,9 @@ class RommClientTest {
         assertTrue(RommException.Unreachable(IOException("down")).retryable)
         assertTrue(RommException.Http(500, null).retryable)
         assertTrue(RommException.Http(503, "busy").retryable)
+        listOf(408, 425, 429).forEach { assertTrue(RommException.Http(it, null).retryable, "$it") }
         assertFalse(RommException.Http(499, null).retryable)
+        assertFalse(RommException.Blocked().retryable)
         assertFalse(RommException.Http(413, "too large").retryable)
         assertFalse(RommException.Unauthorized().retryable)
         assertFalse(RommException.Conflict("moved on").retryable)
@@ -60,8 +62,10 @@ class RommClientTest {
     fun heartbeatReadsVersion() =
         runBlocking {
             answer(200, """{"SYSTEM":{"VERSION":"5.5.2","GIT_BRANCH":null,"SHOW_SETUP_WIZARD":false},"OIDC":{}}""")
-            assertEquals(Heartbeat("5.5.2"), client.heartbeat())
-            assertEquals("/api/heartbeat", server.takeRequest().url.encodedPath)
+            assertEquals(Heartbeat("5.5.2", server.url("/")), client.heartbeat())
+            val request = server.takeRequest()
+            assertEquals("/api/heartbeat", request.url.encodedPath)
+            assertNull(request.headers["Authorization"])
         }
 
     @Test
@@ -652,4 +656,15 @@ class RommClientTest {
 
     private fun playedUpload(played: Played) =
         SaveUpload(12, "l", "1", "Thor", "dev-9", "c0ffee", 10, "L.zip", file("l.zip", "save"), played = played)
+
+    @Test
+    fun aGameWithoutAFileInRommSaysSo() =
+        runBlocking {
+            val game = { more: String -> """{"id":1,"fs_name":"a.gba","platform_slug":"gba"$more}""" }
+            answer(
+                200,
+                """{"items":[${game("")},${game(""","missing_from_fs":true""")},${game(""","is_physical":true""")}]}""",
+            )
+            assertEquals(listOf(true, false, false), client.roms(3, 0, 10).items.map { it.hasFile })
+        }
 }

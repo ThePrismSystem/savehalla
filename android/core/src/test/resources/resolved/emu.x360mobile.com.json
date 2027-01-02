@@ -1,0 +1,32 @@
+[
+ {
+  "name": "default folder /data/data/emu.x360mobile.com/files",
+  "folders": [
+   "/data/data/emu.x360mobile.com/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/emu.x360mobile.com/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/emu.x360mobile.com/files"
+  }
+ },
+ {
+  "name": "move content",
+  "folders": [
+   "/data/data/emu.x360mobile.com/files",
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/X360"
+  ],
+  "files": {
+   "/data/data/emu.x360mobile.com/files/xenia-edge.config.toml": "[Storage]\ncontent_root = \"/storage/1234-ABCD/X360\"\n"
+  },
+  "found": {
+   "root": "/data/data/emu.x360mobile.com/files",
+   "redirects": {
+    "content": "/storage/1234-ABCD/X360"
+   }
+  }
+ }
+]

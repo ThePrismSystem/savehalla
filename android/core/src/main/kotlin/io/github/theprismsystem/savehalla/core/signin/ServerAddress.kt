@@ -13,7 +13,18 @@ object ServerAddress {
         if (text.isEmpty() || text.any { it.isWhitespace() }) return emptyList()
         val withScheme = if (SCHEME.containsMatchIn(text)) listOf(text) else listOf("https://$text", "http://$text")
         return withScheme.mapNotNull { address ->
-            address.toHttpUrlOrNull()?.let { it.newBuilder().addPathSegment("").build() }
+            address.toHttpUrlOrNull()?.let {
+                it
+                    .newBuilder()
+                    .query(null)
+                    .fragment(null)
+                    .addPathSegment("")
+                    .build()
+            }
         }
     }
+
+    /** The addresses above [server], nearest first, for when the player typed that of one of RomM's pages. */
+    fun above(server: HttpUrl): Sequence<HttpUrl> =
+        generateSequence(server) { it.resolve("..").takeIf { up -> up != it } }.drop(1)
 }

@@ -8,10 +8,14 @@
     "dev.igawa6.edenduo",
     "dev.eden.eden_emulator.nightly",
     "dev.eden.eden_nightly",
-    "com.miHoYo.Yuanshen"
+    "com.miHoYo.Yuanshen",
+    "com.miHoYo.Yuanshen.nightly",
+    "dev.legacy.eden_emulator.nightly"
   ],
   "names": {
-    "dev.igawa6.edenduo": "Eden Duo"
+    "dev.igawa6.edenduo": "Eden Duo",
+    "com.miHoYo.Yuanshen.nightly": "Eden Optimized Nightly",
+    "dev.legacy.eden_emulator.nightly": "Eden Legacy Nightly"
   },
   "labels": {
     "com.miHoYo.Yuanshen": "Eden Optimized"
@@ -21,6 +25,7 @@
     "argosy-sigil docs/platforms/switch.md: eden saves under nand/user/save, one folder per profile and title",
     "src/android/app/build.gradle.kts: nightly builds end in .nightly, and the optimized flavor is com.miHoYo.Yuanshen",
     "src/android/app/build.gradle.kts: the optimized flavor's appNameBase, which is the app's label, is Eden Optimized",
-    "the Obtainium emulation pack: Eden's nightly app is dev.eden.eden_nightly"
+    "the Obtainium emulation pack: Eden's nightly app is dev.eden.eden_nightly",
+    "src/android/app/build.gradle.kts: a nightly build of any flavor adds .nightly to its app, also to the optimized and the legacy one"
   ]
 }

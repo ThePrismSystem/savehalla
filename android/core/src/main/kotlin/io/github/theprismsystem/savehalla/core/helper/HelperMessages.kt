@@ -292,7 +292,10 @@ enum class FailureCode {
     APPS_HIDDEN,
 }
 
-/** A file or folder. [path] is relative to the root in a [Walk] or [ListDir] answer. */
+/**
+ * A file or folder. [path] is relative to the root in a [Walk] or [ListDir] answer. The sync and share records store
+ * it too, so a change here must also read the files of earlier versions.
+ */
 @Serializable
 data class FileEntry(
     val path: String,

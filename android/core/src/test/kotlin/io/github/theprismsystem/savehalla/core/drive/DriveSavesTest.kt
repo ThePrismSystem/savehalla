@@ -90,6 +90,17 @@ class DriveSavesTest {
     }
 
     @Test
+    fun sigilSeesTheImageAloneAndNotTheConsolesKeys() {
+        val request = request(listing = listOf("eeprom.bin", "hdd.img", "mcpx.bin"))
+        collector.collect(request, File(dir, "out"))
+        assertEquals(listOf("hdd.img"), image.listed)
+        image.listed = emptyList()
+        restorer.restore(RestoreRequest(request, true), unit("new"))
+        assertEquals(listOf("hdd.img"), image.listed)
+        assertEquals("new", saved)
+    }
+
+    @Test
     fun aDamagedImageIsACardThatCantBeRead() {
         val damaged = DriveCollector(image, inFolders) { ReadAt { _, length -> ByteArray(length) } }
         assertFailsWith<UnreadableCard> { damaged.cardIds("x1box", "", "hdd.img") }

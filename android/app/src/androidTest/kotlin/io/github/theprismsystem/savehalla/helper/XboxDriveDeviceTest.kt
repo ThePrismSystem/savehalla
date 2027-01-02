@@ -16,7 +16,6 @@ import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.packed.FolderUnit
-import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
 import io.github.theprismsystem.savehalla.sigil.SaveTools
@@ -177,7 +176,7 @@ class XboxDriveDeviceTest {
             listOf("4D530004", "4D530064"),
             collector.cardIds(XboxDriveImage.LAYOUT, folder.path, drive.path),
         )
-        // The same hash as hakuX's folders give, so the two apps can share a save.
+        // The same hash as hakuX's folders give, which the two apps' files have in common.
         assertEquals(
             FolderUnit.read(first, DefinitionLoader.packed.getValue("hakux").of(halo), FolderUnit::contentHash),
             hash(halo),
@@ -198,14 +197,13 @@ class XboxDriveDeviceTest {
         assertEquals(others, hash(other))
     }
 
-    /** hakuX keeps the same saves as plain folders. The two are one of the SaveFamilies. */
+    /** hakuX keeps the same saves as plain folders, and a unit from it can go in the drive. */
     @Test
     fun aSaveGoesFromHakuxToTheDriveAndBack() {
         folder.mkdirs()
         emptyDrive()
         val collector = SaveTools.collector(session)
         val restorer = SaveTools.restorer(session)
-        assertEquals(setOf("hakux", XboxDriveImage.LAYOUT), SaveFamilies.layoutsWith("hakux", "xbox"))
         val inFolders = { name: String ->
             val root = File(folder, name).apply { mkdirs() }
             val files =

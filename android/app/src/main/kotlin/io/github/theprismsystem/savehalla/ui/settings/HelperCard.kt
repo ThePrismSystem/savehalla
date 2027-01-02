@@ -23,13 +23,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.text
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.work.offersStartFile
 
 @Composable
 internal fun HelperCard(
     state: SettingsUiState,
-    onRestart: () -> Unit,
+    actions: SettingsActions,
     modifier: Modifier,
 ) {
     val helper = state.helper
@@ -53,13 +56,7 @@ internal fun HelperCard(
                     color = Tokens.Text,
                 )
             }
-            if (!helper.running && state.settings.starter == StartFile.STARTER) {
-                Text(
-                    stringResource(R.string.helper_start_script, StartFile.PATH),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
-                )
-            }
+            if (!helper.running) WhyStopped(state, actions.onStartFile)
             if (helper.running && helper.startedAtMs != null) {
                 val starter = starterName(helper.starter)
                 val watching = state.settings.watched.size
@@ -80,9 +77,31 @@ internal fun HelperCard(
             )?.let { Fact(stringResource(R.string.settings_root_from), it) }
             Fact(stringResource(R.string.settings_uploads_today), state.uploadsToday.toString())
             state.lastCheckMs?.let { Fact(stringResource(R.string.settings_last_check), time(it, state.nowMs)) }
-            OutlinedButton(onRestart, border = BorderStroke(1.dp, Tokens.Primary)) {
+            OutlinedButton(actions.onRestartHelper, border = BorderStroke(1.dp, Tokens.Primary)) {
                 Text(stringResource(R.string.action_restart_helper), color = Tokens.LinkPressed)
             }
+        }
+    }
+}
+
+/** Why the last start didn't work, with the start file as the other way where root failed. */
+@Composable
+private fun WhyStopped(
+    state: SettingsUiState,
+    onStartFile: () -> Unit,
+) {
+    val usesFile = state.settings.starter == StartFile.STARTER
+    val problem = state.helper.problem ?: LaunchResult.NeedsTap.takeIf { usesFile }
+    problem?.text()?.let {
+        Text(
+            stringResource(it.id, it.detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = Tokens.TextSecondary,
+        )
+    }
+    if (problem?.offersStartFile() == true) {
+        OutlinedButton(onStartFile, border = BorderStroke(1.dp, Tokens.Primary)) {
+            Text(stringResource(R.string.starter_script), color = Tokens.LinkPressed)
         }
     }
 }

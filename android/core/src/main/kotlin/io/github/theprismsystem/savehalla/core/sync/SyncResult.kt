@@ -20,10 +20,8 @@ sealed interface SyncResult {
         fun telling(note: String) = copy(fallback = listOfNotNull(note, fallback).joinToString(" "))
     }
 
-    /** [note] is for the player all the same, as of a save that went back before the run stopped. */
     data class Skipped(
         val reason: SkipReason,
-        val note: String? = null,
     ) : SyncResult
 
     companion object {

@@ -34,6 +34,15 @@ class WakeReceiver : BroadcastReceiver() {
             HelperNames.WAKE_ACTION -> {
                 SyncEmulatorWorker.enqueue(context, pkg)
                 ShareSavesWorker.enqueueOffline(context, pkg)
+                // Reads the records, so off the main thread while the broadcast waits.
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        PutBackWorker.enqueue(context)
+                    } finally {
+                        pending.finish()
+                    }
+                }
             }
             HelperNames.HOLD_ACTION -> {
                 val pid = intent.getIntExtra(HelperNames.WAKE_PID_EXTRA, -1)

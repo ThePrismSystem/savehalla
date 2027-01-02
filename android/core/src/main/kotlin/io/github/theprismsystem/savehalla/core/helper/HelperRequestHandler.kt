@@ -7,13 +7,15 @@ import io.github.theprismsystem.savehalla.core.files.entry
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.NoSuchFileException
 
 /**
  * Answers the app's requests, only inside the folders [policy] allows, and only about packages
- * [emulators] knows: a request naming another package is refused.
+ * [emulators] knows: a request naming another package is refused. One connection reaches the folders of
+ * [mostPackages] packages at most.
  */
 class HelperRequestHandler(
     private val policy: () -> PathPolicy,
@@ -21,6 +23,7 @@ class HelperRequestHandler(
     private val onWatch: (Watch) -> Unit,
     private val files: HelperFiles,
     private val emulators: EmulatorControl,
+    private val mostPackages: Int = Int.MAX_VALUE,
 ) {
     private val writer = HelperFileWriter(policy, files)
 
@@ -99,6 +102,8 @@ class HelperRequestHandler(
                 )
             !emulators.seesApps() ->
                 Failure(request.id, FailureCode.APPS_HIDDEN, "Android hides the folders of other apps from it")
+            request.packages.toSet().size > mostPackages ->
+                Failure(request.id, FailureCode.BAD_REQUEST, "One connection serves $mostPackages package at most")
             else -> emulators.unknown(request.id, request.packages) ?: onHello(request)
         }
 
@@ -110,7 +115,8 @@ class HelperRequestHandler(
 
     private fun list(request: ListDir): HelperResponse =
         files.reachFolder(policy(), request.path) { dir ->
-            val children = files.pathOf(dir, ".").listFiles().orEmpty()
+            // Null when reading it failed. As an empty folder, its saves would look deleted.
+            val children = files.pathOf(dir, ".").listFiles() ?: throw IOException("Couldn't list ${request.path}")
             // A child gone since the listing is left out, and so is a link, which could lead anywhere.
             Entries(request.id, children.sortedBy { it.name }.mapNotNull { it.entry(it.name) })
         } ?: notFound(request.id, request.path)

@@ -6,11 +6,15 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.AgeNotes
+import io.github.theprismsystem.savehalla.core.sync.CopyAges
 import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.KeptCopy
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
+import io.github.theprismsystem.savehalla.core.sync.Uptime
+import io.github.theprismsystem.savehalla.core.sync.safetyIn
 import io.github.theprismsystem.savehalla.core.upload.UploadRecord
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import kotlinx.coroutines.runBlocking
@@ -33,6 +37,7 @@ class DataFolderTest {
     private val card = File(dir, "card").apply { mkdirs() }
     private val saves = File(dir, "saves").apply { mkdirs() }
     private var now = NOW
+    private var uptime = { now }
     private var keepMs: Long? = SafetyCopies.KEEP_MS
 
     private val choice = JsonFileStore(File(privateDir, "choice.json"), DataChoice.serializer()) { DataChoice() }
@@ -42,6 +47,9 @@ class DataFolderTest {
         SafetyCopies(
             File(privateDir, "safety"),
             { now },
+            CopyAges(JsonFileStore(File(privateDir, "ages.json"), AgeNotes.serializer()) { AgeNotes() }) {
+                Uptime(1, uptime())
+            },
             SharedCopies({ data.current?.takeIf { data.missing == null }?.let { File(it, "safety") } }, trust),
         ) { keepMs }
     private val data: DataFolder = DataFolder(privateDir, choice, copies)
@@ -199,8 +207,9 @@ class DataFolderTest {
         move()
         copyOf("newer")
         File(card, "safety/123-mine").mkdirs()
-        now += SafetyCopies.KEEP_MS
         keepMs = null
+        copies.prune()
+        now += SafetyCopies.KEEP_MS
         copies.prune()
         assertEquals(2, copies.of(GAME).size)
         keepMs = SafetyCopies.KEEP_MS
@@ -237,7 +246,7 @@ class DataFolderTest {
     @Test
     fun withoutAFolderNoBackupMoves() {
         copyOf()
-        val alone = SafetyCopies(File(privateDir, "safety"), { now })
+        val alone = safetyIn(File(privateDir, "safety")) { now }
         assertFalse(alone.moveOut(emptySet()))
         assertEquals(1, alone.of(GAME).size)
         assertFalse(data.moveBackups { emptySet() })
@@ -275,7 +284,7 @@ class DataFolderTest {
             DataFolder(
                 fresh,
                 JsonFileStore(File(fresh, "choice.json"), DataChoice.serializer()) { DataChoice() },
-                SafetyCopies(File(fresh, "safety"), { now }),
+                safetyIn(File(fresh, "safety")) { now },
             )
         assertEquals(FoundData(card, "https://romm.example", "Thor", 1), after.find(card))
         // Not restored, the settings are set aside.
@@ -291,6 +300,7 @@ class DataFolderTest {
         copyOf()
         data.use(card)
         move()
+        copies.prune()
         trust.write(CopyTrust())
         now += 2 * SafetyCopies.KEEP_MS
         copies.prune()
@@ -298,6 +308,79 @@ class DataFolderTest {
         data.use(null)
         copies.prune()
         assertEquals(1, copies.of(GAME).size)
+    }
+
+    /** A player sets the clock months ahead for a game, in the folder of their own as well. */
+    @Test
+    fun aClockSetAheadDeletesNoBackupInTheFolder() {
+        copyOf()
+        data.use(card)
+        move()
+        copies.prune()
+        uptime = { now - 90L * 24 * 60 * 60 * 1000 }
+        now += 90L * 24 * 60 * 60 * 1000
+        copies.prune()
+        assertEquals(1, copies.of(GAME).size)
+    }
+
+    /** An SD card that was out for a sync has its backups for as long as before. */
+    @Test
+    fun aBackupOnACardThatWasOutKeepsItsAge() {
+        copyOf()
+        data.use(card)
+        move()
+        copies.prune()
+        val away = File(dir, "away")
+        assertTrue(card.renameTo(away))
+        now += SafetyCopies.KEEP_MS
+        copies.prune()
+        assertTrue(away.renameTo(card))
+        assertEquals(1, copies.of(GAME).size)
+        copies.prune()
+        assertEquals(emptyList(), copies.of(GAME))
+    }
+
+    private fun withoutSeals(copy: File) {
+        val manifest = File(copy, "manifest.json")
+        val made = manifest.lastModified()
+        manifest.writeText("""{"game":"$GAME","root":"${saves.path}","paths":["GSHE.gci"]}""")
+        manifest.setLastModified(made)
+    }
+
+    /** The first versions didn't note what a file of a backup held. */
+    @Test
+    fun aBackupOfTheFirstVersionsIsSealedBeforeItMoves() {
+        withoutSeals(copyOf())
+        data.use(card)
+        assertFalse(move())
+        assertTrue(kept().trusted)
+        File(kept0(), "GSHE.gci").writeText("bad")
+        data.use(null)
+        assertTrue(kept0().exists())
+    }
+
+    @Test
+    fun aBackupWithoutHashesThatIsInTheFolderAlreadyIsNotTrustedButStillGoes() {
+        val seal = copyOf().also(::withoutSeals).let { KeptCopy(it).seal() }
+        data.use(card)
+        val there = File(card, "safety").apply { mkdirs() }
+        File(privateDir, "safety").listFiles().orEmpty().forEach { it.copyRecursively(File(there, it.name)) }
+        File(privateDir, "safety").deleteRecursively()
+        trust.write(CopyTrust(shared = setOf(seal)))
+        assertFalse(kept().trusted)
+        // Nor in another place, and there it goes as well.
+        data.use(null)
+        assertFalse(kept().trusted)
+        data.use(card)
+        File(privateDir, "safety").listFiles().orEmpty().forEach { File(it, "manifest.json").setLastModified(1) }
+        move()
+        assertTrue(kept().shared)
+        assertFalse(kept().trusted)
+        data.use(null)
+        copies.prune()
+        now += SafetyCopies.KEEP_MS
+        copies.prune()
+        assertEquals(emptyList(), copies.of(GAME))
     }
 
     /** Another app can have changed it since it moved there. */
@@ -335,6 +418,76 @@ class DataFolderTest {
         assertTrue(kept().trusted)
     }
 
+    /** Another app deleted it, but the folder opens, so its backups must not stay behind unseen. */
+    @Test
+    fun backupsComeAlongFromAFolderThatLostItsMarker() {
+        copyOf()
+        data.use(card)
+        move()
+        File(card, "savehalla.json").delete()
+        data.use(null)
+        assertFalse(kept().shared)
+        assertTrue(kept().trusted)
+    }
+
+    @Test
+    fun aFullCardIsToldUntilACopyWorks() {
+        settings.write(Settings(deviceName = "Thor"))
+        data.use(card)
+        assertEquals(KeptUp.ALL, data.keepUp { emptySet() })
+        assertNull(data.failure.value)
+        settings.write(Settings(deviceName = "Thor 2"))
+        // A folder in the way of the new file, as a card that takes no more would fail too.
+        val inTheWay = File(card, "settings.json.tmp/x").apply { mkdirs() }
+        assertEquals(KeptUp.NOT_NOW, data.keepUp { emptySet() })
+        assertNotNull(data.failure.value)
+        inTheWay.parentFile.deleteRecursively()
+        assertEquals(KeptUp.ALL, data.keepUp { emptySet() })
+        assertNull(data.failure.value)
+        assertEquals("Thor 2", data.find(card)?.deviceName)
+    }
+
+    @Test
+    fun anotherFolderEndsTheFailure() {
+        settings.write(Settings(deviceName = "Thor"))
+        data.use(card)
+        settings.write(Settings(deviceName = "Thor 2"))
+        File(card, "settings.json.tmp/x").mkdirs()
+        data.keepUp { emptySet() }
+        data.use(null)
+        assertNull(data.failure.value)
+    }
+
+    @Test
+    fun keepingUpWaitsForANewBackupAndForTheFolder() {
+        data.use(card)
+        val first = copyOf()
+        File(first, "manifest.json").setLastModified(now)
+        assertEquals(KeptUp.MORE, data.keepUp { emptySet() })
+        File(first, "manifest.json").setLastModified(now - SafetyCopies.SETTLED_MS)
+        assertEquals(KeptUp.ALL, data.keepUp { emptySet() })
+        assertTrue(kept().shared)
+        card.renameTo(File(dir, "out"))
+        assertEquals(KeptUp.NOT_NOW, data.keepUp { emptySet() })
+        assertNull(data.failure.value)
+    }
+
+    @Test
+    fun aRestoreNamesTheFilesItCouldNotReadAndKeepsThem() {
+        settings.write(Settings(deviceName = "Thor"))
+        data.use(card)
+        File(card, "records.json").writeText("{ damaged")
+        RandomAccessFile(File(card, "answers.json"), "rw").use { it.setLength(3L * 1024 * 1024 * 1024) }
+        File(privateDir, "records.json").writeText("{}")
+        data.restore(card) {}
+        assertEquals(listOf("answers.json", "records.json"), data.unreadable)
+        assertEquals("{ damaged", File(card, "records.json.corrupt").readText())
+        assertTrue(File(card, "answers.json.corrupt").isFile)
+        assertEquals("{}", File(card, "records.json").readText())
+        data.restore(card) {}
+        assertEquals(emptyList(), data.unreadable)
+    }
+
     @Test
     fun aHugeFileInTheFolderIsNotRead() {
         settings.write(Settings(deviceName = "Thor"))
@@ -360,7 +513,7 @@ class DataFolderTest {
         val fresh = File(dir, "fresh").apply { mkdirs() }
         val back = JsonFileStore(File(fresh, "settings.json"), Settings.serializer()) { Settings() }
         val chosen = JsonFileStore(File(fresh, "choice.json"), DataChoice.serializer()) { DataChoice() }
-        val after = DataFolder(fresh, chosen, SafetyCopies(File(fresh, "safety"), { now }))
+        val after = DataFolder(fresh, chosen, safetyIn(File(fresh, "safety")) { now })
         assertFailsWith<IOException> {
             after.restore(card) {
                 back.write(it.settings)

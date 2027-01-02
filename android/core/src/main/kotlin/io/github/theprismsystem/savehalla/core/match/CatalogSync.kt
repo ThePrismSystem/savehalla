@@ -63,8 +63,8 @@ class CatalogSync(
      */
     suspend fun refreshSaved(states: Boolean = true) {
         try {
-            val saved = client.savedRoms(states) + if (states) emptySet() else store.read().saved
-            if (saved != store.read().saved) store.update { it.copy(saved = saved) }
+            val saved = client.savedRoms(states)
+            store.update { it.copy(saved = if (states) saved else saved + it.saved) }
         } catch (e: RommException.Unauthorized) {
             throw e
         } catch (_: RommException) {
@@ -82,14 +82,21 @@ class CatalogSync(
         count: (Int) -> Unit,
     ): List<CatalogRom> {
         val roms = mutableListOf<CatalogRom>()
+        var empty = 0
+        var total = 0
         do {
             val page = client.roms(platformId, roms.size, PAGE)
             roms += page.items
             count(page.items.size)
-            // Without a total, a page shorter than asked for is the last.
-            val more = page.items.isNotEmpty() && (page.total?.let { roms.size < it } ?: (page.items.size == PAGE))
+            total = page.total ?: 0
+            empty = if (page.items.isEmpty()) empty + 1 else 0
+            // Without a total, a page shorter than asked for is the last. One without games before the total is asked
+            // for once more. Then the total is taken to be wrong, or no read would ever end.
+            val more = page.total?.let { roms.size < it && empty < 2 } ?: (page.items.size == PAGE)
         } while (more)
-        return roms
+        if (roms.size < total) reads.isShort = true
+        // A game RomM added meanwhile moves the last one of a page to the next.
+        return roms.distinctBy { it.id }
     }
 
     private companion object {

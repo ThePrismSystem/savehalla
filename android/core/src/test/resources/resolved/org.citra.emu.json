@@ -1,0 +1,28 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/org.citra.emu/files/citra-emu",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.citra.emu/files/citra-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.citra.emu/files/citra-emu/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.citra.emu/files/citra-emu"
+  }
+ },
+ {
+  "name": "default folder /storage/emulated/0/citra-emu",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/citra-emu"
+  ],
+  "files": {
+   "/storage/emulated/0/citra-emu/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/citra-emu"
+  }
+ }
+]

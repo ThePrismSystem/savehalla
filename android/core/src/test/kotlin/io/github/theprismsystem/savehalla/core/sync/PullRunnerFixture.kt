@@ -42,7 +42,7 @@ abstract class PullRunnerFixture {
             restorer,
             records,
             { settings },
-            PullEnvironment(SafetyCopies(safetyDir, { NOW }), { NOW }, tempDir),
+            PullEnvironment(safetyIn(safetyDir) { NOW }, { NOW }, tempDir),
         )
     protected val run = EmulatorRun(PKG, dolphin, root.path, listOf(gci(gshe)), mapOf("SlotA" to "8"))
     protected val pass = passOver(access)
@@ -115,6 +115,7 @@ abstract class PullRunnerFixture {
 
         /** A file written where there was none, noted first as sigil's file access notes it. */
         var adds: String? = null
+        var addsTwice = false
 
         /** The full path of a file noted as about to be written, without a write. */
         var notes: String? = null
@@ -133,6 +134,7 @@ abstract class PullRunnerFixture {
             adds?.let {
                 request.note(File(root, it).path)
                 File(root, it).writeText("added")
+                if (addsTwice) request.note(File(root, it).path)
             }
             writes?.takeIf { writesTo != adds }?.let { File(root, writesTo).writeText(it) }
             throws?.let { throw it }
@@ -144,8 +146,11 @@ abstract class PullRunnerFixture {
     protected fun pullSave(overwriteLocal: Boolean = false) =
         runBlocking { runner.pullSave(pass, gshe, remoteSave, here(gci(gshe)), overwriteLocal) }
 
-    /** A pull over [access] of an emulator that stays closed. */
-    protected fun passOver(access: SaveRootAccess) = PullPass(run, access) { true }
+    /** A pull over [access] of an emulator that stays closed, with the files [listed] too. */
+    protected fun passOver(
+        access: SaveRootAccess,
+        vararg listed: String,
+    ) = PullPass(run.copy(listing = run.listing + listed), access) { true }
 
     protected fun pullState(
         remote: RommState = remoteState,

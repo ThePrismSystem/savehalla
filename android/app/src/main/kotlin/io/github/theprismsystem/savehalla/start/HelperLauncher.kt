@@ -46,6 +46,12 @@ sealed interface LaunchResult {
     data class NeedsPlayer(
         val path: String,
     ) : LaunchResult
+
+    /**
+     * As [NeedsPlayer], but nobody asked for the start now, so there is no start file. The player gets one
+     * with "Start root helper".
+     */
+    data object NeedsTap : LaunchResult
 }
 
 /** How the launcher reaches a helper. After a [connect] found none, [inTheWay] is the app that has its name. */
@@ -67,7 +73,10 @@ class Timing(
 /**
  * Makes sure a helper of the app's own version is running. It uses one that is, and stops one of
  * another version. If none is left, it tries the preferred starter, then the Thor service, then su.
- * Last, it writes the start file for the player to run.
+ *
+ * The start file is for a player who chose it, or whose device has no other starter: after a root manager
+ * failed, its reason says more. The file waits in shared storage to be run as root. So it is written only
+ * for a player who asked for the start just now and can choose it right away.
  */
 class HelperLauncher(
     private val starters: List<Starter>,
@@ -77,7 +86,11 @@ class HelperLauncher(
     private val command: (starter: String) -> String,
     private val timing: Timing = Timing.REAL,
 ) {
-    suspend fun ensureRunning(preferred: String?): LaunchResult {
+    /** [byPlayer] is for a start that the player asked for just now. */
+    suspend fun ensureRunning(
+        preferred: String?,
+        byPlayer: Boolean = false,
+    ): LaunchResult {
         val current = connection.connect()
         val hello = current?.let { greet(it).ofVersion(appVersionCode) }
         val launched =
@@ -85,9 +98,9 @@ class HelperLauncher(
                 LaunchResult.Running(current, hello)
             } else {
                 current?.let { retire(it) }
-                connection.inTheWay()?.let { LaunchResult.NameTaken(it) } ?: start(preferred)
+                connection.inTheWay()?.let { LaunchResult.NameTaken(it) } ?: start(preferred, byPlayer)
             }
-        if (launched is LaunchResult.Running) starters.forEach { it.started() }
+        if (launched is LaunchResult.Running) starters.cleanUp()
         return launched
     }
 
@@ -95,21 +108,25 @@ class HelperLauncher(
     suspend fun attach(): LaunchResult.Running? {
         val session = connection.connect() ?: return null
         val hello = greet(session).ofVersion(appVersionCode)
-        if (hello == null) session.close()
+        // The player may have started it from the firmware's menu.
+        if (hello == null) session.close() else starters.cleanUp()
         return hello?.let { LaunchResult.Running(session, it) }
     }
 
-    /** Stops the running helper, if any, and starts a new one. */
+    /** Stops the running helper, if any, and starts a new one, for a player who asked for it just now. */
     suspend fun restart(preferred: String?): LaunchResult {
         connection.connect()?.let { retire(it) }
-        return start(preferred)
+        return start(preferred, byPlayer = true)
     }
 
-    private suspend fun start(preferred: String?): LaunchResult {
+    private suspend fun start(
+        preferred: String?,
+        byPlayer: Boolean,
+    ): LaunchResult {
         var last: LaunchResult = LaunchResult.NoRoot
-        for (starter in starters.inOrder(preferred).filter { it.available() }) {
-            last = attempt(starter)
-            if (last is LaunchResult.Running || last is LaunchResult.NeedsPlayer || last == LaunchResult.Denied) break
+        for (starter in starters.filter { it.available() }.inOrder(preferred).withStartFileFor(preferred)) {
+            last = if (starter.isStartFile && !byPlayer) LaunchResult.NeedsTap else attempt(starter)
+            if (last !is LaunchResult.Failed && last !is LaunchResult.NoReply) break
         }
         return last
     }
@@ -194,6 +211,14 @@ suspend fun HelperLauncher.running(): HelloOk? = attach()?.also { it.session.clo
 
 /** The order to try starters in: [preferred], the Thor's service, su, and last the start file. */
 private fun List<Starter>.inOrder(preferred: String?): List<Starter> =
-    sortedWith(compareBy({ it.id != preferred }, { it.id == StartFile.STARTER }, { it.id != THOR }))
+    sortedWith(compareBy({ it.id != preferred }, { it.isStartFile }, { it.id != THOR }))
+
+private suspend fun List<Starter>.cleanUp() = forEach { it.started() }
+
+/** These starters, with the start file only when it is [preferred] or the only one. */
+private fun List<Starter>.withStartFileFor(preferred: String?): List<Starter> =
+    if (preferred == StartFile.STARTER || all { it.isStartFile }) this else filterNot { it.isStartFile }
+
+private val Starter.isStartFile get() = id == StartFile.STARTER
 
 private const val THOR = "thor"

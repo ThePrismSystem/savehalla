@@ -1,0 +1,48 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/io.github.pocketnative/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/io.github.pocketnative/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/io.github.pocketnative/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/io.github.pocketnative/files"
+  }
+ },
+ {
+  "name": "a game",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/io.github.pocketnative/files",
+   "/storage/emulated/0/PocketNative/games/0004000000033500"
+  ],
+  "files": {
+   "/storage/emulated/0/PocketNative/saves/0004000000033500/user/savedata/0004000000033500/main": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/io.github.pocketnative/files",
+   "redirects": {
+    "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/00000335/metadata": "/storage/emulated/0/PocketNative/saves/0004000000033500/user/extdata/0000000000000335.format",
+    "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/00000335/user": "/storage/emulated/0/PocketNative/saves/0004000000033500/user/extdata/0000000000000335",
+    "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/00033500/data/00000001": "/storage/emulated/0/PocketNative/saves/0004000000033500/user/savedata/0004000000033500",
+    "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/00033500/data/00000001.metadata": "/storage/emulated/0/PocketNative/saves/0004000000033500/user/savedata/0004000000033500.format"
+   }
+  }
+ },
+ {
+  "name": "a game not moved yet",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/io.github.pocketnative/files"
+  ],
+  "files": {
+   "/storage/emulated/0/PocketNative/games/0004000000033500/data/user/savedata/0004000000033500/main": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/io.github.pocketnative/files"
+  }
+ }
+]

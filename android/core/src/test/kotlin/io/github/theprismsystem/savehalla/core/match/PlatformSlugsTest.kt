@@ -18,6 +18,16 @@ class PlatformSlugsTest {
     }
 
     @Test
+    fun rommsOffshootsOfASystem() {
+        mapOf("new-nintendo-3ds" to "3ds", "nintendo-dsi" to "nds", "psp-minis" to "psp", "switch-2" to "switch")
+            .forEach { (offshoot, system) ->
+                assertTrue(PlatformSlugs.same(offshoot, system))
+                assertTrue(PlatformSlugs.isOffshoot(offshoot))
+                assertFalse(PlatformSlugs.isOffshoot(system))
+            }
+    }
+
+    @Test
     fun differentSystemsDiffer() {
         assertFalse(PlatformSlugs.same("genesis", "sega32"))
     }

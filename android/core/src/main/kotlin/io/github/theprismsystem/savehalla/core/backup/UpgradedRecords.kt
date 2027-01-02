@@ -77,9 +77,6 @@ private fun SyncRecords.keyedByPackage(): SyncRecords =
         noCore = noCore.filter { it.pkg.isNotEmpty() }.toSet(),
     )
 
-/** The slots of the states synced, in order, those alpha.2 recorded included. */
-fun GameRecord.stateSlots(): List<Int> = (states.values.map { it.slot } + stateHashes.keys).distinct().sorted()
-
 /**
  * This record with the states alpha.2 kept by slot under the files they're about, as [slotOf] reads
  * their names. One whose file the record doesn't have is dropped, and that state is compared anew.

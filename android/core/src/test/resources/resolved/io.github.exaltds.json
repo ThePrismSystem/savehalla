@@ -1,0 +1,15 @@
+[
+ {
+  "name": "default folder /data/data/io.github.exaltds/files/savedata",
+  "folders": [
+   "/data/data/io.github.exaltds/files/savedata",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/io.github.exaltds/files/savedata/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/io.github.exaltds/files/savedata"
+  }
+ }
+]

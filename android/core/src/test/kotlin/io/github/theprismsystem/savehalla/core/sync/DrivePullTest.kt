@@ -2,11 +2,13 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.drive.FakeImage
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import kotlinx.coroutines.runBlocking
@@ -24,7 +26,7 @@ class DrivePullTest : PullRunnerFixture() {
     private val target = GameTarget(LocalGame("/a.iso", 1, 1, "xbox", halo, null), 1, "/a.iso")
     private val drive = File(root, "hdd.img").apply { writeText("8 GB") }
     private val image = FakeImage()
-    private val safety = SafetyCopies(safetyDir, { NOW })
+    private val safety = safetyIn(safetyDir) { NOW }
     private val puller =
         PullRunner(
             source,
@@ -105,6 +107,37 @@ class DrivePullTest : PullRunnerFixture() {
         image.saved = "played on"
         runBlocking { puller.putBacks.pending(PKG, access) }
         assertEquals("played on", image.saved)
+    }
+
+    /** A drive is changed in place, so half a put-back leaves a save there that is neither the old nor the new one. */
+    @Test
+    fun aPutBackThatStopsHalfwayOnTheDriveGoesOn() {
+        var half = "new"
+        image.afterWrite = {
+            image.saved = half
+            throw IOException("stopped")
+        }
+        assertIs<PullOutcome.Incomplete>(pull(drive.name))
+        half = "half"
+        val path = target.game.path
+        assertEquals(setOf(path), runBlocking { puller.putBacks.pending(PKG, access) }.waiting.keys)
+        image.afterWrite = {
+            image.saved = "half again"
+            throw OutOfMemoryError("killed")
+        }
+        assertFailsWith<OutOfMemoryError> { runBlocking { puller.putBacks.pending(PKG, access) } }
+        image.afterWrite = {}
+        // The drive has the saves of each game, but only this one's goes back.
+        val other = GameRecord(2, pkg = PKG, snapshot = mapOf(drive.name to FileEntry(drive.name, false, 1, 1)))
+        records.update { it.copy(games = it.games + (GameKey(PKG, "/g/other.iso") to other)) }
+        // After the kill nothing tells whether the player saved since, so what is there is kept too.
+        assertEquals(
+            PutBacks.Done(replaced = listOf(path)),
+            runBlocking { puller.putBacks.pending(PKG, access) },
+        )
+        assertEquals("old", image.saved)
+        val copies = safety.of(path).map { FakeImage.read(File(it.folder, drive.name)) }
+        assertEquals(setOf("old", "half again"), copies.toSet())
     }
 
     @Test

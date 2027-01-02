@@ -288,7 +288,7 @@ class DefinitionFixturesTest {
     fun anEmptyCardSlotOfEmucorexNeverStandsForACardItDoesNotUse() {
         val definition = definition("emucorex")
         val (one, two) = listOf("Slot1_Filename", "Slot2_Filename")
-        val no = "no card in use.ps2"
+        val no = "savehalla no card.ps2"
         val game = GameIdentity("ps2", "SLUS-20152", "SLUS-20152", "SLUS-20152", 0)
         val slots = { options: Map<String, String>, own: Map<String, String> ->
             EmulatorRun("com.sbro.emucorex", definition, "/r", emptyList(), options, gamePreferences = own)
@@ -593,12 +593,18 @@ class DefinitionFixturesTest {
 
     @Test
     fun asterwakeAndBananaNativeKeepPeanutsSaves() {
-        for ((id, pkg) in listOf("asterwake" to "dev.asterwake.android", "banana-native" to "dev.bananative.android")) {
+        val apps =
+            listOf(
+                "asterwake" to listOf("dev.asterwake.android"),
+                "banana-native" to listOf("dev.bananative.android", "dev.bananative.app"),
+            )
+        for ((id, packages) in apps) {
             val definition = definition(id)
-            assertEquals(listOf(pkg), definition.packages)
+            assertEquals(packages, definition.packages)
+            assertEquals(listOf("switch-2", "switch"), definition.platforms)
             assertEquals("peanuts", definition.layout)
             assertEquals(listOf("{android_data}/files", "{app_data}/files"), definition.saveRoot)
-            assertEquals(listOf("nup", "nsp"), definition.extensions["switch"])
+            assertEquals(listOf("nup", "nsp"), definition.extensions["switch"]?.take(2))
             assertEquals("folder_save_", definition.saveFolders?.perGame?.keyPrefix)
         }
     }

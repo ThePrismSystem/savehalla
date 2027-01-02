@@ -20,7 +20,8 @@ object IniFile {
     fun entries(text: String): List<Entry> {
         val entries = mutableListOf<Entry>()
         var section: String? = null
-        for (raw in text.lineSequence()) {
+        // PPSSPP starts its files with a byte order mark (IniFile.cpp, Save).
+        for (raw in text.removePrefix("\uFEFF").lineSequence()) {
             val line = raw.trim()
             when {
                 line.startsWith(";") || line.startsWith("#") -> Unit
@@ -54,3 +55,9 @@ object IniFile {
 
     private fun <T> anyCase() = TreeMap<String, T>(String.CASE_INSENSITIVE_ORDER)
 }
+
+/** The value of [key] in any of [sections] of these parsed files. The last file wins, and in it the last section. */
+internal fun List<Map<String, Map<String, String>>>.last(
+    sections: List<String>,
+    key: String,
+): String? = flatMap { ini -> sections.mapNotNull { ini[it]?.get(key) } }.lastOrNull()

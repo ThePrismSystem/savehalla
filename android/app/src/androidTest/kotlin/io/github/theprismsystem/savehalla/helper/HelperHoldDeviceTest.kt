@@ -1,14 +1,16 @@
 package io.github.theprismsystem.savehalla.helper
 
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
+import io.github.theprismsystem.savehalla.StandIn.FAKE
+import io.github.theprismsystem.savehalla.StandIn.SAVE
+import io.github.theprismsystem.savehalla.StandIn.next
+import io.github.theprismsystem.savehalla.StandIn.saveSize
 import io.github.theprismsystem.savehalla.core.helper.Ack
 import io.github.theprismsystem.savehalla.core.helper.EventType
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
-import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.Ok
@@ -16,17 +18,13 @@ import io.github.theprismsystem.savehalla.core.helper.RemoveFile
 import io.github.theprismsystem.savehalla.core.helper.Resume
 import io.github.theprismsystem.savehalla.core.helper.Running
 import io.github.theprismsystem.savehalla.core.helper.RunningPackages
-import io.github.theprismsystem.savehalla.core.helper.Stat
-import io.github.theprismsystem.savehalla.core.helper.StatResult
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
+import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -58,7 +56,7 @@ class HelperHoldDeviceTest {
             assertIs<HelloOk>(hello)
             shell("am force-stop $FAKE")
             session.call { RemoveFile(it, SAVE) }
-            assertNull(saveSize())
+            assertNull(session.saveSize())
             assertIs<Ok>(session.call { Watch(it, listOf(FAKE), hold = listOf(FAKE)) }.first)
             Unit
         }
@@ -77,7 +75,7 @@ class HelperHoldDeviceTest {
     fun coldStartIsHeldUntilResumed() =
         runBlocking {
             withTimeout(TIMEOUT_MS) {
-                val held = next(EventType.HELD)
+                val held = next(session, EventType.HELD)
                 shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = held.await().pid
                 assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
@@ -89,13 +87,13 @@ class HelperHoldDeviceTest {
                 val until = System.currentTimeMillis() + PAST_ANSWER_MS
                 while (System.currentTimeMillis() < until) {
                     assertEquals("T", state(pid))
-                    assertNull(saveSize())
+                    assertNull(session.saveSize())
                     delay(POLL_MS)
                 }
-                val released = next(EventType.RELEASED)
+                val released = next(session, EventType.RELEASED)
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)
-                while (saveSize() == null) delay(POLL_MS)
+                while (session.saveSize() == null) delay(POLL_MS)
             }
         }
 
@@ -106,7 +104,7 @@ class HelperHoldDeviceTest {
                 session.call { Watch(it, listOf(FAKE)) }
                 // Android can end a process that nothing shows at any time, and then there is nothing left to end.
                 do {
-                    val ended = next(EventType.ENDED)
+                    val ended = next(session, EventType.ENDED)
                     shell("am start -n $FAKE/.WriteSavesActivity")
                     assertEquals(FAKE, ended.await().pkg)
                 } while (shell("pidof $FAKE").isBlank())
@@ -129,7 +127,7 @@ class HelperHoldDeviceTest {
                 } finally {
                     other.close()
                 }
-                val held = next(EventType.HELD)
+                val held = next(session, EventType.HELD)
                 shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = held.await().pid
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
@@ -140,8 +138,8 @@ class HelperHoldDeviceTest {
     fun unansweredHoldResumesByItself() =
         runBlocking {
             withTimeout(TIMEOUT_MS) {
-                val held = next(EventType.HELD)
-                val released = next(EventType.RELEASED)
+                val held = next(session, EventType.HELD)
+                val released = next(session, EventType.RELEASED)
                 shell("am start -n $FAKE/.WriteSavesActivity")
                 val pid = held.await().pid
                 val gone = released.await()
@@ -150,22 +148,10 @@ class HelperHoldDeviceTest {
             }
         }
 
-    private fun CoroutineScope.next(type: EventType): Deferred<HelperEvent> =
-        async(start = CoroutineStart.UNDISPATCHED) { session.events.first { it.pkg == FAKE && it.type == type } }
-
     /** The process's state letter from /proc, read as the shell, which can see every app's processes. */
     private fun state(pid: Int): String = shell("cat /proc/$pid/stat").substringAfter(") ").take(1)
 
-    private suspend fun saveSize(): Long? = (session.call { Stat(it, SAVE) }.first as? StatResult)?.entry?.size
-
-    private fun shell(command: String): String {
-        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
-    }
-
     private companion object {
-        const val FAKE = "io.github.theprismsystem.savehalla.fakeemulator"
-        const val SAVE = "/storage/emulated/0/Android/data/$FAKE/files/GC/USA/Card A/01-GSHE-SaveHalla.gci"
         const val TIMEOUT_MS = 30_000L
         const val PAST_ANSWER_MS = 4_000L
         const val POLL_MS = 200L

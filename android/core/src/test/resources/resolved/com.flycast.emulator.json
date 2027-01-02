@@ -1,0 +1,43 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/com.flycast.emulator/files/data",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.flycast.emulator/files/data"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/com.flycast.emulator/files/data/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.flycast.emulator/files/data"
+  }
+ },
+ {
+  "name": "default folder /data/data/com.flycast.emulator/files/data",
+  "folders": [
+   "/data/data/com.flycast.emulator/files/data",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/com.flycast.emulator/files/data/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/com.flycast.emulator/files/data"
+  }
+ },
+ {
+  "name": "a home folder",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/Flycast/data",
+   "/storage/emulated/0/Android/data/com.flycast.emulator/files/data"
+  ],
+  "files": {
+   "/data/data/com.flycast.emulator/shared_prefs/com.flycast.emulator_preferences.xml": "<map><string name=\"home_directory\">/storage/1234-ABCD/Flycast</string></map>"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/Flycast/data",
+   "isNamed": true
+  }
+ }
+]

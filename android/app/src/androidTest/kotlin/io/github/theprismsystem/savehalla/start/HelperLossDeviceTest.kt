@@ -16,6 +16,8 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.AgeNotes
+import io.github.theprismsystem.savehalla.core.sync.CopyAges
 import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.PullPass
@@ -23,10 +25,12 @@ import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.PutBacks
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
+import io.github.theprismsystem.savehalla.core.sync.Uptime
 import io.github.theprismsystem.savehalla.files.RootFileAccess
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.packed.FolderRestorer
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +73,7 @@ class HelperLossDeviceTest {
     fun cleanUp() {
         scope.cancel()
         helper.startFile.parentFile?.deleteRecursively()
-        helper.shell("su 0 rm -rf $ROOT")
+        shell("su 0 rm -rf $ROOT")
         dir.deleteRecursively()
     }
 
@@ -106,13 +110,17 @@ class HelperLossDeviceTest {
     private fun pass(session: HelperSession) =
         PullPass(EmulatorRun(FAKE, definition, ROOT, FILES, emptyMap()), HelperRootAccess(session)) { true }
 
+    private val ages by lazy {
+        CopyAges(JsonFileStore(File(dir, "ages.json"), AgeNotes.serializer()) { AgeNotes() }) { Uptime(1, 0) }
+    }
+
     private fun runner(session: HelperSession) =
         PullRunner(
             Romm(),
             FolderRestorer(checkNotNull(definition.packed)) { DiesAfterOneFile(RootFileAccess(session)) },
             records,
             { Settings(serverUrl = "https://romm.example", deviceId = "dev-1") },
-            PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }), { NOW }, File(dir, "temp")),
+            PullEnvironment(SafetyCopies(File(dir, "safety"), { NOW }, ages), { NOW }, File(dir, "temp")),
         )
 
     private inner class DiesAfterOneFile(

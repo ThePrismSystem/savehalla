@@ -29,6 +29,7 @@ import io.github.theprismsystem.savehalla.ui.status.StatusViewModel
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 import io.github.theprismsystem.savehalla.ui.update.UpdateViewModel
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
+import io.github.theprismsystem.savehalla.work.PutBackWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
         // Reads the settings, so off the main thread.
         lifecycleScope.launch(Dispatchers.IO) {
             SyncStatusService.startIfWanted(this@MainActivity)
-            SyncEmulatorWorker.enqueuePutBacks(applicationContext)
+            PutBackWorker.enqueue(applicationContext)
         }
         val panel = status.panel
         panel.onRestore = versions::restore
@@ -88,5 +89,11 @@ class MainActivity : ComponentActivity() {
                 ),
             )
         lifecycleScope.launch { bottom.showing.collect { status.panelElsewhere.value = it } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The player looks now, so what waits for its next try needn't wait for hours.
+        SyncEmulatorWorker.tryAgain(applicationContext)
     }
 }

@@ -22,6 +22,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class CatalogSyncTest {
     private val dir: File = Files.createTempDirectory("catalog").toFile()
@@ -112,6 +113,18 @@ class CatalogSyncTest {
             // A platform the copy wasn't read for, such as a newly watched emulator's, reads RomM the same day.
             assertEquals(5, catalogs.upToDate(setOf("gamecube", "ps2"), times, START + HOUR, DAY).size)
             assertEquals(START + HOUR, times.read().catalogMs)
+        }
+
+    @Test
+    fun aClockThatWasAheadDoesNotHoldTheListBack() =
+        runBlocking {
+            val times = times()
+            val catalogs = CatalogSync(FakeRomm(mapOf(ngc to 2)), store())
+            catalogs.upToDate(setOf("ngc"), times, START + 30 * DAY, DAY)
+            requests.clear()
+            catalogs.upToDate(setOf("ngc"), times, START, DAY)
+            assertEquals(1, requests.size)
+            assertEquals(START, times.read().catalogMs)
         }
 
     @Test
@@ -315,5 +328,79 @@ class CatalogSyncTest {
                 }
             held.complete(Unit)
             assertEquals(listOf(2, 3), listOf(sync.await().size, upload.await().size))
+        }
+
+    /** RomM's pages for one system, by the number of the request. */
+    private fun paged(
+        total: Int?,
+        vararg pages: List<Int>,
+    ) = object : CatalogSource {
+        override suspend fun platforms() = listOf(ngc)
+
+        override suspend fun roms(
+            platformId: Int,
+            offset: Int,
+            limit: Int,
+        ): RomPage {
+            requests += Triple(platformId, offset, limit)
+            return RomPage(pages.getOrElse(requests.size - 1) { emptyList() }.map { rom(it, "ngc") }, total)
+        }
+
+        override suspend fun savedRoms(states: Boolean): Set<Int> = emptySet()
+    }
+
+    private fun idsOf(source: CatalogSource) =
+        runBlocking { CatalogSync(source, store()).refresh(setOf("ngc")).roms.map { it.id } }
+
+    @Test
+    fun aGameOnTwoPagesCountsOnce() {
+        // RomM got a new game between the two, which moved the third one on.
+        assertEquals(listOf(1, 2, 3, 4), idsOf(paged(5, listOf(1, 2, 3), listOf(3, 4))))
+        assertEquals(listOf(0, 3), requests.map { it.second })
+    }
+
+    @Test
+    fun anEmptyPageBeforeTheEndIsAskedForAgain() {
+        assertEquals(listOf(1, 2, 3), idsOf(paged(3, listOf(1, 2), emptyList(), listOf(3))))
+        assertEquals(listOf(0, 2, 2), requests.map { it.second })
+    }
+
+    /** Otherwise no read of this RomM would ever end. */
+    @Test
+    fun aTotalThatIsNeverReachedEndsTheReadAllTheSame() {
+        assertEquals(listOf(1, 2), idsOf(paged(3, listOf(1, 2))))
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun aFailedReadIsToldUntilOneWorks() =
+        runBlocking {
+            val reads = CatalogReads()
+            val times = times()
+            val romm = FakeRomm(mapOf(ngc to 2))
+            CatalogSync(romm, store(), reads).upToDate(setOf("ngc"), times, START, DAY)
+            assertEquals(null, reads.problem.value)
+            val down = CatalogSync(FakeRomm(mapOf(ngc to 2), down = true), store(), reads)
+            assertEquals(2, down.upToDate(setOf("ngc"), times, START + 2 * DAY, DAY).size)
+            assertIs<RommException.Unreachable>(reads.problem.value)
+            assertEquals(START, times.read().catalogMs)
+            CatalogSync(romm, store(), reads).upToDate(setOf("ngc"), times, START + 2 * DAY, DAY)
+            assertEquals(null, reads.problem.value)
+        }
+
+    /** It can lack games, which would look missing from RomM. */
+    @Test
+    fun aListThatCameShortIsReadAgainAfterAnHour() =
+        runBlocking {
+            val reads = CatalogReads()
+            val times = times()
+            val store = store()
+            val hour = 60L * 60 * 1000
+            CatalogSync(paged(3, listOf(1, 2)), store, reads).upToDate(setOf("ngc"), times, START, DAY)
+            requests.clear()
+            val whole = CatalogSync(paged(3, listOf(1, 2, 3)), store, reads)
+            assertEquals(2, whole.upToDate(setOf("ngc"), times, START + hour - 1, DAY).size)
+            assertEquals(3, whole.upToDate(setOf("ngc"), times, START + hour, DAY).size)
+            assertEquals(START + hour, times.read().catalogMs)
         }
 }

@@ -9,17 +9,25 @@
     "dev.lemon.lemon_emulator.lite",
     "dev.legacy.lemon_emulator",
     "com.antutu.ABenchMark",
-    "com.miHoYo.Yuanshen"
+    "com.miHoYo.Yuanshen",
+    "dev.ironlemon.ironlemon_emulator",
+    "com.antutu.benchmark.full"
   ],
+  "names": {
+    "dev.ironlemon.ironlemon_emulator": "Iron Lemon",
+    "com.antutu.benchmark.full": "Iron Lemon"
+  },
   "labels": {
     "com.antutu.ABenchMark": "Lemon Spoofed",
-    "com.miHoYo.Yuanshen": "Lemon Optimized"
+    "com.miHoYo.Yuanshen": "Lemon Optimized",
+    "com.antutu.benchmark.full": "Iron Lemon Spoofed"
   },
   "layout": "lemon",
   "sources": [
     "Lemon at d420dac, src/android/app/build.gradle.kts: the apps, the .nightly and .experimental endings, and the labels of the flavors with the package name of another app, from appNameBase",
     "Lemon at d420dac, src/android/app/src/main/jni/android_config.cpp: gamedirs, nand_directory and save_directory are those of Eden",
     "Lemon src/core/file_sys/savedata_factory.cpp GetFutureSaveDataPath: the newer save folders are used when they exist",
-    "argosy-sigil 2.0.0 docs/platforms/switch.md: layout lemon is that of the yuzu forks"
+    "argosy-sigil 2.0.0 docs/platforms/switch.md: layout lemon is that of the yuzu forks",
+    "Iron Lemon 0.6.0, its two APKs: the apps and their labels. Its libyuzu-android.so has the save folders of Lemon below nand, with the newer ones in user/save/account, and no setting that moves only the saves"
   ]
 }

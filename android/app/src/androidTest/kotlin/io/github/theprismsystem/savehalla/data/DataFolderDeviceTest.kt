@@ -1,15 +1,18 @@
 package io.github.theprismsystem.savehalla.data
 
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.core.data.DataChoice
 import io.github.theprismsystem.savehalla.core.data.DataFolder
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.AgeNotes
+import io.github.theprismsystem.savehalla.core.sync.CopyAges
 import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
+import io.github.theprismsystem.savehalla.core.sync.Uptime
+import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,18 +43,16 @@ class DataFolderDeviceTest {
         SafetyCopies(
             File(privateDir, DataFolder.SAFETY),
             { now },
+            CopyAges(
+                JsonFileStore(File(privateDir, "ages.json"), AgeNotes.serializer()) { AgeNotes() },
+            ) { Uptime(1, 0) },
             SharedCopies({ data.current?.let { File(it, DataFolder.SAFETY) } }, trust),
         )
     private val data: DataFolder = DataFolder(privateDir, choice, copies)
 
     @Before
     fun allowFiles() {
-        ParcelFileDescriptor
-            .AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand(
-                    "appops set ${app.packageName} MANAGE_EXTERNAL_STORAGE allow",
-                ),
-            ).use { it.readBytes() }
+        shell("appops set ${app.packageName} MANAGE_EXTERNAL_STORAGE allow")
         assertTrue(privateDir.mkdirs())
         assertTrue(picked.mkdirs())
     }

@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.flow.first
@@ -58,7 +59,7 @@ class TwoWayEndToEndDeviceTest {
             e2e.await("the launch popup to have focus") { e2e.popupHasFocus() }
             // The popup takes no answer in its first moments, so press until it does.
             e2e.await("the stand-in to load its save") {
-                if (e2e.popupHasFocus()) e2e.shell("input gamepad keyevent KEYCODE_BUTTON_A")
+                if (e2e.popupHasFocus()) shell("input gamepad keyevent KEYCODE_BUTTON_A")
                 e2e.read(LOADED) != null
             }
             assertContentEquals(data(newer), e2e.read(LOADED)?.let(::data))

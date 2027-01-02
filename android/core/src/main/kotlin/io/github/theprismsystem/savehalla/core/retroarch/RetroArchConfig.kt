@@ -53,7 +53,8 @@ data class CoreOptionFiles(
 data class RetroArchConfig(
     val saves: Sorting,
     val states: Sorting,
-    val historyFile: String,
+    /** Where the history can be, the first that is there counting. */
+    val historyFiles: List<String>,
     val playlistDir: String,
     /** The folder of the play time logs, `<core>/<game>.lrtl`. */
     val playLogDir: String,
@@ -74,7 +75,11 @@ data class RetroArchConfig(
 
         /** The folders RetroArch checks when it starts, and leaves for its own when it can't use them. */
         val SAVED_TO = listOf("savefile_directory", "savestate_directory")
-        private val LINE = Regex("""^(\w+)\s*=\s*"?([^"]*)"?$""")
+        private val LINE = Regex("""^([^\s#]+)\s+=(.*)$""")
+
+        /** A value in quotes, or up to the first space. A comment can follow either. */
+        private val VALUE = Regex("""^\s*(?:"([^"]*)|([^\s#]*))""")
+        private const val HISTORY_FOLDER = "content_history_directory"
 
         /** [root] holds retroarch.cfg. [appData] is RetroArch's private folder, home of its history and core info. */
         fun parse(
@@ -84,12 +89,25 @@ data class RetroArchConfig(
             home: String = root,
         ): RetroArchConfig = parse(listOf(text), root, appData, home)
 
-        /** The `key = "value"` lines of a RetroArch settings or core options file. */
+        /**
+         * The `key = "value"` lines of a RetroArch settings or core options file. The first of a repeated key counts
+         * (config_file.c, config_file_from_string_internal).
+         */
         fun values(text: String): Map<String, String> =
             text
                 .lineSequence()
                 .mapNotNull { LINE.matchEntire(it.trim()) }
-                .associate { it.groupValues[1] to it.groupValues[2] }
+                .groupBy({ it.groupValues[1] }, { valueOf(it.groupValues[2]) })
+                .mapValues { it.value.first() }
+
+        /** The value at the start of [text], without its quotes (config_file.c, config_file_extract_value). */
+        internal fun valueOf(text: String): String =
+            VALUE
+                .find(text)
+                ?.groupValues
+                .orEmpty()
+                .drop(1)
+                .joinToString("")
 
         /**
          * [texts] are retroarch.cfg and then the override files RetroArch loads, a later one's settings winning.
@@ -123,8 +141,7 @@ data class RetroArchConfig(
                     settings.flag("sort_savestates_by_content_enable", false),
                     settings.flag("savestates_in_content_dir", false),
                 ),
-                settings.file("content_history_path")
-                    ?: "${settings.folder("content_history_directory", appData) ?: appData}/$HISTORY",
+                historyFiles(settings, playlists, appData),
                 playlists,
                 settings.folder("runtime_log_directory", "$playlists/logs") ?: "$playlists/logs",
                 settings.folder("libretro_info_path", "$appData/info") ?: "$appData/info",
@@ -144,6 +161,22 @@ data class RetroArchConfig(
             )
         }
 
+        /**
+         * A folder that the player set wins over the file (configuration.c, config_load_file), though older versions
+         * did that the other way round. Without a path, both use the default file, which newer ones have in
+         * the playlists' `builtin` folder.
+         */
+        private fun historyFiles(
+            settings: Settings,
+            playlists: String,
+            appData: String,
+        ): List<String> {
+            val folder = settings.folder(HISTORY_FOLDER, "")?.takeIf { it.isNotEmpty() }
+            val path = settings.file("content_history_path")
+            return listOfNotNull(folder?.let { "$it/$HISTORY" }) +
+                (path?.let(::listOf) ?: listOf("$playlists/builtin/$HISTORY", "$appData/$HISTORY"))
+        }
+
         private fun cloudSync(
             values: Map<String, String>,
             settings: Settings,
@@ -161,7 +194,13 @@ data class RetroArchConfig(
         fun flag(
             key: String,
             default: Boolean,
-        ): Boolean = values[key]?.let { it == "true" } ?: default
+        ): Boolean =
+            when (values[key]) {
+                "true", "1" -> true
+                "false", "0" -> false
+                // RetroArch keeps its default for any other value (config_file.c, config_get_bool).
+                else -> default
+            }
 
         /** A folder setting. An empty one is null, which for saves and states means the content's folder. */
         fun folder(

@@ -117,6 +117,10 @@ data class EmulatorDefinition(
         return options + cardSlots.zip(used + List(cardSlots.size) { NO_CARD })
     }
 
+    /** Whether no card is in use, by the [options] from [withCards]. A save would go to one the emulator ignores. */
+    fun hasNoCard(options: Map<String, String>): Boolean =
+        cardSlots.isNotEmpty() && cardSlots.all { options[it] == NO_CARD }
+
     /** The name of [pkg] in [stateMakers]. */
     fun stateMaker(pkg: String): String = stateMakers[pkg] ?: pkg
 
@@ -141,8 +145,11 @@ internal fun requireBelowRoot(vararg paths: String) =
         require(!path.startsWith("/") && ".." !in path.split('/')) { "$path has to be below the save root" }
     }
 
-/** The name of no card, for an emulator with none in use. */
-private const val NO_CARD = "no card in use.ps2"
+/**
+ * The name of no card, for an emulator with none in use. Version 0.1.0-beta.1 could make a card with the name
+ * "no card in use.ps2", which a player can have picked since.
+ */
+private const val NO_CARD = "savehalla no card.ps2"
 
 /** How an emulator lays out its saves, which decides how a sync finds them. */
 sealed interface SaveModel {
@@ -252,7 +259,8 @@ fun EmulatorDefinition.readOptions(read: (String) -> String?): Map<String, Strin
  * [gameSettings] says.
  *
  * Dolphin's are `<first letter>.ini`, `<first three>.ini`, then `<six-character ID>.ini`, the later
- * winning. The game's save ID is the first four characters of that ID, so any maker code matches.
+ * winning. The game's save ID is the first four characters of that ID, and its maker the rest. While that isn't known,
+ * any maker code matches.
  * Files for one revision of a disc are left out, since the game's revision isn't known.
  *
  * DuckStation's is `<serial>.ini`, and PCSX2's `<serial>_<CRC>.ini`.
@@ -265,7 +273,7 @@ fun EmulatorDefinition.gameOptions(
     return options
         .filter { it.setting.format != SettingFormat.PREFS_OBJECT }
         .mapNotNull { (setting, option) ->
-            parsed.mapNotNull { it[setting.section]?.get(setting.key) }.lastOrNull()?.let { option to it }
+            parsed.last(ownSections(setting.section), setting.key.orEmpty())?.let { option to it }
         }.toMap()
 }
 
@@ -281,7 +289,7 @@ fun EmulatorDefinition.preferredOptions(
 }
 
 /** [game]'s own settings files among [files], parsed, in the order the emulator layers them. */
-private fun EmulatorDefinition.ownSettings(
+internal fun EmulatorDefinition.ownSettings(
     files: Map<String, String>,
     game: GameIdentity,
 ): List<Map<String, Map<String, String>>> {
@@ -297,26 +305,11 @@ private fun EmulatorDefinition.ownSettings(
             // The longer the name, the fewer games the file is for.
             GameSettingsNaming.DOLPHIN ->
                 files.keys
-                    .filter { isDolphinSettingsOf(it, game.saveId) }
+                    .filter { isDolphinSettingsOf(it, game) }
                     .sortedWith(compareBy({ it.length }, { it }))
         }
     return names.mapNotNull { files[it] }.map(IniFile::parse)
 }
-
-/** Whether [name] is a settings file Dolphin reads for the game with the four-character [id]. */
-fun isDolphinSettingsOf(
-    name: String,
-    id: String,
-): Boolean =
-    id.length >= PREFIX &&
-        (
-            name == "${id.take(1)}.ini" ||
-                name == "${id.take(PREFIX)}.ini" ||
-                Regex("${Regex.escape(id)}[A-Z0-9]{2}\\.ini").matches(name)
-        )
-
-/** Dolphin's per-game settings for every region of a game are named after the ID's first three characters. */
-private const val PREFIX = 3
 
 /**
  * A [folder] below the save root of per-game INI files, named after each game as [naming] says. [moves] are
@@ -408,6 +401,6 @@ fun EmulatorDefinition.gameMoves(
     val parsed = ownSettings(files, game)
     val cards = if (dolphinCards == null) emptyMap() else DolphinCards.ofGame(parsed)
     return moves
-        .mapNotNull { move -> parsed.mapNotNull { it[move.section]?.get(move.key) }.lastOrNull()?.let { move to it } }
+        .mapNotNull { move -> parsed.last(listOf(move.section), move.key)?.let { move to it } }
         .toMap() + cards.mapKeys { (file, _) -> GameMove(file, "Core", "MemcardAPath", "GC") }
 }

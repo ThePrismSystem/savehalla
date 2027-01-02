@@ -48,11 +48,11 @@ class DeviceSignInTest {
                     listOf(
                         TokenPoll.Pending,
                         TokenPoll.Pending,
-                        TokenPoll.Granted("tok", "dev", null, setOf("roms.write")),
+                        TokenPoll.Granted("tok", "dev", null, GRANTED),
                     ),
                 )
             val result = signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {}
-            assertEquals(SignInResult.SignedIn("tok", "dev", setOf("roms.write")), result)
+            assertEquals(SignInResult.SignedIn("tok", "dev", GRANTED), result)
             assertEquals(listOf(5_000L, 10_000L, 15_000L), polledAt)
             assertEquals(listOf("id-1", "Thor", "0.1.0") + SCOPES, auth.started)
         }
@@ -62,10 +62,10 @@ class DeviceSignInTest {
         runBlocking {
             // The player approved in the browser. A blip on the next poll mustn't throw that away.
             val down = RommException.Unreachable(IOException("wifi dropped"))
-            val granted = TokenPoll.Granted("tok", "dev", null, setOf("roms.write"))
+            val granted = TokenPoll.Granted("tok", "dev", null, GRANTED)
             val auth = FakeAuth(listOf(TokenPoll.Pending, TokenPoll.Pending, granted), failures = mapOf(2 to down))
             assertEquals(
-                SignInResult.SignedIn("tok", "dev", setOf("roms.write")),
+                SignInResult.SignedIn("tok", "dev", GRANTED),
                 signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {},
             )
         }
@@ -85,7 +85,7 @@ class DeviceSignInTest {
                     listOf(
                         TokenPoll.SlowDown,
                         TokenPoll.Pending,
-                        TokenPoll.Granted("tok", "dev", null, setOf("roms.write")),
+                        TokenPoll.Granted("tok", "dev", null, GRANTED),
                     ),
                 )
             signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {}
@@ -100,7 +100,7 @@ class DeviceSignInTest {
                     listOf(
                         TokenPoll.Pending,
                         TokenPoll.Denied,
-                        TokenPoll.Granted("tok", "dev", null, setOf("roms.write")),
+                        TokenPoll.Granted("tok", "dev", null, GRANTED),
                     ),
                 )
             assertEquals(SignInResult.Denied, signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {})
@@ -127,13 +127,55 @@ class DeviceSignInTest {
     fun reportsCodeOnce() =
         runBlocking {
             val codes = mutableListOf<DeviceCode>()
-            val auth = FakeAuth(listOf(TokenPoll.Pending, TokenPoll.Granted("tok", "dev", null, setOf("roms.write"))))
+            val auth = FakeAuth(listOf(TokenPoll.Pending, TokenPoll.Granted("tok", "dev", null, GRANTED)))
             signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) { codes += it }
             assertEquals(listOf(CODE), codes)
         }
 
     private companion object {
-        val SCOPES = listOf("me.read", "roms.write")
+        val SCOPES = SignInScopes.of(uploadGames = true)
+        val GRANTED = SCOPES.toSet()
         val CODE = DeviceCode("dc", "ABCD-EFGH", "/pair?code=ABCD-EFGH", 600, 5)
     }
+
+    private fun result(vararg polls: TokenPoll) =
+        runBlocking {
+            polledAt.clear()
+            signIn(FakeAuth(polls.toList())).run("id-1", "Thor", "0.1.0", SCOPES) {}
+        }
+
+    @Test
+    fun aSignInThatCannotSyncNamesWhatIsMissing() {
+        val some = GRANTED - setOf("assets.write", "devices.read")
+        assertEquals(
+            SignInResult.Lacks(listOf("assets.write", "devices.read")),
+            result(TokenPoll.Granted("tok", "dev", null, some)),
+        )
+        // Uploading games is the player's choice.
+        val withoutGames = GRANTED - "roms.write"
+        val signedIn = SignInResult.SignedIn("tok", "dev", withoutGames)
+        assertEquals(signedIn, result(TokenPoll.Granted("tok", "dev", null, withoutGames)))
+    }
+
+    @Test
+    fun theEndOfTheSignInIsKept() {
+        val granted = TokenPoll.Granted("tok", "dev", "2027-02-01T00:00:00+00:00", GRANTED)
+        assertEquals(SignInResult.SignedIn("tok", "dev", GRANTED, 1_801_440_000_000), result(granted))
+        assertEquals(SignInResult.SignedIn("tok", "dev", GRANTED), result(granted.copy(expiresAt = "soon")))
+    }
+
+    @Test
+    fun tooManyPollsSlowItDown() =
+        runBlocking {
+            val auth =
+                FakeAuth(
+                    listOf(TokenPoll.Pending, TokenPoll.Granted("tok", "dev", null, GRANTED)),
+                    failures = mapOf(1 to RommException.Http(429, null)),
+                )
+            assertEquals(
+                SignInResult.SignedIn("tok", "dev", GRANTED),
+                signIn(auth).run("id-1", "Thor", "0.1.0", SCOPES) {},
+            )
+            assertEquals(listOf(5_000L, 15_000L), polledAt)
+        }
 }

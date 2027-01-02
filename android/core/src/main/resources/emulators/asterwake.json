@@ -5,19 +5,19 @@
   "packages": [
     "dev.asterwake.android"
   ],
-  "platforms": [
-    "switch-2",
-    "switch"
-  ],
   "extensions": {
     "switch": [
       "nup",
-      "nsp"
+      "nsp",
+      "xci",
+      "nsz",
+      "xcz"
     ]
   },
+  "keyFile": "{app_data}/no_backup/prod.keys",
   "sources": [
     "Asterwake android/app/build.gradle: the release app is dev.asterwake.android",
-    "Asterwake docs/guides/getting-started.md: games are dump folders, .nup files or .nsp files",
-    "argosy-sigil 2.0.0 docs/platforms/switch.md: .nup and .nsp read as switch, Switch 2 ids included; layout peanuts"
+    "Asterwake README.md: games are .nup, .nsp, .xci, .nsz and .xcz files, and dump folders",
+    "Asterwake NspImport.java: the keys are prod.keys in getNoBackupFilesDir"
   ]
 }

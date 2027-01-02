@@ -69,6 +69,15 @@ object FolderUnit {
             block(entries)
         }
 
+    /**
+     * Whether sigil made the Xbox saves in [unit] with signatures that no console has, for a restore to replace. A
+     * game takes such a save for a damaged one.
+     */
+    fun isLocked(unit: File): Boolean = ZipFile(unit).use { it.comment == LOCKED }
+
+    /** Sigil's comment on such a unit (docs/platforms/xbox.md). */
+    private const val LOCKED = "sigil xbox-locked-zero"
+
     /** One hash for the MD5 of each file, by name. */
     private fun combined(hashes: Map<String, String>): String =
         FileHasher.md5(

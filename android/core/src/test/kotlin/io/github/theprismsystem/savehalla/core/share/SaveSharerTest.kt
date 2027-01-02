@@ -15,6 +15,12 @@ class SaveSharerTest : ShareFixture() {
     /** Nothing catches it, as when Android ends the app. */
     private class AppEnds : Error()
 
+    /** A copy of the save of [DUCK] with [hash], which had [before] in RomM. */
+    private fun ofDuck(
+        hash: String,
+        before: String,
+    ) = CopyOf(DUCK, hash, before, hash, isBaseKnown = true)
+
     @Test
     fun aNewSaveReachesTheOtherEmulators() =
         runTest {
@@ -43,7 +49,7 @@ class SaveSharerTest : ShareFixture() {
             play(DUCK, "one")
             sharer.run()
             val copy = record(ARMS)
-            assertEquals(CopyOf(DUCK, "hash of one", "in RomM", "hash of one"), copy.copyOf)
+            assertEquals(ofDuck("hash of one", "in RomM"), copy.copyOf)
             assertFalse(copy.putBackHere)
             assertEquals(setOf("FF7.sav"), copy.snapshot.keys)
             // A copy of a copy isn't in RomM either.
@@ -65,7 +71,10 @@ class SaveSharerTest : ShareFixture() {
             open += DUCK
             sharer.run()
             assertEquals("one", file(RETRO, FF7).readText())
-            assertEquals(CopyOf(DUCK, "hash of one", "in RomM", "hash of one"), record(RETRO).copyOf)
+            assertEquals(
+                ofDuck("hash of one", "in RomM"),
+                record(RETRO).copyOf,
+            )
         }
 
     @Test
@@ -315,7 +324,7 @@ class SaveSharerTest : ShareFixture() {
             unsent += DUCK
             play(DUCK, "two")
             sharer.run()
-            assertEquals(CopyOf(DUCK, "hash of two", "in RomM", "hash of two"), record(ARMS).copyOf)
+            assertEquals(ofDuck("hash of two", "in RomM"), record(ARMS).copyOf)
         }
 
     @Test
@@ -352,7 +361,10 @@ class SaveSharerTest : ShareFixture() {
             listOf(DUCK, ARMS).forEach { assertEquals("hash of new", record(it).contentHash) }
             // The one it's from sends it for both.
             assertEquals(listOf(true, false), listOf(DUCK, ARMS).map { record(it).putBackHere })
-            assertEquals(CopyOf(DUCK, "hash of old", "hash of new", "hash of old"), record(ARMS).copyOf)
+            assertEquals(
+                ofDuck("hash of old", "hash of new"),
+                record(ARMS).copyOf,
+            )
         }
 
     @Test
@@ -367,6 +379,24 @@ class SaveSharerTest : ShareFixture() {
             sharer.run()
             assertEquals(listOf("new", "new", "new"), saves())
             assertFalse(record(ARMS).putBackHere || record(DUCK).putBackHere)
+        }
+
+    @Test
+    fun anAnswerGivenDuringARunIsForTheNextOne() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "two")
+            sharer.run()
+            afterLook = { pkg ->
+                if (pkg == RETRO) sharer.answer(FF7, DUCK, "hash of one", setOf("hash of one", "hash of two"))
+            }
+            sharer.run()
+            afterLook = {}
+            assertEquals(setOf(FF7), shared.read().answers.keys)
+            sharer.run()
+            assertEquals(listOf("one", "one", "one"), saves())
+            assertEquals(emptyMap(), shared.read().answers)
+            assertEquals(emptyMap(), shared.read().questions)
         }
 
     @Test
@@ -511,5 +541,47 @@ class SaveSharerTest : ShareFixture() {
             sharer.answer(FF7, DUCK, "hash of old", setOf("hash of old", "hash of new"))
             sharer.run()
             assertEquals("own", record(RETRO).contentHash)
+        }
+
+    /** An earlier version kept them the same. */
+    @Test
+    fun emulatorsThatCanNoLongerShareAreParted() =
+        runTest {
+            games = listOf(FF7, CRASH)
+            play(DUCK, "one")
+            play(DUCK, "crash", CRASH)
+            sharer.run()
+            val before = shared.read()
+            assertEquals(setOf(FF7, CRASH), before.games.keys)
+            val duckAndArms =
+                before.games.getValue(CRASH).let { it.copy(members = it.members.filterKeys { pkg -> pkg != RETRO }) }
+            val apart = { one: String, other: String -> RETRO !in setOf(one, other) }
+            val answers = mapOf(FF7 to ShareAnswer(DUCK, "x"))
+            val old = before.copy(games = before.games + (CRASH to duckAndArms), answers = answers)
+            val parted = old.parting(1_000, apart)
+            assertEquals(setOf(CRASH), parted.games.keys)
+            assertEquals(emptyMap(), parted.answers)
+            assertEquals(mapOf(FF7 to Parted(setOf(DUCK, ARMS, RETRO), 1_000)), parted.parted)
+            assertEquals(parted, parted.parting(2_000, apart))
+            assertEquals(emptyMap(), parted.parting(1_000 + TOLD_MS, apart).parted)
+        }
+
+    @Test
+    fun aRunPartsTheEmulatorsOfTheXbox() =
+        runTest {
+            val xbox = mapOf(DUCK to "hakux", ARMS to "x1box")
+            val both =
+                definitions.filter { it.id in xbox }.map {
+                    it.copy(layout = xbox.getValue(it.id), platforms = listOf("xbox"))
+                }
+            val members = listOf(DUCK, ARMS, "gone").associateWith { Member("h", emptyMap(), 1) }
+            val question = ShareQuestion(members.mapValues { ShareChoice("h", 0) })
+            shared.write(ShareRecords(mapOf(FF7 to SharedSave("h", 1, members)), mapOf(FF7 to question)))
+            SaveSharer(shared, records, { settings }, { both }, tools, exchange).run()
+            val now = shared.read()
+            assertEquals(emptyMap(), now.games)
+            assertEquals(emptyMap(), now.questions)
+            assertEquals(setOf(DUCK, ARMS, "gone"), now.parted.getValue(FF7).emulators)
+            assertEquals(emptyMap(), now.failures)
         }
 }

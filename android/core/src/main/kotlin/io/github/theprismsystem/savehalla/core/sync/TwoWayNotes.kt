@@ -63,14 +63,13 @@ internal fun JsonFileStore<SyncRecords>.noteInSync(
     }
 }
 
-/** Applies the change [of] gives for each of [targets] in one write, or none when there is nothing to change. */
+/** Applies the change [of] gives for each of [targets] in one write. */
 private fun JsonFileStore<SyncRecords>.change(
     pkg: String,
     targets: List<GameTarget>,
     of: (GameTarget) -> ((GameRecord) -> GameRecord)?,
 ) {
     val changes = targets.mapNotNull { target -> of(target)?.let { target to it } }
-    if (changes.isEmpty()) return
     update { all ->
         changes.fold(all) { now, (target, next) -> now.withGame(target.game.path, target.romId, pkg, next) }
     }

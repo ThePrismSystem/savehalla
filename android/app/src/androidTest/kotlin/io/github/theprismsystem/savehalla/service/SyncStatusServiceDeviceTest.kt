@@ -1,11 +1,11 @@
 package io.github.theprismsystem.savehalla.service
 
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import org.junit.After
@@ -21,12 +21,6 @@ class SyncStatusServiceDeviceTest {
     private val context = instrumentation.targetContext
     private val graph = SyncGraph.get(context)
     private lateinit var before: Settings
-
-    private fun shell(command: String): String =
-        ParcelFileDescriptor
-            .AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .bufferedReader()
-            .use { it.readText() }
 
     private fun uploads() =
         WorkManager

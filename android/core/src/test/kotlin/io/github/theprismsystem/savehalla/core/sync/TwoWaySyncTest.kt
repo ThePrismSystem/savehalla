@@ -498,6 +498,54 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
         assertEquals("my save", File(root, gci(gshe)).readText())
     }
 
+    /** The emulator started after the restore's last write, and saved before its files were noted. */
+    @Test
+    fun saveMadeBeforeThePulledFilesAreNotedIsUploadedNext() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        afterRestore = {
+            changeHere()
+            running = setOf(PKG)
+        }
+        assertEquals(1, sync().pulled)
+        running = emptySet()
+        afterRestore = {}
+        sync()
+        assertEquals("local-hash", uploads.single().contentHash)
+        assertEquals("my newer save", File(root, gci(gshe)).readText())
+    }
+
+    /** The question is about the save as it is once the download is there, so the first answer to it holds. */
+    @Test
+    fun anAnswerAboutASaveThatChangedDuringThePullHolds() {
+        synced()
+        source.saves = listOf(remote("theirs"))
+        source.duringDownload = ::changeHere
+        assertEquals(0, sync().pulled)
+        source.duringDownload = {}
+        val asked = records.read().conflicts.getValue(saveKey)
+        assertEquals(File(root, gci(gshe)).lastModified(), asked.localChangedAtMs)
+        give(Choice.KEEP_ROMM)
+        assertEquals(1, sync().pulled)
+        assertEquals("restored save", File(root, gci(gshe)).readText())
+        assertEquals(emptyMap(), records.read().conflicts)
+    }
+
+    @Test
+    fun anAnswerAboutAStateThatChangedDuringThePullHolds() {
+        synced()
+        write("StateSaves/GSHE01.s01", "my state")
+        source.saves = listOf(remote("synced"))
+        sync()
+        source.states = listOf(RommState(7, "GSHE01.s01", "2026-12-23T11:00:00", 1, fakeStateHash(7), LAYOUT, "dev-2"))
+        source.duringStateDownload = { write("StateSaves/GSHE01.s01", "made meanwhile") }
+        sync()
+        source.duringStateDownload = {}
+        give(Choice.KEEP_ROMM, ConflictKey(GameKey(PKG, gshe.game.path), "StateSaves/GSHE01.s01"))
+        assertEquals(1, sync().pulled)
+        assertEquals("state 7", File(root, "StateSaves/GSHE01.s01").readText())
+    }
+
     @Test
     fun saveMadeWhileTheRestComesDownIsUploadedNext() {
         synced()

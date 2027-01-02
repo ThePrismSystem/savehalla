@@ -47,7 +47,7 @@ internal suspend fun SaveRootAccess.gamePlaces(
     val own = places.mapNotNull { place -> place.path?.let { place to GamePath(file(it)) } }
     val found =
         own.map { it.second }.groupBy { it.fixed }.mapValues { (folder, paths) ->
-            walk(folder, paths.maxOf { it.depth })?.entries.orEmpty()
+            entriesIn(folder, paths.maxOf { it.depth })
         }
     return own
         .flatMap { (place, path) ->
@@ -57,16 +57,20 @@ internal suspend fun SaveRootAccess.gamePlaces(
         }.toMap()
 }
 
-/** The folders that games have of their own, and those that stay in the app's while all others have moved. */
+/**
+ * The folders that games have of their own, and those that stay in the app's while all others have moved. Throws
+ * without the folder for all games, unless the app then plays from its own.
+ */
 internal suspend fun SaveRootAccess.ownFolders(
-    folders: SaveFolders,
+    definition: EmulatorDefinition,
     moved: Map<String, String>,
     root: String,
     read: suspend (String) -> String?,
 ): Map<String, String> {
-    val source = folders.perGame ?: return emptyMap()
+    val source = definition.saveFolders?.perGame ?: return emptyMap()
     val global = moved[SaveFolders.SAVES]
-    val kept = global?.let { keptInApp(root, it) }.orEmpty()
+    if (global != null && !source.keepsInApp) requireChosen(definition, global)
+    val kept = global?.takeIf { source.keepsInApp }?.let { keptInApp(root, it) }.orEmpty()
     return kept + SaveFolders.ofGames(global, read(source.file)?.let(source::read).orEmpty())
 }
 
@@ -78,9 +82,7 @@ private suspend fun SaveRootAccess.keptInApp(
     val there = walk(global, SAVE_DEPTH) ?: return emptyMap()
     val own = walk("$root/saves", SAVE_DEPTH)
     val lives =
-        walk("$root/$LIVES", 1)
-            ?.entries
-            .orEmpty()
+        entriesIn("$root/$LIVES")
             .filter { readText("$root/$LIVES/${it.path}")?.trim()?.trimEnd('/') == global.trimEnd('/') }
             .map { it.path }
             .toSet()
@@ -101,10 +103,15 @@ internal suspend fun SaveRootAccess.secondaryFolders(
     primary: String,
 ): List<Pair<String, String>> {
     val depth = checkNotNull(second.depth)
-    return walk(path, depth)
-        ?.entries
-        .orEmpty()
-        .filter { it.isDirectory && it.path.count { c -> c == '/' } == depth - 1 }
-        .filterNot { exists("$primary/${it.path}") }
-        .map { "${second.at}/${it.path}" to "$path/${it.path}" }
+    val isBeside = { folder: String ->
+        second.beside != null && folder.split('/').getOrNull(depth - 1) == second.beside
+    }
+    return entriesIn(path, if (second.beside == null) depth else depth + 1)
+        .filter { it.isDirectory }
+        .map { it.path }
+        .filter { it.split('/').size == if (isBeside(it)) depth + 1 else depth }
+        .filterNot { folder ->
+            val parts = folder.split('/')
+            exists("$primary/" + (if (isBeside(folder)) parts - parts[depth - 1] else parts).joinToString("/"))
+        }.map { "${second.at}/$it" to "$path/$it" }
 }

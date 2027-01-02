@@ -42,8 +42,8 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
             Plain("dev.lemon.lemon_emulator", "files", "$EDEN/$USER/$SWITCH/s", "a.nsz", switch),
             Plain("org.ppsspp.ppsspp", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
             Plain("org.ppsspp.ppssppduo", "files", "PSP/SAVEDATA/ULUS10041DATA/A", "a.cso", psp),
-            Plain("com.github.stenzek.duckstation", "files", "memcards/A_1.mcd", "a.pbp", psx),
-            Plain("com.nanodata.armsx", "files", "psxlab/cards/card1.mcd", "a.pbp", psx),
+            Plain("com.github.stenzek.duckstation", "files", "memcards/A_1.mcd", "a.chd", psx),
+            Plain("com.nanodata.armsx", "files", "psxlab/cards/card1.mcd", "a.chd", psx),
             Plain("xyz.aethersx2.android", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("com.armsx2", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
             Plain("com.sbro.emucorex", "files", "memcards/Mcd001.ps2", "a.chd", ps2),
@@ -355,8 +355,12 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         )
         put("$SHARED/Eden/user/save/0000000000000000/$USER/$SWITCH/old")
         put("$SHARED/C/nand/user/save/0000000000000000/$USER/$SWITCH/s")
+        // Citron Neo moves only the saves, and its users stay in the folder that the app makes.
+        val users = "nand/system/save/8000000000000010/su/avators/profiles.dat"
+        put("${data("org.citron.citron_emu")}/$users")
         val request = collected("org.citron.citron_emu")
-        assertEquals(mapOf("nand" to "$SHARED/C/nand"), request.redirects)
+        assertEquals(mapOf("nand/user/save" to "$SHARED/C/nand/user/save"), request.redirects)
+        assertTrue(users in request.listing, "${request.listing}")
         assertTrue("$EDEN/$USER/$SWITCH/s" in request.listing, "${request.listing}")
         assertTrue(request.listing.none { it.endsWith("old") })
     }
@@ -461,6 +465,12 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 collected(pkg).saveRoot
             }
         assertEquals(listOf(data(pkg), "$SHARED/dolphin-emu", "$card/dolphin-emu"), used)
+        grants = FolderGrants(emptySet(), allFiles = false)
+        prefs(pkg, "<int name=\"userDirectoryMode\" value=\"1\" />")
+        stores.records.update { it.copy(saveRoots = emptyMap(), games = emptyMap()) }
+        assertEquals(data(pkg), collected(pkg).saveRoot)
+        grants = null
+        prefs(pkg, "<int name=\"userDirectoryMode\" value=\"2\" />")
         sdCards = emptyList()
         assertTrue("SD card" in assertFailsWith<IOException> { run(pkg) }.message.orEmpty())
     }

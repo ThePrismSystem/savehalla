@@ -1,14 +1,17 @@
 package io.github.theprismsystem.savehalla.service
 
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.PendingAnswers
 import io.github.theprismsystem.savehalla.core.status.Unsettled
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -70,6 +73,20 @@ class NotifierDeviceTest {
         // Android handles these in order, so a wrong removal of the question has happened by the time this one shows.
         notifier.attention(AttentionKind.HELPER_STOPPED, null)
         awaitTitles(R.string.notif_which_title, R.string.notif_helper_stopped_title)
+    }
+
+    @Test
+    fun aStoppedHelpersNotificationHoldsTheWholeReason() {
+        notifier.helperStopped(LaunchResult.NeedsPlayer(StartFile.PATH))
+        awaitTitles(R.string.notif_helper_stopped_title)
+        val shown =
+            manager.activeNotifications
+                .single()
+                .notification.extras
+        assertEquals(
+            context.getString(R.string.setup_script_steps, StartFile.PATH),
+            shown.getCharSequence(Notification.EXTRA_BIG_TEXT).toString(),
+        )
     }
 
     private companion object {

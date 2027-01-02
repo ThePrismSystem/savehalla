@@ -18,7 +18,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -242,6 +244,20 @@ class FolderPackerTest {
     }
 
     @Test
+    fun aUnitSignedForNoConsoleLeavesTheSave() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val locked = File(dir, "locked.zip")
+        ZipOutputStream(locked.outputStream()).use { zip ->
+            zip.setComment("sigil xbox-locked-zero")
+            zip.putNextEntry(ZipEntry("UDATA/4d530064/TitleMeta.xbx"))
+            zip.write(1)
+        }
+        val result = restorer.restore(RestoreRequest(request(), overwriteLocal = true), locked)
+        assertEquals(RestoreResult.Refused(Refusal.SignedElsewhere), result)
+        assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
+    }
+
+    @Test
     fun aUnitWithoutFilesLeavesTheSave() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         val empty = File(dir, "empty.zip")
@@ -278,14 +294,19 @@ class FolderPackerTest {
         assertEquals(emptyList(), collector.cardIds("hakux", drive.path, drive.path))
     }
 
+    /** As when its SD card is pulled out. The rest would go up as a whole save. */
     @Test
-    fun aFileGoneBeforeItIsReadIsLeftOut() {
+    fun aFileGoneBeforeItIsReadFailsTheSave() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         file("UDATA/4d530064/0001/SaveMeta.xbx", "save")
-        val listed = request()
+        val unit = File(dir, "unit.zip")
+        val synced = collect()
+        val listed = request(synced.state)
         File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").delete()
-        val unit = assertIs<CollectResult.Collected>(collector.collect(listed, File(dir, "unit.zip")))
-        assertEquals("ef8f5b0290903f5c341ae1ae5a5b68b2", unit.contentHash)
+        val refused = assertIs<CollectResult.Refused>(collector.collect(listed, File(dir, "again.zip")))
+        assertEquals("UDATA/4d530064/0001/SaveMeta.xbx is gone", assertIs<Refusal.Io>(refused.why).problem)
+        // For a pull, it is a change here as any other.
+        assertIs<RestoreResult.Conflict>(restorer.restore(RestoreRequest(listed, overwriteLocal = false), unit))
     }
 
     @Test

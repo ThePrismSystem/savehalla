@@ -101,15 +101,16 @@ internal class GameShelf(
                 .filter { !it.standsIn }
                 .mapNotNull { it.identity?.titleId }
                 .toSet()
-        val now = { games: List<LocalGame> ->
-            games.map { stored ->
-                val game = marked(read(stored), pkg, savedIn, away)
-                if (game.standsIn && game.titleId in ids) game.copy(standsIn = false) else game
-            }
+        // Worked out inside the update, as another emulator's sync may have noted something since.
+        library.update { index ->
+            index.copy(
+                games =
+                    index.games.map { stored ->
+                        val game = marked(read(stored), pkg, savedIn, away)
+                        if (game.standsIn && game.titleId in ids) game.copy(standsIn = false) else game
+                    },
+            )
         }
-        val known = library.read().games
-        // Worked out again inside the update, as another emulator's sync may have noted something since.
-        if (now(known) != known) library.update { it.copy(games = now(it.games)) }
         unsaved.clear()
         reads.saved()
     }
