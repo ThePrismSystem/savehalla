@@ -68,11 +68,6 @@ data class GameDecision(
     val save: SyncAction,
     val remoteSave: RommSave?,
     val states: List<StateDecision>,
-    /**
-     * [remoteSave] is another emulator's, and carries on the save here. It doesn't come down by itself, but the
-     * player can take it.
-     */
-    val isOffer: Boolean = false,
 )
 
 /**
@@ -154,32 +149,24 @@ class TwoWayPlanner(
         ) {
             null
         } else {
-            val here = Here(hasSave, changed, synced != null)
-            weighed(GameDecision(target, save, remoteSave, states), remote, record, here)
+            val idle = record.takeIf { synced == local }
+            weighed(GameDecision(target, save, remoteSave, states), idle, hasSave, remote)
         }
     }
 
-    /** The save on the device: whether there is one, it [changed], and it was synced with the shared slot. */
-    private class Here(
-        val hasSave: Boolean,
-        val changed: Boolean,
-        val isSynced: Boolean,
-    )
-
+    /** [idle] is the record of a save that wasn't played since the last sync. A copy that waits stays as decided. */
     private fun weighed(
         decision: GameDecision,
+        idle: GameRecord?,
+        hasSave: Boolean,
         remote: RemoteView,
-        record: GameRecord?,
-        here: Here,
-    ): GameDecision {
-        val idle = record.takeIf { here.isSynced && !here.changed }
-        val slot = remote.slots[decision.target.romId] ?: SlotSaves()
-        return if (here.hasSave && !record.waitsForSource(here.changed)) {
-            decision.weighed(slot, record, idle, definition.layout, deviceId)
-        } else {
+    ): GameDecision =
+        if (idle == null || !hasSave || idle.waitsForSource(changed = false)) {
             decision
+        } else {
+            val slot = remote.slots[decision.target.romId] ?: SlotSaves()
+            decision.weighed(slot, idle, definition.layout, deviceId)
         }
-    }
 
     /**
      * This action, unless [remote] is older than the save last synced. Then the player decides. When that one was

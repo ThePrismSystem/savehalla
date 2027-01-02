@@ -138,7 +138,7 @@ internal data class SaveDto(
             sizeBytes,
             Played.from(labels.orEmpty()),
             deviceSyncs.filter { it.hadSave(updatedAt) }.map { it.deviceId }.toSet(),
-            RommSave.SEPARATE in labels.orEmpty(),
+            RommSave.SHARED in labels.orEmpty(),
         )
 }
 

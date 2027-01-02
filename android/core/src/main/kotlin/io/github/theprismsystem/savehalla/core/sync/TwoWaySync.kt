@@ -49,7 +49,7 @@ class TwoWay(
         targets: List<GameTarget>,
         deviceId: String,
         listed: RemoteView? = null,
-    ) = LastLook(source, deviceId, run.definition, listed, viewFor(run, targets))
+    ) = LastLook(source, deviceId, listed, viewFor(run, targets))
 }
 
 /**
@@ -153,6 +153,7 @@ class TwoWaySync(
         val look = twoWay.lastLook(input.pass.run, input.targets, deviceId, remote)
         val first = runner.run(input.pass.run, uploads, look)
         val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first, look))
+        twoWay.source.noteKept(records.read(), pkg, deviceId, steps)
         val pulls =
             if (outcome is BackupOutcome.Done) {
                 TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps.restoring(outcome.undone))
@@ -173,8 +174,7 @@ class TwoWaySync(
     /**
      * RomM refuses an upload when the slot's newest save is one this device doesn't have, whichever
      * emulator made it. This lists the slot again for the saves RomM refused. If this emulator has no
-     * newer save there, the save goes up again, over the other one. If it has, the player decides. So they do
-     * when the [LastLook] before that upload finds progress of an emulator that this one could take saves from.
+     * newer save there, the save goes up again, over the other one. If it has, the player decides.
      */
     private suspend fun afterRefusals(
         input: TwoWayInput,
@@ -357,6 +357,21 @@ class TwoWaySync(
         return files
     }
 }
+
+/**
+ * Tells RomM of the saves that the player kept this device's over, when [now] says that it went up. They saw both, so
+ * it counts as later than the other, and no device with that one needs to ask again.
+ */
+private suspend fun SaveSource.noteKept(
+    now: SyncRecords,
+    pkg: String,
+    deviceId: String,
+    steps: List<TwoWayStep>,
+) = steps
+    .filter { it.saveAnswer == Choice.KEEP_DEVICE }
+    .filter { ConflictKey(GameKey(pkg, it.path)).let { key -> key !in now.answers && key !in now.conflicts } }
+    .mapNotNull { it.decision.remoteSave }
+    .forEach { noteHad(it, deviceId) }
 
 /** These steps, with the save of each game in [undone] coming down again. */
 private fun List<TwoWayStep>.restoring(undone: List<String>): List<TwoWayStep> =

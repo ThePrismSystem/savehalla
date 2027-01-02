@@ -322,11 +322,11 @@ class RommIntegrationTest {
 
             // With overwrite it gets a row of its own, and the others stay as they are. RomM gives a row that it moves
             // up a time of up to a second ahead, so the new row needn't be the last.
-            val own = device.client.uploadSave(other.copy(overwrite = true, isSeparate = true))
+            val own = device.client.uploadSave(other.copy(overwrite = true, isShared = true))
             val (ours, others) = rows().partition { it.id == own.id }
             assertEquals(moved.map { it.id to it.updatedAt }, others.map { it.id to it.updatedAt })
             val listed = ours.single()
-            assertEquals("retroarch_dolphin" to true, listed.emulator to listed.isSeparate)
+            assertEquals("retroarch_dolphin" to true, listed.emulator to listed.isShared)
         }
 
     @Test
@@ -347,6 +347,9 @@ class RommIntegrationTest {
             }
             assertEquals(setOf(first.id), had(second)())
             second.client.sync.downloadSave(sent.id, second.id, File(dir, "had"))
+            // Not before the device says that the save is in place.
+            assertEquals(setOf(first.id), had(second)())
+            second.client.sync.noteHad(sent.id, second.id)
             assertEquals(setOf(first.id, second.id), had(second)())
             assertEquals(setOf(first.id, second.id), had(first)())
         }
@@ -383,7 +386,10 @@ class RommIntegrationTest {
                     .saves(listOf(rom), slot, second.id)
                     .single()
             second.client.sync.downloadSave(head.id, second.id, File(dir, "pulled"))
-            second.client.uploadSave(save(rom, second, slot, "more progress", keep = 5))
+            val more = save(rom, second, slot, "more progress", keep = 5)
+            assertFailsWith<RommException.Conflict> { second.client.uploadSave(more) }
+            second.client.sync.noteHad(head.id, second.id)
+            second.client.uploadSave(more)
             assertEquals(
                 2,
                 second.client.sync

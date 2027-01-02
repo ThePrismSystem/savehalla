@@ -15,7 +15,6 @@ import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
-import io.github.theprismsystem.savehalla.core.share.keepsApart
 import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
@@ -430,7 +429,8 @@ class BackupRunner(
                                         environment.emulatorName(pkg),
                                         collector.datedFiles(emulator, target, entries),
                                     ),
-                                isSeparate = settings.keepsApart(key, target, layout, records.read()),
+                                isShared =
+                                    settings.mode == SyncMode.TWO_WAY && settings.sameSaves.keeps(target.game.path),
                             ),
                         )
                     val at = GameRecord(target.romId, uploadedAtMs = environment.now(), slot = slot)
@@ -487,10 +487,14 @@ class BackupRunner(
 
         private suspend fun states(): BackupOutcome? {
             var stop: BackupOutcome? = null
-            val pending = plan.states.iterator()
-            while (stop == null && isOn(pkg) && pending.hasNext()) {
-                next()
-                stop = state(pending.next())
+            plan.states.groupBy { it.target.romId }.forEach { (romId, states) ->
+                inTurn(deviceId, romId) {
+                    val pending = states.iterator()
+                    while (stop == null && isOn(pkg) && pending.hasNext()) {
+                        next()
+                        stop = state(pending.next())
+                    }
+                }
             }
             return stop
         }
@@ -499,26 +503,24 @@ class BackupRunner(
             environment.tempDir.withTemp(state.path.substringAfterLast('/')) { file ->
                 if (copied(emulator, state, file)) {
                     attempt(state.target, pkg, mapOf(state.path to state.entry), state.path) {
-                        inTurn(deviceId, state.target.romId) {
-                            val newer = look?.newer(state)
-                            val isSame = newer?.contentHash?.let { RommStateHash.isSame(file, it) } == true
-                            if (newer != null && !isSame) return@inTurn records.noteTaken(pkg, state, newer)
-                            val stored =
-                                newer
-                                    ?: client.uploadState(
-                                        StateUpload(
-                                            romId = state.target.romId,
-                                            emulator = layout,
-                                            emulatorVersion = version,
-                                            deviceId = deviceId,
-                                            fileName = file.name,
-                                            body = file,
-                                            maker = emulator.definition.stateMaker(pkg),
-                                        ),
-                                    )
-                            records.update { it.withSyncedState(pkg, state, stored, emulator.stateFolder(state.path)) }
-                            if (newer == null) uploaded++ else unchanged++
-                        }
+                        val newer = look?.newer(state)
+                        val isSame = newer?.contentHash?.let { RommStateHash.isSame(file, it) } == true
+                        if (newer != null && !isSame) return@attempt records.noteTaken(pkg, state, newer)
+                        val stored =
+                            newer
+                                ?: client.uploadState(
+                                    StateUpload(
+                                        romId = state.target.romId,
+                                        emulator = layout,
+                                        emulatorVersion = version,
+                                        deviceId = deviceId,
+                                        fileName = file.name,
+                                        body = file,
+                                        maker = emulator.definition.stateMaker(pkg),
+                                    ),
+                                )
+                        records.update { it.withSyncedState(pkg, state, stored, emulator.stateFolder(state.path)) }
+                        if (newer == null) uploaded++ else unchanged++
                     }
                 } else {
                     null

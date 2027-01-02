@@ -4,7 +4,6 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
-import io.github.theprismsystem.savehalla.core.romm.SaveUpload
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -164,166 +163,182 @@ class TwoEmulatorsTest {
         return handheld
     }
 
-    @Test
-    fun progressOfAnotherEmulatorElsewhereIsAskedAbout() {
-        val phone = device("phone", SWAN, same = true)
+    /** The handheld sends "hour 11" and doesn't look at the phone's "hour 20", which is another emulator's to it. */
+    private fun passed(phone: SyncedDevice): SyncedDevice {
         val handheld = sharedAndApart(phone)
+        assertEquals(LaunchDecision.Resume, handheld.start(DUCK))
         handheld.play(DUCK, "hour 11")
-        repeat(2) { handheld.sync(DUCK) }
-        assertEquals("hour 20", romm.newest)
-        val question = handheld.questions.single()
-        assertEquals("phone" to true, question.remoteDevice to question.rommSideKnown)
+        handheld.sync(DUCK)
+        assertEquals("hour 11" to 0, romm.newest to handheld.questions.size)
+        return handheld
+    }
+
+    @Test
+    fun theDeviceThatWouldLoseItsSaveAsks() {
+        val phone = device("phone", SWAN, same = true)
+        passed(phone)
+        repeat(2) { phone.sync(SWAN) }
+        assertEquals("hour 20", phone.saveIn(SWAN))
+        val question = phone.questions.single()
+        assertEquals("handheld" to true, question.remoteDevice to question.rommSideKnown)
+        assertEquals(true, assertIs<LaunchDecision.Offer>(phone.start(SWAN)).games.single().conflict)
     }
 
     @Test
     fun rommsSaveOfAnotherEmulatorCanBeTaken() {
         val phone = device("phone", SWAN, same = true)
-        val handheld = sharedAndApart(phone)
-        handheld.play(DUCK, "hour 11")
-        handheld.sync(DUCK)
-        handheld.answer(DUCK, Choice.KEEP_ROMM)
-        repeat(2) { handheld.sync(DUCK) }
-        assertEquals("hour 20", handheld.saveIn(DUCK))
-        assertEquals("$SWAN hour 20", rows().last())
-        // It goes on from there, and so does the phone.
-        handheld.play(DUCK, "hour 21")
-        handheld.sync(DUCK)
+        val handheld = passed(phone)
         phone.sync(SWAN)
-        assertEquals("hour 21", phone.saveIn(SWAN))
+        phone.answer(SWAN, Choice.KEEP_ROMM)
+        repeat(2) { phone.sync(SWAN) }
+        assertEquals("hour 11", phone.saveIn(SWAN))
+        phone.play(SWAN, "hour 12")
+        phone.sync(SWAN)
+        handheld.sync(DUCK)
+        assertEquals("hour 12" to "hour 11", romm.newest to handheld.saveIn(DUCK))
         assertTrue(handheld.questions.isEmpty() && phone.questions.isEmpty())
-    }
-
-    @Test
-    fun theSaveHereCanBeKeptOverAnotherEmulators() {
-        val phone = device("phone", SWAN, same = true)
-        val handheld = sharedAndApart(phone)
-        handheld.play(DUCK, "hour 11")
-        handheld.sync(DUCK)
-        handheld.answer(DUCK, Choice.KEEP_DEVICE)
-        repeat(2) { handheld.sync(DUCK) }
-        assertEquals("$DUCK hour 11", rows().last())
-        assertTrue(handheld.questions.isEmpty())
-        // The phone's own save isn't replaced without a question there.
-        phone.sync(SWAN)
-        assertEquals("hour 20" to 1, phone.saveIn(SWAN) to phone.questions.size)
-    }
-
-    /** The player copied the save to the other device before SaveHalla was there. */
-    @Test
-    fun aSaveThatBothHadAtTheStartIsCarriedOn() {
-        listOf(false, true).forEach { same ->
-            val phone = device("phone $same", SWAN, same = true)
-            val handheld = device("handheld $same", DUCK, same = same)
-            phone.play(SWAN, "hour 10 $same")
-            phone.sync(SWAN)
-            handheld.play(DUCK, "hour 10 $same")
-            handheld.sync(DUCK)
-            handheld.play(DUCK, "hour 11 $same")
-            handheld.sync(DUCK)
-            phone.sync(SWAN)
-            assertEquals("hour 11 $same", phone.saveIn(SWAN))
-            assertTrue(phone.questions.isEmpty() && handheld.questions.isEmpty())
-            romm.drop("hour 10 $same")
-            romm.drop("hour 11 $same")
-        }
-    }
-
-    @Test
-    fun aNoteThatRommRefusesStopsNothing() {
-        val phone = device("phone", SWAN, same = true)
-        val handheld = device("handheld", DUCK)
-        phone.play(SWAN, "hour 10")
-        phone.sync(SWAN)
-        romm.noteRefusal = RommException.Http(404, "gone")
-        handheld.play(DUCK, "hour 10")
-        assertEquals(BackupOutcome.Done(0, 0), runBlocking { handheld.syncNow(DUCK) }.outcome)
-        assertTrue(handheld.questions.isEmpty())
     }
 
     /** RomM has the chosen save already, below the one it was chosen over. */
     @Test
     fun aChosenSaveGoesAboveTheOther() {
         val phone = device("phone", SWAN, same = true)
-        val handheld = sharedAndApart(phone)
-        // Written again, with nothing new in it.
-        handheld.play(DUCK, "hour 10")
+        passed(phone)
+        phone.sync(SWAN)
+        phone.answer(SWAN, Choice.KEEP_DEVICE)
+        repeat(3) { phone.sync(SWAN) }
+        assertEquals(listOf("$DUCK hour 10", "$SWAN hour 20", "$DUCK hour 11", "$SWAN hour 20"), rows())
+        assertTrue(phone.questions.isEmpty())
+    }
+
+    /** The answer counts on the other device too: the player saw both saves. */
+    @Test
+    fun aChosenSaveIsNotAskedAboutAgain() {
+        val phone = device("phone", DUCK)
+        val handheld = device("handheld", DUCK)
+        phone.play(DUCK, "hour 10")
+        phone.sync(DUCK)
+        handheld.sync(DUCK)
+        phone.play(DUCK, "phone 11")
+        phone.sync(DUCK)
+        handheld.play(DUCK, "handheld 11")
         handheld.sync(DUCK)
         handheld.answer(DUCK, Choice.KEEP_DEVICE)
         handheld.sync(DUCK)
-        assertEquals(listOf("$DUCK hour 10", "$SWAN hour 20", "$DUCK hour 10"), rows())
-        repeat(2) { handheld.sync(DUCK) }
-        assertEquals(3 to 0, rows().size to handheld.questions.size)
+        phone.sync(DUCK)
+        assertEquals("handheld 11" to 0, phone.saveIn(DUCK) to phone.questions.size)
+    }
+
+    /** The tablet sees the phone's "swan 2", and not its "duck 2" below that. */
+    @Test
+    fun anAnswerDoesNotCountForASaveThatWasNotShown() {
+        val phone = device("phone", DUCK, SWAN)
+        val tablet = device("tablet", DUCK, same = true)
+        phone.play(SWAN, "swan 1")
+        phone.play(DUCK, "duck 1")
+        phone.sync(SWAN, DUCK)
+        tablet.sync(DUCK)
+        phone.play(DUCK, "duck 2")
+        phone.sync(DUCK)
+        phone.play(SWAN, "swan 2")
+        phone.sync(SWAN)
+        tablet.sync(DUCK)
+        assertEquals("swan 2", tablet.questions.single().let { asked -> shown(asked) })
+        tablet.answer(DUCK, Choice.KEEP_DEVICE)
+        tablet.sync(DUCK)
+        phone.sync(DUCK, SWAN)
+        assertEquals("duck 2" to "duck 1", phone.saveIn(DUCK) to phone.questions.single().let(::shown))
+    }
+
+    private fun shown(question: Conflict) = romm.contentOf(romm.rows.single { it.id == question.remoteId })
+
+    /** RomM's save comes down, and can't be put in place. The device doesn't have it then. */
+    @Test
+    fun aDownloadThatStaysOutDoesNotCount() {
+        val phone = device("phone", SWAN, same = true)
+        val handheld = device("handheld", DUCK, same = true)
+        handheld.play(DUCK, "hour 10")
+        handheld.sync(DUCK)
+        phone.sync(SWAN)
+        phone.play(SWAN, "hour 20")
+        phone.sync(SWAN)
+        handheld.play(DUCK, "hour 11")
+        handheld.sync(DUCK)
+        handheld.answer(DUCK, Choice.KEEP_ROMM)
+        handheld.refusesRestores = true
+        handheld.sync(DUCK)
+        handheld.play(DUCK, "hour 12")
+        handheld.sync(DUCK)
+        phone.sync(SWAN)
+        assertEquals("hour 20" to "hour 12", phone.saveIn(SWAN) to handheld.saveIn(DUCK))
+        assertEquals("hour 20", romm.newest)
+        assertEquals(1, handheld.questions.size)
+    }
+
+    /** The handheld took "hour 20", and the player then puts the save from before it back. */
+    @Test
+    fun anOlderSavePutBackGoesAboveTheLaterOne() {
+        val phone = device("phone", SWAN, same = true)
+        val handheld = device("handheld", DUCK, same = true)
+        handheld.play(DUCK, "hour 10")
+        handheld.sync(DUCK)
+        phone.sync(SWAN)
+        phone.play(SWAN, "hour 20")
+        phone.sync(SWAN)
+        handheld.sync(DUCK)
+        assertEquals("hour 20", handheld.saveIn(DUCK))
+        // With the switch off, its own newest row is the one that it puts back.
+        handheld.keepTheSame(false)
+        handheld.play(DUCK, "hour 10")
+        handheld.sync(DUCK)
+        assertEquals("hour 10", romm.newest)
+    }
+
+    /** The player copied the save to the other device before SaveHalla was there. */
+    @Test
+    fun aSaveThatBothHadAtTheStartIsCarriedOn() {
+        val phone = device("phone", SWAN, same = true)
+        val handheld = device("handheld", DUCK, same = true)
+        phone.play(SWAN, "hour 10")
+        phone.sync(SWAN)
+        handheld.play(DUCK, "hour 10")
+        handheld.sync(DUCK)
+        handheld.play(DUCK, "hour 11")
+        handheld.sync(DUCK)
+        phone.sync(SWAN)
+        assertEquals("hour 11", phone.saveIn(SWAN))
+        assertTrue(phone.questions.isEmpty() && handheld.questions.isEmpty())
+    }
+
+    @Test
+    fun aNoteThatRommRefusesOnlyAsks() {
+        val phone = device("phone", DUCK)
+        val handheld = device("handheld", DUCK)
+        phone.play(DUCK, "hour 10")
+        phone.sync(DUCK)
+        romm.noteRefusal = RommException.Http(404, "gone")
+        handheld.sync(DUCK)
+        handheld.play(DUCK, "hour 11")
+        handheld.sync(DUCK)
+        phone.sync(DUCK)
+        assertEquals("hour 10" to 1, phone.saveIn(DUCK) to phone.questions.size)
     }
 
     /** The phone's save goes up after the handheld looked, and before its upload. */
     @Test
     fun progressThatComesDuringTheUploadIsAskedAbout() {
-        val phone = device("phone", SWAN, same = true)
+        val phone = device("phone", DUCK)
         val handheld = device("handheld", DUCK)
         handheld.play(DUCK, "hour 10")
         handheld.sync(DUCK)
-        phone.sync(SWAN)
-        phone.play(SWAN, "hour 20")
+        phone.sync(DUCK)
+        phone.play(DUCK, "hour 20")
         handheld.play(DUCK, "hour 11")
-        romm.beforeUpload = { phone.syncNow(SWAN) }
+        romm.beforeUpload = { phone.syncNow(DUCK) }
         handheld.sync(DUCK)
         assertEquals("hour 20", romm.newest)
         assertEquals("phone", handheld.questions.single().remoteDevice)
     }
-
-    @Test
-    fun progressOfAnotherEmulatorElsewhereIsOfferedAtTheStart() {
-        val phone = device("phone", SWAN, same = true)
-        val handheld = sharedAndApart(phone)
-        val offer = assertIs<LaunchDecision.Offer>(handheld.start(DUCK)).games.single()
-        assertEquals("phone" to false, offer.remote.originDeviceId to offer.conflict)
-        // A sync alone neither takes it nor asks.
-        handheld.sync(DUCK)
-        assertEquals("hour 10" to 0, handheld.saveIn(DUCK) to handheld.questions.size)
-        handheld.play(DUCK, "hour 11")
-        assertEquals(true, assertIs<LaunchDecision.Offer>(handheld.start(DUCK)).games.single().conflict)
-    }
-
-    @Test
-    fun aSaveThatRommLostIsAskedAboutWhenAnotherDeviceHasProgress() {
-        val phone = device("phone", SWAN)
-        val handheld = device("handheld", DUCK)
-        handheld.play(DUCK, "duck 1")
-        handheld.sync(DUCK)
-        romm.delete(DUCK)
-        phone.play(SWAN, "swan 1")
-        phone.sync(SWAN)
-        handheld.sync(DUCK)
-        assertEquals("swan 1" to 1, romm.newest to handheld.questions.size)
-    }
-
-    /** The handheld runs a version that sent its save without a question. */
-    @Test
-    fun aSaveWhoseDeviceNeverHadTheOneHereIsAskedAbout() {
-        val phone = device("phone", SWAN, DUCK, same = true)
-        val handheld = sharedAndApart(phone)
-        handheld.play(DUCK, "hour 11")
-        runBlocking { romm.uploadSave(upload("handheld", DUCK, "hour 11")) }
-        phone.sync(SWAN)
-        assertEquals("hour 20" to 1, phone.saveIn(SWAN) to phone.questions.size)
-    }
-
-    private fun upload(
-        device: String,
-        layout: String,
-        text: String,
-    ) = SaveUpload(
-        1,
-        layout,
-        "1",
-        "autosave",
-        device,
-        "#$text",
-        null,
-        "save.srm",
-        File(dir, "sent").apply { writeText(text) },
-        overwrite = true,
-    )
 
     /** The phone keeps two lines apart, and the handheld goes on with one of them. */
     @Test
@@ -346,33 +361,6 @@ class TwoEmulatorsTest {
         assertTrue(phone.questions.isEmpty() && handheld.questions.isEmpty())
     }
 
-    /** Each device has one emulator, and another playthrough in it. One question on each settles that. */
-    @Test
-    fun twoPlaythroughsOnTwoDevicesAskOnceOnEach() {
-        val phone = device("phone", SWAN)
-        val handheld = device("handheld", DUCK)
-        phone.play(SWAN, "swan 1")
-        phone.sync(SWAN)
-        handheld.play(DUCK, "duck 1")
-        handheld.sync(DUCK)
-        assertEquals(1, handheld.questions.size)
-        handheld.answer(DUCK, Choice.KEEP_DEVICE)
-        handheld.sync(DUCK)
-        phone.play(SWAN, "swan 2")
-        phone.sync(SWAN)
-        assertEquals(1, phone.questions.size)
-        phone.answer(SWAN, Choice.KEEP_DEVICE)
-        phone.sync(SWAN)
-        repeat(3) { round ->
-            phone.play(SWAN, "swan 2.$round")
-            phone.sync(SWAN)
-            handheld.play(DUCK, "duck 2.$round")
-            handheld.sync(DUCK)
-        }
-        assertEquals("swan 2.2" to "duck 2.2", phone.saveIn(SWAN) to handheld.saveIn(DUCK))
-        assertTrue(phone.questions.isEmpty() && handheld.questions.isEmpty())
-    }
-
     /** The tablet keeps the same save everywhere, while the phone it shares RomM with keeps two lines. */
     @Test
     fun aLineKeptApartElsewhereIsNoNewerSaveHere() {
@@ -392,22 +380,6 @@ class TwoEmulatorsTest {
         phone.sync(DUCK)
         tablet.sync(DUCK)
         assertEquals("duck 2" to 0, tablet.saveIn(DUCK) to tablet.questions.size)
-    }
-
-    @Test
-    fun bothDevicesCanKeepTheSameInDifferentEmulators() {
-        val phone = device("phone", SWAN, same = true)
-        val handheld = device("handheld", DUCK, same = true)
-        repeat(3) { hour ->
-            phone.play(SWAN, "hour $hour.1")
-            phone.sync(SWAN)
-            handheld.sync(DUCK)
-            handheld.play(DUCK, "hour $hour.2")
-            handheld.sync(DUCK)
-            phone.sync(SWAN)
-            assertEquals("hour $hour.2", phone.saveIn(SWAN))
-        }
-        assertTrue(phone.questions.isEmpty() && handheld.questions.isEmpty())
     }
 
     /** Both emulators count the same saves as theirs here, as two that share a layout do. */

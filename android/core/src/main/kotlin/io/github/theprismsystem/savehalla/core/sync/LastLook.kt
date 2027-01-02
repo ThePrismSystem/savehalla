@@ -8,7 +8,6 @@ import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.withConflict
-import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.NEWEST_LAST
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -16,7 +15,6 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
-import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** What the shared slot says of a save that is about to go up. */
@@ -47,7 +45,6 @@ internal sealed interface SlotNow {
 class LastLook internal constructor(
     private val source: SaveSource,
     private val deviceId: String,
-    private val definition: EmulatorDefinition,
     private val listed: RemoteView?,
     private val viewOf: (List<RommSave>, List<RommState>) -> RemoteView,
 ) {
@@ -60,19 +57,28 @@ class LastLook internal constructor(
     ): SlotNow {
         val rows = rowsOf(target.romId) ?: return SlotNow.Free(hasContent = false)
         val slot = viewOf(rows, emptyList()).slots[target.romId] ?: SlotSaves()
-        val family = SaveFamilies.layoutsWith(definition.layout, target.game.platform.orEmpty())
-        val news =
-            listOfNotNull(slot.newest, slot.unseen(record, family, deviceId))
-                .filterNot { isKnown(it, record) }
-                .maxWithOrNull(NEWEST_LAST)
+        val news = slot.newest?.takeUnless { isKnown(it, record) }
         val same = slot.holding(hash)
-        // A save the player chose has to be above all others, so that every device takes it.
-        val isThere = if (isKept) same == slot.head else same == slot.newest || slot.own.isEmpty()
         return when {
-            same != null && isThere -> SlotNow.Has(same)
+            same != null && slot.isOnTop(same, record, isKept) -> SlotNow.Has(same)
             news != null -> SlotNow.Taken(news)
             else -> SlotNow.Free(hasContent = same != null)
         }
+    }
+
+    /**
+     * Whether RomM needs no new row for a save it has as [same]. One that the player chose has to be above all others,
+     * and one put back on purpose above the later save that it replaced here. Without a save of its own in RomM, an
+     * emulator has the other's.
+     */
+    private fun SlotSaves.isOnTop(
+        same: RommSave,
+        record: GameRecord?,
+        isKept: Boolean,
+    ): Boolean {
+        val replaced = synced(record)
+        val isCurrent = replaced == null || NEWEST_LAST.compare(same, replaced) >= 0
+        return if (isKept) same == head else isCurrent && (same == newest || own.isEmpty())
     }
 
     internal suspend fun noteHad(save: RommSave) = source.noteHad(save, deviceId)
@@ -101,18 +107,25 @@ class LastLook internal constructor(
 
     private fun RommSave.isAsIn(other: RommSave) = id == other.id && updatedAt == other.updatedAt
 
+    /** The states of the game looked at last. All of its states go up in one turn, so one look does for them. */
+    private var states: Pair<Int, List<RommState>>? = null
+
+    private suspend fun statesOf(romId: Int): List<RommState> =
+        viewOf(emptyList(), source.states(listOf(romId))).states[romId].orEmpty()
+
     /** RomM's version of [state] when it's another one than the run was decided over. */
     internal suspend fun newer(state: StateTarget): RommState? {
         val romId = state.target.romId
+        val seen = states?.takeIf { it.first == romId } ?: (romId to statesOf(romId))
+        states = seen
         val name = state.path.substringAfterLast('/')
-        val now = viewOf(emptyList(), source.states(listOf(romId))).states[romId]?.find { it.fileName == name }
         val before = listed?.states?.get(romId)?.find { it.fileName == name }
-        return now?.takeIf { it.version != before?.version }
+        return seen.second.find { it.fileName == name }?.takeIf { it.version != before?.version }
     }
 }
 
 /**
- * As [SaveSource.noteHad], unless RomM knows. Without it, another device can only ask about a save that it could have
+ * As [SaveSource.noteHad], unless RomM knows. Without the note, another device asks about a save that it could have
  * taken, so a failure stops nothing.
  */
 internal suspend fun SaveSource.noteHad(

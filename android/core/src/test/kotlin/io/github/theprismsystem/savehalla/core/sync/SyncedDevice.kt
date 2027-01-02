@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
@@ -55,6 +56,9 @@ class SyncedDevice(
     private var clock = 1_800_000_000_000L
     private val file = gci(gshe)
 
+    /** Nothing that comes down can be put in place. */
+    var refusesRestores = false
+
     val questions: Collection<Conflict> get() = records.read().conflicts.values
 
     private fun definition(layout: String) =
@@ -87,6 +91,7 @@ class SyncedDevice(
                 request: RestoreRequest,
                 unit: File,
             ): RestoreResult {
+                if (refusesRestores) return RestoreResult.Refused(Refusal.Uncollected("no space"))
                 val to = File(request.collect.saveRoot, file)
                 request.note(to.path)
                 to.parentFile.mkdirs()

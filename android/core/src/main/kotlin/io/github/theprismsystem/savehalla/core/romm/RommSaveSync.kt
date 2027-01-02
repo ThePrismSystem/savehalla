@@ -26,8 +26,8 @@ interface SaveSource {
     )
 
     /**
-     * Tells RomM that [deviceId] has the same save, without a download. A save that goes up from there then counts
-     * as later than this one.
+     * Tells RomM that [deviceId] has the save, or that the player kept the one there over it. A save that goes up from
+     * there then counts as later than this one.
      */
     suspend fun noteHad(
         id: Int,
@@ -61,15 +61,16 @@ class RommSaveSync internal constructor(
         }
 
     /**
-     * Downloads the save as it was uploaded, the unit sigil restores, into [into]. RomM records
-     * that [deviceId] holds it, so the next upload from this device isn't refused.
+     * Downloads the save as it was uploaded, the unit sigil restores, into [into]. RomM records that [deviceId] has it
+     * only once [noteHad] says so: until the save is in place, the device doesn't.
      */
     override suspend fun downloadSave(
         id: Int,
         deviceId: String,
         into: File,
     ) {
-        api.download(api.url("api/saves/$id/content").addQueryParameter("device_id", deviceId).build(), into)
+        val url = api.url("api/saves/$id/content").addQueryParameter("device_id", deviceId)
+        api.download(url.addQueryParameter("optimistic", "false").build(), into)
     }
 
     override suspend fun downloadState(

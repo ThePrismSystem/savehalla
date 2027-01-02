@@ -29,6 +29,9 @@ class RommSlots :
     /** Run once at the next upload, before RomM sees it. */
     var beforeUpload: suspend () -> Unit = {}
 
+    /** The devices whose labels don't arrive, as of an older version or after a failed request. */
+    var withoutLabel = emptySet<String>()
+
     /** Why RomM won't list its saves, if it won't. */
     var refusal: RommException? = null
 
@@ -79,7 +82,7 @@ class RommSlots :
                         upload.romId,
                         upload.emulator,
                         upload.deviceId,
-                        isSeparate = upload.isSeparate,
+                        isShared = upload.isShared && upload.deviceId !in withoutLabel,
                     )
                 same.id == head?.id -> same
                 else -> same.copy(updatedAt = tick())
@@ -105,7 +108,6 @@ class RommSlots :
     ) {
         val save = rows.single { it.id == id }
         into.writeText(contentOf(save))
-        put(save.copy(syncedBy = save.syncedBy + deviceId))
     }
 
     override suspend fun noteHad(

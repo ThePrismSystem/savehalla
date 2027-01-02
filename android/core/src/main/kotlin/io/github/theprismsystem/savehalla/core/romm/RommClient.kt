@@ -177,13 +177,13 @@ private suspend fun RommHttp.label(
     save: SaveDto,
     upload: SaveUpload,
 ): RommSave {
-    val ours = listOfNotNull(upload.played?.label, RommSave.SEPARATE.takeIf { upload.isSeparate })
+    val ours = listOfNotNull(upload.played?.label, RommSave.SHARED.takeIf { upload.isShared })
     if (ours.isEmpty()) return save.toSave()
-    val labels = save.labels.orEmpty().filterNot { Played.isLabel(it) || it == RommSave.SEPARATE } + ours
+    val labels = save.labels.orEmpty().filterNot { Played.isLabel(it) || it == RommSave.SHARED } + ours
     val body = jsonBody(LabelsDto.serializer(), LabelsDto(labels))
     return try {
         check(send(url("api/saves/${save.id}/labels").build()) { put(body) })
-        save.toSave().copy(played = upload.played, isSeparate = upload.isSeparate)
+        save.toSave().copy(played = upload.played, isShared = upload.isShared)
     } catch (_: RommException) {
         save.toSave()
     }

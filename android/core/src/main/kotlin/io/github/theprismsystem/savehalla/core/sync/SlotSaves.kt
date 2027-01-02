@@ -47,9 +47,13 @@ data class SlotSaves(
     }
 
     /**
-     * Whether [next] carries on the save that [record] tells of, so that it can take its place unasked. It does in
-     * the same layout, and in another one when the device it's from had that save. RomM can also have moved an old
-     * save up again, as versions of SaveHalla before 0.1.0-beta.3 made it do.
+     * Whether [next] was built on the save that [record] tells of, so that it can take its place unasked. That goes
+     * from row to row, in the order RomM got them: the device that made one had an earlier one of the line. A row in
+     * another layout than that one counts only when its device keeps the saves of all emulators the same. RomM knows
+     * which devices had a save, and not in which emulator, so a device with two playthroughs would pass for one.
+     *
+     * RomM can have dropped the save here, or not know who made [next]. Then only the layout tells. A row that is older
+     * than the save here was moved up again, as versions of SaveHalla before 0.1.0-beta.3 made RomM do.
      */
     internal fun carriesOn(
         next: RommSave,
@@ -57,81 +61,43 @@ data class SlotSaves(
         layout: String,
         deviceId: String,
     ): Boolean {
-        val before = holding(record.base)
-        val layouts =
-            before.map { it.emulator }.ifEmpty { listOf(record.syncedLayout ?: record.layout ?: layout) }
-        val isKnown = next.originDeviceId == deviceId || before.any { next.originDeviceId in it.syncedBy }
-        return before.none { it.id > next.id } &&
-            (next.emulator in layouts || (before.isNotEmpty() && isKnown && !next.isSeparate))
+        val base = synced(record)
+        if (base == null || next.originDeviceId == null) {
+            val here = base?.emulator ?: record.syncedLayout ?: record.layout ?: layout
+            return next.emulator == here && (base == null || next.id > base.id)
+        }
+        val line = mutableListOf(base.copy(syncedBy = base.syncedBy + deviceId))
+        all.filter { it.id > base.id && NEWEST_LAST.compare(it, base) > 0 }.sortedWith(NEWEST_LAST).forEach { row ->
+            if (line.any { row.isBuiltOn(it) }) line += row
+        }
+        return line.any { it.id == next.id }
     }
 
-    /**
-     * The newest save of another emulator of the [family] that this device never had, when it's later than what this
-     * emulator has in RomM, as [record] tells. It can be the player's progress. It isn't when its device keeps the
-     * emulators apart. Nor when this emulator's saves went over that one's before, and its device never took any of
-     * them: the two are different playthroughs.
-     */
-    internal fun unseen(
-        record: GameRecord?,
-        family: Set<String>,
-        deviceId: String,
-    ): RommSave? {
-        val last = (own + holding(record?.base)).maxWithOrNull(NEWEST_LAST)
-        return others
-            .filter { it.emulator in family && !it.isSeparate && !it.wasOn(deviceId) }
-            .filter { last == null || NEWEST_LAST.compare(it, last) > 0 }
-            .filterNot(::isOtherPlaythrough)
-            .maxWithOrNull(NEWEST_LAST)
-    }
-
-    private fun isOtherPlaythrough(theirs: RommSave): Boolean {
-        val line = others.filter { it.originDeviceId == theirs.originDeviceId && it.emulator == theirs.emulator }
-        val wasPassed = newest?.let { ours -> line.any { NEWEST_LAST.compare(it, ours) < 0 } } == true
-        return wasPassed && theirs.originDeviceId?.let { maker -> own.none { it.wasOn(maker) } } == true
+    private fun RommSave.isBuiltOn(earlier: RommSave): Boolean {
+        val maker = originDeviceId
+        return maker != null && earlier.wasOn(maker) && (isShared || emulator == earlier.emulator)
     }
 }
 
 /**
- * This decision about a save on the device of an emulator with [layout], weighed against the saves in the [slot] that
- * other emulators and devices made. [idle] is its [record] when the save wasn't played since that was noted.
+ * This decision about a save that wasn't played since [record] was noted, in an emulator with [layout]. The [slot] has
+ * what other emulators and devices made since.
  */
 internal fun GameDecision.weighed(
     slot: SlotSaves,
-    record: GameRecord?,
-    idle: GameRecord?,
+    record: GameRecord,
     layout: String,
     deviceId: String,
 ): GameDecision {
     val family = SaveFamilies.layoutsWith(layout, target.game.platform.orEmpty())
-    val unseen = slot.unseen(record, family, deviceId)
+    val isBehind = save == SyncAction.DOWNLOAD && remoteSave != null
     return when {
-        idle == null -> if (unseen != null && save in SENT) asking(unseen) else this
-        save == SyncAction.DOWNLOAD && remoteSave != null ->
-            if (slot.carriesOn(remoteSave, idle, layout, deviceId)) this else asking(remoteSave)
-        save == SyncAction.CONFLICT -> this
-        unseen != null && slot.carriesOn(unseen, idle, layout, deviceId) ->
-            copy(save = SyncAction.NOTHING, remoteSave = unseen, isOffer = true)
-        save == SyncAction.UPLOAD -> sentAgain(unseen, slot.synced(idle), slot.needsNo(idle, layout, family))
+        isBehind && !slot.carriesOn(remoteSave, record, layout, deviceId) -> copy(save = SyncAction.CONFLICT)
+        save == SyncAction.UPLOAD && slot.needsNo(record, layout, family) ->
+            copy(save = SyncAction.NOTHING, remoteSave = slot.synced(record) ?: remoteSave)
         else -> this
     }
 }
-
-/** What becomes of a save that wasn't played, and that this emulator has no row for. RomM can have it as [inRomm]. */
-private fun GameDecision.sentAgain(
-    unseen: RommSave?,
-    inRomm: RommSave?,
-    isNeedless: Boolean,
-) = when {
-    isNeedless -> copy(save = SyncAction.NOTHING, remoteSave = inRomm ?: remoteSave)
-    // RomM lost the save, and has progress of another device.
-    unseen != null -> asking(unseen)
-    else -> this
-}
-
-private fun GameDecision.asking(about: RommSave) = copy(save = SyncAction.CONFLICT, remoteSave = about)
-
-/** What sends the save, now or after an answer. */
-private val SENT = setOf(SyncAction.UPLOAD, SyncAction.CONFLICT)
 
 private fun RommSave.wasOn(device: String): Boolean = originDeviceId == device || device in syncedBy
 

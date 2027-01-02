@@ -146,7 +146,7 @@ class LaunchCheck(
             // A question about the save last synced isn't about a newer one. The sync after the game asks it.
             val base = known[it.target.game.path].forRom(it.target.romId)?.base
             val newer = it.remoteSave != null && SyncedBase.of(it.remoteSave) != base
-            val asks = it.save == SyncAction.DOWNLOAD || it.isOffer || (it.save == SyncAction.CONFLICT && newer)
+            val asks = it.save == SyncAction.DOWNLOAD || (it.save == SyncAction.CONFLICT && newer)
             it.remoteSave?.takeIf { asks }?.let { save ->
                 LaunchOffer(
                     it.target,

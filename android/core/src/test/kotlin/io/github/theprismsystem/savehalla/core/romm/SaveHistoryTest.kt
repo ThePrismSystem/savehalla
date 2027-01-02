@@ -52,23 +52,23 @@ class SaveHistoryTest {
         }
 
     @Test
-    fun aSaveKeptApartSaysSoInItsLabels() =
+    fun aSaveKeptTheSameSaysSoInItsLabels() =
         runBlocking {
-            answer(200, SAVE.replaceFirst("{", """{"labels":["mine","${RommSave.SEPARATE}"],"""))
+            answer(200, SAVE.replaceFirst("{", """{"labels":["mine","${RommSave.SHARED}"],"""))
             answer(200, SAVE)
             val body = File(dir, "l.zip").also { it.writeText("save") }
-            val upload = SaveUpload(12, "l", "1", "autosave", "dev-9", "c0ffee", 10, "L.zip", body, isSeparate = true)
+            val upload = SaveUpload(12, "l", "1", "autosave", "dev-9", "c0ffee", 10, "L.zip", body, isShared = true)
             val saved = client.uploadSave(upload)
-            assertEquals(null to true, saved.played to saved.isSeparate)
+            assertEquals(null to true, saved.played to saved.isShared)
             server.takeRequest()
             val labels = requireNotNull(server.takeRequest().body).utf8()
-            assertEquals("""{"labels":["mine","${RommSave.SEPARATE}"]}""", labels)
+            assertEquals("""{"labels":["mine","${RommSave.SHARED}"]}""", labels)
             answer(200, "[${SAVE.replaceFirst("{", labels.dropLast(1) + ",")}]")
             assertTrue(
                 client.sync
                     .saves(listOf(12), "autosave", "dev-1")
                     .single()
-                    .isSeparate,
+                    .isShared,
             )
         }
 
