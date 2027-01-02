@@ -527,8 +527,11 @@ class GameUploaderTest {
         val eboot = game("Quest.gba", "gba")
         uploads.there += "Quest.gba"
         assertEquals(emptyList(), run(eboot).uploaded)
-        assertEquals(UploadNote.Failed("RomM has another file with this name", again = false), noteFor(eboot))
+        assertEquals(UploadNote.Failed("RomM has another file with this name", again = true), noteFor(eboot))
         assertEquals(emptyMap(), records.read().games)
+        // Once the player has removed that one, this one goes.
+        uploads.there.clear()
+        assertEquals(listOf(eboot.path), run(eboot).uploaded)
     }
 
     @Test
@@ -563,5 +566,14 @@ class GameUploaderTest {
         uploads.platforms = listOf(dsi)
         run(game("Other.nds", "nds"))
         assertEquals("8 Other.nds null", uploads.sent.last())
+    }
+
+    /** RomM can have it under its folder's name. Sent, it would be there twice. */
+    @Test
+    fun aDiscRommHasTheSheetOfWaitsForTheAnswer() {
+        val cue = disc(name = "disc")
+        catalog = RommCatalog(listOf(rom(40, "Crazy Taxi", "psx", setOf("md5-disc.cue"))))
+        run(cue)
+        assertEquals(emptyList(), uploads.sent)
     }
 }

@@ -3,11 +3,14 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.library.FileHashes
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchAnswers
+import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import java.io.File
@@ -35,19 +38,24 @@ class MatchedGamesTest : EmulatorSyncFixture() {
         titleId: String?,
     ) = CatalogRom(id, name, name, "dc", titleId, emptyList(), null, setOf("m", "s"), setOf(90, 1000))
 
-    private fun sheet(path: String) =
-        LocalGame(
-            path,
-            90,
-            1,
-            "dreamcast",
-            GameIdentity("dreamcast", "MK-51000", "MK-51000", "MK-51000", 0),
-            hashes,
-            savedIn = setOf(flycast),
-        )
+    private fun sheet(
+        path: String,
+        titleId: String? = "MK-51000",
+    ) = LocalGame(
+        path,
+        90,
+        1,
+        "dreamcast",
+        titleId?.let { GameIdentity("dreamcast", it, it, it, 0) },
+        hashes,
+        savedIn = setOf(flycast),
+    )
 
-    private fun synced(path: String) {
-        library.write(LibraryIndex(listOf(sheet(path))))
+    private fun synced(
+        path: String,
+        file: LocalGame = sheet(path),
+    ) {
+        library.write(LibraryIndex(listOf(file)))
         val game = GameKey(flycast, path)
         val conflict = Conflict(path, 5, flycast, remoteId = 50)
         records.update {
@@ -67,9 +75,7 @@ class MatchedGamesTest : EmulatorSyncFixture() {
         .first
         .map { it.romId }
 
-    private fun scanner() =
-        io.github.theprismsystem.savehalla.core.library
-            .LibraryScanner(listOf(definition), identifier)
+    private fun scanner() = LibraryScanner(listOf(definition), identifier)
 
     @Test
     fun aDiscSyncedAsAnotherGameIsLetGo() {
@@ -93,6 +99,57 @@ class MatchedGamesTest : EmulatorSyncFixture() {
         assertEquals(listOf(5), targets(romOf(5, "Sonic", "MK-51000")))
         assertEquals("h", records.read().games[key]?.contentHash)
         assertEquals(setOf(ConflictKey(key)), records.read().conflicts.keys)
+    }
+
+    /**
+     * Without an ID on both sides, nothing tells a right match of beta.1 from a wrong one. The player is asked, and
+     * until then nothing syncs and nothing is forgotten.
+     */
+    @Test
+    fun aDiscOnlyItsSheetTellsAboutIsAskedAbout() {
+        val cases =
+            listOf(
+                sheet(path) to romOf(5, "Crazy Taxi", null),
+                sheet(path, titleId = null) to taxi,
+                sheet(path, titleId = null) to romOf(5, "Sonic Adventure", null),
+            )
+        cases.forEach { (file, rom) ->
+            synced(path, file)
+            val before = records.read()
+            val (targets, asks) =
+                MatchedGames(stores, scanner().reader).targets(definition, flycast, RommCatalog(listOf(rom)))
+            assertEquals(emptyList(), targets)
+            assertEquals(listOf(path), asks)
+            assertEquals(before, records.read())
+        }
+        // The answer goes on with what was synced.
+        stores.answers.write(MatchAnswers(mapOf(path to 5)))
+        assertEquals(listOf(5), targets(romOf(5, "Sonic Adventure", null)))
+        assertEquals("h", records.read().games[key]?.contentHash)
+    }
+
+    /** Beta.1 didn't read a region in (J), and matched such a file with the American game by its name. */
+    @Test
+    fun aGameOfAnotherRegionIsLetGo() {
+        val name = "/games/Quest (J).chd"
+        val usa = romOf(5, "Quest (USA).chd", null).copy(hashes = setOf("other"))
+        synced(name, sheet(name, titleId = null))
+        assertEquals(emptyList(), targets(usa))
+        assertEquals(SyncRecords(), records.read())
+        // The very file RomM has is the game, whatever its name says.
+        synced(name, sheet(name, titleId = null))
+        assertEquals(listOf(5), targets(usa.copy(hashes = setOf("m"))))
+        assertEquals(setOf(GameKey(flycast, name)), records.read().games.keys)
+    }
+
+    @Test
+    fun aLargeFileThatWasNotReadIsNotLetGo() {
+        val name = "/games/Blue.chd"
+        val unread = sheet(name).copy(hashes = null, size = 90)
+        val rom = romOf(5, "Blue Hedgehog", "MK-1")
+        assertEquals(false, Matcher.cannotBe(unread, rom))
+        assertEquals(true, Matcher.cannotBe(unread.copy(size = 91), rom))
+        assertEquals(true, Matcher.cannotBe(unread.copy(hashes = hashes), rom))
     }
 
     @Test

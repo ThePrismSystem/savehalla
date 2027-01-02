@@ -46,7 +46,8 @@ val MatchResult.roms: List<CatalogRom>
 /**
  * Finds a local game in RomM: the player's answer first, then the file's hash, then its game ID on
  * the same platform, then its name. A file too large to hash during the scan is hashed only when the
- * ID gives no single answer. A playlist or sheet never goes by its hash, as [LocalGame.isSheet] says.
+ * ID gives no single answer. The hash of a playlist or sheet only leads to a question, as many games can have the
+ * same one ([LocalGame.isSheet]).
  *
  * On systems whose games all have IDs, the name comes before the hash. The hash is then only for a RomM
  * game of the same size whose ID isn't known. With [thorough], as before a game is sent to RomM, any
@@ -60,8 +61,14 @@ class Matcher(
         game: LocalGame,
         catalog: RommCatalog,
         answers: MatchAnswers,
+    ): MatchResult =
+        answered(game, catalog, answers)
+            ?: found(game, catalog).let { if (it == MatchResult.NotInRomm) bySheet(game, catalog) else it }
+
+    private fun found(
+        game: LocalGame,
+        catalog: RommCatalog,
     ): MatchResult {
-        answered(game, catalog, answers)?.let { return it }
         // What its hash says is settled once it has one. A sheet has none to go by.
         val isHashed = game.hashes != null || game.isSheet
         return game.hashes?.let { byHash(game, it, catalog) }
@@ -71,6 +78,16 @@ class Matcher(
             } else {
                 byIdOrLateHash(game, catalog).let { if (it == MatchResult.NotInRomm) byTitle(game, catalog) else it }
             }
+    }
+
+    /** The RomM games with the very sheet [game] is, for the player to choose from, also when it is only one. */
+    private fun bySheet(
+        game: LocalGame,
+        catalog: RommCatalog,
+    ): MatchResult {
+        val hashes = if (game.isSheet) ensureHashes(game).hashes else null
+        val same = hashes?.let { catalog.byHash(it, game.platform) }.orEmpty().filterNot { idsDiffer(game, it) }
+        return if (same.isEmpty()) MatchResult.NotInRomm else MatchResult.Several(same)
     }
 
     /**
@@ -111,31 +128,11 @@ class Matcher(
         return (if (hashTells) byLateHash(game, catalog) else null) ?: found
     }
 
-    /** An answer naming a game RomM no longer has counts as no answer. */
-    private fun answered(
-        game: LocalGame,
-        catalog: RommCatalog,
-        answers: MatchAnswers,
-    ): MatchResult? {
-        if (game.path !in answers.byPath) return null
-        val id = answers.byPath[game.path]
-        return if (id == null) {
-            MatchResult.NotInRomm
-        } else {
-            catalog.byId(id)?.let { MatchResult.Matched(it, MatchedBy.ANSWER) }
-        }
-    }
-
     private fun byHash(
         game: LocalGame,
         hashes: FileHashes,
         catalog: RommCatalog,
-    ): MatchResult? =
-        if (game.isSheet) {
-            null
-        } else {
-            matchOf(catalog.byHash(hashes, game.platform).filter { mayBe(game, it) }, MatchedBy.HASH)
-        }
+    ): MatchResult? = if (game.isSheet) null else matchOf(catalog.byHash(hashes, game.platform), MatchedBy.HASH)
 
     private fun byLateHash(
         game: LocalGame,
@@ -175,19 +172,10 @@ class Matcher(
     private fun isDiscOf(
         game: LocalGame,
         rom: CatalogRom,
-    ): Boolean {
-        val isOneOfASet = game.isSheet && rom.sizes.size > 1 && DiscSets.nameWithoutDisc(game.fileName) != null
-        return isOneOfASet && ensureHashes(game).hashes?.let { it.md5 in rom.hashes || it.sha1 in rom.hashes } == true
-    }
-
-    private fun byId(
-        game: LocalGame,
-        catalog: RommCatalog,
-    ): List<CatalogRom> {
-        val platform = game.identity?.platform ?: game.platform
-        val id = idOf(game)
-        return if (platform == null || id.isEmpty()) emptyList() else catalog.byTitleId(platform, id)
-    }
+    ): Boolean =
+        game.isSheet &&
+            isOneOfASet(game, rom) &&
+            ensureHashes(game).hashes?.let { it.md5 in rom.hashes || it.sha1 in rom.hashes } == true
 
     private fun byIdOrLateHash(
         game: LocalGame,
@@ -201,18 +189,58 @@ class Matcher(
     }
 
     companion object {
+        /** An answer naming a game RomM no longer has counts as no answer. */
+        private fun answered(
+            game: LocalGame,
+            catalog: RommCatalog,
+            answers: MatchAnswers,
+        ): MatchResult? {
+            if (game.path !in answers.byPath) return null
+            val id = answers.byPath[game.path]
+            return if (id == null) {
+                MatchResult.NotInRomm
+            } else {
+                catalog.byId(id)?.let { MatchResult.Matched(it, MatchedBy.ANSWER) }
+            }
+        }
+
+        private fun byId(
+            game: LocalGame,
+            catalog: RommCatalog,
+        ): List<CatalogRom> {
+            val platform = game.identity?.platform ?: game.platform
+            val id = idOf(game)
+            return if (platform == null || id.isEmpty()) emptyList() else catalog.byTitleId(platform, id)
+        }
+
         /**
-         * Whether [rom]'s file can be [game], whatever its hash or name says: not for a sheet, and not when both
-         * have an ID and these differ. RomM has one ID for a game of several files, such as the discs of a set.
+         * Whether [game], which didn't match [rom], can't be it: both have an ID and these differ, or their regions
+         * do. A file of the same size that wasn't read for its hash can still be the very one RomM has.
          */
-        internal fun mayBe(
+        internal fun cannotBe(
+            game: LocalGame,
+            rom: CatalogRom,
+        ): Boolean {
+            val isUnread = game.hashes == null && rom.hasSizeOf(game)
+            return !isUnread &&
+                (idsDiffer(game, rom) || !Regions.canBeSame(Regions.inName(game.fileName), rom.allRegions))
+        }
+
+        /** Whether both have an ID and these differ. RomM has one ID for all discs of a set. */
+        private fun idsDiffer(
             game: LocalGame,
             rom: CatalogRom,
         ): Boolean {
             val id = idOf(game).plain()
             val theirs = TitleIds.of(rom).orEmpty().plain()
-            return !game.isSheet && (id.isEmpty() || theirs.isEmpty() || id == theirs || rom.sizes.size > 1)
+            return id.isNotEmpty() && theirs.isNotEmpty() && id != theirs && !isOneOfASet(game, rom)
         }
+
+        /** Whether [game] is named as one disc of a set, and [rom] has several files. */
+        private fun isOneOfASet(
+            game: LocalGame,
+            rom: CatalogRom,
+        ) = rom.sizes.size > 1 && DiscSets.nameWithoutDisc(game.fileName) != null
 
         /** [this] without what only some write in an ID, such as its hyphen. */
         private fun String.plain() = filter { it.isLetterOrDigit() }.lowercase()

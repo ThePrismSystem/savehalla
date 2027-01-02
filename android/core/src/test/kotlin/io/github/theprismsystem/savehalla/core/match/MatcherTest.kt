@@ -477,15 +477,20 @@ class MatcherTest {
     ) = CatalogRom(id, name, name, "dc", titleId, emptyList(), null, setOf(hashes.md5, hashes.sha1), setOf(90, 1000))
 
     @Test
-    fun aSheetIsNeverMatchedByItsHash() {
+    fun theHashOfASheetOnlyLeadsToAQuestion() {
+        val taxi = dreamcastRom(1, "Crazy Taxi")
         listOf("disc.gdi", "disc.CUE", "disc.m3u").forEach { name ->
             val file = sheet("/games/Sonic/$name")
             assertEquals(MatchResult.NotInRomm, match(file, dreamcastRom(1, "Crazy Taxi", "MK-51035")), name)
-            assertEquals(MatchResult.NotInRomm, match(file, dreamcastRom(1, "Crazy Taxi")), name)
-            // Not with its hash yet to be read either, as before a game is sent to RomM.
+            assertEquals(MatchResult.Several(listOf(taxi)), match(file, taxi), name)
+            val unnamed = sheet("/games/Sonic/$name", titleId = "")
+            val known = dreamcastRom(2, "Skies", "MK-52001")
+            assertEquals(MatchResult.Several(listOf(taxi, known)), match(unnamed, taxi, known), name)
+            assertEquals(MatchResult.NotInRomm, match(file, taxi.copy(hashes = setOf("other"))), name)
+            // With its hash yet to be read too, as before a game is sent to RomM.
             val thorough = Matcher(thorough = true) { it.copy(hashes = hashes) }
-            val catalog = RommCatalog(listOf(dreamcastRom(1, "Crazy Taxi")))
-            assertEquals(MatchResult.NotInRomm, thorough.match(file.copy(hashes = null), catalog, MatchAnswers()), name)
+            val late = thorough.match(file.copy(hashes = null), RommCatalog(listOf(taxi)), MatchAnswers())
+            assertEquals(MatchResult.Several(listOf(taxi)), late, name)
         }
     }
 
@@ -514,12 +519,11 @@ class MatcherTest {
         assertEquals(MatchResult.Matched(set, MatchedBy.HASH), match(image, set))
     }
 
+    /** The very same bytes are the same game, whatever ID RomM read from them. */
     @Test
-    fun aHashOfAGameWithAnotherIdIsNoMatch() {
+    fun aFileWithRommsHashIsTheGameWhateverItsId() {
         val other = rom(1, titleId = "00000001", hashes = arrayOf(hashes.md5))
-        assertEquals(MatchResult.NotInRomm, match(game(), other))
-        val written = rom(2, titleId = "4753-4845", hashes = arrayOf(hashes.md5))
-        assertEquals(MatchResult.Matched(written, MatchedBy.HASH), match(game(), other, written))
+        assertEquals(MatchResult.Matched(other, MatchedBy.HASH), match(game(), other))
     }
 
     @Test

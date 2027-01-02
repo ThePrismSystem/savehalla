@@ -39,7 +39,7 @@ data class LocalGame(
 
     /**
      * A playlist or sheet that only names the files of a disc. Many games have the very same one, so what is in it
-     * doesn't tell which game it is.
+     * can hint at a game, but not tell which one it is.
      */
     val isSheet: Boolean get() = path.substringAfterLast('.').lowercase() in SHEETS
 

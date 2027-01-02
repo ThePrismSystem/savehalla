@@ -206,7 +206,7 @@ class GameUploader(
                 records.update { it.copy(failed = it.failed - path, stopped = it.stopped - path) }
                 true
             } else {
-                note(path, upload.file, OTHER_FILE, again = false)
+                note(path, upload.file, OTHER_FILE, again = true)
             }
         } catch (e: RommException.Unauthorized) {
             throw e

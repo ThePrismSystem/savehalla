@@ -98,8 +98,8 @@ private fun GameTarget.isSure(catalog: RommCatalog) = catalog.byId(romId)?.let {
 
 /**
  * Drops what [pkg] synced of a game as one in RomM that it can't be, and what was asked about that. Up to beta.1 a disc
- * was matched by the hash of its sheet, which other games have too. A game the player chose stays, and so does one
- * that other evidence still finds.
+ * was matched by the hash of its sheet, which other games have too, and a file by its name alone when its region was a
+ * short one. A game the player chose stays, and so does one that is still found or asked about.
  */
 private fun SyncStores.forgetWrongMatches(
     pkg: String,
@@ -111,7 +111,7 @@ private fun SyncStores.forgetWrongMatches(
         results
             .filter { (game, match) ->
                 val rom = all.game(pkg, game.path)?.let { catalog.byId(it.romId) }
-                rom != null && game.path !in answers.byPath && rom !in match.roms && !Matcher.mayBe(game, rom)
+                rom != null && game.path !in answers.byPath && rom !in match.roms && Matcher.cannotBe(game, rom)
             }.map { (game, _) -> GameKey(pkg, game.path) }
             .toSet()
     all.copy(
