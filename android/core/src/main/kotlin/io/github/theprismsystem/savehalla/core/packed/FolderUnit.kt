@@ -13,7 +13,8 @@ import java.util.zip.ZipOutputStream
 /**
  * A save unit that SaveHalla makes for a layout sigil doesn't know: a zip of the game's files, each with its time.
  * It is hashed as RomM hashes a zip (assets_handler `hash_zip_contents`). For hakuX, which keeps the Xbox's E: drive
- * as folders, it is the same unit as sigil's (docs/platforms/xbox.md), which sigil makes only from a disk image.
+ * as folders, it is the same unit as sigil's (argosy-sigil's docs/platforms/xbox.md), which sigil makes only from a
+ * disk image.
  */
 object FolderUnit {
     /** One file of a unit. [open] gives what is in it, which can be too large to hold in memory. */

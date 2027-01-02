@@ -67,7 +67,8 @@ class GameUploader(
             val files = DiscFiles.of(file)
             when {
                 platform == null -> noPlatform[game.path] = game.platform.orEmpty()
-                // A playlist's discs go one by one. A sheet needs every track it names.
+                // A playlist isn't sent, and neither are its discs, which the library lists only as part of it.
+                // A sheet needs every track it names.
                 files == null && file.extension.lowercase() != "m3u" -> note(game.path, file, MISSING_TRACK, true)
                 files != null && send(game, platform.id, files) -> sent += game.path to platform.id
             }
