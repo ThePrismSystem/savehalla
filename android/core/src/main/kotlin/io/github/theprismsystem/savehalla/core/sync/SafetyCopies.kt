@@ -33,9 +33,8 @@ data class SafetyCopy(
 class SafetyCopies(
     private val dir: File,
     private val now: () -> Long,
+    private val ages: CopyAges,
     private val shared: SharedCopies? = null,
-    /** Without it no copy's age can be told, so [prune] deletes none. */
-    private val ages: CopyAges? = null,
     /** Null keeps the copies for good. */
     private val keepMs: () -> Long? = { KEEP_MS },
 ) {
@@ -147,10 +146,10 @@ class SafetyCopies(
      * Deletes the copies [keepMs] old or older, unless they are kept for good. Their age is the time since a prune
      * first saw them, as [CopyAges] counts it, whatever the device's clock shows. Those in [pending] stay, as a
      * stopped restore still needs them. One from before a reset stays too: the player chose for how long back then.
-     * A copy named with a time no clock should have shown gets the present one, for the list of older saves.
+     * A copy named with a time no clock should have shown gets the one of its age, so the list of
+     * older saves keeps its order.
      */
     fun prune(pending: Set<String> = emptySet()) {
-        val ages = ages ?: return
         val now = now()
         val known =
             (folders(dir) + folders(shared?.dir)).filter { (folder, _) ->
@@ -163,7 +162,8 @@ class SafetyCopies(
             if (age.getValue(folder.name) >= keep) {
                 folder.deleteRecursively()
             } else if (now >= EARLIEST && atMs !in EARLIEST..now) {
-                val named = freeName("$now-${folder.name.substringAfter('-')}", folder.parentFile)
+                val madeMs = maxOf(now - age.getValue(folder.name), EARLIEST)
+                val named = freeName("$madeMs-${folder.name.substringAfter('-')}", folder.parentFile)
                 if (folder.renameTo(named)) ages.rename(folder.name, named.name)
             }
         }

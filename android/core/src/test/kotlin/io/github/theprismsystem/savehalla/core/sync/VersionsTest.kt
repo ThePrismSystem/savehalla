@@ -49,7 +49,7 @@ class VersionsTest {
     private val runner =
         PullRunner(source, restorer, records, {
             settings
-        }, PullEnvironment(SafetyCopies(safetyDir, { NOW }), { NOW }, File(dir, "tmp")))
+        }, PullEnvironment(safetyIn(safetyDir) { NOW }, { NOW }, File(dir, "tmp")))
     private val run = EmulatorRun(PKG, dolphin, root.path, listOf(gci(gshe)), emptyMap())
     private val entry = FileEntry(gci(gshe), false, 8, 1)
     private val glance =
@@ -214,7 +214,7 @@ class VersionsTest {
         over: Versions = versions,
         game: String = gshe.game.path,
     ): RestoreOutcome {
-        val copy = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).last()
+        val copy = safetyIn(safetyDir) { NOW }.of(gshe.game.path).last()
         return runBlocking { over.restoreCopy(game, copy, PKG) }
     }
 
@@ -225,7 +225,7 @@ class VersionsTest {
         assertEquals(RestoreOutcome.EmulatorRunning, restoreCopy())
         running = false
         assertIs<RestoreOutcome.Failed>(restoreCopy(game = "/games/other.iso"))
-        val manifest = File(SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).last().folder, "manifest.json")
+        val manifest = File(safetyIn(safetyDir) { NOW }.of(gshe.game.path).last().folder, "manifest.json")
         val before = manifest.readText()
         manifest.writeText(before.replace(root.path, "/other/emulator"))
         assertIs<RestoreOutcome.Failed>(restoreCopy())
@@ -242,7 +242,7 @@ class VersionsTest {
     ): RestoreOutcome {
         val card = File(dir, "card").apply { mkdirs() }
         val trust = JsonFileStore(File(dir, "trust.json"), CopyTrust.serializer()) { CopyTrust() }
-        val copies = SafetyCopies(safetyDir, { NOW + SafetyCopies.SETTLED_MS }, SharedCopies({ card }, trust))
+        val copies = safetyIn(safetyDir, SharedCopies({ card }, trust)) { NOW + SafetyCopies.SETTLED_MS }
         val puller =
             PullRunner(source, restorer, records, { settings }, PullEnvironment(copies, { NOW }, File(dir, "tmp")))
         val over = Versions(puller, LocalRootAccess(), { LaunchGlances(listOf(glance)) }, { listOf("GC") }) { running }
@@ -370,7 +370,7 @@ class VersionsTest {
     fun aBackupOfAStateLeavesTheSaveAlone() {
         val state = "StateSaves/GSHE01.s01"
         File(root, state).apply { parentFile.mkdirs() }.writeText("old state")
-        val safety = SafetyCopies(safetyDir, { NOW })
+        val safety = safetyIn(safetyDir) { NOW }
         runBlocking {
             safety.keep(gshe.game.path, root.path, listOf(state)) { from, into -> File(from).copyTo(into) }
         }

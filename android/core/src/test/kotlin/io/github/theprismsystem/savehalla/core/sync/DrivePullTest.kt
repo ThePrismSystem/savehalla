@@ -24,7 +24,7 @@ class DrivePullTest : PullRunnerFixture() {
     private val target = GameTarget(LocalGame("/a.iso", 1, 1, "xbox", halo, null), 1, "/a.iso")
     private val drive = File(root, "hdd.img").apply { writeText("8 GB") }
     private val image = FakeImage()
-    private val safety = SafetyCopies(safetyDir, { NOW })
+    private val safety = safetyIn(safetyDir) { NOW }
     private val puller =
         PullRunner(
             source,

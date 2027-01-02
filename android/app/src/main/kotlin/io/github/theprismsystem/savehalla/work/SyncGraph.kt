@@ -232,16 +232,16 @@ class SyncGraph private constructor(
         SafetyCopies(
             File(filesDir, DataFolder.SAFETY),
             System::currentTimeMillis,
-            SharedCopies(
-                { data.current?.takeIf { data.missing == null }?.let { File(it, DataFolder.SAFETY) } },
-                store("copy-trust.json", CopyTrust.serializer()) { CopyTrust() },
-            ),
             CopyAges(store("copy-ages.json", AgeNotes.serializer()) { AgeNotes() }) {
                 Uptime(
                     Global.getInt(context.contentResolver, Global.BOOT_COUNT, 0),
                     SystemClock.elapsedRealtime(),
                 )
             },
+            SharedCopies(
+                { data.current?.takeIf { data.missing == null }?.let { File(it, DataFolder.SAFETY) } },
+                store("copy-trust.json", CopyTrust.serializer()) { CopyTrust() },
+            ),
         ) { if (settings.read().keepBackups) null else SafetyCopies.KEEP_MS }
 
     /** Where the player keeps SaveHalla's data. */

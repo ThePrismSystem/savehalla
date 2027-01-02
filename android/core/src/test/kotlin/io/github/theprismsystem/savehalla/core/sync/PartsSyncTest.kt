@@ -92,7 +92,7 @@ class PartsSyncTest : ShippedSyncFixture() {
         run(WIIDS)
         val kept =
             runBlocking {
-                SafetyCopies(File(dir, "safety"), { now })
+                safetyIn(File(dir, "safety")) { now }
                     .open("galaxy", "$files/galaxy", listOf(nand, "saves/GameData.bin")) { path, into ->
                         val real = path.replace("$files/galaxy/saves", "${data(WIIDS)}/galaxy/GalaxyData/saves")
                         File(at(real)).copyTo(into)

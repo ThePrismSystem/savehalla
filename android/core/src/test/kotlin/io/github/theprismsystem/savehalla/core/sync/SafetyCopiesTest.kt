@@ -22,7 +22,7 @@ class SafetyCopiesTest {
     private var boot = 1
     private val agesFile = File(dir.parentFile, "${dir.name}-ages.json")
     private val ages = CopyAges(JsonFileStore(agesFile, AgeNotes.serializer()) { AgeNotes() }) { Uptime(boot, up) }
-    private val copies = SafetyCopies(dir, { now }, ages = ages)
+    private val copies = SafetyCopies(dir, { now }, ages)
 
     /** Real time passes, and the clock runs with it. */
     private fun pass(days: Int) {
@@ -239,13 +239,22 @@ class SafetyCopiesTest {
         assertFalse(kept.exists())
     }
 
+    /** The clock can be set back for a game, and the copies must still show which one is the newest. */
     @Test
-    fun withoutAgesNothingIsDeleted() {
+    fun aClockSetBackKeepsTheOrderOfTheCopies() {
+        now = MADE + 100 * DAY_MS
+        val older = assertNotNull(keep("older.gci"))
+        copies.prune()
+        pass(days = 2)
+        assertNotNull(keep("newer.gci"))
+        copies.prune()
         now = MADE
-        val kept = assertNotNull(keep("a.gci"))
-        now += 400 * DAY_MS
-        SafetyCopies(dir, { now }).prune()
-        assertTrue(kept.exists())
+        copies.prune()
+        assertEquals(listOf("newer.gci", "older.gci"), copies.of("/g/gshe.iso").flatMap { it.paths })
+        assertFalse(older.exists())
+        pass(days = 28)
+        copies.prune()
+        assertEquals(listOf("newer.gci"), copies.of("/g/gshe.iso").flatMap { it.paths })
     }
 
     /** A newer version can add a field, and another app can't make a backup unreadable with one. */

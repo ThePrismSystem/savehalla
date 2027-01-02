@@ -24,7 +24,7 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         write(gci, "before the restore")
         val kept =
             runBlocking {
-                SafetyCopies(File(dir, "safety"), { now })
+                safetyIn(File(dir, "safety")) { now }
                     .open(disc.path, root.path, listOf(gci)) { path, into ->
                         File(path).copyTo(into)
                     }.folder

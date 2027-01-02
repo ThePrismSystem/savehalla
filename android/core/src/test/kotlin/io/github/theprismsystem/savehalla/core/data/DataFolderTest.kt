@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
 import io.github.theprismsystem.savehalla.core.sync.Uptime
+import io.github.theprismsystem.savehalla.core.sync.safetyIn
 import io.github.theprismsystem.savehalla.core.upload.UploadRecord
 import io.github.theprismsystem.savehalla.core.upload.UploadRecords
 import kotlinx.coroutines.runBlocking
@@ -46,10 +47,10 @@ class DataFolderTest {
         SafetyCopies(
             File(privateDir, "safety"),
             { now },
-            SharedCopies({ data.current?.takeIf { data.missing == null }?.let { File(it, "safety") } }, trust),
             CopyAges(JsonFileStore(File(privateDir, "ages.json"), AgeNotes.serializer()) { AgeNotes() }) {
                 Uptime(1, uptime())
             },
+            SharedCopies({ data.current?.takeIf { data.missing == null }?.let { File(it, "safety") } }, trust),
         ) { keepMs }
     private val data: DataFolder = DataFolder(privateDir, choice, copies)
 
@@ -245,7 +246,7 @@ class DataFolderTest {
     @Test
     fun withoutAFolderNoBackupMoves() {
         copyOf()
-        val alone = SafetyCopies(File(privateDir, "safety"), { now })
+        val alone = safetyIn(File(privateDir, "safety")) { now }
         assertFalse(alone.moveOut(emptySet()))
         assertEquals(1, alone.of(GAME).size)
         assertFalse(data.moveBackups { emptySet() })
@@ -283,7 +284,7 @@ class DataFolderTest {
             DataFolder(
                 fresh,
                 JsonFileStore(File(fresh, "choice.json"), DataChoice.serializer()) { DataChoice() },
-                SafetyCopies(File(fresh, "safety"), { now }),
+                safetyIn(File(fresh, "safety")) { now },
             )
         assertEquals(FoundData(card, "https://romm.example", "Thor", 1), after.find(card))
         // Not restored, the settings are set aside.
@@ -367,6 +368,15 @@ class DataFolderTest {
         File(privateDir, "safety").deleteRecursively()
         trust.write(CopyTrust(shared = setOf(seal)))
         assertFalse(kept().trusted)
+        // Nor in another place, and there it goes as well.
+        data.use(null)
+        assertFalse(kept().trusted)
+        data.use(card)
+        File(privateDir, "safety").listFiles().orEmpty().forEach { File(it, "manifest.json").setLastModified(1) }
+        move()
+        assertTrue(kept().shared)
+        assertFalse(kept().trusted)
+        data.use(null)
         copies.prune()
         now += SafetyCopies.KEEP_MS
         copies.prune()
@@ -433,7 +443,7 @@ class DataFolderTest {
         val fresh = File(dir, "fresh").apply { mkdirs() }
         val back = JsonFileStore(File(fresh, "settings.json"), Settings.serializer()) { Settings() }
         val chosen = JsonFileStore(File(fresh, "choice.json"), DataChoice.serializer()) { DataChoice() }
-        val after = DataFolder(fresh, chosen, SafetyCopies(File(fresh, "safety"), { now }))
+        val after = DataFolder(fresh, chosen, safetyIn(File(fresh, "safety")) { now })
         assertFailsWith<IOException> {
             after.restore(card) {
                 back.write(it.settings)
