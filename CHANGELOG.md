@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2027-01-02
+
 ### Added
 
 - SaveHalla now supports Iron Lemon, aPS3e Premium, Eden Optimized Nightly and Eden Legacy Nightly. It also finds
@@ -1023,7 +1025,8 @@ Messages and storage:
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.1...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.2...HEAD
+[0.1.0-beta.2]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.1...v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.13...v0.1.0-beta.1
 [0.1.0-alpha.13]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.12...v0.1.0-alpha.13
 [0.1.0-alpha.12]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.11...v0.1.0-alpha.12
