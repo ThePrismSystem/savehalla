@@ -335,6 +335,76 @@ class DataFolderTest {
         assertTrue(kept().trusted)
     }
 
+    /** Another app deleted it, but the folder opens, so its backups must not stay behind unseen. */
+    @Test
+    fun backupsComeAlongFromAFolderThatLostItsMarker() {
+        copyOf()
+        data.use(card)
+        move()
+        File(card, "savehalla.json").delete()
+        data.use(null)
+        assertFalse(kept().shared)
+        assertTrue(kept().trusted)
+    }
+
+    @Test
+    fun aFullCardIsToldUntilACopyWorks() {
+        settings.write(Settings(deviceName = "Thor"))
+        data.use(card)
+        assertEquals(KeptUp.ALL, data.keepUp { emptySet() })
+        assertNull(data.failure.value)
+        settings.write(Settings(deviceName = "Thor 2"))
+        // A folder in the way of the new file, as a card that takes no more would fail too.
+        val inTheWay = File(card, "settings.json.tmp/x").apply { mkdirs() }
+        assertEquals(KeptUp.NOT_NOW, data.keepUp { emptySet() })
+        assertNotNull(data.failure.value)
+        inTheWay.parentFile.deleteRecursively()
+        assertEquals(KeptUp.ALL, data.keepUp { emptySet() })
+        assertNull(data.failure.value)
+        assertEquals("Thor 2", data.find(card)?.deviceName)
+    }
+
+    @Test
+    fun anotherFolderEndsTheFailure() {
+        settings.write(Settings(deviceName = "Thor"))
+        data.use(card)
+        settings.write(Settings(deviceName = "Thor 2"))
+        File(card, "settings.json.tmp/x").mkdirs()
+        data.keepUp { emptySet() }
+        data.use(null)
+        assertNull(data.failure.value)
+    }
+
+    @Test
+    fun keepingUpWaitsForANewBackupAndForTheFolder() {
+        data.use(card)
+        val first = copyOf()
+        File(first, "manifest.json").setLastModified(now)
+        assertEquals(KeptUp.MORE, data.keepUp { emptySet() })
+        File(first, "manifest.json").setLastModified(now - SafetyCopies.SETTLED_MS)
+        assertEquals(KeptUp.ALL, data.keepUp { emptySet() })
+        assertTrue(kept().shared)
+        card.renameTo(File(dir, "out"))
+        assertEquals(KeptUp.NOT_NOW, data.keepUp { emptySet() })
+        assertNull(data.failure.value)
+    }
+
+    @Test
+    fun aRestoreNamesTheFilesItCouldNotReadAndKeepsThem() {
+        settings.write(Settings(deviceName = "Thor"))
+        data.use(card)
+        File(card, "records.json").writeText("{ damaged")
+        RandomAccessFile(File(card, "answers.json"), "rw").use { it.setLength(3L * 1024 * 1024 * 1024) }
+        File(privateDir, "records.json").writeText("{}")
+        data.restore(card) {}
+        assertEquals(listOf("answers.json", "records.json"), data.unreadable)
+        assertEquals("{ damaged", File(card, "records.json.corrupt").readText())
+        assertTrue(File(card, "answers.json.corrupt").isFile)
+        assertEquals("{}", File(card, "records.json").readText())
+        data.restore(card) {}
+        assertEquals(emptyList(), data.unreadable)
+    }
+
     @Test
     fun aHugeFileInTheFolderIsNotRead() {
         settings.write(Settings(deviceName = "Thor"))

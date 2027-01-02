@@ -9,7 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.withStatesByFile
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 
@@ -36,19 +36,12 @@ internal fun SyncStores.keyStatesByFile(
     definition: EmulatorDefinition,
     targets: List<GameTarget>,
 ) {
-    val known = records.read()
-    val old = targets.filter { !known.game(pkg, it.game.path)?.stateHashes.isNullOrEmpty() }
-    if (old.isEmpty()) return
     records.update { all ->
+        val old = targets.filter { !all.game(pkg, it.game.path)?.stateHashes.isNullOrEmpty() }
         val moved =
             old.associate { target ->
                 val key = GameKey(pkg, target.game.path)
-                key to
-                    all.games.getValue(key).withStatesByFile { path ->
-                        definition
-                            .stateSlot(path.substringAfterLast('/'), target, path.substringBeforeLast('/', ""))
-                            ?.second
-                    }
+                key to all.games.getValue(key).withStatesByFile { definition.stateSlotAt(it, target)?.second }
             }
         all.copy(games = all.games + moved)
     }
@@ -60,8 +53,6 @@ internal fun SyncStores.forgetLaterDiscs(
     targets: List<GameTarget>,
 ) {
     val later = targets.flatMap { it.otherDiscs }.map { GameKey(pkg, it.path) }.toSet()
-    val known = records.read()
-    if (later.none { key -> key in known.games || known.conflicts.keys.any { it.game == key } }) return
     records.update { all ->
         all.copy(games = all.games - later, conflicts = all.conflicts.filterKeys { it.game !in later })
     }
@@ -88,8 +79,6 @@ internal fun SyncStores.giveAddOnsToTheirGames(
         all.games.filterKeys { it in addOns }.mapNotNull { (key, record) ->
             games[addOns[key]]?.maxBy { it.romId == record.romId }?.let { Move(key, record, it) }
         }
-    val known = records.read()
-    if (known.conflicts.keys.none { it.game in addOns } && moves(known).isEmpty()) return
     records.update { all ->
         val moves = moves(all)
         // The last one stands: that of the game's own RomM game, then the newest.
@@ -135,7 +124,6 @@ internal fun SyncStores.leaveAlone(
     val failed = { key: GameKey, record: GameRecord ->
         key.pkg == pkg && key.path in paths && record.errors != GameErrors()
     }
-    if (records.read().games.none { failed(it.key, it.value) }) return
     records.update { all ->
         all.copy(
             games =
@@ -163,14 +151,6 @@ internal fun SyncStores.forgetGoneStates(
 ) {
     val keys = targets.map { GameKey(pkg, it.game.path) }.toSet()
     val gone = { path: String -> path !in snapshot.entries }
-    if (records.read().games.none { (key, game) ->
-            key in keys &&
-                game.errors.states.keys
-                    .any(gone)
-        }
-    ) {
-        return
-    }
     records.update { all ->
         all.copy(
             games =

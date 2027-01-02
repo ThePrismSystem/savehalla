@@ -5,6 +5,8 @@ import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
+private const val SHORT_LIST_MS = 60L * 60 * 1000
+
 /**
  * RomM's games for [platforms]. They are read again when the last read is [maxAgeMs] old or wasn't
  * for all of them. So a newly watched emulator's games match the same day. Otherwise, and when RomM
@@ -18,7 +20,7 @@ suspend fun CatalogSync.upToDate(
     maxAgeMs: Long,
     needed: Set<String> = platforms,
 ): RommCatalog {
-    val isCurrent = { now - times.read().catalogMs < maxAgeMs && covers(platforms) }
+    val isCurrent = { !times.read().catalogMs.isOver(maxAgeMs, now) && covers(platforms) }
     if (isCurrent()) return cached()
     val failedBefore = reads.failure
     return reads.alone {
@@ -29,7 +31,11 @@ suspend fun CatalogSync.upToDate(
             if (!isCurrent()) {
                 val began = times.read()
                 refresh(platforms, resume = maxAgeMs > 0)
-                times.looked(began) { it.copy(catalogMs = now) }
+                // A list that came short counts as read only for an hour. Reading it at each sync could take minutes.
+                val readAt = if (reads.isShort) now - (maxAgeMs - SHORT_LIST_MS).coerceAtLeast(0) else now
+                reads.isShort = false
+                times.looked(began) { it.copy(catalogMs = readAt) }
+                reads.failure = null
             }
         } catch (e: RommException) {
             reads.failure = e

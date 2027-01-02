@@ -6,6 +6,12 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SaveHalla now accepts the certificate of your own authority for RomM, if you installed that authority on the
+  device. If Android does not trust a certificate, SaveHalla now tells you, and it does not offer `http://`.
+- SaveHalla now finds games on RomM's systems New Nintendo 3DS, Nintendo DSi and PSP Minis.
+
 ### Changed
 
 - With Run script as Root, SaveHalla now makes the start file only when you press the button to start the root
@@ -23,6 +29,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   internet connection is down.
 - If a sync waits to try again, SaveHalla now tries immediately when you open the app or when the device
   connects to a different network. Before, it could wait for 5 hours.
+- If only one of two files with the same game ID or name is a hack, a beta, a demo or a prototype, SaveHalla now
+  asks "Which game is this?" before it syncs the save.
 
 ### Fixed
 
@@ -52,6 +60,36 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - The first sync no longer reads the saves of an emulator that is open. It tries again until you close the emulator.
 - If SaveHalla cannot read all saves and you have two files of one game, it no longer uploads the save of one file as
   if the other file had none.
+- SaveHalla no longer takes one Dreamcast game for another because their `.gdi` files are the same. This also
+  applies to `.cue` and `.m3u` files. If only that file agrees, SaveHalla now asks "Which game is this?", and the
+  game does not sync until you answer.
+- In beta.1, the save of a Dreamcast game may have gone to a different Dreamcast game in RomM. SaveHalla cannot
+  move it back. If a save is missing or wrong, look at the older saves of your other Dreamcast games in RomM.
+- SaveHalla now reads short regions in file names, such as `(U)`, `(E)` and `(J)`. Before, a Japanese game could
+  match the American one in RomM.
+- If RomM's `http://` address leads to `https://`, SaveHalla now uses `https://`. Before, the sign-in failed, or
+  SaveHalla was signed out after it.
+- SaveHalla never sends your sign-in or your saves to a different server because of a redirect.
+- You can now paste the address of a page in RomM, such as the sign-in page.
+- If you approve the sign-in without a permission that SaveHalla needs, it now tells you which one.
+- SaveHalla now stays signed in if a firewall in front of RomM refuses a request.
+- If RomM has too many requests, SaveHalla now tries again later.
+- SaveHalla no longer stops when you sign in after a reset of Android's keystore.
+- If the upload of a disc to RomM stops between two tracks, SaveHalla now sends the other tracks later.
+- If RomM has a different file with the same name as your game, the game now shows a note. Before, SaveHalla took it
+  for uploaded.
+- If you sign in to a different server and the device cannot store the sign-in, SaveHalla now keeps what it
+  knows about the old server.
+- SaveHalla now reads RomM's list of games again if RomM sends an empty page before the end.
+- SaveHalla no longer asks you to choose between two entries of one game if only one of them has a file in RomM.
+- If the clock of the device was ahead and you set it back, SaveHalla now finds new games again at the next sync.
+  Before, it waited until the date caught up.
+- If SaveHalla cannot write to the folder for its data, for example because the SD card is full, it now tries
+  again every 15 minutes.
+- If you restore from a folder with a damaged file, SaveHalla now keeps that file with the ending `.corrupt`.
+  Before, it wrote an empty file over it.
+- If you change the folder for SaveHalla's data and the file `savehalla.json` in the old folder is gone, your
+  save backups now move too. Before, they stayed in the old folder.
 
 ## [0.1.0-beta.1] - 2027-01-02
 

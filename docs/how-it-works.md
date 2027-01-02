@@ -547,18 +547,23 @@ SaveHalla matches a file to a RomM game in this order:
    calculates the hash of a file larger than 256 MB only in one case. The game ID did not give a
    match, and RomM has a file whose size agrees. For systems whose games all have an ID (Switch, 3DS,
    Wii U, PS3 and PS Vita), SaveHalla tries the name before the hash. It then calculates the hash only
-   if RomM has a file of the same size without a known ID.
+   if RomM has a file of the same size without a known ID. Different games can
+   have the same playlist or disc sheet (`.m3u`, `.cue` or `.gdi`). If only the hash of such a file agrees,
+   SaveHalla asks you "Which game is this?", unless the game IDs differ.
 3. By game ID: the ID in the game's header is the ID of a RomM game for that system. An example is
    `GSHE01` for a GameCube disc. If the header does not give the ID, SaveHalla can use the ID in the
    name of the file, on the device and in RomM. This applies to the systems whose games all have an ID.
 4. By name: the name of the file agrees with the name of a RomM game for that system. SaveHalla
    ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
-   regions must agree. If SaveHalla knows both game IDs, the IDs must also agree.
+   regions must agree. SaveHalla also reads short regions such as `(U)`, `(E)` and `(J)`. If SaveHalla
+   knows both game IDs, the IDs must also agree. An exception is a later disc of a set, as RomM keeps
+   only one ID for the set.
 
 The Details button of a game on the Status screen tells you how SaveHalla found it in RomM.
 
-If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. You
-can also answer that the game is not in RomM. Its saves then stay on the device.
+If more than one RomM game agrees, SaveHalla asks "Which game is this?" and keeps your answer. It also asks
+if the game ID or the name agrees, but only one of the two files is a hack, a beta, a demo or a prototype by
+the tags in its name. You can also answer that the game is not in RomM. Its saves then stay on the device.
 
 SaveHalla matches a save to a game by the ID in the save's file name or header. It matches a save
 state by the name that the emulator gives it. If SaveHalla cannot read the ID of a game from its
@@ -585,7 +590,9 @@ If "Upload games RomM doesn't have" is on, SaveHalla uploads the games with save
 have. Their saves can then sync. When you turn it on, you must sign in again, because the upload
 needs RomM's permission to add games. The upload runs when you turn it on and two times each day. It
 uses only Wi-Fi or a different unmetered network. Before it sends a game, SaveHalla compares the hash
-of the file with RomM's files, so that RomM does not get a game two times.
+of the file with RomM's files, so that RomM does not get a game two times. If only the hash of a disc sheet agrees, SaveHalla asks you
+"Which game is this?" and does not send the game. If RomM has a different file with the
+same name, SaveHalla does not send the game, and the details of the game show a note.
 
 - SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already
   have the system. If RomM does not have it, the details of the game show a note. SaveHalla tries again
@@ -630,14 +637,17 @@ one screen, all of this is beside the list, or below it if the screen is narrow.
 
 ## What SaveHalla sends to RomM
 
-- When you sign in, SaveHalla sends:
+- When you sign in, SaveHalla first looks for RomM at the address that you typed. If that address leads to
+  `https://` on the same host, SaveHalla uses `https://` from then on. It never sends your sign-in or your saves
+  to a different host because of a redirect. Then SaveHalla sends:
   - a hash of Android's ID for SaveHalla on this device, so that RomM sees the same device after
     you install SaveHalla again
   - the name of the device
   - the name and version of the app
   - the permissions that it asks for: `me.read`, `roms.read`, `platforms.read`, `assets.read`,
     `assets.write`, `devices.read` and `devices.write`. With game uploads on, it also asks for
-    `roms.write` and `tasks.run`.
+    `roms.write` and `tasks.run`. If you approve the sign-in without one of the first seven, SaveHalla
+    does not sign in, and tells you which one is missing.
 - To match games, it asks for the list of systems, the games with their files, and the saves and save
   states in RomM. These show which games have saves.
 - For each upload, it sends the save or save state file, its RomM game, the emulator and its version,

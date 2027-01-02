@@ -35,8 +35,43 @@ class TitleKeyTest {
 
     @Test
     fun regionsComeFromBracketedLists() {
-        assertEquals(setOf("usa", "europe"), TitleKey.regions("Mario Kart (USA, Europe).iso"))
-        assertEquals(emptySet(), TitleKey.regions("Game (Rev 1).iso"))
+        assertEquals(setOf("usa", "europe"), Regions.inName("Mario Kart (USA, Europe).iso"))
+        assertEquals(emptySet(), Regions.inName("Game (Rev 1).iso"))
+    }
+
+    @Test
+    fun goodToolsCodesAreRegions() {
+        assertEquals(setOf("usa"), Regions.inName("Game (U) [!].gba"))
+        assertEquals(setOf("japan"), Regions.inName("Game (J).gba"))
+        assertEquals(setOf("japan", "usa", "europe"), Regions.inName("Game (JUE).gba"))
+        assertEquals(setOf("canada", "china"), Regions.inName("Game (C).gba"))
+        assertEquals(setOf("uk"), Regions.inName("Game (UK).gba"))
+        assertEquals(setOf("hong kong", "sweden"), Regions.inName("Game (Hong Kong, Sweden).gba"))
+    }
+
+    @Test
+    fun languagesAndOtherTagsAreNoRegions() {
+        listOf("(En,Fr,De,No,Nl)", "(PD)", "(Unl)", "(UNK)", "(Disc A)", "(u)", "(JAP)").forEach {
+            assertEquals(emptySet(), Regions.inName("Game $it.gba"), it)
+        }
+    }
+
+    @Test
+    fun rommsRegionsReadAsThoseInNames() {
+        assertEquals(setOf("uk", "netherlands"), Regions.ofRomm(listOf("England", "Holland")))
+        assertEquals(setOf("poland"), Regions.ofRomm(listOf("Poland", "Unlicensed", "Public Domain", "Unknown")))
+    }
+
+    @Test
+    fun variantsAreReadFromTheTags() {
+        listOf("[Hack]", "(Hack)", "[h1]", "[h2C]", "(hack by Someone)").forEach {
+            assertEquals(setOf(Variant.HACK), Variant.inName("Game (USA) $it.gba"), it)
+        }
+        assertEquals(setOf(Variant.BETA, Variant.PROTO), Variant.inName("Game (Beta 2) (Prototype).gba"))
+        assertEquals(setOf(Variant.DEMO), Variant.inName("Game (Demo).gba"))
+        listOf("Hack and Slash", "Game [T+Eng]", "Game (Hong Kong)", "Beta Game (USA)", "Game [!]").forEach {
+            assertEquals(emptySet(), Variant.inName("$it.gba"), it)
+        }
     }
 
     @Test
