@@ -158,7 +158,7 @@ installs a version.
 [Obtainium](https://obtainium.imranr.dev/) can also install SaveHalla and keep it up to date:
 
 1. Add `https://github.com/ThePrismSystem/savehalla` as an app in Obtainium.
-2. Turn on Include prereleases, because all alpha versions are prereleases.
+2. Turn on Include prereleases, because all versions are prereleases at this time.
 
 After you install SaveHalla, open it and do the setup:
 
@@ -223,7 +223,7 @@ saves.
 
 ## Status
 
-SaveHalla is an alpha version, and it can have bugs. All three phases of the design are complete.
+SaveHalla is a beta version, and it can have bugs. All three phases of the design are complete.
 SaveHalla backs up saves and save states to RomM, and copies newer ones to the device with two-way
 sync. It restores older saves, and it can upload games that RomM does not have.
 

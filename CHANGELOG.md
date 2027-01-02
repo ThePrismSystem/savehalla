@@ -6,6 +6,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2027-01-02
+
 ### Added
 
 - SaveHalla now supports 3comp. Azahar and 3comp can use the same save.
@@ -67,6 +69,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If you turn off an emulator, SaveHalla still keeps the saves in your other emulators the same.
 - If a game gets its newest save from RomM when it starts, SaveHalla no longer asks which save to continue with.
 - On Wi-Fi without internet, SaveHalla now copies saves between your emulators too.
+- If you turn off an emulator, the Status screen no longer shows its games as "Waiting to sync" in another
+  emulator that has no save of them.
 - The text about Back up only mode now says that a save on the device also changes if you use a save in another
   emulator.
 - SaveHalla can now update itself on all versions of Android 13. Version 0.1.0-alpha.13 cannot install this
@@ -823,7 +827,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.13...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.1...HEAD
+[0.1.0-beta.1]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.13...v0.1.0-beta.1
 [0.1.0-alpha.13]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.12...v0.1.0-alpha.13
 [0.1.0-alpha.12]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.11...v0.1.0-alpha.12
 [0.1.0-alpha.11]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
