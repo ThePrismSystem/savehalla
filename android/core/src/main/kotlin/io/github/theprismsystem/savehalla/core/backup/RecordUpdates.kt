@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -8,7 +9,8 @@ import java.util.Base64
 
 /**
  * Sigil's state for [identity]'s platform in [layout], as it last left it for [pkg]. Until it leaves a new
- * one, the state alpha.2 shared between packages counts for each package that has synced a game.
+ * one, the state alpha.2 shared between packages counts for each package that has synced a game. So does the one that
+ * beta.1 kept for all GameCube games, for a game without its own.
  */
 fun SyncRecords.sigilStateFor(
     pkg: String,
@@ -16,8 +18,13 @@ fun SyncRecords.sigilStateFor(
     layout: String,
 ): ByteArray? {
     val key = SigilStateKey.of(pkg, identity, layout)
-    val shared = key.copy(pkg = "").takeIf { key.saveId == null && games.keys.any { it.pkg == pkg } }
-    return (sigilState[key] ?: shared?.let(sigilState::get))?.let { Base64.getDecoder().decode(it) }
+    val ofAll = key.copy(saveId = null).takeIf { layout !in DefinitionLoader.packed }
+    val shared = ofAll?.copy(pkg = "")?.takeIf { games.keys.any { it.pkg == pkg } }
+    return listOfNotNull(
+        key,
+        ofAll,
+        shared,
+    ).firstNotNullOfOrNull(sigilState::get)?.let { Base64.getDecoder().decode(it) }
 }
 
 /**

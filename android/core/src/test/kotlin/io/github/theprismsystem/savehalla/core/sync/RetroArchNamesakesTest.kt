@@ -232,6 +232,16 @@ class RetroArchNamesakesTest : RetroArchSyncFixture() {
         identities[name] = GameIdentity("psx", "SCUS-94900", "SCUS-94900", "SCUS-94900", 0)
     }
 
+    /** Android's shared storage finds the track anyway. */
+    @Test
+    fun aSheetThatNamesItsTrackInOtherLettersIsOneGameWithIt() {
+        roms += rom(30, "SCUS-94900", platform = "psx")
+        val track = File(games, "Crash.bin").apply { writeText("track") }
+        val cue = psx("Crash.cue", "FILE \"CRASH.BIN\" BINARY\n")
+        playStation(track, cue)()
+        assertEquals(listOf(30), saves.map { it.romId })
+    }
+
     /** RetroArch's scan of a folder lists the tracks of a disc too. */
     @Test
     fun theFilesOfADiscAreNoOtherGame() {

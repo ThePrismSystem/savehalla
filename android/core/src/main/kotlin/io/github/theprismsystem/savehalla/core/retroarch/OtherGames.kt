@@ -43,14 +43,17 @@ internal class OtherGames(
             names(other, one, besides)
     }
 
-    /** A sheet that can't be read doesn't tell that the file [beside] it is of another game. */
+    /**
+     * A sheet that can't be read doesn't tell that the file [beside] it is of another game. Android's storage doesn't
+     * tell letter case apart.
+     */
     private fun names(
         sheet: File,
         file: File,
         beside: Boolean,
     ): Boolean =
         sheet.extension.lowercase() in SHEETS &&
-            (readOrNull { file.canonicalPath in referencedBy(sheet) } ?: beside)
+            (readOrNull { referencedBy(sheet).any { it.equals(file.canonicalPath, ignoreCase = true) } } ?: beside)
 
     private companion object {
         val SHEETS = setOf("cue", "gdi", "m3u")
