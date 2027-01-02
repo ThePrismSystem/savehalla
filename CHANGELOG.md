@@ -65,6 +65,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- On a small screen, the "Update ready" button is readable again and leaves room for the older saves of a
+  game.
 - Setup now tells you to allow SaveHalla in KernelSU or APatch first. These apps hide root until you do.
 - If the root helper does not start, the Status screen, Settings and the notification now show why.
 - You can now open long notifications to read all of their text.

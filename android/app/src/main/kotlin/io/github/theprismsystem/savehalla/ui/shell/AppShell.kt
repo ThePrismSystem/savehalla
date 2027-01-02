@@ -85,10 +85,11 @@ fun AppShell(
 @Composable
 internal fun TitleRow(
     mode: SyncMode,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     end: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        modifier.heightIn(min = 34.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.ui
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -47,6 +50,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.shell.LEGEND_TAG
+import io.github.theprismsystem.savehalla.ui.status.FOCUS_COLUMN_TAG
 import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
 import io.github.theprismsystem.savehalla.ui.status.PanelPage
 import io.github.theprismsystem.savehalla.ui.status.PanelState
@@ -55,6 +59,7 @@ import io.github.theprismsystem.savehalla.ui.status.StatusActions
 import io.github.theprismsystem.savehalla.ui.status.StatusScreen
 import io.github.theprismsystem.savehalla.ui.status.StatusUiState
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
+import io.github.theprismsystem.savehalla.ui.versions.VersionsUiState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -685,6 +690,32 @@ class StatusScreenDeviceTest {
         // The game chosen before has the focus again.
         gameRow("Hades").assertIsFocused()
         gameRow("Fable").assertDoesNotExist()
+    }
+
+    @Test
+    fun anOpenPageHasRoomOnTheSmallestScreen() {
+        val panel = PanelState()
+        rule.setContent {
+            SaveHallaTheme {
+                // What the app's frame leaves of a screen of 320 x 640 dp.
+                Box(Modifier.requiredSize(188.dp, 594.dp)) {
+                    StatusScreen(
+                        StatusUiState(Summary.AllInRomm, emptyList(), library, emptyMap(), false, now, now),
+                        StatusActions(panel = panel),
+                        onUpdate = {},
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText(text(R.string.action_update_ready)).assertIsDisplayed()
+        header("Xbox").performClick()
+        gameRow("Fable").performClick()
+        rule.runOnIdle {
+            panel.show(library.first { it.title == "Fable" }, PanelPage.OLDER)
+            panel.older = VersionsUiState("Fable", emptyList())
+        }
+        val page = rule.onNodeWithTag(FOCUS_COLUMN_TAG).getUnclippedBoundsInRoot()
+        assertTrue(page.bottom - page.top > 160.dp, "the page has ${page.bottom - page.top}")
     }
 
     private companion object {
