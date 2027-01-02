@@ -278,14 +278,19 @@ class FolderPackerTest {
         assertEquals(emptyList(), collector.cardIds("hakux", drive.path, drive.path))
     }
 
+    /** As when its SD card is pulled out. The rest would go up as a whole save. */
     @Test
-    fun aFileGoneBeforeItIsReadIsLeftOut() {
+    fun aFileGoneBeforeItIsReadFailsTheSave() {
         file("UDATA/4d530064/TitleMeta.xbx", "meta")
         file("UDATA/4d530064/0001/SaveMeta.xbx", "save")
-        val listed = request()
+        val unit = File(dir, "unit.zip")
+        val synced = collect()
+        val listed = request(synced.state)
         File(drive, "UDATA/4d530064/0001/SaveMeta.xbx").delete()
-        val unit = assertIs<CollectResult.Collected>(collector.collect(listed, File(dir, "unit.zip")))
-        assertEquals("ef8f5b0290903f5c341ae1ae5a5b68b2", unit.contentHash)
+        val refused = assertIs<CollectResult.Refused>(collector.collect(listed, File(dir, "again.zip")))
+        assertEquals("UDATA/4d530064/0001/SaveMeta.xbx is gone", assertIs<Refusal.Io>(refused.why).problem)
+        // For a pull, it is a change here as any other.
+        assertIs<RestoreResult.Conflict>(restorer.restore(RestoreRequest(listed, overwriteLocal = false), unit))
     }
 
     @Test
