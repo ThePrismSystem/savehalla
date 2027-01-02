@@ -12,6 +12,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
   copy the newer save to the device. Now it can.
 - SaveHalla no longer shows the popup for a newer save, or writes that save, while a game of the same emulator is
   open. This could occur in emulators that run the game apart from their own screens, such as XenDroid and Asterwake.
+- If a sync or a restore stopped before it wrote a save, SaveHalla could later put the earlier save over your new
+  progress. Now it leaves that save alone.
+- If Android stops a sync, SaveHalla now immediately puts back a save that waits for it. Before, this could wait
+  until the next check.
 
 ## [0.1.0-beta.2] - 2027-01-02
 

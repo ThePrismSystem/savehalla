@@ -34,6 +34,7 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
                         File(path).copyTo(into)
                     }.folder
             }
+        KeptCopy(kept).noteWrite("${root.path}/$gci", added = false)
         write(gci, "half written")
         records.update { it.copy(pendingPutBacks = mapOf(GameKey(pkg, disc.path) to kept.path)) }
         return kept

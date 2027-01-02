@@ -130,13 +130,16 @@ class PutBacks(
     ): Outcome {
         val manifest = kept.whole(read = true)
         val cards = records.read().cardsWith(key)
+        // The files are the player's own, whatever they hold now.
+        val isUntouched = kept.isUnwritten && left(kept) == null
         // Without the card, its files look removed. They wait until it is in.
-        if (isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
+        if (!isUntouched && isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
         val outcome =
             try {
                 val files = reach(kept, manifest, access)
-                if (manifest != null) otherMakers.putBack(key, kept, left(kept), access)
+                if (manifest != null && !isUntouched) otherMakers.putBack(key, kept, left(kept), access)
                 when {
+                    isUntouched -> Outcome.Settled
                     manifest == null -> Outcome.Lost
                     // An earlier version took a folder of many games for one save. The others may be played since.
                     holdsOthers(kept, manifest) -> Outcome.Mixed

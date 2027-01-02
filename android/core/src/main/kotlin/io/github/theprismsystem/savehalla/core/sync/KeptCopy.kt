@@ -133,14 +133,29 @@ internal class KeptCopy(
         val mark = if (added) ADDED else REPLACED
         val name = JSON.encodeToString(String.serializer(), path)
         val line = (if (isOthers) "$OTHERS$name\n" else "") + "$mark$name\n"
+        val isFirst = !wrote
         FileOutputStream(File(folder, WRITES), true).use {
             it.write(line.toByteArray())
             it.fd.sync()
         }
+        // Without the note, the save would count as not written to.
+        if (isFirst) folder.forceNames()
     }
 
     /** Whether a restore got as far as writing a file. */
     val wrote: Boolean get() = File(folder, WRITES).isFile
+
+    /**
+     * Whether the restore stopped before its first write. Each write is noted before it happens, apart from those of the
+     * first versions, whose copies have no hashes.
+     */
+    val isUnwritten: Boolean
+        get() =
+            try {
+                !wrote && manifest().isSealed
+            } catch (_: IOException) {
+                false
+            }
 
     /** The full paths of the files a restore wrote where there were none. */
     fun added(): List<String> = noted(folder, ADDED)
