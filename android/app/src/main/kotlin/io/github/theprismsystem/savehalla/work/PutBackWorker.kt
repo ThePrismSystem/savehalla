@@ -103,6 +103,7 @@ class PutBackWorker(
 }
 
 /** The emulators with a save that waits to go back. */
+@DeviceOnly
 private fun SyncGraph.waitingPutBacks(): List<String> =
     records
         .read()
