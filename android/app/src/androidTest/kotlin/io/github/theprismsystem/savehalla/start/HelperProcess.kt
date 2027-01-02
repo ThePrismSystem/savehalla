@@ -2,10 +2,10 @@ package io.github.theprismsystem.savehalla.start
 
 import android.app.Instrumentation
 import android.os.Environment
-import android.os.ParcelFileDescriptor
 import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.delay
 import java.io.File
 import kotlin.test.assertEquals
@@ -16,12 +16,6 @@ internal class HelperProcess(
 ) {
     val startFile = File(Environment.getExternalStorageDirectory(), StartFile.PATH)
     val socket = "@${instrumentation.targetContext.packageName}.helper"
-
-    fun shell(command: String): String =
-        ParcelFileDescriptor
-            .AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .bufferedReader()
-            .use { it.readText() }
 
     fun ids(): List<String> = shell("pidof $NAME").trim().split(' ').filter { it.isNotBlank() }
 
@@ -39,7 +33,10 @@ internal class HelperProcess(
 
     /** Has the launcher replace whatever runs, then runs its start file as a player would. */
     suspend fun startFromTheStartFile(launcher: HelperLauncher): HelloOk {
-        assertEquals(LaunchResult.NeedsPlayer(StartFile.PATH), launcher.ensureRunning(StartFile.STARTER))
+        assertEquals(
+            LaunchResult.NeedsPlayer(StartFile.PATH),
+            launcher.ensureRunning(StartFile.STARTER, byPlayer = true),
+        )
         shell("su 0 sh ${startFile.path}")
         var hello: HelloOk? = null
         await("the helper from the start file") {

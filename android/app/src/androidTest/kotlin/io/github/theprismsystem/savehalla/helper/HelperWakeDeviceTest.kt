@@ -1,10 +1,10 @@
 package io.github.theprismsystem.savehalla.helper
 
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.core.helper.Watch
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -19,15 +19,6 @@ import kotlin.test.fail
 class HelperWakeDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-
-    private fun shell(command: String): String =
-        ParcelFileDescriptor
-            .AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand(command),
-            ).bufferedReader()
-            .use {
-                it.readText()
-            }
 
     private fun uploads() = WorkManager.getInstance(context).getWorkInfosByTag(SyncEmulatorWorker.tag(STAND_IN)).get()
 

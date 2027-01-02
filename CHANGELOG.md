@@ -8,6 +8,17 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Changed
 
+- With Run script as Root, SaveHalla now makes the start file only when you press the button to start the root
+  helper. It deletes the file after 5 minutes if you do not use it, so other apps have less time to change it.
+  If the helper stops, open SaveHalla and press "Start root helper" first.
+- If you refused root, SaveHalla no longer asks for it again every few minutes. Press "Start root helper" to try
+  again.
+- If root does not start the root helper, the Status screen and Settings now have a "Run script as Root" button
+  below the reason.
+- If you replaced the `Android/data` folder of an emulator with a link, SaveHalla now follows the link only to the
+  folder of the same emulator on another storage volume. For other links, it shows an error that says what to do.
+- "Start at boot" in Settings now says what happens if you turn it off.
+- The notification icon is now larger.
 - SaveHalla now syncs on a network without internet if RomM answers there, such as a home network whose
   internet connection is down.
 - If a sync waits to try again, SaveHalla now tries immediately when you open the app or when the device
@@ -15,6 +26,17 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
+- Setup now tells you to allow SaveHalla in KernelSU or APatch first. These apps hide root until you do.
+- If the root helper does not start, the Status screen, Settings and the notification now show why.
+- You can now open long notifications to read all of their text.
+- If the root helper cannot read a folder, for example on a damaged SD card, SaveHalla now shows an error. Before,
+  it acted as if the folder was empty.
+- If the root helper ends while it pauses an emulator that starts, the emulator now continues when the helper
+  starts again.
+- SaveHalla no longer pauses or waits for a copy of an emulator in a second Android user or a work profile.
+- If you uninstall SaveHalla while the root helper runs, the helper now removes the start file and its line in
+  the firmware's boot script.
+- The ongoing notification no longer stays on an old status after an error.
 - If SaveHalla cannot read a memory card or some of the files of an emulator, two-way sync no longer uploads save
   states over newer ones in RomM. The questions about different saves and your answers also stay.
 - If a restore stops before it is complete, SaveHalla now puts the save back without a network too. It also does

@@ -17,6 +17,9 @@ object HelperNames {
     /** The helper's log tag, for `logcat -s`. */
     const val LOG_TAG = "SaveHallaHelper"
 
+    /** Where the helper notes what it holds. Only root writes in /dev, and a restart of the device empties it. */
+    fun holdRecord(appPackage: String): String = "/dev/$appPackage.held"
+
     /** The abstract socket the helper listens on. Debug and release builds each get their own. */
     fun socket(appPackage: String): String = "$appPackage.helper"
 }
