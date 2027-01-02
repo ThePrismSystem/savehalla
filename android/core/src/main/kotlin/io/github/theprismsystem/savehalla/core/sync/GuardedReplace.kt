@@ -77,6 +77,7 @@ internal class GuardedReplace(
         private val kept: KeptCopy,
     ) {
         val before = BeforeWrites(pass)
+        private val placed = kept.origins().toSet()
         private val copied = kept.origins().map(pass.run::realPath).toSet()
         private val noted = HashSet<String>()
         private var asked = TimeSource.Monotonic.markNow()
@@ -100,7 +101,7 @@ internal class GuardedReplace(
                 kept.add(listOf(path), pass.access::copy)
                 before.note(listOf(path))
             }
-            notePlaces(kept, listOf(path), pass)
+            if (path !in placed) notePlaces(kept, listOf(path), pass)
             kept.noteWrite(path, added = !there, isOthers)
         }
     }
