@@ -14,7 +14,6 @@ import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
@@ -332,7 +331,7 @@ class EmulatorSync(
         }
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
-        val told = (notes + definition.unreadNotes(snapshot.files)).joinToString(" ").ifEmpty { result.fallback }
+        val told = (notes + run.unreadNotes(snapshot.files)).joinToString(" ").ifEmpty { result.fallback }
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told)
     }
 

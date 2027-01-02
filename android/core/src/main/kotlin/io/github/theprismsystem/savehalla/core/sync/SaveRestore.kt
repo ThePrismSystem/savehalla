@@ -96,8 +96,16 @@ internal suspend fun PullPass.changedSince(seen: Map<String, FileEntry>): Boolea
         files.any { (file, entry) -> SaveSnapshot.differs(now[file.substringAfterLast('/')], entry) }
     }
 
-/** Whether the game has a save file now that it didn't have. */
-internal suspend fun SaveFiles.haveNew(): Boolean = look?.invoke().orEmpty().any { it !in seen }
+/** Whether the game's files changed since [save] was decided, or there is a new one that sigil won't ask about. */
+internal suspend fun PullPass.changedBefore(
+    save: SaveRestore,
+    records: SyncRecords,
+): Boolean {
+    val look = save.here.look?.takeIf { records.isReplacedUnasked(run, save) }
+    val hasNew = look?.invoke().orEmpty().any { it !in save.here.seen }
+    // The look takes a while, so the files are compared after it.
+    return hasNew || changedSince(save.here.seen)
+}
 
 /** Whether [save] replaces the one on the device without a look at what changed there. */
 internal fun SyncRecords.isReplacedUnasked(

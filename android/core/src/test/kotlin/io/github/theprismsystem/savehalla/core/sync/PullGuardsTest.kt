@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
+import io.github.theprismsystem.savehalla.core.share.SharedUnit
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -29,7 +30,7 @@ class PullGuardsTest : PullRunnerFixture() {
                 it.copy(copyOf = copied, errors = GameErrors("save", "pull", mapOf(STATE to "state")))
             }
         }
-        val safety = SafetyCopies(safetyDir, { NOW })
+        val safety = safetyIn(safetyDir) { NOW }
         runBlocking { safety.keep(path, root.path, listOf(STATE)) { from, into -> File(from).copyTo(into) } }
         File(root, STATE).writeText("newer state")
         val copy = safety.of(path).single()
@@ -69,6 +70,18 @@ class PullGuardsTest : PullRunnerFixture() {
     }
 
     @Test
+    fun aSaveChangedDuringThatLookIsAConflictToo() {
+        val save = File(root, gci(gshe))
+        val here =
+            SaveFiles(mapOf(gci(gshe) to entryOf(save))) {
+                save.writeText("saved meanwhile")
+                setOf(gci(gshe))
+            }
+        assertEquals(PullOutcome.Conflict, runBlocking { runner.pullSave(pass, gshe, remoteSave, here, true) })
+        assertEquals("saved meanwhile", save.readText())
+    }
+
+    @Test
     fun aPullThatSigilChecksDoesNotLookAgain() {
         val seen = mapOf(gci(gshe) to entryOf(File(root, gci(gshe))))
         val here = SaveFiles(seen) { error("not needed") }
@@ -104,12 +117,21 @@ class PullGuardsTest : PullRunnerFixture() {
     @Test
     fun aSaveForAnEmulatorWithoutACardInUseIsNotWritten() {
         val definition = DefinitionLoader.loadAll().single { it.id == "emucorex" }
+        var listing = emptyList<String>()
         val pull = { options: Map<String, String> ->
-            val over = PullPass(EmulatorRun(PKG, definition, root.path, emptyList(), options), access) { true }
+            val over = PullPass(EmulatorRun(PKG, definition, root.path, listing, options), access) { true }
             runBlocking { runner.pullSave(over, gshe, remoteSave, here(), false) }
         }
         val failed = assertIs<PullOutcome.Failed>(pull(mapOf("Slot1_Filename" to "")))
         assertTrue("Start a game in EmuCoreX once" in failed.reason, failed.reason)
+        // A new game makes no card when the one of 0.1.0-beta.1 is there, so that advice would not help.
+        listing = listOf("memcards/no card in use.ps2")
+        val ignored = assertIs<PullOutcome.Failed>(pull(emptyMap()))
+        assertTrue("Select that card in EmuCoreX" in ignored.reason, ignored.reason)
+        val over = PullPass(EmulatorRun(PKG, definition, root.path, listing, emptyMap()), access) { true }
+        val unit = SharedUnit(File(dir, "unit"), "a.ps2", "h", definition.layout)
+        assertEquals(ignored, runBlocking { runner.restoreUnit(over, gshe, unit, here()) })
+        assertEquals(emptyList(), source.downloads)
         assertEquals(emptyList(), restorer.requests)
         // The name that 0.1.0-beta.1 gave to a card it made is a card like any other.
         assertEquals(PullOutcome.Pulled, pull(mapOf("Slot2_Filename" to "no card in use.ps2")))

@@ -180,8 +180,10 @@ class PullRunner(
         synced: SyncedAs? = null,
     ): PullOutcome {
         val identity = target.game.identity
+        val noCard = identity?.let(pass.run::noCardFor)
         return when {
             identity == null -> records.failed(target, pass.run.pkg, NO_ID)
+            noCard != null -> records.failed(target, pass.run.pkg, noCard)
             !pass.proceed() -> PullOutcome.Running
             pass.changedSince(here.seen) -> PullOutcome.Conflict
             else -> restore(pass, SaveRestore(target, identity, NamedUnit(unit.file, unit.name), here, true, synced))
@@ -248,17 +250,14 @@ class PullRunner(
                 when (identity) {
                     null -> records.failed(target, pkg, NO_ID)
                     else ->
-                        fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
+                        pass.run.noCardFor(identity)?.let { records.failed(target, pkg, it) }
+                            ?: fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
                             ?: (if (isWhole(unit, save)) null else records.failed(target, pkg, WRONG_SAVE))
                             ?: (if (pass.run.holdsOthers(unit, identity)) records.failed(target, pkg, OTHERS) else null)
                             ?: PullOutcome.Running.takeUnless { pass.proceed() }
                             ?: restoreOf(identity, unit).let { save ->
-                                val isOver = records.read().isReplacedUnasked(pass.run, save)
-                                if (pass.changedSince(save.here.seen) || (isOver && save.here.haveNew())) {
-                                    PullOutcome.Conflict
-                                } else {
-                                    restore(pass, save)
-                                }
+                                val isStale = pass.changedBefore(save, records.read())
+                                if (isStale) PullOutcome.Conflict else restore(pass, save)
                             }
                 }
             }
@@ -318,14 +317,8 @@ class PullRunner(
         save: SaveRestore,
     ): PullOutcome {
         val run = pass.run
-        val hasNoCard = run.definition.hasNoCard(run.optionsFor(save.identity))
         val content =
-            run.restorePath(save.target, save.identity).takeUnless { hasNoCard }
-                ?: return records.failed(
-                    save.target,
-                    run.pkg,
-                    if (hasNoCard) noCardIn(run.definition.name) else UNNAMED_CARD,
-                )
+            run.restorePath(save.target, save.identity) ?: return records.failed(save.target, run.pkg, UNNAMED_CARD)
         val target = save.target.copy(contentPath = content)
         val collect = run.collectRequest(target, save.identity, settings().profiles, records.read())
         return replace.run(pass.onDrive(save.identity, environment.drives), save.target, save.here.paths, { all, done ->
@@ -429,10 +422,6 @@ class PullRunner(
         private const val UNNAMED_CARD =
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
-
-        private fun noCardIn(emulator: String) =
-            "$emulator has no memory card in use, so this save can't go to it. Start a game in $emulator once, or " +
-                "pick a memory card in it, then sync again."
 
         private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
         private const val COPY_EMPTY =
