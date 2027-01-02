@@ -109,7 +109,7 @@ body:
       description: |
         A log helps most if you get it immediately after the problem. Connect the device to a computer with [adb](https://developer.android.com/tools/adb), and run this command:
 
-        `adb logcat -d -s SaveHalla SaveHallaHelper sync data update AndroidRuntime:E`
+        `adb logcat -d -s SaveHalla SaveHallaHelper sync signin data update AndroidRuntime:E`
 
         Read the log before you send it, because issues are public. It can contain the names of your games and apps, and some lines of other apps. Remove what you do not want to share.
       render: text

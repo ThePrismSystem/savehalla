@@ -25,14 +25,15 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
    it on. The check skips an emulator that is running, because the emulator can be writing a save.
 
 Saves and save states also upload over mobile data. Only game uploads and automatic updates wait for
-Wi-Fi or a different unmetered network. If RomM is in your home network, SaveHalla also syncs when that
-network has no internet.
+Wi-Fi or a different unmetered network.
 
-SaveHalla also syncs on a network without internet, if RomM answers there. If RomM does not answer, each
-try waits longer than the one before, to a maximum of 5 hours. SaveHalla tries again immediately when you
-open the app. It also does this if the device connects to a different network while the app runs, but at most one time in
-15 minutes. On a network where Android did not find the internet, SaveHalla first checks that RomM itself answers.
-It sends your sign-in only after that, so the sign-in page of a hotel does not get it.
+SaveHalla also syncs on a network without internet, such as a home network, if RomM answers there. On such
+a network, SaveHalla first checks that RomM itself answers. It sends your sign-in only after that, so the
+sign-in page of a hotel does not get it.
+
+If RomM does not answer, each try waits longer than the one before, to a maximum of 5 hours. SaveHalla
+tries again immediately when you open the app. It also does this if the device connects to a different
+network while the app runs, but at most one time in 15 minutes.
 
 Android limits the background work of an app that you do not open for many days. A sync can then start
 late, in rare cases a day. To prevent this, open the Android settings for SaveHalla, select the battery
@@ -237,6 +238,9 @@ These emulators can use the saves of one another:
 | Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native, Alpine |
 | Switch 2 | Asterwake, Banana Native, Alpine |
 
+The two Xbox emulators, hakuX and X1 BOX, do not share saves. Each one signs the saves of some games with its
+own keys, so a game can say that a save from the other one is damaged.
+
 The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or
 NetherSX2 and NetherSX2-Turnip. Most save states work only in the emulator that made them, so
 SaveHalla does not copy them here. If you delete a save in one emulator, the others keep
@@ -275,6 +279,7 @@ Older saves lists the backups of a game and can restore them. SaveHalla deletes 
 unless you set "Keep backups" to Forever in Settings. The clock of the device does not change this,
 because SaveHalla counts the time that the device is on. Each time that the device is off counts for
 one day at most, so a backup can stay longer.
+
 A backup goes back only to the folder that it came from. If the emulator now uses a different save folder,
 SaveHalla cannot restore it.
 
@@ -390,6 +395,8 @@ search, or you show only the games that are not backed up.
 - If a game in RomM has a save on this device, but SaveHalla cannot find the game file, a line above
   the games tells you. If you still have the file, add its folder in Settings. If the save went to RomM
   before you deleted the file, there is no such line.
+- A line above the games also tells you if your sign-in to RomM ends in less than 7 days, if SaveHalla
+  cannot copy its data to your folder, or if it could not read the games in RomM for more than a day.
 
 The sentence at the top is about the saves that SaveHalla knows. For an emulator that plays systems
 that SaveHalla cannot back up, such as RetroArch, the Emulators screen names some of these systems.
@@ -482,9 +489,7 @@ package.
   unless it goes to the folder of the same emulator on another storage volume.
 - To see emulators start and close, the helper reads the system event log (`logcat -b events`). It
   also checks `/proc` every 2 seconds, and before SaveHalla writes a save. A process counts as an
-  emulator only if it has the user ID of the emulator's package. A copy of the emulator in a second
-  Android user or a work profile does not count, because SaveHalla does not read the saves of that
-  user.
+  emulator only if it has the user ID of the emulator's package, for the main user of the device.
 - Before the helper pauses an emulator, it notes this in `/dev`, where only root can write. If
   something ends the helper then, the next helper lets that emulator continue. It does not touch a game
   that another tool paused.
@@ -624,9 +629,9 @@ If "Upload games RomM doesn't have" is on, SaveHalla uploads the games with save
 have. Their saves can then sync. When you turn it on, you must sign in again, because the upload
 needs RomM's permission to add games. The upload runs when you turn it on and two times each day. It
 uses only Wi-Fi or a different unmetered network. Before it sends a game, SaveHalla compares the hash
-of the file with RomM's files, so that RomM does not get a game two times. If only the hash of a disc sheet agrees, SaveHalla asks you
-"Which game is this?" and does not send the game. If RomM has a different file with the
-same name, SaveHalla does not send the game, and the details of the game show a note.
+of the file with RomM's files, so that RomM does not get a game two times. If only the hash of a disc
+sheet agrees, SaveHalla asks you "Which game is this?" and does not send the game. If RomM has a different
+file with the same name, SaveHalla does not send the game, and the details of the game show a note.
 
 - SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already
   have the system. If RomM does not have it, the details of the game show a note. SaveHalla tries again

@@ -22,11 +22,10 @@ Many emulators keep their saves in `Android/data` or in their private folder, an
 read those folders. SaveHalla reads them with root, through a small helper process that accepts
 requests only from SaveHalla. In Back up only mode, SaveHalla changes a save on the device only when
 you restore an older one, or use a save in another emulator. In two-way sync, it writes the saves from
-RomM to the device. Before each
-write, it makes a backup of the files that it replaces. You can restore this backup under Older
-saves. SaveHalla deletes these backups after 30 days, unless you set it to keep them. They are also
-gone if you uninstall SaveHalla, clear its data or reset the device. To prevent this, choose a folder
-of your own for the settings and these backups.
+RomM to the device. Before each write, it makes a backup of the files that it replaces. You can restore
+this backup under Older saves. SaveHalla deletes these backups after 30 days, unless you set it to keep
+them. They are also gone if you uninstall SaveHalla, clear its data or reset the device. To prevent this,
+choose a folder of your own for the settings and these backups.
 
 > [!WARNING]
 > Keep your own copy of each save that you cannot lose. SaveHalla needs root, and its helper runs as
@@ -68,7 +67,7 @@ The screenshots show sample games. The screen has the same size as the top scree
 | AYN Thor | Nothing. SaveHalla uses the root service of the firmware, so you do not have to root the device. |
 | Magisk | Allow SaveHalla when Magisk asks. Magisk 31.1 and later do not ask: open Magisk, go to Superuser and turn on SaveHalla. |
 | KernelSU, APatch | Open the manager app and give SaveHalla superuser access. |
-| A firmware with a Run script as Root menu | When SaveHalla tells you, choose `Download/SaveHalla/start-savehalla.sh` in that menu immediately. Do this again after each update of SaveHalla. |
+| A firmware with a Run script as Root menu | Press the start button in SaveHalla. Then immediately choose `Download/SaveHalla/start-savehalla.sh` in that menu. SaveHalla deletes the file after 5 minutes. Do this again after each update of SaveHalla. |
 
 ## Supported emulators
 
@@ -78,9 +77,9 @@ of the saves before you use two-way sync with these emulators.
 | Emulator | Systems | Save states |
 |---|---|---|
 | Dolphin, including DolphinCS | GameCube, Wii | Yes |
-| Eden, including Eden Duo | Switch | No |
+| Eden, including Eden Duo and the nightly versions | Switch | No |
 | Citron Neo | Switch | No |
-| Lemon | Switch | No |
+| Lemon, including Iron Lemon* | Switch | No |
 | Azahar, including Azahar RF | 3DS | Yes |
 | 3comp | 3DS | No |
 | Pocket Native | 3DS | No |
@@ -97,7 +96,7 @@ of the saves before you use two-way sync with these emulators.
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
 | Vita3K*, including Vita3K+ | PS Vita | No |
 | Vita Native* | PS Vita | No |
-| aPS3e* | PS3 | No |
+| aPS3e*, including aPS3e Premium | PS3 | No |
 | RPCSX | PS3 | No |
 | ARMSX3 | PS3 | No |
 | Cemu | Wii U | No |
@@ -124,13 +123,11 @@ of the saves before you use two-way sync with these emulators.
 In RetroArch, SaveHalla does not back up the saves of other systems, such as SNES, NES, PC Engine, Neo
 Geo Pocket, WonderSwan and Lynx.
 
-SaveHalla cannot read the game ID in `.gcz`, `.pbp`, `.ecm`, `.mds` and `.isz` files. Emulators that name a save after
-the ID of the game need it, so convert these files to a different format, such as `.rvz` or `.chd`.
+SaveHalla cannot read the game ID in `.gcz`, `.pbp`, `.ecm`, `.mds` and `.isz` files, and most emulators
+need that ID. [docs/emulators.md](docs/emulators.md) tells which format to convert these files to.
 
-[docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its
-saves and save states. It also gives limits, such as shared Dreamcast, Sega CD and Saturn memory cards
-in RetroArch. SaveHalla's catalog also contains emulators that it does not support yet. If
-you installed one of these, the Emulators screen shows it as not supported yet.
+That page also gives the packages of each emulator, the folders of its saves and save states, and limits,
+such as shared Dreamcast, Sega CD and Saturn memory cards in RetroArch.
 
 ## Install
 
@@ -179,8 +176,8 @@ After you install SaveHalla, open it and do the setup:
 7. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.
 8. Turn on the emulators that you want to back up.
-9. Choose Back up only or Two-way sync. Back up only is the default and the best choice to start with. You
-   can change this later in Settings.
+9. Choose Back up only or Two-way sync. Start with Back up only, which is the default, until you know that
+   SaveHalla works correctly with your emulators. You can change this later in Settings.
 10. Start the backup. SaveHalla shows what it does for each emulator. The first sync can take several
     minutes, and it goes on if you leave the screen.
 11. Answer the questions, if SaveHalla has any.
@@ -207,7 +204,8 @@ and in RomM.
 ## If something goes wrong
 
 - The notification or the Status screen tells you that the helper stopped. SaveHalla does not upload
-  saves until the helper runs again. Open SaveHalla and press Start root helper on the Status screen.
+  saves until the helper runs again. Open SaveHalla and press Start root helper on the Status screen. If the
+  helper does not start, the screen shows the reason.
 - Uploads wait for RomM. SaveHalla keeps the uploads and sends them when it can connect to RomM. Open
   RomM in a browser on the same device. If RomM opens there, make sure that no VPN or firewall app
   blocks SaveHalla.
@@ -244,13 +242,8 @@ its RomM token on the device.
 
 ## Status
 
-SaveHalla is a beta version, and it can have bugs.
-SaveHalla backs up saves and save states to RomM, and copies newer ones to the device with two-way
-sync. It restores older saves, and it can upload games that RomM does not have.
-
-Start in Back up only mode. This mode does not change the saves on the device unless you restore one or
-use one in another emulator, one time or each time it changes.
-Use it until you know that SaveHalla works correctly with your emulators.
+SaveHalla is a beta version, and it can have bugs. [CHANGELOG.md](CHANGELOG.md) tells what changed in each
+version.
 
 ## Development
 
