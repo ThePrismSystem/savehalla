@@ -7,13 +7,11 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.SameSaves
-import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -52,18 +50,6 @@ class SameSavesEndToEndDeviceTest {
         }
     }
 
-    /** What SaveHalla knows of the shared saves, for a failure's message. */
-    private fun known() = "${e2e.graph.shared.read()} ${e2e.graph.records.read().games}"
-
-    /** Waits until no sync and no copy between the emulators runs or is to run. */
-    private fun awaitWork() =
-        e2e.await("the syncs and copies", UPLOAD_TIMEOUT_MS, ::known) {
-            val work = WorkManager.getInstance(ApplicationProvider.getApplicationContext())
-            listOf(SyncEmulatorWorker::class, ShareSavesWorker::class)
-                .flatMap { work.getWorkInfosByTag(it.java.name).get() }
-                .all { it.state.isFinished }
-        }
-
     private fun newestInRomm() = data(e2e.admin().content(rommSaves().maxOf { it.getInt("id") }))
 
     private fun rommSaves() = e2e.admin().let { it.saves(it.romId(DISC)) }
@@ -74,7 +60,7 @@ class SameSavesEndToEndDeviceTest {
             start(SyncMode.BACKUP_ONLY, same = true)
             repeat(2) { round ->
                 val played = e2e.playOnce()
-                e2e.await("save $round in the second emulator", UPLOAD_TIMEOUT_MS, ::known) {
+                e2e.await("save $round in the second emulator", UPLOAD_TIMEOUT_MS, e2e::known) {
                     second()?.let(::data)?.contentEquals(data(played)) == true
                 }
                 e2e.await("save $round in RomM", UPLOAD_TIMEOUT_MS) {
@@ -85,7 +71,7 @@ class SameSavesEndToEndDeviceTest {
                 }
             }
             // The copy in the second emulator doesn't go up as well.
-            awaitWork()
+            e2e.awaitWork()
             assertEquals(2, rommSaves().size)
         }
     }
@@ -152,7 +138,7 @@ class SameSavesEndToEndDeviceTest {
             val use = hasText(e2e.text(R.string.saves_use)) and hasClickAction()
             e2e.await("the choice") { e2e.exists(use) }
             e2e.click(use)
-            e2e.await("the chosen save in the second emulator", UPLOAD_TIMEOUT_MS, ::known) {
+            e2e.await("the chosen save in the second emulator", UPLOAD_TIMEOUT_MS, e2e::known) {
                 second()?.let(::data)?.contentEquals(data(newer)) == true
             }
         }
@@ -186,12 +172,12 @@ class SameSavesEndToEndDeviceTest {
             val hashes = question.choices.mapValues { it.value.hash }
             shares.answer(path, SECOND_PACKAGE, hashes.getValue(SECOND_PACKAGE), hashes.values.toSet())
             runBlocking { shares.run() }
-            e2e.await("the older save as RomM's newest", UPLOAD_TIMEOUT_MS, ::known) {
+            e2e.await("the older save as RomM's newest", UPLOAD_TIMEOUT_MS, e2e::known) {
                 newestInRomm().contentEquals(data(older))
             }
             // Neither emulator's next sync takes the other save back.
             listOf(STAND_IN_PACKAGE, SECOND_PACKAGE).forEach { SyncEmulatorWorker.enqueue(context, it) }
-            awaitWork()
+            e2e.awaitWork()
             assertContentEquals(data(older), data(checkNotNull(e2e.read(SAVE))))
             assertContentEquals(data(older), second()?.let(::data))
             assertEquals(

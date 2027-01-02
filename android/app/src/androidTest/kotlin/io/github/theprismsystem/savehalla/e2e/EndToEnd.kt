@@ -44,6 +44,7 @@ import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.setup.APPROVAL_LINK_TAG
 import io.github.theprismsystem.savehalla.ui.status.SUMMARY_TAG
+import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -171,6 +172,25 @@ class EndToEnd(
             Thread.sleep(POLL_MS)
         }
     }
+
+    /** The syncs and the copies between emulators that WorkManager has, ended ones too. */
+    private fun works(): List<WorkInfo> =
+        listOf(SyncEmulatorWorker::class, ShareSavesWorker::class)
+            .flatMap { WorkManager.getInstance(app).getWorkInfosByTag(it.java.name).get() }
+
+    /** What SaveHalla knows of the saves and has still to do, for a failure's message. */
+    fun known(): String {
+        val records = graph.records.read()
+        val open = works().filterNot { it.state.isFinished }.map { "${it.state} (attempt ${it.runAttemptCount})" }
+        return "conflicts=${records.conflicts} answers=${records.answers} games=${records.games} " +
+            "shared=${graph.shared.read()} work=$open"
+    }
+
+    /**
+     * Waits until no sync and no copy between the emulators runs or is to run. What a test waits for, such as a save in
+     * RomM, can be there before the sync that made it ends, and can come from an earlier sync than the test means.
+     */
+    fun awaitWork() = await("the syncs and copies", UPLOAD_TIMEOUT_MS, ::known) { works().all { it.state.isFinished } }
 
     fun showing(id: Int) = await(text(id)) { exists(hasText(text(id))) }
 
