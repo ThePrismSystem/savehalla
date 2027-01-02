@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.store.forceNames
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
@@ -67,6 +68,8 @@ class PutBacks(
      * which are now a safety copy themselves. Those of [mixed] hold saves of other games too, so they
      * didn't go back. Those of [onDrive] are empty, as the game had no save before, and what the restore wrote to
      * the Xbox drive can't be removed. Those of [waiting] couldn't go back yet, each with the reason.
+     * The player saved over some files of those of [playedOn], and the others are of another save. [cards]
+     * are the files that went back in [replaced] and hold saves of other games too.
      */
     data class Done(
         val lost: List<String> = emptyList(),
@@ -74,6 +77,8 @@ class PutBacks(
         val mixed: List<String> = emptyList(),
         val onDrive: List<String> = emptyList(),
         val waiting: Map<String, String> = emptyMap(),
+        val playedOn: List<String> = emptyList(),
+        val cards: Set<String> = emptySet(),
     )
 
     /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
@@ -81,10 +86,9 @@ class PutBacks(
         pkg: String,
         access: SaveRootAccess,
     ): Done {
+        val known = records.read()
         val outcomes =
-            records
-                .read()
-                .pendingPutBacks
+            known.pendingPutBacks
                 .filterKeys { it.pkg == pkg }
                 .map { (key, path) -> key.path to settle(key, KeptCopy(File(path)), access) }
 
@@ -95,6 +99,8 @@ class PutBacks(
             those(Outcome.Mixed),
             those(Outcome.OnDrive),
             outcomes.mapNotNull { (game, end) -> (end as? Outcome.Waiting)?.why?.let { game to it } }.toMap(),
+            those(Outcome.PlayedOn),
+            those(Outcome.Replaced).flatMap { known.cardsWith(GameKey(pkg, it)) }.toSet(),
         )
     }
 
@@ -107,24 +113,21 @@ class PutBacks(
         val manifest = kept.whole(read = true)
         // Without the card, its files look removed. They wait until it is in.
         if (isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
-        val files = reach(kept, manifest, access)
         val outcome =
-            when {
-                manifest == null -> Outcome.Lost
-                // An earlier version took a folder of many games for one save. The others may be played since.
-                holdsOthers(kept, manifest) -> Outcome.Mixed
-                files == null ->
-                    if (isSoundOnDrive(key, kept, manifest.root, access)) Outcome.Settled else Outcome.OnDrive
-                // The player's own save since then is newer than the copy, which stays in the safety folder.
-                savedSince(kept, files) -> Outcome.Settled
-                else ->
-                    (asLeft(kept, files) ?: writeAgain(kept, manifest, files)).let { why ->
-                        when {
-                            why != null -> Outcome.Waiting(why)
-                            File(kept.folder, UNSURE).isFile -> Outcome.Replaced
-                            else -> Outcome.Settled
-                        }
-                    }
+            try {
+                val files = reach(kept, manifest, access)
+                when {
+                    manifest == null -> Outcome.Lost
+                    // An earlier version took a folder of many games for one save. The others may be played since.
+                    holdsOthers(kept, manifest) -> Outcome.Mixed
+                    files == null ->
+                        if (isSoundOnDrive(key, kept, manifest.root, access)) Outcome.Settled else Outcome.OnDrive
+                    // The player's own save since then is newer than the copy, which stays in the safety folder.
+                    else -> savedSince(kept, files) ?: wentBack(kept, manifest, files)
+                }
+            } catch (e: IOException) {
+                // A file that can't be read now. The other games still sync.
+                Outcome.Waiting(e.reason)
             }
         records.update { it.after(outcome, key) }
         return outcome
@@ -169,7 +172,7 @@ class PutBacks(
             left == null || id == null -> false
             else ->
                 try {
-                    savedSince(kept, checkNotNull(drives).over(access, root, XboxDriveImage.gameOf(id)))
+                    savedSince(kept, checkNotNull(drives).over(access, root, XboxDriveImage.gameOf(id))) != null
                 } catch (_: IOException) {
                     false
                 }
@@ -196,36 +199,53 @@ class PutBacks(
     }
 
     /**
-     * As [write], for a copy whose note says what the restore left. A drive is changed in place, and the hash of a
-     * save on it is not that of the copy. So the note no longer fits once a write began, and a new one is made when
-     * it fails.
+     * Puts [kept] back, with a note of what the restore left. A drive is changed in place, and the hash of a save on it
+     * is not that of the copy. So the note no longer fits once a write began, and a new one is made when it fails.
      */
-    private suspend fun writeAgain(
+    private suspend fun wentBack(
         kept: KeptCopy,
         manifest: KeptCopy.Manifest,
         access: SaveRootAccess,
-    ): String? {
+    ): Outcome {
+        asLeft(kept, access)?.let { return Outcome.Waiting(it) }
         val onDrive = XboxDriveImage.FILE in manifest.paths
-        if (onDrive) File(kept.folder, LEFT).delete()
-        return write(kept, access).also { if (onDrive && it != null) noteLeft(kept, access) }
+        if (onDrive) {
+            File(kept.folder, LEFT).delete()
+            // After a power cut, the old note would take the half written save for the player's.
+            kept.folder.forceNames()
+        }
+        val why = write(kept, access)
+        if (onDrive && why != null) noteLeft(kept, access)
+        return when {
+            why != null -> Outcome.Waiting(why)
+            File(kept.folder, UNSURE).isFile -> Outcome.Replaced
+            else -> Outcome.Settled
+        }
     }
 
     /**
-     * Whether a file is no longer as the restore left it, and not because an earlier put-back stopped partway. What
-     * that one did is known: a file is as in the copy again, or one that the restore added is gone.
+     * What to do with files that are no longer as the restore left them. Null when they still are, or only an earlier
+     * put-back that stopped partway changed them. What that one did is known: a file is as in the copy again, or one
+     * that the restore added is gone.
      */
     private suspend fun savedSince(
         kept: KeptCopy,
         access: SaveRootAccess,
-    ): Boolean {
+    ): Outcome? {
         val manifest = kept.manifest()
         val before =
             manifest.origins.entries.associate { (name, origin) ->
                 origin to (manifest.seals[name]?.sha256 ?: FileHasher.sha256(File(kept.folder, name)))
             }
-        return left(kept).orEmpty().any { (path, hash) ->
-            val now = if (access.exists(path)) access.sha256(path) else null
-            now != hash && now != before[path]
+        val left = left(kept).orEmpty()
+        val now = left.keys.associateWith { if (access.exists(it)) access.sha256(it) else null }
+        val played = now.filter { (path, hash) -> hash != left[path] && hash != before[path] }.keys
+        // Those the restore changed and the player didn't save over are of another save than the player's.
+        val others = left.filter { (path, hash) -> hash != before[path] }.keys - played
+        return when {
+            played.isEmpty() -> null
+            others.isEmpty() -> Outcome.Settled
+            else -> Outcome.PlayedOn
         }
     }
 
@@ -274,6 +294,8 @@ private sealed interface Outcome {
 
     data object OnDrive : Outcome
 
+    data object PlayedOn : Outcome
+
     /** It went back, or nothing of it has to. */
     data object Settled : Outcome
 
@@ -292,7 +314,7 @@ private fun SyncRecords.after(
         Outcome.Lost -> withoutPutBack(key, COPY_LOST)
         Outcome.Mixed -> withoutPutBack(key, COPY_MIXED)
         Outcome.OnDrive -> withoutPutBack(key, LEFT_ON_DRIVE)
-        Outcome.Replaced, Outcome.Settled -> withoutPutBack(key)
+        Outcome.Replaced, Outcome.Settled, Outcome.PlayedOn -> withoutPutBack(key)
         is Outcome.Waiting -> withPutBackWaiting(key)
     }
 
@@ -301,6 +323,18 @@ private fun holdsOthers(
     kept: KeptCopy,
     manifest: KeptCopy.Manifest,
 ): Boolean = SwitchFolders.holdOthers(manifest.paths + kept.added().map { it.removePrefix("${manifest.root}/") })
+
+/** The files of the safety copy of [key]'s save that hold saves of other games too, as a memory card does. */
+private fun SyncRecords.cardsWith(key: GameKey): List<String> {
+    val others =
+        games
+            .filterKeys { it.pkg == key.pkg && it != key }
+            .values
+            .flatMap { it.snapshot.keys }
+            .toSet()
+    val copied = pendingPutBacks[key]?.let { KeptCopy(File(it)).whole() }?.paths.orEmpty()
+    return copied.filter(others::contains).map { it.substringAfterLast('/') }
+}
 
 private val IOException.reason: String get() = message ?: javaClass.simpleName
 

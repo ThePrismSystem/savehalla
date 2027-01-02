@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
 class PutBacksTest {
     private val dir: File = Files.createTempDirectory("putbacks").toFile()
     private val root = File(dir, "saves").apply { mkdirs() }
-    private val safety = SafetyCopies(File(dir, "safety"), { 1L })
+    private val safety = safetyIn(File(dir, "safety")) { 1L }
     private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
     private val putBacks = PutBacks(safety, records)
     private val access = LocalRootAccess()
@@ -242,9 +243,56 @@ class PutBacksTest {
         cutOff()
         pending(failingOn("b.sav"))
         File(root, "a.sav").writeText("played on")
-        assertEquals(PutBacks.Done(), pending())
+        val done = pending()
+        assertEquals(PutBacks.Done(playedOn = listOf(GAME)), done)
+        assertTrue("a mix of two saves" in done.note().orEmpty(), done.note())
         assertEquals(listOf("played on", "new b", "new c"), saves())
         assertFalse(stillWaiting())
+    }
+
+    @Test
+    fun aSaveMadeWholeAfterAPutBackStoppedIsNoMix() {
+        cutOff()
+        pending(failingOn("b.sav"))
+        listOf("b", "c").forEach { File(root, "$it.sav").writeText("played on") }
+        val kept = records.read()
+        // The put-back got as far as a.sav, which is older than the rest.
+        assertEquals(PutBacks.Done(playedOn = listOf(GAME)), pending())
+        records.write(kept)
+        File(root, "a.sav").writeText("played on")
+        assertEquals(PutBacks.Done(), pending())
+        assertEquals(List(3) { "played on" }, saves())
+    }
+
+    /** The other games of the emulator still sync. */
+    @Test
+    fun aFileThatCannotBeReadMakesThePutBackWait() {
+        cutOff()
+        pending(failingOn("a.sav"))
+        val unreadable =
+            object : SaveRootAccess by access {
+                override suspend fun sha256(path: String): String = throw IOException("unreadable")
+            }
+        assertEquals(mapOf(GAME to "unreadable"), pending(unreadable).waiting)
+        assertTrue(stillWaiting())
+        pending()
+        assertEquals(before, saves())
+    }
+
+    /** Another game played since is on the same card, so it goes back too. */
+    @Test
+    fun theOtherGamesOfACardThatWentBackAreToldOf() {
+        File(root, "card.ps2").writeText("old")
+        waiting("card.ps2")
+        File(root, "card.ps2").writeText("another game played")
+        records.update {
+            val entry = FileEntry("card.ps2", false, 3, 1)
+            val other = GameRecord(2, mapOf("card.ps2" to entry), pkg = PKG)
+            it.copy(games = it.games + (GameKey(PKG, "/g/b.gba") to other))
+        }
+        val done = pending()
+        assertEquals(setOf("card.ps2"), done.cards)
+        assertTrue("other games on card.ps2 went back too" in done.note().orEmpty(), done.note())
     }
 
     @Test
@@ -252,7 +300,7 @@ class PutBacksTest {
         cutOff()
         pending(failingOn("a.sav"))
         File(root, "a.sav").delete()
-        assertEquals(PutBacks.Done(), pending())
+        assertEquals(PutBacks.Done(playedOn = listOf(GAME)), pending())
         assertEquals(listOf(null, "new b", "new c"), saves())
     }
 
