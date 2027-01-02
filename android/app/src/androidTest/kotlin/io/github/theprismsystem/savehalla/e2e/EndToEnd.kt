@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToLog
 import androidx.test.platform.app.InstrumentationRegistry
@@ -222,7 +223,10 @@ class EndToEnd(
         click(keepPrivate)
         await("the address field") { exists(hasSetTextAction()) }
         rule.onNode(hasSetTextAction()).performTextInput(romm.server)
-        click(hasText(text(R.string.action_continue)) and hasClickAction())
+        // Not a touch: the keyboard that opens for the address moves the button.
+        rule
+            .onNode(hasText(text(R.string.action_continue)) and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick)
         await("the approval link") { exists(hasTestTag(APPROVAL_LINK_TAG)) }
         val link =
             rule

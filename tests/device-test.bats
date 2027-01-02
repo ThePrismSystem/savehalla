@@ -41,6 +41,24 @@ raw_run() {
   [ "$status" -ne 0 ]
 }
 
+@test "instrument shows what had the focus after a failed test" {
+  local stub="$BATS_TEST_TMPDIR/adb"
+  cat >"$stub" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+*"am instrument"*) echo 'FAILURES!!!' ;;
+*"dumpsys window"*) echo '  mCurrentFocus=Window{1 u0 Application Not Responding: com.android.systemui}' ;;
+*"logcat"*) echo 'I am_anr  : [0,881,com.android.systemui]' ;;
+esac
+EOF
+  chmod +x "$stub"
+  ADB="$stub"
+  run instrument -e class Some
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Application Not Responding: com.android.systemui"* ]]
+  [[ "$output" == *"am_anr"* ]]
+}
+
 @test "helper_has_client tells a connected helper from one that only listens" {
   local listening="0000: 00000002 00000000 00010000 0001 01 123 @org.example.helper"
   local connected="0000: 00000003 00000000 00000000 0001 03 124 @org.example.helper"
