@@ -9,9 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlanner
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
-import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
-import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
@@ -19,9 +17,11 @@ import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
+import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.SameSaves
@@ -31,7 +31,8 @@ import java.io.File
 
 /**
  * A device in two-way sync with one PlayStation game, in an emulator for each of [layouts], which is its package too.
- * [same] says whether it keeps their saves the same. A save is a text file, and its text is what RomM knows it by.
+ * It is a game for each of its [discs] in RomM, and they have one save file. [same] says whether the device keeps the
+ * saves of its emulators the same. A save is a text file, and its text is what RomM knows it by.
  */
 class SyncedDevice(
     val id: String,
@@ -39,6 +40,7 @@ class SyncedDevice(
     private val romm: RommSlots,
     layouts: Set<String>,
     same: Boolean = false,
+    discs: Int = 1,
 ) {
     val records = JsonFileStore(File(dir, "$id.json"), SyncRecords.serializer()) { SyncRecords() }
     var settings =
@@ -51,7 +53,12 @@ class SyncedDevice(
             mode = SyncMode.TWO_WAY,
             sameSaves = SameSaves(all = same),
         )
-    private val game = gshe.copy(game = gshe.game.copy(platform = "psx"))
+    private val games =
+        List(discs) { i ->
+            val path = if (i == 0) gshe.game.path else "/g/disc${i + 1}.iso"
+            gshe.copy(game = gshe.game.copy(path = path, platform = "psx"), romId = gshe.romId + i)
+        }
+    private val game = games.first()
     private val access = LocalRootAccess()
     private var clock = 1_800_000_000_000L
     private val file = gci(gshe)
@@ -130,6 +137,28 @@ class SyncedDevice(
         }
     }
 
+    /** The save goes missing, as when the emulator's data is cleared. The look at the next start of a game notes it. */
+    fun lose(layout: String) {
+        File(root(layout), file).delete()
+        runBlocking { records.noteMissing(layout, games, look(layout).second) }
+    }
+
+    /** The player puts [version] back from Older saves. */
+    fun putBack(
+        layout: String,
+        version: RommSave,
+    ) = runBlocking {
+        val target = games.single { it.romId == version.romId }
+        val located = listOf(file).filter { File(root(layout), it).exists() }
+        puller.restoreVersion(PullPass(run(layout), access) { true }, target, version, located)
+    }
+
+    /** RomM's rows that the save in [layout] was last synced with, one for each disc. */
+    fun rowsIn(layout: String): List<Int> =
+        records.read().forPackage(layout).values.filter { it.contentHash == "#${saveIn(layout)}" }.mapNotNull {
+            it.syncedRow?.id
+        }
+
     fun saveIn(layout: String): String? = File(root(layout), file).takeIf { it.isFile }?.readText()
 
     private suspend fun look(layout: String): Pair<SaveSnapshot, BackupPlan> {
@@ -139,10 +168,10 @@ class SyncedDevice(
                 FileEntry(it.relativeTo(root).invariantSeparatorsPath, false, it.length(), it.lastModified())
             }
         val snapshot = SaveSnapshot(files.associateBy { it.path })
-        val located = mapOf(game.game.path to listOf(file).filter { it in snapshot.entries })
+        val located = games.associate { it.game.path to listOf(file).filter { file -> file in snapshot.entries } }
         val known = records.read().forPackage(layout)
         val planner = BackupPlanner { access.sha256("${root.path}/$it") }
-        return snapshot to planner.plan(definition(layout), listOf(game), located, snapshot, known)
+        return snapshot to planner.plan(definition(layout), games, located, snapshot, known)
     }
 
     private fun run(layout: String) =
@@ -150,7 +179,7 @@ class SyncedDevice(
 
     suspend fun syncNow(layout: String): TwoWayResult {
         val (snapshot, plan) = look(layout)
-        val input = TwoWayInput(PullPass(run(layout), access) { true }, listOf(game), plan, snapshot) { look(layout) }
+        val input = TwoWayInput(PullPass(run(layout), access) { true }, games, plan, snapshot) { look(layout) }
         return TwoWaySync(records, twoWay).run(input, runner, id)
     }
 
@@ -160,22 +189,34 @@ class SyncedDevice(
     fun sendUnweighed(layout: String) =
         runBlocking {
             val plan = look(layout).second
-            val look = twoWay.lastLook(run(layout), listOf(game), id)
-            runner.run(run(layout), plan.unweighed(run(layout), listOf(game), records.read()), look)
+            val look = twoWay.lastLook(run(layout), games, id)
+            runner.run(run(layout), plan.unweighed(run(layout), games, records.read()), look)
         }
 
     fun start(layout: String): LaunchDecision =
         runBlocking {
-            val glance = LaunchGlance(run(layout), listOf(game), look(layout).second)
+            val glance = LaunchGlance(run(layout), games, look(layout).second)
             LaunchCheck(romm, records::read, { listOf(glance) }, { settings }).check(layout, id)
         }
+
+    /** The popup at the start of a game gets no answer. */
+    fun ignorePopup(layout: String) {
+        val offer = start(layout) as? LaunchDecision.Offer ?: return
+        LaunchAnswer(records, layout).leave(offer)
+    }
 
     fun answer(
         layout: String,
         choice: Choice,
+        romId: Int = game.romId,
     ) {
-        val asked = records.read().conflicts.getValue(ConflictKey(GameKey(layout, game.game.path)))
+        val asked = questions.single { it.pkg == layout && it.romId == romId }
         records.update { checkNotNull(Conflicts.answer(it, asked, choice)) }
+    }
+
+    /** The game's record as an older version left it, without RomM's row of the save. */
+    fun forgetRows() {
+        records.update { all -> all.copy(games = all.games.mapValues { it.value.copy(syncedRow = null) }) }
     }
 
     fun keepTheSame(on: Boolean) {

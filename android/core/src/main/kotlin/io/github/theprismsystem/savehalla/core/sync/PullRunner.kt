@@ -256,7 +256,7 @@ class PullRunner(
         withDevice { deviceId ->
             val pkg = pass.run.pkg
             val identity = target.game.identity
-            client.noting(save, deviceId, environment.tempDir, "pull-${save.id}.unit") { unit ->
+            environment.tempDir.withTemp("pull-${save.id}.unit") { unit ->
                 when (identity) {
                     null -> records.failed(target, pkg, NO_ID)
                     else ->
@@ -481,19 +481,6 @@ class PullRunner(
                 "One is a drive image, and the other is folders."
         internal const val COPY_GONE = "That backup is gone or damaged"
     }
-}
-
-/** [pull] with a file called [name] in [dir] for the download of [save]. RomM hears once the save is in place. */
-private suspend fun SaveSource.noting(
-    save: RommSave,
-    deviceId: String,
-    dir: File,
-    name: String,
-    pull: suspend (File) -> PullOutcome,
-): PullOutcome {
-    val outcome = dir.withTemp(name) { pull(it) }
-    if (outcome == PullOutcome.Pulled) noteHad(save, deviceId)
-    return outcome
 }
 
 /** Runs [block] with this device's ID at RomM. */

@@ -13,15 +13,24 @@ import java.io.File
 /**
  * The saves of RomM 5.5.2, as its `add_save` keeps them. It refuses an upload over a newest save that the device never
  * had. It keeps one row for the same content in a slot, whichever emulator sent it, and moves that row to the top.
- * With `overwrite` it does neither.
+ * With `overwrite` it does neither. Of each emulator it drops the oldest rows above the number to keep.
  */
 class RommSlots :
     SaveUploader,
     SaveSource {
     var rows = listOf<RommSave>()
         private set
-    private val contents = mutableMapOf<Int, String>()
+    private var contents = mapOf<Int, String>()
     private var clock = 0
+
+    /** IDs are never used twice, unless RomM goes back to a backup. */
+    private var lastId = 0
+
+    /** The devices that sent or downloaded each row. */
+    private var had = mapOf<Int, Set<String>>()
+
+    /** Hears of each new row, and who sent it in which emulator. */
+    var onNew: (RommSave) -> Unit = {}
 
     /** What each device sent, in order, and the uploads RomM refused. */
     val log = mutableListOf<String>()
@@ -34,9 +43,6 @@ class RommSlots :
 
     /** Why RomM won't list its saves, if it won't. */
     var refusal: RommException? = null
-
-    /** Why RomM won't note that a device had a save, if it won't. */
-    var noteRefusal: RommException? = null
 
     val newest: String? get() = rows.maxWithOrNull(NEWEST_LAST)?.let(::contentOf)
 
@@ -59,12 +65,30 @@ class RommSlots :
         rows = rows.filterNot { it.emulator == emulator }
     }
 
+    /** A backup of RomM as it is now. Running it puts RomM back to that. */
+    fun backup(): () -> Unit {
+        val (rowsThen, contentsThen, hadThen) = Triple(rows, contents, had)
+        val idThen = lastId
+        return {
+            rows = rowsThen
+            contents = contentsThen
+            had = hadThen
+            lastId = idThen
+        }
+    }
+
+    private fun prune(upload: SaveUpload) {
+        val keep = upload.keep ?: return
+        val same = rows.filter { it.romId == upload.romId && it.emulator == upload.emulator }
+        rows = rows - same.sortedWith(NEWEST_LAST).dropLast(keep).toSet()
+    }
+
     override suspend fun uploadSave(upload: SaveUpload): RommSave {
         beforeUpload.also { beforeUpload = {} }()
         val slot = rows.filter { it.romId == upload.romId && it.slot == upload.slot }
         val head = slot.maxWithOrNull(NEWEST_LAST)
         val content = upload.body.readText()
-        if (!upload.overwrite && head != null && upload.deviceId !in head.syncedBy) {
+        if (!upload.overwrite && head != null && upload.deviceId !in had[head.id].orEmpty()) {
             log += "${upload.deviceId} refused"
             throw RommException.Conflict("Slot has a newer save since your last sync")
         }
@@ -74,7 +98,7 @@ class RommSlots :
             when {
                 same == null ->
                     RommSave(
-                        contents.size + 1,
+                        ++lastId,
                         upload.fileName,
                         upload.slot,
                         tick(),
@@ -82,14 +106,18 @@ class RommSlots :
                         upload.romId,
                         upload.emulator,
                         upload.deviceId,
-                        isShared = upload.isShared && upload.deviceId !in withoutLabel,
                     )
                 same.id == head?.id -> same
                 else -> same.copy(updatedAt = tick())
             }
-        contents[stored.id] = content
-        put(stored.copy(syncedBy = stored.syncedBy + upload.deviceId))
-        return stored
+        contents = contents + (stored.id to content)
+        val from = upload.madeFrom?.takeIf { stored.id > it.newest && upload.deviceId !in withoutLabel }
+        val labelled = if (stored.madeFrom == null) stored.copy(madeFrom = from?.id) else stored
+        put(labelled)
+        have(stored.id, upload.deviceId)
+        if (same == null) onNew(labelled)
+        prune(upload)
+        return labelled
     }
 
     override suspend fun saves(
@@ -108,15 +136,14 @@ class RommSlots :
     ) {
         val save = rows.single { it.id == id }
         into.writeText(contentOf(save))
+        have(id, deviceId)
     }
 
-    override suspend fun noteHad(
+    private fun have(
         id: Int,
         deviceId: String,
     ) {
-        noteRefusal?.let { throw it }
-        val save = rows.single { it.id == id }
-        put(save.copy(syncedBy = save.syncedBy + deviceId))
+        had = had + (id to had[id].orEmpty() + deviceId)
     }
 
     override suspend fun uploadState(upload: StateUpload): RommState = error("no states")

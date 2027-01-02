@@ -53,6 +53,9 @@ fun SyncRecords.withSigilState(
             sigilState + (SigilStateKey.of(pkg, identity, layout) to Base64.getEncoder().encodeToString(state)),
     )
 
+internal fun GameRecord.syncedWith(save: SyncedAs): GameRecord =
+    syncedWith(save.base, save.slot, save.updatedAt, save.layout, save.row)
+
 /** This record with the state at [path] as [state] on both sides. */
 fun GameRecord.withState(
     path: String,

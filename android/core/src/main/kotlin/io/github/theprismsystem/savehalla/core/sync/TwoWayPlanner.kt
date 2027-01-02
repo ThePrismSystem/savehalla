@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.SyncedRow
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.holdsSave
@@ -18,6 +19,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 
 /**
  * RomM's saves and states made by one emulator: the newest save of each game, and every state.
@@ -93,6 +95,10 @@ data class GameDecision(
     val states: List<StateDecision>,
     /** Whether the save is still the one that the last sync couldn't read. */
     val isUnread: Boolean = false,
+    /** RomM's row of the save that the one here was made from. Null when that isn't known. */
+    val base: SyncedRow? = null,
+    /** Whether [remoteSave] can take the place of the save last synced unasked, if that is the one here. */
+    val isInLine: Boolean = false,
 )
 
 /**
@@ -125,10 +131,15 @@ class TwoWayPlanner(
         plan: BackupPlan,
         records: Map<String, GameRecord>,
         remote: RemoteView,
+        asked: Set<String> = emptySet(),
     ): List<GameDecision> =
         targets.mapNotNull { target ->
             val record = records[target.game.path].forRom(target.romId)
-            decide(target, plan, record, remote)
+            val waits = record.waitsForSource(plan.hasChanged(target, record))
+            val isIdle = plan.holdsSave(target.game.path) && !waits
+            decide(target, plan, record, remote)?.let { found ->
+                found.weighed(isIdle, record, remote, isAsked = target.game.path in asked)
+            }
         }
 
     private fun decide(
@@ -136,7 +147,7 @@ class TwoWayPlanner(
         plan: BackupPlan,
         record: GameRecord?,
         remote: RemoteView,
-    ): GameDecision? {
+    ): Found? {
         val files = plan.entries[target.game.path].orEmpty().keys
         val hasSave = plan.holdsSave(target.game.path)
         val changed = plan.hasChanged(target, record)
@@ -174,24 +185,59 @@ class TwoWayPlanner(
         ) {
             null
         } else {
-            val idle = record.takeIf { synced == local }
-            val isUnread = plan.isStillUnread(target, record)
-            weighed(GameDecision(target, save, remoteSave, states, isUnread), idle, hasSave, remote)
+            val decision = GameDecision(target, save, remoteSave, states, plan.isStillUnread(target, record))
+            Found(decision, hasBase = synced != null, isSynced = synced == local)
         }
     }
 
-    /** [idle] is the record of a save that wasn't played since the last sync. A copy that waits stays as decided. */
-    private fun weighed(
-        decision: GameDecision,
-        idle: GameRecord?,
-        hasSave: Boolean,
+    /**
+     * A [decision] over the newest saves alone. [hasBase] says that the save here comes from the one last synced with
+     * the shared slot, and [isSynced] that it still is that one.
+     */
+    private class Found(
+        val decision: GameDecision,
+        val hasBase: Boolean,
+        val isSynced: Boolean,
+    )
+
+    /**
+     * This decision, where RomM's save takes the place of one that [isIdle], not played since the last sync, only when
+     * it was made from that. A question that the player [isAsked] goes only once that is certain: RomM can drop the
+     * saves that tell otherwise.
+     */
+    private fun Found.weighed(
+        isIdle: Boolean,
+        record: GameRecord?,
         remote: RemoteView,
+        isAsked: Boolean,
+    ): GameDecision {
+        val synced = record?.takeIf { it.base != null && it.slot == Settings.SHARED_SLOT } ?: return decision
+        val slot = remote.slots[decision.target.romId] ?: SlotSaves()
+        val family =
+            SaveFamilies.layoutsWith(
+                definition.layout,
+                decision.target.game.platform
+                    .orEmpty(),
+            )
+        val line = decision.remoteSave?.let { slot.lineTo(it, synced, definition.layout, family) }
+        val known =
+            decision.copy(
+                base = slot.base(synced)?.takeIf { hasBase }?.let(SyncedRow::of),
+                isInLine = line == Line.PROVEN || (line == Line.LIKELY && !isAsked),
+            )
+        return if (isIdle && isSynced) known.ofIdle(slot, synced, family) else known
+    }
+
+    private fun GameDecision.ofIdle(
+        slot: SlotSaves,
+        record: GameRecord,
+        family: Set<String>,
     ): GameDecision =
-        if (idle == null || !hasSave || idle.waitsForSource(changed = false)) {
-            decision
-        } else {
-            val slot = remote.slots[decision.target.romId] ?: SlotSaves()
-            decision.weighed(slot, idle, definition.layout, deviceId)
+        when {
+            save == SyncAction.DOWNLOAD && !isInLine -> copy(save = SyncAction.CONFLICT)
+            save == SyncAction.UPLOAD && slot.needsNo(record, definition.layout, family) ->
+                copy(save = SyncAction.NOTHING, remoteSave = slot.synced(record) ?: remoteSave)
+            else -> this
         }
 
     /**

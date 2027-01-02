@@ -9,9 +9,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.assertNull
 
 /** What RomM and SaveHalla tell each other of where a save comes from. */
 class SaveHistoryTest {
@@ -30,47 +28,72 @@ class SaveHistoryTest {
         body: String,
     ) = server.enqueue(MockResponse(code = code, body = body))
 
-    @Test
-    fun aDeviceThatHadAnEarlierVersionOfASaveHadIt() {
-        val at = "2026-12-22T10:00:00"
-        assertTrue(DeviceSyncDto("dev-1", isCurrent = false, lastSyncedAt = "2026-12-21T10:00:00").hadSave(at))
-        assertFalse(DeviceSyncDto("dev-1", isCurrent = false, lastSyncedAt = "${at}Z").hadSave(at))
-        assertFalse(DeviceSyncDto("dev-1", isCurrent = false).hadSave(at))
+    private fun saveWith(
+        vararg labels: String,
+        id: Int = 70,
+    ) = SAVE.replace("\"id\":70", "\"id\":$id,\"labels\":[${labels.joinToString(",") { "\"$it\"" }}]")
+
+    private fun upload(newest: Int = 69) =
+        File(dir, "l.zip").also { it.writeText("save") }.let {
+            SaveUpload(12, "l", "1", "autosave", "dev-9", "c0ffee", 10, "L.zip", it, madeFrom = MadeFrom(60, newest))
+        }
+
+    private fun labelsSent(): String {
+        val request = server.takeRequest()
+        assertEquals("/api/saves/70/labels", request.url.encodedPath)
+        return requireNotNull(request.body).utf8()
     }
 
     @Test
-    fun rommHearsThatADeviceHadASave() =
+    fun aSaveTellsWhichOneItWasMadeFrom() =
+        runBlocking {
+            answer(200, saveWith("mine"))
+            answer(200, SAVE)
+            assertEquals(60, client.uploadSave(upload()).madeFrom)
+            server.takeRequest()
+            assertEquals("""{"labels":["mine","Made from save 60"]}""", labelsSent())
+            answer(200, "[${saveWith("mine", "Made from save 60")}]")
+            val listed = client.sync.saves(listOf(12), "autosave", "dev-1")
+            assertEquals(60, listed.single().madeFrom)
+        }
+
+    /** RomM answers with a save it had already, and that one was made from another. */
+    @Test
+    fun aSaveThatRommHadAlreadyKeepsWhatItSays() =
         runBlocking {
             answer(200, SAVE)
-            client.sync.noteHad(70, "dev-1")
-            val request = server.takeRequest()
-            assertEquals("POST" to "/api/saves/70/downloaded", request.method to request.url.encodedPath)
-            assertEquals("""{"device_id":"dev-1"}""", requireNotNull(request.body).utf8())
-            answer(404, "{}")
-            assertFailsWith<RommException.Http> { client.sync.noteHad(70, "dev-1") }
-            Unit
+            assertNull(client.uploadSave(upload(newest = 70)).madeFrom)
+            answer(200, saveWith("Made from save 55"))
+            assertEquals(55, client.uploadSave(upload()).madeFrom)
+            assertEquals(2, server.requestCount)
         }
 
     @Test
-    fun aSaveKeptTheSameSaysSoInItsLabels() =
+    fun anUploadWhoseAnswerGotLostStillTells() =
         runBlocking {
-            answer(200, SAVE.replaceFirst("{", """{"labels":["mine","${RommSave.SHARED}"],"""))
+            val mine = """"origin_device_id":"dev-9","content_hash":"c0ffee","id":70"""
+            answer(200, "[${SAVE.replace("\"id\":70", mine)}]")
             answer(200, SAVE)
-            val body = File(dir, "l.zip").also { it.writeText("save") }
-            val upload = SaveUpload(12, "l", "1", "autosave", "dev-9", "c0ffee", 10, "L.zip", body, isShared = true)
-            val saved = client.uploadSave(upload)
-            assertEquals(null to true, saved.played to saved.isShared)
+            assertEquals(60, client.stored(upload())?.madeFrom)
             server.takeRequest()
-            val labels = requireNotNull(server.takeRequest().body).utf8()
-            assertEquals("""{"labels":["mine","${RommSave.SHARED}"]}""", labels)
-            answer(200, "[${SAVE.replaceFirst("{", labels.dropLast(1) + ",")}]")
-            assertTrue(
-                client.sync
-                    .saves(listOf(12), "autosave", "dev-1")
-                    .single()
-                    .isShared,
-            )
+            assertEquals("""{"labels":["Made from save 60"]}""", labelsSent())
         }
+
+    @Test
+    fun aLabelThatRommRefusesIsLeftOut() =
+        runBlocking {
+            answer(200, SAVE)
+            answer(403, "{}")
+            assertNull(client.uploadSave(upload()).madeFrom)
+        }
+
+    @Test
+    fun onlyAWholeLabelTells() {
+        assertEquals(7, MadeFrom.from(listOf("mine", "Made from save 7")))
+        listOf("Made from save 7!", "made from save 7", "Made from save 99999999999").forEach {
+            assertNull(MadeFrom.from(listOf(it)))
+        }
+    }
 
     private companion object {
         const val SAVE =

@@ -94,7 +94,7 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
                     CollectResult.Collected("save.gci", hash, change, hash.encodeToByteArray())
                 }
         }
-        storedAt = { add(it.romId, it.contentHash).updatedAt }
+        answering = { add(it.romId, it.contentHash) }
     }
 
     /** RomM gets a save of the disc [romId]. */

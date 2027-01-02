@@ -86,8 +86,8 @@ data class SaveUpload(
     /** Replace the slot's save even when another device saved to it since this one last synced. */
     val overwrite: Boolean = false,
     val played: Played? = null,
-    /** As [RommSave.isShared]. */
-    val isShared: Boolean = false,
+    /** As [RommSave.madeFrom]. */
+    val madeFrom: MadeFrom? = null,
 )
 
 data class StateUpload(
@@ -117,19 +117,9 @@ data class RommSave(
     val sizeBytes: Long? = null,
     /** When and where it was played, where the upload said so. */
     val played: Played? = null,
-    /** The devices that had this save: they sent it or downloaded it. */
-    val syncedBy: Set<String> = emptySet(),
-    /**
-     * Its device keeps the save of the game the same in all emulators, so it came after the newest save of any of them
-     * that the device had. Without this, it may be another playthrough in another emulator.
-     */
-    val isShared: Boolean = false,
-) {
-    companion object {
-        /** Tells [isShared] as a label, which RomM's own pages show too. */
-        internal const val SHARED = "Same save in all emulators"
-    }
-}
+    /** RomM's ID for the save that this one was made from, where the upload said so. */
+    val madeFrom: Int? = null,
+)
 
 /** The order in which RomM got saves, the newest last. RomM itself compares the IDs of two with the same time too. */
 internal val NEWEST_LAST: Comparator<RommSave> = compareBy({ it.updatedAt }, { it.id })

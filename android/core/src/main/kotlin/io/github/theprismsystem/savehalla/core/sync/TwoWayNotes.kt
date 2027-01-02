@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.SyncedRow
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
@@ -45,8 +46,8 @@ fun JsonFileStore<SyncRecords>.noteMissing(
 }
 
 /**
- * Completes the records of the saves in sync that lack RomM's time or the save's folder, or name another layout than
- * RomM does, as those of earlier versions do.
+ * Completes the records of the saves in sync that lack the save's folder, as those of earlier versions do. RomM can
+ * also have got the same save once more, from another device or emulator. That one then counts as the save here.
  */
 internal fun JsonFileStore<SyncRecords>.noteInSync(
     input: TwoWayInput,
@@ -62,15 +63,16 @@ internal fun JsonFileStore<SyncRecords>.noteInSync(
     change(run.pkg, inSync.values.map { it.decision.target }) { target ->
         val remote = inSync.getValue(target.game.path).decision.remoteSave
         val record = known.game(run.pkg, target.game.path).forRom(target.romId)
-        val isOld = record != null && (record.syncedSaveAt == null || record.saveFolders.isEmpty())
-        val lacking = isOld || record?.syncedLayout != remote?.emulator
+        val row = remote?.let(SyncedRow::of)
+        val lacking = record?.syncedRow != row || record?.syncedSaveAt == null || record.saveFolders.isEmpty()
         if (remote == null || record?.base != SyncedBase.of(remote) || !lacking) {
             null
         } else {
             { now ->
                 now.copy(
-                    syncedSaveAt = now.syncedSaveAt ?: remote.updatedAt,
+                    syncedSaveAt = remote.updatedAt,
                     syncedLayout = remote.emulator,
+                    syncedRow = row,
                     saveFolders = now.saveFolders.ifEmpty { run.foldersOf(target, input.saveEntries(target).keys) },
                 )
             }

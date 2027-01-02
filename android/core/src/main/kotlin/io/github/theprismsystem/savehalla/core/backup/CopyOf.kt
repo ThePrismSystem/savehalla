@@ -132,7 +132,7 @@ private fun GameRecord.settledWith(
     mode: SyncMode,
 ): GameRecord {
     val isIt = sent.base == SyncedBase.Hash(copy.hash)
-    return syncedWith(SyncedBase.Hash(copy.hash), sent.slot, sent.updatedAt, sent.layout).copy(
+    return syncedWith(SyncedBase.Hash(copy.hash), sent.slot, sent.updatedAt, sent.layout, sent.row).copy(
         uploadedAtMs = sentAtMs ?: uploadedAtMs,
         // Back up only looks for a slot that has this very save, and there is none.
         slot = sent.slot.takeIf { isIt || mode == SyncMode.TWO_WAY },

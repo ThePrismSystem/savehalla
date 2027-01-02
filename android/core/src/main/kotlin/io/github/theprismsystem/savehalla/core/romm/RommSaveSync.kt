@@ -24,15 +24,6 @@ interface SaveSource {
         id: Int,
         into: File,
     )
-
-    /**
-     * Tells RomM that [deviceId] has the save, or that the player kept the one there over it. A save that goes up from
-     * there then counts as later than this one.
-     */
-    suspend fun noteHad(
-        id: Int,
-        deviceId: String,
-    ) = Unit
 }
 
 class RommSaveSync internal constructor(
@@ -43,13 +34,19 @@ class RommSaveSync internal constructor(
         romIds: List<Int>,
         slot: String,
         deviceId: String,
-    ): List<RommSave> =
+    ): List<RommSave> = listed(romIds, slot, deviceId).map { it.toSave() }
+
+    internal suspend fun listed(
+        romIds: List<Int>,
+        slot: String,
+        deviceId: String,
+    ): List<SaveDto> =
         romIds.chunked(IDS_PER_REQUEST).flatMap { page ->
             // RomM hides other devices from a device's token. A save it lists for a device names
             // them all.
             val url = api.url("api/saves").addQueryParameter("slot", slot).addQueryParameter("device_id", deviceId)
             page.forEach { url.addQueryParameter("rom_ids", it.toString()) }
-            api.get(url.build(), ListSerializer(SaveDto.serializer())).map { it.toSave() }
+            api.get(url.build(), ListSerializer(SaveDto.serializer()))
         }
 
     /** Every state of [romIds], asking for at most 100 games at a time. */
@@ -61,16 +58,15 @@ class RommSaveSync internal constructor(
         }
 
     /**
-     * Downloads the save as it was uploaded, the unit sigil restores, into [into]. RomM records that [deviceId] has it
-     * only once [noteHad] says so: until the save is in place, the device doesn't.
+     * Downloads the save as it was uploaded, the unit sigil restores, into [into]. RomM records
+     * that [deviceId] holds it, so the next upload from this device isn't refused.
      */
     override suspend fun downloadSave(
         id: Int,
         deviceId: String,
         into: File,
     ) {
-        val url = api.url("api/saves/$id/content").addQueryParameter("device_id", deviceId)
-        api.download(url.addQueryParameter("optimistic", "false").build(), into)
+        api.download(api.url("api/saves/$id/content").addQueryParameter("device_id", deviceId).build(), into)
     }
 
     override suspend fun downloadState(
@@ -78,14 +74,6 @@ class RommSaveSync internal constructor(
         into: File,
     ) {
         api.download(api.url("api/states/$id/content").build(), into)
-    }
-
-    override suspend fun noteHad(
-        id: Int,
-        deviceId: String,
-    ) {
-        val body = jsonBody(HadDto.serializer(), HadDto(deviceId))
-        api.check(api.send(api.url("api/saves/$id/downloaded").build()) { post(body) })
     }
 
     private companion object {

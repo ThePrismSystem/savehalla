@@ -45,11 +45,7 @@ internal fun BackupPlan.unweighed(
     records: SyncRecords,
 ): BackupPlan {
     val known = records.forPackage(run.pkg)
-    val asked =
-        (records.conflicts.keys + records.answers.keys)
-            .filter { it.statePath == null && it.game.pkg == run.pkg }
-            .map { it.game.path }
-            .toSet()
+    val asked = records.askedAbout(run.pkg)
     val roms =
         records.conflicts
             .filterKeys { it.game.path in asked }

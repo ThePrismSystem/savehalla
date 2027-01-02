@@ -143,7 +143,7 @@ internal fun restored(
                 restored
             } else {
                 restored
-                    .syncedWith(pulled.base, pulled.slot, pulled.updatedAt, pulled.layout)
+                    .syncedWith(pulled)
                     .copy(
                         layout = run.definition.layout,
                         saveFolders = run.foldersOf(save.target, save.here.paths.toSet()),

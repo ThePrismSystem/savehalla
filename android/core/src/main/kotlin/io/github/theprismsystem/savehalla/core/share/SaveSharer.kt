@@ -125,7 +125,7 @@ class SaveSharer(
             emulators.filter { it == from || records.game(it, path) != null }.fold(records) { now, pkg ->
                 now.withGame(path, romId, pkg) {
                     it
-                        .syncedWith(newest.base, newest.slot, newest.updatedAt, newest.layout)
+                        .syncedWith(newest)
                         .copy(putBackHere = it.putBackHere || pkg == from)
                 }
             }

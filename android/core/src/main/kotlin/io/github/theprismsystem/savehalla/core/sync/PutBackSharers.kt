@@ -84,7 +84,12 @@ internal fun SyncRecords.comparingAnew(
                 when {
                     at == key && !andOwn -> game
                     isMistaken ->
-                        game.copy(contentHash = null, pulledSaveId = null, states = game.states.filterKeys { !hit(it) })
+                        game.copy(
+                            contentHash = null,
+                            pulledSaveId = null,
+                            syncedRow = null,
+                            states = game.states.filterKeys { !hit(it) },
+                        )
                     else -> game
                 }
             },

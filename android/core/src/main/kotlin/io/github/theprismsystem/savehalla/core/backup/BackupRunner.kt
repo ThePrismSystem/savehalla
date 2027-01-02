@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.LastLook
+import io.github.theprismsystem.savehalla.core.sync.Made
 import io.github.theprismsystem.savehalla.core.sync.SlotNow
 import io.github.theprismsystem.savehalla.core.sync.inTurn
 import io.github.theprismsystem.savehalla.core.sync.noteTaken
@@ -149,7 +150,7 @@ class BackupRunner(
         records.update { all ->
             all
                 .withGame(target.game.path, target.romId, emulator.pkg) {
-                    it.syncedWith(SyncedBase.of(remote), Settings.SHARED_SLOT, remote.updatedAt, remote.emulator).copy(
+                    it.syncedWith(SyncedAs.of(remote)).copy(
                         snapshot = it.snapshot + plan.entries[target.game.path].orEmpty(),
                         layout = emulator.definition.layout,
                         saveFolders = emulator.foldersOf(target, plan.entries[target.game.path].orEmpty().keys),
@@ -416,9 +417,11 @@ class BackupRunner(
             return attempt(target, pkg, entries) {
                 inTurn(deviceId, target.romId) {
                     val record = records.read().game(pkg, target.game.path).forRom(target.romId)
-                    val now = lastLook?.at(target, record, result.contentHash, isKept)
+                    val made = Made(result.contentHash, plan.madeFrom[target.game.path], isKept)
+                    val now = lastLook?.at(target, record, made)
                     if (now is SlotNow.Taken) return@inTurn records.noteTaken(pkg, target, now.save, entries)
-                    val inRomm = (now as? SlotNow.Has)?.save?.also { lastLook.noteHad(it) }
+                    val free = now as? SlotNow.Free
+                    val inRomm = (now as? SlotNow.Has)?.save
                     val stored =
                         inRomm ?: client.uploadOnce(
                             records,
@@ -435,20 +438,19 @@ class BackupRunner(
                                 body = unit,
                                 // Back up only never pulls, so RomM keeps a save this install never saw.
                                 overwrite =
-                                    settings.mode == SyncMode.BACKUP_ONLY || isKept || now == SlotNow.Free(true),
+                                    settings.mode == SyncMode.BACKUP_ONLY || isKept || free?.hasContent == true,
                                 played =
                                     record.playedIn(
                                         environment.emulatorName(pkg),
                                         collector.datedFiles(emulator, target, entries),
                                     ),
-                                isShared =
-                                    settings.mode == SyncMode.TWO_WAY && settings.sameSaves.keeps(target.game.path),
+                                madeFrom = free?.madeFrom,
                             ),
                         )
                     val at = GameRecord(target.romId, uploadedAtMs = environment.now(), slot = slot)
                     // RomM can have it as another emulator's.
-                    val made = at.copy(syncedSaveAt = stored.updatedAt, syncedLayout = stored.emulator ?: layout)
-                    recordSent(target, result, base, made)
+                    val sent = at.copy(syncedSaveAt = stored.updatedAt, syncedLayout = stored.emulator ?: layout)
+                    recordSent(target, result, base, sent.copy(syncedRow = SyncedRow.of(stored)))
                     if (inRomm == null) uploaded++ else unchanged++
                 }
             }
@@ -471,16 +473,23 @@ class BackupRunner(
                 val newer = all.sigilStateFor(emulator.pkg, identity, layout) contentEquals base
                 (if (newer) all.withSigilState(pkg, identity, layout, result.state) else all)
                     .withGame(target.game.path, target.romId, pkg) {
-                        it.syncedWith(hash, sent.slot ?: slot, sent.syncedSaveAt, sent.syncedLayout).copy(
-                            snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
-                            layout = layout,
-                            saveFolders = emulator.foldersOf(target, entries.keys),
-                            profile = profile,
-                            uploadedAtMs = sent.uploadedAtMs,
-                            emulatorVersion = version,
-                            putBackHere = false,
-                            sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
-                        )
+                        it
+                            .syncedWith(
+                                hash,
+                                sent.slot ?: slot,
+                                sent.syncedSaveAt,
+                                sent.syncedLayout,
+                                sent.syncedRow,
+                            ).copy(
+                                snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
+                                layout = layout,
+                                saveFolders = emulator.foldersOf(target, entries.keys),
+                                profile = profile,
+                                uploadedAtMs = sent.uploadedAtMs,
+                                emulatorVersion = version,
+                                putBackHere = false,
+                                sigilBehind = result.change == SaveChange.RESTORE_UNDONE,
+                            )
                     }.settled(ConflictKey(key))
                     .let { it.copy(triedUploads = it.triedUploads - key) }
             }

@@ -98,6 +98,7 @@ class TwoEmulatorsTest {
         phone.records.update { all ->
             all.copy(games = all.games.mapValues { (key, game) -> game.copy(syncedLayout = key.pkg) })
         }
+        phone.forgetRows()
         phone.sync(SWAN)
         romm.drop("hour 10")
         phone.sync(SWAN)
@@ -308,20 +309,6 @@ class TwoEmulatorsTest {
         phone.sync(SWAN)
         assertEquals("hour 11", phone.saveIn(SWAN))
         assertTrue(phone.questions.isEmpty() && handheld.questions.isEmpty())
-    }
-
-    @Test
-    fun aNoteThatRommRefusesOnlyAsks() {
-        val phone = device("phone", DUCK)
-        val handheld = device("handheld", DUCK)
-        phone.play(DUCK, "hour 10")
-        phone.sync(DUCK)
-        romm.noteRefusal = RommException.Http(404, "gone")
-        handheld.sync(DUCK)
-        handheld.play(DUCK, "hour 11")
-        handheld.sync(DUCK)
-        phone.sync(DUCK)
-        assertEquals("hour 10" to 1, phone.saveIn(DUCK) to phone.questions.size)
     }
 
     /** The phone's save goes up after the handheld looked, and before its upload. */

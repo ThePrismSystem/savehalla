@@ -5,10 +5,12 @@ import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.SyncedRow
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.romm.MadeFrom
 import io.github.theprismsystem.savehalla.core.romm.NEWEST_LAST
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -19,9 +21,13 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** What the shared slot says of a save that is about to go up. */
 internal sealed interface SlotNow {
-    /** It goes up. When RomM [hasContent] already, it would move that old row to the top in place of a new one. */
+    /**
+     * It goes up, as one [madeFrom] a save that RomM still has. When RomM [hasContent] already, it would move that old
+     * row to the top in place of a new one.
+     */
     data class Free(
         val hasContent: Boolean,
+        val madeFrom: MadeFrom?,
     ) : SlotNow
 
     /** RomM has it as [save], so there is nothing to send. */
@@ -34,6 +40,13 @@ internal sealed interface SlotNow {
         val save: RommSave,
     ) : SlotNow
 }
+
+/** A save to send, with the [hash] and made [from] RomM's. [isKept] says that the player chose it over that one. */
+internal class Made(
+    val hash: String,
+    val from: SyncedRow?,
+    val isKept: Boolean,
+)
 
 /**
  * Looks at RomM once more right before each upload of a two-way sync. A run decides over one list, and can take
@@ -48,21 +61,23 @@ class LastLook internal constructor(
     private val listed: RemoteView?,
     private val viewOf: (List<RommSave>, List<RommState>) -> RemoteView,
 ) {
-    /** Looks for the save of [target] with the hash [hash]. [isKept] says that the player chose it over RomM's. */
+    /** Looks for the save [made] of [target]. */
     internal suspend fun at(
         target: GameTarget,
         record: GameRecord?,
-        hash: String,
-        isKept: Boolean,
+        made: Made,
     ): SlotNow {
-        val rows = rowsOf(target.romId) ?: return SlotNow.Free(hasContent = false)
+        val rows = rowsOf(target.romId) ?: return SlotNow.Free(hasContent = false, madeFrom = null)
         val slot = viewOf(rows, emptyList()).slots[target.romId] ?: SlotSaves()
         val news = slot.newest?.takeUnless { isKnown(it, record) }
-        val same = slot.holding(hash)
+        val same = slot.holding(made.hash)
         return when {
-            same != null && slot.isOnTop(same, record, isKept) -> SlotNow.Has(same)
+            same != null && slot.isOnTop(same, record, made.isKept) -> SlotNow.Has(same)
             news != null -> SlotNow.Taken(news)
-            else -> SlotNow.Free(hasContent = same != null)
+            else -> {
+                val from = slot.all.find { made.from?.isOf(it) == true }
+                SlotNow.Free(same != null, from?.let { MadeFrom(it.id, slot.all.maxOf { row -> row.id }) })
+            }
         }
     }
 
@@ -76,12 +91,10 @@ class LastLook internal constructor(
         record: GameRecord?,
         isKept: Boolean,
     ): Boolean {
-        val replaced = synced(record)
+        val replaced = base(record)
         val isCurrent = replaced == null || NEWEST_LAST.compare(same, replaced) >= 0
         return if (isKept) same == head else isCurrent && (same == newest || own.isEmpty())
     }
-
-    internal suspend fun noteHad(save: RommSave) = source.noteHad(save, deviceId)
 
     /** Null when RomM won't list its saves at all. A run that wasn't decided over them still backs up then. */
     private suspend fun rowsOf(romId: Int): List<RommSave>? =
@@ -121,22 +134,6 @@ class LastLook internal constructor(
         val name = state.path.substringAfterLast('/')
         val before = listed?.states?.get(romId)?.find { it.fileName == name }
         return seen.second.find { it.fileName == name }?.takeIf { it.version != before?.version }
-    }
-}
-
-/**
- * As [SaveSource.noteHad], unless RomM knows. Without the note, another device asks about a save that it could have
- * taken, so a failure stops nothing.
- */
-internal suspend fun SaveSource.noteHad(
-    save: RommSave,
-    deviceId: String,
-) {
-    if (deviceId in save.syncedBy) return
-    try {
-        noteHad(save.id, deviceId)
-    } catch (_: RommException) {
-        // The next request tells what is wrong, such as a sign-in that ended.
     }
 }
 

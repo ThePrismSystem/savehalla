@@ -427,7 +427,6 @@ class RommClientTest {
             val url = server.takeRequest().url
             assertEquals("/api/saves/70/content", url.encodedPath)
             assertEquals("dev-9", url.queryParameter("device_id"))
-            assertEquals("false", url.queryParameter("optimistic"))
             assertNull(url.queryParameter("core"))
         }
 
@@ -625,8 +624,7 @@ class RommClientTest {
             val save = client.sync.saves(listOf(12), "autosave", "dev-1").single()
             assertEquals("Odin", save.originDeviceName)
             // It makes up a sync for the device that asks. That one never had the save.
-            assertEquals(setOf("dev-2"), save.syncedBy)
-            assertFalse(save.isShared)
+            assertNull(save.madeFrom)
             assertEquals("dev-1", server.takeRequest().url.queryParameter("device_id"))
         }
 

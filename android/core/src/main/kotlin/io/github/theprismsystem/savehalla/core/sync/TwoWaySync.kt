@@ -149,12 +149,12 @@ class TwoWaySync(
         val common = CommonSaves(input.targets, remote)
         val steps =
             TwoWayPlanner(input.pass.run, deviceId)
-                .decide(input.targets, input.plan, games, remote)
+                .decide(input.targets, input.plan, games, remote, known.askedAbout(pkg))
                 .map { decision ->
                     TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
-                }.map { withoutSame(input, runner, deviceId, it) }
+                }.map { withoutSame(input, runner, it) }
                 .map { runner.withoutBlank(input, common, it) }
                 .let { found ->
                     val blank = found.filter { it.isBlank }.map { it.path }.toSet()
@@ -169,7 +169,6 @@ class TwoWaySync(
         val look = twoWay.lastLook(input.pass.run, input.targets, deviceId, remote)
         val first = runner.run(input.pass.run, uploads, look)
         val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first, look))
-        twoWay.source.noteKept(records.read(), pkg, deviceId, steps)
         val pulls =
             if (outcome is BackupOutcome.Done) {
                 val questions =
@@ -231,12 +230,10 @@ class TwoWaySync(
     private suspend fun withoutSame(
         input: TwoWayInput,
         runner: BackupRunner,
-        deviceId: String,
         step: TwoWayStep,
     ): TwoWayStep {
         val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
         val compared = remote?.let { runner.compare(input.pass.run, input.plan, step.decision.target, it) }
-        if (remote != null && compared == LocalSave.SAME) twoWay.source.noteHad(remote, deviceId)
         val states =
             step.states.map { (state, action) ->
                 val theirs = state.remote?.takeIf { action == SyncAction.CONFLICT }
@@ -246,7 +243,10 @@ class TwoWaySync(
             }
         return when (compared) {
             LocalSave.SAME -> step.copy(save = SyncAction.NOTHING, states = states)
-            LocalSave.AS_SYNCED -> step.copy(save = SyncAction.DOWNLOAD, states = states)
+            LocalSave.AS_SYNCED -> {
+                val isInLine = step.decision.isInLine
+                step.copy(save = if (isInLine) SyncAction.DOWNLOAD else SyncAction.CONFLICT, states = states)
+            }
             LocalSave.NO_SAVE -> step.copy(states = states).blank()
             LocalSave.UNREAD -> step.copy(states = states, isUnread = true)
             LocalSave.OTHER -> step.copy(states = states, isUnread = false)
@@ -334,6 +334,7 @@ class TwoWaySync(
             // Also the plan's own: a save matched to another ROM, which sigil sees as unchanged.
             force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force || it in kept }.toSet(),
             overwrite = kept,
+            madeFrom = steps.mapNotNull { step -> step.madeFrom?.let { step.path to it } }.toMap(),
             inRomm = steps.filter { it.decision.remoteSave != null }.map { it.path }.toSet(),
         )
     }
@@ -386,21 +387,6 @@ class TwoWaySync(
         return files
     }
 }
-
-/**
- * Tells RomM of the saves that the player kept this device's over, when [now] says that it went up. They saw both, so
- * it counts as later than the other, and no device with that one needs to ask again.
- */
-private suspend fun SaveSource.noteKept(
-    now: SyncRecords,
-    pkg: String,
-    deviceId: String,
-    steps: List<TwoWayStep>,
-) = steps
-    .filter { it.saveAnswer == Choice.KEEP_DEVICE }
-    .filter { ConflictKey(GameKey(pkg, it.path)).let { key -> key !in now.answers && key !in now.conflicts } }
-    .mapNotNull { it.decision.remoteSave }
-    .forEach { noteHad(it, deviceId) }
 
 /**
  * [step], with RomM's save to come down when its changed files hold none. Only for a game that can share them with
