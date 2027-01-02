@@ -31,7 +31,8 @@ class OwnSavesRestorer(
         val collect = request.collect
         val ids =
             try {
-                owners.of(collect.game.platform, unit)
+                // On a card file, sigil can't keep a game and a mod with the same ID apart.
+                owners.of(collect.game.platform, unit, collect.game.maker.takeIf { collect.options[SLOT] != CARD_FILE })
             } catch (e: IOException) {
                 return RestoreResult.Refused(Refusal.Other(UNREADABLE, e.message))
             }
@@ -46,6 +47,10 @@ class OwnSavesRestorer(
 
     private companion object {
         const val NO_SAVES = "NOT_FOUND"
+
+        /** Dolphin's setting for card A, and its value for a card file. Otherwise it is a GCI folder. */
+        const val SLOT = "SlotA"
+        const val CARD_FILE = "1"
         const val UNREADABLE = "UNSUPPORTED_FORMAT"
     }
 }
@@ -56,16 +61,17 @@ internal class UnitOwners(
 ) {
     /**
      * The IDs of the saves in [unit]. None for a system without IDs on its saves, and for a unit with a damaged card,
-     * which sigil refuses itself.
+     * which sigil refuses itself. With [maker], the ID of a GameCube save of another maker has that one after it.
      */
     fun of(
         platform: String,
         unit: File,
+        maker: String? = null,
     ): List<String> {
         val system = PlatformSlugs.canonical(platform)
         if (system !in SYSTEMS) return emptyList()
         return try {
-            unmarked(unit) { idsIn(system, it) }.filter { it.isNotEmpty() }
+            unmarked(unit) { idsIn(system, it, maker) }.filter { it.isNotEmpty() }
         } catch (_: UnreadableCard) {
             emptyList()
         }
@@ -74,11 +80,12 @@ internal class UnitOwners(
     private fun idsIn(
         system: String,
         unit: File,
+        maker: String?,
     ): List<String> {
-        val start = unit.inputStream().use { it.upTo(ZIP.size) }
+        val start = unit.inputStream().use { it.upTo(GAME_CODE + MAKER) }
         return when {
-            start.contentEquals(ZIP) -> ZipFile(unit).use { idsIn(system, it, unit) }
-            system == GAMECUBE -> listOf(gameCode(start))
+            start.take(ZIP.size) == ZIP -> ZipFile(unit).use { idsIn(system, it, unit, maker) }
+            system == GAMECUBE -> listOf(gameCode(start, maker))
             else -> cardIds(unit)
         }
     }
@@ -88,11 +95,12 @@ internal class UnitOwners(
         system: String,
         zip: ZipFile,
         unit: File,
+        maker: String?,
     ): List<String> =
         zip.entries().toList().filter { !it.isDirectory }.flatMap { entry ->
             val open = { zip.getInputStream(entry) }
             when {
-                system == GAMECUBE -> listOf(gameCode(open().use { it.upTo(GAME_CODE) }))
+                system == GAMECUBE -> listOf(gameCode(open().use { it.upTo(GAME_CODE + MAKER) }, maker))
                 '/' in entry.name -> listOf(folderId(entry.name))
                 else -> cardIn(open, unit)
             }
@@ -107,8 +115,15 @@ internal class UnitOwners(
             cardIds(card)
         }
 
-    /** A GameCube save starts with the four letters of its game, which sigil gives in hex. */
-    private fun gameCode(start: ByteArray): String = start.joinToString("") { "%02X".format(it) }
+    /** A GameCube save starts with the four letters of its game, which sigil gives in hex, and the two of its maker. */
+    private fun gameCode(
+        start: ByteArray,
+        maker: String?,
+    ): String {
+        val code = start.take(GAME_CODE).joinToString("") { "%02X".format(it) }
+        val theirs = start.drop(GAME_CODE).toByteArray().decodeToString()
+        return if (maker == null || theirs.equals(maker, ignoreCase = true)) code else "$code$theirs"
+    }
 
     /** The ID in the name of a PlayStation 2 save folder, which can be in a folder for its card. */
     private fun folderId(path: String): String {
@@ -155,8 +170,9 @@ internal class UnitOwners(
     private companion object {
         const val GAMECUBE = "gamecube"
         val SYSTEMS = setOf("psx", "ps2", GAMECUBE)
-        val ZIP = byteArrayOf(0x50, 0x4B, 3, 4)
+        val ZIP = listOf<Byte>(0x50, 0x4B, 3, 4)
         const val GAME_CODE = 4
+        const val MAKER = 2
         const val CARD_FOLDER = ".ps2"
         val SAVE_FOLDER = Regex("B[AEI]([A-Z]{4}).([0-9]{5}).*")
         val NOTE = "ARGOSY".encodeToByteArray() + byteArrayOf(1, 0)

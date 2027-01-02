@@ -63,9 +63,15 @@ class OwnSavesRestorerTest {
         id: String,
         unit: ByteArray,
         discs: List<String> = emptyList(),
+    ): RestoreResult = restore(GameIdentity(platform, id, id, id, 0), unit, discs)
+
+    private fun restore(
+        game: GameIdentity,
+        unit: ByteArray,
+        discs: List<String> = emptyList(),
+        options: Map<String, String> = emptyMap(),
     ): RestoreResult {
-        val game = GameIdentity(platform, id, id, id, 0)
-        val collect = CollectRequest(game, "a", "", dir.path, emptyList(), emptyMap(), null, null, discIds = discs)
+        val collect = CollectRequest(game, "a", "", dir.path, emptyList(), options, null, null, discIds = discs)
         return restorer.restore(RestoreRequest(collect, false), unit(unit)).also {
             assertEquals(listOf("a.unit"), dir.list()?.toList(), "a file was left")
         }
@@ -135,6 +141,24 @@ class OwnSavesRestorerTest {
             assertRestores(restore(system, "47534845", zip("a.gci" to gci("GMSE"), "b.gci" to gci("GSHE"))))
             assertRefuses(restore(system, "47534845", zip("a.gci" to gci("GMSE"), "b.gci" to gci("GALE"))))
         }
+    }
+
+    /** Sunshine and its mod Eclipse. The mod's save goes back after the restore, which would leave the game none. */
+    @Test
+    fun aGciFolderTakesNoUnitWithOnlyTheSavesOfAnotherMaker() {
+        val restoreMario = { unit: ByteArray, maker: String?, options: Map<String, String> ->
+            val game = GameIdentity("gamecube", "474D5345", "GMSE", "GMSE", 0, maker = maker)
+            restore(game, unit, options = options)
+        }
+        val folder = mapOf("SlotA" to "8")
+        assertRestores(restoreMario(gci("GMSE01"), "01", folder))
+        assertRefuses(restoreMario(gci("GMSE04"), "01", folder))
+        assertRefuses(restoreMario(gci("GMSE04"), "01", emptyMap()))
+        assertRestores(restoreMario(zip("a.gci" to gci("GMSE04"), "b.gci" to gci("GMSE01")), "01", folder))
+        assertRefuses(restoreMario(zip("a.gci" to gci("GMSE04")), "01", folder))
+        // Nothing tells the two apart on a card file, or without the maker of the disc.
+        assertRestores(restoreMario(gci("GMSE04"), "01", mapOf("SlotA" to "1")))
+        assertRestores(restoreMario(gci("GMSE04"), null, folder))
     }
 
     @Test
