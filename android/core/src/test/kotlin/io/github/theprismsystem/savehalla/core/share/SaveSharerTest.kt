@@ -15,6 +15,12 @@ class SaveSharerTest : ShareFixture() {
     /** Nothing catches it, as when Android ends the app. */
     private class AppEnds : Error()
 
+    /** A copy of the save of [DUCK] with [hash], which had [before] in RomM. */
+    private fun ofDuck(
+        hash: String,
+        before: String,
+    ) = CopyOf(DUCK, hash, before, hash, isBaseKnown = true)
+
     @Test
     fun aNewSaveReachesTheOtherEmulators() =
         runTest {
@@ -43,7 +49,7 @@ class SaveSharerTest : ShareFixture() {
             play(DUCK, "one")
             sharer.run()
             val copy = record(ARMS)
-            assertEquals(CopyOf(DUCK, "hash of one", "in RomM", "hash of one"), copy.copyOf)
+            assertEquals(ofDuck("hash of one", "in RomM"), copy.copyOf)
             assertFalse(copy.putBackHere)
             assertEquals(setOf("FF7.sav"), copy.snapshot.keys)
             // A copy of a copy isn't in RomM either.
@@ -65,7 +71,10 @@ class SaveSharerTest : ShareFixture() {
             open += DUCK
             sharer.run()
             assertEquals("one", file(RETRO, FF7).readText())
-            assertEquals(CopyOf(DUCK, "hash of one", "in RomM", "hash of one"), record(RETRO).copyOf)
+            assertEquals(
+                ofDuck("hash of one", "in RomM"),
+                record(RETRO).copyOf,
+            )
         }
 
     @Test
@@ -315,7 +324,7 @@ class SaveSharerTest : ShareFixture() {
             unsent += DUCK
             play(DUCK, "two")
             sharer.run()
-            assertEquals(CopyOf(DUCK, "hash of two", "in RomM", "hash of two"), record(ARMS).copyOf)
+            assertEquals(ofDuck("hash of two", "in RomM"), record(ARMS).copyOf)
         }
 
     @Test
@@ -352,7 +361,10 @@ class SaveSharerTest : ShareFixture() {
             listOf(DUCK, ARMS).forEach { assertEquals("hash of new", record(it).contentHash) }
             // The one it's from sends it for both.
             assertEquals(listOf(true, false), listOf(DUCK, ARMS).map { record(it).putBackHere })
-            assertEquals(CopyOf(DUCK, "hash of old", "hash of new", "hash of old"), record(ARMS).copyOf)
+            assertEquals(
+                ofDuck("hash of old", "hash of new"),
+                record(ARMS).copyOf,
+            )
         }
 
     @Test
@@ -367,6 +379,24 @@ class SaveSharerTest : ShareFixture() {
             sharer.run()
             assertEquals(listOf("new", "new", "new"), saves())
             assertFalse(record(ARMS).putBackHere || record(DUCK).putBackHere)
+        }
+
+    @Test
+    fun anAnswerGivenDuringARunIsForTheNextOne() =
+        runTest {
+            play(DUCK, "one")
+            play(ARMS, "two")
+            sharer.run()
+            afterLook = { pkg ->
+                if (pkg == RETRO) sharer.answer(FF7, DUCK, "hash of one", setOf("hash of one", "hash of two"))
+            }
+            sharer.run()
+            afterLook = {}
+            assertEquals(setOf(FF7), shared.read().answers.keys)
+            sharer.run()
+            assertEquals(listOf("one", "one", "one"), saves())
+            assertEquals(emptyMap(), shared.read().answers)
+            assertEquals(emptyMap(), shared.read().questions)
         }
 
     @Test

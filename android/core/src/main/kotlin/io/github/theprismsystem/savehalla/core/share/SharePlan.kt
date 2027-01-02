@@ -116,11 +116,13 @@ private fun familyOf(all: Map<String, SeenSave>): Map<String, SeenSave> =
 
 /**
  * These records before the copies of [plans]. A game seen in one emulator only keeps its question and its answer,
- * as the others can be open. One that isn't kept the same any more loses all that was known of it.
+ * as the others can be open. One that isn't kept the same any more loses all that was known of it. An answer that isn't
+ * in [before], with which [plans] were made, came in since and stays for the next run.
  */
 internal fun ShareRecords.after(
     plans: Map<String, SharePlan>,
     same: SameSaves,
+    before: ShareRecords,
 ): ShareRecords {
     val settled =
         plans.mapNotNull { (path, plan) -> (plan.step as? ShareStep.Copy)?.let { path to plan.sharedAfter(it) } }
@@ -129,7 +131,7 @@ internal fun ShareRecords.after(
     return ShareRecords(
         games.filterKeys(same::keeps) + settled,
         questions.filterKeys { it !in done && same.keeps(it) } + asked,
-        answers.filterKeys { it !in done && same.keeps(it) },
+        answers.filter { (path, answer) -> same.keeps(path) && (path !in done || answer != before.answers[path]) },
         failures.filterKeys(same::keeps),
     )
 }

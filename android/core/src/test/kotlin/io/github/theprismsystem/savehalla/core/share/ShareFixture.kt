@@ -29,8 +29,8 @@ import io.github.theprismsystem.savehalla.core.sync.PullEnvironment
 import io.github.theprismsystem.savehalla.core.sync.PullRunner
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
-import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SaveRestorer
+import io.github.theprismsystem.savehalla.core.sync.safetyIn
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -62,7 +62,7 @@ abstract class ShareFixture {
         )
     protected val records by lazy { store("records.json", SyncRecords.serializer()) { SyncRecords() } }
     protected val shared by lazy { store("share.json", ShareRecords.serializer()) { ShareRecords() } }
-    protected val safety by lazy { SafetyCopies(File(temp.root, "safety"), { 5 }) }
+    protected val safety by lazy { safetyIn(File(temp.root, "safety")) { 5 } }
     protected val open = mutableSetOf<String>()
     protected val gone = mutableSetOf<String>()
 

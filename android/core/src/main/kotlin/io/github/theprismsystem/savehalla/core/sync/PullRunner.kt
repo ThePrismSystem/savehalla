@@ -1,32 +1,24 @@
 package io.github.theprismsystem.savehalla.core.sync
 
-import io.github.theprismsystem.savehalla.core.backup.CardTitles
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
-import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
-import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedAs
-import io.github.theprismsystem.savehalla.core.backup.claimedBy
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
-import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.lostState
 import io.github.theprismsystem.savehalla.core.backup.recordOf
 import io.github.theprismsystem.savehalla.core.backup.settled
-import io.github.theprismsystem.savehalla.core.backup.sigilStateFor
-import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withGame
-import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.backup.withState
 import io.github.theprismsystem.savehalla.core.backup.withUnclaimed
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
+import io.github.theprismsystem.savehalla.core.files.withTemp
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -95,13 +87,17 @@ class PullEnvironment(
 
 /**
  * A game's save files on the device: their [paths] below the save root. [seen] is what they were when a
- * pull was decided. When one changed since, the pull answers [PullOutcome.Conflict].
+ * pull was decided. When one changed since, the pull answers [PullOutcome.Conflict]. So it does when [look], which
+ * finds the game's files again, gives a new one. Sigil sees that itself, unless it is to replace the save anyway, so
+ * only then is there a look.
  */
 class SaveFiles(
     val paths: List<String>,
     val seen: Map<String, FileEntry> = emptyMap(),
+    internal val look: (suspend () -> Set<String>)? = null,
 ) {
-    constructor(seen: Map<String, FileEntry>) : this(seen.keys.toList(), seen)
+    constructor(seen: Map<String, FileEntry>, look: (suspend () -> Set<String>)? = null) :
+        this(seen.keys.toList(), seen, look)
 }
 
 /**
@@ -184,8 +180,10 @@ class PullRunner(
         synced: SyncedAs? = null,
     ): PullOutcome {
         val identity = target.game.identity
+        val noCard = identity?.let(pass.run::noCardFor)
         return when {
             identity == null -> records.failed(target, pass.run.pkg, NO_ID)
+            noCard != null -> records.failed(target, pass.run.pkg, noCard)
             !pass.proceed() -> PullOutcome.Running
             pass.changedSince(here.seen) -> PullOutcome.Conflict
             else -> restore(pass, SaveRestore(target, identity, NamedUnit(unit.file, unit.name), here, true, synced))
@@ -194,13 +192,15 @@ class PullRunner(
 
     /**
      * Puts the files of a safety [copy] back in place of [replaced], the game's files now. As after
-     * [restoreVersion], the next sync uploads them as the newest.
+     * [restoreVersion], the next sync uploads them as the newest. A copy that [isState] says nothing of the save, which
+     * stays as it was last synced. The state is uploaded as it differs from the one last synced.
      */
     suspend fun restoreCopy(
         pass: PullPass,
         target: GameTarget,
         copy: SafetyCopy,
         replaced: List<String>,
+        isState: Boolean = false,
     ): PullOutcome {
         val root = pass.run.saveRoot
         val files = copy.paths.associateWith { "$root/$it" } + copy.moved
@@ -219,7 +219,7 @@ class PullRunner(
                 val onDrive = pass.onDrive(game, environment.drives)
                 replace.run(onDrive, target, (there + replaced).distinct(), { all, _ ->
                     all.withGame(target.game.path, target.romId, pass.run.pkg) {
-                        it.copy(errors = copy.restoredIn(it), putBackHere = true, copyOf = null)
+                        it.restoredFrom(copy, isState)
                     }
                 }) { note ->
                     files.forEach { (name, path) ->
@@ -246,21 +246,20 @@ class PullRunner(
         withDevice { deviceId ->
             val pkg = pass.run.pkg
             val identity = target.game.identity
-            val unit = File(environment.tempDir.apply { mkdirs() }, "pull-${save.id}.unit")
-            try {
+            environment.tempDir.withTemp("pull-${save.id}.unit") { unit ->
                 when (identity) {
                     null -> records.failed(target, pkg, NO_ID)
                     else ->
-                        fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
+                        pass.run.noCardFor(identity)?.let { records.failed(target, pkg, it) }
+                            ?: fetch(target, pkg) { client.downloadSave(save.id, deviceId, unit) }
                             ?: (if (isWhole(unit, save)) null else records.failed(target, pkg, WRONG_SAVE))
                             ?: (if (pass.run.holdsOthers(unit, identity)) records.failed(target, pkg, OTHERS) else null)
                             ?: PullOutcome.Running.takeUnless { pass.proceed() }
                             ?: restoreOf(identity, unit).let { save ->
-                                if (pass.changedSince(save.here.seen)) PullOutcome.Conflict else restore(pass, save)
+                                val isStale = pass.changedBefore(save, records.read())
+                                if (isStale) PullOutcome.Conflict else restore(pass, save)
                             }
                 }
-            } finally {
-                unit.delete()
             }
         }
 
@@ -276,13 +275,10 @@ class PullRunner(
         seen: FileEntry?,
     ): PullOutcome =
         withDevice {
-            val file = File(environment.tempDir.apply { mkdirs() }, "pull-state-${remote.id}")
-            try {
+            environment.tempDir.withTemp("pull-state-${remote.id}") { file ->
                 fetch(target, pass.run.pkg, state.path) { client.downloadState(remote.id, file) }
                     ?: PullOutcome.Running.takeUnless { pass.proceed() }
                     ?: place(pass, StatePlace(target, state.slot, state.path, remote, seen), file)
-            } finally {
-                file.delete()
             }
         }
 
@@ -321,30 +317,19 @@ class PullRunner(
         save: SaveRestore,
     ): PullOutcome {
         val run = pass.run
-        val layout = run.definition.layout
         val content =
             run.restorePath(save.target, save.identity) ?: return records.failed(save.target, run.pkg, UNNAMED_CARD)
-        val state = records.read().sigilStateFor(run.pkg, save.identity, layout)
-        val collect =
-            run.collectRequest(
-                save.target.copy(contentPath = content),
-                save.identity,
-                settings().profiles,
-                state,
-                records.read().claimedBy(run.pkg, layout, save.target.game.path),
-            )
+        val target = save.target.copy(contentPath = content)
+        val collect = run.collectRequest(target, save.identity, settings().profiles, records.read())
         return replace.run(pass.onDrive(save.identity, environment.drives), save.target, save.here.paths, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
                 now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
             }
         }) { note ->
-            val known = records.read()
-            val record = known.game(run.pkg, save.target.game.path).forRom(save.target.romId)
-            // The record already told that the save on the device is the one last synced.
-            val settled = record?.sigilBehind == true || known.lostState(run.pkg, save.identity, layout, record)
+            val isOver = records.read().isReplacedUnasked(run, save)
             val request =
-                RestoreRequest(collect, save.overwriteLocal || settled, save.unit.name) { path ->
+                RestoreRequest(collect, isOver, save.unit.name) { path ->
                     // Sigil writes from its own thread and waits for this.
                     runBlocking { note(run.pathFor(collect.n64?.onDevice(path) ?: path, save.identity)) }
                 }
@@ -352,7 +337,7 @@ class PullRunner(
                 val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()
                 val platform = save.target.game.platform
                 if (names.isNotEmpty() && platform != null) {
-                    records.update { it.withUnclaimed(run.pkg, layout, platform, names, more = true) }
+                    records.update { it.withUnclaimed(run.pkg, run.definition.layout, platform, names, more = true) }
                 }
             }
         }
@@ -388,35 +373,40 @@ class PullRunner(
         val full = "${run.saveRoot}/${state.path}"
         val now = if (pass.access.exists(full)) pass.access.fileAt(full) else null
         if (SaveSnapshot.differs(now, state.seen)) return PullOutcome.Conflict
-        if (now != null) {
-            environment.safety.keep(
-                path,
-                run.saveRoot,
-                listOf(state.path),
-            ) { from, into -> pass.access.copy(from, into) }
+        val kept =
+            now?.let {
+                environment.safety.keep(path, run.saveRoot, listOf(state.path)) { from, into ->
+                    pass.access.copy(from, into)
+                }
+            }
+        // A state can take a while to copy, and the player can start the emulator meanwhile.
+        return if (pass.proceed()) {
+            pass.access.write(full, file)
+            val sha = FileHasher.sha256(file)
+            val written =
+                pass.access
+                    .fileAt(full)
+                    ?.let { mapOf(state.path to it.copy(path = state.path)) }
+                    .orEmpty()
+            records.update { all ->
+                all
+                    .withGame(path, state.target.romId, run.pkg) {
+                        it
+                            .withState(
+                                state.path,
+                                state.remote.recordOf(state.slot, sha, run.stateFolder(state.path)),
+                            ).copy(
+                                snapshot = it.snapshot + written,
+                                pulledAtMs = environment.now(),
+                                errors = it.errors.stateSynced(state.path),
+                            )
+                    }.settled(ConflictKey(GameKey(run.pkg, path), state.path))
+            }
+            PullOutcome.Pulled
+        } else {
+            kept?.deleteRecursively()
+            PullOutcome.Running
         }
-        pass.access.write(full, file)
-        val sha = FileHasher.sha256(file)
-        val written =
-            pass.access
-                .fileAt(full)
-                ?.let { mapOf(state.path to it.copy(path = state.path)) }
-                .orEmpty()
-        records.update { all ->
-            all
-                .withGame(path, state.target.romId, run.pkg) {
-                    it
-                        .withState(
-                            state.path,
-                            state.remote.recordOf(state.slot, sha, run.stateFolder(state.path)),
-                        ).copy(
-                            snapshot = it.snapshot + written,
-                            pulledAtMs = environment.now(),
-                            errors = it.errors.stateSynced(state.path),
-                        )
-                }.settled(ConflictKey(GameKey(run.pkg, path), state.path))
-        }
-        return PullOutcome.Pulled
     }
 
     companion object {
@@ -432,6 +422,7 @@ class PullRunner(
         private const val UNNAMED_CARD =
             "This game has no memory card yet, and SaveHalla can't tell what the emulator will call it. " +
                 "Save once in the game, then sync again."
+
         private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
         private const val COPY_EMPTY =
             "The game had no save when that backup was made, and SaveHalla can't remove a save from the Xbox drive"
@@ -468,124 +459,4 @@ internal suspend fun PullRunner.withPrivate(
     } finally {
         temp.deleteRecursively()
     }
-}
-
-/**
- * The content path to restore [target]'s save under. For an emulator that names a card after the
- * game's title, this has the title its card has. A game without a card gets the title it should
- * have. Null when that can't be told.
- */
-private fun EmulatorRun.restorePath(
-    target: GameTarget,
-    identity: GameIdentity,
-): String? {
-    val byTitle = definition.cardsNamedByTitle && optionsFor(identity)[CARD_TYPE] == PER_TITLE
-    val unnamed = byTitle && target.contentPath in target.paths
-    return if (unnamed) CardTitles.guessFor(target) else target.contentPath
-}
-
-private const val CARD_TYPE = "Card1Type"
-private const val PER_TITLE = "PerGameTitle"
-
-/**
- * Whether [unit] has the size RomM listed for [save]. A save's hash is of what's in it, which only
- * sigil can tell. So the size is what shows a proxy's page or a cut-off file sent in its place.
- */
-private fun isWhole(
-    unit: File,
-    save: RommSave,
-): Boolean = save.sizeBytes == null || save.sizeBytes == unit.length()
-
-/** Whether the save in [unit] has files of other Switch games than [game], as earlier versions could upload. */
-private fun EmulatorRun.holdsOthers(
-    unit: File,
-    game: GameIdentity,
-): Boolean =
-    definition.layout == SwitchFolders.LAYOUT &&
-        ZipNames.of(unit).orEmpty().any { SwitchFolders.isOfAnother(it, game.titleId) }
-
-/**
- * Whether [file] is the state RomM listed. RomM hashes a state as the MD5 of its bytes, or its own
- * way when the state is a zip archive. A zip, or a state listed without a hash, isn't checked.
- */
-private fun matchesRomm(
-    file: File,
-    hash: String?,
-): Boolean =
-    hash == null ||
-        ZipNames.of(file) != null ||
-        FileHasher.hash(file).md5.equals(hash, ignoreCase = true)
-
-/** A downloaded save and the name RomM has for it, by which sigil tells which of a console's memories it's for. */
-private class NamedUnit(
-    val file: File,
-    val name: String,
-)
-
-/**
- * [pulled] is RomM's save the next sync compares with, recorded once it's restored. An older
- * version has none, and the record says to upload it instead.
- */
-private class SaveRestore(
-    val target: GameTarget,
-    val identity: GameIdentity,
-    val unit: NamedUnit,
-    val here: SaveFiles,
-    val overwriteLocal: Boolean,
-    val pulled: SyncedAs?,
-)
-
-/** Whether any of the save files [seen], by path below the save root, is gone or changed. */
-private suspend fun PullPass.changedSince(seen: Map<String, FileEntry>): Boolean =
-    seen.entries.groupBy({ it.key.substringBeforeLast('/', "") }).any { (folder, files) ->
-        val path = if (folder.isEmpty()) run.saveRoot else "${run.saveRoot}/$folder"
-        val now =
-            access
-                .walk(path, 1)
-                ?.entries
-                .orEmpty()
-                .associateBy { it.path }
-        files.any { (file, entry) -> SaveSnapshot.differs(now[file.substringAfterLast('/')], entry) }
-    }
-
-/** [all] once [save] is in place, at [nowMs]. */
-private fun restored(
-    all: SyncRecords,
-    run: EmulatorRun,
-    save: SaveRestore,
-    result: RestoreResult.Restored,
-    nowMs: Long,
-): SyncRecords {
-    val path = save.target.game.path
-    val pulled = save.pulled
-    val recorded =
-        all.withGame(path, save.target.romId, run.pkg) {
-            val restored =
-                it.copy(
-                    errors = it.errors.saveSynced(),
-                    putBackHere = pulled == null,
-                    sigilBehind = false,
-                    copyOf = null,
-                )
-            if (pulled == null) {
-                restored
-            } else {
-                restored
-                    .syncedWith(pulled.base, pulled.slot, pulled.updatedAt, pulled.layout)
-                    .copy(
-                        layout = run.definition.layout,
-                        saveFolders = run.foldersOf(save.target, save.here.paths.toSet()),
-                        pulledAtMs = nowMs,
-                    )
-            }
-        }
-    val known = recorded.withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
-    return if (pulled == null) known else known.settled(ConflictKey(GameKey(run.pkg, path)))
-}
-
-/** [record]'s errors once this copy is back in place: those about the states it holds are settled, or the save's. */
-private fun SafetyCopy.restoredIn(record: GameRecord): GameErrors {
-    val states = paths.filter { it in record.states }
-    val errors = states.fold(record.errors) { errors, path -> errors.stateSynced(path) }
-    return if (states.size == fileNames.size) errors else errors.saveSynced()
 }

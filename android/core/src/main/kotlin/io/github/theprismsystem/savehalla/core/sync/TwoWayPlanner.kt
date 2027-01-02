@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
+import io.github.theprismsystem.savehalla.core.romm.NEWEST_LAST
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.RommTime
@@ -44,7 +45,7 @@ data class RemoteView(
                 saves
                     .filter { it.emulator in layoutsOf(it.romId) }
                     .groupBy { it.romId }
-                    .mapValues { (_, list) -> list.maxWith(compareBy({ it.updatedAt }, { it.id })) },
+                    .mapValues { (_, list) -> list.maxWith(NEWEST_LAST) },
                 own.groupBy { it.romId },
                 others.groupBy({ it.romId }, { it.fileName }).mapValues { it.value.toSet() },
             )

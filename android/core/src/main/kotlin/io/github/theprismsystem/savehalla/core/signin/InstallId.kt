@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.signin
 
 import io.github.theprismsystem.savehalla.core.library.FileHasher
-import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -13,6 +12,6 @@ object InstallId {
         if (androidId.isNullOrBlank()) {
             UUID.randomUUID().toString()
         } else {
-            FileHasher.hex(MessageDigest.getInstance("SHA-256").digest("savehalla:$androidId".toByteArray()))
+            FileHasher.sha256("savehalla:$androidId".toByteArray())
         }
 }

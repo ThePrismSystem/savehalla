@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
 class PutBacksTest {
     private val dir: File = Files.createTempDirectory("putbacks").toFile()
     private val root = File(dir, "saves").apply { mkdirs() }
-    private val safety = SafetyCopies(File(dir, "safety"), { 1L })
+    private val safety = safetyIn(File(dir, "safety")) { 1L }
     private val records = JsonFileStore(File(dir, "records.json"), SyncRecords.serializer()) { SyncRecords() }
     private val putBacks = PutBacks(safety, records)
     private val access = LocalRootAccess()
@@ -156,10 +157,203 @@ class PutBacksTest {
                 ): Unit = throw IOException("unreadable")
             }
         File(root, "a.sav").writeText("half")
-        assertEquals(PutBacks.Done(), pending(unreadable))
+        val done = pending(unreadable)
+        assertEquals(PutBacks.Done(waiting = mapOf(GAME to "unreadable")), done)
+        assertTrue("(unreadable)" in done.note().orEmpty(), done.note())
         assertTrue(stillWaiting())
         assertEquals("half", File(root, "a.sav").readText())
     }
+
+    /** Access that can't write [name], as when the storage is full or the helper goes away. */
+    private fun failingOn(
+        name: String,
+        why: String? = "no space",
+    ) = object : SaveRootAccess by access {
+        override suspend fun write(
+            path: String,
+            from: File,
+        ) {
+            if (path.endsWith(name)) throw IOException(why)
+            access.write(path, from)
+        }
+    }
+
+    /** A restore that wrote a.sav, b.sav and the new c.sav, and was then cut off with the app. */
+    private fun cutOff(): File {
+        File(root, "a.sav").writeText("old a")
+        File(root, "b.sav").writeText("old b")
+        val kept = waiting("a.sav", "b.sav")
+        KeptCopy(kept).noteWrite("${root.path}/c.sav", added = true)
+        listOf("a", "b", "c").forEach { File(root, "$it.sav").writeText("new $it") }
+        return kept
+    }
+
+    private fun saves() = listOf("a", "b", "c").map { File(root, "$it.sav").takeIf(File::exists)?.readText() }
+
+    private val before = listOf("old a", "old b", null)
+
+    @Test
+    fun aPutBackThatStopsHalfwayGoesOnAtTheNextRun() {
+        cutOff()
+        assertEquals(mapOf(GAME to "no space"), pending(failingOn("b.sav")).waiting)
+        assertEquals(listOf("old a", "new b", "new c"), saves())
+        assertTrue(stillWaiting())
+        assertEquals(listOf(GAME), pending().replaced)
+        assertEquals(before, saves())
+        assertFalse(stillWaiting())
+    }
+
+    /** The manifests of the first versions don't say what each file held. */
+    @Test
+    fun soDoesThatOfACopyFromBeforeSeals() {
+        val kept = cutOff()
+        File(kept, "manifest.json").writeText("""{"game":"$GAME","root":"${root.path}","paths":["a.sav","b.sav"]}""")
+        pending(failingOn("b.sav"))
+        pending()
+        assertEquals(before, saves())
+    }
+
+    @Test
+    fun aPutBackThatCannotRemoveWhatTheRestoreAddedGoesOnToo() {
+        cutOff()
+        val stuck =
+            object : SaveRootAccess by access {
+                override suspend fun remove(path: String): Unit = throw IOException("busy")
+            }
+        assertEquals(mapOf(GAME to "busy"), pending(stuck).waiting)
+        assertEquals(listOf("old a", "old b", "new c"), saves())
+        pending()
+        assertEquals(before, saves())
+    }
+
+    /** All files are back, but the app was killed before the records said so. */
+    @Test
+    fun aPutBackCutOffAtItsEndIsDoneAgain() {
+        cutOff()
+        pending(failingOn("b.sav"))
+        File(root, "b.sav").writeText("old b")
+        File(root, "c.sav").delete()
+        pending()
+        assertEquals(before, saves())
+        assertFalse(stillWaiting())
+    }
+
+    @Test
+    fun aSaveMadeAfterAPutBackStoppedHalfwayStays() {
+        cutOff()
+        pending(failingOn("b.sav"))
+        File(root, "a.sav").writeText("played on")
+        val done = pending()
+        assertEquals(PutBacks.Done(playedOn = listOf(GAME)), done)
+        assertTrue("a mix of two saves" in done.note().orEmpty(), done.note())
+        assertEquals(listOf("played on", "new b", "new c"), saves())
+        assertFalse(stillWaiting())
+    }
+
+    /** The player is told to find the copy, so the time that it waited doesn't count. */
+    @Test
+    fun theCopyOfAMixedSaveIsKeptAMonthFromThen() {
+        var up = 0L
+        val notes = JsonFileStore(File(dir, "ages.json"), AgeNotes.serializer()) { AgeNotes() }
+        val aging = SafetyCopies(File(dir, "safety"), { SafetyCopies.EARLIEST + up }, CopyAges(notes) { Uptime(1, up) })
+        val kept = cutOff()
+        pending(failingOn("b.sav"))
+        aging.prune(setOf(kept.path))
+        up += SafetyCopies.KEEP_MS
+        File(root, "a.sav").writeText("played on")
+        assertEquals(listOf(GAME), runBlocking { PutBacks(aging, records).pending(PKG, access) }.playedOn)
+        aging.prune()
+        up += SafetyCopies.KEEP_MS - 1
+        aging.prune()
+        assertEquals(1, aging.of(GAME).size)
+        up += 1
+        aging.prune()
+        assertEquals(emptyList(), aging.of(GAME))
+    }
+
+    @Test
+    fun aSaveMadeWholeAfterAPutBackStoppedIsNoMix() {
+        cutOff()
+        pending(failingOn("b.sav"))
+        listOf("b", "c").forEach { File(root, "$it.sav").writeText("played on") }
+        val kept = records.read()
+        // The put-back got as far as a.sav, which is older than the rest.
+        assertEquals(PutBacks.Done(playedOn = listOf(GAME)), pending())
+        records.write(kept)
+        File(root, "a.sav").writeText("played on")
+        assertEquals(PutBacks.Done(), pending())
+        assertEquals(List(3) { "played on" }, saves())
+    }
+
+    /** The other games of the emulator still sync. */
+    @Test
+    fun aFileThatCannotBeReadMakesThePutBackWait() {
+        cutOff()
+        pending(failingOn("a.sav"))
+        val unreadable =
+            object : SaveRootAccess by access {
+                override suspend fun sha256(path: String): String = throw IOException("unreadable")
+            }
+        assertEquals(mapOf(GAME to "unreadable"), pending(unreadable).waiting)
+        assertTrue(stillWaiting())
+        pending()
+        assertEquals(before, saves())
+    }
+
+    /** Another game played since is on the same card, so it goes back too. */
+    @Test
+    fun theOtherGamesOfACardThatWentBackAreToldOf() {
+        File(root, "card.ps2").writeText("old")
+        waiting("card.ps2")
+        File(root, "card.ps2").writeText("another game played")
+        records.update {
+            val entry = FileEntry("card.ps2", false, 3, 1)
+            val other = GameRecord(2, mapOf("card.ps2" to entry), pkg = PKG)
+            it.copy(games = it.games + (GameKey(PKG, "/g/b.gba") to other))
+        }
+        val done = pending()
+        assertEquals(setOf("card.ps2"), done.cards)
+        assertTrue("other games on card.ps2 went back too" in done.note().orEmpty(), done.note())
+    }
+
+    @Test
+    fun aSaveThePlayerDeletedSinceDoesNotComeBack() {
+        cutOff()
+        pending(failingOn("a.sav"))
+        File(root, "a.sav").delete()
+        assertEquals(PutBacks.Done(playedOn = listOf(GAME)), pending())
+        assertEquals(listOf(null, "new b", "new c"), saves())
+    }
+
+    @Test
+    fun aPutBackThatKeepsFailingIsToldAtEachRun() {
+        cutOff()
+        repeat(3) {
+            val note = pending(failingOn("a.sav", null)).note().orEmpty()
+            assertTrue("of a stopped partway" in note && "(IOException)" in note, note)
+            assertEquals(PullRunner.INCOMPLETE, errorOfGame())
+        }
+        pending()
+        assertNull(errorOfGame())
+        assertEquals(before, saves())
+    }
+
+    /** A first restore can be cut off before the game has a record. */
+    @Test
+    fun aGameWithoutARecordIsToldOfToo() {
+        cutOff()
+        records.update { it.copy(games = emptyMap()) }
+        assertEquals(mapOf(GAME to "no space"), pending(failingOn("a.sav")).waiting)
+        assertEquals(emptyMap(), records.read().games)
+        assertTrue(stillWaiting())
+    }
+
+    private fun errorOfGame() =
+        records
+            .read()
+            .games
+            .getValue(KEY)
+            .problem
 
     @Test
     fun damagedNoteCountsAsNone() {

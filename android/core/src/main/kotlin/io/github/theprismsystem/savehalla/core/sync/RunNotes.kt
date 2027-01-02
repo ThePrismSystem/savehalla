@@ -2,33 +2,6 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 
-/** What to tell the player of the safety copies that waited to go back. Null when there is nothing to say. */
-internal fun PutBacks.Done.note(): String? =
-    listOfNotNull(
-        lost.takeIf { it.isNotEmpty() }?.let(::lostCopiesNote),
-        replaced.takeIf { it.isNotEmpty() }?.let(::replacedNote),
-        mixed.takeIf { it.isNotEmpty() }?.let { games ->
-            "A restore of ${games.joinToString(
-                ", ",
-                transform = ::stemOf,
-            )} stopped partway. The backup from before it " +
-                "also holds saves of other games, so SaveHalla didn't put it back. Check that save in the game."
-        },
-        onDrive.takeIf { it.isNotEmpty() }?.let { games ->
-            "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. SaveHalla can't remove " +
-                "what it wrote to the Xbox drive, so restore the save again."
-        },
-    ).takeIf { it.isNotEmpty() }?.joinToString(" ")
-
-private fun replacedNote(games: List<String>): String =
-    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, so SaveHalla put back the " +
-        "save from before it. If you played since then, you find that save in Status, under Older saves of the game."
-
-/** What to say of [games] whose restore stopped partway and whose safety copy can't be used any more. */
-private fun lostCopiesNote(games: List<String>): String =
-    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the backup of the " +
-        "save from before it is gone. Check that save, and restore an older save if it's damaged."
-
 private const val STATES_WAIT = "Two-way sync and your save states wait until"
 
 /** Which memory cards held up a run. [pulls] adds that two-way sync waits. */

@@ -1,7 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
-import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 
@@ -13,7 +13,7 @@ class WaitingPutBacks(
     /**
      * Puts back [pkg]'s saves and returns what to tell the player, if anything. This needs no RomM, no sign-in and
      * no emulator that is turned on. Those of an emulator that runs wait until it closes. When a sync follows at once
-     * ([syncFollows]), it is the one to tell of a save that went back over newer files.
+     * ([syncFollows]), it is the one to tell what became of them.
      */
     suspend fun putBack(
         pkg: String,
@@ -26,12 +26,21 @@ class WaitingPutBacks(
         val redirects = access.redirectsFor(definition, pkg, root)
         access.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
         val done = putBack(Installed(definition, pkg, root, redirects), access, twoWay)
-        return (if (syncFollows) done else done.copy(replaced = stores.putBackOver(pkg))).note()
+        // The note of an earlier try says that the save isn't back yet.
+        if (!stores.hasPutBack(pkg)) {
+            stores.records.update { all ->
+                val isNote = all.emulatorErrors[pkg]?.message?.contains(STILL_WAITS) == true
+                if (isNote) all.copy(emulatorErrors = all.emulatorErrors - pkg) else all
+            }
+        }
+        return listOfNotNull(if (syncFollows) null else stores.news(pkg).note(), done.note())
+            .joinToString(" ")
+            .ifEmpty { null }
     }
 
     /**
-     * As above, for the emulator [at] the folders a sync found. Those in [PutBacks.Done.replaced] are noted for
-     * [tell], as the run can still stop before the player hears of it.
+     * As above, for the emulator [at] the folders a sync found. This returns only those that still wait. What became
+     * of the others is noted for [tell], as the run can still stop before the player hears of it.
      */
     internal suspend fun putBack(
         at: Installed,
@@ -40,40 +49,42 @@ class WaitingPutBacks(
     ): PutBacks.Done {
         // Not under a running emulator, which would write its own over it.
         val closed = twoWay?.takeIf { stores.hasPutBack(at.pkg) && !it.running(at.pkg) } ?: return PutBacks.Done()
-        val games = stores.library.read().games
-        val done =
-            closed.puller.putBacks.pending(
-                at.pkg,
-                at.redirects
-                    .withGames(at.definition, at.pkg, at.root, games)
-                    .over(access, at.root)
-                    .overParts(at.definition, at.pkg, at.root),
-            )
-        if (done.replaced.isNotEmpty()) {
-            val over = done.replaced.map { GameKey(at.pkg, it) }
-            stores.records.update { it.copy(putBackOver = it.putBackOver + over) }
-        }
-        return done.copy(replaced = emptyList())
+        val done = closed.puller.putBacks.pending(at.pkg, at.reachAll(stores, access))
+        return PutBacks.Done(waiting = done.waiting)
     }
 
-    /** [ran], a run of [pkg], which if it finished also tells once of the saves that went back over newer files. */
+    /** [ran], a run of [pkg], which if it finished also tells once what became of the copies. */
     internal fun tell(
         pkg: String,
         ran: SyncResult.Ran,
     ): SyncResult.Ran {
-        val note = PutBacks.Done(replaced = stores.putBackOver(pkg)).note()
+        val note = stores.news(pkg).note()
         if (note == null || ran.outcome !is BackupOutcome.Done) return ran
-        stores.records.update { all -> all.copy(putBackOver = all.putBackOver.filter { it.pkg != pkg }.toSet()) }
+        stores.records.update { all -> all.copy(putBackNews = all.putBackNews.filterKeys { it.pkg != pkg }) }
         return ran.telling(note)
     }
 }
 
-private fun SyncStores.putBackOver(pkg: String): List<String> =
-    records
-        .read()
-        .putBackOver
-        .filter { it.pkg == pkg }
-        .map { it.path }
+/** What became of [pkg]'s copies that no finished run has told of. */
+private fun SyncStores.news(pkg: String): PutBacks.Done {
+    val news =
+        records
+            .read()
+            .putBackNews
+            .filterKeys { it.pkg == pkg }
+            .mapKeys { it.key.path }
+
+    fun those(end: PutBackEnd) = news.filterValues { it.end == end }.keys.toList()
+    return PutBacks.Done(
+        lost = those(PutBackEnd.LOST),
+        replaced = those(PutBackEnd.REPLACED),
+        mixed = those(PutBackEnd.MIXED),
+        onDrive = those(PutBackEnd.ON_DRIVE),
+        playedOn = those(PutBackEnd.PLAYED_ON),
+        cardGone = those(PutBackEnd.CARD_GONE),
+        cards = news.values.flatMap { it.cards }.toSet(),
+    )
+}
 
 private fun SyncStores.hasPutBack(pkg: String): Boolean =
     records

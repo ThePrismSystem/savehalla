@@ -14,7 +14,6 @@ import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
@@ -114,7 +113,9 @@ class EmulatorSync(
                     }
             }
         watch.cut.firstOrNull()?.let { return LaunchGlances(emptyList(), unreadFolder(it)) }
-        val all = matched.targets(definition, pkg, catalog.cached(), hash = false).first
+        val found = matched.targets(definition, pkg, catalog.cached(), hash = false).first
+        val held = stores.heldBack(definition.at(pkg, root, redirects), found, access)
+        val all = found.filter { it.game.path !in held }
         val leftOut = settleAcross(places, all, pkg, routed).leftOut
         val problems = mutableListOf<String>()
         val seen =
@@ -184,7 +185,9 @@ class EmulatorSync(
         val backup: BackupRunner,
         val twoWay: TwoWay?,
         val stop: StopWhen,
-    )
+    ) {
+        val ages get() = twoWay?.puller?.putBacks?.ages
+    }
 
     private fun skipReason(
         pkg: String,
@@ -204,9 +207,8 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
         runner: Runners,
-    ): SyncResult {
-        var putBack = PutBacks.Done()
-        return try {
+    ): SyncResult =
+        try {
             val root = stores.rootOfRun(definition, pkg, access)
             if (root == null) {
                 stores.records.update { it.copy(notSetUp = it.notSetUp + pkg) }
@@ -222,7 +224,7 @@ class EmulatorSync(
                 val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
-                putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
+                val putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 stores.readN64Names(definition, scanner.reader, runner.backup.step)
@@ -246,7 +248,7 @@ class EmulatorSync(
                 told?.let { waiting.tell(pkg, it) } ?: result
             }
         } catch (_: NewFolders) {
-            SyncResult.Skipped(SkipReason.NEW_FOLDERS, putBack.note())
+            SyncResult.Skipped(SkipReason.NEW_FOLDERS)
         } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.
             SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
@@ -254,7 +256,6 @@ class EmulatorSync(
             // RomM refused the token before any upload could, as when reading its games.
             SyncResult.Ran(BackupOutcome.SignedOut, emptyList())
         }
-    }
 
     internal suspend fun backUp(
         place: SyncPlace,
@@ -277,7 +278,8 @@ class EmulatorSync(
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
         if (group == null) stores.noteLeftOut(pkg, all, shared.keys) else stores.noteShared(pkg, shared.keys)
-        val scan = PlaceScan(stores, place, access, games, cards::ids)
+        val held = place.held ?: stores.heldBack(place.at(pkg), all, access, games, runner.ages)
+        val scan = PlaceScan(stores, place, access, games.filter { it.game.path !in held }, cards::ids)
         val found = scan.plan(snapshot, pkg)
         stores.forgetGoneStates(pkg, games, snapshot)
         val watch = WalkWatch(access)
@@ -318,7 +320,7 @@ class EmulatorSync(
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
         val told =
-            notes + listOfNotNull(byAbsenceNote(scanned.held)) + definition.unreadNotes(snapshot.files) +
+            notes + listOfNotNull(byAbsenceNote(scanned.held)) + run.unreadNotes(snapshot.files) +
                 listOfNotNull(result.fallback)
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told.joinToString(" ").ifEmpty { null })
     }

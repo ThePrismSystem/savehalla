@@ -76,6 +76,7 @@ class PutBackWorker(
             // The save that is back may be one that RomM doesn't have.
             val isBack = pkg !in graph.waitingPutBacks()
             if (isBack && settings.backsUp(pkg)) SyncEmulatorWorker.enqueue(applicationContext, pkg, check = true)
+            graph.clearSettled(applicationContext)
             isBack
         }.getOrElse { e ->
             val failure = runFailureOf(e)

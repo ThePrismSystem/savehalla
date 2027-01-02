@@ -69,7 +69,7 @@ class SaveSharer(
             steps.mapNotNull { (path, plan) ->
                 plan.source?.takeIf { choose(path, it, plan.saves.getValue(it)) }
             }
-        records.update { it.copy(games = known.games).after(steps, settings().sameSaves) }
+        records.update { it.copy(games = known.games).after(steps, settings().sameSaves, before) }
         val outcomes = mutableMapOf<String, Map<String, CopyOutcome>>()
         val changed = copy(steps) { pkg, of -> outcomes[pkg] = outcomes[pkg].orEmpty() + of } + chosen
         records.update { it.failing(looks, outcomes, settings().sameSaves, on) }

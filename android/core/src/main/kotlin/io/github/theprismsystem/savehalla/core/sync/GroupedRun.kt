@@ -58,12 +58,21 @@ internal class GroupedRun(
                 noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                 val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
                 stores.noteFolders(pkg, places.map(SyncPlace::folder).toSet() + moved + root, runner.stop)
-                val settled = sync.settleAcross(places, all, pkg, access)
+                val waits = stores.heldBack(at, all, access, places.flatMap { it.matched(all) }, runner.ages)
+                val settled = sync.settleAcross(places, all.filter { it.game.path !in waits }, pkg, access)
                 val isWhole = settled.isSure && short.isEmpty()
                 if (isWhole) stores.dropQuestions(pkg, settled.leftOut)
                 val held = if (isWhole) emptySet() else settled.byAbsence
                 val results = mutableListOf<SyncResult.Ran>()
-                val waiting = places.map { it.copy(leftOut = settled.leftOut + held, cut = short) }.iterator()
+                val waiting =
+                    places
+                        .map {
+                            it.copy(
+                                leftOut = settled.leftOut + held,
+                                cut = short,
+                                held = waits,
+                            )
+                        }.iterator()
                 // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
                 while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                     results += waiting.next().let { sync.backUp(it, pkg, it.reach(access), runner) }

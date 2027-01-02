@@ -43,6 +43,9 @@ internal class KeptCopy(
                 (paths + moved.keys).all { name ->
                     name.split('/').none { it.isEmpty() || it == "." || it == ".." }
                 }
+
+        /** Whether it has the hash of each file. Those of the first versions have none. */
+        val isSealed: Boolean get() = seals.keys.containsAll(origins.keys)
     }
 
     /** What a copied file held when it was made. */
@@ -50,7 +53,11 @@ internal class KeptCopy(
     data class Seal(
         val size: Long,
         val sha256: String,
-    )
+    ) {
+        companion object {
+            fun of(file: File) = Seal(file.length(), FileHasher.sha256(file))
+        }
+    }
 
     /** Writes [manifest] in one step, so a stop partway leaves the one before it. */
     fun describe(manifest: Manifest) {
@@ -73,7 +80,7 @@ internal class KeptCopy(
             val into = File(folder, name).also { it.parentFile.mkdirs() }
             copy(origin, into)
             into.forceToStorage()
-            val seals = manifest.seals + (name to Seal(into.length(), FileHasher.sha256(into)))
+            val seals = manifest.seals + (name to Seal.of(into))
             manifest =
                 if (path != null) {
                     manifest.copy(paths = manifest.paths + path, seals = seals)
@@ -175,6 +182,18 @@ internal class KeptCopy(
         const val MOVED = "savehalla-moved"
         const val ADDED = "+"
         const val REPLACED = "="
-        val JSON = Json
+
+        /** A newer version can have added a field. */
+        val JSON = Json { ignoreUnknownKeys = true }
     }
+}
+
+/** Adds the hashes its manifest lacks. Only for a private copy, which no other app can have changed. */
+internal fun KeptCopy.sealAll() {
+    val manifest = manifest()
+    if (manifest.isSealed) return
+    val lacking = (manifest.origins.keys - manifest.seals.keys).associateWith { KeptCopy.Seal.of(File(folder, it)) }
+    val madeAt = madeAtMs
+    describe(manifest.copy(seals = manifest.seals + lacking))
+    madeAtMs = madeAt
 }

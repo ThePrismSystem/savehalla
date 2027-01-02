@@ -6,9 +6,12 @@ import io.github.theprismsystem.savehalla.core.data.DataChoice
 import io.github.theprismsystem.savehalla.core.data.DataFolder
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.AgeNotes
+import io.github.theprismsystem.savehalla.core.sync.CopyAges
 import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
+import io.github.theprismsystem.savehalla.core.sync.Uptime
 import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,6 +43,9 @@ class DataFolderDeviceTest {
         SafetyCopies(
             File(privateDir, DataFolder.SAFETY),
             { now },
+            CopyAges(
+                JsonFileStore(File(privateDir, "ages.json"), AgeNotes.serializer()) { AgeNotes() },
+            ) { Uptime(1, 0) },
             SharedCopies({ data.current?.let { File(it, DataFolder.SAFETY) } }, trust),
         )
     private val data: DataFolder = DataFolder(privateDir, choice, copies)
