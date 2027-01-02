@@ -98,11 +98,9 @@ internal fun TitleRow(
             color = Tokens.Ground,
             border = BorderStroke(1.dp, Tokens.Outline),
         ) {
-            Text(
+            Small(
                 stringResource(modeName(mode)),
-                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
         end()

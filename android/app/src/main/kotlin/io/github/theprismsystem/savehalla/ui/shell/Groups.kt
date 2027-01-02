@@ -35,13 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
@@ -73,7 +67,7 @@ internal fun GroupHeader(
     // One that leaves the list while it has the focus tells nobody.
     DisposableEffect(name) { onDispose { current.onFocus(name, has = false) } }
     val open = groups.isOpen(name)
-    val ring = groups.focused == name && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val ring = showsRing(groups.focused == name)
     Row(
         Modifier
             .fillMaxWidth()
@@ -86,9 +80,8 @@ internal fun GroupHeader(
             .then(if (ring) Modifier.border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(6.dp)) else Modifier)
             // Unlike a clickable, this takes the focus from a gamepad while Android is in touch mode too.
             .focusable()
-            .onKeyEvent { event ->
-                (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) current.toggle(name) }
-            }.pointerInput(name) {
+            .onConfirm { current.toggle(name) }
+            .pointerInput(name) {
                 detectTapGestures {
                     requester.requestFocus()
                     current.toggle(name)
