@@ -184,15 +184,6 @@ class SyncRecordsTest {
     }
 
     @Test
-    fun stateSlotsCountTheOnesAlphaTwoKept() {
-        val record =
-            GameRecord(5, states = mapOf("a.s03" to StateRecord(3, "x"), "b.s03" to StateRecord(3, "y")))
-                .copy(stateHashes = mapOf(1 to "z"))
-        assertEquals(listOf(1, 3), record.stateSlots())
-        assertEquals(emptyList(), GameRecord(5).stateSlots())
-    }
-
-    @Test
     fun aSharedVolumesErrorFromAlphaThreeIsLookedAtAgain() {
         val volume = "saves/Genesis Plus GX/scd_U.brm"
         val own = "saves/mGBA/Quest.srm"

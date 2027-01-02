@@ -7,8 +7,8 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
@@ -29,24 +29,45 @@ class TokenVault(
 ) : TokenStore {
     private val file = File(context.filesDir, "token.bin")
 
-    override fun save(token: String) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, keys())
-        val iv = cipher.iv
-        val sealed = cipher.doFinal(token.toByteArray())
-        val bytes =
-            ByteBuffer
-                .allocate(1 + iv.size + sealed.size)
-                .put(iv.size.toByte())
-                .put(iv)
-                .put(sealed)
-                .array()
+    override fun seal(token: String): () -> Unit {
+        val sealed =
+            try {
+                sealed(token)
+            } catch (e: GeneralSecurityException) {
+                throw IOException("Couldn't keep the RomM token: ${e.message}", e)
+            } catch (e: ProviderException) {
+                throw IOException("Couldn't keep the RomM token: ${e.message}", e)
+            }
         val temp = File(file.parentFile, "${file.name}.tmp")
         FileOutputStream(temp).use {
-            it.write(bytes)
+            it.write(sealed)
             it.fd.sync()
         }
-        check(temp.renameTo(file)) { "Couldn't store the token" }
+        return { if (!temp.renameTo(file)) throw IOException("Couldn't keep the RomM token") }
+    }
+
+    /** What encrypts a token. A key the keystore can't give back makes way for a new one, as it opens nothing. */
+    private fun sealed(token: String): ByteArray =
+        try {
+            sealedWith(keys(), token)
+        } catch (_: UnrecoverableKeyException) {
+            sealedWithANewKey(token)
+        } catch (_: InvalidKeyException) {
+            sealedWithANewKey(token)
+        }
+
+    private fun sealedWithANewKey(token: String): ByteArray {
+        keyStore().deleteEntry(ALIAS)
+        return sealedWith(keys(), token)
+    }
+
+    private fun sealedWith(
+        key: SecretKey,
+        token: String,
+    ): ByteArray {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
+        val sealed = cipher.doFinal(token.toByteArray())
+        return byteArrayOf(cipher.iv.size.toByte()) + cipher.iv + sealed
     }
 
     /**
@@ -79,7 +100,13 @@ class TokenVault(
 
     override fun clear() {
         file.delete()
-        keyStore().deleteEntry(ALIAS)
+        try {
+            keyStore().deleteEntry(ALIAS)
+        } catch (_: GeneralSecurityException) {
+            // The token is gone, so the key opens nothing any more.
+        } catch (_: ProviderException) {
+            // The same.
+        }
     }
 
     private companion object {

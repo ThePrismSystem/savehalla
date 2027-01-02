@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.core.romm
 
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 import java.io.File
 
+/** RomM's [version], and the address it answered at, which a redirect can make https. */
 data class Heartbeat(
     val version: String,
+    val address: HttpUrl,
 )
 
 /** A device sign-in in progress: the player approves [userCode] in RomM while the app polls. */
@@ -62,6 +65,8 @@ data class CatalogRom(
     val hashes: Set<String>,
     /** The sizes of its files. None in a copy read before they were kept. */
     val sizes: Set<Long> = emptySet(),
+    /** False once RomM no longer finds its file, and for a game the player only noted as owned. */
+    val hasFile: Boolean = true,
 )
 
 /** The name SaveHalla shows for this game: RomM's name for it, else its file name. */

@@ -7,11 +7,14 @@ import java.io.File
 interface GameUploads {
     suspend fun platforms(): List<RommPlatform>
 
-    /** Sends [GameUpload.file]. [progress] gets the bytes sent so far. */
+    /**
+     * Sends [GameUpload.file]. [progress] gets the bytes sent so far. False when RomM already has a file of that name
+     * there, so nothing was sent.
+     */
     suspend fun uploadGame(
         upload: GameUpload,
         progress: (Long) -> Unit,
-    )
+    ): Boolean
 
     /** Asks RomM to scan [platformIds]. False when RomM didn't allow it or a scan is already running. */
     suspend fun scan(platformIds: List<Int>): Boolean

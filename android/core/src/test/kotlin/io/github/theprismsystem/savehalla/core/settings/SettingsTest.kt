@@ -144,4 +144,14 @@ class SettingsTest {
         assertEquals(listOf("a.emu", "b.emu"), settings.copy(mode = SyncMode.TWO_WAY).holds)
         assertEquals(emptyList(), settings.copy(mode = SyncMode.TWO_WAY, backupStarted = false).holds)
     }
+
+    @Test
+    fun aSignInEndsSoonInItsLastWeek() {
+        val day = 24L * 60 * 60 * 1000
+        val settings = Settings(serverUrl = "https://romm.example", deviceId = "d", signInEndsAtMs = 30 * day)
+        assertEquals(false, settings.signInEndsSoon(20 * day))
+        assertEquals(true, settings.signInEndsSoon(24 * day))
+        assertEquals(false, settings.copy(signInEndsAtMs = null).signInEndsSoon(24 * day))
+        assertEquals(false, settings.copy(signedOut = true).signInEndsSoon(24 * day))
+    }
 }

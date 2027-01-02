@@ -396,10 +396,14 @@
     <string name="field_server_help">The address you open RomM at in a browser.</string>
     <string name="action_continue">Continue</string>
     <string name="err_unreachable">Couldn\'t reach %s. Check the address and that this device is online.</string>
+    <string name="err_untrusted">This device doesn\'t trust the certificate of %s. Use one from an authority that Android trusts. If you have your own authority, first install its certificate on this device.</string>
+    <string name="err_elsewhere">%1$s sends SaveHalla to %2$s. If that is your RomM, enter that address.</string>
     <string name="signin_http_question">%s didn\'t answer over https. Try http? Your sign-in won\'t be encrypted, so others on this network could read it.</string>
     <string name="action_use_http">Try http</string>
     <string name="err_not_romm">%s doesn\'t look like a RomM server.</string>
     <string name="err_refused">RomM didn\'t allow the sign-in. It said: %s</string>
+    <string name="err_lacks">RomM didn\'t give SaveHalla all the permissions it needs. Try again, and approve these too: %s</string>
+    <string name="err_not_kept">SaveHalla couldn\'t store the sign-in on this device. Make sure that there is free space, then try again.</string>
     <string name="err_old_romm">This RomM is version %s. SaveHalla needs 5.5 or later.</string>
     <string name="device_code_title">Approve this device</string>
     <string name="device_code_body">On a phone or computer signed in to RomM, open %s and approve SaveHalla.</string>

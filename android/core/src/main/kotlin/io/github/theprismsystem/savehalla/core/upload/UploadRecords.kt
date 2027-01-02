@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.upload
 
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -14,11 +15,27 @@ data class UploadRecords(
     val noPlatform: Map<String, String> = emptyMap(),
     val failed: Map<String, UploadFailure> = emptyMap(),
     val stopped: Set<String> = emptySet(),
-)
+) {
+    /**
+     * The game RomM made of [record]'s file, among those [there]. RomM names it after the file until the first track
+     * arrives, then after the file without its ending. Two files sent under one name can't be told apart by it.
+     */
+    fun gameOf(
+        record: UploadRecord,
+        there: List<CatalogRom>,
+    ): CatalogRom? {
+        val isOnlyOne = games.values.count { it.platformId == record.platformId && it.fileName == record.fileName } == 1
+        val folder = record.fileName.substringBeforeLast('.')
+        return there.firstOrNull { it.id == record.romId }
+            ?: there.firstOrNull { it.fsName == record.fileName && (isOnlyOne || record.rest.isEmpty()) }
+            ?: there.singleOrNull { it.fsName == folder && record.size in it.sizes && isOnlyOne }
+    }
+}
 
 /**
  * Why sending [fileName] failed, at the [size] and [mtimeMs] it had. [again] is false for an answer that
- * stays the same until the file changes.
+ * stays the same until the file changes. [mayBeThere] says that RomM can have got the file though its answer didn't
+ * arrive.
  */
 @Serializable
 data class UploadFailure(
@@ -27,6 +44,7 @@ data class UploadFailure(
     val size: Long,
     val mtimeMs: Long,
     val again: Boolean,
+    val mayBeThere: Boolean = false,
 ) {
     /** Whether sending [file] would only fail the same way. */
     fun stands(file: File): Boolean =
@@ -36,7 +54,8 @@ data class UploadFailure(
 /**
  * A game file sent as [fileName] to RomM's [platformId], at the [size] and [mtimeMs] it had then.
  * [rest] are the files that follow once RomM has made a game of it, and [waitingForScan] says RomM
- * didn't scan for it when asked.
+ * didn't scan for it when asked. [romId] is that game once it's known: RomM renames it when the first of the [rest]
+ * arrives. [stalled] counts the runs in a row in which none of the [rest] could go.
  */
 @Serializable
 data class UploadRecord(
@@ -46,6 +65,8 @@ data class UploadRecord(
     val fileName: String,
     val rest: List<String> = emptyList(),
     val waitingForScan: Boolean = false,
+    val romId: Int? = null,
+    val stalled: Int = 0,
 )
 
 /** Why a game RomM lacks isn't in RomM yet, though uploads are on. */

@@ -25,6 +25,17 @@ data class RefreshTimes(
     fun reread() = copy(catalogMs = 0, asked = asked + 1)
 }
 
+/**
+ * Whether [limitMs] or more have passed from this time to [now]. A time well ahead of [now] was noted while the
+ * device's clock was ahead, so it counts as long ago. A little ahead is a look that another sync finished since.
+ */
+internal fun Long.isOver(
+    limitMs: Long,
+    now: Long,
+): Boolean = now - this !in -minOf(limitMs, CLOCK_SLACK_MS) until limitMs
+
+private const val CLOCK_SLACK_MS = 60L * 60 * 1000
+
 /** Notes a look that began at [began], unless another was asked for since. */
 internal fun JsonFileStore<RefreshTimes>.looked(
     began: RefreshTimes,

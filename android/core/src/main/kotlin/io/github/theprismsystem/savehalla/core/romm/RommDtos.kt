@@ -30,7 +30,6 @@ internal data class DeviceInitDto(
 internal data class DeviceCodeDto(
     @SerialName("device_code") val deviceCode: String,
     @SerialName("user_code") val userCode: String,
-    @SerialName("verification_path") val verificationPath: String,
     @SerialName("verification_path_complete") val verificationPathComplete: String,
     @SerialName("expires_in") val expiresIn: Int,
     val interval: Int,
@@ -90,6 +89,8 @@ internal data class RomDto(
     @SerialName("sha1_hash") val sha1: String? = null,
     val files: List<HashesDto> = emptyList(),
     @SerialName("fs_size_bytes") val sizeBytes: Long? = null,
+    @SerialName("missing_from_fs") val missing: Boolean = false,
+    @SerialName("is_physical") val physical: Boolean = false,
 ) {
     fun toCatalogRom(): CatalogRom {
         val hashes = (listOf(crc, md5, sha1) + files.flatMap { listOf(it.crc, it.md5, it.sha1) }).filterNotNull()
@@ -103,6 +104,7 @@ internal data class RomDto(
             revision,
             hashes.filter { it.isNotBlank() }.map { it.lowercase() }.toSet(),
             (files.map { it.sizeBytes } + sizeBytes).filterNotNull().toSet(),
+            hasFile = !missing && !physical,
         )
     }
 }

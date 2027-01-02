@@ -29,11 +29,11 @@ internal class LibraryScans(
             // One that couldn't read a folder counts too, for those that waited for it.
             val isShared = lastScan !== before && lastScan == Scan(stores.times, times.asked)
             // An update may open files the last scan passed over.
-            val isDue = library.listedBy != scanner.version || now - times.libraryMs >= DAY_MS
+            val isDue = library.listedBy != scanner.version || times.libraryMs.isOver(DAY_MS, now)
             val folders = stores.settings.read().scanFolders()
             if (isDue && !isShared) {
                 // The files without an ID are opened again once a day, not whenever a folder can't be read.
-                val retry = now - times.retriedMs >= DAY_MS || library.listedBy != scanner.version
+                val retry = times.retriedMs.isOver(DAY_MS, now) || library.listedBy != scanner.version
                 val scanned = scan(folders, library, retry).copy(folders = folders)
                 stores.library.update { scanned.keepingChangesIn(it) }
                 stores.times.looked(times) {
