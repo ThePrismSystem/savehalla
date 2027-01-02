@@ -112,6 +112,7 @@ object GameList {
         val romOf = { game: LocalGame -> (matches[game.path] as? MatchResult.Matched)?.rom?.id }
         val here = games.filter { it.path !in away }.mapNotNull(romOf).toSet()
         return games
+            .filterNot { it.path !in packages && it.isOnlyInOthers(notes) }
             .filterNot { it.path !in packages && it.path !in away && it.hasNoSave(notes, matches[it.path]) }
             // Another file of a game whose save is here, or one that RomM has no save of any more.
             .filterNot { it.path in away && (romOf(it) in here || matches[it.path] == MatchResult.NotInRomm) }
@@ -193,6 +194,10 @@ private fun LocalGame.hasNoSave(
         match is MatchResult.Matched &&
         playing.all { notes.records.hasNone(GameKey(it, path)) }
 }
+
+/** Only emulators that are off have a save of it. Another one would wait for a save that it never had. */
+private fun LocalGame.isOnlyInOthers(notes: RowNotes): Boolean =
+    notes.watched.isNotEmpty() && savedIn.isNotEmpty() && savedIn.none { it in notes.watched }
 
 /** Every one of the [watched] emulators that play it lacks the save RomM has. */
 private fun LocalGame.isAwayFor(watched: Set<String>): Boolean {

@@ -87,6 +87,16 @@ class GameListTest {
         assertEquals("Banana Native", rows.single().group)
     }
 
+    /** Another emulator for the same system has no save of it, so a row there would wait for nothing. */
+    @Test
+    fun aGameThatOnlyAnEmulatorThatIsOffHasIsNotListed() {
+        val inRomm = game("/g/blue.gb", "gb").copy(savedIn = setOf("org.off"), onlyInRomm = setOf("org.off"))
+        val here = game("/g/red.gb", "gb").copy(savedIn = setOf("org.off"))
+        val both = game("/g/gold.gb", "gb").copy(savedIn = setOf("org.off", "org.on"))
+        val rows = GameList.rows(listOf(inRomm, here, both), emptyMap(), emulators, RowNotes(watched = setOf("org.on")))
+        assertEquals(listOf("/g/gold.gb" to "org.on"), rows.map { it.path to it.pkg })
+    }
+
     @Test
     fun platformWithoutAnEmulatorGroupsUnderItsName() {
         val rows =
