@@ -1,0 +1,15 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/fr.portnatif.ctrnative/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/fr.portnatif.ctrnative/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/fr.portnatif.ctrnative/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/fr.portnatif.ctrnative/files"
+  }
+ }
+]

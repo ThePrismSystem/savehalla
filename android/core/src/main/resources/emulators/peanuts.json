@@ -41,7 +41,8 @@
     ],
     "perGame": {
       "file": "{app_data}/shared_prefs/launcher.xml",
-      "keyPrefix": "folder_save_"
+      "keyPrefix": "folder_save_",
+      "keepsInApp": true
     }
   },
   "sources": [

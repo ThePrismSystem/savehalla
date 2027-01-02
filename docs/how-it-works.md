@@ -724,12 +724,15 @@ The logs do not contain the RomM address or the token.
 ## argosy-sigil
 
 [argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies game files, and
-finds and copies emulator saves. SaveHalla contains version 2.0.0 without changes, and
+finds and copies emulator saves. SaveHalla contains version 2.3.0 without changes, and
 `scripts/verify-sigil.sh` checks its SHA-256.
 
 Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain
 folders, so SaveHalla makes the same zip for it that sigil makes from an image. X1 BOX has a drive
 image. Sigil has no list of the games in an image, so SaveHalla reads the names of their folders itself.
+
+On a PlayStation, PlayStation 2 or GameCube memory card, each save has the ID of its game. SaveHalla does
+not restore a backup that has no save with an ID of the game. Nothing on the device changes then.
 
 Sigil does not know the saves of Play!, PICO-8, ScummVM, Vita Native and some games of WiiDS. SaveHalla
 packs the files of these saves itself, without a change to them.

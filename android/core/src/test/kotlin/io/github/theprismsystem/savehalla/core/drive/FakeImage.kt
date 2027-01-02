@@ -23,6 +23,9 @@ internal class FakeImage :
     /** The state that the last collect was given. */
     var given: String? = null
 
+    /** The files that the last call was told of. */
+    var listed: List<String> = emptyList()
+
     /** Sigil's state for what is here now, when a restore of it stopped partway. */
     var unfinished: String? = null
 
@@ -43,6 +46,7 @@ internal class FakeImage :
         into: File,
     ): CollectResult {
         given = request.state?.decodeToString()
+        listed = request.listing
         val isUnfinished = given != null && given == unfinished
         val why = refusal
         val unit = saved
@@ -75,6 +79,7 @@ internal class FakeImage :
         request: RestoreRequest,
         unit: File,
     ): RestoreResult {
+        listed = request.collect.listing
         refusal?.let { return RestoreResult.Refused(it) }
         beforeNote()
         request.note("${request.collect.saveRoot}/${XboxDriveImage.FILE}")

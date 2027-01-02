@@ -1,0 +1,15 @@
+[
+ {
+  "name": "default folder /data/data/io.github.maddex712.wiids/files",
+  "folders": [
+   "/data/data/io.github.maddex712.wiids/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/io.github.maddex712.wiids/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/io.github.maddex712.wiids/files"
+  }
+ }
+]

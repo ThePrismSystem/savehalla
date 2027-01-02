@@ -1,0 +1,29 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/net.rpcsx/files/config",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/net.rpcsx/files/config"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/net.rpcsx/files/config/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/net.rpcsx/files/config"
+  }
+ },
+ {
+  "name": "a user",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/net.rpcsx/files/config"
+  ],
+  "files": {
+   "/data/data/net.rpcsx/shared_prefs/app_prefs.xml": "<map><string name=\"active_user\">00000002</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/net.rpcsx/files/config",
+   "profile": "00000002"
+  }
+ }
+]

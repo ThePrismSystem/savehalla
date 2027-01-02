@@ -1,0 +1,247 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  }
+ },
+ {
+  "name": "move memcards 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved1",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/MemoryCards\">/storage/1234-ABCD/moved1</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "memcards": "/storage/1234-ABCD/moved1"
+   }
+  }
+ },
+ {
+  "name": "move memcards 1 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/MemoryCards\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "memcards": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files/rel/x"
+   }
+  }
+ },
+ {
+  "name": "move sstates 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved3",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/Savestates\">/storage/1234-ABCD/moved3</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "sstates": "/storage/1234-ABCD/moved3"
+   }
+  }
+ },
+ {
+  "name": "move sstates 1 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/Savestates\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "sstates": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files/rel/x"
+   }
+  }
+ },
+ {
+  "name": "move gamesettings 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved5",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved5</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "gamesettings": "/storage/1234-ABCD/moved5"
+   }
+  }
+ },
+ {
+  "name": "move gamesettings 1 relative",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/GameSettings\">./rel/x</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "gamesettings": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files/rel/x"
+   }
+  }
+ },
+ {
+  "name": "option Slot1_Filename 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"MemoryCards/Slot1_Filename\">Value6.ps2</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "options": {
+    "Slot1_Filename": "Value6.ps2"
+   }
+  }
+ },
+ {
+  "name": "option Slot2_Filename 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"MemoryCards/Slot2_Filename\">Value7.ps2</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "options": {
+    "Slot2_Filename": "Value7.ps2"
+   }
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved12",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved12</string><string>/storage/1234-ABCD/moved12 2</string></set></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "games": [
+    "/storage/1234-ABCD/moved12",
+    "/storage/1234-ABCD/moved12 2"
+   ]
+  }
+ },
+ {
+  "name": "games 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved13",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved13</string><string>/storage/1234-ABCD/moved13 2</string></set></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "games": [
+    "/storage/1234-ABCD/moved13",
+    "/storage/1234-ABCD/moved13 2"
+   ]
+  }
+ },
+ {
+  "name": "a settings file of a game",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files/gamesettings/GZLE01.ini": "[MemoryCards]\nCard1Path = /storage/1234-ABCD/own.mcd\n[Core]\nMemcardAPath = /storage/1234-ABCD/own.raw\n",
+   "/storage/1234-ABCD/own.mcd": "",
+   "/storage/1234-ABCD/own.USA.raw": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/moved1",
+   "/storage/1234-ABCD/moved12",
+   "/storage/1234-ABCD/moved13",
+   "/storage/1234-ABCD/moved14",
+   "/storage/1234-ABCD/moved15",
+   "/storage/1234-ABCD/moved2",
+   "/storage/1234-ABCD/moved3",
+   "/storage/1234-ABCD/moved4",
+   "/storage/1234-ABCD/moved5",
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/MemoryCards\">/storage/1234-ABCD/moved1</string><string name=\"Folders/Savestates\">/storage/1234-ABCD/moved3</string><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved5</string><string name=\"MemoryCards/Slot1_Filename\">Value6.ps2</string><string name=\"MemoryCards/Slot2_Filename\">Value7.ps2</string><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved12</string><string>/storage/1234-ABCD/moved12 2</string></set><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved13</string><string>/storage/1234-ABCD/moved13 2</string></set></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files",
+   "redirects": {
+    "gamesettings": "/storage/1234-ABCD/moved5",
+    "memcards": "/storage/1234-ABCD/moved1",
+    "sstates": "/storage/1234-ABCD/moved3"
+   },
+   "options": {
+    "Slot1_Filename": "Value6.ps2",
+    "Slot2_Filename": "Value7.ps2"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved12",
+    "/storage/1234-ABCD/moved12 2",
+    "/storage/1234-ABCD/moved13",
+    "/storage/1234-ABCD/moved13 2"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0/Android/data/xyz.aethersx2.tturnip/files"
+  ],
+  "files": {
+   "/data/data/xyz.aethersx2.tturnip/shared_prefs/xyz.aethersx2.tturnip_preferences.xml": "<map><string name=\"Folders/MemoryCards\">/storage/1234-ABCD/moved1</string><string name=\"Folders/Savestates\">/storage/1234-ABCD/moved3</string><string name=\"Folders/GameSettings\">/storage/1234-ABCD/moved5</string><string name=\"MemoryCards/Slot1_Filename\">Value6.ps2</string><string name=\"MemoryCards/Slot2_Filename\">Value7.ps2</string><set name=\"GameList/RecursivePaths\"><string>/storage/1234-ABCD/moved12</string><string>/storage/1234-ABCD/moved12 2</string></set><set name=\"GameList/Paths\"><string>/storage/1234-ABCD/moved13</string><string>/storage/1234-ABCD/moved13 2</string></set></map>"
+  },
+  "found": {
+   "error": "Can't find NetherSX2-Turnip's saves in /storage/1234-ABCD/moved1. Put back the SD card they're on, then sync again."
+  }
+ }
+]

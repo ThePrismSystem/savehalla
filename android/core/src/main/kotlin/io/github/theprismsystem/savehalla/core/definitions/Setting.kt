@@ -61,7 +61,7 @@ enum class SettingFormat(
     @SerialName("prefs-object")
     PREFS_OBJECT("key section"),
 
-    /** A setting in Android's Preferences DataStore, as [PreferencesDataStore] reads it. */
+    /** A setting in Android's Preferences DataStore, as [PreferencesDataStore] reads it. A list has a line for each. */
     @SerialName("datastore")
     DATASTORE("key"),
 
@@ -186,7 +186,8 @@ data class Setting(
 
     private companion object {
         /** What is between the values of a list in one string. */
-        val SEPARATORS = mapOf(SettingFormat.INI to ';', SettingFormat.PREFS_LINES to '\n')
+        val SEPARATORS =
+            mapOf(SettingFormat.INI to ';', SettingFormat.PREFS_LINES to '\n', SettingFormat.DATASTORE to '\n')
 
         /** The formats with lines of `key = value`. */
         val LINES = setOf(SettingFormat.INI, SettingFormat.SCUMMVM, SettingFormat.TOML)

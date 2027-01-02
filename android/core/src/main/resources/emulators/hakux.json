@@ -21,6 +21,18 @@
   "saveRoot": [
     "{app_data}/files/native/hdd/Partition1"
   ],
+  "gameFolders": [
+    {
+      "file": "{app_data}/shared_prefs/x1box_prefs.xml",
+      "format": "prefs-lines",
+      "key": "gamesFolders"
+    },
+    {
+      "file": "{app_data}/shared_prefs/x1box_prefs.xml",
+      "format": "prefs",
+      "key": "gamesFolderUri"
+    }
+  ],
   "packed": {
     "files": [
       "UDATA/{save_id}/",
@@ -34,6 +46,7 @@
     "argosy-sigil 2.0.0 docs/platforms/xbox.md: the unit is a zip of UDATA/<save id>/ and TDATA/<save id>/ with each file's time; sigil reads them only from a disk image, so SaveHalla builds this unit from the folders itself",
     "RomM 5.5.2 backend/handler/filesystem/assets_handler.py hash_zip_contents and zip_identity_hash: a unit's hashes",
     "hakuX android/app/src/main/java/com/rfandango/haku_x/data/SaveStateStore.kt and native/state/cache.c: states are files/native/states/<title id>.<version>/slot<n>.hxs, and a state lists its cache drive files as copies in blobs/ beside them; loading fails when a copy is missing",
-    "Xbox-Mali v0.0.5, its APK: the released app is com.xboxmali.emulator.debug and has hakuX's classes data/hdd/HddStore and XboxHdd"
+    "Xbox-Mali v0.0.5, its APK: the released app is com.xboxmali.emulator.debug and has hakuX's classes data/hdd/HddStore and XboxHdd",
+    "hakuX at a7cdb5a975, data/AppPrefs.kt: gamesFolders in shared_prefs/x1box_prefs.xml has the link of a game folder in each line. Older versions have one, in gamesFolderUri"
   ]
 }

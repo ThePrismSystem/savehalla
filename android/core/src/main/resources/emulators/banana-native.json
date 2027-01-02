@@ -3,23 +3,34 @@
   "name": "Banana Native",
   "family": "nxnative",
   "packages": [
-    "dev.bananative.android"
+    "dev.bananative.android",
+    "dev.bananative.app"
   ],
-  "platforms": [
-    "switch-2",
-    "switch"
-  ],
-  "extensions": {
-    "switch": [
-      "nup",
-      "nsp"
-    ]
+  "saveFolders": {
+    "places": [
+      {
+        "at": "saves",
+        "from": [
+          {
+            "setting": {
+              "file": "{app_data}/shared_prefs/launcher.xml",
+              "format": "prefs",
+              "key": "folder_saves_root"
+            }
+          }
+        ]
+      }
+    ],
+    "perGame": {
+      "file": "{app_data}/shared_prefs/launcher.xml",
+      "keyPrefix": "folder_save_"
+    }
   },
   "sources": [
     "Banana Native android/app/build.gradle: the release app is dev.bananative.android",
-    "Asterwake docs/guides/getting-started.md: games are dump folders, .nup files or .nsp files",
-    "argosy-sigil 2.0.0 docs/platforms/switch.md: .nup and .nsp read as switch, Switch 2 ids included; layout peanuts",
     "Banana Native AppStorage.java, Folders.java and GameActivity.saveDir: the same save folders as Asterwake",
-    "Banana Native dm/games: folders of games with Switch 1 IDs (0100...) beside those with Switch 2 IDs (0400...)"
+    "Banana Native dm/games: folders of games with Switch 1 IDs (0100...) beside those with Switch 2 IDs (0400...)",
+    "Banana Native r0.4.0-preview at 3440f9c, android/app/build.gradle: the release app is dev.bananative.app",
+    "Banana Native at 3440f9c, SavesRoot.java resolve and Prefs.java: folder_saves_root in shared_prefs/launcher.xml is the folder for all games, with a <title id> folder for each. A game's own folder wins over it, and the app's own folder is not in use while it is set"
   ]
 }

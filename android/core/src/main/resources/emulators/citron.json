@@ -16,7 +16,7 @@
   "saveFolders": {
     "places": [
       {
-        "at": "nand",
+        "at": "nand/user/save",
         "from": [
           {
             "setting": {
@@ -24,7 +24,8 @@
               "format": "ini",
               "section": "Data%20Storage",
               "key": "global_custom_save_path"
-            }
+            },
+            "subfolder": "user/save"
           }
         ]
       }
@@ -34,7 +35,7 @@
   "sources": [
     "Citron Neo at c49f10f, src/android/app/build.gradle.kts: the app is org.citron.citron_emu, and the early access build ends in .ea",
     "Citron Neo at c49f10f, DirectoryInitialization.kt: a save folder the player picks is global_custom_save_path, <folder>/nand, and empty when none is picked; start() writes it again each time the app starts",
-    "Citron Neo at c49f10f, src/core/hle/service/filesystem/filesystem.cpp CreateSaveDataFactory: that folder is used in place of nand, and no other when it isn't there",
+    "Citron Neo at c49f10f, src/core/hle/service/filesystem/filesystem.cpp CreateSaveDataFactory: saves are in user/save of that folder, and in no other when it isn't there. Everything else of nand, such as the profiles, stays in the default folder",
     "Citron Neo at c49f10f, android_config.cpp ReadDataStorageValues: nand_directory and sdmc_directory are ignored on Android",
     "Citron Neo at c49f10f, src/core/loader/loader.cpp: NSP and XCI files, but not NSZ and XCZ",
     "Citron Neo at c49f10f, src/frontend_common/config.cpp ReadCustomSavePathValues: one game's own folder is read from [CustomSavePaths], but the Android app has no screen that sets it",

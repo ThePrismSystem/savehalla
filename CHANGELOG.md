@@ -11,6 +11,12 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla now accepts the certificate of your own authority for RomM, if you installed that authority on the
   device. If Android does not trust a certificate, SaveHalla now tells you, and it does not offer `http://`.
 - SaveHalla now finds games on RomM's systems New Nintendo 3DS, Nintendo DSi and PSP Minis.
+- SaveHalla now supports Iron Lemon, aPS3e Premium, Eden Optimized Nightly and Eden Legacy Nightly.
+- SaveHalla now finds the new version of Banana Native, which has a different package name.
+- SaveHalla now syncs Azahar and PokeDaisy games in `.bcci` and `.bcxi` files.
+- SaveHalla now syncs Asterwake games in `.xci`, `.nsz` and `.xcz` files.
+- SaveHalla now finds PlayStation games in `.bin` files without a `.cue` file for DuckStation.
+- SaveHalla now looks for games in the game folders that you chose in hakuX, XenDroid and XenDroid+.
 
 ### Changed
 
@@ -146,6 +152,17 @@ All notable changes to SaveHalla are documented in this file. The format follows
   them closes.
 - If SaveHalla cannot read the game folders in the settings of an emulator, it now tells you.
 - If SaveHalla cannot read the disc sheet of a game, it now says so. Before, it said that a track was missing.
+- If you chose one save folder for all games in Alpine or Banana Native, SaveHalla now uses the saves in it.
+  Before, it used the old saves in the folder of the app. If that folder is not there, SaveHalla now tells you.
+- If you chose a save folder in Citron Neo, SaveHalla now finds the users of Citron Neo too.
+- If DolphinCS has no access to all files, SaveHalla now uses the same save folder as DolphinCS.
+- If Pocket Native has not moved a save from an older version yet, SaveHalla now leaves that game alone and
+  tells you to open Pocket Native.
+- SaveHalla no longer puts the large game data of Monster Hunter Freedom Unite (Europe) and Metal Gear Solid:
+  Peace Walker (USA) in the PSP save. The next time that you save in one of these games, SaveHalla uploads the
+  save without this data. Update SaveHalla on all your devices before you sync these games again.
+- If another app uploaded an Xbox save in a form that SaveHalla cannot use, SaveHalla now tells you and does not
+  change the save on the device.
 
 ## [0.1.0-beta.1] - 2027-01-02
 

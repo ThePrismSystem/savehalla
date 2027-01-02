@@ -89,6 +89,16 @@ class TwoWayPlannerTest {
         assertEquals(1, seen("melonds", "melonds").states.size)
     }
 
+    /** A newer sigil can give another hash for the same save, as for the PSP games whose game data it leaves out. */
+    @Test
+    fun aSaveThatIsPackedInAnotherWayGoesUpOverTheOneThisDeviceSent() {
+        val here = Here(changed = true)
+        val own = decide(record("before"), saves = listOf(save("before")), here = here)
+        assertEquals(SyncAction.UPLOAD, single(own).save)
+        val theirs = decide(record("before"), saves = listOf(save("played elsewhere")), here = here)
+        assertEquals(SyncAction.CONFLICT, single(theirs).save)
+    }
+
     @Test
     fun stateThatCantBeReadIsLeftAlone() {
         val synced = record(states = mapOf(path(1) to StateRecord(1, "sha1", "r1")))

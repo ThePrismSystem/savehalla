@@ -30,7 +30,9 @@
       "3ds",
       "cci",
       "cxi",
-      "zcci"
+      "zcci",
+      "bcci",
+      "bcxi"
     ],
     "gamecube": [
       "iso",
@@ -123,6 +125,7 @@
     "n3ds/N3dsSaves.kt: 3DS saves are as in Azahar, in n3ds or the folder in n3ds_dir_override while that is there",
     "wii/WiiFiles.kt: GameCube saves are as in Dolphin, in wii/user of the folder on shared storage, with a GCI folder as card A",
     "SaveStates.kt: states are in a folder named by the CRC32 of the game",
-    "argosy-sigil 2.0.0 docs/platforms/gba.md: PokeDaisy has the saves of standalone mGBA, mgba_standalone"
+    "argosy-sigil 2.0.0 docs/platforms/gba.md: PokeDaisy has the saves of standalone mGBA, mgba_standalone",
+    "n3ds/N3dsBundle.kt and n3ds/N3dsCart.kt: .bcci and .bcxi files are games too"
   ]
 }

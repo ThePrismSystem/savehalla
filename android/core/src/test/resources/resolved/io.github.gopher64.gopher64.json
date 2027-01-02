@@ -1,0 +1,15 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/io.github.gopher64.gopher64/files/data",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/io.github.gopher64.gopher64/files/data"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/io.github.gopher64.gopher64/files/data/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/io.github.gopher64.gopher64/files/data"
+  }
+ }
+]
