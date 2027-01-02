@@ -110,15 +110,13 @@ class DrivePullTest : PullRunnerFixture() {
     /** A drive is changed in place, so half a put-back leaves a save there that is neither the old nor the new one. */
     @Test
     fun aPutBackThatStopsHalfwayOnTheDriveGoesOn() {
+        var half = "new"
         image.afterWrite = {
-            image.afterWrite = { throw IOException("still") }
+            image.saved = half
             throw IOException("stopped")
         }
         assertIs<PullOutcome.Incomplete>(pull(drive.name))
-        image.afterWrite = {
-            image.saved = "half"
-            throw IOException("once more")
-        }
+        half = "half"
         val path = target.game.path
         assertEquals(setOf(path), runBlocking { puller.putBacks.pending(PKG, access) }.waiting.keys)
         image.afterWrite = {

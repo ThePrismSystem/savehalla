@@ -81,55 +81,54 @@ class PutBacks(
         pkg: String,
         access: SaveRootAccess,
     ): Done {
-        val lost = mutableListOf<String>()
-        val replaced = mutableListOf<String>()
-        val mixed = mutableListOf<String>()
-        val onDrive = mutableListOf<String>()
-        val waiting = mutableMapOf<String, String>()
-        records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
-            val kept = KeptCopy(File(path))
-            val manifest = kept.whole(read = true)
-            // Without the card, its files look removed. They wait until it is in.
-            if (isOnMissingCard(kept, manifest, access)) return@forEach
-            val files = reach(kept, manifest, access)
-            if (manifest == null) {
-                lost += key.path
-                records.update { it.withoutPutBack(key, COPY_LOST) }
-            } else if (SwitchFolders.holdOthers(
-                    manifest.paths + kept.added().map { it.removePrefix("${manifest.root}/") },
-                )
-            ) {
-                // An earlier version took a folder of many games for one save. The others may be played since.
-                mixed += key.path
-                records.update { it.withoutPutBack(key, COPY_MIXED) }
-            } else if (files == null) {
-                val isClean = isSoundOnDrive(key, kept, checkNotNull(manifest).root, access)
-                if (!isClean) onDrive += key.path
-                records.update { it.withoutPutBack(key, if (isClean) null else LEFT_ON_DRIVE) }
-            } else if (savedSince(kept, files)) {
-                // The player's own save since then is newer than the copy, which stays in the safety folder.
-                records.update { it.withoutPutBack(key) }
-            } else {
-                val why = asLeft(kept, files) ?: writeAgain(kept, manifest, files)
-                if (why != null) {
-                    waiting[key.path] = why
-                    records.update { it.withPutBackWaiting(key) }
-                } else {
-                    if (File(kept.folder, UNSURE).isFile) replaced += key.path
-                    records.update { it.withoutPutBack(key) }
-                }
-            }
-        }
-        return Done(lost, replaced, mixed, onDrive, waiting)
+        val outcomes =
+            records
+                .read()
+                .pendingPutBacks
+                .filterKeys { it.pkg == pkg }
+                .map { (key, path) -> key.path to settle(key, KeptCopy(File(path)), access) }
+
+        fun those(outcome: Outcome) = outcomes.filter { it.second == outcome }.map { it.first }
+        return Done(
+            those(Outcome.Lost),
+            those(Outcome.Replaced),
+            those(Outcome.Mixed),
+            those(Outcome.OnDrive),
+            outcomes.mapNotNull { (game, end) -> (end as? Outcome.Waiting)?.why?.let { game to it } }.toMap(),
+        )
     }
 
-    private suspend fun isOnMissingCard(
+    /** Puts [kept] back if it can and has to, and notes in the records how that went. */
+    private suspend fun settle(
+        key: GameKey,
         kept: KeptCopy,
-        manifest: KeptCopy.Manifest?,
         access: SaveRootAccess,
-    ): Boolean =
-        manifest != null &&
-            access.offMissingCard((manifest.origins.values + kept.added()).map(access::realPath)) != null
+    ): Outcome {
+        val manifest = kept.whole(read = true)
+        // Without the card, its files look removed. They wait until it is in.
+        if (isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
+        val files = reach(kept, manifest, access)
+        val outcome =
+            when {
+                manifest == null -> Outcome.Lost
+                // An earlier version took a folder of many games for one save. The others may be played since.
+                holdsOthers(kept, manifest) -> Outcome.Mixed
+                files == null ->
+                    if (isSoundOnDrive(key, kept, manifest.root, access)) Outcome.Settled else Outcome.OnDrive
+                // The player's own save since then is newer than the copy, which stays in the safety folder.
+                savedSince(kept, files) -> Outcome.Settled
+                else ->
+                    (asLeft(kept, files) ?: writeAgain(kept, manifest, files)).let { why ->
+                        when {
+                            why != null -> Outcome.Waiting(why)
+                            File(kept.folder, UNSURE).isFile -> Outcome.Replaced
+                            else -> Outcome.Settled
+                        }
+                    }
+            }
+        records.update { it.after(outcome, key) }
+        return outcome
+    }
 
     /**
      * What to write [kept] back with. For one of a drive, that is the one game's saves there. Null when there is
@@ -197,8 +196,9 @@ class PutBacks(
     }
 
     /**
-     * As [write], for a copy whose note says what the restore left. A drive is changed in place, and the hash of a save
-     * on it is not that of the copy. So the note no longer fits once a write began, and a new one is made when it fails.
+     * As [write], for a copy whose note says what the restore left. A drive is changed in place, and the hash of a
+     * save on it is not that of the copy. So the note no longer fits once a write began, and a new one is made when
+     * it fails.
      */
     private suspend fun writeAgain(
         kept: KeptCopy,
@@ -244,16 +244,63 @@ class PutBacks(
 
         /** Marks a copy whose restore's files were kept too, as they could be the player's. */
         const val UNSURE = "unsure"
-        const val COPY_MIXED =
-            "A restore stopped partway, and the backup from before it also holds saves of other games"
-        const val COPY_LOST = "A restore stopped partway, and the backup of the save from before it is gone"
-        const val LEFT_ON_DRIVE =
-            "A restore stopped partway, and SaveHalla can't remove what it wrote to the Xbox drive. " +
-                "Restore the save again."
         val JSON = Json
         val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)
     }
 }
+
+private suspend fun isOnMissingCard(
+    kept: KeptCopy,
+    manifest: KeptCopy.Manifest?,
+    access: SaveRootAccess,
+): Boolean =
+    manifest != null &&
+        access.offMissingCard((manifest.origins.values + kept.added()).map(access::realPath)) != null
+
+private const val COPY_MIXED =
+    "A restore stopped partway, and the backup from before it also holds saves of other games"
+private const val COPY_LOST = "A restore stopped partway, and the backup of the save from before it is gone"
+private const val LEFT_ON_DRIVE =
+    "A restore stopped partway, and SaveHalla can't remove what it wrote to the Xbox drive. " +
+        "Restore the save again."
+
+/** What became of one waiting copy. */
+private sealed interface Outcome {
+    data object Lost : Outcome
+
+    data object Replaced : Outcome
+
+    data object Mixed : Outcome
+
+    data object OnDrive : Outcome
+
+    /** It went back, or nothing of it has to. */
+    data object Settled : Outcome
+
+    /** It can't go back yet. [why] is null while the SD card with the files is out, which the run itself tells. */
+    class Waiting(
+        val why: String?,
+    ) : Outcome
+}
+
+/** These records once the copy for the game under [key] has come to [outcome]. */
+private fun SyncRecords.after(
+    outcome: Outcome,
+    key: GameKey,
+): SyncRecords =
+    when (outcome) {
+        Outcome.Lost -> withoutPutBack(key, COPY_LOST)
+        Outcome.Mixed -> withoutPutBack(key, COPY_MIXED)
+        Outcome.OnDrive -> withoutPutBack(key, LEFT_ON_DRIVE)
+        Outcome.Replaced, Outcome.Settled -> withoutPutBack(key)
+        is Outcome.Waiting -> withPutBackWaiting(key)
+    }
+
+/** Whether [kept] has saves of several Switch games, or its restore added them. */
+private fun holdsOthers(
+    kept: KeptCopy,
+    manifest: KeptCopy.Manifest,
+): Boolean = SwitchFolders.holdOthers(manifest.paths + kept.added().map { it.removePrefix("${manifest.root}/") })
 
 private val IOException.reason: String get() = message ?: javaClass.simpleName
 

@@ -5,33 +5,33 @@ import io.github.theprismsystem.savehalla.core.backup.stemOf
 /** What to tell the player of the safety copies that waited to go back. Null when there is nothing to say. */
 internal fun PutBacks.Done.note(): String? =
     listOfNotNull(
-        lost.takeIf { it.isNotEmpty() }?.let(::lostCopiesNote),
-        replaced.takeIf { it.isNotEmpty() }?.let(::replacedNote),
-        mixed.takeIf { it.isNotEmpty() }?.let { games ->
-            "A restore of ${games.joinToString(
-                ", ",
-                transform = ::stemOf,
-            )} stopped partway. The backup from before it " +
-                "also holds saves of other games, so SaveHalla didn't put it back. Check that save in the game."
+        stopped(lost)?.let {
+            "$it, and the backup of the save from before it is gone. Check that save, and restore an older save if " +
+                "it's damaged."
         },
-        onDrive.takeIf { it.isNotEmpty() }?.let { games ->
-            "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. SaveHalla can't remove " +
-                "what it wrote to the Xbox drive, so restore the save again."
+        stopped(replaced)?.let {
+            "$it, so SaveHalla put back the save from before it. If you played since then, you find that save in " +
+                "Status, under Older saves of the game."
         },
-        waiting.takeIf { it.isNotEmpty() }?.entries?.joinToString(" ") { (game, why) ->
-            "A restore of ${stemOf(game)} stopped partway, and SaveHalla can't put back the save from before it yet " +
-                "($why). It tries again at each sync. Don't play the game until the save is back."
+        stopped(mixed)?.let {
+            "$it. The backup from before it also holds saves of other games, so SaveHalla didn't put it back. Check " +
+                "that save in the game."
         },
-    ).takeIf { it.isNotEmpty() }?.joinToString(" ")
+        stopped(onDrive)?.let {
+            "$it. SaveHalla can't remove what it wrote to the Xbox drive, so restore the save again."
+        },
+    ).plus(waiting.map { (game, why) -> waitingNote(game, why) }).takeIf { it.isNotEmpty() }?.joinToString(" ")
 
-private fun replacedNote(games: List<String>): String =
-    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, so SaveHalla put back the " +
-        "save from before it. If you played since then, you find that save in Status, under Older saves of the game."
+private fun waitingNote(
+    game: String,
+    why: String,
+) = "${stopped(listOf(game))}, and SaveHalla can't put back the save from before it yet ($why). It tries again at " +
+    "each sync. Don't play the game until the save is back."
 
-/** What to say of [games] whose restore stopped partway and whose safety copy can't be used any more. */
-private fun lostCopiesNote(games: List<String>): String =
-    "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the backup of the " +
-        "save from before it is gone. Check that save, and restore an older save if it's damaged."
+private fun stopped(games: List<String>): String? =
+    games.takeIf { it.isNotEmpty() }?.let {
+        "A restore of ${it.joinToString(", ", transform = ::stemOf)} stopped partway"
+    }
 
 /** Which memory cards held up a run. [pulls] adds that two-way sync waits. */
 internal fun unreadableCardsNote(
