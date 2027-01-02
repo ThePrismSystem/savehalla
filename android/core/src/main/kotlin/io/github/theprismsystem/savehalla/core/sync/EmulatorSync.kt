@@ -278,8 +278,7 @@ class EmulatorSync(
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
         if (group == null) stores.noteLeftOut(pkg, all, shared.keys) else stores.noteShared(pkg, shared.keys)
-        val at = definition.at(pkg, root, place.redirects)
-        val held = if (group == null) stores.heldBack(at, all, access, games, runner.ages) else place.held
+        val held = place.held ?: stores.heldBack(place.at(pkg), all, access, games, runner.ages)
         val scan = PlaceScan(stores, place, access, games.filter { it.game.path !in held }, cards::ids)
         val found = scan.plan(snapshot, pkg)
         stores.forgetGoneStates(pkg, games, snapshot)

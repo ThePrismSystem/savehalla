@@ -208,7 +208,7 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
         write("saves/VBA/Quest (Europe).srm", under = ra)
         val asked = listOf(game, copy).map { Conflict(it.path, 9, raPkg, remoteId = 70) }
         records.update { all ->
-            asked.fold(all) { known, it -> known.withConflict(it) }.copy(
+            asked.fold(all) { known, conflict -> known.withConflict(conflict) }.copy(
                 pendingPutBacks = mapOf(GameKey(raPkg, game.path) to "/safety/1"),
             )
         }

@@ -24,8 +24,8 @@ internal data class SyncPlace(
     val redirects: Redirects = Redirects(emptyMap()),
     val leftOut: Set<String> = emptySet(),
     val cut: Set<String> = emptySet(),
-    /** The games that [heldBack] gives, for a group. */
-    val held: Set<String> = emptySet(),
+    /** The games that [heldBack] gives, when it was asked for the whole emulator. */
+    val held: Set<String>? = null,
 ) {
     /** The folder of saves named after the games' files, for a group that has one. */
     val named = group?.saveFolder
@@ -119,3 +119,5 @@ internal suspend fun SyncPlace.lookAgain(
     access: SaveRootAccess,
     pkg: String,
 ): SaveSnapshot = look(folders, access.withNewPlaces(definition, pkg, root))
+
+internal fun SyncPlace.at(pkg: String) = definition.at(pkg, root, redirects)
