@@ -135,6 +135,7 @@ internal fun restored(
                 it.copy(
                     errors = it.errors.saveSynced(),
                     putBackHere = pulled == null,
+                    saveMissing = false,
                     sigilBehind = false,
                     copyOf = null,
                 )
@@ -169,6 +170,6 @@ internal fun GameRecord.restoredFrom(
     return if (isState) {
         copy(errors = states)
     } else {
-        copy(errors = states.saveSynced(), putBackHere = true, copyOf = null)
+        copy(errors = states.saveSynced(), putBackHere = true, saveMissing = false, copyOf = null)
     }
 }

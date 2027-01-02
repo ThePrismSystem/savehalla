@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.util.Base64
@@ -128,4 +129,28 @@ class TwoGamesNoSaveTest : TwoDiscsFixture() {
             val state = Base64.getEncoder().encodeToString(old.toByteArray())
             records.update { all -> all.copy(sigilState = all.sigilState.mapValues { state }) }
         }
+
+    /** The player has answered already which save to go on with. */
+    @Test
+    fun anOlderSaveThatThePlayerPutsBackGoesUpWithoutAQuestion() {
+        second.delete()
+        roms.removeAt(1)
+        val old = add(1, "hour 1")
+        add(1, "hour 2 .")
+        run()
+        saves.clear()
+        save.delete()
+        listFailure = RommException.Unreachable(IOException("away"))
+        run()
+        listFailure = null
+        val environment =
+            PullEnvironment(safetyIn(File(dir, "safety")) { now }, { now }, File(dir, "tmp"), collector = collector)
+        val puller = PullRunner(romm, sigil, records, settings::read, environment)
+        val versions = Versions(puller, access, { glanceSync().glance(it, access) }, { emptyList() }, { false })
+        assertEquals(RestoreOutcome.Restored, runBlocking { versions.restore(first.path, old, pkg) })
+        run()
+        assertEquals("hour 1", save.readText())
+        assertEquals(listOf("hour 1"), saves.map { it.contentHash })
+        assertEquals(0, asked().size)
+    }
 }
