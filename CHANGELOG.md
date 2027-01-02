@@ -6,6 +6,29 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- SaveHalla now counts the 30 days of a backup by how long your device is on. Each time that the device is off
+  counts for one day at most. The backups that you have now start at day 0.
+
+### Fixed
+
+- If you set the clock of your device ahead, SaveHalla no longer deletes the backups of your saves.
+- If a restore stops partway and SaveHalla can then put back only some files of the old save, it puts back the
+  others at the next sync. Before, it could keep and upload a mix of the two saves.
+- If SaveHalla cannot put back a save after a restore that stopped, it now tells you why at each sync.
+- If you try to restore a save again before SaveHalla has put back the old one, it now tells you to wait for the
+  next sync. Before, it told you to play the game.
+- After you restore a backup of a save state, SaveHalla no longer asks you to choose between two saves that
+  you did not change.
+- If a save changes while SaveHalla downloads another one, it now accepts your first answer to which one to keep.
+  Before, it asked again.
+- If you choose which save to use in all your emulators while SaveHalla compares them, it no longer forgets
+  your answer.
+- If you start an emulator while SaveHalla prepares to write a save state, it no longer replaces the state.
+- If EmuCoreX has no memory card in use, SaveHalla no longer downloads a save to a card that EmuCoreX ignores. It
+  tells you to start a game in EmuCoreX once, or to pick a memory card.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added

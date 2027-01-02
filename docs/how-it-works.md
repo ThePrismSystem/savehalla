@@ -238,8 +238,13 @@ If the app stops before the write is complete, the next sync restores the files 
 play the game before that sync. Thus SaveHalla first makes a backup of the files as they are, and
 tells you.
 
+If SaveHalla cannot restore the files at that sync, it tells you why and tries again at each sync. Do not
+play the game until the save is back.
+
 Older saves lists the backups of a game and can restore them. SaveHalla deletes them after 30 days,
-unless you set "Keep backups" to Forever in Settings.
+unless you set "Keep backups" to Forever in Settings. The clock of the device does not change this,
+because SaveHalla counts the time that the device is on. Each time that the device is off counts for
+one day at most, so a backup can stay longer.
 
 ### Your data folder
 
