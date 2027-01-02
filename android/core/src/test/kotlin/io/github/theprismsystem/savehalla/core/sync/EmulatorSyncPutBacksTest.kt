@@ -142,7 +142,7 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
                     from: File,
                 ): Unit = throw IOException("no space")
             }
-        val note = runBlocking { WaitingPutBacks(stores, listOf(dolphin)).putBack(pkg, left, twoWay(), true) }
+        val note = runBlocking { WaitingPutBacks(stores, listOf(dolphin)).putBack(pkg, left, twoWay()) }
         assertTrue("can't put back" in note.orEmpty(), note)
         val stopped = EmulatorError("RomM refused the sign-in.", 1)
         records.update {
@@ -152,6 +152,25 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         assertNull(putBack())
         assertEquals("before the restore", File(root, gci).readText())
         assertEquals(mapOf("other" to stopped), records.read().emulatorErrors)
+    }
+
+    /** Else each close would notify twice, as the sync has more to tell. */
+    @Test
+    fun onlyTheSyncThatFollowsTellsThatASaveWaits() {
+        cutOffRestore()
+        val stuck =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw IOException("no space")
+            }
+        assertNull(runBlocking { WaitingPutBacks(stores, listOf(dolphin)).putBack(pkg, stuck, twoWay(), true) })
+        val folder = File(root, gci).parentFile
+        folder.setWritable(false)
+        val ran = sync(twoWay = twoWay())
+        folder.setWritable(true)
+        assertTrue("can't put back" in assertIs<SyncResult.Ran>(ran).fallback.orEmpty())
     }
 
     @Test

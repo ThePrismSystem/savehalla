@@ -79,8 +79,10 @@ class PutBackWorker(
             // The save that is back may be one that RomM doesn't have.
             val isBack = pkg !in graph.waitingPutBacks()
             // Those that save in the same folder waited for it too.
-            val waited = if (isBack) graph.sharing(pkg).filter(settings::backsUp) else emptyList()
-            waited.forEach { SyncEmulatorWorker.enqueue(applicationContext, it, check = true) }
+            val waited = if (isBack) graph.sharing(pkg).filter(settings::backsUp) else emptySet()
+            // The sync tells why a save still waits.
+            val telling = if (!isBack && syncFollows && runAttemptCount == 0) setOf(pkg) else emptySet()
+            (waited + telling).forEach { SyncEmulatorWorker.enqueue(applicationContext, it, check = true) }
             graph.clearSettled(applicationContext)
             isBack
         }.getOrElse { e ->

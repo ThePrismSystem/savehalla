@@ -16,8 +16,8 @@ class WaitingPutBacks(
     /**
      * Puts back [pkg]'s saves and returns what to tell the player, if anything. This needs no RomM, no sign-in and
      * no emulator that is turned on. Those of an emulator that runs wait until it closes. When a sync follows at once
-     * ([syncFollows]), it is the one to tell what became of them. [isRemoved] says that the emulator isn't on the
-     * device any more.
+     * ([syncFollows]), it is the one to tell what became of them, and which still wait. [isRemoved]
+     * says that the emulator isn't on the device any more.
      */
     suspend fun putBack(
         pkg: String,
@@ -50,9 +50,8 @@ class WaitingPutBacks(
                 if (isNote) all.copy(emulatorErrors = all.emulatorErrors - pkg) else all
             }
         }
-        return listOfNotNull(if (syncFollows) null else stores.news(pkg).note(), done.note())
-            .joinToString(" ")
-            .ifEmpty { null }
+        val notes = if (syncFollows) emptyList() else listOfNotNull(stores.news(pkg).note(), done.note())
+        return notes.joinToString(" ").ifEmpty { null }
     }
 
     /**
