@@ -3,17 +3,11 @@ package io.github.theprismsystem.savehalla.ui.status
 import android.app.Application
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
-import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.layoutsOf
@@ -25,17 +19,18 @@ import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
 import io.github.theprismsystem.savehalla.core.sync.Versions
-import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.askHelper
 import io.github.theprismsystem.savehalla.work.clearSettled
 import io.github.theprismsystem.savehalla.work.packagesOf
 import io.github.theprismsystem.savehalla.work.platformOf
 import io.github.theprismsystem.savehalla.work.queued
 import io.github.theprismsystem.savehalla.work.queuedPackages
+import io.github.theprismsystem.savehalla.work.romOf
 import io.github.theprismsystem.savehalla.work.statusData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,15 +41,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Reads the stores, WorkManager and the in-flight uploads into the status screen's state. */
 class StatusViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val work = WorkManager.getInstance(app)
     private val listed = MutableStateFlow<Map<String, RommCopies>>(emptyMap())
     private var asking: Job? = null
@@ -62,12 +58,15 @@ class StatusViewModel(
     private val focusedKey = MutableStateFlow<String?>(null)
     private val onScreen = MutableStateFlow(false)
 
-    init {
-        // Until the status service connects or a sync runs, nothing has said whether the helper runs.
-        viewModelScope.launch(Dispatchers.IO) {
-            graph.helperRunning.value = graph.launcher(viewModelScope).running() != null
-        }
-    }
+    /**
+     * Whether the helper runs. Nothing says so before the status service connects or a sync runs, and without the
+     * service nothing says that it stopped. So this asks for as long as the screen shows.
+     */
+    private val helperRunning =
+        merge(
+            graph.helperRunning,
+            tickEvery(HELPER_MS).transform<Unit, Boolean> { graph.askHelper(screenScope) },
+        )
 
     /** True while the bottom screen shows the focused game, so the Status screen leaves it out. */
     val panelElsewhere = MutableStateFlow(false)
@@ -81,7 +80,7 @@ class StatusViewModel(
             work.getWorkInfosByTagFlow(SyncEmulatorWorker.TAG),
             work.getWorkInfosForUniqueWorkFlow(PeriodicCheckWorker.NAME),
             graph.uploading,
-            graph.helperRunning,
+            helperRunning,
         ) { now, sync, periodic, uploading, _ ->
             graph.clearSettled(getApplication<Application>())
             build(now, sync, periodic, uploading)
@@ -90,7 +89,7 @@ class StatusViewModel(
         }.combine(graph.uploadingGame) { state, path ->
             state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
         }.flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private fun build(
         now: Long,
@@ -98,7 +97,6 @@ class StatusViewModel(
         periodic: List<WorkInfo>,
         uploading: Map<String, String>,
     ): StatusUiState {
-        val records = graph.records.read()
         val waitingFor = graph.waiting.read().byEmulator
         val waiting =
             sync
@@ -128,15 +126,7 @@ class StatusViewModel(
                     .takeIf { it > 0 },
             nowMs = now,
             notificationsOff = !NotificationManagerCompat.from(getApplication<Application>()).areNotificationsEnabled(),
-            failures =
-                StatusModel.emulatorFailures(records, graph.settings.read().watched).map { (pkg, reason) ->
-                    getApplication<Application>().getString(R.string.status_emulator_failed, graph.nameOf(pkg), reason)
-                } +
-                    listOfNotNull(
-                        graph.data.missing?.let {
-                            getApplication<Application>().getString(R.string.data_folder_missing, it.path)
-                        },
-                    ),
+            failures = graph.problems(getApplication()),
         )
     }
 
@@ -162,7 +152,7 @@ class StatusViewModel(
             current?.takeIf { shown }?.let { status ->
                 status.focused(key)?.let { FocusUi(it, status) }
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+        }.stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     /** The Status screen came on screen, or left it. */
     fun shown(on: Boolean) {
@@ -174,7 +164,7 @@ class StatusViewModel(
         focusedKey.value = row.key
         asking?.cancel()
         asking =
-            viewModelScope.launch(Dispatchers.IO) {
+            screenScope.launch(Dispatchers.IO) {
                 delay(SETTLE_MS)
                 val client = graph.romm() ?: return@launch
                 val settings = graph.settings.read()
@@ -198,9 +188,7 @@ class StatusViewModel(
     private fun romIdOf(row: StatusRow): Int? {
         val record = row.pkg?.let { graph.records.read().game(it, row.path) }
         val library = graph.library.read().games
-        val match = { game: LocalGame -> Matcher { it }.match(game, graph.statusCache.catalog(), graph.answers.read()) }
-        return record?.romId
-            ?: (library.firstOrNull { it.path == row.path }?.let(match) as? MatchResult.Matched)?.rom?.id
+        return record?.romId ?: library.firstOrNull { it.path == row.path }?.let(graph::romOf)?.id
     }
 
     fun uploadNow(row: StatusRow) {
@@ -212,6 +200,7 @@ class StatusViewModel(
     private companion object {
         const val TICK_MS = 5_000L
         const val STOP_MS = 5_000L
+        const val HELPER_MS = 10_000L
         const val SETTLE_MS = 300L
         const val THOR = "Thor"
     }

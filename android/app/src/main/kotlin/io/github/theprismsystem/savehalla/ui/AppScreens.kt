@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichCoreScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichSaveScreen
+import io.github.theprismsystem.savehalla.ui.settings.LicencesScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
 import io.github.theprismsystem.savehalla.ui.settings.UpdateActions
@@ -94,12 +95,19 @@ fun AppScreens(models: AppModels) {
         }
     val addFolder = { pickFolder.launch(null) }
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
-    // Keeps what the player searched for and opened while a question is over the screen.
+    var licences by rememberSaveable { mutableStateOf(false) }
+    // Keeps what the player searched for and opened while something is over the screen.
     val screens = rememberSaveableStateHolder()
-    if (!overlayShown(models.asks) && !updateShown(models.update)) {
-        val mode by models.settings.syncMode.collectAsStateWithLifecycle()
-        AppShell(destination, { destination = it }, mode) {
-            screens.SaveableStateProvider(destination) { Destinations(models, destination, addFolder) }
+    when {
+        overlayShown(models.asks) || updateShown(models.update) -> Unit
+        licences -> Surface(color = Tokens.Ground) { LicencesScreen { licences = false } }
+        else -> {
+            val mode by models.settings.syncMode.collectAsStateWithLifecycle()
+            AppShell(destination, { destination = it }, mode) {
+                screens.SaveableStateProvider(destination) {
+                    Destinations(models, destination, addFolder) { licences = true }
+                }
+            }
         }
     }
 }
@@ -177,6 +185,7 @@ private fun Destinations(
     models: AppModels,
     destination: Destination,
     addFolder: () -> Unit,
+    onLicences: () -> Unit,
 ) {
     when (destination) {
         Destination.STATUS -> Status(models, addFolder)
@@ -194,7 +203,7 @@ private fun Destinations(
                 )
             }
         }
-        Destination.SETTINGS -> Settings(models, addFolder)
+        Destination.SETTINGS -> Settings(models, addFolder, onLicences)
     }
 }
 
@@ -249,6 +258,7 @@ private fun Status(
 private fun Settings(
     models: AppModels,
     addFolder: () -> Unit,
+    onLicences: () -> Unit,
 ) {
     val state by models.settings.state.collectAsStateWithLifecycle()
     val uploads by models.asks.uploads.state
@@ -278,6 +288,7 @@ private fun Settings(
                 settings::mode,
                 models.asks.uploads::turn,
                 settings.data::keepBackups,
+                onLicences,
                 DataActions(
                     onKeepPrivate = settings.data::keepPrivate,
                     onChoose = { pickDataFolder.launch(null) },

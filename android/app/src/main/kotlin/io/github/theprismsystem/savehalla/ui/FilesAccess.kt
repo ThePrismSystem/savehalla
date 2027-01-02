@@ -30,3 +30,15 @@ internal fun openNotificationSettings(context: Context) {
         // No such page on this device. The line on Status stays.
     }
 }
+
+/** Android's page where the player lets this app install apps. False when this device has no such page. */
+internal fun openInstallAccess(context: Context): Boolean =
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }

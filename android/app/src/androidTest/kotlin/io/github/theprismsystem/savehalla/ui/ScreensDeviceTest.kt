@@ -4,12 +4,17 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
+import android.view.KeyEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -17,9 +22,11 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
@@ -29,6 +36,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartFile
@@ -40,15 +48,19 @@ import io.github.theprismsystem.savehalla.ui.games.WhichGameScreen
 import io.github.theprismsystem.savehalla.ui.games.WhichGameUiState
 import io.github.theprismsystem.savehalla.ui.settings.HelperCardState
 import io.github.theprismsystem.savehalla.ui.settings.KOFI_URL
+import io.github.theprismsystem.savehalla.ui.settings.LICENCES_TAG
+import io.github.theprismsystem.savehalla.ui.settings.LicencesScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsActions
 import io.github.theprismsystem.savehalla.ui.settings.SettingsScreen
 import io.github.theprismsystem.savehalla.ui.settings.SettingsUiState
+import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 import org.hamcrest.Matchers.allOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class ScreensDeviceTest {
@@ -277,6 +289,72 @@ class ScreensDeviceTest {
         rule.onNodeWithText(context.getString(R.string.emu_without_file, "Daxter")).assertIsDisplayed()
         // Nothing is counted before SaveHalla has looked.
         rule.onAllNodesWithText(context.getString(R.string.emu_row_version, "1.20"))[0].assertIsDisplayed()
+    }
+
+    @Test
+    fun retroArchNamesTheSystemsThatStayOnTheDevice() {
+        val definition = DefinitionLoader.loadAll().first { it.id == "retroarch" }
+        val row = EmulatorRow(definition, "com.retroarch", "RetroArch", "1.22", 3, null, true, emptyList())
+        rule.setContent {
+            SaveHallaTheme {
+                EmulatorsScreen(EmulatorsUiState(listOf(row), emptyList(), emptyMap()), EmulatorsActions())
+            }
+        }
+        rule.onNodeWithText("SNES, NES", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun choicesThatDoNotFitAreUnderEachOther() {
+        val labels = listOf("Always show", "Only when needed")
+        var chosen = 0
+        var width by mutableStateOf(NARROW)
+        rule.setContent {
+            SaveHallaTheme { Box(Modifier.requiredWidth(width)) { EvenSegments(labels, 0) { chosen = it } } }
+        }
+
+        fun tops() = labels.map { rule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertTrue(tops()[0] < tops()[1])
+        rule.onNodeWithText(labels[1]).performClick()
+        rule.runOnIdle {
+            assertEquals(1, chosen)
+            width = WIDE
+        }
+        assertEquals(tops()[0], tops()[1])
+    }
+
+    @Test
+    fun licencesOpenFromSettings() {
+        var opened = 0
+        val settings = Settings(serverUrl = "https://romm.example", deviceId = "d1")
+        val state = SettingsUiState(settings, "romm.example", HelperCardState(true, "su", now), 0, now, now)
+        rule.setContent { SaveHallaTheme { SettingsScreen(state, SettingsActions(onLicences = { opened++ })) } }
+        scrollTo(R.string.settings_licences)
+        rule.onNodeWithText(text(R.string.settings_licences)).performClick()
+        rule.runOnIdle { assertEquals(1, opened) }
+    }
+
+    @Test
+    fun theLicencesPageHasTheSourceOfSigil() {
+        var closed = 0
+        rule.setContent { SaveHallaTheme { LicencesScreen { closed++ } } }
+        val source = hasText("https://github.com/rommapp/argosy-sigil/tree/", substring = true)
+        rule.waitUntil {
+            rule
+                .onAllNodesWithText(
+                    "SaveHalla contains",
+                    substring = true,
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        rule.onNodeWithTag(LICENCES_TAG).performScrollToNode(source)
+        rule.onNode(source).assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
+        rule.runOnIdle { assertEquals(1, closed) }
+    }
+
+    private companion object {
+        val NARROW = 190.dp
+        val WIDE = 400.dp
     }
 
     @Test

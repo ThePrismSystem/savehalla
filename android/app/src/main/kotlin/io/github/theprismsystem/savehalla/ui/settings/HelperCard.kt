@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -54,16 +55,12 @@ internal fun HelperCard(
                 )
             }
             if (!helper.running && state.settings.starter == StartFile.STARTER) {
-                Text(
-                    stringResource(R.string.helper_start_script, StartFile.PATH),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
-                )
+                Small(stringResource(R.string.helper_start_script, StartFile.PATH))
             }
             if (helper.running && helper.startedAtMs != null) {
                 val starter = starterName(helper.starter)
                 val watching = state.settings.watched.size
-                Text(
+                Small(
                     pluralStringResource(
                         R.plurals.helper_detail,
                         watching,
@@ -71,8 +68,6 @@ internal fun HelperCard(
                         time(helper.startedAtMs, state.nowMs),
                         watching,
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
                 )
             }
             rootName(
@@ -80,9 +75,7 @@ internal fun HelperCard(
             )?.let { Fact(stringResource(R.string.settings_root_from), it) }
             Fact(stringResource(R.string.settings_uploads_today), state.uploadsToday.toString())
             state.lastCheckMs?.let { Fact(stringResource(R.string.settings_last_check), time(it, state.nowMs)) }
-            OutlinedButton(onRestart, border = BorderStroke(1.dp, Tokens.Primary)) {
-                Text(stringResource(R.string.action_restart_helper), color = Tokens.LinkPressed)
-            }
+            SecondaryButton(stringResource(R.string.action_restart_helper), onRestart)
         }
     }
 }
@@ -93,8 +86,8 @@ private fun Fact(
     value: String,
 ) {
     Row {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = Tokens.Text)
+        Small(label, modifier = Modifier.weight(1f))
+        Small(value, color = Tokens.Text)
     }
 }
 

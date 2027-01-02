@@ -5,8 +5,6 @@ import android.app.Application
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings.Global
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -18,6 +16,7 @@ import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
@@ -37,8 +36,7 @@ import android.provider.Settings as AndroidSettings
 /** First setup: which step is on screen, and the work behind each one. */
 class SetupViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val local = MutableStateFlow(Local())
     private val changes = MutableStateFlow(0)
     private val ticks = tickEvery(TICK_MS)
@@ -60,7 +58,7 @@ class SetupViewModel(
     val signIn =
         SetupSignIn(
             graph,
-            viewModelScope,
+            screenScope,
             deviceName(app),
             androidId(app),
             { SignInScopes.of(graph.settings.read().uploadGames) },
@@ -68,7 +66,7 @@ class SetupViewModel(
 
     /** The first step, where the data goes. Restored settings name the server to sign in to. */
     val data =
-        DataPicker(graph, viewModelScope, offersRestore = true) {
+        DataPicker(graph, screenScope, offersRestore = true) {
             signIn.prefill(graph.settings.read().serverUrl)
             changes.update { it + 1 }
         }
@@ -98,10 +96,10 @@ class SetupViewModel(
             }
         }.combine(data.state) { shown, data -> shown?.copy(data = data) }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     init {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
             val next = next(settings)
             val starters = graph.availableStarters()
@@ -113,7 +111,7 @@ class SetupViewModel(
 
     private suspend fun next(settings: Settings): SetupStep {
         val signedIn = settings.signedIn != null
-        val hello = if (signedIn && !settings.backupStarted) graph.launcher(viewModelScope).running() else null
+        val hello = if (signedIn && !settings.backupStarted) graph.launcher(screenScope).running() else null
         // A helper the player started from the firmware's menu says so only when it answers.
         hello?.starter?.takeIf { it != settings.starter }?.let { starter ->
             graph.settings.update { it.copy(starter = starter) }
@@ -142,7 +140,7 @@ class SetupViewModel(
     fun refresh() {
         changes.update { it + 1 }
         data.refresh()
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             // KernelSU shows apps its su only once the player has allowed them.
             val starters = graph.availableStarters()
             local.update { it.copy(helper = it.helper.copy(starters = starters)) }
@@ -151,8 +149,8 @@ class SetupViewModel(
 
     fun startHelper(starter: String) {
         local.update { it.copy(helper = it.helper.copy(starting = true, problem = null)) }
-        viewModelScope.launch(Dispatchers.IO) {
-            val launched = graph.launcher(viewModelScope).ensureRunning(starter)
+        screenScope.launch(Dispatchers.IO) {
+            val launched = graph.launcher(screenScope).ensureRunning(starter)
             if (launched is LaunchResult.Running) {
                 graph.settings.update { it.copy(starter = launched.hello.starter) }
                 launched.session.close()
@@ -168,14 +166,14 @@ class SetupViewModel(
         val path = DocumentTree.toPath(link)
         local.update { it.copy(folderError = path == null) }
         if (path == null) return
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             GameFolders(graph.settings, graph.times).add(path)
             refresh()
         }
     }
 
     fun removeFolder(path: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             GameFolders(graph.settings, graph.times).remove(path)
             refresh()
         }
@@ -188,7 +186,7 @@ class SetupViewModel(
     }
 
     fun mode(mode: SyncMode) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             graph.settings.update { it.copy(mode = mode) }
             refresh()
         }
@@ -197,7 +195,7 @@ class SetupViewModel(
     /** Starts backing up: a first upload per watched emulator, the watch list to the helper, and the notification. */
     fun start() {
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             // First, or the app would open for a moment before this step shows.
             local.update { it.copy(startedAt = System.currentTimeMillis()) }
             reach(SetupStep.FIRST_SYNC)

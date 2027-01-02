@@ -3,7 +3,6 @@ package io.github.theprismsystem.savehalla.ui.setup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +11,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.data.FoundData
+import io.github.theprismsystem.savehalla.ui.shell.PrimaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The first step: where SaveHalla's settings and save backups go, or what to do with those already there. */
@@ -68,7 +69,7 @@ internal fun DataProblem(data: DataUi) {
             data.missing -> stringResource(R.string.data_folder_missing, data.folder.orEmpty())
             else -> return
         }
-    Text(text, style = MaterialTheme.typography.bodySmall, color = Tokens.Error)
+    Small(text, color = Tokens.Error)
 }
 
 @Composable

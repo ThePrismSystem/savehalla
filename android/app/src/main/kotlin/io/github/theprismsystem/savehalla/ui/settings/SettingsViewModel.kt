@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.settings
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -13,11 +11,11 @@ import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.GameFolders
 import io.github.theprismsystem.savehalla.service.SyncStatusService
 import io.github.theprismsystem.savehalla.start.LaunchResult
-import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.setup.DataPicker
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.askHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,14 +35,13 @@ import java.time.ZoneId
 /** The settings, the helper's state and the day's uploads. Each change is written at once. */
 class SettingsViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val changes = MutableStateFlow(0)
     private val folderError = MutableStateFlow(false)
     private val ticks = tickEvery(TICK_MS)
 
     /** The folder for SaveHalla's data. Whatever data is in a new one makes way. */
-    val data = DataPicker(graph, viewModelScope, offersRestore = false) { changes.update { it + 1 } }
+    val data = DataPicker(graph, screenScope, offersRestore = false) { changes.update { it + 1 } }
 
     val state: StateFlow<SettingsUiState?> =
         combine(ticks, changes, folderError) { _, _, error ->
@@ -52,11 +49,11 @@ class SettingsViewModel(
             build().copy(folderError = error)
         }.combine(data.state) { state, data -> state.copy(data = data) }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private suspend fun build(): SettingsUiState {
         val settings = graph.settings.read()
-        val hello = graph.launcher(viewModelScope).running()
+        val hello = graph.askHelper(screenScope)
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val uploads =
@@ -88,7 +85,7 @@ class SettingsViewModel(
         block: (Settings) -> Settings,
         then: (Settings) -> Unit = {},
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             then(graph.settings.update(block))
             changes.update { it + 1 }
         }
@@ -105,7 +102,7 @@ class SettingsViewModel(
     val syncMode: StateFlow<SyncMode> =
         combine(ticks, changes) { _, _ -> graph.settings.read().mode }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SyncMode.BACKUP_ONLY)
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), SyncMode.BACKUP_ONLY)
 
     /** Switches the mode and tells the helper which emulators to hold as they start. */
     fun mode(mode: SyncMode) {
@@ -140,7 +137,7 @@ class SettingsViewModel(
     }
 
     fun signOut() {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             graph.account.signOut()
             SyncStatusService.stop(getApplication())
             changes.update { it + 1 }
@@ -149,9 +146,9 @@ class SettingsViewModel(
 
     /** Stops the helper and starts a new one, which is told the watched emulators again. */
     fun restartHelper() {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
-            val launched = graph.launcher(viewModelScope).restart(settings.starter)
+            val launched = graph.launcher(screenScope).restart(settings.starter)
             if (launched is LaunchResult.Running) {
                 try {
                     launched.session.call { settings.watchRequest(it, graph.definitions) }

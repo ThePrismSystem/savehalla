@@ -22,7 +22,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,8 +42,11 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.DataUi
+import io.github.theprismsystem.savehalla.ui.shell.AppSwitch
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
 import io.github.theprismsystem.savehalla.ui.shell.ModeChoice
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.shell.modeDetail
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
@@ -88,6 +90,7 @@ data class SettingsActions(
     val onMode: (SyncMode) -> Unit = {},
     val onUploadGames: (Boolean) -> Unit = {},
     val onKeepBackups: (Boolean) -> Unit = {},
+    val onLicences: () -> Unit = {},
     val data: DataActions = DataActions(),
     val update: UpdateActions = UpdateActions(),
 )
@@ -146,6 +149,7 @@ private fun LazyListScope.rows(
         item { AutoUpdateRow(update, actions.update.onAuto) }
     }
     if (helper) item { HelperCard(state, actions.onRestartHelper, Modifier.padding(vertical = 12.dp)) }
+    item { LicencesRow(actions.onLicences) }
     item { KofiRow() }
 }
 
@@ -173,7 +177,7 @@ internal fun SettingRow(
                     fontWeight = FontWeight.Normal,
                     color = Tokens.Text,
                 )
-                help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary) }
+                help?.let { Small(it) }
                 below()
             }
         }
@@ -268,11 +272,7 @@ private fun StartAtBootRow(
         stringResource(R.string.settings_start_at_boot_help),
         Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange),
     ) {
-        Switch(
-            on,
-            null,
-            colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
-        )
+        AppSwitch(on)
     }
 }
 
@@ -283,9 +283,7 @@ private fun AccountRow(
 ) {
     var asking by remember { mutableStateOf(false) }
     SettingRow(stringResource(R.string.settings_account), stringResource(R.string.settings_signed_in, server)) {
-        OutlinedButton({ asking = true }, border = BorderStroke(1.dp, Tokens.Primary)) {
-            Text(stringResource(R.string.action_sign_out), color = Tokens.LinkPressed)
-        }
+        SecondaryButton(stringResource(R.string.action_sign_out), { asking = true })
     }
     if (asking) {
         AlertDialog(

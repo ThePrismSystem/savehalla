@@ -58,7 +58,7 @@ data class StatusUiState(
     val nowMs: Long,
     /** The game file being sent to RomM because it lacked the game, by name. */
     val uploadingGame: String? = null,
-    /** Why watched emulators' last runs stopped, one "<emulator>: <reason>" line each. */
+    /** The lines of [problems], which most often are "<emulator>: <reason>". */
     val failures: List<String> = emptyList(),
     /** Android won't show SaveHalla's notifications, so what needs the player only shows here. */
     val notificationsOff: Boolean = false,
@@ -217,7 +217,7 @@ private fun Headline(
     val asks = summary is Summary.NeedsAnswer
     Column(Modifier.padding(top = 4.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            summaryText(summary, state.onThor),
+            summaryText(summary),
             Modifier.testTag(SUMMARY_TAG),
             style = MaterialTheme.typography.displaySmall,
             color = if (asks) Tokens.NeedsAnswer else Tokens.Text,
@@ -267,13 +267,9 @@ private fun countedText(
 ): String = names.singleOrNull()?.let { stringResource(one, it) } ?: pluralStringResource(many, names.size, names.size)
 
 @Composable
-private fun summaryText(
-    summary: Summary,
-    onThor: Boolean,
-): String =
+private fun summaryText(summary: Summary): String =
     when (summary) {
-        Summary.AllInRomm ->
-            stringResource(if (onThor) R.string.status_all_in_romm_thor else R.string.status_all_in_romm)
+        Summary.AllInRomm -> stringResource(R.string.status_all_in_romm)
         is Summary.Uploading, is Summary.Checking -> busyText(summary).orEmpty()
         is Summary.NeedsAnswer -> pluralStringResource(R.plurals.status_needs_answer, summary.count, summary.count)
         is Summary.Scanning -> pluralStringResource(R.plurals.status_scanning, summary.games, summary.games)

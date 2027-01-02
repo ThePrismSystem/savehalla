@@ -6,11 +6,13 @@ import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.games.RowNotes
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.retroarch.isFor
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
@@ -127,3 +129,12 @@ fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
         }
     return StatusData(needs, StatusRows.all(synced, needs, statusCache.games()), catalog)
 }
+
+/** The RomM game of [game], without hashing its file. A screen can't wait for that. */
+@DeviceOnly
+internal fun SyncGraph.matchOf(game: LocalGame): MatchResult =
+    Matcher { it }.match(game, statusCache.catalog(), answers.read())
+
+/** The one RomM game that [game] matches, as [matchOf] finds it. */
+@DeviceOnly
+internal fun SyncGraph.romOf(game: LocalGame): CatalogRom? = (matchOf(game) as? MatchResult.Matched)?.rom

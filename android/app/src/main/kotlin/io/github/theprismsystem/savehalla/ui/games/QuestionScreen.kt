@@ -26,14 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
+import io.github.theprismsystem.savehalla.ui.shell.showsRing
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val CARDS_PER_ROW = 3
@@ -99,7 +99,7 @@ private fun OptionCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val ring = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val ring = showsRing(focused)
     Surface(
         onClick = option.onPick,
         modifier = requester?.let { modifier.focusRequester(it) } ?: modifier,
@@ -114,7 +114,7 @@ private fun OptionCard(
         ) {
             Text(option.name, style = MaterialTheme.typography.titleLarge, color = Tokens.Text)
             option.lines.forEach {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
+                Small(it)
             }
         }
     }

@@ -1,15 +1,13 @@
 package io.github.theprismsystem.savehalla.ui.games
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.match.question
 import io.github.theprismsystem.savehalla.core.romm.title
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.matchOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,15 +20,14 @@ import kotlinx.coroutines.launch
 /** The open "Which game is this?" question, if any, and the answer to it. */
 class WhichGameViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val path = MutableStateFlow<String?>(null)
 
     val state: StateFlow<WhichGameUiState?> =
         path
             .map { it?.let(::build) }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(screenScope, SharingStarted.Eagerly, null)
 
     fun open(game: String) {
         path.value = game
@@ -48,7 +45,7 @@ class WhichGameViewModel(
         val game = path.value ?: return
         val shares = state.value?.sharesGame == true
         path.value = null
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             graph.answers.update { if (shares) it.insteadOfOthers(game, romId) else it.with(game, romId) }
             val pkg = graph.pending.read().emulatorOf(game)
             graph.pending.update { it.without(game) }
@@ -58,13 +55,13 @@ class WhichGameViewModel(
 
     /** The question for [game], or null once it has an answer or matches nothing. */
     private fun build(game: String): WhichGameUiState? {
-        val catalog = graph.catalog.read().catalog()
+        val catalog = graph.statusCache.catalog()
         val local =
             graph.library
                 .read()
                 .games
                 .firstOrNull { it.path == game }
-        val match = local?.let { Matcher { g -> g }.match(it, catalog, graph.answers.read()) }
+        val match = local?.let(graph::matchOf)
         // A sync asks about a file with a single match when another file has saves for the same game.
         val asked = graph.pending.read().emulatorOf(game) != null
         val several = if (asked) match?.question() else match as? MatchResult.Several

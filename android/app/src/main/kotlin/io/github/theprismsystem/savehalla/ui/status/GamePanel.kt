@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +34,7 @@ import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.ui.share.UsePage
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** Lines up the arrow with the text under it, as its button is larger. */
@@ -106,12 +106,6 @@ private fun Overview(
     }
 }
 
-@Composable
-internal fun Small(
-    text: String,
-    color: Color = Tokens.TextSecondary,
-) = Text(text, style = MaterialTheme.typography.bodySmall, color = color)
-
 /** What the save's state means, or what became of the restore the player asked for. */
 @Composable
 private fun State(
@@ -139,7 +133,9 @@ private fun State(
         }
     Text(fullState(row, state, details), style = MaterialTheme.typography.bodyMedium, color = color)
     row.problem?.let { Small(it) }
-    row.notCopied.forEach { (name, why) -> Small(stringResource(R.string.detail_not_copied, name, why), Tokens.Error) }
+    row.notCopied.forEach { (name, why) ->
+        Small(stringResource(R.string.detail_not_copied, name, why), color = Tokens.Error)
+    }
 }
 
 @Composable

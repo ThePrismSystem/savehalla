@@ -28,20 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
-import io.github.theprismsystem.savehalla.ui.shell.CONFIRM_KEYS
 import io.github.theprismsystem.savehalla.ui.shell.Chevron
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.shell.onConfirm
 import io.github.theprismsystem.savehalla.ui.shell.opens
+import io.github.theprismsystem.savehalla.ui.shell.showsRing
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The emulators' problems at the top of the Status list, which the player opens and closes. */
@@ -122,9 +118,8 @@ private fun ProblemsHeader(state: ProblemsState) {
             .ring(state.focused == 0)
             // Unlike a clickable, this takes the focus from a gamepad while Android is in touch mode too.
             .focusable()
-            .onKeyEvent { event ->
-                (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) state.toggle() }
-            }.pointerInput(state) {
+            .onConfirm(state::toggle)
+            .pointerInput(state) {
                 detectTapGestures {
                     requester.requestFocus()
                     state.toggle()
@@ -156,7 +151,7 @@ private fun LeavesFocus(
 
 @Composable
 private fun Modifier.ring(focused: Boolean): Modifier =
-    if (focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard) {
+    if (showsRing(focused)) {
         border(BorderStroke(2.dp, Tokens.Link), RoundedCornerShape(8.dp))
     } else {
         this

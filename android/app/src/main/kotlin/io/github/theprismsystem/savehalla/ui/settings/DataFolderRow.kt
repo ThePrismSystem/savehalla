@@ -1,13 +1,11 @@
 package io.github.theprismsystem.savehalla.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,6 +17,8 @@ import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.DataProblem
 import io.github.theprismsystem.savehalla.ui.setup.DataUi
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -38,11 +38,9 @@ internal fun DataFolderRow(
             fontWeight = FontWeight.Normal,
             color = Tokens.Text,
         )
-        Text(
+        Small(
             data.folder?.let { stringResource(R.string.settings_data_folder, it) }
                 ?: stringResource(R.string.settings_data_private),
-            style = MaterialTheme.typography.bodySmall,
-            color = Tokens.TextSecondary,
         )
         DataProblem(data)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -60,9 +58,7 @@ private fun Choice(
     working: Boolean,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(onClick, enabled = !working, border = BorderStroke(1.dp, Tokens.Primary)) {
-        Text(stringResource(label), color = Tokens.LinkPressed)
-    }
+    SecondaryButton(stringResource(label), onClick, enabled = !working)
 }
 
 /** How long save backups stay. */

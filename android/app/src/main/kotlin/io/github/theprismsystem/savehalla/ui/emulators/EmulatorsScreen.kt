@@ -13,12 +13,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,8 +27,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
+import io.github.theprismsystem.savehalla.ui.shell.AppSwitch
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.status.withoutFile
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 data class EmulatorsUiState(
@@ -87,11 +90,7 @@ fun EmulatorsScreen(
                         .padding(vertical = 6.dp),
                 ) {
                     Text(row.name, style = MaterialTheme.typography.bodyLarge, color = Tokens.Text)
-                    Text(
-                        stringResource(R.string.emu_unsupported_detail, row.name),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Tokens.TextSecondary,
-                    )
+                    Small(stringResource(R.string.emu_unsupported_detail, row.name))
                 }
             }
         }
@@ -114,18 +113,9 @@ private fun SameSave(
 ) {
     Column(Modifier.weight(1f)) {
         Text(stringResource(R.string.emu_same), style = MaterialTheme.typography.bodyLarge, color = Tokens.Text)
-        Text(
-            stringResource(R.string.emu_same_detail),
-            Modifier.widthIn(max = 560.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = Tokens.TextSecondary,
-        )
+        Small(stringResource(R.string.emu_same_detail), modifier = Modifier.widthIn(max = 560.dp))
     }
-    Switch(
-        on,
-        onCheckedChange = null,
-        colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
-    )
+    AppSwitch(on)
 }
 
 /** How many of [rows] are on, and a way to turn on the others at once. */
@@ -165,43 +155,26 @@ private fun Supported(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(row.name, style = MaterialTheme.typography.bodyLarge, color = Tokens.Text)
-                Text(
+                Small(
                     row.gameCount?.let { pluralStringResource(R.plurals.emu_row_detail, it, row.version, it) }
                         ?: stringResource(R.string.emu_row_version, row.version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
                 )
                 if (row.notSetUp) {
-                    Text(
-                        stringResource(R.string.emu_not_set_up),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Tokens.TextSecondary,
-                    )
+                    Small(stringResource(R.string.emu_not_set_up))
                 }
                 SharesWith(state.partners[row.pkg]?.takeIf { state.same == true && row.watched })
                 row.saveRoot?.let {
-                    Text(
-                        stringResource(R.string.emu_saves_in, it),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Tokens.TextSecondary,
-                    )
+                    Small(stringResource(R.string.emu_saves_in, it))
                 }
             }
-            Switch(
-                row.watched,
-                onCheckedChange = null,
-                modifier = Modifier.semantics { contentDescription = watch },
-                colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
-            )
+            AppSwitch(row.watched, Modifier.semantics { contentDescription = watch })
         }
         WithoutFile(row.withoutFile)
-        if (row.syncsItself) SyncsItself()
+        if (row.syncsItself) SyncsItself() else LeftOutSystems(row)
         if (row.profiles.isNotEmpty()) {
-            Text(
+            Small(
                 stringResource(R.string.emu_profile),
-                Modifier.padding(top = 4.dp, bottom = 6.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
             )
             EvenSegments(row.profiles, row.profiles.indexOf(state.chosenProfiles[row.pkg])) {
                 actions.onProfile(row.pkg, row.profiles[it])
@@ -213,27 +186,27 @@ private fun Supported(
 @Composable
 private fun SharesWith(names: List<String>?) {
     if (names == null) return
-    Text(
-        stringResource(R.string.emu_shares, names.joinToString(", ")),
-        style = MaterialTheme.typography.bodySmall,
-        color = Tokens.TextSecondary,
-    )
+    Small(stringResource(R.string.emu_shares, names.joinToString(", ")))
 }
 
 /** The saves here of games in RomM whose file SaveHalla hasn't found, by [titles]. */
 @Composable
 private fun WithoutFile(titles: List<String>) {
-    val first = titles.firstOrNull() ?: return
-    val more = titles.size - 1
-    Text(
-        if (more == 0) {
-            stringResource(R.string.emu_without_file, first)
-        } else {
-            pluralStringResource(R.plurals.emu_without_file_more, more, first, more)
-        },
-        Modifier.padding(top = 4.dp, bottom = 6.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = Tokens.NeedsAnswer,
+    val text = LocalResources.current.withoutFile(titles) ?: return
+    Small(text, Modifier.padding(top = 4.dp, bottom = 6.dp), Tokens.NeedsAnswer)
+}
+
+/** The systems that the emulator plays and whose saves stay on the device. */
+@Composable
+private fun LeftOutSystems(row: EmulatorRow) {
+    val systems =
+        row.definition
+            ?.leftOutSystems
+            .orEmpty()
+            .ifEmpty { return }
+    Small(
+        stringResource(R.string.emu_left_out_systems, row.name, systems.joinToString(", ")),
+        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
     )
 }
 
@@ -245,10 +218,8 @@ private fun SyncsItself() {
         style = MaterialTheme.typography.bodyMedium,
         color = Tokens.Text,
     )
-    Text(
+    Small(
         stringResource(R.string.emulators_syncs_itself_detail),
-        Modifier.padding(bottom = 6.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = Tokens.TextSecondary,
+        modifier = Modifier.padding(bottom = 6.dp),
     )
 }
