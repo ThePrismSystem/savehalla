@@ -6,7 +6,6 @@ import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import java.io.File
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
