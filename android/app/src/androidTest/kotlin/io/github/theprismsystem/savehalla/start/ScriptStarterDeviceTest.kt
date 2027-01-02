@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.start
 
 import android.os.Environment
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.BuildConfig
@@ -9,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.helper.HelloOk
 import io.github.theprismsystem.savehalla.core.helper.Stop
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -20,6 +20,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Needs the helper scripts/device-test.sh starts as root. Running the start file's line with su
@@ -31,12 +32,6 @@ class ScriptStarterDeviceTest {
     private val context = instrumentation.targetContext
     private val file = File(Environment.getExternalStorageDirectory(), StartFile.PATH)
     private val command = StartCommand.build(context.packageName, StartFile.STARTER, BuildConfig.VERSION_CODE.toLong())
-
-    private fun shell(command: String): String =
-        ParcelFileDescriptor
-            .AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .bufferedReader()
-            .use { it.readText() }
 
     @After
     fun cleanUp() {
@@ -67,13 +62,19 @@ class ScriptStarterDeviceTest {
             val deadline = System.currentTimeMillis() + WAIT_MS
             while (launcher.running() != null && System.currentTimeMillis() < deadline) delay(POLL_MS)
 
-            assertEquals(LaunchResult.NeedsPlayer(StartFile.PATH), launcher.ensureRunning(StartFile.STARTER))
+            // Nobody asked for it, so no file waits to be changed.
+            assertEquals(LaunchResult.NeedsTap, launcher.ensureRunning(StartFile.STARTER))
+            assertFalse(file.exists())
+
+            assertEquals(
+                LaunchResult.NeedsPlayer(StartFile.PATH),
+                launcher.ensureRunning(StartFile.STARTER, byPlayer = true),
+            )
             assertEquals(StartFile.text(command), file.readText())
 
             shell("su 0 sh ${file.path}")
             assertEquals(StartFile.STARTER, awaitHelper(launcher)?.starter, "the start file didn't start the helper")
             // Left there, it could be changed and chosen again.
-            (launcher.ensureRunning(null) as LaunchResult.Running).session.close()
             assertFalse(file.exists())
         }
 
@@ -89,6 +90,18 @@ class ScriptStarterDeviceTest {
 
             assertEquals(StartResult.NeedsPlayer(StartFile.PATH), starter.start(command))
             assertEquals(StartFile.text(command), file.readText())
+        }
+
+    @Test
+    fun aStartFileLeftOverIsDeletedAndANewOneIsNot() =
+        runBlocking {
+            val starter = ScriptStarter()
+            starter.start(command)
+            starter.deleteLeftOver()
+            assertTrue(file.exists())
+            check(file.setLastModified(System.currentTimeMillis() - 2 * StartFile.KEPT_MS))
+            starter.deleteLeftOver()
+            assertFalse(file.exists())
         }
 
     private companion object {

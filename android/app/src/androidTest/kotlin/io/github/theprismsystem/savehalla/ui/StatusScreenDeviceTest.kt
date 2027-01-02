@@ -45,6 +45,8 @@ import io.github.theprismsystem.savehalla.core.status.NotBackedUp
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.text
 import io.github.theprismsystem.savehalla.ui.shell.LEGEND_TAG
 import io.github.theprismsystem.savehalla.ui.status.NeedsAnswer
 import io.github.theprismsystem.savehalla.ui.status.PanelPage
@@ -163,6 +165,19 @@ class StatusScreenDeviceTest {
     fun emulatorFailureShowsUnderTheHeadline() {
         show(Summary.Failing(1), failures = listOf("Dolphin: Can't find Dolphin's saves"))
         rule.onNodeWithText("Dolphin: Can't find Dolphin's saves").assertIsDisplayed()
+    }
+
+    @Test
+    fun aHelperThatDidNotStartSaysWhy() {
+        val denied = checkNotNull(LaunchResult.Denied.text())
+        var state by mutableStateOf(
+            StatusUiState(Summary.HelperStopped, needs, recent, emptyMap(), false, now, now, helperProblem = denied),
+        )
+        rule.setContent { SaveHallaTheme { StatusScreen(state, StatusActions()) } }
+        rule.onNodeWithText(text(R.string.helper_denied)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_start_helper)).assertIsDisplayed()
+        state = state.copy(summary = Summary.AllInRomm)
+        rule.onNodeWithText(text(R.string.helper_denied)).assertDoesNotExist()
     }
 
     @Test

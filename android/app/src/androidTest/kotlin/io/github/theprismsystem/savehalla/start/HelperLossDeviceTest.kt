@@ -27,6 +27,7 @@ import io.github.theprismsystem.savehalla.files.RootFileAccess
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
 import io.github.theprismsystem.savehalla.helper.HelperRootAccess
 import io.github.theprismsystem.savehalla.packed.FolderRestorer
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ class HelperLossDeviceTest {
     fun cleanUp() {
         scope.cancel()
         helper.startFile.parentFile?.deleteRecursively()
-        helper.shell("su 0 rm -rf $ROOT")
+        shell("su 0 rm -rf $ROOT")
         dir.deleteRecursively()
     }
 

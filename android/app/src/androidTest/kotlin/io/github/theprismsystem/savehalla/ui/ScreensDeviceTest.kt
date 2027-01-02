@@ -32,6 +32,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorRow
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsUiState
@@ -115,6 +116,19 @@ class ScreensDeviceTest {
     private fun scrollTo(id: Int) = rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(id)))
 
     @Test
+    fun aHelperThatDidNotRestartSaysWhy() {
+        val settings = Settings(serverUrl = "https://romm.example", deviceId = "d1", starter = "su")
+        val helper = HelperCardState(false, null, null, LaunchResult.NoReply("su"))
+        val state = SettingsUiState(settings, "romm.example", helper, 0, now, now)
+        rule.setContent { SaveHallaTheme { SettingsScreen(state, SettingsActions()) } }
+        val reason = hasText(text(R.string.helper_no_reply))
+        if (!rule.onNode(reason).isDisplayed()) {
+            rule.onNode(hasScrollAction()).performScrollToNode(reason)
+        }
+        rule.onNode(reason).assertIsDisplayed()
+    }
+
+    @Test
     fun stoppedHelperFromTheStartFileSaysHowToStartIt() {
         val settings = Settings(serverUrl = "https://romm.example", deviceId = "d1", starter = StartFile.STARTER)
         val state = SettingsUiState(settings, "romm.example", HelperCardState(false, null, null), 0, now, now)
@@ -122,8 +136,7 @@ class ScreensDeviceTest {
         val steps =
             hasText(
                 InstrumentationRegistry.getInstrumentation().targetContext.getString(
-                    R.string.helper_start_script,
-                    StartFile.PATH,
+                    R.string.helper_needs_tap,
                 ),
             )
         // A narrow screen lists the card with the settings, where it can be below the edge.

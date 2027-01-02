@@ -183,6 +183,25 @@ class SetupDeviceTest {
     }
 
     @Test
+    fun aDeviceWithoutSuIsToldToAllowSaveHallaFirst() {
+        var starters by mutableStateOf<List<String>?>(null)
+        rule.setContent {
+            SaveHallaTheme {
+                val shown = state(SetupStep.HELPER, helper = HelperUi(starters))
+                SetupFlow(shown, SetupActions(), null, EmulatorsActions())
+            }
+        }
+        val hint = rule.onNodeWithText(text(R.string.setup_allow_root))
+        hint.assertDoesNotExist()
+        starters = listOf("script")
+        hint.assertIsDisplayed()
+        starters = listOf("su", "script")
+        hint.assertDoesNotExist()
+        starters = listOf("thor", "script")
+        hint.assertDoesNotExist()
+    }
+
+    @Test
     fun noRootMessage() {
         show(state(SetupStep.HELPER, helper = HelperUi(starters = emptyList())))
         rule.onNodeWithText(text(R.string.helper_no_root)).assertIsDisplayed()
