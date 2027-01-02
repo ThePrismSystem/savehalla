@@ -73,6 +73,7 @@ class StoredData private constructor(
                 signedOut = false,
                 backupStarted = false,
                 scopes = emptySet(),
+                signInEndsAtMs = null,
                 starter = null,
                 emulatorFolders = emptyMap(),
                 keepVersions = keepVersions.takeIf { it in Settings.KEEP_CHOICES } ?: Settings().keepVersions,

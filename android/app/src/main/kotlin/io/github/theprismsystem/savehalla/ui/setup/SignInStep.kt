@@ -148,10 +148,14 @@ private fun addressError(
     } else {
         when (val result = address.error) {
             ServerCheckResult.Unreachable -> stringResource(R.string.err_unreachable, shown)
+            ServerCheckResult.Untrusted -> stringResource(R.string.err_untrusted, shown)
             ServerCheckResult.NotRomm -> stringResource(R.string.err_not_romm, shown)
+            is ServerCheckResult.Elsewhere -> stringResource(R.string.err_elsewhere, shown, result.address)
             is ServerCheckResult.TooOld -> stringResource(R.string.err_old_romm, result.version)
             is ServerCheckResult.Refused -> stringResource(R.string.err_refused, result.reason)
-            else -> null
+            is ServerCheckResult.Lacks -> stringResource(R.string.err_lacks, result.permissions.joinToString())
+            ServerCheckResult.NotKept -> stringResource(R.string.err_not_kept)
+            is ServerCheckResult.Ok, null -> null
         }
     }
 

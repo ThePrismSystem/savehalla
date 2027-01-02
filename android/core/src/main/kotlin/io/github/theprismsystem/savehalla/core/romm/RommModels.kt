@@ -1,10 +1,13 @@
 package io.github.theprismsystem.savehalla.core.romm
 
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 import java.io.File
 
+/** RomM's [version], and the address it answered at, which a redirect can make https. */
 data class Heartbeat(
     val version: String,
+    val address: HttpUrl,
 )
 
 /** A device sign-in in progress: the player approves [userCode] in RomM while the app polls. */

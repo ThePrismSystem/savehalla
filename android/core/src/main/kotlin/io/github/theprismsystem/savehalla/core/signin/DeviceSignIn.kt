@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.signin
 
 import io.github.theprismsystem.savehalla.core.romm.DeviceCode
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.romm.TokenPoll
 
 /** The two calls of RomM's device sign-in, which [RommClient] makes. */
@@ -17,11 +18,17 @@ interface DeviceAuth {
 }
 
 sealed interface SignInResult {
-    /** [scopes] are what the player approved. */
+    /** [scopes] are what the player approved, and [endsAtMs] when they let the sign-in end, if ever. */
     data class SignedIn(
         val token: String,
         val deviceId: String,
         val scopes: Set<String>,
+        val endsAtMs: Long? = null,
+    ) : SignInResult
+
+    /** The player approved it without the [permissions], which a sync can't do without. */
+    data class Lacks(
+        val permissions: List<String>,
     ) : SignInResult
 
     data object Denied : SignInResult
@@ -57,11 +64,22 @@ class DeviceSignIn(
                 TokenPoll.SlowDown -> interval += SLOW_DOWN_MS
                 TokenPoll.Denied -> result = SignInResult.Denied
                 TokenPoll.Expired -> result = SignInResult.Expired
-                is TokenPoll.Granted -> result = SignInResult.SignedIn(poll.token, poll.deviceId, poll.scopes)
+                is TokenPoll.Granted -> result = signedIn(poll)
             }
         }
         if (result == null) sleep(deadline - now())
         return result ?: SignInResult.Expired
+    }
+
+    /** A token that can't sync would be refused at the first upload, and the player asked to sign in once more. */
+    private fun signedIn(granted: TokenPoll.Granted): SignInResult {
+        val lacking = SignInScopes.lacking(granted.scopes)
+        return if (lacking.isEmpty()) {
+            val endsAtMs = granted.expiresAt?.let(RommTime::epochMs)
+            SignInResult.SignedIn(granted.token, granted.deviceId, granted.scopes, endsAtMs)
+        } else {
+            SignInResult.Lacks(lacking)
+        }
     }
 
     /** A poll that couldn't reach RomM, or that RomM failed, counts as still waiting: the player may have approved. */
@@ -69,7 +87,11 @@ class DeviceSignIn(
         try {
             client.pollDeviceToken(deviceCode)
         } catch (e: RommException) {
-            if (e.retryable) TokenPoll.Pending else throw e
+            when {
+                (e as? RommException.Http)?.code == RommException.TOO_MANY -> TokenPoll.SlowDown
+                e.retryable -> TokenPoll.Pending
+                else -> throw e
+            }
         }
 
     private companion object {

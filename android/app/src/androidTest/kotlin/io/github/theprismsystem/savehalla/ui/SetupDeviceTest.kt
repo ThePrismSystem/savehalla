@@ -91,6 +91,10 @@ class SetupDeviceTest {
                     ServerCheckResult.NotRomm,
                     ServerCheckResult.TooOld("5.4.1"),
                     ServerCheckResult.Refused("RomM answered 403: Device sign-in is turned off"),
+                    ServerCheckResult.Untrusted,
+                    ServerCheckResult.Elsewhere("https://www.romm.lan/"),
+                    ServerCheckResult.Lacks(listOf("assets.write", "roms.read")),
+                    ServerCheckResult.NotKept,
                 ),
             )
         rule.setContent {
@@ -116,6 +120,17 @@ class SetupDeviceTest {
         rule
             .onNodeWithText(text(R.string.err_refused, "RomM answered 403: Device sign-in is turned off"))
             .assertIsDisplayed()
+        go.performClick()
+        rule.onNodeWithText(text(R.string.err_untrusted, "romm.lan")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_use_http)).assertDoesNotExist()
+        go.performClick()
+        rule
+            .onNodeWithText(text(R.string.err_elsewhere, "romm.lan", "https://www.romm.lan/"))
+            .assertIsDisplayed()
+        go.performClick()
+        rule.onNodeWithText(text(R.string.err_lacks, "assets.write, roms.read")).assertIsDisplayed()
+        go.performClick()
+        rule.onNodeWithText(text(R.string.err_not_kept)).assertIsDisplayed()
     }
 
     @Test

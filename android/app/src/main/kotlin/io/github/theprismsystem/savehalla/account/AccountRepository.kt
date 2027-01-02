@@ -55,6 +55,7 @@ class AccountRepository(
                 lastDeviceId = result.deviceId,
                 signedOut = false,
                 scopes = result.scopes,
+                signInEndsAtMs = result.endsAtMs,
                 uploadGames = it.uploadGames && SignInScopes.allowUploads(result.scopes),
             )
         }
@@ -75,6 +76,7 @@ class AccountRepository(
                 lastDeviceId = it.deviceId ?: it.lastDeviceId,
                 backupStarted = false,
                 signedOut = false,
+                signInEndsAtMs = null,
             )
         }
         onSignOut()

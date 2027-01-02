@@ -184,4 +184,28 @@ class AccountRepositoryTest {
         assertEquals(1, refused)
         assertTrue(settings.read().signedOut)
     }
+
+    /** The same RomM, now over https. Starting over would drop the player's answers and what is synced. */
+    @Test
+    fun theSameServerOverHttpsIsNoNewServer() {
+        var changes = 0
+        val account =
+            AccountRepository(settings, tokens, onNewServer = {
+                changes++
+                it()
+            })
+        val signedIn = SignInResult.SignedIn("tok", "dev-1", setOf("roms.read"), endsAtMs = 99)
+        account.signIn(signedIn, "http://romm.example/", "Thor")
+        account.signIn(signedIn, "https://romm.example/", "Thor")
+        assertEquals(0, changes)
+        assertEquals("https://romm.example/", settings.read().serverUrl)
+        assertEquals(99, settings.read().signInEndsAtMs)
+        // Another account, host or way back to http can be another library.
+        account.signIn(signedIn, "http://romm.example/", "Thor")
+        account.signIn(signedIn.copy(deviceId = "dev-2"), "https://romm.example/", "Thor")
+        account.signIn(signedIn.copy(deviceId = "dev-2"), "https://other.example/", "Thor")
+        assertEquals(3, changes)
+        account.signOut()
+        assertEquals(null, settings.read().signInEndsAtMs)
+    }
 }

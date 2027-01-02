@@ -1,12 +1,10 @@
 package io.github.theprismsystem.savehalla.core.romm
 
-import kotlinx.coroutines.suspendCancellableCoroutine
+import io.github.theprismsystem.savehalla.core.net.await
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -18,15 +16,24 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.time.Duration
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Requests to RomM with the device's token, and its answers turned into values or [RommException]s. */
 internal class RommHttp(
     private val baseUrl: HttpUrl,
     private val token: () -> String?,
-    private val http: OkHttpClient,
+    client: OkHttpClient,
 ) {
+    /**
+     * Follows redirects on the same server only. OkHttp drops the token on the way to another, but sends the rest
+     * there, and RomM's refusal of a request without its token would sign this device out.
+     */
+    private val http =
+        client
+            .newBuilder()
+            .followSslRedirects(false)
+            .addNetworkInterceptor(SameServer(baseUrl))
+            .build()
+
     /** For requests RomM may work on for minutes before it answers, such as joining the parts of a large game. */
     private val patient = http.newBuilder().readTimeout(PATIENCE).build()
 
@@ -88,7 +95,11 @@ internal class RommHttp(
     fun check(answer: Answer): String =
         when {
             answer.code in OK_CODES -> answer.body
-            answer.code == UNAUTHORIZED || answer.code == FORBIDDEN -> throw RommException.Unauthorized()
+            answer.code == UNAUTHORIZED -> throw RommException.Unauthorized()
+            // RomM gives its reason in JSON. Anything else comes from a proxy or firewall, and the token is still good.
+            answer.code == FORBIDDEN && detailOf(answer.body) != null -> throw RommException.Unauthorized()
+            answer.code == FORBIDDEN -> throw RommException.Blocked()
+            answer.code in REDIRECTS -> throw RommException.Moved(null)
             answer.code == CONFLICT -> throw RommException.Conflict(detailOf(answer.body))
             else -> throw RommException.Http(answer.code, detailOf(answer.body))
         }
@@ -137,39 +148,20 @@ internal class RommHttp(
         client: OkHttpClient,
         read: (Response) -> T,
     ): T =
-        suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(request)
-            continuation.invokeOnCancellation { call.cancel() }
-            call.enqueue(
-                object : Callback {
-                    override fun onFailure(
-                        call: Call,
-                        e: IOException,
-                    ) {
-                        continuation.resumeWithException(RommException.Unreachable(e))
-                    }
-
-                    override fun onResponse(
-                        call: Call,
-                        response: Response,
-                    ) {
-                        try {
-                            continuation.resume(response.use(read))
-                        } catch (e: RommException) {
-                            // Thrown here, it would end OkHttp's thread and leave the caller waiting.
-                            continuation.resumeWithException(e)
-                        } catch (e: DownloadNotWritten) {
-                            continuation.resumeWithException(e)
-                        } catch (e: IOException) {
-                            continuation.resumeWithException(RommException.Unreachable(e))
-                        }
-                    }
-                },
-            )
-        }
+        client.await(
+            request,
+            failed = { e ->
+                when (e) {
+                    is DownloadNotWritten -> e
+                    is SameServer.LeadsAway -> e.moved
+                    else -> RommException.Unreachable(e)
+                }
+            },
+            read,
+        )
 
     companion object {
-        private fun answer(response: Response) = Answer(response.code, response.body.string())
+        fun answer(response: Response) = Answer(response.code, response.body.string())
 
         /** Copies [from] into [into]. Reading is RomM's side, and a failed write the device's. */
         private fun copy(
@@ -208,6 +200,7 @@ internal class RommHttp(
         const val BAD_REQUEST = 400
         private const val OK = 200
         private val OK_CODES = 200..299
+        val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private const val UNAUTHORIZED = 401
         const val FORBIDDEN = 403
         const val CONFLICT = 409

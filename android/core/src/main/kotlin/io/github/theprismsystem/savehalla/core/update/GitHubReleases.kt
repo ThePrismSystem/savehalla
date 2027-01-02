@@ -1,12 +1,10 @@
 package io.github.theprismsystem.savehalla.core.update
 
-import kotlinx.coroutines.suspendCancellableCoroutine
+import io.github.theprismsystem.savehalla.core.net.await
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -16,8 +14,6 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Why GitHub's releases or a file of one couldn't be read. */
 sealed class UpdateException(
@@ -135,32 +131,10 @@ class GitHubReleases(
         read: (Response) -> T,
     ): T {
         if (!url.isHttps) throw UpdateException.Unusable("The release names an address without HTTPS")
-        return suspendCancellableCoroutine { continuation ->
-            val call = http.newCall(Request.Builder().url(url).build())
-            continuation.invokeOnCancellation { call.cancel() }
-            call.enqueue(
-                object : Callback {
-                    override fun onFailure(
-                        call: Call,
-                        e: IOException,
-                    ) = continuation.resumeWithException(UpdateException.Unreachable(e))
-
-                    override fun onResponse(
-                        call: Call,
-                        response: Response,
-                    ) {
-                        // Thrown here, it would end OkHttp's thread and leave the caller waiting.
-                        try {
-                            continuation.resume(response.use { read(checked(it)) })
-                        } catch (e: UpdateException) {
-                            continuation.resumeWithException(e)
-                        } catch (e: IOException) {
-                            continuation.resumeWithException(UpdateException.Unreachable(e))
-                        }
-                    }
-                },
-            )
-        }
+        return http.await(
+            Request.Builder().url(url).build(),
+            failed = { it as? UpdateException ?: UpdateException.Unreachable(it) },
+        ) { read(checked(it)) }
     }
 
     private fun checked(response: Response): Response =
