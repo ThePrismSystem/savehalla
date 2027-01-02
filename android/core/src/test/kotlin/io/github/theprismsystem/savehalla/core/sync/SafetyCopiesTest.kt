@@ -128,6 +128,20 @@ class SafetyCopiesTest {
         assertFalse(pending.exists())
     }
 
+    /** The sync of another emulator has read the clock and what waits, and then this copy is made. */
+    @Test
+    fun theCopyOfARestoreThatJustBeganKeepsItsPlace() {
+        now = MADE
+        var made: File? = null
+        val clock = {
+            val read = now++
+            if (made == null) made = keep("a.gci")
+            read
+        }
+        SafetyCopies(dir, clock, ages).prune()
+        assertTrue(assertNotNull(made).exists())
+    }
+
     @Test
     fun copiesMadeWithAWrongClockAgeFromWhenItIsRight() {
         // The device started at 1970, and another copy was made while its clock ran ahead.
@@ -136,6 +150,9 @@ class SafetyCopiesTest {
         now = MADE + 400 * DAY_MS
         assertNotNull(keep("b.gci"))
         now = MADE
+        copies.prune()
+        now += HOUR_MS
+        up += HOUR_MS
         copies.prune()
         assertEquals(listOf(MADE, MADE), copies.of("/g/gshe.iso").map { it.atMs })
         pass(days = 30)
@@ -291,7 +308,8 @@ class SafetyCopiesTest {
     }
 
     private companion object {
-        const val DAY_MS = 24 * 60 * 60 * 1_000L
+        const val HOUR_MS = 60 * 60 * 1_000L
+        const val DAY_MS = 24 * HOUR_MS
 
         /** A time a clock that is set could show. */
         const val MADE = SafetyCopies.EARLIEST + 5 * DAY_MS

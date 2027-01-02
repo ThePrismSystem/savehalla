@@ -33,12 +33,16 @@ class PutBacksTest {
         dir.deleteRecursively()
     }
 
-    /** A copy of [paths] waiting to go back, as a restore under way leaves it. */
-    private fun waiting(vararg paths: String): File {
+    /** A copy of [paths] waiting to go back, as a restore that [wrote] them leaves it. */
+    private fun waiting(
+        vararg paths: String,
+        wrote: Boolean = true,
+    ): File {
         val kept =
             runBlocking {
                 safety.open(GAME, root.path, paths.toList()) { path, into -> File(path).copyTo(into) }.folder
             }
+        if (wrote) paths.forEach { KeptCopy(kept).noteWrite("${root.path}/$it", added = false) }
         records.write(
             SyncRecords(
                 games = mapOf(KEY to GameRecord(1, pkg = PKG, errors = GameErrors(pull = "stopped"))),
@@ -88,6 +92,27 @@ class PutBacksTest {
         pending()
         assertEquals("old a", File(root, "a.sav").readText())
         assertEquals(listOf("a.sav"), root.list().orEmpty().toList())
+    }
+
+    @Test
+    fun aRestoreThatStoppedBeforeItsFirstWritePutsNothingBack() {
+        File(root, "a.sav").writeText("old a")
+        waiting("a.sav", wrote = false)
+        File(root, "a.sav").writeText("two hours of play")
+        assertEquals(PutBacks.Done(), pending())
+        assertEquals("two hours of play", File(root, "a.sav").readText())
+        assertFalse(stillWaiting())
+    }
+
+    /** The first versions noted no writes, and their copies have no hashes. */
+    @Test
+    fun aCopyOfTheFirstVersionsStillGoesBack() {
+        File(root, "a.sav").writeText("old a")
+        val manifest = File(waiting("a.sav", wrote = false), "manifest.json")
+        manifest.writeText("""{"game":"$GAME","root":"${root.path}","paths":["a.sav"]}""")
+        File(root, "a.sav").writeText("half")
+        assertEquals(listOf(GAME), pending().replaced)
+        assertEquals("old a", File(root, "a.sav").readText())
     }
 
     /** An earlier version took a folder of many games for one save. The other games were played since. */
@@ -454,6 +479,7 @@ class PutBacksTest {
         outside.writeText("own card")
         val kept = waiting()
         runBlocking { KeptCopy(kept).add(listOf(outside.path), access::copy) }
+        KeptCopy(kept).noteWrite(outside.path, added = false)
         outside.writeText("half")
         assertEquals(listOf("own.mcd"), safety.of(GAME).single().fileNames)
         pending()

@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
@@ -35,8 +36,8 @@ internal fun BackupPlan.withoutOld(
  * What of this plan goes up in two-way sync while it can't be weighed against what RomM has. States wait: RomM
  * keeps one per name, and a newer one there would be lost. So do the saves that the player is asked about, or has
  * answered for, in whichever file the game is. RomM would refuse them, which takes away the question's details and
- * the answer. And so do those of games that share a save, while RomM can have different ones for them.
- * A save made after the last one went missing waits too, as that one is still in RomM and the player is asked.
+ * the answer. So do those whose last synced save isn't known any more, as after a put-back, or went missing, as that
+ * one is still in RomM. And so do those of games that share a save, while RomM can have different ones for them.
  */
 internal fun BackupPlan.unweighed(
     run: EmulatorRun,
@@ -59,13 +60,15 @@ internal fun BackupPlan.unweighed(
     return kept.copy(
         collect =
             kept.collect.filter {
-                it.game.path !in asked &&
-                    it.romId !in roms &&
-                    known[it.game.path].forRom(it.romId)?.saveMissing != true
+                val record = known[it.game.path].forRom(it.romId)
+                it.game.path !in asked && it.romId !in roms && !record.lostItsBase && record?.saveMissing != true
             },
         states = emptyList(),
     )
 }
+
+/** Whether this save was synced, but which one that was is unknown, so the one here can be older than RomM's. */
+private val GameRecord?.lostItsBase: Boolean get() = this != null && hasSyncedSave && base == null
 
 /** The path of a state can change with its folder, so it goes by its file name, as in RomM. */
 private fun isOld(

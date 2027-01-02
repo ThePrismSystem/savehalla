@@ -310,6 +310,19 @@ class HelperSessionTest {
         }
 
     @Test
+    fun aHeldProcessIsNamedSoThatOnlyTheOthersCount() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val seen = async(Dispatchers.IO) { session.seesBesides(41, setOf("org.emu")) }
+                val running = assertIs<Running>(readRequest())
+                assertEquals(41, running.besides)
+                assertTrue(running.end)
+                reply(RunningPackages(running.id, listOf("org.emu")))
+                assertTrue(seen.await())
+            }
+        }
+
+    @Test
     fun anUnexpectedAnswerCountsThePackageAsRunning() =
         runBlocking {
             withTimeout(TIMEOUT) {

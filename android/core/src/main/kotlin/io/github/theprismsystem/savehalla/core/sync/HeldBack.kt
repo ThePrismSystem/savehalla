@@ -1,9 +1,14 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
 import io.github.theprismsystem.savehalla.core.backup.PutBackNews
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import java.io.File
 
 /**
@@ -40,6 +45,42 @@ internal suspend fun SyncStores.heldBack(
         .map { it.game.path }
         .toSet()
 }
+
+/**
+ * Which of [targets] have a file in this plan that still has to go back, by path, with each other game file of the same
+ * RomM game. Another emulator's restore can have left that file half written. [waitsFor] gives the game of that
+ * restore, and so does the answer.
+ */
+internal fun BackupPlan.halfRestored(
+    targets: List<GameTarget>,
+    waitsFor: (path: String) -> GameKey?,
+): Map<String, GameKey> {
+    val roms =
+        targets
+            .mapNotNull { target -> filesOf(target).firstNotNullOfOrNull(waitsFor)?.let { target.romId to it } }
+            .toMap()
+    return targets.mapNotNull { target -> roms[target.romId]?.let { target.game.path to it } }.toMap()
+}
+
+/** Why some games of [scanned] don't sync yet. */
+internal fun SyncRecords.heldNotes(
+    scanned: Scanned,
+    definitions: List<EmulatorDefinition>,
+): List<String> =
+    listOfNotNull(byAbsenceNote(scanned.held)) +
+        halfRestoredNotes(scanned.halfRestored) { definitions.forPackage(it)?.name ?: it }
+
+/** Why the [halfRestored] games don't sync, each with the game of the stopped restore. [nameOf] names an emulator. */
+private fun SyncRecords.halfRestoredNotes(
+    halfRestored: Map<String, GameKey>,
+    nameOf: (pkg: String) -> String,
+): List<String> =
+    halfRestored.entries.groupBy({ it.value }, { stemOf(it.key) }).map { (of, games) ->
+        val why = putBackTrouble[of]?.let { " ($it)" }.orEmpty()
+        "SaveHalla doesn't sync ${games.distinct().sorted().joinToString(", ")} yet. A restore of ${stemOf(of.path)} " +
+            "in ${nameOf(of.pkg)} stopped partway, and the save from before it has to go back first$why. SaveHalla " +
+            "tries that again when you open it, when you close an emulator, and at each check."
+    }
 
 /** The copies that wait, by game: those of files on an SD card that isn't in, and the others. Null without any. */
 private suspend fun SyncStores.waiting(

@@ -21,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
+import io.github.theprismsystem.savehalla.core.helper.seesBesides
 import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,7 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
                 // Other tests' running checks add their packages to the helper's watch, so only FAKE's presence counts.
                 assertTrue(FAKE in assertIs<RunningPackages>(session.call { Running(it) }.first).packages)
+                assertFalse(session.seesBesides(pid, setOf(FAKE)), "the held process counts as another one")
                 // The signal that stops it takes a moment to reach a process that is on a core.
                 while (state(pid) != "T") delay(POLL_MS)
                 // Held all along, and still once the helper would have let an unanswered start go.

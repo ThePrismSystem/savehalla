@@ -29,19 +29,28 @@ class LaunchGate(
 
     private val holds = LinkedHashMap<Int, Hold>()
 
-    /** The hold [event] starts, if any. One read late at [nowMs] starts none. A death ends its process's hold. */
+    /**
+     * The hold [event] starts, if any. One read late at [nowMs] starts none. Nor does a main process that starts while
+     * another one of its package is [inUse], as Android can start it again under a game. A death ends its process's
+     * hold.
+     */
     fun onEvent(
         event: HelperEvent,
         hold: Set<String>,
         closed: Set<String>,
         nowMs: Long,
+        inUse: () -> Boolean = { false },
     ): Hold? {
         if (event.type == EventType.DIED) holds.remove(event.pid)
         val starts =
             event.pkg in hold &&
                 event.pid !in holds &&
                 nowMs - event.atMs <= FRESH_MS &&
-                (event.type == EventType.BOUND || event.type == EventType.CREATED && event.pkg in closed)
+                when (event.type) {
+                    EventType.BOUND -> !inUse()
+                    EventType.CREATED -> event.pkg in closed
+                    else -> false
+                }
         if (!starts) return null
         return Hold(event.pkg, event.pid, event.atMs, warm = event.type == EventType.CREATED).also {
             holds[event.pid] =

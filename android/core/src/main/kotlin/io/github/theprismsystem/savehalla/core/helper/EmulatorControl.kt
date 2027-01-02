@@ -13,11 +13,13 @@ interface EmulatorControl {
 
     /**
      * The watched packages that are open, after also watching [look]. With [end] it ends what is left of those in
-     * [look] that closed, so that they read their saves again at the next start.
+     * [look] that closed, so that they read their saves again at the next start. A package whose only process is
+     * [besides] isn't open.
      */
     fun running(
         look: Collection<String>,
         end: Boolean,
+        besides: Int?,
     ): Set<String>
 
     /** Keeps [pkg]'s process held while the app asks RomM. False when it isn't held any more. */

@@ -89,7 +89,8 @@
     {
       "folder": "",
       "pattern": "^(?<id>.+)\\.state(?<slot>\\d*)$",
-      "id": "CONTENT_STEM"
+      "id": "CONTENT_STEM",
+      "auto": ".state.auto"
     }
   ],
   "stateMakers": {
@@ -111,6 +112,7 @@
     "pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir",
     "frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder",
     "runloop.c: a save goes in savefile_directory (the content's folder when empty or savefiles_in_content_dir), then the content's folder name (sort_savefiles_by_content_enable), then the core's library_name (sort_savefiles_enable, on by default); states likewise",
+    "command.c, runloop.c: with savestate_auto_load, RetroArch loads the state file's name with .auto at each start, after the save and without a look at the dates",
     "tasks/task_cloudsync.c: cloud_sync_sync_saves syncs the saves and states folders together",
     "configuration.c: cloud_sync_enable, cloud_sync_driver and webdav_url",
     "argosy-sigil 2.0.0 docs/platforms/README.md: a libretro core's layout is its library name without _libretro; one without a row of its own takes {stem}.srm",

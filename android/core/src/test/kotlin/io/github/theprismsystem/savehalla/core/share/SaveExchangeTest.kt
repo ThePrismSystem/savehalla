@@ -86,6 +86,18 @@ class SaveExchangeTest : ShareFixture() {
         }
 
     @Test
+    fun aSaveThatAnotherEmulatorLeftHalfRestoredIsNotCopied() =
+        runTest {
+            play(DUCK, "half")
+            play(ARMS, "early")
+            halfRestored[DUCK] = setOf(FF7)
+            val incomplete = CopyOutcome.Failed(PullRunner.INCOMPLETE)
+            assertEquals(mapOf(ARMS to incomplete), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals(mapOf(DUCK to incomplete), exchange.copy(FF7, ARMS, listOf(DUCK)))
+            assertEquals(listOf("half", "early", null), saves())
+        }
+
+    @Test
     fun aSingleCopyIsSentUnlessBothShareTheirSavesInRomm() =
         runTest {
             play(DUCK, "one")

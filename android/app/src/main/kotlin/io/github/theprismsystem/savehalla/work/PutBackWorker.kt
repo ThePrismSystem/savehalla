@@ -71,11 +71,18 @@ class PutBackWorker(
             val twoWay = TwoWay(client.sync, tools.puller) { session.seesBeforeWrite(graph.sharing(it)) }
             val settings = graph.settings.read()
             val syncFollows = settings.backsUp(pkg) && applicationContext.hasRommNetwork()
-            val note = WaitingPutBacks(graph.stores, graph.definitions).putBack(pkg, tools.access, twoWay, syncFollows)
+            val isRemoved = PackageVersions.of(applicationContext, pkg) == null
+            val note =
+                WaitingPutBacks(graph.stores, graph.definitions)
+                    .putBack(pkg, tools.access, twoWay, syncFollows, isRemoved)
             if (note != null && pkg in settings.watched) graph.noteProblem(pkg, note, ran = true)
             // The save that is back may be one that RomM doesn't have.
             val isBack = pkg !in graph.waitingPutBacks()
-            if (isBack && settings.backsUp(pkg)) SyncEmulatorWorker.enqueue(applicationContext, pkg, check = true)
+            // Those that save in the same folder waited for it too.
+            val waited = if (isBack) graph.sharing(pkg).filter(settings::backsUp) else emptySet()
+            // The sync tells why a save still waits.
+            val telling = if (!isBack && syncFollows && runAttemptCount == 0) setOf(pkg) else emptySet()
+            (waited + telling).forEach { SyncEmulatorWorker.enqueue(applicationContext, it, check = true) }
             graph.clearSettled(applicationContext)
             isBack
         }.getOrElse { e ->

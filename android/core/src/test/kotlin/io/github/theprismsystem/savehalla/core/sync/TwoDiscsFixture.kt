@@ -29,7 +29,7 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
     /** The game in RomM whose saves don't come down. */
     protected var failing: Int? = null
 
-    private val romm =
+    protected val romm =
         object : SaveSource by saveSource {
             override suspend fun downloadSave(
                 id: Int,
@@ -42,7 +42,7 @@ abstract class TwoDiscsFixture : EmulatorSyncFixture() {
             }
         }
 
-    private val sigil =
+    protected val sigil =
         object : SaveRestorer {
             override fun restore(
                 request: RestoreRequest,

@@ -22,12 +22,15 @@ enum class IdForm {
 /**
  * State files in [folder] (relative to the save root) whose names match [pattern], with groups `id` and `slot`. An
  * empty [folder] is the save root itself. A group `maker` has to be the maker of the game, where that is known.
+ * [auto] ends the name of a state that the emulator makes at the end of a game and loads at the next start, after the
+ * save. It follows the name of the game's file.
  */
 @Serializable
 data class StateRule(
     val folder: String,
     val pattern: String,
     val id: IdForm,
+    val auto: String? = null,
 ) {
     init {
         Regex(pattern)

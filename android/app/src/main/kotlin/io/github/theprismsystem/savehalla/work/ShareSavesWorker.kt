@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
 /**
@@ -24,7 +25,14 @@ class ShareSavesWorker(
     private val graph = SyncGraph.get(context)
 
     override suspend fun doWork(): Result {
-        val ran = graph.shares.run(inputData.getString(KEY_PACKAGE))
+        val ran =
+            try {
+                graph.shares.run(inputData.getString(KEY_PACKAGE))
+            } catch (e: CancellationException) {
+                // The next run can be hours away, and a save may still wait to go back.
+                PutBackWorker.enqueue(applicationContext)
+                throw e
+            }
         val open = graph.shared.read().openQuestions(graph.settings.read())
         ran.asks.firstOrNull { it in open }?.let {
             graph.notifier.attention(AttentionKind.WHICH_SAVES, File(it).name, about = it)
