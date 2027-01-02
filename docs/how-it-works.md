@@ -20,9 +20,13 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
 4. The app finds the game of each save, as [this section](#which-game-a-file-is) explains. It
    uploads the saves that changed after the last upload.
 5. If the app cannot connect to RomM, the upload waits and SaveHalla tries again later. A
-   check every 6 hours finds saves that this process missed. SaveHalla also does this check when
+   check about every 6 hours finds saves that this process missed. Android can delay this check. SaveHalla also does this check when
    the helper starts again, and for an emulator when you turn it on. The check skips an emulator
    that is running, because the emulator can be writing a save.
+
+Saves and save states also upload over mobile data. Only game uploads and automatic updates wait for
+Wi-Fi or a different unmetered network. If RomM is in your home network, SaveHalla also syncs when that
+network has no internet.
 
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
@@ -48,6 +52,7 @@ does these steps:
 2. It scans your game folders for files that can be games. All emulators use the same scan. If an
    emulator's settings name a folder that is not in the scan, SaveHalla then scans only that folder.
    The scan skips `downloaded_media` and `dev_flash` folders, because they contain artwork and firmware.
+   It also skips files and folders whose name starts with a dot.
 3. At the same time, it reads RomM's list of games. This can take some minutes if RomM has many games.
    All emulators use the same list.
 4. For each emulator, it finds the game of each save. For this, it can be necessary to open many game
@@ -109,7 +114,7 @@ upload this save over the one in RomM. It handles it as a conflict and asks you.
 1. The helper pauses the emulator when it starts, before it can load a save. Then the helper
    tells SaveHalla. If SaveHalla does not answer in 3 seconds, the emulator continues.
 2. SaveHalla asks RomM for newer saves of the emulator's games. It waits for a maximum of 2
-   seconds. If RomM has no newer save, or does not answer in time, the emulator continues.
+   seconds. If a sync of the same saves still runs, SaveHalla first waits some seconds for it. If RomM has no newer save, or does not answer in time, the emulator continues.
 3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's. The
    function of B depends on the save on the device:
    - If it did not change, B is Not now. The game starts with it, and nothing changes in RomM.
@@ -140,7 +145,7 @@ The popup needs permission to show on top of other apps. The helper gives this p
 first time that it is necessary. If Android refuses, the choice waits on the Status screen. A
 notification tells you that RomM has a newer save.
 
-SaveHalla has 2 seconds for this check. While it runs, SaveHalla's own work on large game files
+While this check runs, SaveHalla's own work on large game files
 for a different emulator or an upload waits.
 
 SaveHalla does the same check for emulators that name a save after the game's file, such as RetroArch
@@ -239,7 +244,8 @@ play the game before that sync. Thus SaveHalla first makes a backup of the files
 tells you.
 
 Older saves lists the backups of a game and can restore them. SaveHalla deletes them after 30 days,
-unless you set "Keep backups" to Forever in Settings.
+unless you set "Keep backups" to Forever in Settings. A backup goes back only to the folder that it came
+from. If the emulator now uses a different save folder, SaveHalla cannot restore it.
 
 ### Your data folder
 
@@ -421,6 +427,8 @@ package.
 - The helper reads and writes only in the folders of one emulator package. These are its private
   folder and its `Android/data` folder on each storage volume. The app names the package when it
   connects, and it makes a new connection for each emulator that it syncs.
+- Only the main user of the device is supported. SaveHalla does not sync an emulator in a work profile, for
+  a second user, or in a clone of an app.
 - The helper resolves symlinks and `..` before it checks a path. It refuses a path that goes out of
   the emulator's folders.
 - The emulator owns those folders and can replace a folder with a symlink after the check. Thus
@@ -505,11 +513,14 @@ SaveHalla matches a file to a RomM game in this order:
 2. By file: the file has the same hash as a file in RomM, for a game on the same system. SaveHalla
    calculates the hash of a file larger than 256 MB only in one case. The game ID did not give a
    match, and RomM has a file whose size agrees. For systems whose games all have an ID (Switch, 3DS,
-   Wii U, PS3 and PS Vita), SaveHalla tries the name before the hash. It then calculates the hash only
-   if RomM has a file of the same size without a known ID.
+   Wii U, PS3 and PS Vita), SaveHalla tries the ID and the name before the hash. It then calculates the
+   hash only in two cases: RomM has a file of the same size without a known ID, or more than one RomM
+   game has the ID and one of them has a file of the same size.
 3. By game ID: the ID in the game's header is the ID of a RomM game for that system. An example is
    `GSHE01` for a GameCube disc. If the header does not give the ID, SaveHalla can use the ID in the
    name of the file, on the device and in RomM. This applies to the systems whose games all have an ID.
+   If SaveHalla does not know the hash of a file yet, it first looks for a RomM game with the same file
+   name and size on that system. If there is only one, and its ID is not different, it is the game.
 4. By name: the name of the file agrees with the name of a RomM game for that system. SaveHalla
    ignores tags in brackets, punctuation, accents and "The". If both names give a region, the
    regions must agree. If SaveHalla knows both game IDs, the IDs must also agree.
@@ -553,7 +564,7 @@ of the file with RomM's files, so that RomM does not get a game two times.
   - games for which you answered "Which game is this?"
   - games that are folders
   - games that you installed in an emulator
-  - playlists with more than one disc
+  - playlists (`.m3u`) and the discs in them, also if the playlist has one disc
 - SaveHalla uploads a cue or gdi sheet first. It uploads the track files after RomM lists the game.
 - After the upload, SaveHalla asks RomM to scan that system, so that RomM shows the game. It looks
   again after 15 minutes. If RomM does not allow the scan, the details of the game show that the upload
@@ -663,7 +674,8 @@ The logs do not contain the RomM address or the token.
 
 ## argosy-sigil
 
-[argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies game files, and
+[argosy-sigil](https://github.com/rommapp/argosy-sigil) has the
+[MPL 2.0 licence](../android/app/src/main/assets/licenses/sigil-LICENSE.txt). It identifies game files, and
 finds and copies emulator saves. SaveHalla contains version 2.0.0 without changes, and
 `scripts/verify-sigil.sh` checks its SHA-256.
 

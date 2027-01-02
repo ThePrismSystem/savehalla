@@ -56,11 +56,24 @@ The screenshots show sample games. The screen has the same size as the top scree
 ## What it needs
 
 - Android 11 or later.
-- Root, from one of these: Magisk, KernelSU, APatch, the root service in the AYN Thor's firmware, or
-  a firmware's Run script as Root menu.
-- A RomM server, version 5.5 or later.
+- Root. The next table shows what to do for your device.
+- A RomM server, version 5.5 or later. If its address starts with `https://`, it needs a certificate
+  that Android trusts, for example from Let's Encrypt. If you have your own certificate authority,
+  first install its certificate on the device.
+- Your games in RomM, and the game files on the device. SaveHalla backs up a save only if it finds the
+  game of the save in RomM. It can upload the missing games if you turn this on in Settings.
+
+| Root | What to do |
+|---|---|
+| AYN Thor | Nothing. SaveHalla uses the root service of the firmware, so you do not have to root the device. |
+| Magisk | Allow SaveHalla when Magisk asks. Magisk 31.1 and later do not ask: open Magisk, go to Superuser and turn on SaveHalla. |
+| KernelSU, APatch | Open the manager app and give SaveHalla superuser access. |
+| A firmware with a Run script as Root menu | When SaveHalla tells you, choose `Download/SaveHalla/start-savehalla.sh` in that menu immediately. Do this again after each update of SaveHalla. |
 
 ## Supported emulators
+
+An asterisk (*) means that there is no record of a test with a real save on a device. Make your own copy
+of the saves before you use two-way sync with these emulators.
 
 | Emulator | Systems | Save states |
 |---|---|---|
@@ -72,25 +85,25 @@ The screenshots show sample games. The screen has the same size as the top scree
 | 3comp | 3DS | No |
 | Pocket Native | 3DS | No |
 | ctrnative | 3DS | No |
-| WiiDS | Wii and GameCube: nine games. [docs/emulators.md](docs/emulators.md#wiids) names them | No |
-| PokeDaisy | Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, 3DS, GameCube | No |
+| WiiDS* | Wii and GameCube: nine games. [docs/emulators.md](docs/emulators.md#wiids) names them | No |
+| PokeDaisy | Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, 3DS, GameCube* | No |
 | Citra MMJ | 3DS | No |
 | DuckStation | PlayStation | Yes |
 | ARMSX1 | PlayStation | No |
 | NetherSX2, including NetherSX2-Turnip | PlayStation 2 | Yes |
 | ARMSX2 | PlayStation 2 | Yes |
-| Play! | PlayStation 2 | Yes |
-| EmuCoreX | PlayStation 2 | Yes |
+| Play!* | PlayStation 2 | Yes |
+| EmuCoreX* | PlayStation 2 | Yes |
 | PPSSPP, including PPSSPP Duo | PSP | Yes |
-| Vita3K, including Vita3K+ | PS Vita | No |
-| Vita Native | PS Vita | No |
-| aPS3e | PS3 | No |
+| Vita3K*, including Vita3K+ | PS Vita | No |
+| Vita Native* | PS Vita | No |
+| aPS3e* | PS3 | No |
 | RPCSX | PS3 | No |
 | ARMSX3 | PS3 | No |
 | Cemu | Wii U | No |
-| Fractal | Wii U | No |
-| hakuX, including Xbox-Mali | Xbox | No |
-| X1 BOX | Xbox | No |
+| Fractal* | Wii U | No |
+| hakuX*, including Xbox-Mali | Xbox | No |
+| X1 BOX* | Xbox | No |
 | XenDroid | Xbox 360 | No |
 | X360 Mobile | Xbox 360 | No |
 | Peanuts Native, including Valhall Native | Switch | No |
@@ -100,13 +113,19 @@ The screenshots show sample games. The screen has the same size as the top scree
 | WatermelonDS | Nintendo DS | Yes |
 | melonDS | Nintendo DS | Yes |
 | SeedlessDS | Nintendo DS | Yes |
-| Flycast | Dreamcast | Yes |
+| Flycast* | Dreamcast | Yes |
 | Gopher64 | Nintendo 64 | Yes |
 | Joey64 | Nintendo 64 | Yes |
-| PICO-8 | PICO-8 | No |
-| ScummVM | ScummVM | No |
+| PICO-8* | PICO-8 | No |
+| ScummVM* | ScummVM | No |
 | Lemuroid | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, Master System, Game Gear, Sega CD, PlayStation | Yes, but not for Nintendo DS |
 | RetroArch | Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Mega Drive, 32X, Master System, Game Gear, Sega CD, PlayStation, PSP, Saturn, Dreamcast | Yes |
+
+In RetroArch, SaveHalla does not back up the saves of other systems, such as SNES, NES, PC Engine, Neo
+Geo Pocket, WonderSwan and Lynx.
+
+SaveHalla cannot read the game ID in `.gcz`, `.pbp` and `.ecm` files. Emulators that name a save after
+the ID of the game need it, so convert these files to a different format, such as `.rvz` or `.chd`.
 
 [docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its
 saves and save states. It also gives limits, such as shared Dreamcast, Sega CD and Saturn memory cards
@@ -117,6 +136,10 @@ you installed one of these, the Emulators screen shows it as not supported yet.
 
 Download `savehalla-<version>.apk` from the
 [Releases page](https://github.com/ThePrismSystem/savehalla/releases) and install it.
+
+In 2027, Android can start to refuse apps from developers that Google did not verify. If it refuses
+SaveHalla, Google's page on
+[developer verification](https://developer.android.com/developer-verification) explains what you can do.
 
 Each release also has the SHA-256 of the APK. To check it, run
 `sha256sum -c savehalla-<version>.apk.sha256`. All releases are signed with the same certificate. The
@@ -130,13 +153,13 @@ To see the certificate of an APK, run `apksigner verify --print-certs savehalla-
 such as AppVerifier can also check it.
 
 Each release also has a Sigstore signature, `savehalla-<version>.apk.sigstore.json`. The release
-workflow of this repository makes the signature. To check that the APK came from this workflow, use
-[cosign](https://github.com/sigstore/cosign):
+workflow of this repository makes the signature. To check that the APK came from this workflow and from
+a version tag, use [cosign](https://github.com/sigstore/cosign):
 
 ```sh
 cosign verify-blob savehalla-<version>.apk \
   --bundle savehalla-<version>.apk.sigstore.json \
-  --certificate-identity-regexp '^https://github\.com/ThePrismSystem/savehalla/\.github/workflows/(release|sign-release)\.yml@' \
+  --certificate-identity-regexp '^https://github\.com/ThePrismSystem/savehalla/\.github/workflows/(release\.yml@refs/tags/v.+|sign-release\.yml@refs/heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -169,15 +192,21 @@ After you install SaveHalla, open it and do the setup:
    encryption. Other people on the network can then read your sign-in and your saves.
 3. On a phone or computer that is signed in to RomM, open the link or scan the QR code.
 4. Approve SaveHalla on that page.
-5. Start the root helper with the root method that your device has.
-6. Allow access to files.
+5. Start the root helper with the root method that your device has. [What it needs](#what-it-needs) tells
+   what to do for each one.
+6. Allow access to all files, so that SaveHalla can read your games.
 7. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.
 8. Turn on the emulators that you want to back up.
-9. Choose Back up only or Two-way sync. You can change this later in Settings.
+9. Choose Back up only or Two-way sync. Back up only is the default and the best choice to start with. You
+   can change this later in Settings.
 10. Start the backup. SaveHalla shows what it does for each emulator. The first sync can take several
     minutes, and it goes on if you leave the screen.
 11. Answer the questions, if SaveHalla has any.
+
+Android also asks if SaveHalla can show notifications. It asks for permission to install apps when you
+first update SaveHalla in the app. In two-way sync, the helper lets SaveHalla show its question on top of
+an emulator.
 
 After the setup, SaveHalla uploads the changed saves each time that you close a game. It also uploads
 the save states of the emulators with Yes in the table above. The Status screen shows each game's copy
@@ -188,7 +217,11 @@ also keep the save the same in all your emulators that can use it.
 
 In two-way sync, SaveHalla copies newer saves from RomM after you close a game and at a check every 6
 hours. It asks you only if the save on the device also changed. When you start a game, it asks you
-before it copies a newer save.
+before it copies a newer save. It does not sync deletions: if you delete a save on the device, two-way
+sync copies it from RomM again.
+
+To stop SaveHalla, uninstall it. The helper stops in about one minute. Your saves stay in the emulators
+and in RomM.
 
 ## If something goes wrong
 
@@ -206,7 +239,7 @@ before it copies a newer save.
   [Feature Requests](https://github.com/ThePrismSystem/savehalla/discussions/categories/feature-requests).
 
 For other problems, [open a bug report](https://github.com/ThePrismSystem/savehalla/issues/new/choose).
-The form asks for your SaveHalla version, device, root method and emulator.
+The form asks for your SaveHalla version, device, root method and emulator, and tells how to get a log.
 
 ## How it works
 
@@ -220,6 +253,13 @@ The form asks for your SaveHalla version, device, root method and emulator.
 
 [docs/emulators.md](docs/emulators.md) lists the emulators and the folders where they keep their
 saves.
+
+## Privacy
+
+SaveHalla connects only to your RomM server, and to GitHub for its updates. It has no ads, analytics or
+account of its own. You approve the device in RomM, so SaveHalla never gets your RomM password. It encrypts
+its RomM token on the device.
+[What SaveHalla sends to RomM](docs/how-it-works.md#what-savehalla-sends-to-romm) lists the data.
 
 ## Status
 
@@ -235,7 +275,12 @@ Use it until you know that SaveHalla works correctly with your emulators.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains pull requests and the tests that each change needs.
 
-The Android checks need JDK 17 and the Android SDK. Before you push, run these scripts in this order:
+The Android checks need JDK 17 and the Android SDK. The other checks need these tools: gitleaks, zizmor,
+actionlint, typos, markdownlint-cli2, shellcheck, shfmt and bats. The versions that CI uses are in
+[lint.yml](.github/workflows/lint.yml), [shell.yml](.github/workflows/shell.yml) and
+[requirements-ci.txt](.github/requirements-ci.txt).
+
+Before you push, run these scripts in this order:
 
 1. `scripts/check-base.sh all`
 2. `scripts/changelog.sh all`
@@ -260,6 +305,10 @@ stops.
 helper started as root. To include an end-to-end test, first start the RomM test server with
 `scripts/romm-test-server.sh up`. This test does the setup, then opens and closes a small test
 emulator. Then it checks that the save and the save state are in RomM.
+
+`scripts/device-test.sh weekly` also needs the RomM test server. It runs the tests of a paused emulator, and
+backs up a save with the minified release build. CI does this one time each week on Android 15. You can also
+start the `device-weekly` workflow by hand, for example before a release.
 
 Gradle checks each dependency that it downloads against the checksums in
 `android/gradle/verification-metadata.xml`. Do these steps after you change a dependency, or when a
