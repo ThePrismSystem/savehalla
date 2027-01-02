@@ -99,6 +99,9 @@ Wrong or lost saves:
 
 Restores that stopped before they were complete:
 
+- If Android stops a sync while SaveHalla writes a save, for example because the Wi-Fi goes, SaveHalla now completes
+  that save first. Before, the old save could replace what you played after that. The save that you played stayed
+  in "Older saves".
 - SaveHalla now puts the old save back without a network too, and also if the emulator is off or if RomM refuses the
   sign-in.
 - If SaveHalla can put back only some files of the old save, it puts back the others at the next sync. Before, it
