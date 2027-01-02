@@ -6,6 +6,17 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If the clock of the device was ahead and you set it back, SaveHalla now finds new games again at the next sync.
+  Before, it waited until the date caught up.
+- If SaveHalla cannot write to the folder for its data, for example because the SD card is full, it now tries
+  again every 15 minutes.
+- If you restore from a folder with a damaged file, SaveHalla now keeps that file with the ending `.corrupt`.
+  Before, it wrote an empty file over it.
+- If you change the folder for SaveHalla's data and the file `savehalla.json` in the old folder is gone, your
+  save backups now move too. Before, they stayed in the old folder.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added

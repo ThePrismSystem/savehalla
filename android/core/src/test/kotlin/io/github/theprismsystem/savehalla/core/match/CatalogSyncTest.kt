@@ -113,6 +113,18 @@ class CatalogSyncTest {
         }
 
     @Test
+    fun aClockThatWasAheadDoesNotHoldTheListBack() =
+        runBlocking {
+            val times = times()
+            val catalogs = CatalogSync(FakeRomm(mapOf(ngc to 2)), store())
+            catalogs.upToDate(setOf("ngc"), times, START + 30 * DAY, DAY)
+            requests.clear()
+            catalogs.upToDate(setOf("ngc"), times, START, DAY)
+            assertEquals(1, requests.size)
+            assertEquals(START, times.read().catalogMs)
+        }
+
+    @Test
     fun rommDownKeepsTheCopyItHas() =
         runBlocking {
             val times = JsonFileStore(File(dir, "times.json"), RefreshTimes.serializer()) { RefreshTimes() }

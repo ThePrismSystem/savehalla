@@ -18,7 +18,7 @@ suspend fun CatalogSync.upToDate(
     maxAgeMs: Long,
     needed: Set<String> = platforms,
 ): RommCatalog {
-    val isCurrent = { now - times.read().catalogMs < maxAgeMs && covers(platforms) }
+    val isCurrent = { !times.read().catalogMs.isOver(maxAgeMs, now) && covers(platforms) }
     if (isCurrent()) return cached()
     val failedBefore = reads.failure
     return reads.alone {
