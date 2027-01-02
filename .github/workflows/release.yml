@@ -161,15 +161,16 @@ jobs:
           retention-days: 7
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       # Keyless: the bundle holds the signature and a certificate for this workflow and tag, and the
-      # signing is recorded in Sigstore's public log. SECURITY.md says how to check it.
+      # signing is recorded in Sigstore's public log. The README says how to check it.
       - name: Sign the APK with Sigstore
         run: cosign sign-blob --yes --bundle "savehalla-$VERSION.apk.sigstore.json" "savehalla-$VERSION.apk"
-      - name: Publish the release
+      # A draft, which the public doesn't see, until the last job has added the provenance.
+      - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          options=(--verify-tag --notes-file release-notes.md --title "SaveHalla $VERSION")
+          options=(--draft --verify-tag --notes-file release-notes.md --title "SaveHalla $VERSION")
           if [[ "$VERSION" == *-* ]]; then
             options+=(--prerelease)
           fi
@@ -201,20 +202,42 @@ jobs:
           echo "hashes=$hashes" >> "$GITHUB_OUTPUT"
 
   # SLSA provenance for the signed APK: a signed record of the workflow, commit and tag that built
-  # it. SLSA's generator makes it in a workflow of its own, which the build can't reach, and attaches
-  # it to the release as savehalla-<version>.apk.intoto.jsonl. The README says how to check it.
+  # it. SLSA's generator makes it in a workflow of its own, which the build can't reach, and keeps it as
+  # the artifact savehalla-<version>.apk.intoto.jsonl. The README says how to check it. The generator
+  # doesn't attach it itself, because it can miss a draft release and make a second one.
   provenance:
     name: release-provenance
     needs: [build, checksum]
     permissions:
       actions: read # The generator reads this run's workflow.
       id-token: write # For the provenance's keyless signature.
-      contents: write # To attach the provenance to the release.
+      contents: write # Unused, but GitHub refuses the generator's workflow without it.
     # The generator is referenced by its version tag, not a commit, because it checks its own ref to
     # prove which builder made the provenance. OpenSSF Scorecard's pinning check counts it as unpinned.
     uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0 # zizmor: ignore[unpinned-uses]
     with:
       base64-subjects: ${{ needs.checksum.outputs.hashes }}
       provenance-name: savehalla-${{ needs.build.outputs.version }}.apk.intoto.jsonl
-      upload-assets: true
-      upload-tag-name: ${{ github.ref_name }}
+      upload-assets: false
+
+  # If this job or the provenance fails, run the failed jobs again. The release is then still a draft, which can
+  # also be published by hand on GitHub.
+  publish:
+    name: release-publish
+    needs: [build, release, provenance]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      PROVENANCE: savehalla-${{ needs.build.outputs.version }}.apk.intoto.jsonl
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: savehalla-${{ needs.build.outputs.version }}.apk.intoto.jsonl
+      - name: Attach the provenance
+        run: gh release upload "$TAG" "$PROVENANCE" --clobber
+      - name: Publish the release
+        run: gh release edit "$TAG" --draft=false
