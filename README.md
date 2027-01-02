@@ -169,7 +169,8 @@ After you install SaveHalla, open it and do the setup:
    encryption. Other people on the network can then read your sign-in and your saves.
 3. On a phone or computer that is signed in to RomM, open the link or scan the QR code.
 4. Approve SaveHalla on that page.
-5. Start the root helper with the root method that your device has.
+5. Start the root helper with the root method that your device has. With KernelSU or APatch, first allow
+   SaveHalla in the app of your root manager.
 6. Allow access to files.
 7. Add the folders that contain your games. SaveHalla opens the game files that it needs to find the
    game of each save.

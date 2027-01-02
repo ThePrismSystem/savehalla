@@ -49,6 +49,8 @@ data class GameRow(
     val usable: Boolean = false,
     /** Why the save, which is kept the same, isn't in each of these emulators, by name. */
     val notCopied: Map<String, String> = emptyMap(),
+    /** The emulators, by name, whose saves of it an earlier version kept the same, and this one doesn't. */
+    val parted: List<String> = emptyList(),
 )
 
 /**
@@ -68,6 +70,16 @@ class RowNotes(
         game: LocalGame,
         having: List<String>,
     ) = having.isNotEmpty() && usable(game, having.first())
+
+    internal fun parted(path: String): List<String> =
+        shares.parted[path]
+            ?.emulators
+            .orEmpty()
+            .filter { it in watched }
+            .map(nameOf)
+            .sorted()
+            .takeIf { it.size > 1 }
+            .orEmpty()
 
     internal fun notCopied(path: String) =
         shares.failures[path]
@@ -158,6 +170,7 @@ object GameList {
                             },
                         usable = notes.isUsable(game, group),
                         notCopied = notes.notCopied(game.path),
+                        parted = notes.parted(game.path),
                     )
                 }
                 notes.records

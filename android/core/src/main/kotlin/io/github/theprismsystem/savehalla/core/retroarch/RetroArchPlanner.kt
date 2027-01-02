@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.retroarch
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -58,6 +59,12 @@ sealed interface CorePlan {
         val missingCards: Set<String> = emptySet(),
         /** The games in RetroArch's history, the last played first. */
         val played: List<String> = emptyList(),
+        /** The games, by path, that have one save file between them, since their files have one name. */
+        val sharedNames: List<Set<String>> = emptyList(),
+        /** The names of games with save states that belong to more than one. Those states don't sync. */
+        val sharedStates: Set<String> = emptySet(),
+        /** The names of the saves that no game in the library has, when the planner looks for them. */
+        val unknown: UnknownNames = UnknownNames(),
     ) : CorePlan
 }
 
@@ -74,7 +81,7 @@ class RetroArchPlanner(
         serverUrl: String?,
         games: List<LocalGame>,
     ): CorePlan {
-        val text = access.readText("$root/$CONFIG").orEmpty()
+        val text = access.configText("$root/$CONFIG").orEmpty()
         val appData = PathTemplate.resolve(APP_DATA, pkg)
         // RetroArch's default folders are on shared storage once it may write there.
         val shared = "${PathTemplate.SHARED}/$HOME"
@@ -88,59 +95,90 @@ class RetroArchPlanner(
         }
         val config = parse(emptyList())
         if (serverUrl != null && config.cloudSync?.coversRomm(serverUrl) == true) return CorePlan.SyncsItself
-        val history = coresIn(config.historyFile)
-        val listed = cores(config, history.orEmpty())
+        val history = coresIn(config.historyFiles.firstOrNull { access.exists(it) } ?: config.historyFiles.last())
         val saves = SavesByName(access, config)
-        val guesses = guessed(games, listed, pkg, saves, answers.takeIf { history != null } ?: CoreAnswers())
+        val libraries = Libraries(access, config.infoDir)
+        val named = cores(config, history.orEmpty())
+        val installed = InstalledCores(access, config, answers.takeIf { history != null } ?: CoreAnswers())
+        val doubted = elsewhere(games.filter { it.path !in history.orEmpty() }, named, pkg, saves, libraries)
+        val all = guessed(games, named - doubted, pkg, saves, installed)
+        // A save in the folder of a core that doesn't play the game is another game's.
+        val guesses = all.filter { (path, guess) -> path !in doubted || guess is CoreGuess.Known }
+        val listed = named - doubted.intersect(guesses.keys)
         val cores = listed + guesses.known()
-        val leftOut = mutableMapOf<String, LeftOut>()
-        guesses.filterValues { it == CoreGuess.OtherFolder }.keys.associateWithTo(leftOut) { LeftOut.NO_CORE_FOLDER }
-        val libraries = Libraries(config.infoDir)
-        val files = CoreFiles(access, config)
-        val placed =
-            games.mapNotNull { game ->
-                val played = cores[game.path]
-                val library = played?.let { libraries.nameOf(it.core) }
-                if (played == null) {
-                    if (history == null) leftOut[game.path] = LeftOut.HISTORY_UNREADABLE
-                    null
-                } else if (library == null) {
-                    leftOut[game.path] = LeftOut.NO_CORE_INFO
-                    null
-                } else {
-                    // A game opened from a zip is named after the file in it, in the zip's folder.
-                    val content = played.contentOf(game.path)
-                    val own = files.overrides(library, content)
-                    val used = if (own.isEmpty()) config else parse(own)
-                    Placed(game.path, content, placement(played.core, library, content, used, files))
-                }
-            }
-        val groups = groupsOf(placed, definition, folders)
+        val placer = Placer(access, config, libraries, ::parse)
+        val placed = games.mapNotNull { game -> cores[game.path]?.let { placer.place(game.path, it) } }
+        val sharing =
+            SharedNames(
+                placed + OtherGames(access).namedAs(placed, listed).mapNotNull { placer.place(it.key, it.value) },
+            )
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
-        val waiting = if (findWaiting) saves.of(games.filter { it.path in noCore }).keys else emptySet()
+        val others = OtherSystems(definition, installed, listed)
         return CorePlan.Groups(
-            groups,
+            groupsOf(placed, sharing.states, definition, folders),
             noCore,
-            leftOut,
+            guesses.filterValues { it == CoreGuess.OtherFolder }.mapValues { LeftOut.NO_CORE_FOLDER } +
+                reasons(noCore, cores.keys, history == null),
             // The history says which core it is, once it can be read.
-            if (history == null) emptyMap() else guesses.questions(),
-            waiting,
-            folders.notes,
-            folders.missingCards,
-            history.orEmpty().keys.toList(),
+            questions = if (history == null) emptyMap() else guesses.questions(),
+            waiting = if (findWaiting) saves.of(games.filter { it.path in noCore }).keys else emptySet(),
+            unusable = folders.notes,
+            missingCards = folders.missingCards,
+            played = history.orEmpty().keys.toList(),
+            sharedNames = sharing.saves,
+            sharedStates = placed.filter { it.game in sharing.states && saves.hasState(it) }.names(),
+            unknown = if (findWaiting) saves.unknown(games, placed, others) else UnknownNames(),
         )
     }
 
-    /** [placed] by where their saves and states are, without what is on an SD card that isn't in. */
+    /** Why the games in [noCore] have no folder, for those where more is known than that. */
+    private fun reasons(
+        noCore: Set<String>,
+        withCore: Set<String>,
+        isHistoryUnread: Boolean,
+    ): Map<String, LeftOut> {
+        val (found, unknown) = noCore.partition { it in withCore }
+        return found.associateWith { LeftOut.NO_CORE_INFO } +
+            unknown.filter { isHistoryUnread }.associateWith { LeftOut.HISTORY_UNREADABLE }
+    }
+
+    /**
+     * The [games] that [named] has only a playlist's core for, while their save is in the folder of another core. The
+     * player can have used that one before the history began, and the playlist's core doesn't read the save. Or the
+     * save is of a game of another system with the same name.
+     */
+    private suspend fun elsewhere(
+        games: List<LocalGame>,
+        named: Map<String, PlayedWith>,
+        pkg: String,
+        saves: SavesByName,
+        libraries: Libraries,
+    ): Set<String> =
+        saves
+            .of(games.filter { it.path in named && (findWaiting || pkg in it.savedIn) })
+            .filter { (path, files) ->
+                val library = libraries.nameOf(named.getValue(path).core)
+                library != null && files.all { !it.coreFolder.isNullOrEmpty() && it.coreFolder != library }
+            }.keys
+
+    private fun List<Placed>.names(): Set<String> = map { stemOf(it.content) }.toSet()
+
+    /**
+     * [placed] by where their saves and states are, without what is on an SD card that isn't in, and without the
+     * states of the games at the paths [sharingStates].
+     */
     private suspend fun groupsOf(
         placed: List<Placed>,
+        sharingStates: Set<String>,
         definition: EmulatorDefinition,
         folders: SetFolders,
     ): List<CoreGroup> =
-        placed.groupBy { it.place }.filterKeys { !folders.isOnMissingCard(it.saves) }.map { (place, them) ->
+        placed.groupBy { it.place to (it.game in sharingStates) }.mapNotNull { (key, them) ->
+            val (place, sharesStates) = key
+            if (folders.isOnMissingCard(place.saves)) return@mapNotNull null
             val renamed = them.filter { it.content != it.game }.associate { it.game to it.content }
             val group = place.group(definition, them.map { it.game }.toSet(), renamed, folders.standIns)
-            if (folders.isOnMissingCard(place.states)) group.withoutStates() else group
+            if (folders.isOnMissingCard(place.states) || sharesStates) group.withoutStates() else group
         }
 
     /**
@@ -152,65 +190,21 @@ class RetroArchPlanner(
         listed: Map<String, PlayedWith>,
         pkg: String,
         saves: SavesByName,
-        answers: CoreAnswers,
+        installed: InstalledCores,
     ): Map<String, CoreGuess> {
         val games = all.filter { it.path !in listed }
         val namesakes = Namesakes(all, listed, saves.config)
         val known = { game: LocalGame -> pkg in game.savedIn }
         val files = saves.of(if (findWaiting) games else games.filter(known))
-        val installed = InstalledCores(access, saves.config)
         return games
             .filter { it.path in files || known(it) }
             .mapNotNull { game ->
                 installed
-                    .coreOf(game, files[game.path].orEmpty(), answers) { namesakes.couldOwn(game, it) }
+                    .coreOf(game, files[game.path].orEmpty()) { namesakes.couldOwn(game, it) }
                     ?.let { namesakes.settle(game, it) }
+                    ?.namedAs(game, files[game.path].orEmpty())
                     ?.let { game.path to it }
             }.toMap()
-    }
-
-    private class Placed(
-        val game: String,
-        val content: String,
-        val place: Placement,
-    )
-
-    private suspend fun placement(
-        core: String,
-        library: String,
-        content: String,
-        used: RetroArchConfig,
-        files: CoreFiles,
-    ): Placement {
-        val options = files.options(library, content, used.coreOptions)
-        val folder = used.saves.folderFor(content, library)
-        val stem = "$folder/${stemOf(content)}"
-        val older =
-            CoreSaves.mayBeOlderSaturn(core, options) && access.exists("$stem.bkr") && !access.exists("$stem.srm")
-        val saves =
-            if (CoreSaves.inSystemFolder(core, options)) {
-                "${used.systemDir ?: content.substringBeforeLast('/')}/$DREAMCAST"
-            } else {
-                folder
-            }
-        return Placement(
-            core,
-            saves,
-            used.states.folderFor(content, library),
-            if (older) options + CoreSaves.olderSaturn else options,
-        )
-    }
-
-    /** What each core calls itself, from the `.info` files in [dir], each read once. */
-    private inner class Libraries(
-        private val dir: String,
-    ) {
-        private val names = HashMap<String, String?>()
-
-        suspend fun nameOf(core: String): String? =
-            names.getOrPut(core) {
-                access.readText("$dir/${core}_libretro.info")?.let { RetroArchHistory.libraryName(core, it) }
-            }
     }
 
     /** Each game's core, by the [history] first. A playlist that can't be read is passed over. */
@@ -235,52 +229,12 @@ class RetroArchPlanner(
             null
         }
 
-    private data class Placement(
-        val core: String,
-        val saves: String,
-        val states: String,
-        val options: Map<String, String>,
-    ) {
-        /** Both folders sit below the group's root, so neither is the root itself. */
-        fun group(
-            definition: EmulatorDefinition,
-            paths: Set<String>,
-            contents: Map<String, String>,
-            standIns: Set<String>,
-        ): CoreGroup {
-            val shared =
-                saves
-                    .split('/')
-                    .zip(states.split('/'))
-                    .takeWhile { (a, b) -> a == b }
-                    .map { it.first }
-            val root =
-                shared.joinToString("/").let {
-                    if (it == saves ||
-                        it == states
-                    ) {
-                        it.substringBeforeLast('/')
-                    } else {
-                        it
-                    }
-                }
-            val saveFolder = saves.removePrefix("$root/")
-            val stateFolder = states.removePrefix("$root/")
-            val core = definition.copy(layout = core, states = definition.states.map { it.copy(folder = stateFolder) })
-            val standsIn = standIns.any { states == it || states.startsWith("$it/") }
-            return CoreGroup(core, root, saveFolder, paths, options, contents, standsIn)
-        }
-    }
-
     private companion object {
         const val CONFIG = "retroarch.cfg"
 
         const val PLAYLIST = ".lpl"
         const val APP_DATA = "{app_data}"
         const val HOME = "RetroArch"
-        const val DREAMCAST = "dc"
-
-        /** Where Android mounts an SD card. */
     }
 }
 
@@ -306,7 +260,3 @@ fun EmulatorRun.inFolder(folder: String): EmulatorRun =
                 }.map { it.removePrefix("$folder/") },
         sigilRoot = "$saveRoot/$folder",
     )
-
-/** The file whose name RetroArch gives the saves of the game at [path]. */
-private fun PlayedWith.contentOf(path: String): String =
-    inside?.let { "${path.substringBeforeLast('/')}/${it.substringAfterLast('/')}" } ?: path

@@ -289,10 +289,67 @@ class EventLogParserTest {
         assertEquals(HelperEvent(EventType.BOUND, "com.android.settings", 5316, 1_700_000_000_250), event)
     }
 
+    @Test
+    fun anotherUsersCloneOfTheEmulatorIsIgnored() {
+        val parser = EventLogParser(processes)
+        val watched = setOf("org.emu")
+        parser.read("I/am_proc_start(477): [0,7001,10150,org.emu,activity,x]", watched)
+        val clones =
+            listOf(
+                "I/am_proc_start(477): [10,7002,1010150,org.emu,activity,x]",
+                "I/am_proc_bound(477): [10,7002,org.emu]",
+                "I/wm_create_activity(477): [10,1,2,org.emu/.Main,x]",
+                "I/wm_destroy_activity(477): [10,1,2,org.emu/.Main,x]",
+                "I/am_kill(477): [10,7002,org.emu,0,x]",
+                "I/am_proc_died(477): [10,7002,org.emu]",
+            )
+        assertEquals(emptyList(), clones.mapNotNull { parser.read(it, watched) })
+        assertEquals(EventType.DIED, parser.read("I/am_proc_died(477): [0,7001,org.emu]", watched)?.type)
+    }
+
     private companion object {
         const val CREATE_SETTINGS =
             "I/wm_create_activity(  530): [0,75024936,957,com.android.settings/.homepage.SettingsHomepageActivity," +
                 "android.settings.SETTINGS,NULL,NULL,NULL,268435456]"
         const val NOW = 1_798_234_408_670L
+    }
+
+    private val eden = "dev.eden.eden_emulator"
+
+    private fun activity(
+        what: String,
+        name: String,
+        pid: Int = 4000,
+    ) = "I/wm_on_${what}_called( $pid): [1,org.yuzu.yuzu_emu.$name,X]"
+
+    /** An emulator can have an activity on each screen. The one on the second screen goes behind another app. */
+    @Test
+    fun aPauseCountsOnceNoOtherActivityIsInFront() {
+        val parser = EventLogParser(processes)
+        parser.seed(mapOf(4000 to eden, 4001 to eden), emptyMap())
+        val type = { line: String -> parser.read(line, setOf(eden))?.type }
+        assertEquals(EventType.RESUMED, type(activity("resume", "Game")))
+        assertEquals(EventType.RESUMED, type(activity("resume", "Second", pid = 4001)))
+        assertNull(type(activity("paused", "Second", pid = 4001)))
+        assertEquals(EventType.RESUMED, type(activity("resume", "Second", pid = 4001)))
+        assertNull(type(activity("paused", "Game")))
+        assertEquals(EventType.PAUSED, type(activity("paused", "Second", pid = 4001)))
+    }
+
+    /** A process that died, or a restart of the log, has paused nothing. */
+    @Test
+    fun whatWasInFrontIsForgottenWithItsProcess() {
+        val parser = EventLogParser(processes)
+        val running = mapOf(4000 to eden, 4001 to eden)
+        parser.seed(running, emptyMap())
+        val type = { line: String -> parser.read(line, setOf(eden))?.type }
+        type(activity("resume", "Second", pid = 4001))
+        type(activity("resume", "Game"))
+        type("I/am_proc_died(  477): [0,4001,dev.eden.eden_emulator,0,10]")
+        assertEquals(EventType.PAUSED, type(activity("paused", "Game")))
+        type(activity("resume", "Second"))
+        parser.seed(running, emptyMap())
+        type(activity("resume", "Game"))
+        assertEquals(EventType.PAUSED, type(activity("paused", "Game")))
     }
 }

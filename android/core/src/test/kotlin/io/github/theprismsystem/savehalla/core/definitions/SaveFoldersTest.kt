@@ -92,6 +92,10 @@ class SaveFoldersTest {
                 File(sd, "E0000123/4D5307E6/00000001").mkdirs()
                 File(sd, "E0000123/415607D2/00000001").mkdirs()
                 File(sd, "E0000123/415607D2/00000002").mkdirs()
+                // The headers of a type go with it, one level deeper.
+                File(root, "content/E0000123/415607D2/Headers").mkdirs()
+                File(sd, "E0000123/415607D2/Headers/00000001").mkdirs()
+                File(sd, "E0000123/4D5307E6/Headers/00000001").mkdirs()
                 // Only folders at a content type's depth are content folders.
                 File(sd, "E0000123/415607D2/notes.txt").writeText("not content")
                 val xendroid = DefinitionLoader.loadAll().single { it.id == "xendroid" }
@@ -101,6 +105,8 @@ class SaveFoldersTest {
                     mapOf(
                         "content/E0000123/415607D2/00000001" to "${sd.path}/E0000123/415607D2/00000001",
                         "content/E0000123/415607D2/00000002" to "${sd.path}/E0000123/415607D2/00000002",
+                        "content/E0000123/415607D2/Headers/00000001" to
+                            "${sd.path}/E0000123/415607D2/Headers/00000001",
                     ),
                     folders,
                 )

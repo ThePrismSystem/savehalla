@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -35,9 +37,21 @@ class CatalogReads(
     private val reading = Mutex()
     private val finished = ConcurrentHashMap<Int, Part>()
 
-    /** Why the last read that failed did. Those that waited for it fail with it, and don't ask RomM again. */
+    private val failing = MutableStateFlow<RommException?>(null)
+
+    /** Why the last read failed, or null when it didn't. The copy from before stays in use meanwhile. */
+    val problem: StateFlow<RommException?> = failing
+
+    /** As [problem]. Those that waited for the read fail with it, and don't ask RomM again. */
+    internal var failure: RommException?
+        get() = failing.value
+        set(value) {
+            failing.value = value
+        }
+
+    /** Whether RomM sent fewer games than it said it has, so the list should be read again before long. */
     @Volatile
-    internal var failure: RommException? = null
+    internal var isShort = false
 
     /** [block] once no other read is under way. */
     internal suspend fun <T> alone(block: suspend () -> T): T = reading.withLock { block() }

@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Process
 import android.system.Os
 import android.util.Log
+import io.github.theprismsystem.savehalla.BuildConfig
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.AppPresence
 import io.github.theprismsystem.savehalla.core.helper.EmulatorControl
@@ -32,6 +33,7 @@ import io.github.theprismsystem.savehalla.core.start.BootScript
 import io.github.theprismsystem.savehalla.core.start.StartCommand
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
+import io.github.theprismsystem.savehalla.core.watch.HoldRecord
 import io.github.theprismsystem.savehalla.core.watch.HoldTime
 import io.github.theprismsystem.savehalla.core.watch.LaunchGate
 import io.github.theprismsystem.savehalla.core.watch.OpenApps
@@ -58,11 +60,12 @@ class HelperServer(
     private val app: AppPresence,
     private val starter: String,
     private val versionCode: Long,
-    /** The packages the app may name: its emulator definitions' and its own. */
+    /** The packages the app may name: its emulator definitions'. */
     private val known: Set<String>,
 ) {
     private val startedAt = System.currentTimeMillis()
     private val clients = CopyOnWriteArrayList<Client>()
+    private val refused = mutableSetOf<Int>()
     private val detector = CloseDetector()
     private val openApps = OpenApps(::adjOf, AppOps::activities)
     private val gate = LaunchGate(limitMs = HoldTime.on(Build.VERSION.SDK_INT).limitMs)
@@ -70,6 +73,7 @@ class HelperServer(
         ProcessOwner(File("/proc")) { pkg ->
             runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
         }
+    private val record = HoldRecord(File(HelperNames.holdRecord(BuildConfig.APPLICATION_ID)), owner::startOf)
     private val follower = EventFollower(::onEvent, owner)
 
     @Volatile
@@ -125,6 +129,11 @@ class HelperServer(
 
     fun run() {
         if (starter == StartFile.STARTER) BootLine.refresh()
+        record.left().filter { owner.isStopped(it, known) }.forEach {
+            Log.i(TAG, "Resuming $it, which a helper that was killed had held")
+            Signals.resume(it)
+        }
+        record.settled()
         follower.start()
         thread(isDaemon = true, name = "close-ticker") {
             while (true) {
@@ -145,6 +154,7 @@ class HelperServer(
             while (app.uid() != null) Thread.sleep(APP_CHECK_MS)
             Log.i(TAG, "SaveHalla was uninstalled")
             releaseAll()
+            Uninstalled.cleanUp()
             exitProcess(0)
         }
         while (true) accept()
@@ -159,8 +169,9 @@ class HelperServer(
                 return
             }
         val uid = socket.peerCredentials.uid
-        if (app.uid()?.let { accepts(uid, it) } != true) {
-            Log.w(TAG, "Refused a connection from UID $uid")
+        if (!app.serves(uid)) {
+            // Once for each, as an app could connect again and again.
+            if (refused.add(uid)) Log.w(TAG, "Refused connections from UID $uid")
             socket.close()
             return
         }
@@ -183,7 +194,10 @@ class HelperServer(
             Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
             synchronized(detector) { gate.release(hold.pkg, hold.pid) }
         }
-        if (held != null) Signals.stop(held.pid)
+        if (held != null) {
+            record.add(held.pid)
+            Signals.stop(held.pid)
+        }
         push(event)
         if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
@@ -199,6 +213,7 @@ class HelperServer(
     private fun release(hold: LaunchGate.Hold) {
         Log.i(TAG, "Resuming ${hold.pkg} (${hold.pid})")
         Signals.resume(hold.pid)
+        record.remove(hold.pid)
         push(HelperEvent(EventType.RELEASED, hold.pkg, hold.pid, System.currentTimeMillis()))
     }
 
@@ -252,6 +267,7 @@ class HelperServer(
                 },
                 files = OsHelperFiles(),
                 emulators = emulators,
+                mostPackages = if (BuildConfig.DEBUG) Int.MAX_VALUE else 1,
             )
 
         fun serve() {
@@ -354,6 +370,21 @@ private object BootLine {
     private fun script() = BootScript(File(SCRIPT), OsFileOwnership()) { Os.lstat(it.path).st_uid in SYSTEM_UIDS }
 
     private fun line() = StartCommand.bootLine(System.getProperty("java.class.path").orEmpty(), StartFile.STARTER)
+}
+
+/** What SaveHalla left outside its own folders, for the helper to take away once the app is gone. */
+@DeviceOnly
+private object Uninstalled {
+    /** Shared storage as root sees it. */
+    private const val STORAGE = "/data/media/0"
+
+    fun cleanUp() {
+        runCatching { BootLine.set(false) }
+            .onFailure { Log.w(HelperNames.LOG_TAG, "Couldn't take the line out of the boot script", it) }
+        File(STORAGE, StartFile.PATH).delete()
+        // Only when nothing else is in it.
+        File(STORAGE, StartFile.FOLDER).delete()
+    }
 }
 
 /** How readily Android ends the process [pid], or null once it has gone. */

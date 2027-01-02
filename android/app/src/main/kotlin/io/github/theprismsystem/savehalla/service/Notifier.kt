@@ -21,6 +21,9 @@ import io.github.theprismsystem.savehalla.core.status.Attention
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.status.Unsettled
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.noticeText
+import io.github.theprismsystem.savehalla.work.notice
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
 @DeviceOnly
@@ -51,7 +54,7 @@ class Notifier(
     /** The ongoing notification the status service shows. */
     fun status(summary: Summary): Notification =
         builder(STATUS)
-            .setContentTitle(summaryText(summary))
+            .setContentTitle(context.summaryText(summary))
             .setOngoing(true)
             .setSilent(true)
             .build()
@@ -74,8 +77,7 @@ class Notifier(
      * [game] names the game, for the kinds about one game. What [detail] holds depends on the kind:
      * - UPLOAD_FAILED: what RomM answered
      * - HELPER_REFUSED: what the helper did
-     * - HELPER_NAME_TAKEN: the app
-     * - HELPER_START_SCRIPT: the start file's path
+     * - HELPER_STOPPED, HELPER_START_SCRIPT, HELPER_NAME_TAKEN: the whole text, see [helperStopped]
      *
      * [about] is as in [Attention.about].
      */
@@ -87,9 +89,9 @@ class Notifier(
     ) {
         val (title, text) =
             when (kind) {
-                AttentionKind.HELPER_STOPPED ->
+                AttentionKind.HELPER_STOPPED, AttentionKind.HELPER_START_SCRIPT, AttentionKind.HELPER_NAME_TAKEN ->
                     string(R.string.notif_helper_stopped_title) to
-                        string(R.string.notif_helper_stopped_text)
+                        (detail ?: string(R.string.notif_helper_stopped_text))
                 AttentionKind.SIGNED_OUT ->
                     string(R.string.notif_signed_out_title) to
                         string(R.string.notif_signed_out_text)
@@ -101,9 +103,6 @@ class Notifier(
                         context.getString(R.string.notif_failed_text, detail.orEmpty())
                 AttentionKind.CONFLICT, AttentionKind.NEWER_IN_ROMM, AttentionKind.WHICH_SAVES ->
                     context.savesText(kind, game.orEmpty())
-                AttentionKind.HELPER_START_SCRIPT ->
-                    string(R.string.notif_helper_stopped_title) to
-                        context.getString(R.string.helper_start_script, detail.orEmpty())
                 AttentionKind.SYNC_FAILED ->
                     context.getString(R.string.notif_sync_failed_title, game.orEmpty()) to
                         context.getString(R.string.notif_failed_text, detail.orEmpty())
@@ -115,9 +114,6 @@ class Notifier(
                 AttentionKind.STORE_RESET ->
                     string(R.string.notif_store_reset_title) to
                         context.getString(R.string.notif_store_reset_text, detail.orEmpty())
-                AttentionKind.HELPER_NAME_TAKEN ->
-                    string(R.string.notif_helper_stopped_title) to
-                        context.getString(R.string.helper_name_taken, detail.orEmpty())
                 AttentionKind.HELPER_REFUSED ->
                     string(R.string.notif_helper_refused_title) to
                         context.getString(R.string.notif_helper_refused_text, detail.orEmpty())
@@ -128,6 +124,7 @@ class Notifier(
             builder(ATTENTION)
                 .setContentTitle(title)
                 .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
                 .addExtras(bundleOf(ABOUT to about, SERIAL to serial))
                 .build()
@@ -137,32 +134,14 @@ class Notifier(
         }
     }
 
-    private fun summaryText(summary: Summary): String =
-        when (summary) {
-            Summary.AllInRomm -> string(R.string.notif_all_in_romm)
-            is Summary.Uploading -> context.getString(R.string.notif_uploading, summary.games.joinToString(", "))
-            is Summary.Checking -> string(R.string.notif_checking)
-            is Summary.Scanning ->
-                context.resources.getQuantityString(R.plurals.status_scanning, summary.games, summary.games)
-            is Summary.Waiting -> string(R.string.notif_waiting)
-            is Summary.NeedsAnswer ->
-                context.resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
-            is Summary.Failing ->
-                context.resources.getQuantityString(R.plurals.status_failing, summary.count, summary.count)
-            is Summary.Noted ->
-                context.resources.getQuantityString(R.plurals.status_noted, summary.count, summary.count)
-            is Summary.LeftOut ->
-                context.resources.getQuantityString(R.plurals.status_left_out, summary.count, summary.count)
-            Summary.HelperStopped -> string(R.string.notif_helper_stopped_title)
-            Summary.NoFilesAccess -> string(R.string.status_no_files_access)
-            Summary.SignedOut -> string(R.string.notif_signed_out_title)
-            Summary.Empty -> string(R.string.status_empty)
-        }
+    /** Says that the helper doesn't run, why, and what to do. */
+    fun helperStopped(problem: LaunchResult) =
+        attention(problem.notice(), null, problem.noticeText()?.let { context.getString(it.id, it.detail) })
 
     private fun builder(channel: String) =
         NotificationCompat
             .Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(
                 PendingIntent.getActivity(
                     context,
@@ -206,6 +185,29 @@ class Notifier(
         internal val posted = HashMap<Int, Long>()
     }
 }
+
+@DeviceOnly
+private fun Context.summaryText(summary: Summary): String =
+    when (summary) {
+        Summary.AllInRomm -> getString(R.string.notif_all_in_romm)
+        is Summary.Uploading -> getString(R.string.notif_uploading, summary.games.joinToString(", "))
+        is Summary.Checking -> getString(R.string.notif_checking)
+        is Summary.Scanning ->
+            resources.getQuantityString(R.plurals.status_scanning, summary.games, summary.games)
+        is Summary.Waiting -> getString(R.string.notif_waiting)
+        is Summary.NeedsAnswer ->
+            resources.getQuantityString(R.plurals.status_needs_answer, summary.count, summary.count)
+        is Summary.Failing ->
+            resources.getQuantityString(R.plurals.status_failing, summary.count, summary.count)
+        is Summary.Noted ->
+            resources.getQuantityString(R.plurals.status_noted, summary.count, summary.count)
+        is Summary.LeftOut ->
+            resources.getQuantityString(R.plurals.status_left_out, summary.count, summary.count)
+        Summary.HelperStopped -> getString(R.string.notif_helper_stopped_title)
+        Summary.NoFilesAccess -> getString(R.string.status_no_files_access)
+        Summary.SignedOut -> getString(R.string.notif_signed_out_title)
+        Summary.Empty -> getString(R.string.status_empty)
+    }
 
 /** The title and the text about the saves of [game]. */
 @DeviceOnly

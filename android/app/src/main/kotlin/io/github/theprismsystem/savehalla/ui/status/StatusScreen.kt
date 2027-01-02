@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,8 +44,11 @@ import io.github.theprismsystem.savehalla.core.status.StatusFilter
 import io.github.theprismsystem.savehalla.core.status.StatusList
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.text
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.work.offersStartFile
 
 data class StatusUiState(
     val summary: Summary,
@@ -66,6 +70,8 @@ data class StatusUiState(
     val rommRead: Boolean = true,
     /** Saves also come down from RomM by themselves. */
     val pulls: Boolean = false,
+    /** Why the root helper didn't start, and what the player can do. */
+    val helperProblem: LaunchResult? = null,
 ) {
     /** The game with [key], or the one the screen starts with. */
     fun focused(key: String?): StatusRow? = StatusList.focused(key, needs, games)
@@ -89,6 +95,8 @@ data class StatusActions(
     val onForgetCore: (StatusRow) -> Unit = {},
     val onUploadNow: (StatusRow) -> Unit = {},
     val onStartHelper: () -> Unit = {},
+    /** Starts the helper with the start file, after root didn't work. */
+    val onStartFile: () -> Unit = {},
     val onAllowFiles: () -> Unit = {},
     val onAllowNotifications: () -> Unit = {},
     val onAddFolder: () -> Unit = {},
@@ -232,7 +240,17 @@ private fun Headline(
         }
 
         if (summary == Summary.HelperStopped) {
+            state.helperProblem?.text()?.let {
+                Text(
+                    stringResource(it.id, it.detail),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Tokens.TextSecondary,
+                )
+            }
             Button(actions.onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
+            if (state.helperProblem?.offersStartFile() == true) {
+                OutlinedButton(actions.onStartFile) { Text(stringResource(R.string.starter_script)) }
+            }
         }
         if (summary == Summary.NoFilesAccess) {
             Button(actions.onAllowFiles) { Text(stringResource(R.string.action_allow_files)) }

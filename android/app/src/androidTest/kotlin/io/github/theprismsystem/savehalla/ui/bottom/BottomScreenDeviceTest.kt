@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.bottom
 
 import android.hardware.display.DisplayManager
-import android.os.ParcelFileDescriptor
 import android.view.Display
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -21,6 +20,7 @@ import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.ui.share.UseRow
 import io.github.theprismsystem.savehalla.ui.share.UseUiState
 import io.github.theprismsystem.savehalla.ui.status.FOCUS_COLUMN_TAG
@@ -59,12 +59,6 @@ class BottomScreenDeviceTest {
     private val focused = MutableStateFlow<FocusUi?>(FocusUi(row, state))
 
     private val actions = StatusActions()
-
-    private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
-            it.readBytes()
-        }
-    }
 
     private fun presentationDisplays(): Array<Display> =
         instrumentation.targetContext

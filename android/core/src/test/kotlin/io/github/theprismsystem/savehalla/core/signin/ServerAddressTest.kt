@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.signin
 
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -25,6 +26,18 @@ class ServerAddressTest {
     @Test
     fun subpathIsKept() {
         assertEquals(listOf("https://example.net/romm/"), candidates("https://example.net/romm"))
+    }
+
+    @Test
+    fun whatAPageAddsToTheAddressGoes() {
+        assertEquals(listOf("https://romm.example/login/"), candidates("https://romm.example/login?next=/#top"))
+    }
+
+    @Test
+    fun theAddressesAboveAPageEndAtTheHost() {
+        val above = { url: String -> ServerAddress.above(url.toHttpUrl()).map { it.toString() }.toList() }
+        assertEquals(listOf("https://a.example/romm/", "https://a.example/"), above("https://a.example/romm/login/"))
+        assertEquals(emptyList(), above("https://a.example/"))
     }
 
     @Test

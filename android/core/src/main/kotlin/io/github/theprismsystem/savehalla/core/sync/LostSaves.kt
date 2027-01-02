@@ -17,7 +17,8 @@ import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /**
  * This plan with the saves uploaded again that [source] has no longer, or not in this [layout]. Unchanged when
- * [source] is null, or the player doesn't back up yet.
+ * [source] is null, or the player doesn't back up yet. With it goes what to tell the player when RomM won't say
+ * which saves it has.
  */
 internal suspend fun BackupPlan.withLost(
     source: SaveSource?,
@@ -25,25 +26,27 @@ internal suspend fun BackupPlan.withLost(
     records: Map<String, GameRecord>,
     settings: Settings,
     layout: String,
-): BackupPlan {
+): Pair<BackupPlan, String?> {
     val deviceId = settings.signedIn?.deviceId?.takeIf { settings.backupStarted }
     return if (source == null || deviceId == null) {
-        this
+        this to null
     } else {
-        sending(source.lostSaves(targets, this, records, deviceId)).withOwn(targets, records, settings, layout)
+        val (lost, note) = source.lostSaves(targets, this, records, deviceId)
+        sending(lost).withOwn(targets, records, settings, layout) to note
     }
 }
 
 /**
  * The games of [targets] whose unchanged save [records] has as uploaded, but RomM has no longer, as
- * after RomM was restored from a backup. None when RomM can't be asked, since a later run asks again.
+ * after RomM was restored from a backup. None when RomM can't be asked, since a later run asks again. When that
+ * would get the same answer, a note for the player says so.
  */
 private suspend fun SaveSource.lostSaves(
     targets: List<GameTarget>,
     plan: BackupPlan,
     records: Map<String, GameRecord>,
     deviceId: String,
-): List<GameTarget> {
+): Pair<List<GameTarget>, String?> {
     val changed = plan.collect.map { it.game.path }.toSet()
     val sent =
         targets
@@ -53,19 +56,25 @@ private suspend fun SaveSource.lostSaves(
             // RomM never had a copy that waits. Its record is of the save before it.
             .filterNot { (_, record) -> record.waitsForSource(changed = false) }
     return try {
-        sent.groupBy { it.second.slot.orEmpty() }.flatMap { (slot, games) ->
-            val listed = saves(games.map { it.first.romId }.distinct(), slot, deviceId)
-            val there = listed.map { it.romId to it.contentHash?.lowercase() }.toSet()
-            games
-                .filterNot { (target, record) -> target.romId to record.contentHash?.lowercase() in there }
-                .map { it.first }
-        }
+        val lost =
+            sent.groupBy { it.second.slot.orEmpty() }.flatMap { (slot, games) ->
+                val listed = saves(games.map { it.first.romId }.distinct(), slot, deviceId)
+                val there = listed.map { it.romId to it.contentHash?.lowercase() }.toSet()
+                games
+                    .filterNot { (target, record) -> target.romId to record.contentHash?.lowercase() in there }
+                    .map { it.first }
+            }
+        lost to null
     } catch (e: RommException.Unauthorized) {
         throw e
-    } catch (_: RommException) {
-        emptyList()
+    } catch (e: RommException) {
+        emptyList<GameTarget>() to if (e.retryable) null else lostSavesNote(e)
     }
 }
+
+private fun lostSavesNote(e: RommException) =
+    "RomM wouldn't list its saves (${e.message}), so SaveHalla can't tell whether it still has yours. Changed saves " +
+        "still go up."
 
 /**
  * This plan with the saves uploaded that RomM only has as another emulator's, now that they are no longer kept

@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.theprismsystem.savehalla.core.setup.SetupStep
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictScreen
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsScreen
@@ -232,7 +233,8 @@ private fun Status(
                 onPickCore = models.asks.questions.core::open,
                 onMoveSave = models.asks.questions.save::open,
                 onForgetCore = models.asks.questions.core::forget,
-                onStartHelper = models.status::startHelper,
+                onStartHelper = { models.status.startHelper() },
+                onStartFile = { models.status.startHelper(StartFile.STARTER) },
                 onAllowFiles = { openFilesAccess(context) },
                 onAllowNotifications = { openNotificationSettings(context) },
                 onAddFolder = addFolder,
@@ -274,7 +276,7 @@ private fun Settings(
                     settings.signOut()
                     models.setup.refresh()
                 },
-                settings::restartHelper,
+                { settings.restartHelper() },
                 settings::mode,
                 models.asks.uploads::turn,
                 settings.data::keepBackups,
@@ -284,6 +286,7 @@ private fun Settings(
                     onAllowFiles = { openFilesAccess(context) },
                 ),
                 UpdateActions(models.update::check, models.update::open, models.update::auto),
+                onStartFile = { settings.restartHelper(fromFile = true) },
             ),
         )
     }

@@ -114,7 +114,7 @@ class LibraryScanner(
             alone
                 .mapNotNull { file ->
                     step()
-                    listed(known[file.path], file) ?: readNow(file) { list(file) }
+                    listed(known[file.path], file)?.let(zips::withInside) ?: readNow(file) { list(file) }
                 } +
                 gameFolders.mapNotNull { folder ->
                     step()
@@ -224,6 +224,7 @@ class LibraryScanner(
                 null,
                 null,
                 contentSize = zipped?.size,
+                inside = zipped?.entry,
             )
         // An archive's name doesn't say which systems its game can be of.
         return if (zipped != null && candidates.size > 1) reader.identify(game) else game
@@ -258,7 +259,7 @@ private val NO_GAMES = setOf("downloaded_media", "dev_flash")
 private fun isPrivate(dir: File) = dir.parentFile?.name == "Android" && dir.name in setOf("data", "obb")
 
 /** The files a playlist, cue sheet or gdi names, and the tracks of the sheets a playlist names. */
-private fun referencedBy(file: File): List<String> =
+internal fun referencedBy(file: File): List<String> =
     if (file.extension.equals("m3u", ignoreCase = true)) {
         val entries = file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val listed = entries.map { File(file.parentFile, it) }

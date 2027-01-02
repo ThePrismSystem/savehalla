@@ -54,7 +54,7 @@ class SaveSharer(
     /** Looks at the [emulators] of [pkg] and gives each game's newest save to those that lack it. */
     suspend fun run(pkg: String? = null): Ran {
         val emulators = if (settings().sameSaves.any) emulators(pkg) else emptyList()
-        val before = records.read()
+        val before = records.update { it.parting(System.currentTimeMillis(), ::canShare) }
         val looks = emulators.mapNotNull { name -> look(name, before)?.let { name to it } }.toMap()
         val seen = looks.mapValues { it.value.saves }
         val known = before.withPulled(seen, synced.read())
@@ -74,6 +74,14 @@ class SaveSharer(
         val changed = copy(steps) { pkg, of -> outcomes[pkg] = outcomes[pkg].orEmpty() + of } + chosen
         records.update { it.failing(looks, outcomes, settings().sameSaves, on) }
         return Ran(changed, records.read().questions.keys - before.questions.keys)
+    }
+
+    private fun canShare(
+        pkg: String,
+        other: String,
+    ): Boolean {
+        val layouts = listOfNotNull(definitions().forPackage(pkg)?.layout, definitions().forPackage(other)?.layout)
+        return layouts.size < 2 || !SaveFamilies.areParted(layouts[0], layouts[1])
     }
 
     /** The player chose the save of [pkg] for the game at [path], when it had [hash]. The next run acts on it. */

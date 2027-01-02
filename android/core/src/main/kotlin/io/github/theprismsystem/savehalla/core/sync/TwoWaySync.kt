@@ -11,7 +11,7 @@ import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
-import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -85,11 +85,12 @@ class TwoWaySync(
                     e is RommException.Unauthorized -> TwoWayResult(BackupOutcome.SignedOut)
                     e.retryable -> TwoWayResult(BackupOutcome.Retry(e.message.orEmpty()))
                     // Asking again would get the same answer, so back up as one-way sync would meanwhile.
-                    // States wait: RomM keeps one per name, and a newer one there would be lost.
                     else -> {
                         val run = input.pass.run
-                        val plan = input.plan.withoutOld(run, records.read().forPackage(run.pkg))
-                        TwoWayResult(runner.run(run, plan.copy(states = emptyList())), fallback = fallbackOf(e))
+                        TwoWayResult(
+                            runner.run(run, input.plan.unweighed(run, records.read())),
+                            fallback = fallbackOf(e),
+                        )
                     }
                 }
             }
@@ -320,10 +321,7 @@ class TwoWaySync(
         records.update { all ->
             all.withGame(target.game.path, target.romId, run.pkg) { record ->
                 val states =
-                    record.snapshot.filterKeys { file ->
-                        val folder = file.substringBeforeLast('/', "")
-                        run.definition.stateSlot(file.substringAfterLast('/'), target, folder) != null
-                    }
+                    record.snapshot.filterKeys { run.definition.stateSlotAt(it, target) != null }
                 record.copy(snapshot = states + files, saveFolders = run.foldersOf(target, files.keys))
             }
         }

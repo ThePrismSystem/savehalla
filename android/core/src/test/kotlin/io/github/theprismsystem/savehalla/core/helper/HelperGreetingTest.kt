@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** What the helper says when it can't see the emulators' folders, and how it removes a folder. */
+/** What the helper says to a greeting and about folders it can't see or list, and how it removes a folder. */
 class HelperGreetingTest {
     private val root: File = Files.createTempDirectory("greeting").toFile().canonicalFile
     private val folder = File(root, "data/data/org.pkg/files/BASLUS-1").apply { mkdirs() }
@@ -46,9 +46,23 @@ class HelperGreetingTest {
             override fun setBootLine(enabled: Boolean) = false
         }
 
-    private object KeepOwners :
-        HelperFiles,
-        PinnedFolders by PathFolders() {
+    /** A folder whose listing fails, as on a failing card. */
+    private class Unlistable(
+        folder: File,
+    ) : File(folder.path) {
+        override fun listFiles(): Array<File>? = null
+    }
+
+    private class KeepOwners(
+        private val unlistable: String? = null,
+        private val folders: PathFolders = PathFolders(),
+    ) : HelperFiles,
+        PinnedFolders by folders {
+        override fun pathOf(
+            dir: Int,
+            name: String,
+        ): File = folders.pathOf(dir, name).let { if (it.name == unlistable) Unlistable(it) else it }
+
         override fun likeFile(
             model: File,
             target: File,
@@ -60,14 +74,19 @@ class HelperGreetingTest {
         ) = Unit
     }
 
-    private val handler =
-        HelperRequestHandler(
-            policy = { PathPolicy(setOf("org.pkg"), emptyList(), root.path) },
-            onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "su", 0) },
-            onWatch = {},
-            files = KeepOwners,
-            emulators = emulators,
-        )
+    private fun handler(
+        files: HelperFiles = KeepOwners(),
+        mostPackages: Int = Int.MAX_VALUE,
+    ) = HelperRequestHandler(
+        policy = { PathPolicy(setOf("org.pkg"), emptyList(), root.path) },
+        onHello = { HelloOk(it.id, HelperProtocol.VERSION, 7, "su", 0) },
+        onWatch = {},
+        files = files,
+        emulators = emulators,
+        mostPackages = mostPackages,
+    )
+
+    private val handler = handler()
 
     private fun remove(path: String) = handler.handle(RemoveFile(4, "/data/data/org.pkg/files/$path")).first
 
@@ -90,6 +109,23 @@ class HelperGreetingTest {
         assertIs<HelloOk>(handler.handle(hello).first)
         seesApps = false
         assertEquals(FailureCode.APPS_HIDDEN, assertIs<Failure>(handler.handle(hello).first).code)
+    }
+
+    @Test
+    fun oneConnectionNamesNoMorePackagesThanItMay() {
+        val narrow = handler(mostPackages = 1)
+        val hello = { packages: List<String> -> narrow.handle(Hello(1, HelperProtocol.VERSION, 7, packages)).first }
+        assertEquals(FailureCode.BAD_REQUEST, assertIs<Failure>(hello(listOf("org.pkg", "org.emu"))).code)
+        assertIs<HelloOk>(hello(listOf("org.pkg")))
+        assertIs<HelloOk>(hello(emptyList()))
+    }
+
+    @Test
+    fun aFolderThatCannotBeListedIsAFailureAndNotAnEmptyFolder() {
+        val list = ListDir(3, "/data/data/org.pkg/files/BASLUS-1")
+        assertEquals(emptyList(), assertIs<Entries>(handler.handle(list).first).entries)
+        val failing = handler(KeepOwners(unlistable = "BASLUS-1"))
+        assertEquals(FailureCode.IO, assertIs<Failure>(failing.handle(list).first).code)
     }
 
     @Test

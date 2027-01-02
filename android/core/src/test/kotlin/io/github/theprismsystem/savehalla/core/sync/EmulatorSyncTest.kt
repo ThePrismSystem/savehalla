@@ -75,7 +75,8 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals("mine", File(root, gci).readText())
         assertEquals(
             "SaveHalla couldn't read every file in ${root.path}. It reads up to 20,000 and skips any it can't " +
-                "open. Saves there may not be backed up, and two-way sync waits until it can read them all.",
+                "open. Saves there may not be backed up. Two-way sync and your save states " +
+                "wait until it can read them all.",
             result.fallback,
         )
         // Nor does the launch check offer RomM's save.

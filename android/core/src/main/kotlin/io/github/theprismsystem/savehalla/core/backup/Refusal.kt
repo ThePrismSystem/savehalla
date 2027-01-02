@@ -56,6 +56,11 @@ sealed interface Refusal {
             "Another app uploaded this Xbox save in a form that SaveHalla can't use"
     }
 
+    /** SaveHalla wrote nothing, as [message] says. */
+    data class Unsafe(
+        override val message: String,
+    ) : Refusal
+
     /** [code] is the name of any other of sigil's errors. */
     data class Other(
         val code: String,

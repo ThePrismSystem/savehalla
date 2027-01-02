@@ -23,6 +23,8 @@ data class LocalGame(
     val identifiedBy: String? = null,
     /** The size of the game in an archive. */
     val contentSize: Long? = null,
+    /** The name of the game in an archive. Empty when none could be read, and null in an index of an older version. */
+    val inside: String? = null,
     /** The emulator packages that have a save of it, or play a game RomM has a save of that this file is. */
     val savedIn: Set<String> = emptySet(),
     /** Those of [savedIn] that have no save of it on this device. RomM has one. */
@@ -37,9 +39,17 @@ data class LocalGame(
     /** Its ID, or an update's or DLC's game's. Empty when the file gives none. */
     val titleId: String get() = identity?.titleId.orEmpty()
 
+    /**
+     * A playlist or sheet that only names the files of a disc. Many games have the very same one, so what is in it
+     * can hint at a game, but not tell which one it is.
+     */
+    val isSheet: Boolean get() = path.substringAfterLast('.').lowercase() in SHEETS
+
     /** A Switch or PS3 update or DLC that is no game of its own. */
     val isAddOn: Boolean get() = identity?.isAddOn == true && !standsIn
 }
+
+private val SHEETS = setOf("cue", "gdi", "m3u")
 
 /** An older version took the start of another disc for a GameCube game's ID, and its system for that one. */
 internal val LocalGame.hasNoRealId: Boolean get() = identity?.titleId?.let(TitleIds::isNone) == true

@@ -6,6 +6,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SaveFamiliesTest {
+    /** hakuX and X1 BOX sign saves with keys of their own, so a game can call the save of the other damaged. */
+    @Test
+    fun xboxEmulatorsHaveSavesOfTheirOwn() {
+        assertEquals(setOf("x1box"), SaveFamilies.layoutsWith("x1box", "xbox"))
+        assertEquals(setOf("hakux"), SaveFamilies.layoutsWith("hakux", "xbox"))
+    }
+
     @Test
     fun eachFamilyIsForItsConsole() {
         assertTrue("armsx1" in SaveFamilies.layoutsWith("duckstation", "psx"))
