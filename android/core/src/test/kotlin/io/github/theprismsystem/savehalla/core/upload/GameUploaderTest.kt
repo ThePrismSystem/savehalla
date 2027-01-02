@@ -338,7 +338,18 @@ class GameUploaderTest {
         val sheet = game("Disc.cue", "psx", text = "FILE \"Disc.bin\" BINARY\n")
         run(sheet)
         assertEquals(UploadNote.Failed("A track its disc sheet names is missing", again = true), noteFor(sheet))
-        assertNull(game("Set.m3u", "psx", text = "Disc.cue").also { run(it) }.let(::noteFor))
+    }
+
+    @Test
+    fun aPlaylistIsNotSentAndSaysSo() {
+        val playlist = game("Set.m3u", "psx", text = "Disc.cue")
+        run(playlist)
+        assertEquals(emptyList(), uploads.sent)
+        assertEquals(UploadNote.Playlist, noteFor(playlist))
+        // Once RomM has the game, the next run drops the note.
+        catalog = RommCatalog(catalog.roms + rom(50, "Set.m3u", "psx"))
+        run(playlist)
+        assertEquals(emptySet(), records.read().playlists)
     }
 
     @Test

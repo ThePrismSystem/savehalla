@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.versions
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
@@ -10,9 +8,6 @@ import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
 import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -26,12 +21,13 @@ import io.github.theprismsystem.savehalla.core.share.restorable
 import io.github.theprismsystem.savehalla.core.sync.RestoreOutcome
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.status.OlderSave
 import io.github.theprismsystem.savehalla.work.PutBackWorker
 import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.lockKeys
+import io.github.theprismsystem.savehalla.work.romOf
 import io.github.theprismsystem.savehalla.work.sharing
 import io.github.theprismsystem.savehalla.work.withTools
 import kotlinx.coroutines.Dispatchers
@@ -46,8 +42,7 @@ import kotlinx.coroutines.withContext
 /** The older saves the player looks at, if any: one game's in RomM and its safety copies. Restores them too. */
 class VersionsViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val current = MutableStateFlow<VersionsUiState?>(null)
     val state: StateFlow<VersionsUiState?> = current.asStateFlow()
     private var opened: Opened? = null
@@ -70,7 +65,7 @@ class VersionsViewModel(
         close()
         val title = stemOf(path)
         current.value = VersionsUiState(title, null)
-        loading = viewModelScope.launch(Dispatchers.IO) { load(path, pkg, title) }
+        loading = screenScope.launch(Dispatchers.IO) { load(path, pkg, title) }
     }
 
     fun close() {
@@ -101,9 +96,13 @@ class VersionsViewModel(
         current.update { it?.copy(message = VersionsMessage.Working) }
         // In the app's own scope: leaving the screen must not stop a restore between two files.
         graph.scope.launch {
-            val message = graph.locks.alone(graph.lockKeys(pkg)) { restoreWithHelper(pkg, how) }
-            // On the main thread, where the screen opens and closes: it may show another game by now.
-            withContext(Dispatchers.Main) { if (opened === game) current.update { it?.copy(message = message) } }
+            var message: VersionsMessage? = null
+            try {
+                message = graph.locks.alone(graph.lockKeys(pkg)) { restoreWithHelper(pkg, how) }
+            } finally {
+                // On the main thread, where the screen opens and closes: it may show another game by now.
+                withContext(Dispatchers.Main) { if (opened === game) current.update { it?.copy(message = message) } }
+            }
         }
     }
 
@@ -177,19 +176,18 @@ class VersionsViewModel(
         asked: String?,
         watched: Set<String>,
     ): Found? {
-        val catalog = graph.catalog.read().catalog()
         val game =
             graph.library
                 .read()
                 .games
                 .firstOrNull { it.path == path } ?: return null
-        val match = Matcher { g -> g }.match(game, catalog, graph.answers.read()) as? MatchResult.Matched
+        val rom = graph.romOf(game)
         val records = graph.records.read()
         val pkg = asked ?: Versions.packageFor(game, records, graph.definitions, watched)
-        return if (match == null || pkg == null) {
+        return if (rom == null || pkg == null) {
             null
         } else {
-            Found(game, match.rom, pkg, Versions.layoutOf(pkg, path, records, graph.definitions))
+            Found(game, rom, pkg, Versions.layoutOf(pkg, path, records, graph.definitions))
         }
     }
 

@@ -1,14 +1,10 @@
 package io.github.theprismsystem.savehalla.ui.games
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
-import io.github.theprismsystem.savehalla.ui.theme.Tokens
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
 
 /** A RomM game the file could be. [detail] is its regions and revision, when RomM has them. */
 data class Candidate(
@@ -51,7 +47,5 @@ fun WhichGameScreen(
     onLater,
     modifier,
 ) {
-    OutlinedButton({ onAnswer(null) }, border = BorderStroke(1.dp, Tokens.Primary)) {
-        Text(stringResource(R.string.which_not_in_romm), color = Tokens.LinkPressed)
-    }
+    SecondaryButton(stringResource(R.string.which_not_in_romm), { onAnswer(null) })
 }

@@ -1,0 +1,200 @@
+SaveHalla contains the software below. The full texts of the Apache License 2.0, the SIL
+Open Font License 1.1 and the Mozilla Public License 2.0 come after this list.
+
+===============================================================================
+
+SaveHalla
+https://github.com/ThePrismSystem/savehalla
+
+MIT License
+
+Copyright (c) 2026 ThePrismSystem
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+===============================================================================
+
+argosy-sigil 2.3.0
+https://github.com/rommapp/argosy-sigil
+Mozilla Public License 2.0
+SaveHalla contains this library without changes. Its source code is at
+https://github.com/rommapp/argosy-sigil/tree/v2.3.0
+The licences of the code that it contains come last in this text.
+
+===============================================================================
+
+Public Suffix List
+https://publicsuffix.org/list/
+Mozilla Public License 2.0
+OkHttp contains a compiled copy. The source is at
+https://publicsuffix.org/list/public_suffix_list.dat
+
+===============================================================================
+
+Figtree
+https://github.com/erikdkennedy/figtree
+Copyright 2022 The Figtree Project Authors
+SIL Open Font License 1.1
+
+===============================================================================
+
+AndroidX and Jetpack Compose
+https://developer.android.com/jetpack/androidx
+Copyright The Android Open Source Project
+Apache License 2.0
+Modules: androidx
+
+===============================================================================
+
+Kotlin, kotlinx.coroutines and kotlinx.serialization
+https://github.com/JetBrains/kotlin
+Copyright JetBrains s.r.o. and contributors
+Apache License 2.0
+Modules: org.jetbrains.kotlin, org.jetbrains.kotlinx, org.jetbrains:annotations
+
+===============================================================================
+
+OkHttp
+https://github.com/square/okhttp
+Copyright Square, Inc.
+Apache License 2.0
+Modules: com.squareup.okhttp3
+
+===============================================================================
+
+Okio
+https://github.com/square/okio
+Copyright Square, Inc.
+Apache License 2.0
+Modules: com.squareup.okio
+
+===============================================================================
+
+libsu
+https://github.com/topjohnwu/libsu
+Copyright John Wu
+Apache License 2.0
+Modules: com.github.topjohnwu.libsu
+
+===============================================================================
+
+ZXing core
+https://github.com/zxing/zxing
+Copyright ZXing authors
+Apache License 2.0
+Modules: com.google.zxing
+Notice:
+  Barcode4J
+  Copyright 2002-2010 Jeremias Märki
+  Copyright 2005-2006 Dietmar Bürkle
+
+  Portions of this software were contributed under section 5 of the
+  Apache License. Contributors are listed under:
+  http://barcode4j.sourceforge.net/contributors.html
+
+===============================================================================
+
+Guava ListenableFuture
+https://github.com/google/guava
+Copyright The Guava Authors
+Apache License 2.0
+Modules: com.google.guava
+
+===============================================================================
+
+JSpecify
+https://github.com/jspecify/jspecify
+Copyright The JSpecify Authors
+Apache License 2.0
+Modules: org.jspecify
+
+===============================================================================
+
+Apache Commons Compress
+https://commons.apache.org/proper/commons-compress/
+Copyright The Apache Software Foundation
+Apache License 2.0
+Modules: org.apache.commons:commons-compress
+Notice:
+  Apache Commons Compress
+  Copyright 2002-2025 The Apache Software Foundation
+
+  This product includes software developed at
+  The Apache Software Foundation (https://www.apache.org/).
+
+===============================================================================
+
+Apache Commons Codec
+https://commons.apache.org/proper/commons-codec/
+Copyright The Apache Software Foundation
+Apache License 2.0
+Modules: commons-codec
+Notice:
+  Apache Commons Codec
+  Copyright 2002-2025 The Apache Software Foundation
+
+  This product includes software developed at
+  The Apache Software Foundation (https://www.apache.org/).
+
+===============================================================================
+
+Apache Commons IO
+https://commons.apache.org/proper/commons-io/
+Copyright The Apache Software Foundation
+Apache License 2.0
+Modules: commons-io
+Notice:
+  Apache Commons IO
+  Copyright 2002-2025 The Apache Software Foundation
+
+  This product includes software developed at
+  The Apache Software Foundation (https://www.apache.org/).
+
+===============================================================================
+
+Apache Commons Lang
+https://commons.apache.org/proper/commons-lang/
+Copyright The Apache Software Foundation
+Apache License 2.0
+Modules: org.apache.commons:commons-lang3
+Notice:
+  Apache Commons Lang
+  Copyright 2001-2026 The Apache Software Foundation
+
+  This product includes software developed at
+  The Apache Software Foundation (https://www.apache.org/).
+
+===============================================================================
+
+XZ for Java
+https://tukaani.org/xz/java.html
+Copyright The XZ for Java authors and contributors
+BSD Zero Clause License (0BSD)
+Modules: org.tukaani
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.

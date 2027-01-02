@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.OwnSavesRestorer
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -366,7 +367,7 @@ class SigilRoundTripDeviceTest {
         val before = File(root, "psxlab/cards/card1.mcd").readBytes()
         val request = RestoreRequest(case.request(root), overwriteLocal = true)
         val refused = assertIs<RestoreResult.Refused>(own.restore(request, File(work, "crash")))
-        assertEquals("NOT_FOUND", refused.why.message)
+        assertEquals(Refusal.OtherGames, refused.why)
         assertTrue(before.contentEquals(File(root, "psxlab/cards/card1.mcd").readBytes()))
         assertIs<RestoreResult.Restored>(own.restore(request, File(work, "ff7")))
     }

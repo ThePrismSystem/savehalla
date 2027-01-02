@@ -202,7 +202,7 @@ private fun Context.summaryText(summary: Summary): String =
         is Summary.Noted ->
             resources.getQuantityString(R.plurals.status_noted, summary.count, summary.count)
         is Summary.LeftOut ->
-            resources.getQuantityString(R.plurals.status_left_out, summary.count, summary.count)
+            resources.getQuantityString(R.plurals.notif_left_out, summary.count, summary.count)
         Summary.HelperStopped -> getString(R.string.notif_helper_stopped_title)
         Summary.NoFilesAccess -> getString(R.string.status_no_files_access)
         Summary.SignedOut -> getString(R.string.notif_signed_out_title)

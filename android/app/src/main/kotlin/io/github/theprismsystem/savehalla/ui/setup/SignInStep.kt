@@ -1,6 +1,5 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -38,6 +36,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
+import io.github.theprismsystem.savehalla.ui.shell.PrimaryButton
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val QR_PX = 480
@@ -113,9 +114,7 @@ private fun Address(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PrimaryButton(stringResource(R.string.action_continue), check, enabled = ready)
         if (address.httpOffer != null && !address.checking) {
-            OutlinedButton(actions.onUseHttp, border = BorderStroke(1.dp, Tokens.Primary)) {
-                Text(stringResource(R.string.action_use_http), color = Tokens.LinkPressed)
-            }
+            SecondaryButton(stringResource(R.string.action_use_http), actions.onUseHttp)
         }
         if (address.checking) {
             CircularProgressIndicator(
@@ -193,11 +192,7 @@ private fun CodeText(
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(Modifier.size(18.dp), color = Tokens.Primary, strokeWidth = 2.dp)
-            Text(
-                stringResource(R.string.device_code_waiting),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
-            )
+            Small(stringResource(R.string.device_code_waiting))
         }
     }
 }
@@ -211,10 +206,6 @@ private fun CodeQr(code: SignInUi.Code) {
             stringResource(R.string.device_code_qr_label),
             Modifier.size(150.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(6.dp),
         )
-        Text(
-            stringResource(R.string.device_code_scan),
-            style = MaterialTheme.typography.bodySmall,
-            color = Tokens.TextSecondary,
-        )
+        Small(stringResource(R.string.device_code_scan))
     }
 }

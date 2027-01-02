@@ -158,6 +158,9 @@ class SyncGraph private constructor(
      */
     val helperRunning = MutableStateFlow(false)
 
+    /** Tells the player of work that failed. For [scope] and that of each view model. */
+    val failures = failedWork(context)
+
     /** Why the last start of the helper didn't work, for the player. Null once it runs, or before any start. */
     val helperProblem = MutableStateFlow<LaunchResult?>(null)
 
@@ -168,7 +171,7 @@ class SyncGraph private constructor(
     val tellHelper: () -> Unit = { StartHelperWorker.enqueue(appContext, ifRunning = true) }
 
     /** For work that must finish although the screen that started it closes. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + failures)
 
     /** Taken by whatever reads and writes an emulator's saves, and under [GAME_UPLOADS] by the game uploads. */
     val locks = EmulatorLocks()
@@ -387,6 +390,7 @@ class SyncGraph private constructor(
             noted = StatusModel.noted(records.read(), settings.read().watched),
             filesAccess = Environment.isExternalStorageManager(),
             leftOut = notBackedUp,
+            withoutFile = StatusModel.withoutFile(records.read(), settings.read().watched),
             scanned =
                 library
                     .read()
@@ -396,7 +400,7 @@ class SyncGraph private constructor(
                 records
                     .read()
                     .games.values
-                    .any { it.uploadedAtMs != null },
+                    .any { it.hasSynced },
         )
     }
 

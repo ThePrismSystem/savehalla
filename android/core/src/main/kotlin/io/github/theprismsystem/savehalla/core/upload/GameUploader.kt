@@ -60,10 +60,13 @@ class GameUploader(
         val stopped = records.read().stopped
         sendTracks(current, platforms) { it !in stopped }
         val noPlatform = HashMap<String, String>()
+        val playlists = mutableSetOf<String>()
         val sent = mutableListOf<Pair<String, Int>>()
         for (game in lacking(games, current, stopped)) {
             val platform = platformOf(game, platforms)
-            if (platform == null) {
+            if (DiscFiles.isPlaylist(File(game.path))) {
+                playlists += game.path
+            } else if (platform == null) {
                 noPlatform[game.path] = game.platform.orEmpty()
             } else if (filesOf(game)?.let { send(game, platform.id, it) } == true) {
                 sent += game.path to platform.id
@@ -85,6 +88,7 @@ class GameUploader(
                         }
                     },
                 noPlatform = noPlatform,
+                playlists = playlists,
             )
         }
         val tracksWaiting =
@@ -95,13 +99,13 @@ class GameUploader(
         return UploadSummary(paths.toList(), (scanned && paths.isNotEmpty()) || tracksWaiting)
     }
 
-    /** The files of [game], or null with a note of why it can't go. A playlist's discs go one by one, without one. */
+    /** The files of [game], or null with a note of why it can't go. */
     private fun filesOf(game: LocalGame): List<File>? {
         val file = File(game.path)
         return try {
             DiscFiles.of(file).also {
                 // A sheet needs every track it names.
-                if (it == null && file.extension.lowercase() != "m3u") note(game.path, file, MISSING_TRACK, true)
+                if (it == null) note(game.path, file, MISSING_TRACK, true)
             }
         } catch (_: IOException) {
             note(game.path, file, UNREAD_SHEET, true)

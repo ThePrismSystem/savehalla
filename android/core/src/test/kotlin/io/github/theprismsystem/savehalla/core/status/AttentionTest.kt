@@ -135,6 +135,7 @@ class AttentionTest {
         assertFalse(settled(AttentionKind.CONFLICT, records = open))
         assertTrue(settled(AttentionKind.CONFLICT, "/games/b.iso", records = open))
         assertTrue(settled(AttentionKind.CONFLICT))
+        assertTrue(settled(AttentionKind.CONFLICT, records = open, settings = watching.copy(watched = emptySet())))
     }
 
     @Test

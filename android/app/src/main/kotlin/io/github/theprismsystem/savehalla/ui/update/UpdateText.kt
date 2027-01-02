@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,6 +15,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.update.Release
 import io.github.theprismsystem.savehalla.core.update.UpdateProblem
 import io.github.theprismsystem.savehalla.core.update.UpdateStep
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -82,7 +82,7 @@ internal fun StepProgress(
     step: UpdateStep,
     version: String,
 ) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(stepText(step, version), style = MaterialTheme.typography.bodySmall, color = Tokens.Text)
+    Small(stepText(step, version), color = Tokens.Text)
     ProgressBar(step, Modifier.fillMaxWidth())
 }
 

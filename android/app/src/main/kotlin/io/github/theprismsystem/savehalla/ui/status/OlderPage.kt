@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.status
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 import io.github.theprismsystem.savehalla.ui.versions.VersionsMessage
 
@@ -147,9 +147,7 @@ private fun Save(
             Text(dateTime(save.atMs), style = MaterialTheme.typography.bodyMedium, color = Tokens.Text)
             Small(origin)
         }
-        OutlinedButton(onRestore, border = BorderStroke(1.dp, Tokens.Primary)) {
-            Text(stringResource(R.string.versions_restore), color = Tokens.LinkPressed)
-        }
+        SecondaryButton(stringResource(R.string.versions_restore), onRestore)
     }
 }
 

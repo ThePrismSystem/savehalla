@@ -6,14 +6,18 @@ import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.games.GameList
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.games.RowNotes
+import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.retroarch.isFor
+import io.github.theprismsystem.savehalla.core.romm.CatalogRom
+import io.github.theprismsystem.savehalla.core.status.StatusModel
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.StatusRows
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
+import io.github.theprismsystem.savehalla.core.status.conflictsOutside
 import io.github.theprismsystem.savehalla.core.status.consoleIn
 import io.github.theprismsystem.savehalla.core.store.Remembered
 
@@ -24,8 +28,8 @@ class StatusData(
     val games: List<StatusRow>,
     val catalog: RommCatalog,
 ) {
-    /** How many games the headline says aren't backed up, which are those the list shows for it. */
-    val notBackedUp: Int get() = games.filter { it.kind.notBackedUp }.distinctBy { it.path }.size
+    /** How many games the headline says aren't backed up. */
+    val notBackedUp: Int get() = StatusModel.leftOut(games)
 }
 
 /**
@@ -97,7 +101,8 @@ class StatusCache(
 @DeviceOnly
 fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
     val settings = settings.read()
-    val records = records.read().askingFor(settings.watched)
+    val all = records.read()
+    val records = all.askingFor(settings.watched)
     val catalog = statusCache.catalog()
     val asking =
         pending
@@ -112,7 +117,14 @@ fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
         StatusRows
             .matches(records, asking.keys.mapNotNull(library::get), catalog, answers.read())
             .filterValues { catalog.size > 0 || it != MatchResult.NotInRomm }
-    val (asks, others) = StatusRows.from(records, matches, activity, asking, ::nameOf)
+    val (asks, others) =
+        StatusRows.from(
+            records,
+            matches,
+            activity.copy(unasked = all.conflictsOutside(settings.watched)),
+            asking,
+            ::nameOf,
+        )
     val (needs, synced) =
         listOf(StatusRows.apart(apart, matches, ::nameOf) + asks, others).map { rows ->
             rows.map { row ->
@@ -127,3 +139,12 @@ fun SyncGraph.statusData(activity: SyncActivity = SyncActivity()): StatusData {
         }
     return StatusData(needs, StatusRows.all(synced, needs, statusCache.games()), catalog)
 }
+
+/** The RomM game of [game], without hashing its file. A screen can't wait for that. */
+@DeviceOnly
+internal fun SyncGraph.matchOf(game: LocalGame): MatchResult =
+    Matcher { it }.match(game, statusCache.catalog(), answers.read())
+
+/** The one RomM game that [game] matches, as [matchOf] finds it. */
+@DeviceOnly
+internal fun SyncGraph.romOf(game: LocalGame): CatalogRom? = (matchOf(game) as? MatchResult.Matched)?.rom

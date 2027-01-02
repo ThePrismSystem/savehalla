@@ -16,8 +16,10 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.sync.Choice
+import io.github.theprismsystem.savehalla.ui.launch.LAUNCH_ANSWERS
 import io.github.theprismsystem.savehalla.ui.launch.LaunchPopupContent
 import io.github.theprismsystem.savehalla.ui.launch.LaunchUi
+import io.github.theprismsystem.savehalla.ui.shell.FocusedAnswer
 import io.github.theprismsystem.savehalla.ui.theme.SaveHallaTheme
 
 /**
@@ -57,9 +59,19 @@ class LaunchPopup(
         }
         answer = settled
         val owner = Owner().apply { start() }
+        val focused = FocusedAnswer()
         val view =
             ComposeView(context).apply {
-                setContent { SaveHallaTheme { LaunchPopupContent(ui, System.currentTimeMillis(), settled) } }
+                setContent {
+                    SaveHallaTheme {
+                        LaunchPopupContent(
+                            ui,
+                            System.currentTimeMillis(),
+                            settled,
+                            focused = focused,
+                        )
+                    }
+                }
                 viewTreeObserver.addOnWindowFocusChangeListener {
                     focusedAt =
                         if (it) SystemClock.uptimeMillis() else null
@@ -67,7 +79,7 @@ class LaunchPopup(
             }
         // Compose looks for these on the window's root view.
         val frame =
-            Keys(context, settled).apply {
+            Keys(context, focused, settled).apply {
                 setViewTreeLifecycleOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 addView(view)
@@ -101,17 +113,18 @@ class LaunchPopup(
 
     /**
      * Takes A and B for the whole window as soon as it has focus, before Compose has a focused
-     * element to send them to.
+     * element to send them to. A gives the [focused] answer.
      */
     @DeviceOnly
     private class Keys(
         context: Context,
+        private val focused: FocusedAnswer,
         private val onAnswer: (Choice) -> Unit,
     ) : FrameLayout(context) {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             val answer =
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_BUTTON_A -> Choice.KEEP_ROMM
+                    KeyEvent.KEYCODE_BUTTON_A -> LAUNCH_ANSWERS[focused.index]
                     KeyEvent.KEYCODE_BUTTON_B -> Choice.KEEP_DEVICE
                     else -> null
                 }

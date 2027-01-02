@@ -498,7 +498,28 @@ class SwitchGamesTest : ShippedSyncFixture() {
         put("$peanutsSaves/$ZELDA/save.dat")
         syncPeanuts()
         assertEquals(emptyList(), requests)
-        assertEquals(mapOf(peanuts to listOf("Mario Kart 8 Deluxe.nsp")), records.read().withoutFile)
+        // The list names the files, so the save isn't also one without a file.
+        assertEquals(
+            listOf("Mario Kart 8 Deluxe [US].xci", "Mario Kart 8 Deluxe.xci"),
+            records
+                .read()
+                .leftOut
+                .map { (key, why) ->
+                    File(key.path).name.also { assertEquals(LeftOut.NO_ID, why) }
+                }.sorted(),
+        )
+        assertEquals(emptyMap(), records.read().withoutFile)
+    }
+
+    /** A file that can't be read is no reason to keep quiet about a save of another game. */
+    @Test
+    fun anotherGamesUnreadableFileDoesNotHideAMissingOne() {
+        switchGame("Resident Evil.xci", "")
+        roms += rom(8, "Resident Evil", "switch")
+        roms += rom(9, "Zelda.nsp", "switch", titleId = ZELDA)
+        put("$peanutsSaves/$ZELDA/save.dat")
+        syncPeanuts()
+        assertEquals(mapOf(peanuts to listOf("Zelda.nsp")), records.read().withoutFile)
     }
 
     /** RomM and sigil call these Switch games, but Peanuts Native doesn't play them. */

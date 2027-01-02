@@ -136,6 +136,8 @@ upload this save over the one in RomM. It handles it as a conflict and asks you.
    function of B depends on the save on the device:
    - If it did not change, B is Not now. The game starts with it, and nothing changes in RomM.
    - If it also changed, B is Keep this one. The next sync uploads it as the newest save.
+
+   You can also go to an answer with the D-pad. A then gives that answer.
 4. The emulator continues after you answer, or after 45 seconds without an answer.
 
 The popup ignores buttons for the first 0.7 seconds, because a press then can be for the emulator.
@@ -332,6 +334,8 @@ You then have three choices:
   that you set.
 - Press X to decide later.
 
+You can also go to an answer with the D-pad. A then gives that answer, and the button list shows it.
+
 RomM keeps no older save states. If you keep the device's state, it replaces RomM's
 state permanently.
 
@@ -375,6 +379,14 @@ search, or you show only the games that are not backed up.
   SaveHalla copies it here if the emulator can read it. In Back up only, open Older saves and choose
   Restore to get it.
 - If a save waits to sync, the details give the reason.
+- If a game in RomM has a save on this device, but SaveHalla cannot find the game file, a line above
+  the games tells you. If you still have the file, add its folder in Settings. If the save went to RomM
+  before you deleted the file, there is no such line.
+
+The sentence at the top is about the saves that SaveHalla knows. For an emulator that plays systems
+that SaveHalla cannot back up, such as RetroArch, the Emulators screen names some of these systems.
+It also names the saves whose game SaveHalla does not know. If you still have such a game, add its
+folder in Settings, then play the game once.
 
 Select a game to see the times of its latest save and its latest save state, on this device and in
 RomM. The Details button also shows:
@@ -610,7 +622,7 @@ same name, SaveHalla does not send the game, and the details of the game show a 
   - games for which you answered "Which game is this?"
   - games that are folders
   - games that you installed in an emulator
-  - playlists with more than one disc
+  - playlists (`.m3u`). The details of such a game tell you this.
 - SaveHalla uploads a cue or gdi sheet first. It uploads the track files after RomM lists the game.
 - After the upload, SaveHalla asks RomM to scan that system, so that RomM shows the game. It looks
   again after 15 minutes. If RomM does not allow the scan, the details of the game show that the upload
@@ -723,8 +735,9 @@ The logs do not contain the RomM address or the token.
 
 ## argosy-sigil
 
-[argosy-sigil](../android/app/src/main/assets/licenses/sigil-LICENSE.txt) identifies game files, and
-finds and copies emulator saves. SaveHalla contains version 2.3.0 without changes, and
+[argosy-sigil](https://github.com/rommapp/argosy-sigil) identifies game files, and finds and copies
+emulator saves. Its licence is [MPL-2.0](../android/app/src/main/assets/licenses/sigil-LICENSE.txt), and
+"Licences" in Settings shows the licence of each library in SaveHalla. SaveHalla contains version 2.3.0 without changes, and
 `scripts/verify-sigil.sh` checks its SHA-256.
 
 Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain

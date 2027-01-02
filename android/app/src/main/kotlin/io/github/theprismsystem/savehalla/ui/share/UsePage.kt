@@ -17,7 +17,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,10 +34,11 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.shell.AppSwitch
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.status.Page
 import io.github.theprismsystem.savehalla.ui.status.PanelState
-import io.github.theprismsystem.savehalla.ui.status.Small
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -143,7 +143,7 @@ private fun Emulator(
         Column(Modifier.weight(1f)) {
             Text(row.name, style = MaterialTheme.typography.labelLarge, color = Tokens.Text)
             val failed = row.outcome != null && !has
-            Small(detail(row, state.same), if (failed) Tokens.Error else Tokens.TextSecondary)
+            Small(detail(row, state.same), color = if (failed) Tokens.Error else Tokens.TextSecondary)
         }
         row.atMs?.let { Small(time(it, now)) }
         if (row.has == ShareTarget.Has.NO_SAVE) Small(stringResource(R.string.use_no_save))
@@ -190,11 +190,7 @@ private fun KeepSame(
         Text(stringResource(R.string.use_keep), style = MaterialTheme.typography.labelLarge, color = Tokens.Text)
         Small(stringResource(R.string.use_keep_detail))
     }
-    Switch(
-        state.same,
-        onCheckedChange = null,
-        colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
-    )
+    AppSwitch(state.same)
 }
 
 /** Marks the line the gamepad is on, and keeps it in view. */

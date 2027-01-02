@@ -1,14 +1,10 @@
 package io.github.theprismsystem.savehalla.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +13,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.update.AutoBlock
+import io.github.theprismsystem.savehalla.ui.shell.AppSwitch
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 import io.github.theprismsystem.savehalla.ui.update.ProgressBar
@@ -41,7 +40,7 @@ internal fun UpdateRow(
                 ProgressBar(step, Modifier.fillMaxWidth().padding(top = 8.dp))
             } else if (problem != null) {
                 val text = stringResource(problemText(problem))
-                Text(text, style = MaterialTheme.typography.bodySmall, color = Tokens.Error)
+                Small(text, color = Tokens.Error)
             }
         },
     ) {
@@ -51,9 +50,7 @@ internal fun UpdateRow(
             Button(actions.onOpen) { Text(stringResource(label)) }
         } else {
             val label = if (problem == null) R.string.action_check_now else R.string.action_try_again
-            OutlinedButton(actions.onCheck, border = BorderStroke(1.dp, Tokens.Primary)) {
-                Text(stringResource(label), color = Tokens.LinkPressed)
-            }
+            SecondaryButton(stringResource(label), actions.onCheck)
         }
     }
 }
@@ -92,11 +89,6 @@ internal fun AutoUpdateRow(
         stringResource(help),
         Modifier.toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     ) {
-        Switch(
-            on,
-            null,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
-        )
+        AppSwitch(on, enabled = enabled)
     }
 }

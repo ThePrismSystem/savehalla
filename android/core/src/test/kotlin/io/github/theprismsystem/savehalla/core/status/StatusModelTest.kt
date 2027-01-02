@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.askingFor
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
@@ -193,6 +194,10 @@ class StatusModelTest {
         val settings = Settings(watched = setOf("org.dolphinemu.dolphinemu"))
         assertEquals(2, StatusModel.needsAnswer(pending, records, settings))
         assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords(), settings))
+        // Nothing acts on an answer while the emulator is off.
+        assertEquals(0, StatusModel.needsAnswer(pending, records, Settings()))
+        assertEquals(records, records.askingFor(settings.watched))
+        assertEquals(SyncRecords(), records.askingFor(emptySet()))
     }
 
     @Test
@@ -212,6 +217,69 @@ class StatusModelTest {
         assertEquals(Summary.LeftOut(2), StatusModel.summary(some))
         assertEquals(Summary.LeftOut(2), StatusModel.summary(some.copy(anythingUploaded = false)))
         assertEquals(Summary.Waiting(1), StatusModel.summary(some.copy(waiting = 1)))
+    }
+
+    /** The game's file is in no folder that SaveHalla knows, so no row of a game counts it. */
+    @Test
+    fun aSaveWhoseGameFileIsMissingIsNotCalledBackedUp() {
+        assertEquals(Summary.LeftOut(3), StatusModel.summary(calm.copy(leftOut = 2, withoutFile = 1)))
+        assertEquals(Summary.LeftOut(1), StatusModel.summary(calm.copy(withoutFile = 1, anythingUploaded = false)))
+        val records = SyncRecords(withoutFile = mapOf("org.a" to listOf("Daxter", "Ys"), "org.b" to listOf("Ys")))
+        assertEquals(2, StatusModel.withoutFile(records, setOf("org.a", "org.b")))
+        assertEquals(1, StatusModel.withoutFile(records, setOf("org.b")))
+        assertEquals(0, StatusModel.withoutFile(records, emptySet()))
+    }
+
+    /** The count comes from the rows that the list shows, without those the player chose by turning an emulator off. */
+    @Test
+    fun eachGameThatIsNotBackedUpCountsOnce() {
+        val row = { path: String, kind: RowKind, reason: NotBackedUp? ->
+            StatusRow(path, "a.emu", path, "A", kind, reason = reason)
+        }
+        val rows =
+            listOf(
+                row("/g/1", RowKind.LEFT_OUT, NotBackedUp.NO_ID),
+                row("/g/1", RowKind.LEFT_OUT, NotBackedUp.SHARED_NAME),
+                row("/g/2", RowKind.NOT_IN_ROMM, NotBackedUp.NOT_IN_ROMM),
+                row("/g/3", RowKind.LEFT_OUT, NotBackedUp.EMULATOR_OFF),
+                row("/g/4", RowKind.UPLOADED, null),
+            )
+        assertEquals(2, StatusModel.leftOut(rows))
+        assertEquals(0, StatusModel.leftOut(rows.takeLast(2)))
+    }
+
+    /**
+     * Each combination of what can be going on. What is more urgent hides the rest. This is only the order: the
+     * counts have tests of their own.
+     */
+    @Test
+    fun allInRommIsSaidOnlyWhenNothingElseIs() {
+        val states =
+            listOf<Pair<Summary, (StatusInput) -> StatusInput>>(
+                Summary.SignedOut to { it.copy(signedOut = true) },
+                Summary.HelperStopped to { it.copy(helperRunning = false) },
+                Summary.NoFilesAccess to { it.copy(filesAccess = false) },
+                Summary.NeedsAnswer(1) to { it.copy(needsAnswer = 1) },
+                Summary.Failing(1) to { it.copy(failing = 1) },
+                Summary.Scanning(5) to { it.copy(scanned = 5) },
+                Summary.Uploading(listOf("A")) to { it.copy(uploading = listOf("A")) },
+                Summary.Checking(listOf("B")) to { it.copy(checking = listOf("B")) },
+                Summary.Waiting(1) to { it.copy(waiting = 1) },
+                Summary.Noted(1) to { it.copy(noted = 1) },
+                Summary.LeftOut(1) to { it.copy(leftOut = it.leftOut + 1) },
+                Summary.LeftOut(1) to { it.copy(withoutFile = it.withoutFile + 1) },
+            )
+        for (bits in 0 until (1 shl states.size)) {
+            val chosen = states.filterIndexed { index, _ -> bits shr index and 1 == 1 }
+            val input = chosen.fold(calm) { input, (_, change) -> change(input) }
+            val expected =
+                when {
+                    chosen.isEmpty() -> Summary.AllInRomm
+                    chosen.all { it.first is Summary.LeftOut } -> Summary.LeftOut(chosen.size)
+                    else -> chosen.first().first
+                }
+            assertEquals(expected, StatusModel.summary(input), input.toString())
+        }
     }
 
     @Test

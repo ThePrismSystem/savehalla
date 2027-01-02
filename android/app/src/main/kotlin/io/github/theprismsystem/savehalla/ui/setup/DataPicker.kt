@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
 import android.os.Environment
+import io.github.theprismsystem.savehalla.core.data.DataTrouble
 import io.github.theprismsystem.savehalla.core.data.FoundData
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -19,8 +20,10 @@ data class DataUi(
     val filesAccess: Boolean = false,
     /** The folder in use, or null while the data is private. */
     val folder: String? = null,
-    /** [folder] can't be opened now. */
-    val missing: Boolean = false,
+    /** What is wrong with [folder] now. */
+    val trouble: DataTrouble? = null,
+    /** The files that couldn't be read when the data was restored. */
+    val unreadable: List<String> = emptyList(),
     /** The data of an earlier install in the folder just picked. The setup asks what to do with it. */
     val found: FoundData? = null,
     val working: Boolean = false,
@@ -53,9 +56,12 @@ class DataPicker(
 
     private fun look() {
         val folder = graph.data.current?.path
-        val missing = graph.data.missing != null
+        val trouble = DataTrouble.of(graph.data)
+        val unreadable = graph.data.unreadable
         val access = Environment.isExternalStorageManager()
-        current.update { it.copy(filesAccess = access, folder = folder, missing = missing) }
+        current.update {
+            it.copy(filesAccess = access, folder = folder, trouble = trouble, unreadable = unreadable)
+        }
     }
 
     fun keepPrivate() = work { graph.data.use(null) }

@@ -85,10 +85,11 @@ fun AppShell(
 @Composable
 internal fun TitleRow(
     mode: SyncMode,
+    modifier: Modifier = Modifier,
     end: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        modifier.heightIn(min = 34.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -98,11 +99,9 @@ internal fun TitleRow(
             color = Tokens.Ground,
             border = BorderStroke(1.dp, Tokens.Outline),
         ) {
-            Text(
+            Small(
                 stringResource(modeName(mode)),
-                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
         end()

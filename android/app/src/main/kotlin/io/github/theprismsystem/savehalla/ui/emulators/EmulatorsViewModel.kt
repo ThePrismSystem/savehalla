@@ -1,16 +1,15 @@
 package io.github.theprismsystem.savehalla.ui.emulators
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorCatalog
 import io.github.theprismsystem.savehalla.core.emulators.EmulatorFacts
 import io.github.theprismsystem.savehalla.core.emulators.InstalledEmulators
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.PackageVersions
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,8 +23,7 @@ import kotlinx.coroutines.launch
 /** Installed emulators, which ones are watched, and their profiles. */
 class EmulatorsViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val catalogNames by lazy { EmulatorCatalog.names() }
     private val changes = MutableStateFlow(0)
     private val ticks = tickEvery(TICK_MS)
@@ -33,7 +31,8 @@ class EmulatorsViewModel(
     val state: StateFlow<EmulatorsUiState?> =
         combine(ticks, changes) { _, _ -> build() }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            .lasting()
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private fun build(): EmulatorsUiState {
         val settings = graph.settings.read()
@@ -51,6 +50,7 @@ class EmulatorsViewModel(
                 records.profileChoices,
                 records.ownSync,
                 records.withoutFile,
+                UnknownNames.inAll(records),
                 records.notSetUp,
             )
         val (supported, unsupported) =
@@ -95,7 +95,7 @@ class EmulatorsViewModel(
         packages: Set<String>,
         watched: (Set<String>) -> Set<String>,
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             val settings = graph.settings.update { it.copy(watched = watched(it.watched)) }
             if (settings.backupStarted) StartHelperWorker.enqueue(getApplication())
             packages.filter(settings::backsUp).forEach {
@@ -131,7 +131,7 @@ class EmulatorsViewModel(
         pkg: String,
         profile: String,
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             graph.settings.update { it.copy(profiles = it.profiles + (pkg to profile)) }
             // The emulator's backups waited for this answer.
             SyncEmulatorWorker.enqueue(getApplication(), pkg)

@@ -17,6 +17,16 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla now syncs Asterwake games in `.xci`, `.nsz` and `.xcz` files.
 - SaveHalla now finds PlayStation games in `.bin` files without a `.cue` file for DuckStation.
 - SaveHalla now looks for games in the game folders that you chose in hakuX, XenDroid and XenDroid+.
+- Settings now has a Licences page. It names the libraries in SaveHalla, with their licences.
+- The Emulators screen now names systems in RetroArch that SaveHalla cannot back up yet, such as SNES and NES.
+- The Emulators screen now names the saves that SaveHalla does not back up because it does not know their games
+  or does not support their systems.
+- The Status screen now tells you if your sign-in to RomM ends in less than 7 days, if SaveHalla cannot copy its
+  data to your folder, or if it could not read the games in RomM for more than a day. Settings shows when the
+  sign-in ends.
+- If SaveHalla could not read some of the data that you restored, Settings now names the files.
+- If you let SaveHalla upload games, the details of a playlist (`.m3u`) now tell you that SaveHalla cannot send it.
+- If SaveHalla cannot find the game file of a save, the Status screen now tells you, and tells you what to do.
 
 ### Changed
 
@@ -47,9 +57,16 @@ All notable changes to SaveHalla are documented in this file. The format follows
   both games in RomM.
 - If RetroArch keeps the save states of two games in the same files, SaveHalla now leaves those states alone and
   tells you.
+- On the questions about two different saves, A now gives the answer that you select with the D-pad. Before, A
+  always used the save in RomM. If you select nothing, it still does.
+- The Status screen and the notification no longer say that every save on the device is in RomM. They now say
+  this only of the saves that SaveHalla found a game for.
+- On a narrow screen, choices that do not fit beside each other are now below each other.
 
 ### Fixed
 
+- On a small screen, the "Update ready" button is readable again and leaves room for the older saves of a
+  game.
 - Setup now tells you to allow SaveHalla in KernelSU or APatch first. These apps hide root until you do.
 - If the root helper does not start, the Status screen, Settings and the notification now show why.
 - You can now open long notifications to read all of their text.
@@ -163,6 +180,12 @@ All notable changes to SaveHalla are documented in this file. The format follows
   save without this data. Update SaveHalla on all your devices before you sync these games again.
 - If another app uploaded an Xbox save in a form that SaveHalla cannot use, SaveHalla now tells you and does not
   change the save on the device.
+- If the storage of the device is full, SaveHalla now tells you. Before, it closed when you changed a setting
+  or answered a question.
+- The Status screen now notices when the root helper stops, also if the notification is off.
+- If you turn off an emulator, SaveHalla no longer counts its open questions about two different saves.
+  The row of such a game says that the emulator is off. Before, it showed the save as synced.
+- If the device has no page to let SaveHalla install updates, SaveHalla now tells you. Before, it closed.
 
 ## [0.1.0-beta.1] - 2027-01-02
 

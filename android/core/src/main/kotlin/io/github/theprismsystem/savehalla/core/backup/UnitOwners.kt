@@ -34,24 +34,21 @@ class OwnSavesRestorer(
                 // On a card file, sigil can't keep a game and a mod with the same ID apart.
                 owners.of(collect.game.platform, unit, collect.game.maker.takeIf { collect.options[SLOT] != CARD_FILE })
             } catch (e: IOException) {
-                return RestoreResult.Refused(Refusal.Other(UNREADABLE, e.message))
+                return RestoreResult.Refused(Refusal.Unopened(e.message))
             }
         // Sigil compares the IDs as they are, and so does this.
         val own = collect.discIds + collect.game.titleId
         return if (ids.isEmpty() || ids.any { it in own }) {
             sigil.restore(request, unit)
         } else {
-            RestoreResult.Refused(Refusal.of(NO_SAVES))
+            RestoreResult.Refused(Refusal.OtherGames)
         }
     }
 
     private companion object {
-        const val NO_SAVES = "NOT_FOUND"
-
         /** Dolphin's setting for card A, and its value for a card file. Otherwise it is a GCI folder. */
         const val SLOT = "SlotA"
         const val CARD_FILE = "1"
-        const val UNREADABLE = "UNSUPPORTED_FORMAT"
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,7 +83,7 @@ internal fun StatusTitle(
 ) {
     BoxWithConstraints {
         if (maxWidth >= ONE_LINE_DP.dp) {
-            TitleRow(mode) {
+            TitleRow(mode, Modifier.fillMaxWidth()) {
                 onUpdate?.let { UpdateReady(it) }
                 Spacer(Modifier.weight(1f))
                 // Gives way to the button, or the filters would run off the row.
@@ -91,7 +92,14 @@ internal fun StatusTitle(
             }
         } else {
             Column {
-                TitleRow(mode) { onUpdate?.let { UpdateReady(it) } }
+                // Under the name where the row is full, or the button would get no width.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TitleRow(mode)
+                    onUpdate?.let { UpdateReady(it) }
+                }
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

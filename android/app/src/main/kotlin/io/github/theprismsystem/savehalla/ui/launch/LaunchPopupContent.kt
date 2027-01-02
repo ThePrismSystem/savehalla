@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,10 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -27,7 +28,11 @@ import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.conflict.UploadDateNote
 import io.github.theprismsystem.savehalla.ui.conflict.rommFooter
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
+import io.github.theprismsystem.savehalla.ui.shell.FocusedAnswer
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
+import io.github.theprismsystem.savehalla.ui.shell.answer
 import io.github.theprismsystem.savehalla.ui.status.SlotCard
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -51,13 +56,20 @@ data class LaunchUi(
     val keepsBackups: Boolean = false,
 )
 
-/** Offers RomM's newer saves over the starting emulator. The popup's window takes A and B. */
+/** The answers of the popup, in the order of their buttons. */
+internal val LAUNCH_ANSWERS = listOf(Choice.KEEP_ROMM, Choice.KEEP_DEVICE)
+
+/**
+ * Offers RomM's newer saves over the starting emulator. The popup's window takes A, which gives the [focused]
+ * answer, and B.
+ */
 @Composable
 fun LaunchPopupContent(
     ui: LaunchUi,
     now: Long,
     onAnswer: (Choice) -> Unit,
     modifier: Modifier = Modifier,
+    focused: FocusedAnswer = remember { FocusedAnswer() },
 ) {
     val useRomm = stringResource(R.string.launch_use_romm)
     // Without a change here there's no save to keep over RomM's: B only skips it for now.
@@ -81,14 +93,16 @@ fun LaunchPopupContent(
                     color = Tokens.Text,
                 )
                 ui.games.forEach { Game(it, now, ui.keepsBackups) }
-                Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button({ onAnswer(Choice.KEEP_ROMM) }) { Text(useRomm) }
-                    OutlinedButton({ onAnswer(Choice.KEEP_DEVICE) }, border = BorderStroke(1.dp, Tokens.Primary)) {
-                        Text(keepHere, color = Tokens.LinkPressed)
-                    }
+                FlowRow(
+                    Modifier.padding(top = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button({ onAnswer(Choice.KEEP_ROMM) }, Modifier.answer(focused, 0)) { Text(useRomm) }
+                    SecondaryButton(keepHere, { onAnswer(Choice.KEEP_DEVICE) }, Modifier.answer(focused, 1))
                 }
                 ButtonLegend(
-                    listOf(LegendItem("A", useRomm), LegendItem("B", keepHere)),
+                    listOf(LegendItem("A", listOf(useRomm, keepHere)[focused.index]), LegendItem("B", keepHere)),
                     null,
                     Modifier.padding(top = 12.dp),
                 )
@@ -116,11 +130,10 @@ private fun Game(
     }
     if (game.conflict && game.rommEmulator == null) UploadDateNote()
     if (game.conflict) {
-        Text(
+        Small(
             stringResource(if (keepsBackups) R.string.launch_conflict_note_forever else R.string.launch_conflict_note),
-            Modifier.padding(top = 6.dp),
-            style = MaterialTheme.typography.bodySmall,
             color = Tokens.NeedsAnswer,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

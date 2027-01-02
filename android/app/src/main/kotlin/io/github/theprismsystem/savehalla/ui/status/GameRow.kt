@@ -27,13 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -43,10 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.core.status.StatusRow
-import io.github.theprismsystem.savehalla.ui.shell.CONFIRM_KEYS
 import io.github.theprismsystem.savehalla.ui.shell.LIST_ROW_GAP
 import io.github.theprismsystem.savehalla.ui.shell.LIST_ROW_HEIGHT
 import io.github.theprismsystem.savehalla.ui.shell.LIST_ROW_PADDING
+import io.github.theprismsystem.savehalla.ui.shell.onConfirm
+import io.github.theprismsystem.savehalla.ui.shell.showsRing
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /**
@@ -69,7 +65,7 @@ internal fun GameRow(
     val state = shortState(row, now)
     val color = colorOf(row.kind)
     val requester = remember { FocusRequester() }
-    val ring = lines.row?.key == row.key && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val ring = showsRing(lines.row?.key == row.key)
     val shape = RoundedCornerShape(6.dp)
     val (device, romm) = slotsOf(row.kind)
     // One that leaves the list while it has the focus tells nobody.
@@ -88,9 +84,8 @@ internal fun GameRow(
                 lines.onFocus(row, it.isFocused)
                 if (it.isFocused) select(row)
             }.focusable()
-            .onKeyEvent { event ->
-                (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) onOpen(row) }
-            }.pointerInput(row, selected) { detectTapGestures { tap() } }
+            .onConfirm { onOpen(row) }
+            .pointerInput(row, selected) { detectTapGestures { tap() } }
             .semantics(mergeDescendants = true) {
                 needsAnswer = row.kind.asks
                 role = Role.Button

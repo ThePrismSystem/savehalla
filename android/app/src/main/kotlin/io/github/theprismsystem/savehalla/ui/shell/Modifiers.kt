@@ -1,24 +1,17 @@
 package io.github.theprismsystem.savehalla.ui.shell
 
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -30,34 +23,18 @@ fun Modifier.bottomDivider() =
 internal fun Modifier.topDivider() =
     drawBehind { drawLine(Tokens.Divider, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
 
-internal val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+private val CONFIRM_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
-/**
- * A list row with one focus target, so the D-pad can walk every row. A tap or a confirm key runs
- * [onActivate] when there is one, and the row's text reads as one item.
- */
-fun Modifier.focusRow(
-    requester: FocusRequester,
-    interaction: MutableInteractionSource,
-    onActivate: (() -> Unit)?,
-): Modifier =
-    focusRequester(requester)
-        .focusable(interactionSource = interaction)
-        .onKeyEvent { event ->
-            (onActivate != null && event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also {
-                if (it) onActivate?.invoke()
-            }
-        }.pointerInput(onActivate) {
-            detectTapGestures {
-                requester.requestFocus()
-                onActivate?.invoke()
-            }
-        }.semantics(mergeDescendants = true) {
-            if (onActivate != null) {
-                role = Role.Button
-                onClick { true.also { onActivate() } }
-            }
-        }
+/** Runs [act] when the player lets go of a confirm key. */
+internal fun Modifier.onConfirm(act: () -> Unit): Modifier =
+    onKeyEvent { event ->
+        (event.type == KeyEventType.KeyUp && event.key in CONFIRM_KEYS).also { if (it) act() }
+    }
+
+/** Whether something [focused] shows a ring: only while a D-pad or a keyboard is in use. */
+@Composable
+internal fun showsRing(focused: Boolean): Boolean =
+    focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
 
 /**
  * Runs [act] for each fresh press of a button, before anything inside sees it. A held face button

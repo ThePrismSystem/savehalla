@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui
 
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
@@ -7,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -152,6 +155,28 @@ class ConflictScreenDeviceTest {
         rule.runOnIdle {
             assertEquals(listOf(Choice.KEEP_DEVICE, Choice.KEEP_ROMM), answers)
             assertEquals(1, later.size)
+        }
+    }
+
+    /** Sent as Android sends them, as only a real direction key ends the touch mode, in which no button has the focus. */
+    @Test
+    fun aGivesTheAnswerThatTheDirectionsWentTo() {
+        val (answers, later) = show()
+        val keys = InstrumentationRegistry.getInstrumentation()
+        val keepDevice = rule.onNode(hasText(text(R.string.conflict_keep_device)) and hasClickAction())
+        rule.onNodeWithText("A ${text(R.string.conflict_keep_romm)}").assertIsDisplayed()
+        // The first one enters the answers. On a narrow screen they are under each other.
+        listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN).forEach {
+            val there = keepDevice.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+            if (!there) keys.sendKeyDownUpSync(it)
+            rule.waitForIdle()
+        }
+        keepDevice.assertIsFocused()
+        rule.onNodeWithText("A ${text(R.string.conflict_keep_device)}").assertIsDisplayed()
+        keys.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+        rule.runOnIdle {
+            assertEquals(listOf(Choice.KEEP_DEVICE), answers)
+            assertEquals(0, later.size)
         }
     }
 

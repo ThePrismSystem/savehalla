@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +37,8 @@ import io.github.theprismsystem.savehalla.core.signin.ServerCheckResult
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsActions
 import io.github.theprismsystem.savehalla.ui.emulators.EmulatorsUiState
+import io.github.theprismsystem.savehalla.ui.shell.PrimaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** Where RomM sign-in stands. */
@@ -161,11 +161,7 @@ fun SetupFlow(
 private fun Intro() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = Tokens.Text)
-        Text(
-            stringResource(R.string.setup_intro),
-            style = MaterialTheme.typography.bodySmall,
-            color = Tokens.TextSecondary,
-        )
+        Small(stringResource(R.string.setup_intro))
     }
 }
 
@@ -254,21 +250,6 @@ private fun BottomButton(
         SetupStep.FIRST_SYNC -> PrimaryButton(stringResource(R.string.action_go_to_status), actions.onContinue)
         else -> Unit
     }
-}
-
-@Composable
-internal fun PrimaryButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Button(
-        onClick,
-        modifier,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = Tokens.Primary, contentColor = Tokens.Ground),
-    ) { Text(label) }
 }
 
 @Composable

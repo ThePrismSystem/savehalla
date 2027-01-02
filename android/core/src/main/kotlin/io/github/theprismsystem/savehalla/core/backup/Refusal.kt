@@ -53,7 +53,24 @@ sealed interface Refusal {
     /** Another client uploaded an Xbox save with signatures that no console has, to be made again for this one. */
     data object SignedElsewhere : Refusal {
         override val message get() =
-            "Another app uploaded this Xbox save in a form that SaveHalla can't use"
+            "Another app uploaded this Xbox save in a form that SaveHalla can't use. Restore an older save, or play " +
+                "on with the save on this device."
+    }
+
+    /** The save to restore has saves of other games only. */
+    data object OtherGames : Refusal {
+        override val message get() =
+            "The save to restore holds only saves of other games, so SaveHalla didn't use it. Restore an older " +
+                "save, or play on with the save on this device."
+    }
+
+    /** The save to restore can't be opened, for [problem]. */
+    data class Unopened(
+        val problem: String?,
+    ) : Refusal {
+        override val message get() =
+            "SaveHalla can't open the save to restore" + problem?.let { " ($it)" }.orEmpty() +
+                ". Restore an older save, or play on with the save on this device."
     }
 
     /** SaveHalla wrote nothing, as [message] says. */

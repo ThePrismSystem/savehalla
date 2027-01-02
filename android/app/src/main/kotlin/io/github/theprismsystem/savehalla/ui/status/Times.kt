@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.status
 
+import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,14 @@ internal fun time(
         DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
     }
 }
+
+/** The day and time of [ms], for what isn't about to happen. */
+internal fun Context.dateOf(ms: Long): String =
+    DateUtils.formatDateTime(
+        this,
+        ms,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+    )
 
 /** [time] for a slot's large numbers, with the AM or PM marker set small so it stays on one line. */
 @Composable

@@ -50,9 +50,21 @@ class SetupSignIn(
         job?.cancel()
     }
 
-    private fun start(work: suspend CoroutineScope.() -> Unit) {
+    /** Does [work], and goes back to the address [typed] when it can't read or write a file. */
+    private fun start(
+        typed: String,
+        work: suspend CoroutineScope.() -> Unit,
+    ) {
         cancel()
-        job = scope.launch(Dispatchers.IO, block = work)
+        job =
+            scope.launch(Dispatchers.IO) {
+                try {
+                    work()
+                } catch (e: IOException) {
+                    current.show(coroutineContext, SignInUi.Address(typed))
+                    throw e
+                }
+            }
     }
 
     /** Starts from the address used last, if any. */
@@ -89,7 +101,7 @@ class SetupSignIn(
     ) {
         cancel()
         current.value = SignInUi.Address(typed, checking = true)
-        start {
+        start(typed) {
             val result =
                 server?.let { address -> ServerCheck.find(address) { graph.signInClient(it).heartbeat() } }
                     ?: ServerCheckResult.Unreachable
@@ -104,7 +116,7 @@ class SetupSignIn(
 
     fun newCode() {
         val server = (current.value as? SignInUi.Expired)?.server ?: return
-        start { ServerAddress.candidates(server).firstOrNull()?.let { signIn(it) } }
+        start(server) { ServerAddress.candidates(server).firstOrNull()?.let { signIn(it) } }
     }
 
     fun tryAgain() {
