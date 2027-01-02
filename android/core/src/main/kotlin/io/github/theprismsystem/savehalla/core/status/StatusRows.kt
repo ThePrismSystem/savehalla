@@ -35,8 +35,8 @@ data class StatusRow(
     val title: String,
     val emulator: String,
     val kind: RowKind,
-    val atMs: Long?,
-    val retryAtMs: Long?,
+    val atMs: Long? = null,
+    val retryAtMs: Long? = null,
     val candidates: Int = 0,
     val slot: Int? = null,
     /** The conflict a CONFLICT row asks about. */
@@ -195,8 +195,6 @@ object StatusRows {
                     title = stemOf(it.path),
                     emulator = nameOf(it.pkg),
                     kind = RowKind.UPLOADING,
-                    atMs = null,
-                    retryAtMs = null,
                 )
             }
         val idle =
@@ -227,8 +225,6 @@ object StatusRows {
                             .sortedBy { it.lowercase() }
                             .joinToString(" + "),
                     kind = RowKind.WHICH_SAVES,
-                    atMs = null,
-                    retryAtMs = null,
                     candidates = question.choices.size,
                 )
             }.sortedBy { it.title.lowercase() }
@@ -284,8 +280,6 @@ object StatusRows {
                 game.title,
                 game.group,
                 first,
-                null,
-                null,
                 problem = game.stopped.takeIf { first == RowKind.QUEUED },
             )
         // A game that synced before can be left out since. What happens now, or went wrong, comes first.
@@ -315,7 +309,7 @@ object StatusRows {
 
     private fun reasonOf(game: GameRow): NotBackedUp? =
         when {
-            game.leftOut != null -> NotBackedUp.valueOf(game.leftOut.name)
+            game.leftOut != null -> game.leftOut.reason
             game.noCore -> NotBackedUp.NO_CORE
             game.match == MatchResult.NotInRomm -> NotBackedUp.NOT_IN_ROMM
             else -> null
@@ -353,8 +347,6 @@ object StatusRows {
                         title = stemOf(path),
                         emulator = asking[path]?.let(nameOf).orEmpty(),
                         kind = RowKind.WHICH_GAME,
-                        atMs = null,
-                        retryAtMs = null,
                         candidates = it.candidates.size,
                     )
                 }
@@ -367,8 +359,6 @@ object StatusRows {
                     title = title(it.path, matches[it.path]),
                     emulator = nameOf(it.pkg),
                     kind = RowKind.CONFLICT,
-                    atMs = null,
-                    retryAtMs = null,
                     slot = it.slot,
                     conflict = it.key,
                 )
@@ -381,8 +371,6 @@ object StatusRows {
                     title = title(key.path, matches[key.path]),
                     emulator = nameOf(key.pkg),
                     kind = RowKind.WHICH_CORE,
-                    atMs = null,
-                    retryAtMs = null,
                     candidates = choices.size,
                 )
             }
@@ -403,8 +391,6 @@ object StatusRows {
         title = save.shownName,
         emulator = emulator,
         kind = RowKind.WHICH_SAVE,
-        atMs = null,
-        retryAtMs = null,
         cardSaves = listOf(save),
     )
 
@@ -447,7 +433,8 @@ object StatusRows {
                 match == MatchResult.NotInRomm -> RowKind.NOT_IN_ROMM
                 key.pkg in activity.queued -> RowKind.QUEUED
                 pulled != null -> RowKind.DOWNLOADED
-                else -> RowKind.UPLOADED
+                record.hasSynced -> RowKind.UPLOADED
+                else -> RowKind.QUEUED
             }
         val retryAt = if (kind == RowKind.FAILED) activity.nextCheckMs else retry
         return StatusRow(
@@ -467,3 +454,17 @@ object StatusRows {
         match: MatchResult?,
     ) = gameTitle((match as? MatchResult.Matched)?.rom, path)
 }
+
+private val LeftOut.reason: NotBackedUp
+    get() =
+        when (this) {
+            LeftOut.NO_ID -> NotBackedUp.NO_ID
+            LeftOut.HISTORY_UNREADABLE -> NotBackedUp.HISTORY_UNREADABLE
+            LeftOut.NO_CORE_INFO -> NotBackedUp.NO_CORE_INFO
+            LeftOut.SHARED_FOLDER -> NotBackedUp.SHARED_FOLDER
+            LeftOut.NO_CORE_FOLDER -> NotBackedUp.NO_CORE_FOLDER
+            LeftOut.NEWER_IN_APP -> NotBackedUp.NEWER_IN_APP
+            LeftOut.OTHER_FORMAT -> NotBackedUp.OTHER_FORMAT
+            LeftOut.NO_CARD -> NotBackedUp.NO_CARD
+            LeftOut.ARCHIVE -> NotBackedUp.ARCHIVE
+        }

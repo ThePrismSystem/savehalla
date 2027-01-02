@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.status
 import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -122,6 +123,17 @@ class StatusRowsTest {
             recent.map { it.path to it.kind },
         )
         assertEquals("Dolphin", recent[1].emulator)
+    }
+
+    @Test
+    fun aGameIsOnlyInRommOnceSomethingOfItSynced() {
+        fun kindOf(record: GameRecord) = rows(mapOf(key("/g/a.iso") to record)).second.single().kind
+        assertEquals(RowKind.QUEUED, kindOf(GameRecord(1)))
+        assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, contentHash = "ab")))
+        assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, states = mapOf("a.s01" to StateRecord(1, "ab")))))
+        assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, pulledSaveId = 7)))
+        assertEquals(RowKind.UPLOADED, kindOf(GameRecord(1, uploadedAtMs = 7)))
+        assertEquals(RowKind.DOWNLOADED, kindOf(GameRecord(1, pulledAtMs = 7)))
     }
 
     @Test

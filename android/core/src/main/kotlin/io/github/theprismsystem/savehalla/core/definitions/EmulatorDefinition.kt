@@ -81,6 +81,8 @@ data class EmulatorDefinition(
     val gamePreferences: GamePreferences? = null,
     /** Saves the emulator can have that SaveHalla doesn't back up, and what to tell the player of them. */
     val unread: List<UnreadSaves> = emptyList(),
+    /** Systems it plays whose saves SaveHalla doesn't back up, as the player knows them. */
+    val leftOutSystems: List<String> = emptyList(),
     /** Platforms whose games it opens from a zip or 7z as well. */
     val zipped: List<String> = emptyList(),
     /** A candidate save root with nothing in it is passed over, as the emulator itself does. */

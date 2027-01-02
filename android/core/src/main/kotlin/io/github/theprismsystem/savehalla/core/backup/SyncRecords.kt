@@ -126,6 +126,7 @@ fun SyncRecords.askingFor(watched: Set<String>): SyncRecords =
     copy(
         coreQuestions = coreQuestions.filterKeys { it.pkg in watched },
         unclaimed = unclaimed.filter { it.pkg in watched },
+        conflicts = conflicts.filterKeys { it.game.pkg in watched },
     )
 
 /** Sigil's [state], in base64, that marks a restore as stopped partway, and whose saves it's about. */
@@ -205,6 +206,10 @@ data class GameRecord(
 ) {
     /** What to tell the player of [errors]. */
     val problem: String? get() = errors.all.firstOrNull()
+
+    /** Whether a save or state of the game was ever the same here and in RomM. */
+    val hasSynced: Boolean
+        get() = contentHash != null || pulledSaveId != null || inRommAtMs != null || states.isNotEmpty()
 
     /** When a save or state last went to RomM. */
     val sentAtMs: Long? get() = (states.values.map { it.rommAtMs } + uploadedAtMs).filterNotNull().maxOrNull()

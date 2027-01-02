@@ -99,6 +99,14 @@
     "com.retroarch.quest": "retroarch"
   },
   "perCore": true,
+  "leftOutSystems": [
+    "SNES",
+    "NES",
+    "PC Engine",
+    "Neo Geo Pocket",
+    "WonderSwan",
+    "Lynx"
+  ],
   "sources": [
     "pkg/android/phoenix-common/src/com/retroarch/browser/preferences/util/UserPreferences.java: retroarch.cfg sits in getExternalFilesDir(null) when it exists there, else in filesDir",
     "frontend/drivers/platform_unix.c (Android): saves and states default to saves/ and states/ beside it; history and core info sit in the app's data folder",

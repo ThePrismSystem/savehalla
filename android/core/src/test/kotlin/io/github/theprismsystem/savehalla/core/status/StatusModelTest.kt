@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.askingFor
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import kotlin.test.Test
@@ -193,6 +194,10 @@ class StatusModelTest {
         val settings = Settings(watched = setOf("org.dolphinemu.dolphinemu"))
         assertEquals(2, StatusModel.needsAnswer(pending, records, settings))
         assertEquals(1, StatusModel.needsAnswer(pending, SyncRecords(), settings))
+        // Nothing acts on an answer while the emulator is off.
+        assertEquals(0, StatusModel.needsAnswer(pending, records, Settings()))
+        assertEquals(records, records.askingFor(settings.watched))
+        assertEquals(SyncRecords(), records.askingFor(emptySet()))
     }
 
     @Test
@@ -212,6 +217,17 @@ class StatusModelTest {
         assertEquals(Summary.LeftOut(2), StatusModel.summary(some))
         assertEquals(Summary.LeftOut(2), StatusModel.summary(some.copy(anythingUploaded = false)))
         assertEquals(Summary.Waiting(1), StatusModel.summary(some.copy(waiting = 1)))
+    }
+
+    /** The game's file is in no folder that SaveHalla knows, so no row of a game counts it. */
+    @Test
+    fun aSaveWhoseGameFileIsMissingIsNotCalledBackedUp() {
+        assertEquals(Summary.LeftOut(3), StatusModel.summary(calm.copy(leftOut = 2, withoutFile = 1)))
+        assertEquals(Summary.LeftOut(1), StatusModel.summary(calm.copy(withoutFile = 1, anythingUploaded = false)))
+        val records = SyncRecords(withoutFile = mapOf("org.a" to listOf("Daxter", "Ys"), "org.b" to listOf("Ys")))
+        assertEquals(2, StatusModel.withoutFile(records, setOf("org.a", "org.b")))
+        assertEquals(1, StatusModel.withoutFile(records, setOf("org.b")))
+        assertEquals(0, StatusModel.withoutFile(records, emptySet()))
     }
 
     @Test

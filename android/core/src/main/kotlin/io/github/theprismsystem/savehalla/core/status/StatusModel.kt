@@ -22,6 +22,8 @@ data class StatusInput(
     val filesAccess: Boolean,
     /** Games in RomM whose saves can't be backed up. */
     val leftOut: Int = 0,
+    /** Games with a save here whose file is in no folder SaveHalla knows, so no list has them. */
+    val withoutFile: Int = 0,
     /** While the first scan of the game folders runs, how many games it has found. */
     val scanned: Int? = null,
     /** Emulators the player should look at, though their last sync finished. */
@@ -56,6 +58,7 @@ data class PendingAnswers(
 }
 
 sealed interface Summary {
+    /** What SaveHalla found a game for is in RomM. The device can have saves that it knows nothing of. */
     data object AllInRomm : Summary
 
     data class Uploading(
@@ -88,7 +91,7 @@ sealed interface Summary {
         val count: Int,
     ) : Summary
 
-    /** Everything that can be is in RomM, but the saves of [count] games can't be backed up. */
+    /** Nothing waits, but the saves of [count] games can't be backed up. */
     data class LeftOut(
         val count: Int,
     ) : Summary
@@ -117,7 +120,8 @@ object StatusModel {
         shares: ShareRecords = ShareRecords(),
     ): Int =
         shares.openQuestions(settings).size +
-            pending.askingFor(settings.watched).count + records.conflicts.size +
+            pending.askingFor(settings.watched).count +
+            records.conflicts.keys.count { it.game.pkg in settings.watched } +
             records.openCoreQuestions.keys.count { it.pkg in settings.watched } +
             records.unclaimed.count { it.pkg in settings.watched } +
             records.profileChoices.count { (pkg, choices) ->
@@ -138,6 +142,18 @@ object StatusModel {
         watched: Set<String>,
     ): Int = records.emulatorErrors.count { (pkg, error) -> pkg in watched && error.ran }
 
+    /** The games whose file the [watched] emulators' last runs looked for in vain, each once. */
+    fun withoutFile(
+        records: SyncRecords,
+        watched: Set<String>,
+    ): Int =
+        records.withoutFile
+            .filterKeys { it in watched }
+            .values
+            .flatten()
+            .distinct()
+            .size
+
     /** What each watched emulator's last run says is wrong, by package. */
     fun emulatorFailures(
         records: SyncRecords,
@@ -156,8 +172,8 @@ object StatusModel {
             input.checking.isNotEmpty() -> Summary.Checking(input.checking)
             input.waiting > 0 -> Summary.Waiting(input.waiting)
             input.noted > 0 -> Summary.Noted(input.noted)
-            input.leftOut > 0 -> Summary.LeftOut(input.leftOut)
-            !input.anythingUploaded -> Summary.Empty
-            else -> Summary.AllInRomm
+            input.leftOut + input.withoutFile > 0 -> Summary.LeftOut(input.leftOut + input.withoutFile)
+            input.anythingUploaded -> Summary.AllInRomm
+            else -> Summary.Empty
         }
 }

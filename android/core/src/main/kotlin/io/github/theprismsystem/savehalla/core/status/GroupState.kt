@@ -14,6 +14,8 @@ data class GroupState(
     val asking: Int = 0,
     /** With a save in RomM and none on this device. */
     val onlyInRomm: Int = 0,
+    /** With the latest save here in RomM. */
+    val synced: Int = 0,
 ) {
     /** What the console's own marks show: the state of its saves that most needs a look. */
     val kind: RowKind
@@ -22,10 +24,10 @@ data class GroupState(
                 asking > 0 -> RowKind.CONFLICT
                 failed > 0 -> RowKind.FAILED
                 underWay > 0 -> RowKind.WAITING
-                onlyInRomm == games -> RowKind.ONLY_IN_ROMM
-                // The others are in RomM.
-                notBackedUp == games -> RowKind.NOT_IN_ROMM
-                else -> RowKind.UPLOADED
+                // Once one is in RomM, the others say on their own rows why they are not.
+                synced > 0 -> RowKind.UPLOADED
+                notBackedUp > 0 -> RowKind.NOT_IN_ROMM
+                else -> RowKind.ONLY_IN_ROMM
             }
 
     companion object {
@@ -38,6 +40,10 @@ data class GroupState(
                 rows.filter { it.kind.notBackedUp }.distinctBy { it.path }.size,
                 rows.count { it.kind.asks },
                 rows.filter { it.kind == RowKind.ONLY_IN_ROMM }.distinctBy { it.path }.size,
+                rows
+                    .filter { it.kind == RowKind.UPLOADED || it.kind == RowKind.DOWNLOADED }
+                    .distinctBy { it.path }
+                    .size,
             )
     }
 }
