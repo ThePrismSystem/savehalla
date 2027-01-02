@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.setup.SetupActions
 import io.github.theprismsystem.savehalla.ui.setup.SignInStep
 import io.github.theprismsystem.savehalla.ui.setup.SignInUi
+import io.github.theprismsystem.savehalla.ui.shell.AppSwitch
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The setting, with why it's off when RomM didn't allow uploads. */
@@ -42,11 +42,7 @@ internal fun UploadGamesRow(
         help,
         Modifier.toggleable(uploads.on, role = Role.Switch, onValueChange = onChange),
     ) {
-        Switch(
-            uploads.on,
-            null,
-            colors = SwitchDefaults.colors(checkedTrackColor = Tokens.Primary, checkedThumbColor = Tokens.Ground),
-        )
+        AppSwitch(uploads.on)
     }
 }
 

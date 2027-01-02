@@ -1,12 +1,10 @@
 package io.github.theprismsystem.savehalla.ui.share
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.ShareTarget
 import io.github.theprismsystem.savehalla.core.status.StatusRow
-import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.work.keepSeparate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +16,7 @@ import kotlinx.coroutines.withContext
 /** Copies the save of the game the player opened to other emulators, once or each time it changes. */
 class UseViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val current = MutableStateFlow<UseUiState?>(null)
     val state: StateFlow<UseUiState?> = current
     private var opened: Opened? = null
@@ -34,7 +31,7 @@ class UseViewModel(
         val game = Opened(row.path, row.pkg ?: return)
         opened = game
         current.value = null
-        viewModelScope.launch(Dispatchers.IO) { show(game) { build(game) } }
+        screenScope.launch(Dispatchers.IO) { show(game) { build(game) } }
     }
 
     fun close() {
@@ -74,7 +71,13 @@ class UseViewModel(
         how: suspend () -> UseUiState?,
     ) {
         current.update { it?.copy(working = true) }
-        graph.scope.launch { show(game, how) }
+        graph.scope.launch {
+            try {
+                show(game, how)
+            } finally {
+                withContext(Dispatchers.Main) { if (opened === game) current.update { it?.copy(working = false) } }
+            }
+        }
     }
 
     private suspend fun show(

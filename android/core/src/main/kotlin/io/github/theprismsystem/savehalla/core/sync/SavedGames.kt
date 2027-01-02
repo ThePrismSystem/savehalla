@@ -65,7 +65,9 @@ internal class SavedGames(
         shelf.all.filter { GameKey(pkg, it.path) in synced }.forEach(shelf::open)
         val paths = both.map { it.path }.toSet()
         shelf.save(pkg, paths, away = paths - here.map { it.path }.toSet())
-        SavesWithoutGame(stores.records, catalog, definition, pkg, shelf.all).note(areas, unknown)
+        SavesWithoutGame(stores.records, catalog, definition, pkg, shelf.all) { area ->
+            namelessIn(area).flatMap(inRomm::romsOf)
+        }.note(areas, unknown)
     }
 
     /** Notes the games with a save that turned up in [area] since [find]. */
@@ -157,18 +159,18 @@ internal class SavedGames(
         val standIns = standInsFor(nobodys, area)
         found += standIns.keys
         nobodys -= standIns.values.flatten().toSet()
-        // A save nobody owns may be of a game whose ID can't be read, which the player is told of. Not of one
-        // whose ID is known another way: that ID is on no save here.
-        val nameless =
-            if (nobodys.isEmpty()) {
-                emptyList()
-            } else {
-                shelf.all.filter {
-                    area.mayHold(it) && it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null
-                }
-            }
-        return found + nameless
+        // A save nobody owns may be of a game whose ID can't be read, which the player is told of.
+        return found + if (nobodys.isEmpty()) emptyList() else namelessIn(area)
     }
+
+    /**
+     * The games in [area] whose ID can't be read. Not one whose ID is known another way: that ID is on no save
+     * here.
+     */
+    private fun namelessIn(area: SaveArea.ById): List<LocalGame> =
+        shelf.all.filter {
+            area.mayHold(it) && it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null
+        }
 
     /** An update or DLC for each game that has one of the saves [left] but no file known to be it. */
     private fun standInsFor(

@@ -17,6 +17,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DefinitionLoaderTest {
+    @Test
+    fun retroArchNamesTheSystemsItLeavesOut() {
+        val leftOut = DefinitionLoader.loadAll().filter { it.leftOutSystems.isNotEmpty() }
+        assertEquals(listOf("retroarch"), leftOut.map { it.id })
+        assertEquals(
+            listOf("SNES", "NES", "PC Engine", "Neo Geo Pocket", "WonderSwan", "Lynx"),
+            leftOut.single().leftOutSystems,
+        )
+    }
+
     private val all = DefinitionLoader.loadAll()
 
     @Test

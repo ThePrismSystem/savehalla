@@ -1,13 +1,10 @@
 package io.github.theprismsystem.savehalla.ui.setup
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -16,6 +13,8 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.text
+import io.github.theprismsystem.savehalla.ui.shell.PrimaryButton
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 private const val THOR = "thor"
@@ -51,9 +50,7 @@ internal fun ColumnScope.HelperStep(
                     if (index == 0) {
                         PrimaryButton(label, { onStart(starter) })
                     } else {
-                        OutlinedButton({ onStart(starter) }, border = BorderStroke(1.dp, Tokens.Primary)) {
-                            Text(label, color = Tokens.LinkPressed)
-                        }
+                        SecondaryButton(label, { onStart(starter) })
                     }
                 }
             }

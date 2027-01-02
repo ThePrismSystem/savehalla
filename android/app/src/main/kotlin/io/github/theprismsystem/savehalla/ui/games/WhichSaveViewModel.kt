@@ -1,19 +1,15 @@
 package io.github.theprismsystem.savehalla.ui.games
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.backup.CardSave
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.ownersFor
 import io.github.theprismsystem.savehalla.core.backup.withClaim
 import io.github.theprismsystem.savehalla.core.games.Consoles
-import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.Matcher
-import io.github.theprismsystem.savehalla.core.match.catalog
 import io.github.theprismsystem.savehalla.core.status.StatusRow
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.romOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,8 +18,7 @@ import kotlinx.coroutines.launch
 /** The open "Which game is this save from?" question, if any, and the answer to it. */
 class WhichSaveViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val current = MutableStateFlow<WhichSaveUiState?>(null)
     val state: StateFlow<WhichSaveUiState?> = current
 
@@ -44,7 +39,7 @@ class WhichSaveViewModel(
     fun answer(path: String?) {
         val save = current.value?.save ?: return
         next()
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             graph.records.update { it.withClaim(save, path) }
             SyncEmulatorWorker.enqueue(getApplication(), save.pkg)
         }
@@ -56,23 +51,18 @@ class WhichSaveViewModel(
         if (save == null) {
             current.value = null
         } else {
-            viewModelScope.launch(Dispatchers.IO) { current.value = build(save) }
+            screenScope.launch(Dispatchers.IO) { current.value = build(save) }
         }
     }
 
     private fun build(save: CardSave): WhichSaveUiState {
         val records = graph.records.read()
-        val catalog = graph.catalog.read().catalog()
-        val answers = graph.answers.read()
         val games = records.ownersFor(save, graph.library.read().games)
         val has = records.cardClaims.firstOrNull { it.save == save }?.path
         return WhichSaveUiState(
             save,
             Consoles.nameOf(games.firstOrNull(), null),
-            games.map {
-                val rom = (Matcher { game -> game }.match(it, catalog, answers) as? MatchResult.Matched)?.rom
-                SaveOwner(it.path, gameTitle(rom, it.path), it.path == has)
-            },
+            games.map { SaveOwner(it.path, gameTitle(graph.romOf(it), it.path), it.path == has) },
         )
     }
 }

@@ -11,9 +11,9 @@
     <string name="romm">RomM</string>
 
     <!-- Status: summary sentence -->
-    <string name="status_all_in_romm">Every save on this device is in RomM.</string>
-    <string name="status_all_in_romm_thor">Every save on this Thor is in RomM.</string>
-    <plurals name="status_left_out"><item quantity="one">One game isn\'t backed up. The others are in RomM.</item><item quantity="other">%d games aren\'t backed up. The others are in RomM.</item></plurals>
+    <string name="status_all_in_romm">Every save that SaveHalla found a game for is in RomM.</string>
+    <plurals name="notif_left_out"><item quantity="one">One game isn\'t backed up. Open SaveHalla to see why.</item><item quantity="other">%d games aren\'t backed up. Open SaveHalla to see why.</item></plurals>
+    <plurals name="status_left_out"><item quantity="one">One game isn\'t backed up. The list shows why.</item><item quantity="other">%d games aren\'t backed up. The list shows why.</item></plurals>
     <string name="status_uploading_one">Uploading %1$s.</string>
     <string name="status_checking_one">Checking the saves of %1$s.</string>
     <plurals name="status_checking_many"><item quantity="other">Checking the saves of %d emulators.</item></plurals>
@@ -24,13 +24,16 @@
     <plurals name="status_scanning"><item quantity="one">Scanning your game folders. One game so far.</item><item quantity="other">Scanning your game folders. %d games so far.</item></plurals>
     <plurals name="status_waiting"><item quantity="one">One emulator is waiting for a connection to RomM.</item><item quantity="other">%d emulators are waiting for a connection to RomM.</item></plurals>
     <string name="status_emulator_failed">%1$s: %2$s</string>
+    <string name="status_old_catalog">SaveHalla can\'t read the list of games in RomM: %1$s. It uses its list from %2$s, so it doesn\'t know newer games. Check that RomM is on. SaveHalla tries again by itself.</string>
+    <string name="status_sign_in_ends">Your sign-in to RomM ends on %s. After that, saves don\'t sync. To get a new sign-in, sign out in Settings, then sign in again.</string>
+    <plurals name="names_and_more"><item quantity="one">%1$s and %2$d more</item><item quantity="other">%1$s and %2$d more</item></plurals>
     <plurals name="status_problems"><item quantity="one">%d problem to check</item><item quantity="other">%d problems to check</item></plurals>
     <string name="status_notifications_off">Notifications are off, so SaveHalla can\'t tell you when it has a question or a problem. Turn them on, or look here from time to time.</string>
     <string name="action_allow_notifications">Turn on notifications</string>
     <string name="status_no_files_access">All files access is off, so SaveHalla can\'t read saves in shared storage.</string>
     <string name="status_helper_stopped">The root helper stopped, so SaveHalla can\'t back up your saves.</string>
     <string name="status_signed_out">RomM didn\'t accept this device\'s sign-in. Sign in again to back up your saves.</string>
-    <string name="status_empty">Play a game, then close it. Its save goes to RomM.</string>
+    <string name="status_empty">Play a game from a supported system, then close it. Its save goes to RomM.</string>
     <string name="action_start_helper">Start root helper</string>
     <string name="status_needs_header">Needs an answer</string>
     <string name="status_failed_header">Sync failed</string>
@@ -157,7 +160,7 @@
     <string name="last_check">RomM\'s games last read %s</string>
 
     <!-- The list of games -->
-    <string name="games_empty">No games with saves yet. Play a game in one of your emulators, then close it. It shows up here after the sync.</string>
+    <string name="games_empty">No games with saves yet. Play a game in one of your emulators, then close it. It shows up here after the sync. Emulators shows the systems that SaveHalla can\'t back up yet.</string>
     <string name="games_empty_search">No game has \"%s\" in its name.</string>
     <string name="games_empty_recent">No game has synced yet.</string>
     <string name="games_empty_not_backed_up">SaveHalla backs up the saves of every game it found.</string>
@@ -171,6 +174,7 @@
     <string name="upload_progress">Uploading %1$s to RomM</string>
     <string name="upload_waiting_for_scan">%1$s is uploaded. RomM adds it at its next library scan, and its saves sync after that.</string>
     <string name="upload_no_platform">%2$s can\'t be uploaded because RomM has no %1$s platform. SaveHalla tries again once you add the platform in RomM.</string>
+    <string name="upload_playlist">SaveHalla doesn\'t upload playlists (.m3u), so it can\'t send %1$s. Add the game to RomM yourself. Its saves sync after that.</string>
     <string name="upload_failed_again">Couldn\'t upload %1$s: %2$s. SaveHalla will try again.</string>
     <string name="upload_failed">Couldn\'t upload %1$s: %2$s. SaveHalla tries again once the file changes.</string>
     <string name="versions_empty">RomM has no older saves of this game.</string>
@@ -219,6 +223,8 @@
     <string name="detail_which_core">More than one of your RetroArch cores can play this game. To sync its save, choose the core that you use.</string>
     <string name="detail_away_core">RomM has a save of this game, but this device has none. To get it, first choose the core that you use for this game. Then open Older saves and choose Restore.</string>
     <string name="reason_no_core_folder">Not in a core\'s folder</string>
+    <string name="reason_emulator_off">Emulator is off</string>
+    <string name="games_emulator_off">The save on this device and the one in RomM are different. Turn on the emulator in Emulators, and SaveHalla asks which one to keep.</string>
     <string name="reason_card_save">No game for this save</string>
     <string name="games_card_save">This save is on a shared memory card. You said that it is from none of your games, or its game has not synced since you answered. To change your answer, select Wrong game?</string>
     <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>
@@ -265,9 +271,12 @@
     <string name="emu_on">%1$d of %2$d on</string>
     <string name="emu_turn_on_all">Turn on all</string>
     <string name="emu_row_version">Version %s</string>
-    <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up.</string>
-    <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up.</item></plurals>
+    <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up. If you still have the file, add its folder in Settings.</string>
+    <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up. If you still have the files, add their folders in Settings.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up. If you still have the files, add their folders in Settings.</item></plurals>
+    <string name="emu_without_game">SaveHalla doesn\'t know the games of these saves, so it doesn\'t back them up: %s. If you still have the games, add their folders in Settings, then play each game once.</string>
+    <string name="emu_other_systems">SaveHalla doesn\'t support the systems of these saves, so it doesn\'t back them up: %s. Make a copy of them yourself.</string>
     <string name="emu_not_set_up">SaveHalla can\'t find its saves, so it doesn\'t back them up. If the emulator is new, start a game in it once.</string>
+    <string name="emu_left_out_systems">SaveHalla can\'t back up some systems in %1$s yet, such as %2$s.</string>
     <string name="emu_saves_in">Saves in %s</string>
     <string name="emu_watch">Sync %s</string>
     <string name="emu_profile">Which profile\'s saves to sync</string>
@@ -301,6 +310,7 @@
     <string name="settings_look_again_help">Reads your game folders and RomM\'s list of games again. SaveHalla also does this once a day.</string>
     <string name="action_remove_folder">Remove %s</string>
     <string name="settings_account">RomM account</string>
+    <string name="settings_signed_in_until">Signed in to %1$s until %2$s</string>
     <string name="settings_signed_in">Signed in to %s</string>
     <string name="action_sign_out">Sign out</string>
     <string name="sign_out_title">Sign out of RomM?</string>
@@ -352,6 +362,7 @@
     <string name="update_err_busy">GitHub doesn\'t take more requests from your network now. Try again in an hour.</string>
     <string name="update_err_unusable">GitHub sent something that SaveHalla can\'t use. Try again later.</string>
     <string name="update_err_not_written">SaveHalla can\'t store the download. Make some space on this device, then try again.</string>
+    <string name="update_err_no_page">This device has no setting that lets SaveHalla install apps. Install the update from GitHub.</string>
     <string name="update_err_checksum">SaveHalla deleted the download, because it was damaged. Your version did not change.</string>
     <string name="update_err_not_ours">SaveHalla deleted the download, because its signature or its version is wrong. Your version did not change.</string>
     <string name="update_err_not_installed">Android didn\'t install the update. Your version did not change.</string>
@@ -365,9 +376,15 @@
     <string name="action_restart_helper">Restart root helper</string>
     <string name="settings_uploads_today">Uploads today</string>
     <string name="settings_last_check">RomM\'s games last read</string>
+    <string name="settings_licences">Licences</string>
+    <string name="settings_licences_help">The software that SaveHalla contains, with its licences.</string>
     <string name="settings_support">Support SaveHalla on Ko-fi</string>
     <string name="settings_support_help">Opens ko-fi.com/theprismsystem in your browser.</string>
     <string name="err_no_browser">No browser is installed to open ko-fi.com/theprismsystem.</string>
+
+    <!-- Messages over any screen. Android shows two lines at most. -->
+    <string name="err_storage_full">This device has no free space. Make some space, then try again.</string>
+    <string name="err_not_done">SaveHalla couldn\'t do that. Try again.</string>
 
     <!-- First setup -->
     <string name="setup_intro">SaveHalla sends your emulators\' saves to RomM when you close a game.</string>
@@ -385,6 +402,9 @@
     <string name="action_restore_settings">Restore settings</string>
     <string name="action_start_fresh">Start fresh</string>
     <string name="err_data_folder">SaveHalla can\'t use that folder. Pick another one on this device\'s storage or SD card, and check that it has free space.</string>
+    <string name="data_folder_full">SaveHalla\'s data folder %s has no free space. Saves still sync. Make some space there, and SaveHalla copies its data again.</string>
+    <string name="data_folder_not_copied">SaveHalla couldn\'t copy its data to %s. Saves still sync. SaveHalla tries again by itself. If this stays, choose another folder in Settings.</string>
+    <string name="data_files_unreadable">SaveHalla couldn\'t read all of the data that you restored, so it started these files again: %s. Check your settings and your emulators.</string>
     <string name="data_folder_missing">SaveHalla can\'t open its data folder %s. Saves still sync. New backups stay in the private folder until it\'s back.</string>
     <string name="settings_data">Settings and backups</string>
     <string name="settings_data_private">Kept in SaveHalla\'s private folder. Android deletes them if you uninstall SaveHalla or reset the device.</string>
@@ -462,7 +482,7 @@
     <string name="channel_status_desc">Shows whether your saves are in RomM.</string>
     <string name="channel_attention">Questions and problems</string>
     <string name="channel_attention_desc">Questions SaveHalla has for you, and problems that stop a sync.</string>
-    <string name="notif_all_in_romm">Every save on this device is in RomM</string>
+    <string name="notif_all_in_romm">Every save with a known game is in RomM</string>
     <string name="notif_uploading">Uploading %s</string>
     <string name="notif_checking">Checking your saves</string>
     <string name="notif_waiting">Waiting for RomM</string>

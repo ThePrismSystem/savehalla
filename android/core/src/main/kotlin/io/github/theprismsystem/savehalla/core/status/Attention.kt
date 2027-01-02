@@ -143,7 +143,8 @@ class Unsettled(
     private fun recordsOf(path: String) =
         records.games.filterKeys { it.path == path && it.pkg in settings.watched }.values
 
-    private fun hasConflict(path: String) = records.conflicts.values.any { it.path == path }
+    private fun hasConflict(path: String) =
+        records.conflicts.values.any { it.path == path && it.pkg in settings.watched }
 }
 
 /** How the player hears of this. */

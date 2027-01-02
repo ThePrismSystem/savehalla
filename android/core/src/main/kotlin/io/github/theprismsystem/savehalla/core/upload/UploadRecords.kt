@@ -15,6 +15,8 @@ data class UploadRecords(
     val noPlatform: Map<String, String> = emptyMap(),
     val failed: Map<String, UploadFailure> = emptyMap(),
     val stopped: Set<String> = emptySet(),
+    /** The playlists that the last run left out. */
+    val playlists: Set<String> = emptySet(),
 ) {
     /**
      * The game RomM made of [record]'s file, among those [there]. RomM names it after the file until the first track
@@ -79,6 +81,9 @@ sealed interface UploadNote {
         val platform: String,
     ) : UploadNote
 
+    /** A playlist, which SaveHalla doesn't send. */
+    data object Playlist : UploadNote
+
     /** The last try failed for [reason]. [again] says whether SaveHalla keeps trying. */
     data class Failed(
         val reason: String,
@@ -90,4 +95,5 @@ sealed interface UploadNote {
 fun UploadRecords.noteFor(path: String): UploadNote? =
     noPlatform[path]?.let { UploadNote.NoPlatform(it) }
         ?: failed[path]?.let { UploadNote.Failed(it.message, it.again) }
+        ?: UploadNote.Playlist.takeIf { path in playlists }
         ?: UploadNote.WaitingForScan.takeIf { games[path]?.waitingForScan == true }

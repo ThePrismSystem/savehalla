@@ -1,6 +1,9 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -324,6 +327,43 @@ class SavedGamesTest : ShippedSyncFixture() {
         now += DAY
         syncDolphin()
         assertEquals(emptyMap(), records.read().withoutFile)
+    }
+
+    /** The player made space after the save went to RomM. */
+    @Test
+    fun aSyncedSaveWhoseGameFileWasDeletedIsNotCalledMissing() {
+        disc("Game 1.iso", "GX01")
+        val quest = disc("Quest.iso", "GX77")
+        roms += rom(9, "Quest (USA).iso", "ngc", titleId = "GX77")
+        gci("GX77")
+        syncDolphin()
+        records.update {
+            it.copy(games = mapOf(GameKey(dolphinPkg, quest.path) to GameRecord(9, pkg = dolphinPkg, uploadedAtMs = 5)))
+        }
+        quest.delete()
+        now += DAY
+        syncDolphin()
+        assertEquals(emptyMap(), records.read().withoutFile)
+    }
+
+    @Test
+    fun aSaveWhoseGameFileWasDeletedBeforeItSyncedIsNamed() {
+        disc("Game 1.iso", "GX01")
+        val quest = disc("Quest.iso", "GX77")
+        roms += rom(9, "Quest (USA).iso", "ngc", titleId = "GX77")
+        gci("GX77")
+        syncDolphin()
+        assertEquals(emptyMap(), records.read().withoutFile)
+        // Another emulator's copy is in RomM, this one's never went there,
+        val key = GameKey(dolphinPkg, quest.path)
+        // and only a save state of this one did.
+        val synced = GameRecord(9, uploadedAtMs = 5)
+        val stateOnly = GameRecord(9, states = mapOf("GX77.s01" to StateRecord(1, "ab")))
+        records.update { it.copy(games = mapOf(key to stateOnly, key.copy(pkg = "org.other") to synced)) }
+        quest.delete()
+        now += DAY
+        syncDolphin()
+        assertEquals(mapOf(dolphinPkg to listOf("Quest")), records.read().withoutFile)
     }
 
     @Test

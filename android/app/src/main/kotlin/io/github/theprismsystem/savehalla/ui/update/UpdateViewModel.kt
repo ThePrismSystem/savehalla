@@ -1,10 +1,7 @@
 package io.github.theprismsystem.savehalla.ui.update
 
 import android.app.Application
-import android.content.Intent
-import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.update.AutoBlock
 import io.github.theprismsystem.savehalla.core.update.Release
@@ -12,9 +9,11 @@ import io.github.theprismsystem.savehalla.core.update.UpdateState
 import io.github.theprismsystem.savehalla.core.update.UpdateStep
 import io.github.theprismsystem.savehalla.core.update.WhatsNew
 import io.github.theprismsystem.savehalla.start.running
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
+import io.github.theprismsystem.savehalla.ui.openInstallAccess
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.update.UpdateWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.tell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,8 +51,7 @@ data class UpdateUi(
 /** The updates of SaveHalla: the check, the changelog before an update, and what's new after one. */
 class UpdateViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val updates get() = graph.updates
     private val changes = MutableStateFlow(0)
     private val open = MutableStateFlow(false)
@@ -66,12 +64,15 @@ class UpdateViewModel(
             .combine(open) { state, open -> state.copy(open = open && state.newest != null) }
             .combine(step) { state, step -> state.copy(step = step) }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            .lasting()
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     init {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             updates.updater.started()
             changes.update { it + 1 }
+        }
+        screenScope.launch(Dispatchers.IO) {
             updates.updater.step.collect {
                 step.value = it
                 if (it == null) changes.update { count -> count + 1 }
@@ -88,7 +89,7 @@ class UpdateViewModel(
             auto = settings.autoUpdate,
             block = updates.block(settings),
             asks = updates.asks,
-            helperRunning = if (state.whatsNew == null) null else graph.launcher(viewModelScope).running() != null,
+            helperRunning = if (state.whatsNew == null) null else graph.launcher(screenScope).running() != null,
             nowMs = System.currentTimeMillis(),
         )
     }
@@ -115,14 +116,14 @@ class UpdateViewModel(
     }
 
     fun closeWhatsNew() {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             updates.updater.seen()
             changes.update { it + 1 }
         }
     }
 
     fun auto(on: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             val now: Settings = graph.settings.update { it.copy(autoUpdate = on) }
             val app = getApplication<Application>()
             if (now.autoUpdate) UpdateWorker.enqueueInstall(app) else UpdateWorker.cancelInstall(app)
@@ -133,12 +134,7 @@ class UpdateViewModel(
 
     private fun askPermission() {
         val app = getApplication<Application>()
-        app.startActivity(
-            Intent(
-                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.fromParts("package", app.packageName, null),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        if (!openInstallAccess(app)) app.tell(R.string.update_err_no_page)
     }
 
     private companion object {

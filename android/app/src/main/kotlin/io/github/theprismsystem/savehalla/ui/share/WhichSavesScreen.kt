@@ -33,9 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,8 +43,10 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
 import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
+import io.github.theprismsystem.savehalla.ui.shell.showsRing
 import io.github.theprismsystem.savehalla.ui.status.focusedWhile
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
@@ -212,7 +212,7 @@ private fun Choice(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val ring = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val ring = showsRing(focused)
     Surface(
         selected = chosen,
         onClick = onChoose,
@@ -230,7 +230,7 @@ private fun Choice(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(name, style = MaterialTheme.typography.bodyMedium, color = Tokens.Text)
             detail?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
+                Small(it)
             }
         }
     }

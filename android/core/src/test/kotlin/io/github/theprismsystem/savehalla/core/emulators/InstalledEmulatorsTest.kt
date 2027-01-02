@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.emulators
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -75,6 +76,25 @@ class InstalledEmulatorsTest {
         assertEquals(listOf(false, true), supported.map { it.watched })
     }
 
+    /** An emulator that is off has what its last sync found, which may no longer be so. */
+    @Test
+    fun savesWithoutAGameAreThoseOfEmulatorsThatAreOn() {
+        val records =
+            SyncRecords(
+                savesWithoutGame = mapOf(ppsspp to listOf("Daxter"), dolphin to listOf("GZLE")),
+                savesOfOtherSystems = mapOf(ppsspp to listOf("Mario")),
+            )
+        val missing = mapOf(ppsspp to listOf("Patapon"), dolphin to listOf("Pikmin"))
+        val facts = EmulatorFacts(withoutFile = missing, unknown = UnknownNames.inAll(records))
+        val (supported, _) = rows(Settings(watched = setOf(ppsspp)), facts)
+        assertEquals(
+            listOf(UnknownNames(), UnknownNames(listOf("Daxter"), listOf("Mario"))),
+            supported.map { it.unknown },
+        )
+        assertEquals(listOf(emptyList(), listOf("Patapon")), supported.map { it.withoutFile })
+        assertEquals(UnknownNames(listOf("GZLE")), UnknownNames.inAll(records)[dolphin])
+    }
+
     @Test
     fun anEmulatorWithoutASaveFolderYetIsNotSetUp() {
         val (supported, _) = rows(facts = EmulatorFacts(notSetUp = setOf(ppsspp)))
@@ -117,7 +137,17 @@ class InstalledEmulatorsTest {
 
     @Test
     fun savesWithoutAGameFileAreNamed() {
-        val (supported, _) = rows(facts = EmulatorFacts(withoutFile = mapOf(ppsspp to listOf("Daxter"))))
+        val (supported, _) =
+            rows(
+                Settings(watched = setOf(ppsspp)),
+                facts =
+                    EmulatorFacts(
+                        withoutFile =
+                            mapOf(
+                                ppsspp to listOf("Daxter"),
+                            ),
+                    ),
+            )
         assertEquals(listOf(emptyList(), listOf("Daxter")), supported.map { it.withoutFile })
     }
 

@@ -151,6 +151,21 @@ class LaunchPopupDeviceTest {
             }
         }
 
+    /** The player went to "Not now" with the D-pad, so A takes that and not RomM's save. */
+    @Test
+    fun aGivesTheAnswerThatHasTheFocus() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                val asking = ask(heldStandIn())
+                // The first only ends Android's touch mode. On a narrow screen the answers are under each other.
+                listOf("RIGHT", "RIGHT", "DOWN", "DOWN").forEach { press("KEYCODE_DPAD_$it") }
+                press("KEYCODE_BUTTON_A")
+                assertEquals(emptyList(), asking.await())
+                assertEquals(emptyList(), pulled)
+                while (session.saveSize() == null) delay(POLL_MS)
+            }
+        }
+
     @Test
     fun helperReleaseClosesThePopup() =
         runBlocking {

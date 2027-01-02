@@ -1,15 +1,12 @@
 package io.github.theprismsystem.savehalla.ui.share
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.match.MatchResult
-import io.github.theprismsystem.savehalla.core.match.Matcher
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.work.ShareSavesWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.keepSeparate
+import io.github.theprismsystem.savehalla.work.romOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,14 +15,13 @@ import kotlinx.coroutines.launch
 /** The games whose emulators have different saves while the question about them is open, and its answers. */
 class WhichSavesViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val current = MutableStateFlow<List<DifferentSaves>?>(null)
     val state: StateFlow<List<DifferentSaves>?> = current
 
     /** Opens the question for every game that waits for one. */
     fun open() {
-        viewModelScope.launch(Dispatchers.IO) { current.value = build().ifEmpty { null } }
+        screenScope.launch(Dispatchers.IO) { current.value = build().ifEmpty { null } }
     }
 
     fun close() {
@@ -72,8 +68,5 @@ class WhichSavesViewModel(
     private fun titleOf(
         path: String,
         game: LocalGame?,
-    ): String {
-        val match = game?.let { Matcher { it }.match(it, graph.statusCache.catalog(), graph.answers.read()) }
-        return gameTitle((match as? MatchResult.Matched)?.rom, path)
-    }
+    ): String = gameTitle(game?.let(graph::romOf), path)
 }

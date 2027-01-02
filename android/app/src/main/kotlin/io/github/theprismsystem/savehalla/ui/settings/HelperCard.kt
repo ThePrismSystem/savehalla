@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,8 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.text
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 import io.github.theprismsystem.savehalla.work.offersStartFile
@@ -60,7 +61,7 @@ internal fun HelperCard(
             if (helper.running && helper.startedAtMs != null) {
                 val starter = starterName(helper.starter)
                 val watching = state.settings.watched.size
-                Text(
+                Small(
                     pluralStringResource(
                         R.plurals.helper_detail,
                         watching,
@@ -68,8 +69,6 @@ internal fun HelperCard(
                         time(helper.startedAtMs, state.nowMs),
                         watching,
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Tokens.TextSecondary,
                 )
             }
             rootName(
@@ -77,9 +76,7 @@ internal fun HelperCard(
             )?.let { Fact(stringResource(R.string.settings_root_from), it) }
             Fact(stringResource(R.string.settings_uploads_today), state.uploadsToday.toString())
             state.lastCheckMs?.let { Fact(stringResource(R.string.settings_last_check), time(it, state.nowMs)) }
-            OutlinedButton(actions.onRestartHelper, border = BorderStroke(1.dp, Tokens.Primary)) {
-                Text(stringResource(R.string.action_restart_helper), color = Tokens.LinkPressed)
-            }
+            SecondaryButton(stringResource(R.string.action_restart_helper), actions.onRestartHelper)
         }
     }
 }
@@ -92,18 +89,8 @@ private fun WhyStopped(
 ) {
     val usesFile = state.settings.starter == StartFile.STARTER
     val problem = state.helper.problem ?: LaunchResult.NeedsTap.takeIf { usesFile }
-    problem?.text()?.let {
-        Text(
-            stringResource(it.id, it.detail),
-            style = MaterialTheme.typography.bodySmall,
-            color = Tokens.TextSecondary,
-        )
-    }
-    if (problem?.offersStartFile() == true) {
-        OutlinedButton(onStartFile, border = BorderStroke(1.dp, Tokens.Primary)) {
-            Text(stringResource(R.string.starter_script), color = Tokens.LinkPressed)
-        }
-    }
+    problem?.text()?.let { Small(stringResource(it.id, it.detail)) }
+    if (problem?.offersStartFile() == true) SecondaryButton(stringResource(R.string.starter_script), onStartFile)
 }
 
 @Composable
@@ -112,8 +99,8 @@ private fun Fact(
     value: String,
 ) {
     Row {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = Tokens.Text)
+        Small(label, modifier = Modifier.weight(1f))
+        Small(value, color = Tokens.Text)
     }
 }
 

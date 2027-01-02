@@ -1,14 +1,12 @@
 package io.github.theprismsystem.savehalla.ui.settings
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.signin.SignInScopes
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.setup.SetupSignIn
 import io.github.theprismsystem.savehalla.ui.setup.SignInUi
 import io.github.theprismsystem.savehalla.ui.setup.androidId
 import io.github.theprismsystem.savehalla.ui.setup.deviceName
-import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.UploadGamesWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,13 +32,12 @@ data class UploadGamesUi(
  */
 class UploadGamesViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val changes = MutableStateFlow(0)
     private val asking = MutableStateFlow(false)
     private val refused = MutableStateFlow(false)
     val signIn =
-        SetupSignIn(graph, viewModelScope, deviceName(app), androidId(app), { SignInScopes.of(uploadGames = true) }) {
+        SetupSignIn(graph, screenScope, deviceName(app), androidId(app), { SignInScopes.of(uploadGames = true) }) {
             signedIn()
         }
 
@@ -48,11 +45,12 @@ class UploadGamesViewModel(
         combine(changes, asking, refused, signIn.state) { _, open, no, ui ->
             UploadGamesUi(graph.settings.read().uploadGames, ui.takeIf { open }, no)
         }.flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, UploadGamesUi())
+            .lasting()
+            .stateIn(screenScope, SharingStarted.Eagerly, UploadGamesUi())
 
     fun turn(on: Boolean) {
         refused.value = false
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
             when {
                 !on -> set(false)

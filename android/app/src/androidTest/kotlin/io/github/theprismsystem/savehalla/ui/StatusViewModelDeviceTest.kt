@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -38,19 +39,29 @@ class StatusViewModelDeviceTest {
         assertNotNull(runBlocking { graph.launcher(scope).running() }, "the device run starts the helper")
         // As after a cold start, with no status service connected and no sync run yet.
         graph.helperRunning.value = false
+        lateinit var model: StatusViewModel
         instrumentation.runOnMainSync {
-            ViewModelProvider(
-                store,
-                ViewModelProvider.AndroidViewModelFactory.getInstance(app),
-            )[StatusViewModel::class.java]
+            model =
+                ViewModelProvider(
+                    store,
+                    ViewModelProvider.AndroidViewModelFactory.getInstance(app),
+                )[StatusViewModel::class.java]
         }
+        scope.launch { model.state.collect {} }
+        awaitHelper()
+        // It asks again for as long as the screen shows, as nothing else may say what became of the helper.
+        graph.helperRunning.value = false
+        awaitHelper()
+    }
+
+    private fun awaitHelper() {
         val deadline = System.currentTimeMillis() + WAIT_MS
         while (!graph.helperRunning.value && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
         assertTrue(graph.helperRunning.value, "Status still says the helper isn't running")
     }
 
     private companion object {
-        const val WAIT_MS = 10_000L
+        const val WAIT_MS = 20_000L
         const val POLL_MS = 50L
     }
 }

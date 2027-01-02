@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.theprismsystem.savehalla.R
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 /** The last row: opens the author's Ko-fi page, or says no browser can. */
@@ -58,9 +59,8 @@ internal fun KofiRow() {
                 fontWeight = FontWeight.Normal,
                 color = Tokens.Text,
             )
-            Text(
+            Small(
                 stringResource(if (noBrowser) R.string.err_no_browser else R.string.settings_support_help),
-                style = MaterialTheme.typography.bodySmall,
                 color = if (noBrowser) Tokens.Error else Tokens.TextSecondary,
             )
         }
