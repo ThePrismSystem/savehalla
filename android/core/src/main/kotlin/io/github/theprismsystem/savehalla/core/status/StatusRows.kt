@@ -4,7 +4,6 @@ import io.github.theprismsystem.savehalla.core.backup.CardSave
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
-import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.backup.idleClaims
@@ -137,6 +136,7 @@ enum class NotBackedUp {
     OTHER_FORMAT,
     NO_CARD,
     ARCHIVE,
+    SHARED_NAME,
     NO_CORE,
     NOT_IN_ROMM,
 
@@ -177,7 +177,7 @@ object StatusRows {
         val known =
             records.games
                 // Nothing syncs a game with a shared folder, so its row would call an old copy current.
-                .filterKeys { !answered(it) && records.leftOut[it] != LeftOut.SHARED_FOLDER }
+                .filterKeys { !answered(it) && records.leftOut[it]?.isShared != true }
                 .map { (key, record) ->
                     recent(key, record, matches[key.path], activity, nameOf(key.pkg)).copy(
                         cardSaves =

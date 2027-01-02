@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.backup
 
 import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
+import io.github.theprismsystem.savehalla.core.library.readOrNull
 import io.github.theprismsystem.savehalla.core.upload.DiscFiles
 import java.io.File
 
@@ -154,18 +155,17 @@ object SaveLocator {
 
     private fun gameFileNames(contentPath: String): Set<String> {
         val file = File(contentPath)
-        return (DiscFiles.of(file).orEmpty().map { it.name } + file.name).toSet()
+        return (readOrNull { DiscFiles.of(file) }.orEmpty().map { it.name } + file.name).toSet()
     }
 
     private fun locateOne(
         target: GameTarget,
         files: List<String>,
         cards: Map<String, List<String>>,
-    ): List<String> {
-        return files.filter { path ->
+    ): List<String> =
+        files.filter { path ->
             isNamedFor(target, path) ||
                 FlycastCards.isOf(target, path) ||
                 target.owns(cards[path].orEmpty())
         }
-    }
 }

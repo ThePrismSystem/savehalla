@@ -70,8 +70,10 @@ internal data class InstalledCore(
 
 /** What the installed cores and a game's saves tell of the core that plays it. */
 internal sealed interface CoreGuess {
+    /** [inside] is the file in the game's archive that the saves are named after. */
     data class Known(
         val core: InstalledCore,
+        val inside: String? = null,
     ) : CoreGuess
 
     /** Any of [cores] could, so only the player knows. */
@@ -93,7 +95,7 @@ internal class InstalledCores(
 
     private suspend fun all(): List<InstalledCore> =
         read ?: access
-.entriesIn(config.coresDir)
+            .entriesIn(config.coresDir)
             .mapNotNull { RetroArchHistory.coreName(it.path) }
             .sorted()
             .mapNotNull { core ->
@@ -103,7 +105,7 @@ internal class InstalledCores(
     /** The play time logs, newest first. RetroArch writes one when a game closes (runtime_file.c). */
     private suspend fun playLogs(): List<FileEntry> =
         logs ?: access
-.entriesIn(config.playLogDir, 2)
+            .entriesIn(config.playLogDir, 2)
             .filter { !it.isDirectory && it.path.endsWith(LOG_SUFFIX) }
             .sortedByDescending { it.mtimeMs }
             .also { logs = it }
@@ -170,8 +172,8 @@ internal class Namesakes(
     config: RetroArchConfig,
 ) {
     private val sorted = config.saves.byCore && config.states.byCore
-    private val games = games.groupBy { stemOf(it.path) }
-    private val listed = listed.entries.groupBy { stemOf(it.key) }
+    private val games = games.flatMap { game -> namesOf(game).map { it to game } }.groupBy({ it.first }, { it.second })
+    private val listed = listed.entries.groupBy { stemOf(it.value.contentOf(it.key)) }
 
     /** [guess] without the cores whose save under the name of [game] could be of another game. */
     fun settle(
@@ -191,18 +193,28 @@ internal class Namesakes(
     fun couldOwn(
         game: LocalGame,
         core: InstalledCore,
-    ): Boolean {
-        val stem = stemOf(game.path)
-        return games[stem].orEmpty().any { it.path != game.path && (!sorted || core.plays(it.platform)) } ||
-            listed[stem].orEmpty().any { it.key != game.path && (!sorted || it.value.core == core.name) }
-    }
+    ): Boolean =
+        namesOf(game).any { name ->
+            games[name].orEmpty().any { it.path != game.path && (!sorted || core.plays(it.platform)) } ||
+                listed[name].orEmpty().any { it.key != game.path && (!sorted || it.value.core == core.name) }
+        }
+}
+
+/** This guess for [game], whose newest file in [saved] tells whether the file in its archive names its saves. */
+internal fun CoreGuess.namedAs(
+    game: LocalGame,
+    saved: List<SavedFile>,
+): CoreGuess {
+    val newest = saved.firstOrNull()?.name
+    val inside = game.inside?.takeIf { stemOf(it) == newest && newest != stemOf(game.path) }
+    return if (this is CoreGuess.Known) copy(inside = inside) else this
 }
 
 /** The cores of the games, by path, that have one. */
 internal fun Map<String, CoreGuess>.known(): Map<String, PlayedWith> =
     entries
         .mapNotNull { (path, guess) ->
-            (guess as? CoreGuess.Known)?.let { path to PlayedWith(it.core.name) }
+            (guess as? CoreGuess.Known)?.let { path to PlayedWith(it.core.name, it.inside) }
         }.toMap()
 
 /** The cores to choose from for the games, by path, whose core only the player knows. */

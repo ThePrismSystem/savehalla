@@ -103,6 +103,7 @@
     <string name="reason_history">Can\'t read history</string>
     <string name="reason_no_core_info">No core info</string>
     <string name="reason_shared_folder">Shared save folder</string>
+    <string name="reason_shared_name">Two games, one save file</string>
     <string name="reason_no_core">Play it once</string>
     <string name="reason_not_in_romm">Not in RomM</string>
     <plurals name="detail_which_game"><item quantity="one">2 of your files are the same RomM game. Pick the one to sync.</item><item quantity="other">%d games in RomM match this file. Pick the right one.</item></plurals>
@@ -191,6 +192,7 @@
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="games_shared_folder">This game\'s save folder is used for other games or files too, so SaveHalla leaves the save alone. Choose a folder for only this game in the emulator\'s settings.</string>
+    <string name="games_shared_name">Another game\'s file has the same name, so the emulator keeps one save file for both games. SaveHalla can\'t tell which game the save is from, so it leaves both alone. Give one of the two game files another name, then play that game.</string>
     <string name="games_same_save">%s use the same save for this game.</string>
     <string name="games_no_id">SaveHalla can\'t tell which game this file is, so it can\'t find its saves. They stay on this device.</string>
     <string name="games_history_unreadable">SaveHalla can\'t read RetroArch\'s history, so it doesn\'t know which core plays this game. Its saves stay on this device.</string>

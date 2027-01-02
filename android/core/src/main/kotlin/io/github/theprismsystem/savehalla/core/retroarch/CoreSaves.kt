@@ -4,6 +4,10 @@ package io.github.theprismsystem.savehalla.core.retroarch
 object CoreSaves {
     private const val FLYCAST = "flycast"
     private const val BEETLE_SATURN = "mednafen_saturn"
+    private const val PPSSPP = "ppsspp"
+    private const val SWANSTATION = "swanstation"
+    private const val SWANSTATION_CARD = "swanstation_MemoryCards_Card1Type"
+    private const val BY_FILE = "Libretro"
     private const val VMU_OPTION = "reicast_per_content_vmus"
     private const val SATURN_METHOD = "beetle_saturn_save_method"
     private val PER_GAME_VMUS = setOf("VMU A1", "All VMUs")
@@ -22,6 +26,20 @@ object CoreSaves {
         core: String,
         options: Map<String, String>,
     ): Boolean = core == FLYCAST && options[VMU_OPTION] !in PER_GAME_VMUS
+
+    /**
+     * Whether [core] names saves after the game's file. Others name them after the game's ID, so games in files of one
+     * name have saves of their own.
+     */
+    fun namesAfterFile(
+        core: String,
+        options: Map<String, String>,
+    ): Boolean =
+        when (core) {
+            FLYCAST, PPSSPP -> false
+            SWANSTATION -> (options[SWANSTATION_CARD] ?: BY_FILE) == BY_FILE
+            else -> true
+        }
 
     /**
      * Whether a game of [core]'s may have its save where Beetle Saturn kept it before the option for that came:

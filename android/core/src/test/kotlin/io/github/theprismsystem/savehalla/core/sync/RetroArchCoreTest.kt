@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.openCoreQuestions
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
@@ -15,6 +16,8 @@ import io.github.theprismsystem.savehalla.core.retroarch.withoutCoreQuestion
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -200,6 +203,107 @@ class RetroArchCoreTest : RetroArchSyncFixture() {
         File(ra, "playlists/logs/mGBA/Quest (USA).lrtl").setLastModified(1_000)
         raSync()
         assertEquals("gpsp", requests.single().layout)
+    }
+
+    private fun playlist(
+        game: File,
+        core: String,
+    ) = write(
+        "playlists/Games.lpl",
+        "{\"default_core_path\":\"/cores/${core}_libretro_android.so\",\"items\":[{\"path\":\"${game.path}\"}]}",
+        ra,
+    )
+
+    /** The player used gpSP before the history began, and mGBA is the playlist's core. */
+    @Test
+    fun aSaveInTheFolderOfAnotherCoreThanThePlaylistsIsFound() {
+        val game = retroArchGame(history = false, config = withCores)
+        twoCores()
+        playlist(game, "mgba")
+        write("saves/gpSP/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals("gpsp", requests.single().layout)
+    }
+
+    @Test
+    fun aSaveOfThePlaylistsCoreCountsOlderOrNot() {
+        val game = retroArchGame(history = false, config = withCores)
+        twoCores()
+        playlist(game, "mgba")
+        write("saves/gpSP/Quest (USA).srm", under = ra)
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        File(ra, "saves/mGBA/Quest (USA).srm").setLastModified(1_000)
+        raSync()
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    @Test
+    fun withoutCoreFoldersThePlaylistsCoreCounts() {
+        val game = retroArchGame(history = false, config = withCores + "sort_savefiles_enable = \"false\"\n")
+        twoCores()
+        playlist(game, "mgba")
+        write("saves/Quest (USA).srm", under = ra)
+        raSync()
+        assertEquals("mgba", requests.single().layout)
+    }
+
+    /** The name of the game in the zip names the save, and the scan of the library has read it. */
+    @Test
+    fun aSaveNamedAfterTheGameInAZipIsFound() {
+        val zipped = retroarch.copy(zipped = listOf("gba"))
+        val game = retroArchGame(history = false, config = withCores)
+        val archive = File(games, "collection.zip")
+        ZipOutputStream(archive.outputStream()).use {
+            it.putNextEntry(ZipEntry(game.name))
+            it.write("rom".toByteArray())
+        }
+        game.delete()
+        roms = mutableListOf(rom(9, null, "gba", setOf(FileHasher.hash(archive).sha1)).copy(name = "collection"))
+        stores.answers.update { it.with(archive.path, 9) }
+        installCore("mgba", "mGBA")
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        val run = { sync(listOf(dolphin, zipped), forPackage = raPkg) }
+        run()
+        assertEquals("${games.path}/Quest (USA).gba", requests.single().contentPath)
+        assertEquals(emptyList(), records.read().savesWithoutGame[raPkg].orEmpty())
+        // An index of an older version lacks the name, and the next scan adds it.
+        library.update { index -> index.copy(games = index.games.map { it.copy(inside = null) }) }
+        now += DAY
+        run()
+        assertEquals(
+            "Quest (USA).gba",
+            library
+                .read()
+                .games
+                .single { it.path == archive.path }
+                .inside,
+        )
+    }
+
+    @Test
+    fun savesOfGamesThatAreNotInTheLibraryAreNoted() {
+        retroArchGame()
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        write("saves/mGBA/Other (Europe).srm", under = ra)
+        write("saves/Snes9x/Mario.srm", under = ra)
+        write("saves/mGBA/Empty.srm", "", ra)
+        write("saves/Flycast/vmu_save_A1.bin", under = ra)
+        write("saves/mGBA/notes.txt", under = ra)
+        raSync()
+        assertEquals(mapOf(raPkg to listOf("Mario", "Other (Europe)")), records.read().savesWithoutGame)
+        File(ra, "saves/mGBA/Other (Europe).srm").delete()
+        File(ra, "saves/Snes9x").deleteRecursively()
+        raSync()
+        assertEquals(emptyMap(), records.read().savesWithoutGame)
+    }
+
+    /** Beside the games, a disc's tracks and patches look like saves. */
+    @Test
+    fun besideTheGamesNoSaveIsNoted() {
+        val game = retroArchGame(config = raConfig + "savefiles_in_content_dir = \"true\"\n")
+        File(game.parentFile, "Mario.srm").writeText("save")
+        raSync()
+        assertEquals(emptyMap(), records.read().savesWithoutGame)
     }
 
     /** SaveHalla doesn't sync the other game's system, but RetroArch lists that it was played. */

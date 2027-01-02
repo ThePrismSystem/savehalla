@@ -51,7 +51,7 @@ internal class SearchedFolders(
     private suspend fun filesIn(folder: String): Set<String> =
         files.getOrPut(folder) {
             access
-.entriesIn(folder)
+                .entriesIn(folder)
                 .map { it.path }
                 .toSet()
         }

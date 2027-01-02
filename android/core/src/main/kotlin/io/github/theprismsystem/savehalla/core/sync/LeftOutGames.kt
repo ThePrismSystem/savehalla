@@ -36,6 +36,20 @@ internal fun SyncStores.noteShared(
     if (shared.isNotEmpty()) addLeftOut(pkg, shared.associateWith { LeftOut.SHARED_FOLDER })
 }
 
+/**
+ * Notes the games of [pkg] at [paths] that have one save file with another game: those with a save here, or with one in
+ * RomM that would come down when [pulls] is on.
+ */
+internal fun SyncStores.noteNamesakes(
+    pkg: String,
+    paths: Set<String>,
+    pulls: Boolean,
+) {
+    val games = library.read().games.filter { it.path in paths && pkg in it.savedIn }
+    val told = games.filter { pulls || pkg !in it.onlyInRomm }
+    if (told.isNotEmpty()) addLeftOut(pkg, told.associate { it.path to LeftOut.SHARED_NAME })
+}
+
 /** Notes the matched games of [pkg] without an ID whose saves one of [groups] has under the ID. */
 internal fun SyncStores.noteWithoutId(
     pkg: String,

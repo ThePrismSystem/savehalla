@@ -54,6 +54,11 @@ data class SyncRecords(
     val emulatorErrors: Map<String, EmulatorError> = emptyMap(),
     /** The games in RomM each emulator package has a save of, but no file SaveHalla knows. By RomM's title. */
     val withoutFile: Map<String, List<String>> = emptyMap(),
+    /**
+     * What the other saves of each emulator package are called, those of no game file that SaveHalla knows: the name
+     * of the game's file, or the ID of the game. RomM can lack those games too.
+     */
+    val savesWithoutGame: Map<String, List<String>> = emptyMap(),
     /** Emulator packages whose save folder has never been there, as before their first start. */
     val notSetUp: Set<String> = emptySet(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */
@@ -106,6 +111,14 @@ enum class LeftOut {
     /** It is in an archive, and the emulator names the save after the file in it. */
     @SerialName("ARCHIVE")
     ARCHIVE,
+
+    /** Another game's file has the same name, and the emulator keeps one save for both. */
+    @SerialName("SHARED_NAME")
+    SHARED_NAME,
+    ;
+
+    /** Whether it has a save that other games use too. Its record then tells of no save that is its own. */
+    val isShared: Boolean get() = this == SHARED_FOLDER || this == SHARED_NAME
 }
 
 /** The games left out, without those whose reason a newer version added. The next sync finds the reason again. */
@@ -324,7 +337,7 @@ fun GameRecord?.forRom(romId: Int): GameRecord? = this?.takeIf { it.romId == rom
  * back it up. One that is left out only for its core or its ID counts when no other package syncs the game.
  */
 fun SyncRecords.packagesByGame(watched: Set<String>): Map<String, List<String>> {
-    val left = leftOut.filter { (key, why) -> why == LeftOut.SHARED_FOLDER || onlyThere(key) }.keys
+    val left = leftOut.filter { (key, why) -> why.isShared || onlyThere(key) }.keys
     return (games.keys + left + noCore.filter(::onlyThere))
         .filter { it.pkg in watched }
         .distinct()

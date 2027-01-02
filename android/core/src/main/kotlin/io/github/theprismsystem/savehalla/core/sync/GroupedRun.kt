@@ -11,6 +11,7 @@ import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchPlanner
+import io.github.theprismsystem.savehalla.core.retroarch.namesakes
 
 /**
  * A per-core emulator, or one that saves beside its games. It is left alone when it syncs with
@@ -61,10 +62,13 @@ internal class GroupedRun(
                 noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                 val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
                 stores.noteFolders(pkg, places.map(SyncPlace::folder).toSet() + moved + root, runner.stop)
-                val settled = sync.settleAcross(places, all, pkg, access)
-                stores.dropQuestions(pkg, settled.leftOut)
+                val namesakes = plan.namesakes(all)
+                stores.noteNamesakes(pkg, namesakes, stores.settings.read().pullsFor(pkg))
+                val settled = sync.settleAcross(places, all.filter { it.game.path !in namesakes }, pkg, access)
+                val leftOut = settled.leftOut + namesakes
+                stores.dropQuestions(pkg, leftOut)
                 val results = mutableListOf<SyncResult.Ran>()
-                val waiting = places.map { it.copy(leftOut = settled.leftOut, cut = short) }.iterator()
+                val waiting = places.map { it.copy(leftOut = leftOut, cut = short) }.iterator()
                 // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
                 while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                     results += waiting.next().let { sync.backUp(it, pkg, it.reach(access), runner) }
@@ -74,6 +78,7 @@ internal class GroupedRun(
                 listOfNotNull(
                     plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),
                     plan.missingCards.takeIf { it.isNotEmpty() }?.let(::missingCardsNote),
+                    plan.sharedStates.takeIf { it.isNotEmpty() }?.let(::sharedStatesNote),
                 ).foldRight(ran) { note, told -> told.telling(note) }
             }
         }
@@ -99,7 +104,7 @@ internal class GroupedRun(
         val plan = corePlan(stores, model, at, watch, findWaiting = true)
         if (plan !is CorePlan.Groups) return plan
         val before = savedGames()
-        findGames(placesOf(plan), plan.waiting)
+        findGames(placesOf(plan), plan.waiting, plan.withoutGame)
         val new = savedGames() - before - plan.waiting
         // The ID of a game can tell that it is of a part, and may have been read only now.
         val again = plan.noCore.any { it in new } || definition.parts.isNotEmpty()
@@ -121,6 +126,7 @@ internal class GroupedRun(
     private suspend fun findGames(
         places: List<SyncPlace>,
         waiting: Set<String>,
+        withoutGame: List<String>,
     ) {
         val areas =
             places.map { place ->
@@ -133,7 +139,7 @@ internal class GroupedRun(
             definition,
             pkg,
             stores.searchFor(pkg, catalog.cached(), runner.backup.step),
-        ).find(areas, waiting)
+        ).find(areas, waiting, withoutGame)
     }
 }
 
@@ -186,3 +192,8 @@ internal suspend fun corePlan(
     val parts = access.partsOf(definition, at.pkg, at.root, games)
     return if (plan is CorePlan.Groups) plan.copy(groups = plan.groups + parts) else plan
 }
+
+/** That the save states of the games with these file [names] don't sync. */
+private fun sharedStatesNote(names: Set<String>): String =
+    "RetroArch keeps the save states of more than one game in the same files: ${names.sorted().joinToString(", ")}. " +
+        "SaveHalla leaves those states alone. To sync them, give each game file a name of its own."

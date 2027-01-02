@@ -21,13 +21,13 @@ internal class CoreFiles(
     private suspend fun namesIn(library: String): Set<String> =
         listed.getOrPut(library) {
             access
-.entriesIn("$dir/$library")
+                .entriesIn("$dir/$library")
                 .filter { !it.isDirectory }
                 .map { it.path }
                 .toSet()
         }
 
-    private suspend fun text(path: String): String? = read.getOrPut(path) { access.readText(path) }
+    private suspend fun text(path: String): String? = read.getOrPut(path) { access.configText(path) }
 
     private fun folderOf(content: String) = content.substringBeforeLast('/').substringAfterLast('/')
 
