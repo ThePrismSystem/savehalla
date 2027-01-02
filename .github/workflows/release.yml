@@ -161,7 +161,7 @@ jobs:
           retention-days: 7
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       # Keyless: the bundle holds the signature and a certificate for this workflow and tag, and the
-      # signing is recorded in Sigstore's public log. The README says how to check it.
+      # signing is recorded in Sigstore's public log. SECURITY.md says how to check it.
       - name: Sign the APK with Sigstore
         run: cosign sign-blob --yes --bundle "savehalla-$VERSION.apk.sigstore.json" "savehalla-$VERSION.apk"
       # A draft, which the public doesn't see, until the last job has added the provenance.
@@ -170,6 +170,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # An earlier try can have left a draft without all of its files.
+          case "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)" in
+            true) gh release delete "$TAG" --yes ;;
+            false)
+              echo "::error::$TAG is published already."
+              exit 1
+              ;;
+          esac
           options=(--draft --verify-tag --notes-file release-notes.md --title "SaveHalla $VERSION")
           if [[ "$VERSION" == *-* ]]; then
             options+=(--prerelease)
@@ -203,7 +211,7 @@ jobs:
 
   # SLSA provenance for the signed APK: a signed record of the workflow, commit and tag that built
   # it. SLSA's generator makes it in a workflow of its own, which the build can't reach, and keeps it as
-  # the artifact savehalla-<version>.apk.intoto.jsonl. The README says how to check it. The generator
+  # the artifact savehalla-<version>.apk.intoto.jsonl. SECURITY.md says how to check it. The generator
   # doesn't attach it itself, because it can miss a draft release and make a second one.
   provenance:
     name: release-provenance
@@ -220,8 +228,8 @@ jobs:
       provenance-name: savehalla-${{ needs.build.outputs.version }}.apk.intoto.jsonl
       upload-assets: false
 
-  # If this job or the provenance fails, run the failed jobs again. The release is then still a draft, which can
-  # also be published by hand on GitHub.
+  # If this job or the provenance fails, the release is still a draft. Run the failed jobs again within 5 days,
+  # as long as the generator keeps the provenance, or publish the draft by hand on GitHub.
   publish:
     name: release-publish
     needs: [build, release, provenance]
