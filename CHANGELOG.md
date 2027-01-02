@@ -6,6 +6,29 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- SaveHalla now syncs on a network without internet if RomM answers there, such as a home network whose
+  internet connection is down.
+- If a sync waits to try again, SaveHalla now tries immediately when you open the app or when the device
+  connects to a different network. Before, it could wait for 5 hours.
+
+### Fixed
+
+- If SaveHalla cannot read a memory card or some of the files of an emulator, two-way sync no longer uploads save
+  states over newer ones in RomM. The questions about different saves and your answers also stay.
+- If a restore stops before it is complete, SaveHalla now puts the save back without a network too. It also does
+  this if the emulator is off or if RomM refuses the sign-in.
+- If SaveHalla puts a save back and the sync then stops, the next sync now tells you about the save.
+- If RomM is out of reach, the Status screen no longer shows a note about an emulator as the reason for a failed
+  sync. The first sync no longer shows such a note as a problem.
+- The Status screen now tells you that two-way sync is paused, also if the emulator has a different note.
+- If the storage is full and a sync stops, SaveHalla now tells you and tries again.
+- If a file of a save disappears during a sync, SaveHalla no longer uploads the save without that file.
+- In Back up only, SaveHalla now tells you if RomM does not list your saves. SaveHalla then cannot find the saves that
+  RomM lost.
+- The first sync no longer reads the saves of an emulator that is open. It syncs them when you close the emulator.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added

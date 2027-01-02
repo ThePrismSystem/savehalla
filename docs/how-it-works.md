@@ -24,6 +24,22 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
    the helper starts again, and for an emulator when you turn it on. The check skips an emulator
    that is running, because the emulator can be writing a save.
 
+SaveHalla also syncs on a network without internet, if RomM answers there. If RomM does not answer, each
+try waits longer than the one before, to a maximum of 5 hours. SaveHalla tries again immediately when you
+open the app. It also does this if the device connects to a different network while the app runs. On a
+network with a sign-in page, as in a hotel, it waits until you sign in.
+
+Android limits the background work of an app that you do not open for many days. A sync can then start
+late, in rare cases a day. To prevent this, open the Android settings for SaveHalla, select the battery
+settings, and select "Unrestricted". The names are different on some devices. SaveHalla does not change this
+setting.
+
+If SaveHalla can read only some of the saves of an emulator, it still uploads the saves that changed. In
+two-way sync, the save states and the questions about different saves then wait until it can read all of them.
+
+If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
+network or RomM, and it also occurs for an emulator that you turned off.
+
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
 problem. SaveHalla does not use the emulator's default folder in this case, because that folder
