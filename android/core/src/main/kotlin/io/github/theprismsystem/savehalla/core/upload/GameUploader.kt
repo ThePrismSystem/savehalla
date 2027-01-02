@@ -63,13 +63,10 @@ class GameUploader(
         val sent = mutableListOf<Pair<String, Int>>()
         for (game in lacking(games, current, stopped)) {
             val platform = platforms.firstOrNull { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
-            val file = File(game.path)
-            val files = DiscFiles.of(file)
-            when {
-                platform == null -> noPlatform[game.path] = game.platform.orEmpty()
-                // A playlist's discs go one by one. A sheet needs every track it names.
-                files == null && file.extension.lowercase() != "m3u" -> note(game.path, file, MISSING_TRACK, true)
-                files != null && send(game, platform.id, files) -> sent += game.path to platform.id
+            if (platform == null) {
+                noPlatform[game.path] = game.platform.orEmpty()
+            } else if (filesOf(game)?.let { send(game, platform.id, it) } == true) {
+                sent += game.path to platform.id
             }
         }
         sendTracks(current, platforms) { it in stopped }
@@ -96,6 +93,20 @@ class GameUploader(
                 .games.values
                 .any { it.rest.isNotEmpty() }
         return UploadSummary(paths.toList(), (scanned && paths.isNotEmpty()) || tracksWaiting)
+    }
+
+    /** The files of [game], or null with a note of why it can't go. A playlist's discs go one by one, without one. */
+    private fun filesOf(game: LocalGame): List<File>? {
+        val file = File(game.path)
+        return try {
+            DiscFiles.of(file).also {
+                // A sheet needs every track it names.
+                if (it == null && file.extension.lowercase() != "m3u") note(game.path, file, MISSING_TRACK, true)
+            }
+        } catch (_: IOException) {
+            note(game.path, file, UNREAD_SHEET, true)
+            null
+        }
     }
 
     /** Whether RomM started a scan of [platformIds]. One it refuses or can't run leaves the games to its own scan. */
@@ -219,5 +230,6 @@ class GameUploader(
         /** Runs started together, such as the twice-daily one and one asked for, would send the same games. */
         val oneRun = Mutex()
         const val MISSING_TRACK = "A track its disc sheet names is missing"
+        const val UNREAD_SHEET = "Its disc sheet can't be read"
     }
 }

@@ -28,15 +28,15 @@ internal object DiscFiles {
             .map { File(sheet.parentFile, it) }
     }
 
-    /** Null for a game that can't go file by file: a multi-disc playlist, or a sheet naming a missing track. */
+    /**
+     * Null for a game that can't go file by file: a multi-disc playlist, or a sheet naming a missing track. Throws
+     * for a sheet that can't be read.
+     */
+    @Throws(IOException::class)
     fun of(file: File): List<File>? =
         if (file.extension.equals("m3u", ignoreCase = true)) {
             null
         } else {
-            try {
-                tracks(file).takeIf { tracks -> tracks.all { it.isFile } }?.let { listOf(file) + it }
-            } catch (_: IOException) {
-                null
-            }
+            tracks(file).takeIf { tracks -> tracks.all { it.isFile } }?.let { listOf(file) + it }
         }
 }
