@@ -84,11 +84,6 @@ class ForkFixturesTest {
     }
 
     @Test
-    fun dolphinCsUsesAChosenFolderOnlyWithAccessToAllFiles() {
-        assertTrue(definition("dolphin").saveRootFrom.all { it.needsAllFiles })
-    }
-
-    @Test
     fun asterwakeReadsEncryptedGames() {
         val asterwake = definition("asterwake")
         assertEquals("{app_data}/no_backup/prod.keys", asterwake.keyFile)

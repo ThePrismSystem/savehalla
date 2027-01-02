@@ -467,6 +467,12 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
                 collected(pkg).saveRoot
             }
         assertEquals(listOf(data(pkg), "$SHARED/dolphin-emu", "$card/dolphin-emu"), used)
+        grants = FolderGrants(emptySet(), allFiles = false)
+        prefs(pkg, "<int name=\"userDirectoryMode\" value=\"1\" />")
+        stores.records.update { it.copy(saveRoots = emptyMap(), games = emptyMap()) }
+        assertEquals(data(pkg), collected(pkg).saveRoot)
+        grants = null
+        prefs(pkg, "<int name=\"userDirectoryMode\" value=\"2\" />")
         sdCards = emptyList()
         assertTrue("SD card" in assertFailsWith<IOException> { run(pkg) }.message.orEmpty())
     }
