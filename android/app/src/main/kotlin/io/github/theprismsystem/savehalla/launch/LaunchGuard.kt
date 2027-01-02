@@ -15,6 +15,7 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.holding
+import io.github.theprismsystem.savehalla.core.launch.mayOfferPull
 import io.github.theprismsystem.savehalla.core.library.LongReads
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.catalog
@@ -112,6 +113,7 @@ class LaunchGuard(
                     CatalogSync(client, graph.catalog).refreshSaved(states = false)
                     tools.sync
                         .glance(pkg, tools.access)
+                        .also { looked -> looked.problem?.let { Log.w(TAG, "The launch check of $pkg left out: $it") } }
                         .seen
                         .also { found ->
                             seen = found
@@ -126,7 +128,7 @@ class LaunchGuard(
         val glances = seen
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision, held.pkg)
-            if (mayPull(held) && overlayAllowed(held.session)) {
+            if (mayOffer(held)) {
                 val outcomes =
                     LaunchPrompt(LaunchPopup(context), graph.records).ask(held, decision, shown) { game ->
                         val path = game.target.game.path
@@ -149,14 +151,13 @@ class LaunchGuard(
         }
     }
 
-    /**
-     * Whether RomM's saves can go in place now. A process that ran before this start can still write the
-     * save it has in memory over them, and so can another build that uses the same folder.
-     */
-    private suspend fun mayPull(held: Held): Boolean {
-        val others = graph.sharing(held.pkg) - held.pkg
-        return !held.warm && (others.isEmpty() || !held.session.seesBeforeWrite(others))
-    }
+    private suspend fun mayOffer(held: Held): Boolean =
+        mayOfferPull(
+            held.warm,
+            graph.sharing(held.pkg) - held.pkg,
+            running = { held.session.seesBeforeWrite(it) },
+            canShow = { overlayAllowed(held.session) },
+        )
 
     private fun ui(
         offer: LaunchDecision.Offer,
