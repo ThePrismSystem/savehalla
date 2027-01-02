@@ -30,36 +30,49 @@ internal class SavesWithoutGame(
     /**
      * Notes the games in RomM that only a save here tells of, so the player can see what isn't backed up. Also notes
      * the names of the other saves without a game: those in [named], those named after a file and those with an ID. A
-     * game whose save synced before is known, though its file is gone. One that a file here may be has a row of its
-     * own.
+     * game whose save synced before is known, though its file is gone, and so is a state that synced. One that a file
+     * here may be has a row of its own.
      */
     fun note(
         areas: List<SaveArea>,
         named: UnknownNames,
     ) {
-        val left =
-            areas.filterIsInstance<SaveArea.ById>().associate { area ->
+        val mine = records.read().games.filterKeys { it.pkg == pkg }
+        val synced = mine.filterValues { it.hasSyncedSave }
+        val syncedStates = mine.values.flatMap { it.states.keys }.toSet()
+        val byArea =
+            areas.filterIsInstance<SaveArea.ById>().map { area ->
                 val claims = area.claims()
-                area to claims - games.flatMap { area.claimsOf(it, claims) }.toSet()
+                val owned = games.flatMap { area.claimsOf(it, claims) }.toSet()
+                Ownerless(area, owned, (claims - owned).filter { it.path !in syncedStates })
             }
-        val synced = records.read().games.filter { (key, game) -> key.pkg == pkg && game.hasSyncedSave }
-        val missing = left.flatMap { (area, those) -> missingIn(area, those, synced.values) }.distinct().sorted()
-        val unknown = left.values.flatten().filter { claim -> onPlatforms.none { it.isNamedBy(claim) } }
+        val missing = byArea.flatMap { missingIn(it, synced.values) }.distinct().sorted()
+        val unknown = byArea.flatMap { it.left }.filter { claim -> onPlatforms.none { it.isNamedBy(claim) } }
         val others = named.withoutGame + namedForNone(areas) + unknown.mapNotNull(UnknownSaves::nameOf)
         val names = synced.keys.map { stemOf(it.path).lowercase() }.toSet()
         val withoutGame = others.distinct().filter { it.lowercase() !in names }.sorted()
         records.noteLists(pkg, missing, UnknownNames(withoutGame, named.ofOtherSystems))
     }
 
-    /** The titles of the RomM games that the saves [left] in [area] are of, without those [synced]. */
+    /** The saves in [area] that are [owned] by a game here, and those [left] that may not be in RomM. */
+    private class Ownerless(
+        val area: SaveArea.ById,
+        val owned: Set<SaveClaim>,
+        val left: List<SaveClaim>,
+    )
+
+    /** The titles of the RomM games that the saves left in [saves] are of, without those [synced]. */
     private fun missingIn(
-        area: SaveArea.ById,
-        left: Set<SaveClaim>,
+        saves: Ownerless,
         synced: Collection<GameRecord>,
     ): List<String> {
         val known = synced.map { it.romId }.toSet()
-        val missing = ownerless(area.claims(), left).filter { it.id !in known }
-        val told = if (missing.isEmpty()) emptySet() else namelessIn(area).map { it.id }.toSet()
+        // A game with another save that has an owner is here.
+        val missing =
+            onPlatforms.filter { rom ->
+                rom.id !in known && saves.left.any { rom.isNamedBy(it) } && saves.owned.none { rom.isNamedBy(it) }
+            }
+        val told = if (missing.isEmpty()) emptySet() else namelessIn(saves.area).map { it.id }.toSet()
         return missing.filter { it.id !in told }.map { it.title }
     }
 
@@ -74,15 +87,6 @@ internal class SavesWithoutGame(
     }
 
     private val onPlatforms by lazy { definition.platforms.flatMap(catalog::onPlatform).distinct() }
-
-    /** The RomM games named by [left], unless another save of theirs in [claims] has an owner. */
-    private fun ownerless(
-        claims: Set<SaveClaim>,
-        left: Set<SaveClaim>,
-    ): List<CatalogRom> =
-        onPlatforms.filter { rom ->
-            left.any { rom.isNamedBy(it) } && (claims - left).none { rom.isNamedBy(it) }
-        }
 }
 
 /** Notes the games of [pkg] [withoutFile] and its other [saves]. */
