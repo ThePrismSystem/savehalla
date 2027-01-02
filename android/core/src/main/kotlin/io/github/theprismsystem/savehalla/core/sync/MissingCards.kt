@@ -12,6 +12,14 @@ internal fun cardOut(
 internal suspend fun SaveRootAccess.offMissingCard(paths: List<String>): String? =
     paths.firstOrNull { missingCard(it) != null }
 
+/** Throws when one of [paths] is on an SD card that isn't in. Its saves would pass for none. */
+internal suspend fun SaveRootAccess.requireCards(
+    definition: EmulatorDefinition,
+    paths: List<String>,
+) {
+    offMissingCard(paths)?.let { throw cardOut(definition, it) }
+}
+
 /** The SD card that [path] is on, such as `/storage/1234-ABCD`, when it isn't in. */
 internal suspend fun SaveRootAccess.missingCard(path: String): String? =
     volumeOf(path)?.takeIf { it !in cards() && !exists(it) }

@@ -92,9 +92,7 @@ suspend fun SaveRootAccess.redirectsFor(
                 }
             }.orEmpty()
     val gameFiles = games.filter { (key, _) -> key !in others && own?.moves.orEmpty().none { it.file == key } }
-    offMissingCard(others.values + games.map { it.second } + seconds.map { it.second })?.let { path ->
-        throw cardOut(definition, path)
-    }
+    requireCards(definition, others.values + games.map { it.second } + seconds.map { it.second })
     return Redirects(others + gameFiles)
 }
 

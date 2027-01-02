@@ -7,7 +7,6 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.QuietWaiter
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
-import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
@@ -16,149 +15,17 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
 import io.github.theprismsystem.savehalla.core.definitions.unreadNotes
-import io.github.theprismsystem.savehalla.core.files.Walked
-import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
-import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
-import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import io.github.theprismsystem.savehalla.core.settings.Settings
-import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import java.io.File
-
-/** Reading and writing an emulator's save root: through the root helper, or directly for shared storage. */
-interface SaveRootAccess {
-    /** Where [path] really is, when settings of the emulator move it out of the save root. */
-    fun realPath(path: String): String = path
-
-    suspend fun exists(path: String): Boolean
-
-    suspend fun readText(path: String): String?
-
-    /**
-     * Entries below [root], relative to it, at most [maxDepth] levels down, and whether the list
-     * stops short. Null when [root] isn't a folder.
-     */
-    suspend fun walk(
-        root: String,
-        maxDepth: Int,
-    ): Walked?
-
-    suspend fun copy(
-        path: String,
-        into: File,
-    )
-
-    suspend fun sha256(path: String): String
-
-    /** Puts [from]'s bytes at [path] whole, making its folders as needed. */
-    suspend fun write(
-        path: String,
-        from: File,
-    )
-
-    suspend fun remove(path: String)
-
-    /** The folders of the SD cards that are in, the one Android lists first leading. */
-    suspend fun cards(): List<String> = emptyList()
-
-    /** The folders the player gave [pkg] access to, or null when that isn't known. */
-    suspend fun grants(pkg: String): FolderGrants? = null
-}
-
-/** When the game folders were last scanned, RomM's games last read, and the helper last told what to watch started. */
-@Serializable
-data class RefreshTimes(
-    val libraryMs: Long = 0,
-    val catalogMs: Long = 0,
-    val helperStartedMs: Long = 0,
-    /** Counts the times a new look was asked for. A look that began before one doesn't answer it. */
-    val asked: Int = 0,
-    /** When the files that gave no ID were last to be opened again. */
-    val retriedMs: Long = 0,
-) {
-    /** The game folders are to be scanned again at the next sync. */
-    fun rescan() = copy(libraryMs = 0, asked = asked + 1)
-
-    /** RomM's games are to be read again at the next sync. */
-    fun reread() = copy(catalogMs = 0, asked = asked + 1)
-}
-
-/** Notes a look that began at [began], unless another was asked for since. */
-internal fun JsonFileStore<RefreshTimes>.looked(
-    began: RefreshTimes,
-    change: (RefreshTimes) -> RefreshTimes,
-) = update { if (it.asked == began.asked) change(it) else it }
-
-data class SyncStores(
-    val settings: JsonFileStore<Settings>,
-    val records: JsonFileStore<SyncRecords>,
-    val library: JsonFileStore<LibraryIndex>,
-    val answers: JsonFileStore<MatchAnswers>,
-    val times: JsonFileStore<RefreshTimes>,
-)
-
-data class SyncClock(
-    val now: () -> Long,
-    val sleep: suspend (Long) -> Unit,
-)
-
-sealed interface SyncResult {
-    /**
-     * [needsAnswer] holds the paths of games that match several RomM games. [pulled] counts what
-     * came down from RomM, and [deferred] the games whose newer copy waits for the emulator to
-     * close.
-     */
-    data class Ran(
-        val outcome: BackupOutcome,
-        val needsAnswer: List<String>,
-        val pulled: Int = 0,
-        val deferred: List<String> = emptyList(),
-        /** Why only a backup ran, when RomM wouldn't list its saves for two-way sync. */
-        val fallback: String? = null,
-    ) : SyncResult {
-        /** This result with [note] ahead of whatever else the player hears of the run. */
-        fun telling(note: String) = copy(fallback = listOfNotNull(note, fallback).joinToString(" "))
-    }
-
-    /** [note] is for the player all the same, as of a save that went back before the run stopped. */
-    data class Skipped(
-        val reason: SkipReason,
-        val note: String? = null,
-    ) : SyncResult
-
-    companion object {
-        /** Runs of one emulator's core groups as one: counts added up, and the first that didn't finish decides. */
-        fun merge(
-            runs: List<Ran>,
-            needsAnswer: List<String>,
-        ): Ran {
-            val stopped = runs.map { it.outcome }.firstOrNull { it !is BackupOutcome.Done }
-            val done = runs.map { it.outcome }.filterIsInstance<BackupOutcome.Done>()
-            val outcome = stopped ?: BackupOutcome.Done(done.sumOf { it.uploaded }, done.sumOf { it.unchanged })
-            val fallback =
-                runs
-                    .mapNotNull { it.fallback }
-                    .distinct()
-                    .joinToString(" ")
-                    .ifEmpty { null }
-            return Ran(outcome, needsAnswer, runs.sumOf { it.pulled }, runs.flatMap { it.deferred }, fallback)
-        }
-    }
-}
-
-/** NO_SAVE_ROOT is for an emulator whose save folder was never there. One that is gone fails the run. */
-enum class SkipReason { NOT_WATCHED, NOT_STARTED, NOT_SUPPORTED, NO_SAVE_ROOT, SYNCS_ITSELF, RUNNING, NEW_FOLDERS }
 
 /** When a run stops before it reads or writes a save. */
 class StopWhen(
