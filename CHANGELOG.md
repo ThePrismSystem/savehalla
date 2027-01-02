@@ -6,6 +6,38 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- hakuX and X1 BOX no longer share saves. Each app signs the saves of some games with its own keys, so the game
+  can say that a save from the other app is damaged. If you kept these saves the same, SaveHalla now leaves each
+  save in its own app, and the Status screen tells you so for two weeks.
+- If two games in RetroArch have files with the same name, RetroArch can keep one save file for both. SaveHalla
+  now leaves both games alone and asks you to give one of the files another name. Before, it sent the save to
+  both games in RomM.
+- If RetroArch keeps the save states of two games in the same files, SaveHalla now leaves those states alone and
+  tells you.
+
+### Fixed
+
+- SaveHalla now finds an ARMSX2 or NetherSX2 memory card if its name has other uppercase and lowercase letters than
+  the name in the settings. Before, it could put a new, empty card in its place.
+- If DuckStation has more than one memory card with saves of a game, SaveHalla now uses the newest one.
+- SaveHalla now finds the game folders that you set in PPSSPP.
+- SaveHalla now finds a RetroArch save in the folder of a different core than the one in the playlist.
+- SaveHalla now finds the RetroArch save of a game in a zip file, if the two have different names.
+- SaveHalla now reads the settings file of RetroArch in the same way as RetroArch. This includes files that it
+  names with `#include`, and the place where newer versions keep the history.
+- A mod of a GameCube game can have the same ID as the game. SaveHalla no longer mixes the saves, save states and
+  Dolphin settings of the two, and a restore of one no longer removes the save of the other.
+- SaveHalla now uses the GCI folder that the settings of one Dolphin game name.
+- If a second content folder is set in XenDroid+, SaveHalla now finds the names of the saves in it.
+- While Joey64 changes the format of its data folder, SaveHalla now waits.
+- If two emulators name one folder in different ways, SaveHalla now knows that they share it.
+- If an emulator has a window on each screen of the device, SaveHalla no longer takes it as closed when only one of
+  them closes.
+- If SaveHalla cannot read the game folders in the settings of an emulator, it now tells you.
+- If SaveHalla cannot read the disc sheet of a game, it now says so. Before, it said that a track was missing.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added
