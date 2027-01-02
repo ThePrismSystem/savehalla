@@ -8,7 +8,6 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.update.ApkFacts
 import java.io.File
-import java.security.MessageDigest
 
 /** What Android reads from an APK file, and what it knows of SaveHalla. */
 @DeviceOnly
@@ -46,10 +45,10 @@ object ApkFiles {
 
     private fun factsOf(info: PackageInfo): ApkFacts {
         @Suppress("DEPRECATION")
-        val signers = (info.signingInfo?.apkContentsSigners ?: info.signatures).orEmpty().map { hex(it.toByteArray()) }
+        val signers =
+            (info.signingInfo?.apkContentsSigners ?: info.signatures).orEmpty().map {
+                FileHasher.sha256(it.toByteArray())
+            }
         return ApkFacts(info.packageName, info.longVersionCode, signers.toSet())
     }
-
-    private fun hex(certificate: ByteArray): String =
-        FileHasher.hex(MessageDigest.getInstance("SHA-256").digest(certificate))
 }

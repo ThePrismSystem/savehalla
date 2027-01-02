@@ -64,13 +64,15 @@ internal class GroupedRun(
                 // Without a playlist that can't be read now, the other game with the same save file is missing.
                 val namesakes = plan.namesakes(all) + all.map { it.game.path }.filter { it in sharedBefore }
                 stores.noteNamesakes(pkg, namesakes, stores.settings.read().pullsFor(pkg))
-                val settled = sync.settleAcross(places, all.filter { it.game.path !in namesakes }, pkg, access)
+                val waits = stores.heldBack(at, all, access, places.flatMap { it.matched(all) }, runner.ages)
+                val ready = all.filter { it.game.path !in waits && it.game.path !in namesakes }
+                val settled = sync.settleAcross(places, ready, pkg, access)
                 val leftOut = settled.leftOut + namesakes
                 val isWhole = settled.isSure && short.isEmpty()
                 if (isWhole) stores.dropQuestions(pkg, leftOut)
                 val held = if (isWhole) emptySet() else settled.byAbsence
                 val results = mutableListOf<SyncResult.Ran>()
-                val waiting = places.map { it.copy(leftOut = leftOut + held, cut = short) }.iterator()
+                val waiting = places.map { it.copy(leftOut = leftOut + held, cut = short, held = waits) }.iterator()
                 // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
                 while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                     results += waiting.next().let { sync.backUp(it, pkg, it.reach(access), runner) }

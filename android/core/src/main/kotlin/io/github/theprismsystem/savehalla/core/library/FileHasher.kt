@@ -42,6 +42,8 @@ object FileHasher {
         return hex(digest.digest())
     }
 
+    fun sha256(bytes: ByteArray): String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
     /** The MD5 of what [input] gives, which also goes to [into]. */
     fun md5(
         input: InputStream,

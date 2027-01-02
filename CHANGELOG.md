@@ -31,6 +31,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   connects to a different network. Before, it could wait for 5 hours.
 - If only one of two files with the same game ID or name is a hack, a beta, a demo or a prototype, SaveHalla now
   asks "Which game is this?" before it syncs the save.
+- SaveHalla now counts the 30 days of a backup by how long your device is on. Each time that the device is off
+  counts for one day at most. The backups that you have now start at day 0.
 - hakuX and X1 BOX no longer share saves. Each app signs the saves of some games with its own keys, so the game
   can say that a save from the other app is damaged. If you kept these saves the same, SaveHalla now leaves each
   save in its own app, and the Status screen tells you so for two weeks.
@@ -57,7 +59,6 @@ All notable changes to SaveHalla are documented in this file. The format follows
   states over newer ones in RomM. The questions about different saves and your answers also stay.
 - If a restore stops before it is complete, SaveHalla now puts the save back without a network too. It also does
   this if the emulator is off or if RomM refuses the sign-in.
-- If SaveHalla puts a save back and the sync then stops, the next sync now tells you about the save.
 - If RomM is out of reach, the Status screen no longer shows a note about an emulator as the reason for a failed
   sync. The first sync no longer shows such a note as a problem.
 - The Status screen now tells you that two-way sync is paused, also if the emulator has a different note.
@@ -98,6 +99,30 @@ All notable changes to SaveHalla are documented in this file. The format follows
   Before, it wrote an empty file over it.
 - If you change the folder for SaveHalla's data and the file `savehalla.json` in the old folder is gone, your
   save backups now move too. Before, they stayed in the old folder.
+- If SaveHalla puts a save back and the sync then stops, the next sync now tells you about the save. It also tells
+  you if SaveHalla could not put the save back.
+- While a save waits for SaveHalla to put it back, a second file of the same game now waits too. Before, SaveHalla
+  could sync the second file as if the first had no save.
+- If you set the clock of your device ahead, SaveHalla no longer deletes the backups of your saves.
+- If a restore stops partway and SaveHalla can then put back only some files of the old save, it puts back the
+  others at the next sync. Before, it could keep and upload a mix of the two saves.
+- If you play a game before SaveHalla has put back all files of its old save, SaveHalla keeps your files. It now
+  tells you that the save can be a mix, so you can check it.
+- If SaveHalla cannot put back a save after a restore that stopped, it now tells you why at each sync.
+- If the save is on an SD card that you no longer use, SaveHalla no longer waits for that card. It syncs the game in
+  the new folder and tells you where the old save is.
+- If you try to restore a save again before SaveHalla has put back the old one, it now tells you to wait for the
+  next sync. Before, it told you to play the game.
+- After you restore a backup of a save state, SaveHalla no longer asks you to choose between two saves that
+  you did not change.
+- If a save changes while SaveHalla downloads another one, it now accepts your first answer to which one to keep.
+  Before, it asked again.
+- If you choose which save to use in all your emulators while SaveHalla compares them, it no longer forgets
+  your answer.
+- If you start an emulator while SaveHalla prepares to write a save state, it no longer replaces the state.
+- If EmuCoreX has no memory card in use, SaveHalla no longer downloads a save to a card that EmuCoreX ignores. It
+  tells you to start a game in EmuCoreX once, or to pick a memory card. If you have the card
+  `no card in use.ps2` from version 0.1.0-beta.1, select it in EmuCoreX. Your downloaded saves are on it.
 - SaveHalla now finds a PlayStation or PlayStation 2 memory card if its name has other uppercase and lowercase
   letters than the emulator expects. Before, it could put a new, empty card in its place.
 - SaveHalla no longer writes over a save file whose name differs only in uppercase and lowercase letters. It tells

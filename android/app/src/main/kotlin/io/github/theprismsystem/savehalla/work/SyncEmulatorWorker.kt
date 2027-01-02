@@ -73,10 +73,10 @@ class SyncEmulatorWorker(
     }
 
     /**
-     * The run that stopped for folders it had no locks of, and the records before it. The next one goes on whatever it
-     * finds, and tells of both.
+     * The records before the run that stopped for folders it had no locks of. The next one goes on whatever it finds,
+     * and tells of both.
      */
-    private var stopped: Pair<SyncResult.Skipped, SyncRecords>? = null
+    private var stopped: SyncRecords? = null
 
     private suspend fun runLocked(pkg: String): Result =
         graph.locks
@@ -191,13 +191,12 @@ class SyncEmulatorWorker(
         // Another build that runs can write its saves in the same folder.
         val sees: suspend (String) -> Boolean = { session.sees(graph.sharing(it)) }
         val twoWay = TwoWay(client.sync, tools.puller) { session.seesBeforeWrite(graph.sharing(it)) }
-        val before = stopped?.second ?: graph.records.read()
+        val before = stopped ?: graph.records.read()
         // A check, unlike a close, can find the emulator open and halfway through writing a save.
         val running = if (inputData.getBoolean(KEY_CHECK, false)) sees else null
         val ran = tools.sync.sync(pkg, tools.access, runner, twoWay, StopWhen(running, stopped == null))
-        if (ran is SyncResult.Skipped && ran.reason == SkipReason.NEW_FOLDERS) stopped = ran to before
-        val note = stopped?.first?.note
-        return (if (ran is SyncResult.Ran && note != null) ran.telling(note) else ran) to before
+        if (ran is SyncResult.Skipped && ran.reason == SkipReason.NEW_FOLDERS) stopped = before
+        return ran to before
     }
 
     private fun report(
