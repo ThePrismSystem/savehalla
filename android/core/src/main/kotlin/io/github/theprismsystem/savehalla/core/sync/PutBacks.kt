@@ -164,7 +164,7 @@ class PutBacks(
         if (outcome == Outcome.PlayedOn || outcome == Outcome.Mixed) safety.ages.forget(kept.folder.name)
         records.update { all ->
             val news = outcome.end?.let { PutBackNews(it, cards.takeIf { outcome == Outcome.Replaced }.orEmpty()) }
-            val settled = all.after(outcome, key).comparingAnew(key.path, all.mistakenSharers(outcome, key, kept))
+            val settled = all.withoutMistakes(outcome, key, kept).after(outcome, key)
             if (news == null) settled else settled.copy(putBackNews = settled.putBackNews + (key to news))
         }
         return outcome
@@ -358,16 +358,21 @@ private fun SyncRecords.after(
     }
 
 /**
- * The other emulators whose last synced save of [key]'s game can be another one than is there now. They didn't wait for
- * a copy without places, of an earlier version. What a lost copy leaves there can be damaged.
+ * These records without the saves last synced that can be others than those that are there now. Other games and
+ * emulators didn't wait for a copy without places, of an earlier version. What a lost copy leaves there can be damaged.
+ * When nothing went back, the files are still what they synced.
  */
-private fun SyncRecords.mistakenSharers(
+private fun SyncRecords.withoutMistakes(
     outcome: Outcome,
     key: GameKey,
     kept: KeptCopy,
-): Set<String> {
-    val isMistaken = outcome == Outcome.Lost || CopyPlaces(kept.folder).read().isEmpty()
-    return if (isMistaken && outcome !is Outcome.Waiting) sharersOf(key, kept.realFiles()) else emptySet()
+): SyncRecords {
+    val wentBack = outcome == Outcome.Replaced || outcome == Outcome.Settled
+    return when {
+        outcome == Outcome.Lost -> comparingAnew(key, kept, andOwn = true)
+        wentBack && CopyPlaces(kept.folder).read().isEmpty() -> comparingAnew(key, kept, andOwn = false)
+        else -> this
+    }
 }
 
 /** Whether [kept] has saves of several Switch games, or its restore added them. */

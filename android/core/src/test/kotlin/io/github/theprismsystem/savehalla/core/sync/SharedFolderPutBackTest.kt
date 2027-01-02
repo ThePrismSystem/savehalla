@@ -102,10 +102,13 @@ class SharedFolderPutBackTest : EmulatorSyncFixture() {
         sync(both, twoWay = twoWay())
         assertEquals("old", records.read().games[GameKey(pkg, disc.path)]?.contentHash)
         putBackOfTwin()
+        assertEquals("before the restore", File(root, gci).readText())
         holds("old")
         sync(both, twoWay = twoWay())
         assertEquals(emptyList(), sent())
-        assertEquals("before the restore", File(root, gci).readText())
+        assertEquals(emptyMap(), records.read().conflicts)
+        // The save that went back is the one last synced, so the newer one comes down.
+        assertEquals("restored", File(root, gci).readText())
     }
 
     @Test
