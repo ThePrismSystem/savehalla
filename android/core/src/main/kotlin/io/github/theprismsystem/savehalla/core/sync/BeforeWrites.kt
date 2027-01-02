@@ -60,9 +60,7 @@ private suspend fun SaveRootAccess.entriesOf(paths: Collection<String>): Map<Str
     paths
         .groupBy { it.substringBeforeLast('/') }
         .flatMap { (folder, files) ->
-            walk(folder, 1)
-                ?.entries
-                .orEmpty()
+            entriesIn(folder)
                 .map { "$folder/${it.path}" to it }
                 .filter { it.first in files }
         }.toMap()

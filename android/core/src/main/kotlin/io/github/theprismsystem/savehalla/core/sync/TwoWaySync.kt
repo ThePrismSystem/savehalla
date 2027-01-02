@@ -307,7 +307,8 @@ class TwoWaySync(
 
     /**
      * Records the files of a save that was just pulled, so the next run sees them unchanged. Done right
-     * after each one: a save made while the rest comes down must not be recorded as pulled. The state
+     * after each one: a save made while the rest comes down must not be recorded as pulled. Nor one of an
+     * emulator that runs by now: without a record of its files, the save counts as changed. The state
      * files' records stay, so a change to one still goes up.
      */
     private suspend fun recordPulled(
@@ -317,6 +318,8 @@ class TwoWaySync(
         val run = input.pass.run
         val (_, plan) = input.rescan()
         val files = plan.entries[target.game.path].orEmpty()
+        // An emulator that started meanwhile can have saved before the look. The next sync then reads the save.
+        val isPulled = input.pass.proceed()
         records.update { all ->
             all.withGame(target.game.path, target.romId, run.pkg) { record ->
                 val states =
@@ -324,7 +327,10 @@ class TwoWaySync(
                         val folder = file.substringBeforeLast('/', "")
                         run.definition.stateSlot(file.substringAfterLast('/'), target, folder) != null
                     }
-                record.copy(snapshot = states + files, saveFolders = run.foldersOf(target, files.keys))
+                record.copy(
+                    snapshot = if (isPulled) states + files else states,
+                    saveFolders = run.foldersOf(target, files.keys),
+                )
             }
         }
         return files

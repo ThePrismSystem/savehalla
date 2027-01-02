@@ -129,16 +129,19 @@ class PullRunnerTest : PullRunnerFixture() {
         assertEquals("IO: the helper couldn't write", record().problem)
     }
 
+    /** Access whose writes fail until [writable]. */
+    private fun failingWrites(writable: () -> Boolean) =
+        object : SaveRootAccess by access {
+            override suspend fun write(
+                path: String,
+                from: File,
+            ) = if (writable()) access.write(path, from) else throw IOException("helper gone")
+        }
+
     @Test
     fun failedPutBackIsRetriedFirst() {
         var writable = false
-        val flaky =
-            object : SaveRootAccess by access {
-                override suspend fun write(
-                    path: String,
-                    from: File,
-                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
-            }
+        val flaky = failingWrites { writable }
         restorer.writes = "half written"
         restorer.throws = IOException("helper gone")
         val outcome =
@@ -161,13 +164,7 @@ class PullRunnerTest : PullRunnerFixture() {
     @Test
     fun putBackLeavesASaveThePlayerChangedSince() {
         var writable = false
-        val flaky =
-            object : SaveRootAccess by access {
-                override suspend fun write(
-                    path: String,
-                    from: File,
-                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
-            }
+        val flaky = failingWrites { writable }
         restorer.writes = "half written"
         restorer.throws = IOException("helper gone")
         runBlocking { runner.pullSave(passOver(flaky), gshe, remoteSave, here(gci(gshe)), false) }
