@@ -60,6 +60,7 @@ class ConflictViewModel(
             }.distinctUntilChanged()
             .map { it?.let(::build) }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.Eagerly, null)
 
     fun open(conflict: ConflictKey) {

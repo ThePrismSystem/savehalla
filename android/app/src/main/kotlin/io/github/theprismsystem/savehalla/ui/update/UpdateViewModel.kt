@@ -64,12 +64,15 @@ class UpdateViewModel(
             .combine(open) { state, open -> state.copy(open = open && state.newest != null) }
             .combine(step) { state, step -> state.copy(step = step) }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     init {
         screenScope.launch(Dispatchers.IO) {
             updates.updater.started()
             changes.update { it + 1 }
+        }
+        screenScope.launch(Dispatchers.IO) {
             updates.updater.step.collect {
                 step.value = it
                 if (it == null) changes.update { count -> count + 1 }

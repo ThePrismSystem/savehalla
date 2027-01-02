@@ -49,6 +49,7 @@ class SettingsViewModel(
             build().copy(folderError = error)
         }.combine(data.state) { state, data -> state.copy(data = data) }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private suspend fun build(): SettingsUiState {
@@ -102,6 +103,7 @@ class SettingsViewModel(
     val syncMode: StateFlow<SyncMode> =
         combine(ticks, changes) { _, _ -> graph.settings.read().mode }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), SyncMode.BACKUP_ONLY)
 
     /** Switches the mode and tells the helper which emulators to hold as they start. */

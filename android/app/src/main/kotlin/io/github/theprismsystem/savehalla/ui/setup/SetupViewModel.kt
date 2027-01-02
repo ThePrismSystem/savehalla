@@ -27,7 +27,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -96,17 +99,20 @@ class SetupViewModel(
             }
         }.combine(data.state) { shown, data -> shown?.copy(data = data) }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     init {
-        screenScope.launch(Dispatchers.IO) {
-            val settings = graph.settings.read()
-            val next = next(settings)
-            val starters = graph.availableStarters()
-            signIn.prefill(settings.serverUrl)
-            data.refresh()
-            local.update { it.copy(reached = next, helper = HelperUi(starters)) }
-        }
+        // Without this nothing shows, so it goes on until the files can be read.
+        flow { emit(graph.settings.read().let { it.serverUrl to next(it) }) }
+            .lasting()
+            .onEach { (server, next) ->
+                val starters = graph.availableStarters()
+                signIn.prefill(server)
+                data.refresh()
+                local.update { it.copy(reached = next, helper = HelperUi(starters)) }
+            }.flowOn(Dispatchers.IO)
+            .launchIn(screenScope)
     }
 
     private suspend fun next(settings: Settings): SetupStep {

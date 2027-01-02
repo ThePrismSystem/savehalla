@@ -89,6 +89,7 @@ class StatusViewModel(
         }.combine(graph.uploadingGame) { state, path ->
             state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
         }.flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private fun build(
@@ -152,7 +153,8 @@ class StatusViewModel(
             current?.takeIf { shown }?.let { status ->
                 status.focused(key)?.let { FocusUi(it, status) }
             }
-        }.stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+        }.lasting()
+            .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     /** The Status screen came on screen, or left it. */
     fun shown(on: Boolean) {

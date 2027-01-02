@@ -24,6 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 
 /** The sign-in step: checks the address, then runs RomM's device sign-in and keeps the token. */
@@ -47,9 +48,21 @@ class SetupSignIn(
         job?.cancel()
     }
 
-    private fun start(work: suspend CoroutineScope.() -> Unit) {
+    /** Does [work], and goes back to the address [typed] when it can't read or write a file. */
+    private fun start(
+        typed: String,
+        work: suspend CoroutineScope.() -> Unit,
+    ) {
         cancel()
-        job = scope.launch(Dispatchers.IO, block = work)
+        job =
+            scope.launch(Dispatchers.IO) {
+                try {
+                    work()
+                } catch (e: IOException) {
+                    current.show(coroutineContext, SignInUi.Address(typed))
+                    throw e
+                }
+            }
     }
 
     /** Starts from the address used last, if any. */
@@ -86,7 +99,7 @@ class SetupSignIn(
     ) {
         cancel()
         current.value = SignInUi.Address(typed, checking = true)
-        start {
+        start(typed) {
             val result =
                 server?.let { ServerCheck.check(runCancellable { graph.signInClient(it).heartbeat() }) }
                     ?: ServerCheckResult.Unreachable
@@ -101,7 +114,7 @@ class SetupSignIn(
 
     fun newCode() {
         val server = (current.value as? SignInUi.Expired)?.server ?: return
-        start { ServerAddress.candidates(server).firstOrNull()?.let { signIn(it) } }
+        start(server) { ServerAddress.candidates(server).firstOrNull()?.let { signIn(it) } }
     }
 
     fun tryAgain() {

@@ -96,6 +96,10 @@ fun AppScreens(models: AppModels) {
     val addFolder = { pickFolder.launch(null) }
     var destination by rememberSaveable { mutableStateOf(Destination.STATUS) }
     var licences by rememberSaveable { mutableStateOf(false) }
+    OnNotificationTap {
+        licences = false
+        destination = Destination.STATUS
+    }
     // Keeps what the player searched for and opened while something is over the screen.
     val screens = rememberSaveableStateHolder()
     when {

@@ -45,6 +45,7 @@ class UploadGamesViewModel(
         combine(changes, asking, refused, signIn.state) { _, open, no, ui ->
             UploadGamesUi(graph.settings.read().uploadGames, ui.takeIf { open }, no)
         }.flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.Eagerly, UploadGamesUi())
 
     fun turn(on: Boolean) {

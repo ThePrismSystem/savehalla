@@ -27,6 +27,7 @@ class WhichGameViewModel(
         path
             .map { it?.let(::build) }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.Eagerly, null)
 
     fun open(game: String) {

@@ -30,6 +30,7 @@ class EmulatorsViewModel(
     val state: StateFlow<EmulatorsUiState?> =
         combine(ticks, changes) { _, _ -> build() }
             .flowOn(Dispatchers.IO)
+            .lasting()
             .stateIn(screenScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     private fun build(): EmulatorsUiState {
