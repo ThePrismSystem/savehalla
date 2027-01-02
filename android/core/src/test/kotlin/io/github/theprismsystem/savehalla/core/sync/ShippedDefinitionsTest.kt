@@ -5,11 +5,11 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.foldersOf
 import io.github.theprismsystem.savehalla.core.definitions.sharingAnyFolder
 import io.github.theprismsystem.savehalla.core.helper.FolderGrants
-import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
 import io.github.theprismsystem.savehalla.core.library.N64Rom
 import io.github.theprismsystem.savehalla.core.library.n64Rom
+import io.github.theprismsystem.savehalla.core.md5
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.settings.Settings
@@ -343,8 +343,6 @@ class ShippedDefinitionsTest : ShippedSyncFixture() {
         run(pkg)
         assertEquals(listOf("Sonic_2.state"), states.map { it.fileName })
     }
-
-    private fun md5(text: String) = FileHasher.hash(File(dir, "hashed").apply { writeText(text) }).md5
 
     @Test
     fun citronReadsItsOwnSaveFolderAndNotThatOfEden() {

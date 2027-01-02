@@ -3,7 +3,8 @@
 Use the bug report form in
 [Issues](https://github.com/ThePrismSystem/savehalla/issues/new/choose) to report a bug. For questions
 and feature ideas, use [Discussions](https://github.com/ThePrismSystem/savehalla/discussions). Report
-a security problem privately, as [SECURITY.md](SECURITY.md) explains.
+a security problem privately, as [SECURITY.md](SECURITY.md) explains. The
+[code of conduct](CODE_OF_CONDUCT.md) applies in all of these places.
 
 ## Pull requests
 
@@ -43,6 +44,20 @@ Code that reads input from outside, such as the helper's messages and emulator s
 fuzz targets. These are in
 `android/core/src/test/kotlin/io/github/theprismsystem/savehalla/core/fuzz`. If you add code of this
 type, add a fuzz target for it.
+
+Coverage leaves out Compose code and code with the `@DeviceOnly` annotation, which runs only on a device. Do
+not put decisions in this code. Put them in `android/core`, where a unit test can reach them. These tests
+in `android/app/src/androidTest` cover the packages with `@DeviceOnly` code:
+
+| Package | Tests |
+|---|---|
+| `account` | `account` |
+| `files`, `sigil` | `sigil` |
+| `helper` | `helper` |
+| `launch` | `launch`, and `TwoWayEndToEndDeviceTest` in `e2e` |
+| `service`, `work` | `service`, `work` and `e2e` |
+| `start` | `start` |
+| `update` | `update` |
 
 CI refuses a pull request if tests cover less than 90% of the lines that it changes. It also refuses
 the pull request if the coverage of a module is less than 80%.
@@ -116,6 +131,7 @@ These fields describe most emulators:
    `SaveFamiliesDeviceTest.kt`.
 6. Describe the emulator in [docs/emulators.md](docs/emulators.md). Say what does not sync, and if you
    tested it on a device.
-7. Add it to the table in the [README](README.md), and to [CHANGELOG.md](CHANGELOG.md).
+7. Add it to the table in the [README](README.md), with an asterisk if you did not test it with a real save.
+   Also add it to [CHANGELOG.md](CHANGELOG.md).
 
 Before you test with your own saves, make a copy of them.

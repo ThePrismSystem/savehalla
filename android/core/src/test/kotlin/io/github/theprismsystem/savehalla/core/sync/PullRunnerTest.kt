@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.md5
 import io.github.theprismsystem.savehalla.core.romm.DownloadNotWritten
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import kotlinx.coroutines.runBlocking

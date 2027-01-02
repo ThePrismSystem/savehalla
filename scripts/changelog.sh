@@ -62,17 +62,28 @@ step_lint() {
   return "$failed"
 }
 
+# The entries under [Unreleased] in the changelog of commit $1, sorted.
+unreleased_entries() {
+  git show "$1:$CHANGELOG" | awk '
+    /^## \[/ { open = ($0 == "## [Unreleased]"); next }
+    open && /^- / { print }
+  ' | LC_ALL=C sort
+}
+
 step_entry() {
   : "${BASE_SHA:?BASE_SHA must be set}" "${HEAD_SHA:?HEAD_SHA must be set}"
   if [[ ",${LABELS:-}," == *",$SKIP_LABEL,"* ]]; then
     return 0
   fi
-  local changed
+  local changed base before after
   changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
   if ! grep -qE "$APP_PATHS_RE" <<<"$changed"; then
     return 0
   fi
-  if grep -qx "$CHANGELOG" <<<"$changed"; then
+  base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+  before="$(unreleased_entries "$base")"
+  after="$(unreleased_entries "$HEAD_SHA")"
+  if [[ -n "$(LC_ALL=C comm -13 <(echo "$before") <(echo "$after"))" ]]; then
     return 0
   fi
   echo "This changes the app, so add a line to $CHANGELOG under [Unreleased]," >&2

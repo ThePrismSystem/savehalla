@@ -10,6 +10,8 @@ import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
@@ -55,7 +57,9 @@ internal class GuardedReplace(
                 return records.failed(target, pass.run.pkg, message)
             }
         return if (pass.proceed()) {
-            replace(pass, target, kept, done, write)
+            // Android can stop a sync at any time. This save is finished first, or its old files would go back later,
+            // over what the player made since.
+            withContext(NonCancellable) { replace(pass, target, kept, done, write) }
         } else {
             kept.discard()
             PullOutcome.Running

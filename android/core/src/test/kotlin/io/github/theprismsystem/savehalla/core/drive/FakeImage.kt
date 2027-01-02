@@ -5,7 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
-import io.github.theprismsystem.savehalla.core.library.FileHasher
+import io.github.theprismsystem.savehalla.core.md5
 import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
@@ -56,7 +56,7 @@ internal class FakeImage :
             isUnfinished ->
                 CollectResult.Collected(
                     "a.zip",
-                    hashOf(unit),
+                    md5(unit),
                     SaveChange.RESTORE_UNDONE,
                     checkNotNull(request.state),
                 )
@@ -65,7 +65,7 @@ internal class FakeImage :
     }
 
     private fun collected(unit: String) =
-        CollectResult.Collected("a.zip", hashOf(unit), SaveChange.CHANGED, byteArrayOf(9), emptyList())
+        CollectResult.Collected("a.zip", md5(unit), SaveChange.CHANGED, byteArrayOf(9), emptyList())
 
     override fun cardIds(
         layout: String,
@@ -91,8 +91,6 @@ internal class FakeImage :
 
     companion object {
         private const val ENTRY = "UDATA/4d530064/save"
-
-        fun hashOf(text: String) = FileHasher.md5(text.byteInputStream())
 
         fun write(
             text: String,

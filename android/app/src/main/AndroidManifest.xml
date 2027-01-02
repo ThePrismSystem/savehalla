@@ -19,7 +19,7 @@
         tools:ignore="ScopedStorage" />
 
     <queries>
-        <!-- Emulator packages: the supported ones and muninn's catalog, to read their versions. -->
+        <!-- Emulator packages: the supported ones and those of catalog.json, to read their versions. -->
         <package android:name="aenu.aps3e" />
         <package android:name="aenu.aps3e.premium" />
         <package android:name="aenu.ax360e" />

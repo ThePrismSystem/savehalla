@@ -7,10 +7,10 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.md5
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import java.io.File
-import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -153,7 +153,4 @@ class TwoWayQuestionsTest : TwoWaySyncFixture() {
         hash: String,
         at: String = "2026-12-23T10:00:00",
     ) = RommState(7, "GSHE01.s01", at, 1, hash, LAYOUT, "dev-2")
-
-    private fun md5(text: String) =
-        MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }

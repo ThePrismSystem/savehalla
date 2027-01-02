@@ -70,8 +70,9 @@ class NotifierDeviceTest {
         context.clearSettled {
             unsettled().also { notifier.attention(AttentionKind.WHICH_GAME, "b.iso", about = "/g/b.iso") }
         }
-        Thread.sleep(SETTLE_MS)
-        awaitTitles(R.string.notif_which_title)
+        // Android handles these in order, so a wrong removal of the question has happened by the time this one shows.
+        notifier.attention(AttentionKind.HELPER_STOPPED, null)
+        awaitTitles(R.string.notif_which_title, R.string.notif_helper_stopped_title)
     }
 
     @Test
@@ -89,8 +90,6 @@ class NotifierDeviceTest {
     }
 
     private companion object {
-        /** Long enough for a cancel to show. */
-        const val SETTLE_MS = 500L
         const val TIMEOUT_MS = 10_000L
         const val POLL_MS = 50L
     }

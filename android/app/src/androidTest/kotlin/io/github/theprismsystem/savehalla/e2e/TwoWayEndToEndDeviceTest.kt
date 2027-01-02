@@ -36,13 +36,13 @@ class TwoWayEndToEndDeviceTest {
     @Test
     fun twoWayOffersRommsNewerSaveAtLaunch() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            val romm = e2e.admin()
-            e2e.startSyncing(romm, SyncMode.TWO_WAY)
+            val romm = start()
             val romId = romm.romId(DISC)
 
             // The first start finds nothing newer in RomM, and closing it uploads to the shared slot.
             val before = e2e.playOnce()
-            e2e.await("the save in RomM's shared slot", UPLOAD_TIMEOUT_MS) { e2e.autosaves(romm, romId).isNotEmpty() }
+            await("the save in RomM's shared slot") { e2e.autosaves(romm, romId).isNotEmpty() }
+            e2e.awaitWork()
 
             // Another device saves later.
             val newer = e2e.gci("newer, from Odin".toByteArray())
@@ -71,9 +71,10 @@ class TwoWayEndToEndDeviceTest {
                 "the stand-in's own save",
             ) { e2e.read(SAVE)?.let { !data(it).contentEquals(data(newer)) } ?: false }
             e2e.closeStandIn()
-            e2e.await("the stand-in's change in RomM", UPLOAD_TIMEOUT_MS) {
+            await("the stand-in's change in RomM") {
                 e2e.autosaves(romm, romId).any { it.getInt("id") > newerId }
             }
+            e2e.awaitWork()
             assertEquals(
                 emptyMap(),
                 e2e.graph.records
@@ -87,17 +88,17 @@ class TwoWayEndToEndDeviceTest {
     @Test
     fun aDownloadEndsWhatIsLeftOfTheEmulator() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            val romm = e2e.admin()
-            e2e.startSyncing(romm, SyncMode.TWO_WAY)
+            val romm = start()
             val romId = romm.romId(DISC)
             val played = e2e.playAndLeave()
-            e2e.await("the save in RomM", UPLOAD_TIMEOUT_MS) {
+            await("the save in RomM") {
                 e2e.autosaves(romm, romId).any { data(romm.content(it.getInt("id"))).contentEquals(data(played)) }
             }
+            e2e.awaitWork()
             val newer = e2e.gci("newer, from Odin".toByteArray())
             romm.uploadSave(romId, "autosave", romm.registerDevice("Odin"), SAVE_NAME to newer, "e2e-left")
             SyncEmulatorWorker.enqueue(e2e.app, STAND_IN_PACKAGE, check = true)
-            e2e.await("RomM's newer save", UPLOAD_TIMEOUT_MS) {
+            await("RomM's newer save") {
                 e2e.read(SAVE)?.let(::data)?.contentEquals(data(newer)) == true
             }
             assertFalse(e2e.isLeft(), "the download left the process")
@@ -107,19 +108,20 @@ class TwoWayEndToEndDeviceTest {
     @Test
     fun aConflictIsSettledEitherWay() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            val romm = e2e.admin()
-            e2e.startSyncing(romm, SyncMode.TWO_WAY)
+            val romm = start()
             val romId = romm.romId(DISC)
             e2e.playOnce()
-            e2e.await("the save in RomM's shared slot", UPLOAD_TIMEOUT_MS) { e2e.autosaves(romm, romId).isNotEmpty() }
+            await("the save in RomM's shared slot") { e2e.autosaves(romm, romId).isNotEmpty() }
+            e2e.awaitWork()
             val odin = romm.registerDevice("Odin")
 
             // Keep RomM's: Odin's save goes on the card, and a safety copy keeps this device's.
             val (local, odins) = conflict(romm, romId, odin, "keep RomM's")
             answer(Choice.KEEP_ROMM)
-            e2e.await("Odin's save on the card", UPLOAD_TIMEOUT_MS) {
+            await("Odin's save on the card") {
                 e2e.read(SAVE)?.let { data(it).contentEquals(data(odins)) } == true
             }
+            e2e.awaitWork()
             assertTrue(e2e.safetyCopies().any { it.readBytes().contentEquals(local) })
             assertEquals(
                 emptyMap(),
@@ -131,7 +133,7 @@ class TwoWayEndToEndDeviceTest {
             // Keep this device's: it goes to RomM over Odin's newer save.
             val (kept, _) = conflict(romm, romId, odin, "keep this device's")
             answer(Choice.KEEP_DEVICE)
-            e2e.await("this device's save as RomM's newest", UPLOAD_TIMEOUT_MS) {
+            await("this device's save as RomM's newest") {
                 val newest =
                     e2e
                         .autosaves(
@@ -140,6 +142,7 @@ class TwoWayEndToEndDeviceTest {
                         ).maxWith(compareBy({ it.getString("updated_at") }, { it.getInt("id") }))
                 data(romm.content(newest.getInt("id"))).contentEquals(data(kept))
             }
+            e2e.awaitWork()
             assertEquals(
                 emptyMap(),
                 e2e.graph.records
@@ -152,21 +155,33 @@ class TwoWayEndToEndDeviceTest {
     @Test
     fun aStateInRommReachesTheEmulator() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            val romm = e2e.admin()
-            e2e.startSyncing(romm, SyncMode.TWO_WAY)
+            val romm = start()
             val romId = romm.romId(DISC)
             // Another device's state, in a slot this device hasn't used.
             val state = "slot 2, from Odin".toByteArray() + ByteArray(STATE_PADDING)
             romm.uploadState(romId, romm.registerDevice("Odin"), PULLED_STATE to state)
 
             e2e.playOnce()
-            e2e.await("Odin's state in the stand-in's folder", UPLOAD_TIMEOUT_MS) {
+            await("Odin's state in the stand-in's folder") {
                 e2e.read("$FILES/StateSaves/$PULLED_STATE")?.contentEquals(state) == true
             }
             val (save, own) = e2e.uploaded(romm, romId, "autosave")
             e2e.assertRommHolds(romm, save, own)
         }
     }
+
+    /** Sets up two-way sync and lets the first sync end, which could upload the save that a test expects from a close. */
+    private fun start(): RommAdmin {
+        val romm = e2e.admin()
+        e2e.startSyncing(romm, SyncMode.TWO_WAY)
+        e2e.awaitWork()
+        return romm
+    }
+
+    private fun await(
+        what: String,
+        condition: () -> Boolean,
+    ) = e2e.await(what, UPLOAD_TIMEOUT_MS, e2e::known, condition)
 
     /** RomM's newest save is this device's own, so a start asks nothing and keeps no copy. */
     private fun nextStartAsksNothing(
@@ -177,12 +192,13 @@ class TwoWayEndToEndDeviceTest {
         val newest = e2e.autosaves(romm, romId).maxOf { it.getInt("id") }
         // The stand-in only writes once SaveHalla lets it start, and the popup would hold it.
         e2e.playOnce(check = { assertFalse("the launch popup took focus", e2e.popupHasFocus()) })
-        e2e.await("the next save in RomM", UPLOAD_TIMEOUT_MS) {
+        await("the next save in RomM") {
             e2e.autosaves(romm, romId).any {
                 it.getInt("id") >
                     newest
             }
         }
+        e2e.awaitWork()
         assertEquals(copies, e2e.safetyCopies().size)
         assertEquals(
             emptyMap(),
@@ -211,7 +227,9 @@ class TwoWayEndToEndDeviceTest {
                 .conflicts.values
                 .any { it.slot == null }
         }
-        e2e.await("the conflict", UPLOAD_TIMEOUT_MS, condition = saveConflict)
+        await("the conflict", saveConflict)
+        // An answer to a question that its sync can still change would not count.
+        e2e.awaitWork()
         return local to odins
     }
 
@@ -226,6 +244,13 @@ class TwoWayEndToEndDeviceTest {
             // An answer counts only for the question on the screen.
             runBlocking { withTimeout(QUESTION_MS) { state.first { it != null } } }
             answer(choice)
+        }
+        // Taking the answer removes the question. One that came too late would leave it.
+        await("the answer to be taken") {
+            conflict.key !in
+                e2e.graph.records
+                    .read()
+                    .conflicts
         }
     }
 

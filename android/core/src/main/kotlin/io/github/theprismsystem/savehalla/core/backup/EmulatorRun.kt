@@ -159,7 +159,10 @@ private fun EmulatorRun.withOwnFolders(
         all.filterNot { it.startsWith("$at/") } + own.map { "$at$it" }
     }
 
-/** The platforms whose saves sigil carries as folders, empty ones included (its docs/sync.md, "What syncs"). */
+/**
+ * The platforms whose saves sigil carries as folders, empty ones included (argosy-sigil's docs/sync.md,
+ * "What syncs").
+ */
 internal val FOLDER_SAVES = setOf("switch", "wiiu", "psvita", "ps3", "psp", "wii", "3ds", "xbox360")
 
 /**

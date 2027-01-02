@@ -5,8 +5,9 @@ import java.nio.ByteOrder
 
 /**
  * Tells which games have saves on the image of an Xbox's drive, from the names of their folders. It only reads. Sigil
- * reads and writes the saves themselves, but has no list of them. The form of the drive is from sigil's
- * docs/platforms/xbox.md: partition E: is FATX at a fixed place, and a folder is a chain of clusters with entries.
+ * reads and writes the saves themselves, but has no list of them. The form of the drive is from argosy-sigil's
+ * docs/platforms/xbox.md: partition E: is FATX at a fixed place, and a folder is a chain of clusters with
+ * entries.
  */
 class XboxDrive(
     private val disk: DiskImage,

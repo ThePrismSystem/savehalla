@@ -6,8 +6,8 @@ import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
-import io.github.theprismsystem.savehalla.core.drive.FakeImage.Companion.hashOf
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.md5
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
 import io.github.theprismsystem.savehalla.core.sync.RestoreResult
@@ -66,8 +66,8 @@ class DriveSavesTest {
         val into = File(dir, "out")
         val first = assertIs<CollectResult.Collected>(collector.collect(request(), into))
         assertEquals(SaveChange.CHANGED, first.change)
-        assertEquals(hashOf("old"), first.state?.decodeToString())
-        val again = assertIs<CollectResult.Collected>(collector.collect(request(hashOf("old")), into))
+        assertEquals(md5("old"), first.state?.decodeToString())
+        val again = assertIs<CollectResult.Collected>(collector.collect(request(md5("old")), into))
         assertEquals(SaveChange.UNCHANGED, again.change)
         saved = null
         assertIs<CollectResult.NoSaves>(collector.collect(request(), into))
@@ -85,7 +85,7 @@ class DriveSavesTest {
         assertIs<RestoreResult.Restored>(restorer.restore(again, unit("new")))
         assertEquals("new", saved)
         // A hash is SaveHalla's own, and of no use to sigil.
-        collector.collect(request(hashOf("new")), File(dir, "out"))
+        collector.collect(request(md5("new")), File(dir, "out"))
         assertEquals(null, image.given)
     }
 
@@ -118,12 +118,12 @@ class DriveSavesTest {
 
     @Test
     fun aRestoreDoesntTakeTheSaveOfAnyoneWhoPlayedOn() {
-        assertIs<RestoreResult.Conflict>(restorer.restore(RestoreRequest(request(hashOf("x")), false), unit("new")))
+        assertIs<RestoreResult.Conflict>(restorer.restore(RestoreRequest(request(md5("x")), false), unit("new")))
         assertEquals("old", saved)
-        val done = restorer.restore(RestoreRequest(request(hashOf("old")), false), unit("new"))
-        assertEquals(hashOf("new"), assertIs<RestoreResult.Restored>(done).state.decodeToString())
+        val done = restorer.restore(RestoreRequest(request(md5("old")), false), unit("new"))
+        assertEquals(md5("new"), assertIs<RestoreResult.Restored>(done).state.decodeToString())
         assertEquals("new", saved)
-        assertIs<RestoreResult.Restored>(restorer.restore(RestoreRequest(request(hashOf("x")), true), unit("newer")))
+        assertIs<RestoreResult.Restored>(restorer.restore(RestoreRequest(request(md5("x")), true), unit("newer")))
         assertEquals("newer", saved)
         refusal = Refusal.Other("DAMAGED", null)
         listOf(true, false).forEach {
@@ -144,7 +144,7 @@ class DriveSavesTest {
             val kept = File(dir, "kept")
             access().copy(path, kept)
             assertEquals("old", FakeImage.read(kept))
-            assertEquals(hashOf("old"), access().sha256(path))
+            assertEquals(md5("old"), access().sha256(path))
             saved = "half"
             access().write(path, kept)
             assertEquals("old", saved)
