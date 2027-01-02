@@ -321,8 +321,9 @@ Some emulators keep the saves of all games in one memory card file. When RomM ha
 such a card, sigil writes only that game's save to the card on the device. The saves of the other
 games do not change.
 
-If the card changed on the device after the last sync, this is a conflict, the same as for other
-saves. If a write fails, SaveHalla restores the full card.
+If the card changed on the device after the last sync, SaveHalla reads the save of the game on it. If that
+save did not change, because you played a different game, SaveHalla downloads the newer save from RomM. If it
+changed, this is a conflict, the same as for other saves. If a write fails, SaveHalla restores the full card.
 
 ### Conflicts
 
@@ -333,6 +334,8 @@ game, and a notification tells you.
 The question shows a date for each save:
 
 - For the device's save, the date is when you last played, and the question names the emulator.
+- If the device's save is on a memory card with saves of more than one game, the question shows no date
+  for it. The date of the card can come from a different game.
 - If a different emulator on this device made RomM's save, the date is also when you last played.
 - Each save that SaveHalla uploads has a label in RomM with the time that you last played and the
   emulator, for example "Played 2026-12-31 17:05 UTC in Azahar". For a save from a different device, the
@@ -375,6 +378,11 @@ choose one on the Status screen.
 The discs of one game can be separate files, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`.
 SaveHalla syncs them as one game. If each disc has its own save file, SaveHalla syncs the newest
 file. This occurs, for example, in RetroArch without a playlist.
+
+Two games in RomM can have the same game ID and use the same save file on the device. An example is a GameCube
+game on two discs, if RomM has each disc as a separate game. SaveHalla uploads each new save for both games. If RomM
+has a different save for each game, SaveHalla downloads the newest one. If the other save is an older save of the
+same game, SaveHalla replaces it in RomM. If SaveHalla cannot tell that, it asks you.
 
 ## The Status screen
 
