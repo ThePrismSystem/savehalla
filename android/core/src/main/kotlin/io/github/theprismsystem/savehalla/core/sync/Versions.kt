@@ -85,7 +85,12 @@ class Versions(
             // A memory card or another file that can hold other games' saves stays. Those games may not be
             // in RomM, so nothing here knows of them.
             val located = seen.plan.located(target.game.path)
-            val replaced = if (isState) emptyList() else located.filter { seen.run.definition.isOnlyOf(target, it) }
+            val replaced =
+                if (isState) {
+                    emptyList()
+                } else {
+                    located.filter { seen.run.definition.isOnlyOf(target, it) } + pass.autoStates(target)
+                }
             pulls.restoreCopy(pass, target, copy, replaced, isState)
         }
 
@@ -138,7 +143,8 @@ class Versions(
         moved.isEmpty() &&
             paths.all { path ->
                 (definition.isOnlyOf(target, path) && definition.savesIn(path)) ||
-                    definition.stateSlotAt(path, target) != null
+                    definition.stateSlotAt(path, target) != null ||
+                    path in definition.autoStatesOf(target)
             }
 
     /** Whether [path] is in a save folder. The ID can also be in the name of a game's settings or cheats. */

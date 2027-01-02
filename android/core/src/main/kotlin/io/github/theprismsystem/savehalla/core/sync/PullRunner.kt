@@ -328,7 +328,9 @@ class PullRunner(
         val pathOf = { at: String -> run.pathFor(asked.n64?.onDevice(at) ?: at, save.identity) }
         // An earlier pull of this run can have made the card that this game goes on.
         val collect = made.listedIn(asked, pathOf)
-        return replace.run(pass.onDrive(save.identity, environment.drives), save.target, save.here.paths, { all, done ->
+        val auto = pass.autoStates(save.target)
+        val files = (save.here.paths + auto).distinct()
+        return replace.run(pass.onDrive(save.identity, environment.drives), save.target, files, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
                 now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
@@ -347,7 +349,13 @@ class PullRunner(
                     }
                 }
             guards.over { restorer.restore(request, save.unit.file) }.also { result ->
-                if (result is RestoreResult.Restored) made.note(guards.written, pass.access)
+                if (result is RestoreResult.Restored) {
+                    made.note(guards.written, pass.access)
+                    auto.map { "${run.saveRoot}/$it" }.forEach {
+                        note(it, false)
+                        pass.access.remove(it)
+                    }
+                }
                 val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()
                 val platform = save.target.game.platform
                 if (names.isNotEmpty() && platform != null) {

@@ -129,7 +129,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID, auto=null)]",
    "armsx2",
    "false",
    "[]",
@@ -161,7 +161,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID, auto=null)]",
    "armsx2",
    "false",
    "[]",
@@ -244,7 +244,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+?)(?:_(?=\\d))?(?<slot>(?<=_)\\d{1,2}|)\\.state$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+?)(?:_(?=\\d))?(?<slot>(?<=_)\\d{1,2}|)\\.state$, id=CONTENT_STEM, auto=null)]",
    "com.flycast.emulator",
    "false",
    "[]",
@@ -276,7 +276,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=savestates, pattern=^(?<id>[A-Z]{4}-\\d{5})_(?<slot>\\d+)\\.sav$, id=TITLE_ID)]",
+   "[StateRule(folder=savestates, pattern=^(?<id>[A-Z]{4}-\\d{5})_(?<slot>\\d+)\\.sav$, id=TITLE_ID, auto=null)]",
    "com.github.stenzek.duckstation",
    "true",
    "[]",
@@ -344,7 +344,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=StateSaves, pattern=^(?<id>[A-Z0-9]{4})(?<maker>[A-Z0-9]{2})\\.s(?<slot>\\d{2})$, id=ASCII_TITLE_ID)]",
+   "[StateRule(folder=StateSaves, pattern=^(?<id>[A-Z0-9]{4})(?<maker>[A-Z0-9]{2})\\.s(?<slot>\\d{2})$, id=ASCII_TITLE_ID, auto=null)]",
    "dolphincs",
    "false",
    "[]",
@@ -372,7 +372,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM, auto=null)]",
    "com.joeysretro.joey64",
    "false",
    "[]",
@@ -607,7 +607,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM, auto=.state.auto)]",
    "retroarch",
    "false",
    "[]",
@@ -698,7 +698,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM, auto=.state.auto)]",
    "retroarch",
    "false",
    "[]",
@@ -789,7 +789,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM, auto=.state.auto)]",
    "retroarch",
    "false",
    "[]",
@@ -880,7 +880,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM, auto=.state.auto)]",
    "retroarch",
    "false",
    "[]",
@@ -939,7 +939,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID, auto=null)]",
    "com.sbro.emucorex",
    "false",
    "[]",
@@ -965,7 +965,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$, id=CONTENT_STEM, auto=null)]",
    "com.seedlessds.app",
    "false",
    "[]",
@@ -991,7 +991,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$, id=CONTENT_STEM, auto=null)]",
    "com.seedlessds.app.playstore",
    "false",
    "[]",
@@ -1060,7 +1060,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.[^.]+\\.slot(?<slot>[1-4])$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.[^.]+\\.slot(?<slot>[1-4])$, id=CONTENT_STEM, auto=null)]",
    "com.swordfish.lemuroid",
    "false",
    "[]",
@@ -1091,7 +1091,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=states, pattern=(?<id>.+)\\.st(?<slot>\\d+)\\.zip, id=DISC_SERIAL)]",
+   "[StateRule(folder=states, pattern=(?<id>.+)\\.st(?<slot>\\d+)\\.zip, id=DISC_SERIAL, auto=null)]",
    "com.virtualapplications.play",
    "false",
    "[]",
@@ -1836,7 +1836,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d+)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d+)$, id=CONTENT_STEM, auto=null)]",
    "io.github.gopher64.gopher64",
    "false",
    "[]",
@@ -1872,7 +1872,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
+   "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID, auto=null)]",
    "io.github.lime3ds.android",
    "false",
    "[]",
@@ -1978,7 +1978,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
+   "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID, auto=null)]",
    "io.github.rfandango.azahar",
    "false",
    "[]",
@@ -2031,7 +2031,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM, auto=null)]",
    "melonds",
    "false",
    "[]",
@@ -2057,7 +2057,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM, auto=null)]",
    "melonds",
    "false",
    "[]",
@@ -2083,7 +2083,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM, auto=null)]",
    "watermelonds",
    "false",
    "[]",
@@ -2109,7 +2109,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM, auto=null)]",
    "watermelonds",
    "false",
    "[]",
@@ -2135,7 +2135,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM, auto=null)]",
    "watermelonds",
    "false",
    "[]",
@@ -2198,7 +2198,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
+   "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID, auto=null)]",
    "org.azahar_emu.azahar",
    "false",
    "[]",
@@ -2323,7 +2323,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=StateSaves, pattern=^(?<id>[A-Z0-9]{4})(?<maker>[A-Z0-9]{2})\\.s(?<slot>\\d{2})$, id=ASCII_TITLE_ID)]",
+   "[StateRule(folder=StateSaves, pattern=^(?<id>[A-Z0-9]{4})(?<maker>[A-Z0-9]{2})\\.s(?<slot>\\d{2})$, id=ASCII_TITLE_ID, auto=null)]",
    "dolphin",
    "false",
    "[]",
@@ -2352,7 +2352,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
+   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID, auto=null)]",
    "ppsspp",
    "false",
    "[]",
@@ -2381,7 +2381,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
+   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID, auto=null)]",
    "ppsspp",
    "false",
    "[]",
@@ -2410,7 +2410,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
+   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID, auto=null)]",
    "ppsspp",
    "false",
    "[]",
@@ -2439,7 +2439,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
+   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID, auto=null)]",
    "ppsspp",
    "false",
    "[]",
@@ -2603,7 +2603,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID, auto=null)]",
    "nethersx2",
    "false",
    "[]",
@@ -2635,7 +2635,7 @@
    ]
   },
   "rest": [
-   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID, auto=null)]",
    "nethersx2-turnip",
    "false",
    "[]",
