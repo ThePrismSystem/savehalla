@@ -4,8 +4,10 @@ import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 
 /**
  * The sigil layouts of each console whose saves sigil can put in one another's place.
- * `SaveFamiliesDeviceTest` copies a save through each pair, and `XboxDriveDeviceTest` those of the Xbox, so a layout
- * goes in only with a case there.
+ * `SaveFamiliesDeviceTest` copies a save through each pair, so a layout goes in only with a case there.
+ *
+ * hakuX and X1 BOX aren't here, though their files are the same. Many Xbox games sign their saves with keys of the
+ * console, which the two don't share, so a game can call the save of the other one damaged.
  */
 object SaveFamilies {
     private val GAME_BOY = setOf("gambatte", "mgba", "mgba_standalone", "sameboy", "vbam")
@@ -21,7 +23,6 @@ object SaveFamilies {
             "gba" to setOf("mgba", "mgba_standalone", "gpsp", "vba_next", "vbam"),
             "n64" to setOf("mupen64plus_next", "mupen64plus_standalone"),
             "ps3" to setOf("aps3e", "armsx3", "rpcs3"),
-            "xbox" to setOf("hakux", "x1box"),
             "switch" to setOf("eden", "citron", "lemon", "peanuts"),
         )
 

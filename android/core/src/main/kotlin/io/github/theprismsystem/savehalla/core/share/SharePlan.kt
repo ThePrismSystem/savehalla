@@ -131,6 +131,7 @@ internal fun ShareRecords.after(
         questions.filterKeys { it !in done && same.keeps(it) } + asked,
         answers.filterKeys { it !in done && same.keeps(it) },
         failures.filterKeys(same::keeps),
+        parted.filterKeys(same::keeps),
     )
 }
 

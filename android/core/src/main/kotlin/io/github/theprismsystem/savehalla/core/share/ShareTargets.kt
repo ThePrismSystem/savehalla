@@ -50,16 +50,6 @@ class ShareTargets(
         }
     }
 
-    private fun EmulatorDefinition.sharesWith(other: EmulatorDefinition): Boolean =
-        platforms.any { console ->
-            val family = SaveFamilies.layoutsWith(layout, console)
-            val theirs = SaveFamilies.layoutsWith(other.layout, console)
-            // RetroArch has the layout of the core that plays the game, so a console with a family is enough.
-            val known = if (perCore) theirs else family
-            console in other.platforms &&
-                if (perCore || other.perCore) known.size > 1 else other.layout in family
-        }
-
     /** The emulators that have a save of the game at [path]. */
     fun playing(path: String): Set<String> =
         records.games.keys
@@ -128,3 +118,14 @@ class ShareTargets(
         }
     }
 }
+
+/** Whether the two can use one another's saves, for one of their consoles or more. */
+internal fun EmulatorDefinition.sharesWith(other: EmulatorDefinition): Boolean =
+    platforms.any { console ->
+        val family = SaveFamilies.layoutsWith(layout, console)
+        val theirs = SaveFamilies.layoutsWith(other.layout, console)
+        // RetroArch has the layout of the core that plays the game, so a console with a family is enough.
+        val known = if (perCore) theirs else family
+        console in other.platforms &&
+            if (perCore || other.perCore) known.size > 1 else other.layout in family
+    }
