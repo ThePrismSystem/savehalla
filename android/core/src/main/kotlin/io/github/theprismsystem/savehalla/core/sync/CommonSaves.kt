@@ -111,7 +111,7 @@ internal class CommonSaves(
     ): Boolean {
         val slot = remote.slots[newest.romId] ?: return false
         val old = theirs.contentHash?.let(slot::holding)
-        val next = slot.base(newest)
+        val next = slot.parent(newest)
         val family = SaveFamilies.layoutsWith(old?.emulator.orEmpty(), target.game.platform.orEmpty())
         return old != null && next != null && slot.line(old, next, old.emulator, family) != Line.UNKNOWN
     }

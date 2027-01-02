@@ -13,7 +13,8 @@ import java.io.File
 /**
  * The saves of RomM 5.5.2, as its `add_save` keeps them. It refuses an upload over a newest save that the device never
  * had. It keeps one row for the same content in a slot, whichever emulator sent it, and moves that row to the top.
- * With `overwrite` it does neither. Of each emulator it drops the oldest rows above the number to keep.
+ * With `overwrite` it does neither. Of each emulator and file extension it drops the oldest rows above the number to
+ * keep.
  */
 class RommSlots :
     SaveUploader,
@@ -61,8 +62,9 @@ class RommSlots :
         rows = rows.filterNot { contentOf(it) == content }
     }
 
-    fun delete(emulator: String) {
-        rows = rows.filterNot { it.emulator == emulator }
+    /** As the player can do by hand. */
+    fun delete(which: (RommSave) -> Boolean) {
+        rows = rows.filterNot(which)
     }
 
     /** A backup of RomM as it is now. Running it puts RomM back to that. */
@@ -79,7 +81,12 @@ class RommSlots :
 
     private fun prune(upload: SaveUpload) {
         val keep = upload.keep ?: return
-        val same = rows.filter { it.romId == upload.romId && it.emulator == upload.emulator }
+        val same =
+            rows.filter {
+                it.romId == upload.romId &&
+                    it.emulator == upload.emulator &&
+                    it.fileName.substringAfterLast('.') == upload.fileName.substringAfterLast('.')
+            }
         rows = rows - same.sortedWith(NEWEST_LAST).dropLast(keep).toSet()
     }
 

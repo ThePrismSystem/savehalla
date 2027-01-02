@@ -128,7 +128,7 @@ class TwoEmulatorsTest {
         phone.sync(SWAN)
         phone.play(DUCK, "another game")
         phone.sync(DUCK)
-        romm.delete(SWAN)
+        romm.delete { it.emulator == SWAN }
         phone.sync(SWAN)
         assertEquals("$SWAN mine", rows().last())
         assertEquals(0, phone.questions.size)

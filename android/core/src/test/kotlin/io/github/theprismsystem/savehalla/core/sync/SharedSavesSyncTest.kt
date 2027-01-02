@@ -7,6 +7,8 @@ import io.github.theprismsystem.savehalla.core.backup.CopyOf
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncedAs
+import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -262,8 +264,9 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
         source.saves = listOf(theirs("older", 69))
         settle()
         assertEquals(0, sync().pulled)
-        sent { it.copy(contentHash = "newer", slot = "autosave", syncedSaveAt = "2026-12-23T10:00:00") }
-        source.saves = listOf(theirs("newer"))
+        val newer = theirs("newer")
+        sent { it.syncedWith(SyncedAs.of(newer)) }
+        source.saves = listOf(newer)
         settle()
         assertEquals(1, sync().pulled)
         assertTrue(uploads.isEmpty() && records.read().conflicts.isEmpty())

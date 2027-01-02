@@ -23,7 +23,8 @@ internal enum class Line {
  *
  * A save of an older version of SaveHalla, or whose label got lost, doesn't tell what it was made from. RomM also
  * drops old saves. While all later saves are in one layout, their devices were each asked about the newest one
- * before they sent another, so then the last one counts as made from the one here.
+ * before they sent another, so then the last one counts as made from the one here. Without that one in RomM,
+ * only a line whose start RomM dropped too counts: one that starts anew can come after all saves were deleted.
  */
 internal fun SlotSaves.lineTo(
     next: RommSave,
@@ -61,8 +62,8 @@ internal fun SlotSaves.line(
 
 /**
  * Whether RomM lacks the save of [record] for another reason than that it dropped it as an old one, such as a backup
- * that it went back to. It drops the oldest of a layout first, so then no older save [madeIn] it is left. The IDs start
- * again after that, and [next] can have one from before.
+ * that it went back to. It drops the oldest of a layout and file extension first, so then no older save [madeIn] it is
+ * left. The IDs start again after that, and [next] can have one from before.
  */
 private fun SlotSaves.isLost(
     next: RommSave,
@@ -70,16 +71,18 @@ private fun SlotSaves.isLost(
     madeIn: String,
 ): Boolean {
     val id = record.syncedRow?.id
+    val extension = record.syncedRow?.extension
     return (id != null && next.id <= id) ||
         all.any {
             val isOlder = (id != null && it.id < id) || RommTime.isAfter(record.syncedSaveAt, it.updatedAt)
-            it.emulator == madeIn && isOlder
+            it.emulator == madeIn && (extension == null || it.extension == extension) && isOlder
         }
 }
 
 /**
- * Whether the saves that [at] was made from lead to [base]. Null when one doesn't tell, or is gone from RomM. A save is
- * made from one with a lower ID, so the line can't come back to [base] from below it.
+ * Whether the saves that [at] was made from lead to [base]. Null when that isn't certain: one doesn't tell, or [base]
+ * and the start of the line are gone from RomM. A save is made from one with a lower ID, so the line can't come back to
+ * [base] from below it.
  */
 private tailrec fun SlotSaves.reaches(
     at: RommSave,
@@ -90,7 +93,7 @@ private tailrec fun SlotSaves.reaches(
     return when {
         at.id == base?.id -> true
         base != null && at.id < base.id -> false
-        from == null -> null
+        from == null -> if (base == null) false else null
         parent != null -> reaches(parent, base)
         // RomM would have dropped the save here before a later one.
         base != null -> false

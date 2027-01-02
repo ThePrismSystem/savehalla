@@ -48,7 +48,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun pullsANewerSaveForAClosedEmulator() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         val result = sync()
         assertEquals(1, result.pulled)
         assertEquals(BackupOutcome.Done(0, 0), result.outcome)
@@ -62,7 +62,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun changeAfterAPullUploads() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         sync()
         changeHere()
         assertEquals(BackupOutcome.Done(1, 0), sync().outcome)
@@ -259,7 +259,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     fun runningEmulatorWaitsForItsPull() {
         synced()
         running = setOf(PKG)
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         val result = sync()
         assertEquals(listOf(gshe.game.path), result.deferred)
         assertEquals(0, result.pulled)
@@ -300,7 +300,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun emulatorStartedDuringPullsDefersTheRest() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         // The player starts the emulator while its save comes down.
         afterRestore = { running = setOf(PKG) }
@@ -365,7 +365,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun signedOutDuringAPullStopsTheRun() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         source.downloadFail = RommException.Unauthorized()
         assertEquals(BackupOutcome.SignedOut, sync().outcome)
         assertEquals("my save", File(root, gci(gshe)).readText())
@@ -374,7 +374,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun unreachableDuringAPullAsksForRetry() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         source.downloadFail = RommException.Unreachable(IOException("down"))
         assertEquals(gshe.game.path, assertIs<BackupOutcome.Retry>(sync().outcome).game)
         assertEquals("my save", File(root, gci(gshe)).readText())
@@ -383,7 +383,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun failedPullKeepsTheSaveAndNotesTheError() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         source.downloadFail = RommException.Http(404, "gone")
         val result = sync()
         assertEquals(BackupOutcome.Done(0, 0), result.outcome)
@@ -489,7 +489,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun emulatorStartedDuringADownloadIsNotWrittenUnder() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         source.duringDownload = { running = setOf(PKG) }
         val result = sync()
         assertEquals(listOf(gshe.game.path), result.deferred)
@@ -502,7 +502,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun saveMadeBeforeThePulledFilesAreNotedIsUploadedNext() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         afterRestore = {
             changeHere()
             running = setOf(PKG)
@@ -549,7 +549,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun saveMadeWhileTheRestComesDownIsUploadedNext() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         source.states = listOf(RommState(6, "GSHE01.s02", "2026-12-23T10:00:00", 1, fakeStateHash(6), LAYOUT, "dev-2"))
         source.duringStateDownload = { changeHere() }
         sync()
@@ -641,7 +641,7 @@ class TwoWaySyncTest : TwoWaySyncFixture() {
     @Test
     fun aPullThatNeedsAProfileAsksForIt() {
         synced()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         restoreResult = RestoreResult.Refused(Refusal.PickProfile(listOf("1", "2")))
         assertEquals(BackupOutcome.NeedsProfile(listOf("1", "2")), sync().outcome)
     }

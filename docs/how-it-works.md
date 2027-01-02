@@ -414,7 +414,12 @@ copies the newest one. If the line goes past its save, you get a question. Do no
 
 Saves from SaveHalla 0.1.0-beta.2 and earlier versions do not have the label, and RomM deletes old saves. If the
 labels do not reach back far enough, SaveHalla copies the newest save only if all later saves came from emulators
-with the same save layout. If not, it asks you.
+with the same save layout. If not, it asks you. It also asks you if RomM no longer has the save that the device
+synced last, and the line starts with a save that has no label. This can occur after you delete saves in RomM, or
+if you did not use the device for a long time.
+
+While one of your devices has SaveHalla 0.1.0-beta.2 or an earlier version, you can get questions that are not
+necessary. Update all of your devices.
 
 An older save can become the newest one in RomM again. SaveHalla 0.1.0-beta.2 and earlier versions could
 cause this. SaveHalla asks you before it copies such a save to the device.

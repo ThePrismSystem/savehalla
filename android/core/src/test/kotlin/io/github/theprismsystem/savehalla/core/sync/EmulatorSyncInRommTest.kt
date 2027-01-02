@@ -31,7 +31,7 @@ class EmulatorSyncInRommTest : EmulatorSyncFixture() {
         remoteSaves =
             saves.mapIndexed { id, sent ->
                 RommSave(
-                    id,
+                    id + 1,
                     sent.fileName,
                     sent.slot,
                     "2026-12-23T10:00:00",
@@ -87,7 +87,7 @@ class EmulatorSyncInRommTest : EmulatorSyncFixture() {
         sync(twoWay = twoWay())
         unchanged()
         keepUploads()
-        remoteSaves = remoteSaves.map { it.copy(id = 9, updatedAt = "2026-12-24T10:00:00", contentHash = "theirs") }
+        remoteSaves += remoteSaves.map { it.copy(id = 9, updatedAt = "2026-12-24T10:00:00", contentHash = "theirs") }
         val changes =
             listOf<(Settings) -> Settings>(
                 { it.copy(watched = emptySet()) },

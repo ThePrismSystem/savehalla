@@ -106,7 +106,8 @@ class LaunchCheckTest {
     @Test
     fun newerInRommIsOffered() =
         runTest {
-            saves = listOf(save(1, "theirs"), save(2, "gale"))
+            val synced = save(1, "synced").copy(id = 61, updatedAt = "2026-12-23T09:00:00")
+            saves = listOf(synced, save(1, "theirs"), save(2, "gale"))
             assertEquals(
                 LaunchDecision.Offer(
                     listOf(

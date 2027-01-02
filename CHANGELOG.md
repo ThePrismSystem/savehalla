@@ -13,8 +13,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla no longer replaces a save with one from another device that was not made from it. It asks you which one
   to keep. For this, each save now has a label in RomM that tells which save it was made from. Update all of your
   devices to 0.1.0-beta.3, and use the same setting for "Same save in all emulators" on all of them.
-- After you restore RomM from a backup, SaveHalla no longer replaces a save that RomM lost with an older one from
-  another device. It asks you.
+- After you restore RomM from a backup or delete a game's saves in RomM, SaveHalla no longer replaces a save that
+  RomM lost with an older one from another device. It asks you.
 - If you put an older save back, it now becomes the newest save in RomM, also when RomM has it already.
 - If two emulators sync different saves of one game at the same time, SaveHalla now asks you which save to keep.
   Before, the save that arrived first in RomM was replaced on the device without a question.

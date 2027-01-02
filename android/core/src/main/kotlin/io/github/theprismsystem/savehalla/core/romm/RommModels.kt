@@ -119,7 +119,10 @@ data class RommSave(
     val played: Played? = null,
     /** RomM's ID for the save that this one was made from, where the upload said so. */
     val madeFrom: Int? = null,
-)
+) {
+    /** RomM keeps the saves of each layout and file extension apart when it drops old ones. */
+    internal val extension: String get() = fileName.substringAfterLast('.', "").lowercase()
+}
 
 /** The order in which RomM got saves, the newest last. RomM itself compares the IDs of two with the same time too. */
 internal val NEWEST_LAST: Comparator<RommSave> = compareBy({ it.updatedAt }, { it.id })

@@ -293,6 +293,10 @@ abstract class TwoWaySyncFixture {
         id: Int = 70,
     ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2", "Odin")
 
+    /** RomM's list once another device sent [hash] after the save that [synced] tells of. */
+    protected fun newerInRomm(hash: String = "theirs") =
+        listOf(remote("synced", 69).copy(updatedAt = "2026-12-23T09:00:00"), remote(hash))
+
     protected fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 
     protected val saveKey = ConflictKey(GameKey(PKG, gshe.game.path))

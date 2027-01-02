@@ -140,7 +140,7 @@ class AutoStateTest : RetroArchSyncFixture() {
             )
         }
         write("states/mGBA/Quest (USA).state.auto", "ten more hours", ra)
-        remoteSaves = listOf(version(9, "mgba", "other").copy(id = 71, updatedAt = "2030-01-01T10:00:00Z"))
+        remoteSaves += listOf(version(9, "mgba", "other").copy(id = 71, updatedAt = "2030-01-01T10:00:00Z"))
         val told = assertIs<SyncResult.Ran>(sync(definitions, forPackage = raPkg, twoWay = twoWay())).fallback
         assertFalse(auto.exists())
         assertContains(told.orEmpty(), "Quest (USA)")

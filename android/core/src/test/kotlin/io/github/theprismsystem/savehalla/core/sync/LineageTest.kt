@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 /** What tells that a save in RomM was made from the one here, which has the ID 5. */
 class LineageTest {
     private val family = setOf(DUCK, SWAN)
-    private val record = GameRecord(1, contentHash = "5", syncedSaveAt = at(5), syncedRow = SyncedRow(5, "5"))
+    private val record = GameRecord(1, contentHash = "5", syncedSaveAt = at(5), syncedRow = SyncedRow.of(row(5)))
 
     private fun at(minute: Int) = "2026-12-23T10:%02d:00".format(minute)
 
@@ -61,7 +61,6 @@ class LineageTest {
     @Test
     fun anOldSaveThatRommDroppedLeavesOneLine() {
         assertEquals(Line.LIKELY, line(row(7, 6), row(8, 7)))
-        assertEquals(Line.LIKELY, line(row(7), row(8, 7)))
         assertEquals(Line.UNKNOWN, line(row(7, 6, SWAN), row(8, 7)))
         val ofSwan = record.copy(syncedLayout = SWAN)
         assertEquals(Line.UNKNOWN, line(row(7, 6), row(8, 7), of = ofSwan))
@@ -69,11 +68,25 @@ class LineageTest {
         assertEquals(Line.LIKELY, line(row(8, 7, SWAN), of = record.copy(layout = SWAN)))
     }
 
+    /** RomM can have lost all saves, and then got an old one from another device. That one tells nothing of itself. */
+    @Test
+    fun aLineThatStartsAnewAfterTheSaveHereIsGoneIsAskedAbout() {
+        assertEquals(Line.UNKNOWN, line(row(6)))
+        assertEquals(Line.UNKNOWN, line(row(7), row(8, 7)))
+        assertEquals(Line.UNKNOWN, line(row(7, 8), row(8, 7)))
+        assertEquals(Line.UNKNOWN, line(row(7), row(8, 7), of = record.copy(syncedRow = null)))
+    }
+
     /** RomM drops the oldest first, so an older one that is still there says that it went back to a backup. */
     @Test
     fun aSaveThatRommLostIsNoOldOne() {
         assertEquals(Line.UNKNOWN, line(row(4), row(6)))
         assertEquals(Line.UNKNOWN, line(row(4), row(6), of = record.copy(syncedRow = null)))
+        // RomM keeps the saves of another file extension apart. An older record doesn't tell which one it was.
+        val zip = row(4).copy(fileName = "s.zip")
+        assertEquals(Line.LIKELY, line(zip, row(8, 7)))
+        assertEquals(Line.UNKNOWN, line(zip, row(8, 7), of = record.copy(syncedRow = null)))
+        assertEquals(Line.UNKNOWN, line(row(4).copy(fileName = "s.SRM"), row(8, 7)))
         // The ID of the save here is another one's by now.
         assertEquals(Line.UNKNOWN, line(base.copy(contentHash = "other")))
         assertEquals(Line.UNKNOWN, line(base.copy(contentHash = "other", updatedAt = at(9))))

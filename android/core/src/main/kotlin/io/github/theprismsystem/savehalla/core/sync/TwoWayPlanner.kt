@@ -222,7 +222,7 @@ class TwoWayPlanner(
         val line = decision.remoteSave?.let { slot.lineTo(it, synced, definition.layout, family) }
         val known =
             decision.copy(
-                base = slot.base(synced)?.takeIf { hasBase }?.let(SyncedRow::of),
+                base = slot.parent(synced)?.takeIf { hasBase }?.let(SyncedRow::of),
                 isInLine = line == Line.PROVEN || (line == Line.LIKELY && !isAsked),
             )
         return if (isIdle && isSynced) known.ofIdle(slot, synced, family) else known
@@ -237,6 +237,8 @@ class TwoWayPlanner(
             save == SyncAction.DOWNLOAD && !isInLine -> copy(save = SyncAction.CONFLICT)
             save == SyncAction.UPLOAD && slot.needsNo(record, definition.layout, family) ->
                 copy(save = SyncAction.NOTHING, remoteSave = slot.synced(record) ?: remoteSave)
+            // RomM lost it, and has an older one that other devices can still have.
+            save == SyncAction.UPLOAD && remoteSave != null -> copy(save = SyncAction.CONFLICT)
             else -> this
         }
 

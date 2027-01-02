@@ -16,6 +16,10 @@ import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.forPackage
+import io.github.theprismsystem.savehalla.core.backup.sourceOf
+import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
+import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
@@ -66,6 +70,9 @@ class SyncedDevice(
     /** Nothing that comes down can be put in place. */
     var refusesRestores = false
 
+    /** What the next save is sent as. */
+    var unitName = "save.srm"
+
     val questions: Collection<Conflict> get() = records.read().conflicts.values
 
     private fun definition(layout: String) =
@@ -83,7 +90,7 @@ class SyncedDevice(
                 into.writeText(text)
                 val isSame = request.state?.decodeToString() == text
                 val change = if (isSame) SaveChange.UNCHANGED else SaveChange.CHANGED
-                return CollectResult.Collected("save.srm", "#$text", change, text.encodeToByteArray())
+                return CollectResult.Collected(unitName, "#$text", change, text.encodeToByteArray())
             }
 
             override fun cardIds(
@@ -137,6 +144,32 @@ class SyncedDevice(
         }
     }
 
+    /**
+     * The save of [from] is copied to [to]. When SaveHalla does that to keep them the same, [isShared], the new save is
+     * left to the first emulator to send. Otherwise it goes up in the second one too.
+     */
+    fun copy(
+        from: String,
+        to: String,
+        isShared: Boolean,
+    ) {
+        val save = checkNotNull(saveIn(from))
+        play(to, save)
+        val seen = runBlocking { look(to).first.entries }
+        records.update { all ->
+            val identity = checkNotNull(game.game.identity)
+            val copied = all.withSigilState(to, identity, to, save.encodeToByteArray())
+            games.fold(copied) { now, game ->
+                val path = game.game.path
+                val of = now.sourceOf(from, path, "#$save", "#$save").takeIf { isShared && it.pkg != to }
+                now.withGame(path, game.romId, to) {
+                    val put = it.copy(putBackHere = of == null, saveMissing = false, sigilBehind = false, copyOf = of)
+                    if (of == null) put else put.copy(snapshot = it.snapshot + seen, layout = to)
+                }
+            }
+        }
+    }
+
     /** The save goes missing, as when the emulator's data is cleared. The look at the next start of a game notes it. */
     fun lose(layout: String) {
         File(root(layout), file).delete()
@@ -178,6 +211,8 @@ class SyncedDevice(
         EmulatorRun(layout, definition(layout), root(layout).path, listOf(file), emptyMap())
 
     suspend fun syncNow(layout: String): TwoWayResult {
+        clock += 600_000
+        records.update { it.withCopiesSettled(layout, settings) { clock } }
         val (snapshot, plan) = look(layout)
         val input = TwoWayInput(PullPass(run(layout), access) { true }, games, plan, snapshot) { look(layout) }
         return TwoWaySync(records, twoWay).run(input, runner, id)

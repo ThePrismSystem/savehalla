@@ -39,6 +39,9 @@ data class SlotSaves(
         return all.find(row::isOf)
     }
 
+    /** As [base], when that has the content that [record] tells of. The row of a copy can be that of a later save. */
+    internal fun parent(record: GameRecord): RommSave? = base(record)?.takeIf { SyncedBase.of(it) == record.base }
+
     private fun first(
         rows: List<RommSave>,
         syncedAt: String?,

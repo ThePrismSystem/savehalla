@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.SyncedRow
+import io.github.theprismsystem.savehalla.core.romm.RommSave
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -92,5 +94,79 @@ class TwoDiscsPutBackTest : TwoDiscsFixture() {
         assertEquals(emptyList(), saves)
         assertEquals(listOf("hour 2 .", "hour 1"), listOf(inRomm(1), inRomm(2)))
         assertTrue(asked().isNotEmpty())
+    }
+
+    private fun rowOf(key: GameKey) =
+        records
+            .read()
+            .games
+            .getValue(key)
+            .syncedRow
+            ?.id
+
+    /** The restore didn't count as a sync, so the save is still the one from before it. */
+    @Test
+    fun aSaveAfterThePutBackIsMadeFromTheOneBeforeTheRestore() {
+        roms.removeAt(1)
+        second.delete()
+        restoreStops(notesPlaces = true)
+        val (before, newer) = remoteSaves.filter { it.romId == 1 }
+        putBack()
+        assertEquals("hour 1", save.readText())
+        assertEquals(before.id, rowOf(firstKey))
+        play("hour 1 and more")
+        run()
+        assertEquals(emptyList(), saves)
+        assertEquals(listOf(first), asked())
+        // The player went back to the older save, and RomM's newer one is gone.
+        remoteSaves -= newer
+        run()
+        assertEquals(listOf(before.id), saves.map { it.madeFrom?.id })
+    }
+
+    /** An earlier version synced the second game from the file that the restore of the first one left. */
+    private fun secondSynced(text: String): RommSave {
+        restoreStops(notesPlaces = false)
+        val row = add(2, text)
+        records.update { all ->
+            val synced =
+                all.games
+                    .getValue(secondKey)
+                    .copy(contentHash = text, syncedSaveAt = row.updatedAt, syncedRow = SyncedRow(row.id, text))
+            all.copy(games = all.games + (secondKey to synced))
+        }
+        return row
+    }
+
+    @Test
+    fun theOtherGameGoesOnFromTheEqualSaveAfterThePutBack() {
+        val newer = secondSynced("hour 40 .....")
+        val before = remoteSaves.first { it.romId == 2 }
+        remoteSaves = remoteSaves.filter { it.id != newer.id && it.contentHash != "hour 2 ." }
+        putBack()
+        assertEquals(null, rowOf(secondKey))
+        run()
+        assertEquals(emptyList(), asked())
+        assertEquals(before.id, rowOf(secondKey))
+        play("hour 1 and more")
+        run()
+        assertEquals(before.id, saves.single { it.romId == 2 }.madeFrom?.id)
+    }
+
+    /** Its labels lead from the save that went back to the newest one, but that isn't what the device synced last. */
+    @Test
+    fun theOtherGameIsAskedAboutADifferentSaveAfterThePutBack() {
+        val newer = secondSynced("hour 40 .....")
+        val before = remoteSaves.first { it.romId == 2 }
+        remoteSaves = remoteSaves.filter { it.contentHash != "hour 2 ." } - newer + newer.copy(madeFrom = before.id)
+        putBack()
+        assertEquals(null, rowOf(secondKey))
+        repeat(2) { run() }
+        assertEquals("hour 1", save.readText())
+        assertEquals(emptyList(), saves)
+        assertEquals(listOf(second), asked())
+        answer(second, Choice.KEEP_DEVICE)
+        repeat(2) { run() }
+        assertEquals(newer.id, saves.first { it.romId == 2 }.madeFrom?.id)
     }
 }

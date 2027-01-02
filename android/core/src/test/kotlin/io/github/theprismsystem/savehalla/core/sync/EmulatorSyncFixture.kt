@@ -267,12 +267,9 @@ abstract class EmulatorSyncFixture {
 
     protected val saves = mutableListOf<SaveUpload>()
 
-    /** When RomM says that it got an upload. */
-    protected var storedAt: (SaveUpload) -> String = { "now" }
-
     /** What RomM answers to an upload. */
     protected var answering: (SaveUpload) -> RommSave = {
-        RommSave(1, it.fileName, it.slot, storedAt(it), it.contentHash, it.romId, it.emulator, null)
+        RommSave(1, it.fileName, it.slot, "now", it.contentHash, it.romId, it.emulator, null)
     }
     protected var uploadFailure: RommException? = null
     protected val states = mutableListOf<StateUpload>()

@@ -23,7 +23,9 @@ class GamesChangedTest : EmulatorSyncFixture() {
     ) = RommSave(id, "save.gci", "autosave", at, hash, 7, "dolphin_standalone", "dev-2")
 
     private val sent = remote(1, "mine", "2026-12-23T10:00:00")
-    private val newer = remote(2, "theirs", "2026-12-24T10:00:00")
+
+    /** A later save, whose label names the one that RomM no longer has. */
+    private val newer = remote(2, "theirs", "2026-12-24T10:00:00").copy(madeFrom = 1)
 
     private fun synced() {
         answer = CollectResult.Collected("save.gci", "mine", SaveChange.CHANGED, byteArrayOf(1))

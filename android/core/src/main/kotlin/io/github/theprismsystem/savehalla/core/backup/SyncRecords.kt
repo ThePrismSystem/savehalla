@@ -287,18 +287,20 @@ sealed interface SyncedBase {
 }
 
 /**
- * A save in RomM by its [id], with the [hash] it had. After RomM went back to a backup, another save can get the ID. A
- * copy that was never sent itself has the row of a later save, which the emulator that it came from sent.
+ * A save in RomM by its [id], with the [hash] and file [extension] it had. After RomM went back to a backup, another
+ * save can get the ID. A copy that was never sent itself has the row of a later save, which the emulator that it came
+ * from sent.
  */
 @Serializable
 data class SyncedRow(
     val id: Int,
     val hash: String? = null,
+    val extension: String? = null,
 ) {
     fun isOf(save: RommSave): Boolean = id == save.id && hash.equals(save.contentHash, ignoreCase = true)
 
     companion object {
-        fun of(save: RommSave) = SyncedRow(save.id, save.contentHash)
+        fun of(save: RommSave) = SyncedRow(save.id, save.contentHash, save.extension)
     }
 }
 

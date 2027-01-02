@@ -190,6 +190,47 @@ class LineageCasesTest {
         phone.has(DUCK, "3", "2d")
     }
 
+    /** The phone has "3" and the tablet "2" when saves are deleted in RomM. The tablet then goes on. */
+    private fun afterDeleting(
+        delete: () -> Unit,
+        vararg later: String,
+    ) {
+        val phone = device("phone", DUCK)
+        val tablet = device("tablet", DUCK)
+        phone.send(DUCK, "1", "2")
+        tablet.sync(DUCK)
+        phone.send(DUCK, "3")
+        delete()
+        tablet.sync(DUCK)
+        tablet.send(DUCK, *later)
+        phone.has(DUCK, "3", later.lastOrNull() ?: "2")
+        phone.answer(DUCK, Choice.KEEP_DEVICE)
+        phone.has(DUCK, "3")
+        tablet.has(DUCK, "3")
+    }
+
+    @Test
+    fun whenAllSavesAreDeletedAnOldOneThatComesBackIsAskedAbout() = afterDeleting({ romm.delete { true } })
+
+    @Test
+    fun soIsWhatWasMadeFromIt() = afterDeleting({ romm.delete { true } }, "2b", "2c")
+
+    @Test
+    fun whenTheSaveHereIsDeletedByHandAnotherLineIsAskedAbout() = afterDeleting({ romm.drop("3") }, "2b", "2c")
+
+    /** The tablet has the save of the phone's other emulator. RomM has only the phone's older one left. */
+    @Test
+    fun aDeletedSaveOfAnotherEmulatorDoesNotComeBackUnasked() {
+        val phone = device("phone", DUCK, SWAN)
+        val tablet = device("tablet", DUCK, same = true)
+        phone.send(DUCK, "duck")
+        phone.send(SWAN, "swan")
+        tablet.has(DUCK, "swan")
+        romm.drop("swan")
+        tablet.has(DUCK, "swan", "duck")
+        phone.has(DUCK, "duck")
+    }
+
     @Test
     fun aQuestionStaysWhenRommDropsTheSaveHere() {
         val phone = device("phone", DUCK, SWAN)
@@ -318,6 +359,47 @@ class LineageCasesTest {
         assertEquals(1, romm.rows.count { romm.contentOf(it) == "1" && it.romId == 2 })
         repeat(2) { phone.sync(DUCK) }
         assertEquals("2", phone.saveIn(DUCK))
+    }
+
+    /**
+     * SaveHalla copied "20" before its emulator had sent it, and that one then sent "21". Then the player no longer
+     * keeps them the same.
+     */
+    private fun goesOnFromACopy(hadOne: Boolean) {
+        val phone = device("phone", DUCK, SWAN, same = true)
+        val tablet = device("tablet", SWAN, same = true)
+        phone.send(SWAN, "19")
+        if (hadOne) phone.sync(DUCK)
+        phone.play(SWAN, "20")
+        phone.copy(SWAN, DUCK, isShared = true)
+        phone.send(SWAN, "21")
+        tablet.sync(SWAN)
+        phone.keepTheSame(false)
+        phone.send(DUCK, "20 and on")
+        assertEquals("20 and on", romm.newest)
+        assertNull(madeFrom("20 and on"))
+        tablet.has(SWAN, "21", "20 and on")
+    }
+
+    @Test
+    fun aCopyThatIsPlayedIsNotMadeFromTheLaterSave() = goesOnFromACopy(hadOne = false)
+
+    @Test
+    fun norWhenItsEmulatorHadSynced() = goesOnFromACopy(hadOne = true)
+
+    /** RomM keeps the saves of each file extension apart, so the old one stays for good. */
+    @Test
+    fun anOldSaveWithAnotherFileExtensionSaysNothing() {
+        val phone = device("phone", DUCK)
+        val tablet = device("tablet", DUCK)
+        phone.unitName = "save.zip"
+        phone.send(DUCK, "0")
+        phone.unitName = "save.srm"
+        phone.send(DUCK, "1")
+        tablet.sync(DUCK)
+        (2..13).forEach { phone.send(DUCK, "$it") }
+        assertEquals(listOf("0", "4"), romm.rows.take(2).map(romm::contentOf))
+        tablet.has(DUCK, "13")
     }
 
     private fun sentFrom(content: String) =

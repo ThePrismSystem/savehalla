@@ -95,7 +95,9 @@ class SharedFolderPutBackTest : EmulatorSyncFixture() {
         isTwoWay(true)
         val old = GameRecord(7, contentHash = "old", slot = "autosave", layout = "dolphin_standalone")
         records.update { it.copy(games = mapOf(GameKey(pkg, disc.path) to old, GameKey(twin, disc.path) to old)) }
-        remoteSaves = remote("new")
+        remoteSaves =
+            remote("old").map { it.copy(id = 8, updatedAt = "2027-01-01T09:00:00Z") } +
+            remote("new").map { it.copy(madeFrom = 8) }
         twinStops()
         write(gci, "new from RomM")
         holds("new")

@@ -32,7 +32,7 @@ class SharedCardSyncTest : TwoWaySyncFixture() {
     fun anotherGamesSaveOnTheCardIsNoChangeOfThisGame() {
         synced()
         anotherGameSaved()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         sync()
         assertEquals(emptyMap(), records.read().conflicts)
         assertEquals(1, restores.size)
@@ -66,7 +66,7 @@ class SharedCardSyncTest : TwoWaySyncFixture() {
         synced()
         giveState(1)
         anotherGameSaved()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         restoreResult = RestoreResult.Refused(Refusal.Uncollected("vmu_save_A1.bin"))
         afterRestore = { if (restores.size == 2) restoreResult = RestoreResult.Restored(byteArrayOf(9)) }
         sync()
@@ -79,7 +79,7 @@ class SharedCardSyncTest : TwoWaySyncFixture() {
     fun aCardThatStaysUnreadIsReportedAfterOneMoreTry() {
         synced()
         anotherGameSaved()
-        source.saves = listOf(remote("theirs"))
+        source.saves = newerInRomm()
         restoreResult = RestoreResult.Refused(Refusal.Uncollected("vmu_save_A1.bin"))
         sync()
         assertEquals(2, restores.size)
