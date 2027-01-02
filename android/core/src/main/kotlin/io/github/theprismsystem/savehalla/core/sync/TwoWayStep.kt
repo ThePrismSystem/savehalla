@@ -15,18 +15,32 @@ internal data class TwoWayStep(
     val saveAnswer: Choice?,
     val states: List<Pair<StateDecision, SyncAction>>,
     val stale: List<ConflictKey>,
-    /** RomM's save replaces the device's even where sigil sees a change: the restore of it came undone. */
+    /**
+     * RomM's save replaces the device's even where sigil sees a change: the restore of it came undone, or the files
+     * here hold no save.
+     */
     val again: Boolean = false,
+    /** Whether the save on the device is known to be one that can't be read, so that nothing of it goes up. */
+    val isUnread: Boolean = false,
+    /** Whether the files on the device hold no save for certain. */
+    val isBlank: Boolean = false,
 ) {
     val path: String get() = decision.target.game.path
 
     fun pulls(): Boolean = save == SyncAction.DOWNLOAD || states.any { it.second == SyncAction.DOWNLOAD }
 
-    /** The conflict over the save, or over [state], with [local] here and what RomM has for it. */
+    /** This step for a game whose files hold no save: RomM's comes down where it has one. */
+    fun blank(): TwoWayStep {
+        val action = if (decision.remoteSave == null) save else SyncAction.DOWNLOAD
+        return copy(save = action, saveAnswer = null, again = true, isBlank = true)
+    }
+
+    /** The conflict over the save, or over [state], with [local] here since [changedAtMs] and what RomM has for it. */
     fun conflict(
         pkg: String,
         state: StateDecision?,
         local: Map<String, FileEntry>,
+        changedAtMs: Long? = local.changedAtMs(),
     ): Conflict {
         val target = decision.target
         val base =
@@ -36,8 +50,9 @@ internal data class TwoWayStep(
                 pkg = pkg,
                 slot = state?.slot,
                 statePath = state?.path,
-                localChangedAtMs = local.changedAtMs(),
+                localChangedAtMs = changedAtMs,
                 local = local,
+                isUnread = state == null && isUnread,
             )
         val known =
             if (state == null) decision.remoteSave?.let(base::withRemote) else state.remote?.let(base::withRemote)
@@ -53,13 +68,14 @@ internal data class TwoWayStep(
             files: (StateDecision?) -> Map<String, FileEntry>,
         ): TwoWayStep {
             val stale = mutableListOf<ConflictKey>()
+            val path = decision.target.game.path
 
             fun standing(
                 state: StateDecision?,
                 id: Int?,
                 updatedAt: String?,
             ): Choice? {
-                val key = ConflictKey(GameKey(pkg, decision.target.game.path), state?.path)
+                val key = ConflictKey(GameKey(pkg, path), state?.path)
                 val answer = answers[key] ?: return null
                 val holds = answer.holdsFor(files(state), id, updatedAt)
                 if (!holds) stale += key
@@ -70,7 +86,15 @@ internal data class TwoWayStep(
                 decision.states.map { state ->
                     state to resolve(state.action, standing(state, state.remote?.id, state.remote?.updatedAt))
                 }
-            return TwoWayStep(decision, resolve(decision.save, saveAnswer), saveAnswer, states, stale)
+            val isKeptUnread = saveAnswer != null && answers[ConflictKey(GameKey(pkg, path))]?.isUnread == true
+            return TwoWayStep(
+                decision,
+                resolve(decision.save, saveAnswer),
+                saveAnswer,
+                states,
+                stale,
+                isUnread = decision.isUnread || isKeptUnread,
+            )
         }
 
         /** The answer overrides the decision: RomM's copy comes down, or the device's goes up. */

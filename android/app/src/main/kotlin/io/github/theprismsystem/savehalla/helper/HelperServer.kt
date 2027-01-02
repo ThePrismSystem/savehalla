@@ -74,6 +74,7 @@ class HelperServer(
             runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
         }
     private val record = HoldRecord(File(HelperNames.holdRecord(BuildConfig.APPLICATION_ID)), owner::startOf)
+    private val pauses = Pauses(owner, record)
     private val follower = EventFollower(::onEvent, owner)
 
     @Volatile
@@ -91,11 +92,17 @@ class HelperServer(
             override fun running(
                 look: Collection<String>,
                 end: Boolean,
+                besides: Int?,
             ): Set<String> {
                 // Reads /proc each time. The event log can miss a start, as while logcat restarts.
                 watch(look.toSet())
                 val now = System.currentTimeMillis()
-                val (processes, settling) = synchronized(detector) { detector.processes() to detector.settling(now) }
+                val (all, settling) = synchronized(detector) { detector.processes() to detector.settling(now) }
+                val processes =
+                    all
+                        .mapValues { (_, pids) ->
+                            pids - setOfNotNull(besides)
+                        }.filterValues { it.isNotEmpty() }
                 return if (end) {
                     openApps.afterEnding(processes, look, settling, AppOps::end)
                 } else {
@@ -181,23 +188,21 @@ class HelperServer(
     }
 
     private fun onEvent(event: HelperEvent) {
-        val (closed, hold) =
+        val (closed, held) =
             synchronized(detector) {
                 // It started again while the helper asked Android about it.
                 if (event.type == EventType.ENDED && event.pkg !in detector.ending(event.atMs)) return
                 val closed = detector.onEvent(event)
-                closed to gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis())
+                val others = { detector.processes()[event.pkg].orEmpty() - event.pid }
+                val hold =
+                    gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis()) {
+                        openApps.anyInUse(others())
+                    }
+                // Under the lock that a release takes the hold with, so the resume can't come before the pause.
+                val held = hold?.takeIf(pauses::start)
+                if (hold != null && held == null) gate.release(hold.pkg, hold.pid)
+                closed to held
             }
-        // Only a process that really is the emulator gets paused, whatever the event says.
-        val held = hold?.takeIf { owner.owns(it.pid, it.pkg) }
-        if (hold != null && held == null) {
-            Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
-            synchronized(detector) { gate.release(hold.pkg, hold.pid) }
-        }
-        if (held != null) {
-            record.add(held.pid)
-            Signals.stop(held.pid)
-        }
         push(event)
         if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
@@ -212,8 +217,7 @@ class HelperServer(
 
     private fun release(hold: LaunchGate.Hold) {
         Log.i(TAG, "Resuming ${hold.pkg} (${hold.pid})")
-        Signals.resume(hold.pid)
-        record.remove(hold.pid)
+        pauses.end(hold)
         push(HelperEvent(EventType.RELEASED, hold.pkg, hold.pid, System.currentTimeMillis()))
     }
 

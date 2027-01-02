@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.CopyOf
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameErrors
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
@@ -45,6 +46,24 @@ class PullGuardsTest : PullRunnerFixture() {
         assertTrue(record().putBackHere)
         assertNull(record().copyOf)
         assertEquals(GameErrors(), record().errors)
+    }
+
+    /** Another emulator saves in the same folder, and the file that its restore removed isn't there to be seen. */
+    @Test
+    fun aBackupDoesNotGoOverAFileThatStillHasToGoBack() {
+        val path = gshe.game.path
+        val safety = safetyIn(safetyDir) { NOW }
+        val kept =
+            runBlocking {
+                safety.open(path, root.path, listOf(gci(gshe))) { from, into -> File(from).copyTo(into) }
+            }
+        kept.noteWrite("${root.path}/${gci(gshe)}", added = false)
+        File(root, gci(gshe)).delete()
+        records.update { it.copy(pendingPutBacks = mapOf(GameKey("org.twin", path) to kept.folder.path)) }
+        val copy = safety.of(path).single()
+        assertIs<PullOutcome.Failed>(runBlocking { runner.restoreCopy(pass, gshe, copy, emptyList()) })
+        assertIs<PullOutcome.Failed>(runBlocking { runner.restoreCopy(pass, gshe, copy, listOf(gci(gshe))) })
+        assertFalse(File(root, gci(gshe)).exists())
     }
 
     /** Sigil doesn't look at what is there when it is to replace the save anyway. */

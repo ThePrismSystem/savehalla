@@ -83,6 +83,13 @@ class RommClient(
         return RomPage(page.items.map { it.toCatalogRom() }, page.total)
     }
 
+    override suspend fun rom(id: Int): CatalogRom? =
+        try {
+            api.get(api.url("api/roms/$id").build(), RomDto.serializer(), slow = true).toCatalogRom()
+        } catch (e: RommException.Http) {
+            if (e.code == RommHttp.NOT_FOUND) null else throw e
+        }
+
     override suspend fun savedRoms(states: Boolean): Set<Int> {
         val saves = api.url("api/saves").addQueryParameter("slot", Settings.SHARED_SLOT).build()
         return listOfNotNull(saves, api.url("api/states").build().takeIf { states })
@@ -138,17 +145,6 @@ class RommClient(
             .toState()
     }
 
-    private fun multipart(
-        field: String,
-        fileName: String,
-        file: File,
-    ): MultipartBody =
-        MultipartBody
-            .Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart(field, fileName, file.asRequestBody(BINARY_TYPE))
-            .build()
-
     companion object {
         const val HEARTBEAT = "api/heartbeat"
 
@@ -164,6 +160,17 @@ class RommClient(
             )
     }
 }
+
+private fun multipart(
+    field: String,
+    fileName: String,
+    file: File,
+): MultipartBody =
+    MultipartBody
+        .Builder()
+        .setType(MultipartBody.FORM)
+        .addFormDataPart(field, fileName, file.asRequestBody(BINARY_TYPE))
+        .build()
 
 /** Whether RomM may have done what was asked, though no answer that says so arrived. */
 internal val RommException.mayHaveWorked: Boolean

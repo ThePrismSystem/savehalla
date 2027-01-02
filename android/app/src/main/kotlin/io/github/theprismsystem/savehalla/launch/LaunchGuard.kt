@@ -9,7 +9,7 @@ import io.github.theprismsystem.savehalla.core.helper.AllowOverlay
 import io.github.theprismsystem.savehalla.core.helper.HelperEvent
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
-import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
+import io.github.theprismsystem.savehalla.core.helper.seesBesides
 import io.github.theprismsystem.savehalla.core.launch.LaunchAnswer
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -28,7 +28,7 @@ import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.sync.forLog
-import io.github.theprismsystem.savehalla.core.sync.noteMissing
+import io.github.theprismsystem.savehalla.core.sync.launchGlance
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.service.attention
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -109,22 +109,17 @@ class LaunchGuard(
                 client.sync,
                 graph.records::read,
                 { pkg ->
-                    // A game this device has no save of yet can have one in RomM since the last sync.
-                    CatalogSync(client, graph.catalog).refreshSaved(states = false)
                     tools.sync
-                        .glance(pkg, tools.access)
+                        .launchGlance(pkg, tools.access)
                         .also { looked -> looked.problem?.let { Log.w(TAG, "The launch check of $pkg left out: $it") } }
                         .seen
-                        .also { found ->
-                            seen = found
-                            // Whatever RomM answers, a save the game makes now is not a change to the old one.
-                            found.forEach { graph.records.noteMissing(pkg, it.targets, it.plan) }
-                        }
+                        .also { seen = it }
                 },
                 settings = graph.syncSettings,
                 log = { Log.i(TAG, it) },
             )
-        val decision = LongReads.pausedFor { check.check(held.pkg, deviceId) }
+        val catalog = CatalogSync(client, graph.catalog)
+        val decision = LongReads.pausedFor { check.check(held.pkg, deviceId, catalog::stillHas) }
         val glances = seen
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision, held.pkg)
@@ -134,8 +129,11 @@ class LaunchGuard(
                         val path = game.target.game.path
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
-                        val pass = glance.run.pullPass(tools.access) { held.isStillHeld(System.currentTimeMillis()) }
-                        tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.conflict)
+                        val pass =
+                            glance.run.pullPass(tools.access) {
+                                held.isStillHeld(System.currentTimeMillis()) && !runsBesides(held)
+                            }
+                        tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.overwrites)
                     }
                 if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
                 val told = outcomes.attention { shown.games.getOrNull(decision.games.indexOf(it))?.title }
@@ -154,10 +152,12 @@ class LaunchGuard(
     private suspend fun mayOffer(held: Held): Boolean =
         mayOfferPull(
             held.warm,
-            graph.sharing(held.pkg) - held.pkg,
-            running = { held.session.seesBeforeWrite(it) },
+            running = { runsBesides(held) },
             canShow = { overlayAllowed(held.session) },
         )
+
+    /** Whether another process of the held emulator runs, such as that of its game, or an emulator with its folder. */
+    private suspend fun runsBesides(held: Held): Boolean = held.session.seesBesides(held.pid, graph.sharing(held.pkg))
 
     private fun ui(
         offer: LaunchDecision.Offer,
@@ -176,6 +176,7 @@ class LaunchGuard(
                     game.conflict,
                     played?.let { graph.nameOf(it.pkg) } ?: game.remote.played?.emulator,
                     game.remote.originDeviceName.takeIf { played == null },
+                    game.isOnSharedCard,
                 )
             },
             graph.settings.read().keepBackups,

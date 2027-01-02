@@ -20,6 +20,48 @@ All notable changes to SaveHalla are documented in this file. The format follows
   Before, the save that arrived first in RomM was replaced on the device without a question.
 - SaveHalla no longer replaces a save state in RomM that came from another device while a sync was in progress. It asks
   you which one to keep.
+- If you install an emulator again or clear its data, and a game then makes a new save, SaveHalla now asks you
+  before this save replaces the one in RomM. Before, it asked only if a sync with RomM had seen that the save was
+  missing.
+- If a save file is empty, for example because the battery ran out as the game saved, SaveHalla now copies the
+  save from RomM again. Before, it did nothing, and the next new save went to RomM without a question.
+- A blank memory card no longer causes the question about two different saves. SaveHalla now copies the save from
+  RomM. This occurred most in Flycast, which makes a blank second card for all games.
+- A Game Boy game with a clock that you opened in RetroArch but did not save no longer causes that question. The
+  file with the clock does not count as a save.
+- If you keep the save on the device and that save is gone before the next sync, your answer no longer applies to
+  the next save that the game makes. The same applies if SaveHalla cannot read the save that you keep.
+- SaveHalla no longer sends empty save states to RomM, where they replaced the good ones.
+- If RomM's save state is older than the one that the device synced last, for example after you restore RomM from a
+  backup, SaveHalla now asks you. Before, the older state replaced the one on the device.
+- If RomM gives your games new numbers after you restore it from a backup, SaveHalla no longer copies the save of a
+  different game to the device.
+- If two games in RomM use the same save file on the device, such as the two discs of a GameCube game, SaveHalla now
+  uploads each new save for both. Before, the save of the second game stayed old in RomM, and a new device could get
+  that old save in place of the newest one. If an earlier version left such a save, two-way sync
+  corrects it, or asks you if it cannot tell which save is newer.
+- SaveHalla no longer asks about two different saves when you played a different game with the same game ID, such as
+  a hack of a Nintendo 64 game.
+- SaveHalla no longer asks about two different saves of a game when only a different game on the same memory card
+  changed. If it does ask about a save on such a card, it no longer shows the date of the card as the date of the save.
+- Newer saves from RomM for Dreamcast, Saturn and Sega CD games now download again after you save a different game on
+  the same memory card. Before, the download could fail at each sync.
+- If a PlayStation 2 save on a folder memory card had more folders than the newer save in RomM, SaveHalla could not
+  copy the newer save to the device. Now it can.
+- SaveHalla no longer shows the popup for a newer save, or writes that save, while a game of the same emulator is
+  open. This could occur in emulators that run the game apart from their own screens, such as XenDroid and Asterwake.
+- If a sync or a restore stopped before it wrote a save, SaveHalla could later put the earlier save over your new
+  progress. Now it leaves that save alone.
+- If two emulators save in the same folder and a restore in one of them stopped, SaveHalla could send the incomplete
+  save from the other one to RomM. Now the other emulator waits until SaveHalla has put the save back, and the
+  Status screen tells you which restore it waits for.
+- In rare cases, a sync of one emulator could move the backup that a restore in another emulator had just made. If that
+  restore then stopped, SaveHalla could not put the save back. Now new backups stay where they are.
+- With "Auto Load State" on, RetroArch could load its automatic state from before over a newer save from RomM, so you
+  lost progress. SaveHalla now moves that state to the backup of the earlier save and tells you. You can get it back
+  from Older saves.
+- If Android stops a sync, SaveHalla now immediately puts back a save that waits for it. Before, this could wait
+  until the next check.
 
 ## [0.1.0-beta.2] - 2027-01-02
 

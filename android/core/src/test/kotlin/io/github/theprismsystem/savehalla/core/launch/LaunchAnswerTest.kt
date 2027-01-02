@@ -3,8 +3,11 @@ package io.github.theprismsystem.savehalla.core.launch
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gale
 import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.NOT_COLLECTED
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -70,6 +73,20 @@ class LaunchAnswerTest {
     }
 
     @Test
+    fun theNewestSaveComesDownFirst() {
+        val newer = zelda.copy(remote = zelda.remote.copy(updatedAt = "2026-12-24T10:00:00"))
+        val outcomes =
+            runBlocking {
+                answer.act(
+                    Choice.KEEP_ROMM,
+                    LaunchDecision.Offer(listOf(kirby, newer)),
+                    { false },
+                ) { PullOutcome.Pulled }
+            }
+        assertEquals(listOf(newer, kirby), outcomes.map { it.first })
+    }
+
+    @Test
     fun pullsThatDidntComeDownWaitAsConflicts() {
         val failed = PullOutcome.Failed("no space")
         val outcomes =
@@ -84,8 +101,33 @@ class LaunchAnswerTest {
         assertEquals("Odin", conflictOf(zelda)?.remoteDeviceName)
     }
 
+    private val zeldaKey = GameKey(PKG, gale.game.path)
+
+    private fun zeldaSynced(missing: Boolean = false) =
+        records.update { all ->
+            all.withGame(gale.game.path, 2, PKG) { it.copy(contentHash = "synced", saveMissing = missing) }
+        }
+
+    private fun answersToKeep(): Int {
+        runBlocking { answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") } }
+        return records.read().answers.size
+    }
+
+    @Test
+    fun bKeepsNothingOfAGameThatMayHaveNoSaveHere() {
+        assertEquals(0, answersToKeep())
+        zeldaSynced(missing = true)
+        assertEquals(0, answersToKeep())
+        zeldaSynced()
+        records.update { it.copy(withoutSave = mapOf(zeldaKey to "dolphin_standalone")) }
+        assertEquals(0, answersToKeep())
+        records.update { it.copy(withoutSave = emptyMap()) }
+        assertEquals(1, answersToKeep())
+    }
+
     @Test
     fun bKeepsThisDevicesSaveOnlyWhereItChanged() {
+        zeldaSynced()
         assertEquals(
             emptyList(),
             runBlocking {
@@ -101,6 +143,31 @@ class LaunchAnswerTest {
             ),
             records.read().answers,
         )
+    }
+
+    private fun zeldaIsUnread() =
+        records
+            .read()
+            .answers.values
+            .single()
+            .isUnread
+
+    @Test
+    fun bKeepsASaveThatCouldNotBeReadOnlyAsItIs() {
+        zeldaSynced()
+        answersToKeep()
+        assertEquals(false, zeldaIsUnread())
+        records.update { all ->
+            all.withGame(gale.game.path, 2, PKG) { it.copy(errors = GameErrors(save = NOT_COLLECTED + "a.gci")) }
+        }
+        answersToKeep()
+        assertEquals(true, zeldaIsUnread())
+        // The question of the last sync says so too, where the game has no error.
+        answer.leave(offer)
+        zeldaSynced()
+        records.update { all -> all.withGame(gale.game.path, 2, PKG) { it.copy(errors = GameErrors()) } }
+        answersToKeep()
+        assertEquals(true, zeldaIsUnread())
     }
 
     @Test

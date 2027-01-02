@@ -23,6 +23,12 @@ class RoutedCollector(
         cardPath: String,
     ): List<String> = pick(layout).cardIds(layout, saveRoot, cardPath)
 
+    override fun isBlankCard(
+        layout: String,
+        saveRoot: String,
+        cardPath: String,
+    ): Boolean = pick(layout).isBlankCard(layout, saveRoot, cardPath)
+
     override fun subdirs(layout: String): List<String> = pick(layout).subdirs(layout)
 }
 

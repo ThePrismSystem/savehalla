@@ -177,8 +177,9 @@ internal data class StateDto(
     val emulator: String? = null,
     @SerialName("origin_device_id") val originDeviceId: String? = null,
     val core: String? = null,
+    @SerialName("file_size_bytes") val sizeBytes: Long? = null,
 ) {
-    fun toState() = RommState(id, fileName, updatedAt, romId, contentHash, emulator, originDeviceId, core)
+    fun toState() = RommState(id, fileName, updatedAt, romId, contentHash, emulator, originDeviceId, core, sizeBytes)
 }
 
 @Serializable

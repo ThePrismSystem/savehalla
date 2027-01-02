@@ -28,6 +28,16 @@ interface SaveCollector {
         cardPath: String,
     ): List<String>
 
+    /**
+     * Whether the file at [cardPath] is a memory card that can be read and has no save, whole or damaged. False when
+     * that isn't certain.
+     */
+    fun isBlankCard(
+        layout: String,
+        saveRoot: String,
+        cardPath: String,
+    ): Boolean = false
+
     /** The folders under the save root the emulator writes saves into, relative to the root. */
     fun subdirs(layout: String): List<String>
 }
@@ -114,7 +124,14 @@ sealed interface CollectResult {
     /** None are the game's. [unowned] are the names of saves on a volume games share that name no game. */
     data class NoSaves(
         val unowned: List<String> = emptyList(),
-    ) : CollectResult
+        /** As in [Collected]. Null from a collector that keeps none. */
+        val state: ByteArray? = null,
+    ) : CollectResult {
+        override fun equals(other: Any?): Boolean =
+            other is NoSaves && unowned == other.unowned && state.contentEqualsNullable(other.state)
+
+        override fun hashCode(): Int = listOf(unowned, state.contentHashCode()).hashCode()
+    }
 
     /** Sigil wouldn't collect. */
     data class Refused(

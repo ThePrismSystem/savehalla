@@ -25,6 +25,12 @@ class LayoutRoutingTest {
             cardPath: String,
         ) = listOf(name)
 
+        override fun isBlankCard(
+            layout: String,
+            saveRoot: String,
+            cardPath: String,
+        ) = name == "sigil"
+
         override fun subdirs(layout: String) = listOf(name)
 
         override fun restore(
@@ -58,6 +64,8 @@ class LayoutRoutingTest {
         )
         assertEquals(listOf("hakux"), collector.subdirs("hakux"))
         assertEquals(listOf("hakux"), collector.cardIds("hakux", "/drive", "/drive/x"))
+        assertEquals(false, collector.isBlankCard("hakux", "/drive", "/drive/x"))
+        assertEquals(true, collector.isBlankCard("dolphin", "/drive", "/drive/x"))
         assertEquals(
             RestoreResult.Refused(Refusal.Other("hakux", null)),
             restorer.restore(RestoreRequest(request("hakux"), false), File("x")),

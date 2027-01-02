@@ -5,11 +5,13 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedAs
 import io.github.theprismsystem.savehalla.core.backup.collectRequest
+import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.recordOf
 import io.github.theprismsystem.savehalla.core.backup.settled
@@ -83,6 +85,8 @@ class PullEnvironment(
     val askEvery: Duration = 500.milliseconds,
     /** How to reach one game's saves on an Xbox drive image, which is too large to copy. */
     val drives: DriveSaves? = null,
+    /** Collects a save again when sigil refuses a restore for what its state says of it. */
+    val collector: SaveCollector? = null,
 )
 
 /**
@@ -206,7 +210,11 @@ class PullRunner(
         val root = pass.run.saveRoot
         val files = copy.filesFor(target, root)
         val there = copy.paths.filter { it in files }.filter { pass.access.exists("$root/$it") }
-        val unusable = whyUnusable(copy, files)
+        val key = GameKey(pass.run.pkg, target.game.path)
+        val waiting = records.read().waitingFiles(key)
+        val unusable =
+            whyUnusable(copy, files)
+                ?: pass.halfRestored(files.values + replaced.map { "$root/$it" }, waiting)
         val game = target.game.identity
         return when {
             pass.isOnDrive && game == null -> records.failed(target, pass.run.pkg, NO_ID)
@@ -219,9 +227,10 @@ class PullRunner(
             else -> {
                 val onDrive = pass.onDrive(game, environment.drives)
                 replace.run(onDrive, target, (there + replaced).distinct(), { all, _ ->
-                    all.withGame(target.game.path, target.romId, pass.run.pkg) {
-                        it.restoredFrom(copy, isState)
-                    }
+                    all
+                        .withGame(target.game.path, target.romId, pass.run.pkg) {
+                            it.restoredFrom(copy, isState)
+                        }.withStateMoved(key, replaced.filter { it in pass.run.definition.autoStatesOf(target) })
                 }) { note ->
                     files.forEach { (name, path) ->
                         note(path, false)
@@ -325,15 +334,21 @@ class PullRunner(
         val pathOf = { at: String -> run.pathFor(asked.n64?.onDevice(at) ?: at, save.identity) }
         // An earlier pull of this run can have made the card that this game goes on.
         val collect = made.listedIn(asked, pathOf)
-        return replace.run(pass.onDrive(save.identity, environment.drives), save.target, save.here.paths, { all, done ->
+        val auto = pass.autoStates(save.target)
+        val files = (save.here.paths + auto).distinct()
+        return replace.run(pass.onDrive(save.identity, environment.drives), save.target, files, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
-                now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
+                now
+                    .withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
+                    .withStateMoved(GameKey(run.pkg, save.target.game.path), auto)
             }
         }) { note ->
             val isOver = records.read().isReplacedUnasked(run, save)
             val waiting = records.read().waitingFiles(GameKey(run.pkg, save.target.game.path))
-            val guards = RestoreGuards(pass, collect, environment.tempDir.apply { mkdirs() }, waiting)
+            val temp = environment.tempDir.apply { mkdirs() }
+            val guards = RestoreGuards(pass, collect, temp, waiting, made.savesOfNamesakes(save.target))
+            val record = records.read().game(run.pkg, save.target.game.path).forRom(save.target.romId)
             val request =
                 RestoreRequest(collect, isOver, save.unit.name) { path ->
                     val to = pathOf(path)
@@ -343,8 +358,18 @@ class PullRunner(
                         note(to, guards.isOthers(path))
                     }
                 }
-            guards.over { restorer.restore(request, save.unit.file) }.also { result ->
-                if (result is RestoreResult.Restored) made.note(guards.written, pass.access)
+            val restore: suspend (
+                RestoreRequest,
+            ) -> RestoreResult = { guards.over { restorer.restore(it, save.unit.file) } }
+            val done = environment.collector?.restoring(request, record, temp, restore) ?: restore(request)
+            done.also { result ->
+                if (result is RestoreResult.Restored) {
+                    made.note(guards.written, pass.access, save.target)
+                    auto.map { "${run.saveRoot}/$it" }.forEach {
+                        note(it, false)
+                        pass.access.remove(it)
+                    }
+                }
                 val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()
                 val platform = save.target.game.platform
                 if (names.isNotEmpty() && platform != null) {

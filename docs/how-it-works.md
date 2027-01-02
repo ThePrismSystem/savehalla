@@ -46,7 +46,13 @@ If two of your files are the same game in RomM and SaveHalla finds a save for on
 
 If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
 network or RomM, and it also occurs for an emulator that you turned off. Until the save is back, SaveHalla does
-not sync that game. If another of your files is the same game in RomM, that file waits too.
+not sync that game. If another of your files is the same game in RomM, that file waits too. If another emulator
+saves in the same file, that emulator also waits with the game. The Status screen then names the emulator of the
+restore, and the cause if SaveHalla could not put the save back.
+
+If you removed the emulator of the restore, SaveHalla can usually still put the save back. If it does not know where
+the files were, it stops waiting and tells you to check the save in the game. The save from before the restore
+stays in Older saves.
 
 If the save was on an SD card that is not in, SaveHalla waits for the card. If you set the emulator to a different
 folder, SaveHalla stops waiting and syncs the game there. The save from before the restore stays in Older saves.
@@ -124,7 +130,12 @@ again, SaveHalla completes the copy that it started, and the other copies wait u
 closes. The check every 6 hours does the same steps.
 
 RomM's newest save can be older than the save that this device synced last. This occurs, for
-example, after you restore RomM from a backup. SaveHalla handles it as a conflict and asks you.
+example, after you restore RomM from a backup. SaveHalla handles it as a conflict and asks you. It does
+the same for a save state.
+
+After such a restore, RomM can also give a game the number that a different game had. If RomM no longer has
+the save that this device synced last, SaveHalla first makes sure that the number is still that of the same
+game. If it is not, SaveHalla reads RomM's list of games again before it copies a save.
 
 SaveHalla does not sync the deletion of a save. If you delete a save on the device, SaveHalla
 copies it from RomM again. If you delete a save in RomM, SaveHalla uploads it again.
@@ -132,20 +143,29 @@ copies it from RomM again. If you delete a save in RomM, SaveHalla uploads it ag
 SaveHalla looks at RomM again immediately before each upload. If a newer save or save state came there
 after the sync started, SaveHalla does not replace it. It asks you.
 
+An empty save file, or a new memory card that has no saves yet, counts as no save. A file that has
+only the console's clock does not count as a save either. SaveHalla then copies the save from RomM
+and does not ask you. If SaveHalla cannot read a save, it tells you. It does not replace that save
+with RomM's unless you choose this. It never uploads an empty save state.
+
 If you start a game while its save is missing, the game can make a new save. SaveHalla does not
-upload this save over the one in RomM. It handles it as a conflict and asks you.
+upload this save over the one in RomM. It handles it as a conflict and asks you. SaveHalla also finds
+missing saves while it cannot connect to RomM, and after you uninstall the emulator. If the save folder is on
+an SD card that is out, its saves do not count as missing.
 
 ### When you start a game
 
 1. The helper pauses the emulator when it starts, before it can load a save. Then the helper
    tells SaveHalla. If SaveHalla does not answer in 3 seconds, the emulator continues.
-2. SaveHalla asks RomM for newer saves of the emulator's games. It waits for a maximum of 2
-   seconds. If a sync of the same saves still runs, SaveHalla first waits some seconds for it. If
-   RomM has no newer save, or does not answer in time, the emulator continues.
+2. SaveHalla looks which saves are missing on the device. Then it asks RomM for newer saves of the
+   emulator's games. It waits for a maximum of 2 seconds. If a sync of the same saves still runs,
+   SaveHalla first waits some seconds for it. If RomM has no newer save, or does not answer in time,
+   the emulator continues.
 3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's. The
    function of B depends on the save on the device:
    - If it did not change, B is Not now. The game starts with it, and nothing changes in RomM.
-   - If it also changed, B is Keep this one. The next sync uploads it as the newest save.
+   - If it also changed, B is Keep this one. The next sync uploads it as the newest save. If no sync has
+     found a save of the game on the device yet, that sync asks you again.
 
    You can also go to an answer with the D-pad. A then gives that answer.
 4. The emulator continues after you answer, or after 45 seconds without an answer.
@@ -164,6 +184,12 @@ holds the emulator for a maximum of 13 seconds, and the popup closes 5 seconds b
 There is no popup if the emulator already runs in the background, or if another emulator that uses the
 same save folder runs. Such a process can write the old save over the new one. A notification tells
 you to close the game. SaveHalla copies the save when the emulator stops.
+
+Some emulators, such as XenDroid and Asterwake, run the game in a process of its own. If such a game is
+open, SaveHalla does not show the popup and does not write the emulator's saves. If the game is in the background,
+SaveHalla can pause the emulator for a moment when you open it again. XenDroid can also start a game
+directly from a frontend or a shortcut. SaveHalla does not do this check then, so start XenDroid itself first
+if you played on another device.
 
 If you do not answer, the emulator starts with the save on the device. Your choice waits on the
 Status screen until the next sync. At that sync, SaveHalla does not ask about a save that changed
@@ -335,8 +361,9 @@ Some emulators keep the saves of all games in one memory card file. When RomM ha
 such a card, sigil writes only that game's save to the card on the device. The saves of the other
 games do not change.
 
-If the card changed on the device after the last sync, this is a conflict, the same as for other
-saves. If a write fails, SaveHalla restores the full card.
+If the card changed on the device after the last sync, SaveHalla reads the save of the game on it. If that
+save did not change, because you played a different game, SaveHalla downloads the newer save from RomM. If it
+changed, this is a conflict, the same as for other saves. If a write fails, SaveHalla restores the full card.
 
 ### Conflicts
 
@@ -347,6 +374,8 @@ game, and a notification tells you.
 The question shows a date for each save:
 
 - For the device's save, the date is when you last played, and the question names the emulator.
+- If the device's save is on a memory card with saves of more than one game, the question shows no date
+  for it. The date of the card can come from a different game.
 - If a different emulator on this device made RomM's save, the date is also when you last played.
 - Each save that SaveHalla uploads has a label in RomM with the time that you last played and the
   emulator, for example "Played 2026-12-31 17:05 UTC in Azahar". For a save from a different device, the
@@ -362,6 +391,10 @@ You then have three choices:
 - Press X to decide later.
 
 You can also go to an answer with the D-pad. A then gives that answer, and the button list shows it.
+
+Your answer is only for the save that it was about. If that save is gone before the next sync, the answer does
+not count for a new save. If SaveHalla cannot read the save that you keep, the answer counts only until the
+game changes its files. Then SaveHalla asks you again.
 
 RomM keeps no older save states. If you keep the device's state, it replaces RomM's
 state permanently.
@@ -392,6 +425,13 @@ choose one on the Status screen.
 The discs of one game can be separate files, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`.
 SaveHalla syncs them as one game. If each disc has its own save file, SaveHalla syncs the newest
 file. This occurs, for example, in RetroArch without a playlist.
+
+Two games in RomM can have the same game ID and use the same save file on the device. An example is a GameCube
+game on two discs, if RomM has each disc as a separate game. SaveHalla uploads each new save for both games. If RomM
+has a different save for each game, SaveHalla downloads the newest one. If the other save is an older save of the
+same game, SaveHalla replaces it in RomM. If SaveHalla cannot tell that, it asks you. If the save on the device comes
+from the older of the two saves, SaveHalla also asks before it uploads your progress. Until you answer, it uploads
+that save for neither game.
 
 ## The Status screen
 

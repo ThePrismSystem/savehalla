@@ -98,6 +98,7 @@ class PartsSyncTest : ShippedSyncFixture() {
                         File(at(real)).copyTo(into)
                     }.folder
             }
+        KeptCopy(kept).noteWrite("$files/galaxy/$nand", added = false)
         put("$files/galaxy/$nand", "half")
         put("${data(WIIDS)}/galaxy/GalaxyData/saves/GameData.bin", "half")
         val key =

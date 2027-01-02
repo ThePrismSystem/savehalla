@@ -52,8 +52,8 @@ data class UnreadableState(
 
 /**
  * [entries] holds, per game path, the save files found for it, recorded once its unit is backed up.
- * [stateFiles] is the slot of every state file found for it, changed or not. [force] are the games, by
- * path, to upload even when sigil finds them unchanged. [otherProfile] are those whose save is of
+ * [stateFiles] is the slot of every state file found for it, changed or not, without empty ones. [force] are the
+ * games, by path, to upload even when sigil finds them unchanged. [otherProfile] are those whose save is of
  * another profile than the one last synced.
  *
  * Two-way sync adds two sets of games, by game path:
@@ -168,14 +168,14 @@ class BackupPlanner(
                     entries.any { (path, entry) -> SaveSnapshot.differs(entry, record.snapshot[path]) }
             )
 
-    /** The game's state files in the snapshot, with their slots. */
+    /** The game's state files in the snapshot, with their slots. An empty one is no state. */
     private fun stateFilesOf(
         definition: EmulatorDefinition,
         target: GameTarget,
         now: SaveSnapshot,
     ): Map<String, Int> =
         now.entries
-            .filter { (_, entry) -> !entry.isDirectory }
+            .filter { (_, entry) -> !entry.isDirectory && entry.size > 0 }
             .mapNotNull { (path, _) ->
                 definition
                     .stateSlotAt(path, target)

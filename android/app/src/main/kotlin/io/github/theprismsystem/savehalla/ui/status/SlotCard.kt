@@ -21,6 +21,7 @@ internal fun SlotCard(
     footer: String?,
     now: Long,
     modifier: Modifier,
+    noDate: Int = R.string.slot_empty,
 ) {
     Column(modifier.background(Tokens.Selected, RoundedCornerShape(8.dp)).padding(10.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = Tokens.TextSecondary)
@@ -34,7 +35,7 @@ internal fun SlotCard(
             )
         } else {
             Text(
-                stringResource(R.string.slot_empty),
+                stringResource(noDate),
                 Modifier.padding(vertical = 6.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Tokens.TextSecondary,

@@ -15,7 +15,18 @@ suspend fun HelperSession.sees(pkgs: Set<String>): Boolean = sees(pkgs, end = fa
  */
 suspend fun HelperSession.seesBeforeWrite(pkgs: Set<String>): Boolean = sees(pkgs, end = true)
 
+/**
+ * As [seesBeforeWrite], while the helper holds the process [held] of one of [pkgs]. That one hasn't read a save yet,
+ * but another process of the same emulator can have a game open.
+ */
+suspend fun HelperSession.seesBesides(
+    held: Int,
+    pkgs: Set<String>,
+): Boolean = sees(pkgs, end = true, besides = held)
+
 private suspend fun HelperSession.sees(
     pkgs: Set<String>,
     end: Boolean,
-): Boolean = (call { Running(it, pkgs.toList(), end) }.first as? RunningPackages)?.packages?.any { it in pkgs } ?: true
+    besides: Int? = null,
+): Boolean =
+    (call { Running(it, pkgs.toList(), end, besides) }.first as? RunningPackages)?.packages?.any { it in pkgs } ?: true

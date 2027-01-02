@@ -60,7 +60,14 @@ class SyncEmulatorWorker(
         // A sign-in page of the network would get the token, and pass for an answer of RomM's. The emulators still
         // share their saves.
         val isCutOff = !applicationContext.isNetworkProven() && !graph.isRommThere()
-        val result = if (isCutOff) Result.retry() else synced(pkg)
+        val result =
+            try {
+                if (isCutOff) Result.retry() else synced(pkg)
+            } catch (e: CancellationException) {
+                // This sync starts again only with a network. A save that waits to go back needs none.
+                PutBackWorker.enqueue(applicationContext)
+                throw e
+            }
         return result.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
     }
 

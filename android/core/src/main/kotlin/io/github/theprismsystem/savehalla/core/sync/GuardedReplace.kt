@@ -49,7 +49,9 @@ internal class GuardedReplace(
     ): PullOutcome {
         val kept =
             try {
-                safety.open(target.game.path, pass.run.saveRoot, files) { path, into -> pass.access.copy(path, into) }
+                safety
+                    .open(target.game.path, pass.run.saveRoot, files) { path, into -> pass.access.copy(path, into) }
+                    .also { kept -> notePlaces(kept, kept.origins(), pass) }
             } catch (e: HelperUnavailable) {
                 throw e
             } catch (e: IOException) {
@@ -75,6 +77,7 @@ internal class GuardedReplace(
         private val kept: KeptCopy,
     ) {
         val before = BeforeWrites(pass)
+        private val placed = kept.origins().toSet()
         private val copied = kept.origins().map(pass.run::realPath).toSet()
         private val noted = HashSet<String>()
         private var asked = TimeSource.Monotonic.markNow()
@@ -98,6 +101,7 @@ internal class GuardedReplace(
                 kept.add(listOf(path), pass.access::copy)
                 before.note(listOf(path))
             }
+            if (path !in placed) notePlaces(kept, listOf(path), pass)
             kept.noteWrite(path, added = !there, isOthers)
         }
     }
@@ -196,6 +200,12 @@ internal class GuardedReplace(
         kept.discard()
     }
 }
+
+private fun notePlaces(
+    kept: KeptCopy,
+    paths: List<String>,
+    pass: PullPass,
+) = CopyPlaces(kept.folder).note(paths.associateWith(pass.access::realPath))
 
 /** Notes [message] as why [target]'s pull failed, or that of its state at [state]. */
 internal fun JsonFileStore<SyncRecords>.failed(

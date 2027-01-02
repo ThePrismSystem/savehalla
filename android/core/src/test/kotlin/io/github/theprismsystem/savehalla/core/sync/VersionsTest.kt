@@ -365,6 +365,15 @@ class VersionsTest {
         assertIs<RestoreOutcome.Failed>(restore("/games/other.iso"))
     }
 
+    /** Another emulator saves in the same file, and its restore stopped. */
+    @Test
+    fun aGameThatAnotherEmulatorLeftHalfRestoredWaitsToo() {
+        val half = LaunchGlance(glance.run, emptyList(), glance.plan, setOf(gshe.game.path))
+        val versions = Versions(runner, LocalRootAccess(), { LaunchGlances(listOf(half)) }, { listOf("GC") }) { false }
+        val outcome = runBlocking { versions.restore(gshe.game.path, save(2, "2026-12-21T10:00:00"), PKG) }
+        assertEquals(RestoreOutcome.Incomplete, outcome)
+    }
+
     /** A state can be one that never synced, which the records don't know for a state. */
     @Test
     fun aBackupOfAStateLeavesTheSaveAlone() {

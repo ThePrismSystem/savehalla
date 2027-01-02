@@ -203,6 +203,7 @@ internal class RommHttp(
         val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private const val UNAUTHORIZED = 401
         const val FORBIDDEN = 403
+        const val NOT_FOUND = 404
         const val CONFLICT = 409
     }
 }

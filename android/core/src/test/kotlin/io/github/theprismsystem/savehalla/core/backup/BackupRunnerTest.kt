@@ -330,23 +330,56 @@ class BackupRunnerTest {
         )
     }
 
+    /** Sigil restores to such a card only if it's as its last state tells. */
+    @Test
+    fun theStateOfACardThatGamesShareIsKeptWithoutAnUpload() {
+        val (sonic, lunar) = onSharedCard(gshe) to onSharedCard(gale)
+        val unchanged = CollectResult.Collected("unit", "content1", SaveChange.UNCHANGED, byteArrayOf(7))
+        collector.answer(sonic, unchanged)
+        run(plan(sonic))
+        assertEquals(
+            listOf("Bw=="),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
+        collector.answer(lunar, CollectResult.NoSaves(state = byteArrayOf(8)), CollectResult.NoSaves())
+        run(plan(lunar))
+        assertEquals(
+            listOf("CA=="),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
+        run(plan(lunar))
+        assertEquals(
+            listOf("CA=="),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
+        assertEquals(emptyList(), romm.saves)
+    }
+
     @Test
     fun aComparisonWithRommAlsoFindsSavesOfNoKnownGame() {
         val lunar = onSharedCard(gale)
         val remote = RommSave(70, "s.zip", "autosave", "2026-12-31T00:00:00Z", "content1", 1, dolphin.layout, null)
         val run = EmulatorRun("org.dolphinemu.dolphinemu", dolphin, "/root", listOf("GC/x"), emptyMap())
         val found = CollectResult.Collected("unit", "content1", SaveChange.CHANGED, byteArrayOf(1), listOf("SONIC"))
-        collector.answer(lunar, CollectResult.NoSaves(listOf("SONIC", "LUNAR")), found)
-        assertFalse(runner.recordIfSame(run, plan(lunar), lunar, remote))
-        assertEquals(listOf("SONIC", "LUNAR"), records.read().unclaimed.map { it.name })
-        assertEquals(
-            listOf(dolphin.layout),
-            records
-                .read()
-                .withoutSave.values
-                .toList(),
-        )
-        assertTrue(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        val path = "saves/Genesis Plus GX/scd_U.brm"
+        val plan = plan(lunar).copy(entries = mapOf(lunar.game.path to mapOf(path to entry(path))))
+        collector.answer(lunar, CollectResult.NoSaves(listOf("SONIC", "LUNAR"), byteArrayOf(8)), found)
+        assertEquals(LocalSave.NO_SAVE, runBlocking { runner.compare(run, plan, lunar, remote) })
+        val noted = records.read()
+        // Sigil restores to the card only if it's as the last state tells.
+        assertEquals(listOf("CA=="), noted.sigilState.values.toList())
+        assertEquals(listOf("SONIC", "LUNAR"), noted.unclaimed.map { it.name })
+        assertEquals(listOf(dolphin.layout), noted.withoutSave.values.toList())
+        assertEquals(LocalSave.SAME, runBlocking { runner.compare(run, plan, lunar, remote) })
         assertEquals(listOf("SONIC"), records.read().unclaimed.map { it.name })
         assertEquals(emptyMap(), records.read().withoutSave)
     }

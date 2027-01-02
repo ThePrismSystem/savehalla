@@ -7,11 +7,14 @@ import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.LocalSave
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.hashOf
 import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -94,12 +97,16 @@ data class TwoWayResult(
 class TwoWaySync(
     private val records: JsonFileStore<SyncRecords>,
     private val twoWay: TwoWay,
+    /** Whether RomM's games with these IDs are still the ones that this run matched. */
+    private val sameGames: suspend (Set<Int>) -> Boolean = { true },
 ) {
     suspend fun run(
         input: TwoWayInput,
         runner: BackupRunner,
         deviceId: String,
     ): TwoWayResult {
+        // Before RomM is asked: a save that is missing while RomM is out of reach is missing all the same.
+        records.noteMissing(input.pass.run.pkg, input.targets, input.plan)
         val remote =
             runCatching { listed(input, deviceId) }.getOrElse { e ->
                 if (e !is RommException) throw e
@@ -110,7 +117,7 @@ class TwoWaySync(
                     else -> {
                         val run = input.pass.run
                         TwoWayResult(
-                            runner.run(run, input.plan.unweighed(run, records.read())),
+                            runner.run(run, input.plan.unweighed(run, input.targets, records.read())),
                             fallback = fallbackOf(e),
                         )
                     }
@@ -137,18 +144,27 @@ class TwoWaySync(
         remote: RemoteView,
     ): TwoWayResult {
         val pkg = input.pass.run.pkg
-        records.noteMissing(pkg, input.targets, input.plan)
         val known = records.read()
+        val games = known.forPackage(pkg)
+        val common = CommonSaves(input.targets, remote)
         val steps =
             TwoWayPlanner(input.pass.run, deviceId)
-                .decide(input.targets, input.plan, known.forPackage(pkg), remote)
+                .decide(input.targets, input.plan, games, remote)
                 .map { decision ->
                     TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
                 }.map { withoutSame(input, runner, deviceId, it) }
+                .map { runner.withoutBlank(input, common, it) }
+                .let { found ->
+                    val blank = found.filter { it.isBlank }.map { it.path }.toSet()
+                    CommonSteps(common, input, records.read().forPackage(pkg), blank).settle(found) {
+                        runner.hashOf(input.pass.run, it)
+                    }
+                }
+        requireSameGames(steps, games, remote, sameGames)
         records.noteInSync(input, steps)
-        noteConflicts(input, steps)
+        noteConflicts(input, runner, steps)
         val uploads = uploads(input, steps)
         val look = twoWay.lastLook(input.pass.run, input.targets, deviceId, remote)
         val first = runner.run(input.pass.run, uploads, look)
@@ -156,7 +172,10 @@ class TwoWaySync(
         twoWay.source.noteKept(records.read(), pkg, deviceId, steps)
         val pulls =
             if (outcome is BackupOutcome.Done) {
-                TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps.restoring(outcome.undone))
+                val questions =
+                    PullQuestions(common) { target, files -> runner.changedAtMs(input.pass.run, target, files) }
+                TwoWayPulls(twoWay, records, input, questions) { recordPulled(input, it) }
+                    .pull(steps.restoring(outcome.undone))
             } else {
                 Pulls(stop = outcome)
             }
@@ -206,7 +225,8 @@ class TwoWaySync(
 
     /**
      * [step], with nothing to ask about a save or state that turns out the same on both sides, as
-     * after a reinstall. Until it's read, one without a record only looks changed.
+     * after a reinstall. Until it's read, one without a record only looks changed. So does one on a card where another
+     * game saved. If the files turn out to hold no save, such as a blank memory card, RomM's comes down.
      */
     private suspend fun withoutSame(
         input: TwoWayInput,
@@ -215,9 +235,8 @@ class TwoWaySync(
         step: TwoWayStep,
     ): TwoWayStep {
         val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
-        val same =
-            remote != null && runner.recordIfSame(input.pass.run, input.plan, step.decision.target, remote)
-        if (same) twoWay.source.noteHad(remote, deviceId)
+        val compared = remote?.let { runner.compare(input.pass.run, input.plan, step.decision.target, it) }
+        if (remote != null && compared == LocalSave.SAME) twoWay.source.noteHad(remote, deviceId)
         val states =
             step.states.map { (state, action) ->
                 val theirs = state.remote?.takeIf { action == SyncAction.CONFLICT }
@@ -225,7 +244,14 @@ class TwoWaySync(
                 val sameState = ours != null && runner.recordIfSameState(input.pass.run, ours, theirs)
                 state to if (sameState) SyncAction.NOTHING else action
             }
-        return step.copy(save = if (same) SyncAction.NOTHING else step.save, states = states)
+        return when (compared) {
+            LocalSave.SAME -> step.copy(save = SyncAction.NOTHING, states = states)
+            LocalSave.AS_SYNCED -> step.copy(save = SyncAction.DOWNLOAD, states = states)
+            LocalSave.NO_SAVE -> step.copy(states = states).blank()
+            LocalSave.UNREAD -> step.copy(states = states, isUnread = true)
+            LocalSave.OTHER -> step.copy(states = states, isUnread = false)
+            null -> step.copy(states = states)
+        }
     }
 
     /**
@@ -234,6 +260,7 @@ class TwoWaySync(
      */
     private fun noteConflicts(
         input: TwoWayInput,
+        runner: BackupRunner,
         steps: List<TwoWayStep>,
     ) {
         val pkg = input.pass.run.pkg
@@ -243,7 +270,9 @@ class TwoWaySync(
                 .flatMap { step ->
                     val save =
                         if (step.save == SyncAction.CONFLICT) {
-                            listOf(step.conflict(pkg, null, input.saveEntries(step.decision.target)))
+                            val files = input.saveEntries(step.decision.target)
+                            val changedAt = runner.changedAtMs(input.pass.run, step.decision.target, files)
+                            listOf(step.conflict(pkg, null, files, changedAt))
                         } else {
                             emptyList()
                         }
@@ -372,6 +401,25 @@ private suspend fun SaveSource.noteKept(
     .filter { ConflictKey(GameKey(pkg, it.path)).let { key -> key !in now.answers && key !in now.conflicts } }
     .mapNotNull { it.decision.remoteSave }
     .forEach { noteHad(it, deviceId) }
+
+/**
+ * [step], with RomM's save to come down when its changed files hold none. Only for a game that can share them with
+ * another one: nothing is newer or older than no save. The upload finds that out for the others.
+ */
+private suspend fun BackupRunner.withoutBlank(
+    input: TwoWayInput,
+    common: CommonSaves,
+    step: TwoWayStep,
+): TwoWayStep {
+    val target = step.decision.target
+    val shares = common.sharing(target) { input.saveEntries(it).keys }.isNotEmpty()
+    if (step.save != SyncAction.UPLOAD || !shares) return step
+    return when (look.find(input.pass.run, input.plan, target)) {
+        LocalSave.NO_SAVE -> step.blank()
+        LocalSave.UNREAD -> step.copy(isUnread = true)
+        else -> step
+    }
+}
 
 /** These steps, with the save of each game in [undone] coming down again. */
 private fun List<TwoWayStep>.restoring(undone: List<String>): List<TwoWayStep> =

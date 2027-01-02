@@ -290,6 +290,7 @@ class SyncGraph private constructor(
             System::currentTimeMillis,
             File(cacheDir, "pull/$pkg"),
             drives = DriveSaves(SaveTools.collector(session), SaveTools.restorer(session)),
+            collector = SaveTools.collector(session),
         ),
     )
 

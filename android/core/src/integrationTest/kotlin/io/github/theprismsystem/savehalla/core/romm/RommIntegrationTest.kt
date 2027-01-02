@@ -29,6 +29,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Runs against the RomM 5.5.2 that scripts/romm-test-server.sh starts (scripts/check-android.sh integration). */
@@ -204,6 +206,10 @@ class RommIntegrationTest {
             val listed = client.roms(platform.id, 0, PAGE).items.single { it.id == rom }
             val sizes = listed.sizes
             assertTrue(sizes.isNotEmpty() && sizes.all { it > 0 }, "$sizes")
+            val alone = assertNotNull(client.rom(rom))
+            val named = { game: CatalogRom -> Triple(game.fsName, game.platformSlug, game.titleId) }
+            assertEquals(named(listed), named(alone))
+            assertNull(client.rom(NO_GAME))
         }
 
     @Test
@@ -561,6 +567,9 @@ class RommIntegrationTest {
     private companion object {
         const val VERSION = "0.0.0-itest"
         const val PAGE = 50
+
+        /** An ID that no game has. */
+        const val NO_GAME = 2_000_000_000
         const val POLLS = 10
         const val DISC = "SaveHalla Disc (USA).iso"
         const val CARTRIDGE = "SaveHalla Test (USA).gba"

@@ -23,7 +23,7 @@ abstract class RetroArchSyncFixture : EmulatorSyncFixture() {
             listOf("gb", "gba", "n64"),
             mapOf("gb" to listOf("gb"), "gba" to listOf("gba"), "n64" to listOf("n64")),
             listOf(ra.path),
-            states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM)),
+            states = listOf(StateRule("", "^(?<id>.+)\\.state(?<slot>\\d*)$", IdForm.CONTENT_STEM, ".state.auto")),
             perCore = true,
         )
     protected val raConfig =

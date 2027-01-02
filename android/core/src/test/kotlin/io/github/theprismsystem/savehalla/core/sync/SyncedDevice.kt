@@ -161,7 +161,7 @@ class SyncedDevice(
         runBlocking {
             val plan = look(layout).second
             val look = twoWay.lastLook(run(layout), listOf(game), id)
-            runner.run(run(layout), plan.unweighed(run(layout), records.read()), look)
+            runner.run(run(layout), plan.unweighed(run(layout), listOf(game), records.read()), look)
         }
 
     fun start(layout: String): LaunchDecision =

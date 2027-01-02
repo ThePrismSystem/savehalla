@@ -16,9 +16,12 @@ import io.github.theprismsystem.savehalla.core.definitions.StateRule
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TwoWayPlannerTest {
     private val planner = TwoWayPlanner(dolphin, DEVICE)
@@ -377,6 +380,49 @@ class TwoWayPlannerTest {
             listOf(here to SyncAction.UPLOAD, "sstates/$there" to SyncAction.DOWNLOAD),
             decided.single().states.map { it.path to it.action },
         )
+    }
+
+    @Test
+    fun aStateThatRommGotBeforeTheOneLastSyncedIsAskedAbout() {
+        val remote = state("GSHE01.s01", "older")
+
+        fun action(
+            rommAt: String?,
+            here: Here = Here(stateFiles = mapOf(path(1) to 1)),
+        ): SyncAction {
+            val known = StateRecord(1, "sha", "newer", rommAtMs = rommAt?.let(RommTime::epochMs))
+            return single(decide(record(states = mapOf(path(1) to known)), states = listOf(remote), here = here))
+                .states
+                .single()
+                .action
+        }
+        assertEquals(SyncAction.CONFLICT, action("2026-12-30T10:00:00"))
+        assertEquals(SyncAction.DOWNLOAD, action("2026-12-20T10:00:00"))
+        assertEquals(SyncAction.DOWNLOAD, action(null))
+        assertEquals(SyncAction.DOWNLOAD, action("2026-12-30T10:00:00", Here()))
+    }
+
+    @Test
+    fun anEmptyStateInRommIsReplaced() {
+        val known = StateRecord(1, "sha", "older")
+        val empty = state("GSHE01.s01", "empty").copy(sizeBytes = 0)
+        val here = Here(stateFiles = mapOf(path(1) to 1))
+        val decided = single(decide(record(states = mapOf(path(1) to known)), states = listOf(empty), here = here))
+        assertEquals(SyncAction.UPLOAD, decided.states.single().action)
+    }
+
+    @Test
+    fun aViewTellsWhetherRommStillHasTheSaveLastSynced() {
+        val view = { save: RommSave -> RemoteView.of(listOf(save), emptyList(), LAYOUT, setOf(null)) }
+        val listed = save("synced")
+        assertFalse(view(listed.copy(emulator = "another")).lacksSaveOf(record()))
+        assertTrue(view(listed.copy(contentHash = "other")).lacksSaveOf(record()))
+        assertTrue(view(listed.copy(romId = 2)).lacksSaveOf(record()))
+        val sameTime = record().copy(syncedSaveAt = listed.updatedAt)
+        assertFalse(view(listed.copy(contentHash = "other")).lacksSaveOf(sameTime))
+        assertFalse(view(listed.copy(contentHash = "other")).lacksSaveOf(record(slot = "own")))
+        assertFalse(view(listed).lacksSaveOf(record(hash = null)))
+        assertFalse(view(listed).lacksSaveOf(null))
     }
 
     @Test

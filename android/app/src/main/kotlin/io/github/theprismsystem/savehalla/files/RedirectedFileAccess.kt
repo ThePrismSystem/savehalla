@@ -46,10 +46,11 @@ class RedirectedFileAccess(
         data: ByteArray,
     ): Boolean = at(root, path) { r, p -> write(r, p, data) }
 
+    /** A [path] that ends in "/" is an empty folder, and has to stay one on the way. */
     override fun remove(
         root: String,
         path: String,
-    ): Boolean = at(root, path) { r, p -> remove(r, p) }
+    ): Boolean = at(root, path.removeSuffix("/")) { r, p -> remove(r, if (path.endsWith("/")) "$p/" else p) }
 
     override fun makeFolder(
         root: String,

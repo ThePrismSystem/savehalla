@@ -133,6 +133,14 @@ class SharedCardDeviceTest {
         assertEquals(listOf(card.parent), asked)
     }
 
+    @Test
+    fun onlyACardWithoutSavesIsBlank() {
+        assertEquals(false, collector.isBlankCard(LAYOUT, saveRoot.path, card.path))
+        card.writeBytes(SyntheticGcCard.card(emptyList()))
+        assertEquals(true, collector.isBlankCard(LAYOUT, saveRoot.path, card.path))
+        assertEquals(false, collector.isBlankCard(LAYOUT, saveRoot.path, disc.path))
+    }
+
     private companion object {
         const val LAYOUT = "dolphin_standalone"
         const val CARD = "GC/MemoryCardA.USA.59.raw"

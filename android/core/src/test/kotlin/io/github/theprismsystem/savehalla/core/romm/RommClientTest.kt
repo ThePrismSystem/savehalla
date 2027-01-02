@@ -657,6 +657,19 @@ class RommClientTest {
         SaveUpload(12, "l", "1", "Thor", "dev-9", "c0ffee", 10, "L.zip", file("l.zip", "save"), played = played)
 
     @Test
+    fun aGameIsReadByItsId() =
+        runBlocking {
+            answer(200, """{"id":12,"fs_name":"a.gba","platform_slug":"gba","title_id":"42504545"}""")
+            assertEquals("42504545", client.rom(12)?.titleId)
+            assertEquals("/api/roms/12", server.takeRequest().url.encodedPath)
+            answer(404, "{}")
+            assertNull(client.rom(13))
+            answer(500, "{}")
+            assertFailsWith<RommException.Http> { client.rom(13) }
+            Unit
+        }
+
+    @Test
     fun aGameWithoutAFileInRommSaysSo() =
         runBlocking {
             val game = { more: String -> """{"id":1,"fs_name":"a.gba","platform_slug":"gba"$more}""" }

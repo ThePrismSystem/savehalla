@@ -57,7 +57,7 @@ class SigilSaveCollector(
                 )
             if (result.unitSize == 0L || result.artifact.isEmpty()) {
                 into.delete()
-                CollectResult.NoSaves(result.unowned)
+                CollectResult.NoSaves(result.unowned, result.state)
             } else {
                 CollectResult.Collected(
                     result.artifact,
@@ -96,6 +96,18 @@ class SigilSaveCollector(
             } else {
                 throw SigilCodes.cardFailure(File(cardPath).name, e.code).apply { initCause(e) }
             }
+        }
+
+    override fun isBlankCard(
+        layout: String,
+        saveRoot: String,
+        cardPath: String,
+    ): Boolean =
+        try {
+            val card = Sigil.listCard(cardPath, access(cardPath.substringBeforeLast('/')))
+            card.entries.isEmpty() && card.corruptCount == 0
+        } catch (_: SigilException) {
+            false
         }
 
     override fun subdirs(layout: String): List<String> = Sigil.layoutSubdirs(layout)

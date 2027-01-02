@@ -3,13 +3,36 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** What a run hands sigil besides the files, and what it does with a question sigil has. */
 class EmulatorSyncAnswersTest : EmulatorSyncFixture() {
+    @Test
+    fun aSaveThatKeepsChangingIsNeverReplaced() {
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        write(gci)
+        sync(twoWay = twoWay())
+        remoteSaves =
+            listOf(RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, dolphin.layout, "dev-2"))
+        var writes = 0
+        onSleep = { write(gci, "progress".repeat(++writes)) }
+        answer = CollectResult.Collected("save.gci", "progress", SaveChange.CHANGED, byteArrayOf(2))
+        sync(twoWay = twoWay())
+        // The wait gives up after a minute. The save differs from the last sync, so the player is
+        // asked.
+        assertTrue(writes > 1)
+        assertEquals(emptyList(), restored)
+        assertEquals("progress".repeat(writes), File(root, gci).readText())
+        assertEquals(1, records.read().conflicts.size)
+    }
+
     @Test
     fun profileQuestionKeepsTheChoices() {
         write(gci)
