@@ -132,9 +132,7 @@ internal suspend fun SyncStores.rootOfRun(
                 "SaveHalla looks once more, then uses ${found.path}",
         )
     }
-    if (found.path == last && pkg in records.read().movedRoots) {
-        records.update { it.copy(movedRoots = it.movedRoots - pkg) }
-    }
+    if (found.path == last) records.update { it.copy(movedRoots = it.movedRoots - pkg) }
     return found.path
 }
 

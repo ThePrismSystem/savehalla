@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 import io.github.theprismsystem.savehalla.core.sync.missingCard
 import io.github.theprismsystem.savehalla.core.sync.readSettings
 import io.github.theprismsystem.savehalla.core.sync.requireChosen
@@ -63,7 +64,7 @@ class FileSavePlanner(
                 }.toMap()
         val games = all.filter { it.path !in unplaced }
         val plan = saves.search?.let { searched(games, it, root) } ?: placed(games)
-        return plan.copy(leftOut = plan.leftOut + unplaced)
+        return plan.copy(leftOut = plan.leftOut + unplaced, sharedNames = plan.groups.sharedNames())
     }
 
     private suspend fun searched(
@@ -221,9 +222,7 @@ class FileSavePlanner(
     /** When each file in [folder] was last changed, without the empty ones. */
     private suspend fun timesIn(folder: String): Map<String, Long> =
         access
-            .walk(folder, 1)
-            ?.entries
-            .orEmpty()
+            .entriesIn(folder)
             .filter { it.size > 0 }
             .associate { it.path to it.mtimeMs }
 
@@ -253,6 +252,16 @@ private fun folderOf(
     game.substringBeforeLast('/').takeIf {
         library == null || library.any { folder -> folder == null || game.startsWith("$folder/") }
     }
+
+/** The games, by path, of each save file that is the one of more than one. */
+private fun List<CoreGroup>.sharedNames(): List<Set<String>> =
+    flatMap { group -> group.paths.map { group to it } }
+        .groupBy { (group, path) ->
+            val name = stemOf(group.contents[path] ?: path) + endingOf(group.definition.layout)
+            "${group.root}/${group.saveFolder}/$name".lowercase()
+        }.values
+        .map { games -> games.map { it.second }.toSet() }
+        .filter { it.size > 1 }
 
 /** The ending of a save's name in one of sigil's layouts that [FileSaves] can have. */
 internal fun endingOf(layout: String): String =

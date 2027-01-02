@@ -4,10 +4,9 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.util.Log
 import androidx.work.BackoffPolicy
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -17,7 +16,6 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.backup.BackupEnvironment
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
-import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
 import io.github.theprismsystem.savehalla.core.helper.sees
@@ -26,7 +24,6 @@ import io.github.theprismsystem.savehalla.core.match.covers
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.attention
-import io.github.theprismsystem.savehalla.core.status.noteError
 import io.github.theprismsystem.savehalla.core.sync.EmulatorProblem
 import io.github.theprismsystem.savehalla.core.sync.RunFailure
 import io.github.theprismsystem.savehalla.core.sync.SkipReason
@@ -60,12 +57,19 @@ class SyncEmulatorWorker(
 
     override suspend fun doWork(): Result {
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
+        // A sign-in page of the network would get the token, and pass for an answer of RomM's. The emulators still
+        // share their saves.
+        val isCutOff = !applicationContext.isNetworkProven() && !graph.isRommThere()
+        val result = if (isCutOff) Result.retry() else synced(pkg)
+        return result.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
+    }
+
+    private suspend fun synced(pkg: String): Result {
         val platforms = graph.settings.read().watchedPlatforms(graph.definitions)
         if (!graph.catalog.read().covers(platforms)) keepGoing()
         val first = runLocked(pkg)
         // The first run found more folders with saves, which are locked now too.
-        val result = if (stopped != null) runLocked(pkg) else first
-        return result.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
+        return if (stopped != null) runLocked(pkg) else first
     }
 
     /**
@@ -110,8 +114,7 @@ class SyncEmulatorWorker(
         }
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo =
-        ForegroundInfo(Notifier.EXPEDITED_ID, graph.notifier.expedited())
+    override suspend fun getForegroundInfo(): ForegroundInfo = graph.expeditedInfo()
 
     private suspend fun kotlinx.coroutines.CoroutineScope.withHelper(
         pkg: String,
@@ -137,19 +140,17 @@ class SyncEmulatorWorker(
         client: RommClient,
         session: HelperSession,
     ): Result =
-        runCatching { sync(pkg, client, session) }.fold(
-            onSuccess = { ran ->
-                when (val problem = ran.first.problemOf()) {
-                    EmulatorProblem.Gone -> graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
-                    EmulatorProblem.Unchanged -> Unit
-                    is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message, problem.ran)
-                }
-                val reported = report(pkg, ran)
-                // A helper that went away mid-run can leave games unread. Run again once it's back.
-                if (session.isGone) Result.retry() else reported
-            },
-            onFailure = { failed(pkg, it) },
-        )
+        runCatching {
+            val ran = sync(pkg, client, session)
+            when (val problem = ran.first.problemOf()) {
+                EmulatorProblem.Gone -> graph.records.update { it.copy(emulatorErrors = it.emulatorErrors - pkg) }
+                EmulatorProblem.Unchanged -> Unit
+                is EmulatorProblem.Noted -> graph.noteProblem(pkg, problem.message, ran = true)
+            }
+            val reported = report(pkg, ran)
+            // A helper that went away mid-run can leave games unread. Run again once it's back.
+            if (session.isGone) Result.retry() else reported
+        }.getOrElse { failed(pkg, it) }
 
     /** Notes why the run stopped, tells the player when the reason is new, and retries what's worth retrying. */
     private fun failed(
@@ -172,7 +173,7 @@ class SyncEmulatorWorker(
         val environment =
             BackupEnvironment(
                 File(applicationContext.cacheDir, "backup/$pkg"),
-                ::versionOf,
+                { PackageVersions.of(applicationContext, it).orEmpty() },
                 System::currentTimeMillis,
                 { path -> graph.uploading.update { if (path == null) it - pkg else it + (pkg to path) } },
                 { step -> graph.steps.update { it + (pkg to step) } },
@@ -204,7 +205,7 @@ class SyncEmulatorWorker(
         ran: Pair<SyncResult, SyncRecords>,
     ): Result {
         val (result, before) = ran
-        if (result !is SyncResult.Ran) return Result.success()
+        if (result !is SyncResult.Ran) return if (result.isForLater(tags)) Result.retry() else Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
         val asked = graph.pending.read()
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
@@ -213,8 +214,7 @@ class SyncEmulatorWorker(
         return when (val outcome = result.outcome) {
             is BackupOutcome.Retry -> Result.retry()
             BackupOutcome.SignedOut -> {
-                graph.account.markSignedOut()
-                graph.notifier.attention(AttentionKind.SIGNED_OUT, null)
+                graph.signedOut()
                 Result.success()
             }
             is BackupOutcome.NeedsProfile -> {
@@ -228,8 +228,6 @@ class SyncEmulatorWorker(
         }
     }
 
-    private fun versionOf(pkg: String): String = PackageVersions.of(applicationContext, pkg).orEmpty()
-
     companion object {
         const val KEY_PACKAGE = "package"
         private const val KEY_CHECK = "check"
@@ -238,47 +236,52 @@ class SyncEmulatorWorker(
 
         fun tag(pkg: String) = SYNC_TAG + pkg
 
-        /** Queues a sync of each emulator with a restore that was cut off, which puts the save back. */
-        fun enqueuePutBacks(context: Context) {
-            val waiting =
-                SyncGraph
-                    .get(context)
-                    .records
-                    .read()
-                    .pendingPutBacks.keys
-            waiting.map { it.pkg }.distinct().forEach { enqueue(context, it, check = true) }
-        }
-
         /**
          * [check] marks the periodic check's syncs, which skip an emulator the helper sees running. With
-         * [catchUp], an emulator whose sync is still to finish gets no other.
+         * [catchUp], an emulator whose sync is still to finish gets no other. With [untilClosed], a check tries again
+         * until the emulator is closed.
          */
         fun enqueue(
             context: Context,
             pkg: String,
             check: Boolean = false,
             catchUp: Boolean = false,
+            untilClosed: Boolean = false,
         ) {
-            val request =
-                OneTimeWorkRequestBuilder<SyncEmulatorWorker>()
-                    .setInputData(workDataOf(KEY_PACKAGE to pkg, KEY_CHECK to check))
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
-                    .addTag(TAG)
-                    .addTag(tag(pkg))
-                    .build()
-            WorkManager.getInstance(context).join("sync-$pkg", request, check, catchUp)
+            val marks = setOfNotNull(CHECK_TAG.takeIf { check }, UNTIL_CLOSED_TAG.takeIf { untilClosed })
+            WorkManager.getInstance(context).join(nameOf(pkg), request(pkg, marks), check, catchUp)
         }
-    }
-}
 
-/** Notes [message] as what's wrong with the emulator, and tells the player when it's new. */
-private fun SyncGraph.noteProblem(
-    pkg: String,
-    message: String,
-    ran: Boolean = false,
-) {
-    val kind = records.noteError(pkg, EmulatorError(message, System.currentTimeMillis(), ran))
-    if (kind != null) notifier.attention(kind, nameOf(pkg), message, pkg)
+        /**
+         * Starts the syncs over that are [heldBack], as RomM may answer by now. One that began by itself since the
+         * look is stopped, and the new one does all of its work.
+         */
+        fun tryAgain(context: Context) {
+            val work = WorkManager.getInstance(context)
+            val jobs = work.getWorkInfosByTag(TAG)
+            jobs.addListener(
+                {
+                    jobs.get().heldBack().forEach { (pkg, marks) ->
+                        work.enqueueUniqueWork(nameOf(pkg), ExistingWorkPolicy.REPLACE, request(pkg, marks))
+                    }
+                },
+                Runnable::run,
+            )
+        }
+
+        private fun nameOf(pkg: String) = "sync-$pkg"
+
+        private fun request(
+            pkg: String,
+            marks: Set<String>,
+        ) = OneTimeWorkRequestBuilder<SyncEmulatorWorker>()
+            .setInputData(workDataOf(KEY_PACKAGE to pkg, KEY_CHECK to (CHECK_TAG in marks)))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setConstraints(rommNetwork())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .addTag(TAG)
+            .addTag(tag(pkg))
+            .apply { marks.forEach(::addTag) }
+            .build()
+    }
 }

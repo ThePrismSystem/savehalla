@@ -6,7 +6,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.match.MatchedBy
-import io.github.theprismsystem.savehalla.core.status.NotBackedUp
 import io.github.theprismsystem.savehalla.core.status.RowKind
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.upload.UploadNote
@@ -50,7 +49,7 @@ internal fun shortState(
         RowKind.WAITING -> stringResource(R.string.state_waiting)
         RowKind.QUEUED -> stringResource(R.string.state_queued)
         RowKind.FAILED -> stringResource(R.string.state_failed)
-        RowKind.NOT_IN_ROMM, RowKind.LEFT_OUT -> stringResource(shortReason(row.reason))
+        RowKind.NOT_IN_ROMM, RowKind.LEFT_OUT -> stringResource(reasonText(row.reason).short)
         RowKind.ONLY_IN_ROMM -> stringResource(R.string.state_only_in_romm)
     }
 
@@ -64,23 +63,6 @@ private fun shortQuestion(row: StatusRow): String =
         else ->
             row.slot?.let { stringResource(R.string.state_conflict_slot, it) }
                 ?: stringResource(R.string.state_conflict)
-    }
-
-private fun shortReason(reason: NotBackedUp?): Int =
-    when (reason) {
-        NotBackedUp.NO_ID -> R.string.reason_no_id
-        NotBackedUp.HISTORY_UNREADABLE -> R.string.reason_history
-        NotBackedUp.NO_CORE_INFO -> R.string.reason_no_core_info
-        NotBackedUp.SHARED_FOLDER -> R.string.reason_shared_folder
-        NotBackedUp.NO_CORE_FOLDER -> R.string.reason_no_core_folder
-        NotBackedUp.NEWER_IN_APP -> R.string.reason_newer_in_app
-        NotBackedUp.OTHER_FORMAT -> R.string.reason_other_format
-        NotBackedUp.NO_CARD -> R.string.reason_no_card
-        NotBackedUp.ARCHIVE -> R.string.reason_archive
-        NotBackedUp.NO_CORE -> R.string.reason_no_core
-        NotBackedUp.EMULATOR_OFF -> R.string.reason_emulator_off
-        NotBackedUp.CARD_SAVE -> R.string.reason_card_save
-        NotBackedUp.NOT_IN_ROMM, null -> R.string.reason_not_in_romm
     }
 
 /** What stands in the way of the game itself going to RomM. */

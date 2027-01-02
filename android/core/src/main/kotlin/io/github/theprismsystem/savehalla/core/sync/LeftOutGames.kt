@@ -18,14 +18,10 @@ internal fun SyncStores.noteLeftOut(
     targets: List<GameTarget>,
     shared: Set<String>,
 ) {
-    val known = records.read()
-    val now =
-        known.leftOutIn(
-            pkg,
-            targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID } +
-                shared.associateWith { LeftOut.SHARED_FOLDER },
-        )
-    if (now != known.leftOut) records.update { it.copy(leftOut = now) }
+    val reasons =
+        targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID } +
+            shared.associateWith { LeftOut.SHARED_FOLDER }
+    records.update { it.copy(leftOut = it.leftOutIn(pkg, reasons)) }
 }
 
 /** As [noteLeftOut] for one of several groups, which leaves the notes of the others. */
@@ -35,6 +31,30 @@ internal fun SyncStores.noteShared(
 ) {
     if (shared.isNotEmpty()) addLeftOut(pkg, shared.associateWith { LeftOut.SHARED_FOLDER })
 }
+
+/**
+ * Notes the games of [pkg] at [paths] that have one save file with another game: those with a save here, or with one in
+ * RomM that would come down when [pulls] is on.
+ */
+internal fun SyncStores.noteNamesakes(
+    pkg: String,
+    paths: Set<String>,
+    pulls: Boolean,
+) {
+    val games = library.read().games.filter { it.path in paths && pkg in it.savedIn }
+    val told = games.filter { pulls || pkg !in it.onlyInRomm }
+    if (told.isNotEmpty()) addLeftOut(pkg, told.associate { it.path to LeftOut.SHARED_NAME })
+}
+
+/** The games of [pkg] that [noteNamesakes] noted last, by path. */
+internal fun SyncStores.namesakesIn(pkg: String): Set<String> =
+    records
+        .read()
+        .leftOut
+        .filter { (key, why) -> key.pkg == pkg && why == LeftOut.SHARED_NAME }
+        .keys
+        .map { it.path }
+        .toSet()
 
 /** Notes the matched games of [pkg] without an ID whose saves one of [groups] has under the ID. */
 internal fun SyncStores.noteWithoutId(

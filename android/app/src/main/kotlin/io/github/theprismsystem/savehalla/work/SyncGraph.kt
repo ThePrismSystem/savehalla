@@ -226,6 +226,7 @@ class SyncGraph private constructor(
 
     /** As [checkAll], for a helper that just started, but without the emulators whose sync is under way or waits. */
     val catchUpAll: (Settings) -> Unit = { now ->
+        PutBackWorker.enqueue(context)
         now.watched.filter(now::backsUp).forEach {
             SyncEmulatorWorker.enqueue(context, it, check = true, catchUp = true)
         }

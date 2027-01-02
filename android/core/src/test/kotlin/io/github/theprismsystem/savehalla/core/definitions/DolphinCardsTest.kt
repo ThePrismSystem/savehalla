@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -76,5 +77,39 @@ class DolphinCardsTest {
         // Dolphin looks for a relative path in its own process's folder, which holds no cards.
         assertEquals(emptyMap(), DolphinCards.ofGame(listOf(IniFile.parse("[Core]\nMemcardAPath = b.raw\n"))))
         assertEquals(emptyMap(), DolphinCards.ofGame(emptyList()))
+    }
+
+    private fun ofGame(vararg files: String) = DolphinCards.folderOfGame(files.map(IniFile::parse))["GC/USA/Card A"]
+
+    @Test
+    fun aGamesGciFolderComesFromItsLastSettingsFile() {
+        assertEquals("/sd/a/USA", ofGame("[Core]\nGCIFolderAPath = /sd/a\n"))
+        assertEquals(
+            "/sd/b",
+            ofGame("[Core]\nGCIFolderAPathOverride = /sd/a\n", "[Core]\nGCIFolderAPathOverride=/sd/b\n"),
+        )
+        assertEquals(
+            "/sd/m",
+            ofGame("[Main.Core]\nGCIFolderAPathOverride = /sd/m\n[Core]\nGCIFolderAPathOverride = /c\n"),
+        )
+        // Only a full path says where the folder is.
+        assertEquals(null, ofGame("[Core]\nGCIFolderAPath = a\nGCIFolderAPathOverride = b\n"))
+        assertEquals(null, ofGame("[Display]\n"))
+    }
+
+    @Test
+    fun aStateIsOfTheGameWithItsMaker() {
+        val rule =
+            DefinitionLoader
+                .loadAll()
+                .single { it.id == "dolphin" }
+                .states
+                .single()
+        val game = { maker: String? -> GameIdentity("gamecube", "474D5345", "474D5345", "GMSE", 0, maker = maker) }
+        assertEquals(1, rule.matches("GMSE01.s01", game("01")))
+        assertEquals(null, rule.matches("GMSE04.s01", game("01")))
+        assertEquals(1, rule.matches("GMSE04.s01", game(null)))
+        assertEquals(null, rule.matches("GALE01.s01", game("01")))
+        assertEquals(null, rule.matches("notes.txt", game("01")))
     }
 }

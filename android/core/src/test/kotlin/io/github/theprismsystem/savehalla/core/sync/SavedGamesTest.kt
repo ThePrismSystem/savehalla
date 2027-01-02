@@ -56,7 +56,7 @@ class SavedGamesTest : ShippedSyncFixture() {
     private fun syncDolphin(mode: SyncMode = SyncMode.TWO_WAY): SyncResult.Ran {
         put("$dolphinHome/Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
         settings.update { it.copy(watched = setOf(dolphinPkg), mode = mode) }
-        return assertIs<SyncResult.Ran>(sync(definitions, forPackage = dolphinPkg))
+        return assertIs<SyncResult.Ran>(sync(definitions, forPackage = dolphinPkg, twoWay = twoWay()))
     }
 
     private fun found(): Map<String, LocalGame> =
@@ -477,6 +477,21 @@ class SavedGamesTest : ShippedSyncFixture() {
         put("$content/4D5307E6/00000001/save")
         sync(definitions, forPackage = xendroid)
         assertEquals(setOf("Halo.iso"), found().keys)
+    }
+
+    /** RomM doesn't know the game either, so only its ID tells of the save. */
+    @Test
+    fun aSaveOfAGameThatNobodyKnowsIsNoted() {
+        disc("Game 1.iso", "GX01")
+        gci("GX01")
+        gci("ZZ99")
+        syncDolphin()
+        assertEquals(mapOf(dolphinPkg to listOf("ZZ99")), records.read().savesWithoutGame)
+        assertEquals(emptyMap(), records.read().withoutFile)
+        roms += rom(9, "Quest (USA).iso", "ngc", titleId = "ZZ99")
+        now += DAY
+        syncDolphin()
+        assertEquals(emptyMap(), records.read().savesWithoutGame)
     }
 }
 

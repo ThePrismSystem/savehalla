@@ -512,4 +512,46 @@ class SaveSharerTest : ShareFixture() {
             sharer.run()
             assertEquals("own", record(RETRO).contentHash)
         }
+
+    /** An earlier version kept them the same. */
+    @Test
+    fun emulatorsThatCanNoLongerShareAreParted() =
+        runTest {
+            games = listOf(FF7, CRASH)
+            play(DUCK, "one")
+            play(DUCK, "crash", CRASH)
+            sharer.run()
+            val before = shared.read()
+            assertEquals(setOf(FF7, CRASH), before.games.keys)
+            val duckAndArms =
+                before.games.getValue(CRASH).let { it.copy(members = it.members.filterKeys { pkg -> pkg != RETRO }) }
+            val apart = { one: String, other: String -> RETRO !in setOf(one, other) }
+            val answers = mapOf(FF7 to ShareAnswer(DUCK, "x"))
+            val old = before.copy(games = before.games + (CRASH to duckAndArms), answers = answers)
+            val parted = old.parting(1_000, apart)
+            assertEquals(setOf(CRASH), parted.games.keys)
+            assertEquals(emptyMap(), parted.answers)
+            assertEquals(mapOf(FF7 to Parted(setOf(DUCK, ARMS, RETRO), 1_000)), parted.parted)
+            assertEquals(parted, parted.parting(2_000, apart))
+            assertEquals(emptyMap(), parted.parting(1_000 + TOLD_MS, apart).parted)
+        }
+
+    @Test
+    fun aRunPartsTheEmulatorsOfTheXbox() =
+        runTest {
+            val xbox = mapOf(DUCK to "hakux", ARMS to "x1box")
+            val both =
+                definitions.filter { it.id in xbox }.map {
+                    it.copy(layout = xbox.getValue(it.id), platforms = listOf("xbox"))
+                }
+            val members = listOf(DUCK, ARMS, "gone").associateWith { Member("h", emptyMap(), 1) }
+            val question = ShareQuestion(members.mapValues { ShareChoice("h", 0) })
+            shared.write(ShareRecords(mapOf(FF7 to SharedSave("h", 1, members)), mapOf(FF7 to question)))
+            SaveSharer(shared, records, { settings }, { both }, tools, exchange).run()
+            val now = shared.read()
+            assertEquals(emptyMap(), now.games)
+            assertEquals(emptyMap(), now.questions)
+            assertEquals(setOf(DUCK, ARMS, "gone"), now.parted.getValue(FF7).emulators)
+            assertEquals(emptyMap(), now.failures)
+        }
 }

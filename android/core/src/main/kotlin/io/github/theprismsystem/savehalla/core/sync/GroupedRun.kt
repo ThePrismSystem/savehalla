@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
@@ -11,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.retroarch.CoreChoice
 import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.retroarch.RetroArchPlanner
+import io.github.theprismsystem.savehalla.core.retroarch.namesakes
 
 /**
  * A per-core emulator, or one that saves beside its games. It is left alone when it syncs with
@@ -39,17 +41,15 @@ internal class GroupedRun(
         val plan = planWithNewGames(watch)
         val short = cut + watch.cut
         val places = placesOf(plan)
-        val saved = (plan as? CorePlan.Groups)?.waiting.orEmpty() + gamesToPull()
+        val groups = plan as? CorePlan.Groups
+        val saved = groups?.waiting.orEmpty() + gamesToPull()
+        val sharedBefore = if (short.isEmpty()) emptySet() else stores.namesakesIn(pkg)
         stores.records.update { all ->
-            val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty().filter { it in saved }
+            val noCore = groups?.noCore.orEmpty().filter { it in saved }
             all.copy(
                 ownSync = if (plan == CorePlan.SyncsItself) all.ownSync + pkg else all.ownSync - pkg,
                 noCore = all.noCore.filter { it.pkg != pkg }.toSet() + noCore.map { GameKey(pkg, it) },
-                leftOut =
-                    all.leftOutIn(
-                        pkg,
-                        (plan as? CorePlan.Groups)?.leftOut.orEmpty().filterKeys { it in saved },
-                    ),
+                leftOut = all.leftOutIn(pkg, groups?.leftOut.orEmpty().filterKeys { it in saved }),
             )
         }
         return when (plan) {
@@ -61,10 +61,16 @@ internal class GroupedRun(
                 noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                 val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
                 stores.noteFolders(pkg, places.map(SyncPlace::folder).toSet() + moved + root, runner.stop)
-                val settled = sync.settleAcross(places, all, pkg, access)
-                stores.dropQuestions(pkg, settled.leftOut)
+                // Without a playlist that can't be read now, the other game with the same save file is missing.
+                val namesakes = plan.namesakes(all) + all.map { it.game.path }.filter { it in sharedBefore }
+                stores.noteNamesakes(pkg, namesakes, stores.settings.read().pullsFor(pkg))
+                val settled = sync.settleAcross(places, all.filter { it.game.path !in namesakes }, pkg, access)
+                val leftOut = settled.leftOut + namesakes
+                val isWhole = settled.isSure && short.isEmpty()
+                if (isWhole) stores.dropQuestions(pkg, leftOut)
+                val held = if (isWhole) emptySet() else settled.byAbsence
                 val results = mutableListOf<SyncResult.Ran>()
-                val waiting = places.map { it.copy(leftOut = settled.leftOut, cut = short) }.iterator()
+                val waiting = places.map { it.copy(leftOut = leftOut + held, cut = short) }.iterator()
                 // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
                 while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                     results += waiting.next().let { sync.backUp(it, pkg, it.reach(access), runner) }
@@ -72,8 +78,10 @@ internal class GroupedRun(
                 stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
                 val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
                 listOfNotNull(
+                    byAbsenceNote(held),
                     plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),
                     plan.missingCards.takeIf { it.isNotEmpty() }?.let(::missingCardsNote),
+                    plan.sharedStates.takeIf { it.isNotEmpty() }?.let(::sharedStatesNote),
                 ).foldRight(ran) { note, told -> told.telling(note) }
             }
         }
@@ -99,7 +107,7 @@ internal class GroupedRun(
         val plan = corePlan(stores, model, at, watch, findWaiting = true)
         if (plan !is CorePlan.Groups) return plan
         val before = savedGames()
-        findGames(placesOf(plan), plan.waiting)
+        findGames(placesOf(plan), plan.waiting, plan.unknown)
         val new = savedGames() - before - plan.waiting
         // The ID of a game can tell that it is of a part, and may have been read only now.
         val again = plan.noCore.any { it in new } || definition.parts.isNotEmpty()
@@ -121,6 +129,7 @@ internal class GroupedRun(
     private suspend fun findGames(
         places: List<SyncPlace>,
         waiting: Set<String>,
+        unknown: UnknownNames,
     ) {
         val areas =
             places.map { place ->
@@ -133,7 +142,7 @@ internal class GroupedRun(
             definition,
             pkg,
             stores.searchFor(pkg, catalog.cached(), runner.backup.step),
-        ).find(areas, waiting)
+        ).find(areas, waiting, unknown)
     }
 }
 
@@ -186,3 +195,8 @@ internal suspend fun corePlan(
     val parts = access.partsOf(definition, at.pkg, at.root, games)
     return if (plan is CorePlan.Groups) plan.copy(groups = plan.groups + parts) else plan
 }
+
+/** That the save states of the games with these file [names] don't sync. */
+private fun sharedStatesNote(names: Set<String>): String =
+    "RetroArch keeps the save states of more than one game in the same files: ${names.sorted().joinToString(", ")}. " +
+        "SaveHalla leaves those states alone. To sync them, give each game file a name of its own."

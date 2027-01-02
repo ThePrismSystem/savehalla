@@ -21,6 +21,7 @@ class RommClient(
     CatalogSource,
     SaveUploader {
     private val api = RommHttp(baseUrl, token, http)
+    private val search = ServerSearch(baseUrl, http)
 
     /** The calls two-way sync makes. */
     val sync = RommSaveSync(api)
@@ -28,8 +29,11 @@ class RommClient(
     /** The calls that send RomM a game it lacks. */
     val games = RommGames(api)
 
-    suspend fun heartbeat(): Heartbeat =
-        Heartbeat(api.get(api.url("api/heartbeat").build(), HeartbeatDto.serializer()).system.version)
+    /** Whether RomM is at this address, and where a redirect says it is. Sends no token. */
+    suspend fun heartbeat(): Heartbeat {
+        val (address, answer) = search.find(HEARTBEAT)
+        return Heartbeat(api.decode(api.check(answer), HeartbeatDto.serializer()).system.version, address)
+    }
 
     override suspend fun startDeviceSignIn(
         identifier: String,
@@ -146,6 +150,8 @@ class RommClient(
             .build()
 
     companion object {
+        const val HEARTBEAT = "api/heartbeat"
+
         /** The client name RomM shows for this device. */
         private const val CLIENT = "SaveHalla"
         private const val PLATFORM = "android"

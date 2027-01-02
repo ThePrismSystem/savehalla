@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.definitions.PrefsXml
 import io.github.theprismsystem.savehalla.core.definitions.SaveSearch
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 import io.github.theprismsystem.savehalla.core.sync.offMissingCard
 
 /** Finds the save of each game as an app with a [search] does. [app] is the app's own folder. */
@@ -50,9 +51,7 @@ internal class SearchedFolders(
     private suspend fun filesIn(folder: String): Set<String> =
         files.getOrPut(folder) {
             access
-                .walk(folder, 1)
-                ?.entries
-                .orEmpty()
+                .entriesIn(folder)
                 .map { it.path }
                 .toSet()
         }

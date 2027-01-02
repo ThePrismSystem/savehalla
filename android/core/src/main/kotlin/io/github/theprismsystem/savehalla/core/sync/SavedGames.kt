@@ -4,17 +4,14 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
-import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
-import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.hasSizeOf
 import io.github.theprismsystem.savehalla.core.match.titleKeys
-import io.github.theprismsystem.savehalla.core.romm.CatalogRom
-import io.github.theprismsystem.savehalla.core.romm.title
 
 /** What a search goes by: RomM's games as in [catalog], and whether their saves can come down, as [pulls] says. */
 internal class GameSearch(
@@ -47,11 +44,13 @@ internal class SavedGames(
 
     /**
      * Notes the games with saves in [areas], those at the paths [waiting], and when they can come down, those of
-     * the saves RomM has.
+     * the saves RomM has. Also notes the saves that no game is known for, those that are [unknown] to the planner
+     * included.
      */
     fun find(
         areas: List<SaveArea>,
         waiting: Set<String> = emptySet(),
+        unknown: UnknownNames = UnknownNames(),
     ) {
         val others = shelf.all.filter { it.path in waiting }
         val here = (areas.flatMap(::gamesIn) + others).distinctBy { it.path }.mapNotNull(shelf::open)
@@ -66,45 +65,9 @@ internal class SavedGames(
         shelf.all.filter { GameKey(pkg, it.path) in synced }.forEach(shelf::open)
         val paths = both.map { it.path }.toSet()
         shelf.save(pkg, paths, away = paths - here.map { it.path }.toSet())
-        noteWithoutFile(areas.filterIsInstance<SaveArea.ById>())
-    }
-
-    /**
-     * Notes the games in RomM that only a save here tells of, so the player can see what isn't backed up. Not those
-     * whose save synced before the file went away, nor those that a file without a readable ID may be.
-     */
-    private fun noteWithoutFile(areas: List<SaveArea.ById>) {
-        val synced =
-            stores.records
-                .read()
-                .games
-                .filter { (key, record) -> key.pkg == pkg && record.hasSynced }
-                .values
-                .map { it.romId }
-                .toSet()
-        val missing =
-            areas
-                .flatMap { area ->
-                    val claims = area.claims()
-                    val left = claims - shelf.all.flatMap { area.claimsOf(it, claims) }.toSet()
-                    val unsynced =
-                        catalog.ownerless(definition.platforms, claims, left).filter { it.id !in synced }
-                    val told =
-                        if (unsynced.isEmpty()) emptyList() else namelessIn(area).flatMap(inRomm::romsOf).map { it.id }
-                    unsynced.filter { it.id !in told }.map { it.title }
-                }.distinct()
-                .sorted()
-        if (stores.records
-                .read()
-                .withoutFile[pkg]
-                .orEmpty() == missing
-        ) {
-            return
-        }
-        stores.records.update { all ->
-            val others = all.withoutFile - pkg
-            all.copy(withoutFile = if (missing.isEmpty()) others else others + (pkg to missing))
-        }
+        SavesWithoutGame(stores.records, catalog, definition, pkg, shelf.all) { area ->
+            namelessIn(area).flatMap(inRomm::romsOf)
+        }.note(areas, unknown)
     }
 
     /** Notes the games with a save that turned up in [area] since [find]. */
@@ -240,19 +203,4 @@ internal class SavedGames(
             }
         }
     }
-}
-
-/** The games on [platforms] named by [left], unless another save of theirs in [claims] has an owner. */
-private fun RommCatalog.ownerless(
-    platforms: List<String>,
-    claims: Set<SaveClaim>,
-    left: Set<SaveClaim>,
-): List<CatalogRom> =
-    platforms.flatMap(::onPlatform).distinct().filter { rom ->
-        left.any { rom.isNamedBy(it) } && (claims - left).none { rom.isNamedBy(it) }
-    }
-
-private fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {
-    val id = TitleIds.of(this).orEmpty()
-    return id.isNotEmpty() && listOfNotNull(id, asciiOfHex(id)).any { claim.names(it) }
 }

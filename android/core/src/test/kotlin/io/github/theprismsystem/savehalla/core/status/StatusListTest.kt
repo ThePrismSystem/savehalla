@@ -63,6 +63,7 @@ class StatusListTest {
                 game("g", leftOut = LeftOut.OTHER_FORMAT),
                 game("h", leftOut = LeftOut.NO_CARD),
                 game("i", leftOut = LeftOut.ARCHIVE),
+                game("i2", leftOut = LeftOut.SHARED_NAME),
                 game("j", noCore = true),
                 game("k", MatchResult.NotInRomm),
             )

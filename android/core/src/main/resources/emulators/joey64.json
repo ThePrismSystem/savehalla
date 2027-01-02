@@ -44,7 +44,8 @@
     "workingCopies": {
       "stamps": "{app_data}/shared_prefs/srm_sync.xml",
       "formatKey": "format|",
-      "format": "retroarch"
+      "format": "retroarch",
+      "changingKey": "format_changing|"
     }
   },
   "sources": [
@@ -52,7 +53,7 @@
     "launcher/storage/DataFolders.kt: tree in data_folder.xml is the data folder. Without one, the data is in the app's files",
     "launcher/storage/DataFolders.kt SrmSync: the core plays files/saves/<game>.srm. With a data folder that is a working copy, and <game> in srm_sync.xml is its time when both were last the same",
     "launcher/storage/DataFolders.kt pullFile and pushFile: a working copy that changed since goes to the data folder first, but to the backups when the save there changed too",
-    "launcher/storage/SaveFormats.kt: format|<tree> in data_folder.xml has the data folder's save format, retroarch or rmg. Without it, it is retroarch",
+    "launcher/storage/SaveFormats.kt: format|<tree> in data_folder.xml has the data folder's save format, retroarch or rmg. Without it, it is retroarch. format_changing|<tree> is there while the app changes the folder to another format, also after it was cut off (0.4.0)",
     "states/GameStates.kt saveNameOf: saves are named after the game's file without its extension, which for a zip or 7z is the archive",
     "states/StateFormat.kt StateSlots: states are states/<game>.state and .state<number>. Those made on leaving a game end in .auto",
     "argosy-sigil 2.0.0 docs/platforms/n64.md: layout mupen64plus_next is {stem}.srm"

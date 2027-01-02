@@ -29,6 +29,8 @@ private fun lostCopiesNote(games: List<String>): String =
     "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway, and the backup of the " +
         "save from before it is gone. Check that save, and restore an older save if it's damaged."
 
+private const val STATES_WAIT = "Two-way sync and your save states wait until"
+
 /** Which memory cards held up a run. [pulls] adds that two-way sync waits. */
 internal fun unreadableCardsNote(
     cards: Map<String, String>,
@@ -36,7 +38,7 @@ internal fun unreadableCardsNote(
 ): String {
     val named = cards.entries.joinToString(", ") { (path, reason) -> "$path ($reason)" }
     val note = "SaveHalla can't read the memory card $named, so the saves on it aren't backed up"
-    return if (pulls) "$note, and two-way sync waits until it can read it." else "$note."
+    return if (pulls) "$note. $STATES_WAIT it can read it." else "$note."
 }
 
 /** That RetroArch saves in other folders for now, by the folder set in its settings. */
@@ -85,5 +87,5 @@ internal fun truncatedNote(
     val note =
         "SaveHalla couldn't read every file in $root. It reads up to 20,000 and skips any it can't open. " +
             "Saves there may not be backed up"
-    return if (pulls) "$note, and two-way sync waits until it can read them all." else "$note."
+    return if (pulls) "$note. $STATES_WAIT it can read them all." else "$note."
 }

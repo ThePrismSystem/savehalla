@@ -34,6 +34,7 @@ internal object SaveClaims {
         target: GameTarget,
     ): Boolean =
         FlycastCards.isOf(target, claim.path) ||
+            !target.isOfOtherMaker(claim.path) &&
             idsOf(target).any {
                 claim.owner?.equals(it, ignoreCase = true)
                     ?: SwitchFolders.ownerPart(claim.path).contains(it, ignoreCase = true)

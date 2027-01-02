@@ -21,12 +21,17 @@ class EventLogParser(
     private val packages = HashMap<Int, String>()
     private val mains = HashMap<String, Int>()
 
+    /** The activities in front of each process, by what the log calls them. An app can have one on each screen. */
+    private val resumed = HashMap<Int, MutableSet<String>>()
+
     /** Processes running when the log is first read, from [ProcSnapshot.read] and [ProcSnapshot.mains]. */
     fun seed(
         running: Map<Int, String>,
         mainProcesses: Map<String, Int>,
     ) {
         packages.putAll(running)
+        // The log may have left out a pause.
+        resumed.clear()
         mains.putAll(mainProcesses)
     }
 
@@ -74,6 +79,7 @@ class EventLogParser(
             if (fields[nameAt].trim() == pkg) mains[pkg] = pid
         } else {
             packages.remove(pid)
+            resumed.remove(pid)
             mains.remove(pkg, pid)
         }
         return HelperEvent(type, pkg, pid, atMs)
@@ -121,7 +127,10 @@ class EventLogParser(
             ?.let { HelperEvent(EventType.DESTROYED, it.value, it.key, atMs) }
     }
 
-    /** `[token,component,reason]`, logged by the activity's own process. */
+    /**
+     * `[token,component,reason]`, logged by the activity's own process. A pause counts once no other activity of the
+     * app is in front.
+     */
     private fun activity(
         fields: List<String>,
         linePid: String,
@@ -136,7 +145,16 @@ class EventLogParser(
             known ?: watched
                 .firstOrNull { named(component, it) }
                 ?.takeIf { pid != null && processes.owns(pid, it) }
-        return if (pid != null && pkg != null) HelperEvent(type, pkg, pid, atMs) else null
+        if (pid == null || pkg == null) return null
+        val activity = "${fields.first().trim()} $component"
+        if (type == EventType.RESUMED) {
+            resumed.getOrPut(pid) { mutableSetOf() } += activity
+        } else {
+            resumed[pid]?.remove(activity)
+        }
+        val inFront = resumed.filterValues { it.isNotEmpty() }.keys
+        val isInFront = inFront.any { it == pid || packages[it] == pkg }
+        return if (type == EventType.PAUSED && isInFront) null else HelperEvent(type, pkg, pid, atMs)
     }
 
     /** Whether a line counts: the system's own ones only from system_server, and about the main user. */

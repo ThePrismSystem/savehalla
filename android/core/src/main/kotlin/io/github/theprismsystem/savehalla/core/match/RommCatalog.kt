@@ -42,11 +42,12 @@ class RommCatalog(
         (hashIndex[hashes.md5].orEmpty() + hashIndex[hashes.sha1].orEmpty())
             .distinct()
             .filter { platform == null || PlatformSlugs.same(it.platformSlug, platform) }
+            .withFiles()
 
     fun byTitleId(
         platform: String,
         titleId: String,
-    ): List<CatalogRom> = titleIdIndex[PlatformSlugs.canonical(platform) to titleId.lowercase()].orEmpty()
+    ): List<CatalogRom> = titleIdIndex[PlatformSlugs.canonical(platform) to titleId.lowercase()].orEmpty().withFiles()
 
     fun byId(id: Int): CatalogRom? = idIndex[id]
 
@@ -73,6 +74,9 @@ class RommCatalog(
     fun platformName(slug: String): String? = platformNames[slug]
 }
 
+/** Those with a file in RomM, or all when none has one. */
+internal fun List<CatalogRom>.withFiles(): List<CatalogRom> = filter { it.hasFile }.ifEmpty { this }
+
 /** RomM gives an archive's own size, though its hashes are those of the game inside. */
 val CatalogRom.isArchive: Boolean get() = isArchive(fsName)
 
@@ -83,7 +87,7 @@ val CatalogRom.titleKeys: List<String>
     get() = listOfNotNull(name, fsName).map(TitleKey::of).filter { it.isNotEmpty() }.distinct()
 
 /** The regions RomM and the file name give this game. */
-val CatalogRom.allRegions: Set<String> get() = regions.map { it.lowercase() }.toSet() + TitleKey.regions(fsName)
+val CatalogRom.allRegions: Set<String> get() = Regions.ofRomm(regions) + Regions.inName(fsName)
 
 fun CatalogRom.hasSizeOf(game: LocalGame): Boolean = game.size in sizes || game.contentSize in sizes
 

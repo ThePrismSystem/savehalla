@@ -21,13 +21,14 @@ class EmulatorFolders(
     private val stores: SyncStores,
     private val scanner: LibraryScanner,
 ) {
+    /** Returns what to tell the player when the settings can't be read. */
     suspend fun note(
         definition: EmulatorDefinition,
         pkg: String,
         root: String,
         access: SaveRootAccess,
-    ) {
-        noteFolders(definition, pkg, root, access)
+    ): String? {
+        val unread = noteFolders(definition, pkg, root, access)
         definition.gameList?.let { noteListed(definition, PathTemplate.resolve(it, pkg), pkg, access) }
         if (definition.ownGames.isNotEmpty()) noteOwn(definition, pkg, root, access)
         if (definition.installedGames.isNotEmpty()) {
@@ -37,6 +38,10 @@ class EmulatorFolders(
             } finally {
                 tmp.deleteRecursively()
             }
+        }
+        return unread?.let {
+            "SaveHalla can't read $it, where ${definition.name} has its game folders. " +
+                "If games are missing, add their folders in SaveHalla."
         }
     }
 
@@ -120,36 +125,36 @@ class EmulatorFolders(
 
     /**
      * Keeps the folders the emulator's settings name. The next refresh scans the new ones, and everything
-     * when one is gone. While a settings file can't be read, the folders from before stay.
+     * when one is gone. While a settings file can't be read, the folders from before stay, and its path is returned.
      */
     private suspend fun noteFolders(
         definition: EmulatorDefinition,
         pkg: String,
         root: String,
         access: SaveRootAccess,
-    ) {
+    ): String? {
         val before =
             stores.settings
                 .read()
                 .emulatorFolders[pkg]
                 .orEmpty()
-        var unread = false
+        var unread: String? = null
         val named =
             definition.gameFolders.flatMap { source ->
+                val file = PathTemplate.resolve(source.file, pkg, root = root)
                 try {
                     access
-                        .readSettings(
-                            PathTemplate.resolve(source.file, pkg, root = root),
-                        )?.let(source::folders)
+                        .readSettings(file)
+                        ?.let(source::folders)
                         .orEmpty()
                 } catch (e: HelperUnavailable) {
                     throw e
                 } catch (_: IOException) {
-                    unread = true
+                    unread = file
                     emptyList()
                 }
             }
-        val folders = (if (unread) before + named else named).distinct()
+        val folders = (if (unread != null) before + named else named).distinct()
         if (folders != before) {
             var gone = false
             stores.settings.update { old ->
@@ -160,6 +165,7 @@ class EmulatorFolders(
             }
             if (gone) stores.times.update { it.rescan() }
         }
+        return unread
     }
 
     private inner class Visit(

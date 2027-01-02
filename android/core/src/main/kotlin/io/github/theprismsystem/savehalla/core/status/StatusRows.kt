@@ -63,6 +63,8 @@ data class StatusRow(
     val usable: Boolean = false,
     /** As in [GameRow.notCopied]. */
     val notCopied: Map<String, String> = emptyMap(),
+    /** As in [GameRow.parted]. */
+    val parted: List<String> = emptyList(),
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -147,6 +149,7 @@ enum class NotBackedUp {
     OTHER_FORMAT,
     NO_CARD,
     ARCHIVE,
+    SHARED_NAME,
     NO_CORE,
     NOT_IN_ROMM,
 
@@ -204,7 +207,7 @@ object StatusRows {
             records.games
                 // Nothing syncs a game with a shared folder, so its row would call an old copy current.
                 .filterKeys {
-                    !answered(it) && it !in activity.unasked && records.leftOut[it] != LeftOut.SHARED_FOLDER
+                    !answered(it) && it !in activity.unasked && records.leftOut[it]?.isShared != true
                 }.map { (key, record) ->
                     recent(key, record, matches[key.path], activity, nameOf(key.pkg)).copy(
                         cardSaves =
@@ -331,6 +334,7 @@ object StatusRows {
             sharesSave = game.sharesSave,
             usable = game.usable && reason == null,
             notCopied = game.notCopied,
+            parted = game.parted,
             candidates = if (row.kind == RowKind.ONLY_IN_ROMM) game.cores else row.candidates,
         )
     }
@@ -490,6 +494,7 @@ private val LeftOut.reason: NotBackedUp
             LeftOut.HISTORY_UNREADABLE -> NotBackedUp.HISTORY_UNREADABLE
             LeftOut.NO_CORE_INFO -> NotBackedUp.NO_CORE_INFO
             LeftOut.SHARED_FOLDER -> NotBackedUp.SHARED_FOLDER
+            LeftOut.SHARED_NAME -> NotBackedUp.SHARED_NAME
             LeftOut.NO_CORE_FOLDER -> NotBackedUp.NO_CORE_FOLDER
             LeftOut.NEWER_IN_APP -> NotBackedUp.NEWER_IN_APP
             LeftOut.OTHER_FORMAT -> NotBackedUp.OTHER_FORMAT

@@ -134,14 +134,11 @@ class BackupRunner(
         remote: RommState,
     ): Boolean {
         val hash = remote.contentHash ?: return false
-        val file = File(environment.tempDir.apply { mkdirs() }, "same-${state.path.substringAfterLast('/')}")
         val same =
-            try {
+            environment.tempDir.withTemp("same-${state.path.substringAfterLast('/')}") { file ->
                 copied(emulator, state, file) &&
                     RommStateHash.isSame(file, hash) &&
                     FileHasher.sha256(file) == state.sha256
-            } finally {
-                file.delete()
             }
         if (same) records.update { it.withSyncedState(emulator.pkg, state, remote, emulator.stateFolder(state.path)) }
         return same
@@ -276,7 +273,6 @@ class BackupRunner(
         private val next = { environment.step(SyncStep.Sending(begun, total)).also { if (begun < total) begun++ } }
 
         suspend fun run(): BackupOutcome {
-            environment.tempDir.mkdirs()
             val outcome = saves() ?: states() ?: BackupOutcome.Done(uploaded, unchanged, undone)
             plan.unreadable.forEach { state ->
                 recordError(state.target, pkg, UNREADABLE + state.path.substringAfterLast('/'), state.path)
@@ -309,8 +305,7 @@ class BackupRunner(
             val identity = checkNotNull(target.game.identity)
             claimed = records.read().claimedBy(emulator, target)
             val base = records.read().sigilStateFor(emulator.pkg, identity, layout)
-            val unit = File(environment.tempDir, "unit-$layout-${target.romId}")
-            return try {
+            return environment.tempDir.withTemp("unit-$layout-${target.romId}") { unit ->
                 when (
                     val result =
                         collector.collect(
@@ -348,8 +343,6 @@ class BackupRunner(
                     }
                     is CollectResult.Refused -> refused(target, result.why)
                 }
-            } finally {
-                unit.delete()
             }
         }
 
@@ -487,9 +480,8 @@ class BackupRunner(
             return stop
         }
 
-        private suspend fun state(state: StateTarget): BackupOutcome? {
-            val file = File(environment.tempDir, state.path.substringAfterLast('/'))
-            return try {
+        private suspend fun state(state: StateTarget): BackupOutcome? =
+            environment.tempDir.withTemp(state.path.substringAfterLast('/')) { file ->
                 if (copied(emulator, state, file)) {
                     attempt(state.target, pkg, mapOf(state.path to state.entry), state.path) {
                         val stored =
@@ -510,10 +502,7 @@ class BackupRunner(
                 } else {
                     null
                 }
-            } finally {
-                file.delete()
             }
-        }
     }
 
     /** What became of one game: go on, stop the run, or try it again after the others. */

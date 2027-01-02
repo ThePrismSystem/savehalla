@@ -367,6 +367,9 @@ class DefinitionLoaderTest {
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, roots))
         assertEquals(setOf(dolphin), all.sharingFolder(dolphin, watched, roots))
         assertEquals(setOf(ppsspp), all.sharingFolder(ppsspp, watched, roots + (gold to "/sd/Gold")))
+        // Two names of one folder.
+        val linked = mapOf(ppsspp to "/sdcard/PSP", gold to "/storage/emulated/0/PSP")
+        assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, linked))
         // Not known until both have synced once.
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, roots - gold))
         assertEquals(setOf(ppsspp, gold), all.sharingFolder(ppsspp, watched, emptyMap()))

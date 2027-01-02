@@ -47,6 +47,19 @@ class JsonFileStoreTest {
     }
 
     @Test
+    fun anUpdateThatChangesNothingWritesNothing() {
+        var told = 0
+        val telling = JsonFileStore(file, Counter.serializer(), onWrite = { told++ }) { Counter() }
+        assertEquals(Counter(), telling.update { it.copy(count = 0) })
+        assertFalse(file.exists())
+        telling.update { it.copy(count = 1) }
+        val before = Files.readAttributes(file.toPath(), "fileKey,lastModifiedTime")
+        telling.update { it.copy(count = 1) }
+        assertEquals(before, Files.readAttributes(file.toPath(), "fileKey,lastModifiedTime"))
+        assertEquals(1, told)
+    }
+
+    @Test
     fun roundTrips() {
         store.write(Counter(7))
         assertEquals(Counter(7), JsonFileStore(file, Counter.serializer()) { Counter() }.read())
@@ -70,6 +83,10 @@ class JsonFileStoreTest {
         val reporting = JsonFileStore(file, Counter.serializer(), onReset = { reported += it }) { Counter() }
         file.writeText("{not json")
         assertEquals(Counter(), reporting.read())
+        assertEquals(listOf(file), reported)
+        // The next start finds the default, and no second reset.
+        JsonFileStore(file, Counter.serializer(), onReset = { reported += it }) { Counter(9) }
+            .let { assertEquals(Counter(), it.read()) }
         assertEquals(listOf(file), reported)
         // A missing file is a first start, not a reset.
         file.delete()
@@ -125,7 +142,7 @@ class JsonFileStoreTest {
         file.writeText("{not json")
         assertEquals(Counter(), store.read())
         assertEquals("{not json", File(dir, "counter.json.corrupt").readText())
-        assertFalse(file.exists())
+        assertTrue(file.exists())
     }
 
     @Test

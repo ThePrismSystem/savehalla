@@ -95,6 +95,7 @@
     <string name="emu_shares">Shares saves with %s</string>
     <string name="state_which_saves">Different saves</string>
     <string name="state_not_copied">Copy failed</string>
+    <string name="detail_parted">SaveHalla no longer copies saves of this game between %1$s. Each of these apps signs its saves with its own keys, so the game can say that a save from the other app is damaged. If it does, restore an older save.</string>
     <string name="detail_not_copied">SaveHalla could not copy this save to or from %1$s: %2$s</string>
     <string name="detail_which_saves">These emulators have different saves of this game. Choose the save to continue with.</string>
     <string name="state_conflict">Two saves, pick one</string>
@@ -103,6 +104,7 @@
     <string name="reason_history">Can\'t read history</string>
     <string name="reason_no_core_info">No core info</string>
     <string name="reason_shared_folder">Shared save folder</string>
+    <string name="reason_shared_name">Two games, one save file</string>
     <string name="reason_no_core">Play it once</string>
     <string name="reason_not_in_romm">Not in RomM</string>
     <plurals name="detail_which_game"><item quantity="one">2 of your files are the same RomM game. Pick the one to sync.</item><item quantity="other">%d games in RomM match this file. Pick the right one.</item></plurals>
@@ -191,6 +193,7 @@
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="games_shared_folder">This game\'s save folder is used for other games or files too, so SaveHalla leaves the save alone. Choose a folder for only this game in the emulator\'s settings.</string>
+    <string name="games_shared_name">Another game\'s file has the same name, so the emulator keeps one save file for both games. SaveHalla can\'t tell which game the save is from, so it leaves both alone. Give one of the two game files another name, then play that game. The game that keeps the old name also keeps the save file, even if the save is from the other game. If a game has the wrong save, restore an older save.</string>
     <string name="games_same_save">%s use the same save for this game.</string>
     <string name="games_no_id">SaveHalla can\'t tell which game this file is, so it can\'t find its saves. They stay on this device.</string>
     <string name="games_history_unreadable">SaveHalla can\'t read RetroArch\'s history, so it doesn\'t know which core plays this game. Its saves stay on this device.</string>
@@ -406,10 +409,14 @@
     <string name="field_server_help">The address you open RomM at in a browser.</string>
     <string name="action_continue">Continue</string>
     <string name="err_unreachable">Couldn\'t reach %s. Check the address and that this device is online.</string>
+    <string name="err_untrusted">This device doesn\'t trust the certificate of %s. Use one from an authority that Android trusts. If you have your own authority, first install its certificate on this device.</string>
+    <string name="err_elsewhere">%1$s sends SaveHalla to %2$s. If that is your RomM, enter that address.</string>
     <string name="signin_http_question">%s didn\'t answer over https. Try http? Your sign-in won\'t be encrypted, so others on this network could read it.</string>
     <string name="action_use_http">Try http</string>
     <string name="err_not_romm">%s doesn\'t look like a RomM server.</string>
     <string name="err_refused">RomM didn\'t allow the sign-in. It said: %s</string>
+    <string name="err_lacks">RomM didn\'t give SaveHalla all the permissions it needs. Try again, and approve these too: %s</string>
+    <string name="err_not_kept">SaveHalla couldn\'t store the sign-in on this device. Make sure that there is free space, then try again.</string>
     <string name="err_old_romm">This RomM is version %s. SaveHalla needs 5.5 or later.</string>
     <string name="device_code_title">Approve this device</string>
     <string name="device_code_body">On a phone or computer signed in to RomM, open %s and approve SaveHalla.</string>

@@ -13,6 +13,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -61,6 +62,7 @@ class LibraryScansTest : EmulatorSyncFixture() {
     }
 
     private companion object {
+        const val START = 1_790_000_000_000L
         const val WAIT_S = 10L
         const val LONG_ENOUGH_MS = 300L
     }
@@ -129,6 +131,34 @@ class LibraryScansTest : EmulatorSyncFixture() {
         assertEquals(3, opened.size)
     }
 
+    /** As after a game that needed another date. Until the real date passed it, no new game was found. */
+    @Test
+    fun aClockThatWasAheadDoesNotHoldTheScanBack() {
+        identities.clear()
+        write(gci)
+        now += 30 * DAY
+        sync()
+        now -= 30 * DAY
+        File(games, "late.iso").writeText("late")
+        val before = opened.size
+        sync()
+        assertEquals(setOf(disc.name, "late.iso"), names().toSet())
+        assertTrue(opened.size > before)
+        assertEquals(now, stores.times.read().libraryMs)
+        assertEquals(now, stores.times.read().retriedMs)
+    }
+
+    @Test
+    fun aTimeIsOverOnceItsLimitPassedOrWhenItIsFarAhead() {
+        assertFalse(START.isOver(DAY, START))
+        assertFalse(START.isOver(DAY, START + DAY - 1))
+        assertTrue(START.isOver(DAY, START + DAY))
+        // Another sync ended its look since this one read the clock.
+        assertFalse(START.isOver(DAY, START - 1))
+        assertTrue(START.isOver(DAY, START - DAY))
+        assertTrue(START.isOver(0, START))
+    }
+
     @Test
     fun hiddenAndPrivateFoldersAreScannedOnTheirOwn() {
         val all = { folders: List<String> -> Settings(gameFolders = folders).scanFolders() }
@@ -163,5 +193,18 @@ class LibraryScansTest : EmulatorSyncFixture() {
         catalogFailure = null
         assertIs<BackupOutcome.Done>(assertIs<SyncResult.Ran>(sync()).outcome)
         assertEquals(listOf(disc.name), names())
+    }
+
+    /** Android has links to its shared storage, and an app can store a path through one. */
+    @Test
+    fun oneFolderWithTwoNamesIsScannedOnce() {
+        val all = { folders: List<String> -> Settings(gameFolders = folders).scanFolders() }
+        val real = "/storage/emulated/0"
+        assertEquals(setOf("$real/roms"), all(listOf("$real/roms", "/sdcard/roms", "/storage/self/primary/roms/gc")))
+        // The games keep the paths that the records have.
+        assertEquals(setOf(real), all(listOf("/mnt/sdcard", "$real/roms")))
+        assertEquals(setOf("$real/roms"), all(listOf("/sdcard/roms", "$real/roms")))
+        assertEquals(setOf("/sdcard/roms"), all(listOf("/sdcard/roms", "/mnt/sdcard/roms/gc")))
+        assertEquals(setOf("/sdcard2/roms", "$real/roms"), all(listOf("/sdcard2/roms", "$real/roms")))
     }
 }

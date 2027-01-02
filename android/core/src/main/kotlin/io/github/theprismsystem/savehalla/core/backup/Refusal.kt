@@ -50,6 +50,11 @@ sealed interface Refusal {
             "The shared card already has ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
     }
 
+    /** SaveHalla wrote nothing, as [message] says. */
+    data class Unsafe(
+        override val message: String,
+    ) : Refusal
+
     /** [code] is the name of any other of sigil's errors. */
     data class Other(
         val code: String,

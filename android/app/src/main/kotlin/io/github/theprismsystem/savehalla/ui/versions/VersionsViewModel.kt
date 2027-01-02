@@ -23,6 +23,7 @@ import io.github.theprismsystem.savehalla.core.sync.SafetyCopy
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.status.OlderSave
+import io.github.theprismsystem.savehalla.work.PutBackWorker
 import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.lockKeys
@@ -225,8 +226,8 @@ class VersionsViewModel(
                     SyncEmulatorWorker.enqueue(app, pkg)
                     ShareSavesWorker.enqueue(app, pkg)
                 }
-            // The sync puts back the save from before.
-            RestoreOutcome.Incomplete -> VersionsMessage.Incomplete.also { SyncEmulatorWorker.enqueue(app, pkg) }
+            // Puts back the save from before, and then syncs.
+            RestoreOutcome.Incomplete -> VersionsMessage.Incomplete.also { PutBackWorker.enqueue(app) }
             RestoreOutcome.EmulatorRunning -> VersionsMessage.Running(graph.nameOf(pkg))
             is RestoreOutcome.Failed -> VersionsMessage.Failed(outcome.message)
         }

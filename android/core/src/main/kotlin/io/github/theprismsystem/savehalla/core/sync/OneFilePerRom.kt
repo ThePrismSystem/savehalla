@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 
 /**
  * Which local files sync when several match one RomM game. RomM keeps one line of saves per game.
@@ -12,6 +13,13 @@ internal object OneFilePerRom {
     data class Settled(
         val leftOut: Set<String> = emptySet(),
         val ask: List<String> = emptyList(),
+        /** Every file was seen, so this stays so until one changes. */
+        val isSure: Boolean = true,
+        /**
+         * Files that sync only because no save was found for another one of their game, by path. Without a look at
+         * everything, that one can have a save too, and then neither syncs until the player has chosen.
+         */
+        val byAbsence: Set<String> = emptySet(),
     )
 
     /**
@@ -24,16 +32,29 @@ internal object OneFilePerRom {
         targets: List<GameTarget>,
         files: (GameTarget) -> Set<String>,
     ): Settled {
-        val rest = targets.groupBy { it.romId }.values.flatMap { group -> group - keptOf(group, files).toSet() }
-        return Settled(rest.flatMap { it.paths }.toSet(), rest.filter { files(it).isNotEmpty() }.map { it.game.path })
+        val groups = targets.groupBy { it.romId }.values.map { group -> group to keptOf(group, files) }
+        val rest = groups.flatMap { (group, kept) -> group - kept.toSet() }
+        val byAbsence =
+            groups
+                .filter { (group, _) -> surestOf(group).any { files(it).isEmpty() } }
+                .flatMap { (_, kept) -> kept.filter { files(it).isNotEmpty() } }
+        return Settled(
+            rest.flatMap { it.paths }.toSet(),
+            rest.filter { files(it).isNotEmpty() }.map { it.game.path },
+            byAbsence = byAbsence.map { it.game.path }.toSet(),
+        )
+    }
+
+    private fun surestOf(group: List<GameTarget>): List<GameTarget> {
+        val surest = group.minOf { it.matchedBy }
+        return group.filter { it.matchedBy == surest }
     }
 
     private fun keptOf(
         group: List<GameTarget>,
         files: (GameTarget) -> Set<String>,
     ): List<GameTarget> {
-        val surest = group.minOf { it.matchedBy }
-        val top = group.filter { it.matchedBy == surest }
+        val top = surestOf(group)
         val owners = top.filter { files(it).isNotEmpty() }.distinctBy(files)
         return when (owners.size) {
             0 -> listOf(top.minBy { it.game.path })
@@ -42,3 +63,13 @@ internal object OneFilePerRom {
         }
     }
 }
+
+/** That [games] wait although their saves were read, as [OneFilePerRom.Settled.byAbsence] says. Null without any. */
+internal fun byAbsenceNote(games: Set<String>): String? =
+    games.takeIf { it.isNotEmpty() }?.let {
+        "The save of ${it.joinToString(
+            ", ",
+            transform = ::stemOf,
+        )} waits too. Another file of the same game can have " +
+            "a save that SaveHalla can't read now."
+    }

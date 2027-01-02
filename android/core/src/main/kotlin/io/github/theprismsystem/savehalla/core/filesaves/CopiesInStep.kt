@@ -29,7 +29,10 @@ internal class CopiesInStep(
         times: Map<String, Long>,
     ): Map<String, LeftOut> {
         val format = prefs.value(copies.formatKey + link)?.let { formatIn(it).orEmpty() } ?: copies.format
-        if (format != copies.format) return saves.mapValues { LeftOut.OTHER_FORMAT }
+        val isChanging = copies.changingKey?.let { prefs.value(it + link) } != null
+        if (isChanging || format != copies.format) {
+            return saves.mapValues { if (isChanging) LeftOut.NEWER_IN_APP else LeftOut.OTHER_FORMAT }
+        }
         val stamps = PrefsXml(access.readSettings(copies.stamps, pkg))
         return saves
             .filter { (_, save) ->

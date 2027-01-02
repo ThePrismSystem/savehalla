@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.library
 
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.match.isArchive
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -9,7 +10,7 @@ import java.nio.file.Files
 /** The one game file in a zip or 7z. */
 class ZippedGame private constructor(
     private val archive: File,
-    private val entry: String,
+    val entry: String,
     val size: Long,
     private val memoryKiB: Int,
 ) {
@@ -112,4 +113,12 @@ internal class ZippedGames(
             game.copy(platform = platform, identity = identity, hashes = game.hashes ?: FileHasher.hash(copy))
         }
     }
+
+    /** [game] with the name of the file in its archive, which older versions didn't keep. */
+    fun withInside(game: LocalGame): LocalGame =
+        if (game.inside == null && isArchive(game.path)) {
+            game.copy(inside = readOrNull { find(File(game.path)) }?.entry.orEmpty())
+        } else {
+            game
+        }
 }
