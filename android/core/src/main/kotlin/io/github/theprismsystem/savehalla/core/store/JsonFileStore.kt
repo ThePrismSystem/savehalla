@@ -112,7 +112,8 @@ class JsonFileStore<T>(
             saved.also(::write)
         } else {
             onReset(file)
-            default()
+            // Kept at once, or every read until the next change would be a reset again.
+            default().also(::write)
         }
     }
 

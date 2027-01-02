@@ -84,6 +84,10 @@ class JsonFileStoreTest {
         file.writeText("{not json")
         assertEquals(Counter(), reporting.read())
         assertEquals(listOf(file), reported)
+        // The next start finds the default, and no second reset.
+        JsonFileStore(file, Counter.serializer(), onReset = { reported += it }) { Counter(9) }
+            .let { assertEquals(Counter(), it.read()) }
+        assertEquals(listOf(file), reported)
         // A missing file is a first start, not a reset.
         file.delete()
         reporting.read()
@@ -138,7 +142,7 @@ class JsonFileStoreTest {
         file.writeText("{not json")
         assertEquals(Counter(), store.read())
         assertEquals("{not json", File(dir, "counter.json.corrupt").readText())
-        assertFalse(file.exists())
+        assertTrue(file.exists())
     }
 
     @Test
