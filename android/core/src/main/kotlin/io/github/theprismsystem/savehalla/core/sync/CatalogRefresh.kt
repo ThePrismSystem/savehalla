@@ -30,6 +30,7 @@ suspend fun CatalogSync.upToDate(
                 val began = times.read()
                 refresh(platforms, resume = maxAgeMs > 0)
                 times.looked(began) { it.copy(catalogMs = now) }
+                reads.failure = null
             }
         } catch (e: RommException) {
             reads.failure = e
