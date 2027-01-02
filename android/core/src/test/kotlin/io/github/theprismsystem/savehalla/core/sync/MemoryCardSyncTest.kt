@@ -87,17 +87,22 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
         assertEquals(moved.path, requests.single().redirects["memcards"])
     }
 
-    @Test
-    fun duckStationGameUsesTheSharedCardItsSettingsName() {
+    /** Syncs DuckStation with one game, whose own settings name the shared [card]. */
+    private fun syncDuckStationGameOn(card: String) {
         val station = File(dir, "duckstation")
-        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
         duckstationWithACard()
         File(station, "memcards/Final Fantasy VII_1.mcd").delete()
         cards.remove("memcards/Final Fantasy VII_1.mcd")
+        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = $card\n", station)
+        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
+        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+    }
+
+    @Test
+    fun duckStationGameUsesTheSharedCardItsSettingsName() {
         val own = File(dir, "sd/ff7.mcd").apply { parentFile.mkdirs() }.apply { writeText("card") }
         cards[own.path] = listOf("SCUS-94163")
-        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = ${own.path}\n", station)
-        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        syncDuckStationGameOn(own.path)
         // Sigil reads a shared card by its usual name. For this game that is the card its settings
         // name.
         val request = requests.single()
@@ -107,30 +112,18 @@ class MemoryCardSyncTest : EmulatorSyncFixture() {
 
     @Test
     fun duckStationListsTheSharedCardAGameNamesForThatGame() {
-        val station = File(dir, "duckstation")
-        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
-        duckstationWithACard()
-        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
-        cards.remove("memcards/Final Fantasy VII_1.mcd")
         val own = File(dir, "sd/ff7.mcd").apply { parentFile.mkdirs() }.apply { writeText("card") }
         cards[own.path] = listOf("SCUS-94163")
-        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = ${own.path}\n", station)
-        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        syncDuckStationGameOn(own.path)
         // Sigil finds a card through the listing, and no shared card is in the card folder.
         assertContains(requests.single().listing, "memcards/shared_card_1.mcd")
     }
 
     @Test
     fun duckStationGameWhoseOwnCardIsMissingGetsNoSharedCard() {
-        val station = File(dir, "duckstation")
-        val duckstation = duckStationWithPreferencesInRoot().copy(saveRoot = listOf(station.path))
-        duckstationWithACard()
-        File(station, "memcards/Final Fantasy VII_1.mcd").delete()
-        cards.remove("memcards/Final Fantasy VII_1.mcd")
-        write("memcards/shared_card_1.mcd", under = station)
+        write("memcards/shared_card_1.mcd", under = File(dir, "duckstation"))
         cards["memcards/shared_card_1.mcd"] = listOf("SCUS-94163")
-        write("gamesettings/SCUS-94163.ini", "[MemoryCards]\nCard1Type = Shared\nCard1Path = /sd/gone.mcd\n", station)
-        sync(listOf(duckstation), forPackage = "com.github.stenzek.duckstation")
+        syncDuckStationGameOn("/sd/gone.mcd")
         // The game plays its own card, which isn't there yet: the everyday shared card isn't its own.
         assertFalse("memcards/shared_card_1.mcd" in requests.single().listing)
     }

@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.GameMove
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveName
+import io.github.theprismsystem.savehalla.core.definitions.gameFolders
 import io.github.theprismsystem.savehalla.core.definitions.gameMoves
 import io.github.theprismsystem.savehalla.core.definitions.gameOptions
 import io.github.theprismsystem.savehalla.core.definitions.gameRedirects
@@ -56,14 +57,16 @@ data class EmulatorRun(
                 options + definition.gameOptions(shippedSettings, game) + definition.gameOptions(gameSettings, game) +
                     definition.preferredOptions(gamePreferences, game),
             )
-        val own = definition.ownCards?.takeIf { ownCards && game.titleId.isNotBlank() } ?: return options
-        val slot = options[own.option]
-        return if (slot == null || slot.equals(own.defaultCard, ignoreCase = true)) {
+        val own = definition.ownCards?.takeIf { ownCards && game.titleId.isNotBlank() }
+        val slot = own?.let { options[it.option] }
+        return if (own != null && (slot == null || slot.equals(own.defaultCard, ignoreCase = true))) {
             options + (own.option to own.card.replace("{serial}", game.titleId))
         } else {
             options
-        }
+        }.mapValues { (_, value) -> if (SaveLocator.isCard(value)) cards.nameOf(value) else value }
     }
+
+    private val cards by lazy { ListedCards(listing) }
 
     /**
      * [redirects], with the places of [game]'s own saves, which win over those of a game with the same extra data, and
@@ -72,7 +75,8 @@ data class EmulatorRun(
     fun redirectsFor(game: GameIdentity): Map<String, String> {
         val places = definition.saveFolders?.places.orEmpty()
         return redirects + places.ofGame(game.titleId) { PathTemplate.resolve(it, pkg, root = saveRoot) } +
-            definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" }
+            definition.gameRedirects(gameSettings, game) { redirects[it] ?: "$saveRoot/$it" } +
+            definition.gameFolders(gameSettings, game)
     }
 
     /**
@@ -128,10 +132,12 @@ data class EmulatorRun(
      * [listing], as sigil sees it for [game]. Each file that the game's own settings point
      * elsewhere is listed while that file is there, and left out while it isn't. So sigil neither
      * misses the game's card nor reads another. The empty folders are for the platforms whose saves
-     * are folders.
+     * are folders. The save of another maker's game with the same ID is left out, as sigil would take it for this
+     * game's and remove it in a restore.
      */
     fun listingFor(game: GameIdentity): List<String> {
-        val listing = if (game.platform in FOLDER_SAVES) listing else listing.filterNot { it.endsWith("/") }
+        val files = if (game.platform in FOLDER_SAVES) listing else listing.filterNot { it.endsWith("/") }
+        val listing = withOwnFolders(files, game).filterNot(game::isOfOtherMaker)
         val own = definition.gameMoves(gameSettings, game)
         if (own.isEmpty()) return listing
         val (present, absent) = own.entries.partition { (move, value) -> move.below(saveRoot, value) in gameFiles }
@@ -139,6 +145,21 @@ data class EmulatorRun(
         return listing.filterNot { it in gone } + present.map { it.key.file }.filterNot { it in listing }
     }
 }
+
+/** [files], with what is in the folders of [game]'s own in the places of the layout's. */
+private fun EmulatorRun.withOwnFolders(
+    files: List<String>,
+    game: GameIdentity,
+): List<String> =
+    definition.gameFolders(gameSettings, game).entries.fold(files) { all, (at, folder) ->
+        val listed = redirects.filterValues { it == folder }.keys.firstOrNull { it != at }
+        val own =
+            files.filter { listed != null && it.startsWith("$listed/") }.map {
+                at +
+                    it.removePrefix(listed.orEmpty())
+            }
+        all.filterNot { it.startsWith("$at/") } + own
+    }
 
 /** The platforms whose saves sigil carries as folders, empty ones included (its docs/sync.md, "What syncs"). */
 private val FOLDER_SAVES = setOf("switch", "wiiu", "psvita", "ps3", "psp", "wii", "3ds", "xbox360")
