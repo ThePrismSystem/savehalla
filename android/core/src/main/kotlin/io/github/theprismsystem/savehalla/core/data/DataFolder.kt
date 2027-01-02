@@ -6,6 +6,8 @@ import io.github.theprismsystem.savehalla.core.store.readAtMost
 import io.github.theprismsystem.savehalla.core.store.replaceWith
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.folders
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.IOException
@@ -21,7 +23,21 @@ data class DataChoice(
     val answered: Boolean = false,
     /** A restore is under way. One cut short starts again, though the settings are back by then. */
     val restoring: Boolean = false,
+    /** The files that the last restore couldn't read. What they held started over. */
+    val unreadable: List<String> = emptyList(),
 )
+
+/** Where the copy in the player's folder stands. */
+enum class KeptUp {
+    /** All of it is there, or there is no folder. */
+    ALL,
+
+    /** A backup is still too new to move. */
+    MORE,
+
+    /** The folder is out, or can't be written. */
+    NOT_NOW,
+}
 
 /** SaveHalla's data in a folder the player picked: whose it was, and how many save backups are there. */
 data class FoundData(
@@ -42,6 +58,14 @@ class DataFolder(
     private val copies: SafetyCopies,
 ) {
     private val lock = Any()
+
+    private val failing = MutableStateFlow<IOException?>(null)
+
+    /** Why the last copy to the folder failed, as when its card is full. Null once one works. */
+    val failure: StateFlow<IOException?> = failing
+
+    /** As [DataChoice.unreadable]. */
+    val unreadable: List<String> get() = choice.read().unreadable
 
     val current: File? get() = choice.read().path?.let(::File)
     val answered: Boolean get() = choice.read().answered
@@ -72,20 +96,28 @@ class DataFolder(
      * Keeps the data in [picked] from now on, or only in the private folder with null. The backups in the
      * folder used until now come along. Throws when either folder can't be used, and then nothing changes.
      */
-    fun use(picked: File?) {
+    fun use(picked: File?) = use(picked, emptyList())
+
+    private fun use(
+        picked: File?,
+        unreadable: List<String>,
+    ) {
         synchronized(lock) {
             val old = current
             val new = picked?.let(::homeIn)
-            if (old != null && new != old && missing == null) copies.moveIn(File(old, SAFETY))
-            choice.write(DataChoice(new?.path, answered = true))
+            // Also when only its marker is gone. With its card out, the backups stay there.
+            if (old != null && new != old && isOurs(old)) copies.moveIn(File(old, SAFETY))
+            choice.write(DataChoice(new?.path, answered = true, unreadable = unreadable))
             if (old != null && new != old) (FILES + MARKER).forEach { File(old, it).delete() }
             copyOut()
+            failing.value = null
         }
     }
 
     /**
      * Goes on with the data in [folder], which [take] puts in the private folder first. Throws when it can't
-     * be used. Until this is done, the player is asked again.
+     * be used. Until this is done, the player is asked again. A file that can't be read stays there as
+     * `<name>.corrupt`, and [unreadable] names it.
      */
     fun restore(
         folder: File,
@@ -93,8 +125,16 @@ class DataFolder(
     ) {
         synchronized(lock) {
             choice.update { it.copy(restoring = true) }
-            take(StoredData.of(folder))
-            use(folder)
+            val stored = StoredData.of(folder)
+            take(stored)
+            stored.unreadable.map { File(folder, it) }.filter { it.isFile }.forEach {
+                Files.move(
+                    it.toPath(),
+                    File(folder, "${it.name}.corrupt").toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+            use(folder, stored.unreadable)
         }
     }
 
@@ -112,6 +152,25 @@ class DataFolder(
             }
         }
     }
+
+    /**
+     * Copies what changed and moves the finished backups. One that fails is told in [failure]. The caller tries
+     * again later, as nothing else may change until then.
+     */
+    fun keepUp(pending: () -> Set<String>): KeptUp =
+        try {
+            copyOut()
+            val more = moveBackups(pending)
+            failing.value = null
+            when {
+                missing != null -> KeptUp.NOT_NOW
+                more -> KeptUp.MORE
+                else -> KeptUp.ALL
+            }
+        } catch (e: IOException) {
+            failing.value = e
+            KeptUp.NOT_NOW
+        }
 
     /** As [SafetyCopies.moveOut]. [pending] is asked only once no other move is under way. */
     fun moveBackups(pending: () -> Set<String>): Boolean = synchronized(lock) { copies.moveOut(pending()) }

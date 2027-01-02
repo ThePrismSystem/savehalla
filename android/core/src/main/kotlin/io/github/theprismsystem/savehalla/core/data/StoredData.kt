@@ -21,18 +21,31 @@ class StoredData private constructor(
     val answers: MatchAnswers,
     val records: SyncRecords,
     val uploads: UploadRecords,
+    /** The files that are there but can't be read. */
+    val unreadable: List<String>,
 ) {
     companion object {
         private const val MAX_BYTES = 32 * 1024 * 1024
 
         /** The data in [folder]. A damaged or missing file counts as one with nothing in it. */
-        fun of(folder: File): StoredData =
-            StoredData(
-                (read(File(folder, DataFolder.SETTINGS), Settings.serializer()) ?: Settings()).withoutSignIn(),
-                read(File(folder, "answers.json"), MatchAnswers.serializer()) ?: MatchAnswers(),
-                history(read(File(folder, "records.json"), SyncRecords.serializer())?.upgraded() ?: SyncRecords()),
-                sent(read(File(folder, "uploads.json"), UploadRecords.serializer()) ?: UploadRecords()),
+        fun of(folder: File): StoredData {
+            val unreadable = mutableListOf<String>()
+
+            fun <T> stored(
+                name: String,
+                serializer: KSerializer<T>,
+            ): T? {
+                val file = File(folder, name)
+                return read(file, serializer).also { if (it == null && file.isFile) unreadable += name }
+            }
+            return StoredData(
+                (stored(DataFolder.SETTINGS, Settings.serializer()) ?: Settings()).withoutSignIn(),
+                stored("answers.json", MatchAnswers.serializer()) ?: MatchAnswers(),
+                history(stored("records.json", SyncRecords.serializer())?.upgraded() ?: SyncRecords()),
+                sent(stored("uploads.json", UploadRecords.serializer()) ?: UploadRecords()),
+                unreadable,
             )
+        }
 
         internal fun <T> read(
             file: File,
