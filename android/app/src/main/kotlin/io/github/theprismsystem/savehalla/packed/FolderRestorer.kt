@@ -26,6 +26,7 @@ class FolderRestorer(
         val files = saves.of(request.collect.game)
         var isWhole = false
         return try {
+            if (FolderUnit.isLocked(unit)) return RestoreResult.Refused(Refusal.SignedElsewhere)
             FolderUnit.read(unit, files) { incoming ->
                 // This reads all of the unit, so a damaged one is known before anything is written.
                 val hash = FolderUnit.contentHash(incoming)

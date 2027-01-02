@@ -24,9 +24,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If Pocket Native has not moved a save from an older version yet, SaveHalla now leaves that game alone and
   tells you to open Pocket Native.
 - SaveHalla no longer puts the large game data of Monster Hunter Freedom Unite (Europe) and Metal Gear Solid:
-  Peace Walker (USA) in the PSP save. After the update, it uploads the save of each of these games one more
-  time, without this data. Update SaveHalla on all your devices before you sync these games again.
-- If another app uploaded an Xbox save in a form that X1 BOX cannot use, SaveHalla now tells you.
+  Peace Walker (USA) in the PSP save. The next time that you save in one of these games, SaveHalla uploads the
+  save without this data. Update SaveHalla on all your devices before you sync these games again.
+- If another app uploaded an Xbox save in a form that SaveHalla cannot use, SaveHalla now tells you and does not
+  change the save on the device.
 
 ## [0.1.0-beta.1] - 2027-01-02
 

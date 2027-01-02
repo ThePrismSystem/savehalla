@@ -50,10 +50,10 @@ sealed interface Refusal {
             "The shared card already has ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
     }
 
-    /** Another client uploaded an Xbox save whose signatures have to be made again for this console. */
+    /** Another client uploaded an Xbox save with signatures that no console has, to be made again for this one. */
     data object SignedElsewhere : Refusal {
         override val message get() =
-            "Another app uploaded this Xbox save in a form that X1 BOX can't use, and SaveHalla can't change it"
+            "Another app uploaded this Xbox save in a form that SaveHalla can't use"
     }
 
     /** [code] is the name of any other of sigil's errors. */
