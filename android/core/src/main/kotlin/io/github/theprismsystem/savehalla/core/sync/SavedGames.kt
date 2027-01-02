@@ -78,13 +78,6 @@ internal class SavedGames(
                     ownerless(claims, claims - shelf.all.flatMap { area.claimsOf(it, claims) }.toSet())
                 }.distinct()
                 .sorted()
-        if (stores.records
-                .read()
-                .withoutFile[pkg]
-                .orEmpty() == missing
-        ) {
-            return
-        }
         stores.records.update { all ->
             val others = all.withoutFile - pkg
             all.copy(withoutFile = if (missing.isEmpty()) others else others + (pkg to missing))

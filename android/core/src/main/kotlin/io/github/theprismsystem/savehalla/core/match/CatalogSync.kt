@@ -63,8 +63,8 @@ class CatalogSync(
      */
     suspend fun refreshSaved(states: Boolean = true) {
         try {
-            val saved = client.savedRoms(states) + if (states) emptySet() else store.read().saved
-            if (saved != store.read().saved) store.update { it.copy(saved = saved) }
+            val saved = client.savedRoms(states)
+            store.update { it.copy(saved = if (states) saved else saved + it.saved) }
         } catch (e: RommException.Unauthorized) {
             throw e
         } catch (_: RommException) {

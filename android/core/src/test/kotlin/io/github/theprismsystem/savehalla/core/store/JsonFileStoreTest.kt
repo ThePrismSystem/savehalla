@@ -47,6 +47,19 @@ class JsonFileStoreTest {
     }
 
     @Test
+    fun anUpdateThatChangesNothingWritesNothing() {
+        var told = 0
+        val telling = JsonFileStore(file, Counter.serializer(), onWrite = { told++ }) { Counter() }
+        assertEquals(Counter(), telling.update { it.copy(count = 0) })
+        assertFalse(file.exists())
+        telling.update { it.copy(count = 1) }
+        val before = Files.readAttributes(file.toPath(), "fileKey,lastModifiedTime")
+        telling.update { it.copy(count = 1) }
+        assertEquals(before, Files.readAttributes(file.toPath(), "fileKey,lastModifiedTime"))
+        assertEquals(1, told)
+    }
+
+    @Test
     fun roundTrips() {
         store.write(Counter(7))
         assertEquals(Counter(7), JsonFileStore(file, Counter.serializer()) { Counter() }.read())
