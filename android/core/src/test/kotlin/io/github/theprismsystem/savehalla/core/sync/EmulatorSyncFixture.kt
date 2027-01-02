@@ -151,6 +151,9 @@ abstract class EmulatorSyncFixture {
 
     protected var roms = mutableListOf(rom(7, "47534845"))
     protected var platformCalls = 0
+
+    /** How often a sync asked for one of RomM's games by its ID. */
+    protected var romCalls = 0
     protected var catalogFailure: RommException? = null
     protected var savedFailure: RommException? = null
     protected val source =
@@ -176,6 +179,8 @@ abstract class EmulatorSyncFixture {
                 val slug = (listOf("ngc", "psx", "gba", "nds", "ps2", "wii") + MORE_PLATFORMS)[platformId - 1]
                 return RomPage(roms.filter { it.platformSlug == slug }.drop(offset).take(limit), null)
             }
+
+            override suspend fun rom(id: Int) = roms.find { it.id == id }.also { romCalls++ }
 
             override suspend fun savedRoms(states: Boolean): Set<Int> {
                 savedFailure?.let { throw it }

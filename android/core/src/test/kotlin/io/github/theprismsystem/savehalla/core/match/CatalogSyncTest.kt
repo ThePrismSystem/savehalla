@@ -38,6 +38,7 @@ class CatalogSyncTest {
         private val sendTotal: Boolean = true,
         private val down: Boolean = false,
         private val saved: () -> Set<Int> = { emptySet() },
+        private val now: Map<Int, CatalogRom> = emptyMap(),
         private val onRequest: suspend (Int) -> Unit = {},
     ) : CatalogSource {
         override suspend fun platforms(): List<RommPlatform> {
@@ -57,6 +58,8 @@ class CatalogSyncTest {
             val items = (offset until minOf(offset + limit, count)).map { rom(platformId * 10_000 + it, platform.slug) }
             return RomPage(items, if (sendTotal) count else null)
         }
+
+        override suspend fun rom(id: Int): CatalogRom? = now[id]
 
         override suspend fun savedRoms(states: Boolean): Set<Int> = saved()
     }
@@ -85,6 +88,28 @@ class CatalogSyncTest {
             saved = { throw RommException.Unauthorized() }
             assertFailsWith<RommException.Unauthorized> { catalogs.refreshSaved() }
             Unit
+        }
+
+    @Test
+    fun rommIsAskedWhetherItsGamesAreStillTheSame() =
+        runBlocking {
+            val now = mutableMapOf<Int, CatalogRom>()
+            val catalogs = CatalogSync(FakeRomm(mapOf(ngc to 20), now = now), store())
+            val known = catalogs.refresh(setOf("gamecube")).roms.associateBy { it.id }
+            now += known
+            assertEquals(true, catalogs.stillHas(setOf(10_000, 10_001)))
+            assertEquals(false, catalogs.stillHas(known.keys), "the whole list is quicker to read")
+            val game = known.getValue(10_000)
+            now[10_000] = game.copy(name = "A better name")
+            assertEquals(true, catalogs.stillHas(setOf(10_000)))
+            val others =
+                listOf(game.copy(titleId = "T9"), game.copy(fsName = "b"), game.copy(platformSlug = "wii"), null)
+            others.forEach {
+                if (it == null) now -= 10_000 else now[10_000] = it
+                assertEquals(false, catalogs.stillHas(setOf(10_000)))
+            }
+            now[5] = game.copy(id = 5)
+            assertEquals(false, catalogs.stillHas(setOf(5)))
         }
 
     private companion object {
@@ -345,6 +370,8 @@ class CatalogSyncTest {
             requests += Triple(platformId, offset, limit)
             return RomPage(pages.getOrElse(requests.size - 1) { emptyList() }.map { rom(it, "ngc") }, total)
         }
+
+        override suspend fun rom(id: Int): CatalogRom? = null
 
         override suspend fun savedRoms(states: Boolean): Set<Int> = emptySet()
     }
