@@ -54,7 +54,7 @@ class SavedGamesTest : ShippedSyncFixture() {
     private fun syncDolphin(mode: SyncMode = SyncMode.TWO_WAY): SyncResult.Ran {
         put("$dolphinHome/Config/Dolphin.ini", "[Core]\nSlotA = 8\n")
         settings.update { it.copy(watched = setOf(dolphinPkg), mode = mode) }
-        return assertIs<SyncResult.Ran>(sync(definitions, forPackage = dolphinPkg))
+        return assertIs<SyncResult.Ran>(sync(definitions, forPackage = dolphinPkg, twoWay = twoWay()))
     }
 
     private fun found(): Map<String, LocalGame> =

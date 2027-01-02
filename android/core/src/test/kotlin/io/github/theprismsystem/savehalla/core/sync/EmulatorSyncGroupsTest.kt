@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
@@ -189,6 +190,32 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
         stores.answers.update { it.insteadOfOthers(copy.path, 9) }
         raSync()
         assertEquals(listOf(copy.path), requests.map { it.contentPath })
+    }
+
+    /** The listing that stopped short hides the save, so the other file looks like the only one with one. */
+    @Test
+    fun aCutFolderOfOneCoreKeepsTheQuestionAboutItsGame() {
+        val game = retroArchGame()
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        val copy = File(games, "Quest (Europe).gba").apply { writeText("rom 2") }
+        identities[copy.name] = quest
+        File(raData, "info/vba_libretro.info").writeText("corename = \"VBA\"\n")
+        File(raData, "content_history.lpl").writeText(
+            "{\"items\":[{\"path\":\"${game.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}," +
+                "{\"path\":\"${copy.path}\",\"core_path\":\"/cores/vba_libretro_android.so\"}]}",
+        )
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
+        File(ra, "saves/mGBA/Quest (USA).srm").delete()
+        write("saves/VBA/Quest (Europe).srm", under = ra)
+        val asked = Conflict(game.path, 9, raPkg, remoteId = 70)
+        records.update { it.withConflict(asked) }
+        cutFolders += "${ra.path}/saves/mGBA"
+        sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
+        assertEquals(asked, records.read().conflicts[asked.key])
+        cutFolders.clear()
+        sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
+        assertEquals(null, records.read().conflicts[asked.key])
     }
 
     @Test

@@ -12,6 +12,8 @@ internal object OneFilePerRom {
     data class Settled(
         val leftOut: Set<String> = emptySet(),
         val ask: List<String> = emptyList(),
+        /** Every file was seen, so this stays so until one changes. */
+        val isSure: Boolean = true,
     )
 
     /**

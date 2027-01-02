@@ -4,7 +4,9 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
+import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
 
 /**
@@ -27,6 +29,23 @@ internal fun BackupPlan.withoutOld(
             },
         states = states.filterNot { isOld(it, run, records) },
     )
+
+/**
+ * What of this plan goes up in two-way sync while it can't be weighed against what RomM has. States wait: RomM
+ * keeps one per name, and a newer one there would be lost. So do the saves that the player is asked about. RomM
+ * would refuse them, which takes away the question's details and the player's answer.
+ */
+internal fun BackupPlan.unweighed(
+    run: EmulatorRun,
+    records: SyncRecords,
+): BackupPlan {
+    val asked =
+        records.conflicts.keys
+            .filter { it.statePath == null && it.game.pkg == run.pkg }
+            .map { it.game.path }
+    val kept = withoutOld(run, records.forPackage(run.pkg))
+    return kept.copy(collect = kept.collect.filter { it.game.path !in asked }, states = emptyList())
+}
 
 /** The path of a state can change with its folder, so it goes by its file name, as in RomM. */
 private fun isOld(

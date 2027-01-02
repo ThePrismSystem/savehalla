@@ -39,17 +39,14 @@ internal class GroupedRun(
         val plan = planWithNewGames(watch)
         val short = cut + watch.cut
         val places = placesOf(plan)
-        val saved = (plan as? CorePlan.Groups)?.waiting.orEmpty() + gamesToPull()
+        val groups = plan as? CorePlan.Groups
+        val saved = groups?.waiting.orEmpty() + gamesToPull()
         stores.records.update { all ->
-            val noCore = (plan as? CorePlan.Groups)?.noCore.orEmpty().filter { it in saved }
+            val noCore = groups?.noCore.orEmpty().filter { it in saved }
             all.copy(
                 ownSync = if (plan == CorePlan.SyncsItself) all.ownSync + pkg else all.ownSync - pkg,
                 noCore = all.noCore.filter { it.pkg != pkg }.toSet() + noCore.map { GameKey(pkg, it) },
-                leftOut =
-                    all.leftOutIn(
-                        pkg,
-                        (plan as? CorePlan.Groups)?.leftOut.orEmpty().filterKeys { it in saved },
-                    ),
+                leftOut = all.leftOutIn(pkg, groups?.leftOut.orEmpty().filterKeys { it in saved }),
             )
         }
         return when (plan) {
@@ -62,7 +59,7 @@ internal class GroupedRun(
                 val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
                 stores.noteFolders(pkg, places.map(SyncPlace::folder).toSet() + moved + root, runner.stop)
                 val settled = sync.settleAcross(places, all, pkg, access)
-                stores.dropQuestions(pkg, settled.leftOut)
+                if (settled.isSure) stores.dropQuestions(pkg, settled.leftOut)
                 val results = mutableListOf<SyncResult.Ran>()
                 val waiting = places.map { it.copy(leftOut = settled.leftOut, cut = short) }.iterator()
                 // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
