@@ -112,6 +112,9 @@ data class RommSave(
     val played: Played? = null,
 )
 
+/** The order in which RomM got saves, the newest last. RomM itself compares the IDs of two with the same time too. */
+internal val NEWEST_LAST: Comparator<RommSave> = compareBy({ it.updatedAt }, { it.id })
+
 /** RomM keeps one state per file name and game, and replaces it when that name is uploaded again. */
 data class RommState(
     val id: Int,

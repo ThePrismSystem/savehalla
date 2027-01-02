@@ -115,7 +115,7 @@ class RommClient(
     override suspend fun stored(upload: SaveUpload): RommSave? =
         sync
             .saves(listOf(upload.romId), upload.slot, upload.deviceId)
-            .maxWithOrNull(compareBy<RommSave> { it.updatedAt }.thenBy { it.id })
+            .maxWithOrNull(NEWEST_LAST)
             ?.takeIf {
                 it.originDeviceId == upload.deviceId && it.contentHash.equals(upload.contentHash, ignoreCase = true)
             }
