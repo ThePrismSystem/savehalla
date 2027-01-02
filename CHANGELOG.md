@@ -6,6 +6,28 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings now has a Licences page. It names all the software in SaveHalla, with its licences.
+- The Emulators screen now names systems in RetroArch that SaveHalla cannot back up yet, such as SNES and NES.
+- If SaveHalla cannot find the game file of a save, the Status screen now tells you, and tells you what to do.
+
+### Changed
+
+- On the questions about two different saves, A now gives the answer that you select with the D-pad. Before, A
+  always used the save in RomM. If you select nothing, it still does.
+- The Status screen and the notification no longer say that every save on the device is in RomM. They now say
+  this only of the saves that SaveHalla found a game for.
+- On a narrow screen, choices that do not fit beside each other are now below each other.
+
+### Fixed
+
+- If the storage of the device is full, SaveHalla now tells you. Before, it closed when you changed a setting
+  or answered a question.
+- The Status screen now notices when the root helper stops, also if the notification is off.
+- If you turn off an emulator, SaveHalla no longer counts its open questions about two different saves.
+- If the device has no page to let SaveHalla install updates, SaveHalla now tells you. Before, it closed.
+
 ## [0.1.0-beta.1] - 2027-01-02
 
 ### Added
