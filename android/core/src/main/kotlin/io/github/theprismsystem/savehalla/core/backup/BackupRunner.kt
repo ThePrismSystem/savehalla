@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.backup
 
+import io.github.theprismsystem.savehalla.core.files.withTemp
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -113,13 +114,10 @@ class BackupRunner(
     ): Boolean {
         val identity = target.game.identity?.takeIf { remote.contentHash != null } ?: return false
         val layout = emulator.definition.layout
-        val unit = File(environment.tempDir.apply { mkdirs() }, "same-$layout-${target.romId}")
         val result =
-            try {
+            environment.tempDir.withTemp("same-$layout-${target.romId}") { unit ->
                 val request = emulator.collectRequest(target, identity, settings().profiles, records.read())
                 collector.collect(request, unit)
-            } finally {
-                unit.delete()
             }
         val collected = result as? CollectResult.Collected
         val unowned = collected?.unowned ?: (result as? CollectResult.NoSaves)?.unowned
