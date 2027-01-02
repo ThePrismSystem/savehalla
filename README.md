@@ -223,18 +223,13 @@ saves.
 
 ## Status
 
-SaveHalla is a beta version, and it can have bugs. All three phases of the design are complete.
+SaveHalla is a beta version, and it can have bugs.
 SaveHalla backs up saves and save states to RomM, and copies newer ones to the device with two-way
 sync. It restores older saves, and it can upload games that RomM does not have.
 
 Start in Back up only mode. This mode does not change the saves on the device unless you restore one or
 use one in another emulator, one time or each time it changes.
 Use it until you know that SaveHalla works correctly with your emulators.
-
-The first design is in
-[docs/superpowers/specs/2026-12-22-savehalla-design.md](docs/superpowers/specs/2026-12-22-savehalla-design.md)
-and the plans are in [docs/superpowers/plans/](docs/superpowers/plans/). They are from before the work
-that they describe, and the app changed after that. For the current app, read the two guides above.
 
 ## Development
 
