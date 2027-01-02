@@ -18,14 +18,10 @@ internal fun SyncStores.noteLeftOut(
     targets: List<GameTarget>,
     shared: Set<String>,
 ) {
-    val known = records.read()
-    val now =
-        known.leftOutIn(
-            pkg,
-            targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID } +
-                shared.associateWith { LeftOut.SHARED_FOLDER },
-        )
-    if (now != known.leftOut) records.update { it.copy(leftOut = now) }
+    val reasons =
+        targets.filter { it.game.identity == null }.associate { it.game.path to LeftOut.NO_ID } +
+            shared.associateWith { LeftOut.SHARED_FOLDER }
+    records.update { it.copy(leftOut = it.leftOutIn(pkg, reasons)) }
 }
 
 /** As [noteLeftOut] for one of several groups, which leaves the notes of the others. */

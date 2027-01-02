@@ -84,12 +84,14 @@ class JsonFileStore<T>(
         onWrite()
     }
 
-    /** Reads, changes and writes the value with no other update in between. Returns the new value. */
+    /**
+     * Reads, changes and writes the value with no other update in between. Returns the new value. One that changes
+     * nothing writes nothing, and [onWrite] doesn't hear of it.
+     */
     fun update(block: (T) -> T): T =
         synchronized(lock) {
-            val next = block(read())
-            write(next)
-            next
+            val now = read()
+            block(now).also { if (it != now) write(it) }
         }
 
     private fun decoded(from: File): T? = decode(serializer, from.readText(), upgrade)
@@ -110,7 +112,8 @@ class JsonFileStore<T>(
             saved.also(::write)
         } else {
             onReset(file)
-            default()
+            // Kept at once, or every read until the next change would be a reset again.
+            default().also(::write)
         }
     }
 

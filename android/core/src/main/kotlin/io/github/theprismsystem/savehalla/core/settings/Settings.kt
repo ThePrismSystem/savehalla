@@ -42,6 +42,8 @@ data class Settings(
     val uploadGames: Boolean = false,
     /** What RomM allowed at the last sign-in. */
     val scopes: Set<String> = emptySet(),
+    /** When the sign-in ends, where the player set an end for it in RomM. */
+    val signInEndsAtMs: Long? = null,
     /** The RetroArch cores the player said they use. */
     val coreAnswers: CoreAnswers = CoreAnswers(),
     /** Install new versions of SaveHalla without asking, and show what changed after. */
@@ -49,6 +51,10 @@ data class Settings(
     /** The games whose save is kept the same in all their emulators. */
     val sameSaves: SameSaves = SameSaves(),
 ) {
+    /** Whether the sign-in ends within days of [now], so the player can sign in again before backups stop. */
+    fun signInEndsSoon(now: Long): Boolean =
+        signedIn != null && signInEndsAtMs?.let { it - now < SIGN_IN_WARNING_MS } == true
+
     /** The platforms of the emulators the player watches. */
     fun watchedPlatforms(definitions: List<EmulatorDefinition>): Set<String> =
         definitions.filter { definition -> definition.packages.any { it in watched } }.flatMap { it.platforms }.toSet()
@@ -129,6 +135,8 @@ data class Settings(
     companion object {
         /** The choices the versions setting offers. Null is "No limit", which leaves it to RomM. */
         val KEEP_CHOICES: List<Int?> = listOf(null, 3, 5, 10, 20, 50)
+
+        private const val SIGN_IN_WARNING_MS = 7L * 24 * 60 * 60 * 1000
 
         /** The slot Argosy and RomM's own device sync treat as a game's current save. */
         const val SHARED_SLOT = "autosave"

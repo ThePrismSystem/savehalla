@@ -76,7 +76,7 @@ internal class SavesWithoutGame(
             }.map { it.title }
 }
 
-/** Notes the games of [pkg] [withoutFile] and its other [saves], unless they are as noted before. */
+/** Notes the games of [pkg] [withoutFile] and its other [saves]. */
 private fun JsonFileStore<SyncRecords>.noteLists(
     pkg: String,
     withoutFile: List<String>,
@@ -84,14 +84,13 @@ private fun JsonFileStore<SyncRecords>.noteLists(
 ) {
     fun Map<String, List<String>>.with(names: List<String>) = if (names.isEmpty()) this - pkg else this + (pkg to names)
 
-    fun SyncRecords.noted() =
-        copy(
-            withoutFile = this.withoutFile.with(withoutFile),
-            savesWithoutGame = savesWithoutGame.with(saves.withoutGame),
-            savesOfOtherSystems = savesOfOtherSystems.with(saves.ofOtherSystems),
+    update { all ->
+        all.copy(
+            withoutFile = all.withoutFile.with(withoutFile),
+            savesWithoutGame = all.savesWithoutGame.with(saves.withoutGame),
+            savesOfOtherSystems = all.savesOfOtherSystems.with(saves.ofOtherSystems),
         )
-    val now = read()
-    if (now.noted() != now) update { it.noted() }
+    }
 }
 
 internal fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {

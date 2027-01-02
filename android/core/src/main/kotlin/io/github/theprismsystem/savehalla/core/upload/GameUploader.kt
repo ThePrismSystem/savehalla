@@ -62,7 +62,7 @@ class GameUploader(
         val noPlatform = HashMap<String, String>()
         val sent = mutableListOf<Pair<String, Int>>()
         for (game in lacking(games, current, stopped)) {
-            val platform = platforms.firstOrNull { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
+            val platform = platformOf(game, platforms)
             if (platform == null) {
                 noPlatform[game.path] = game.platform.orEmpty()
             } else if (filesOf(game)?.let { send(game, platform.id, it) } == true) {
@@ -91,7 +91,7 @@ class GameUploader(
             records
                 .read()
                 .games.values
-                .any { it.rest.isNotEmpty() }
+                .any { it.rest.isNotEmpty() && it.stalled < MAX_STALLED }
         return UploadSummary(paths.toList(), (scanned && paths.isNotEmpty()) || tracksWaiting)
     }
 
@@ -149,7 +149,11 @@ class GameUploader(
         files: List<File>,
     ): Boolean {
         val first = files.first()
-        val taken = upload(game.path, GameUpload(platformId, first))
+        val before = records.read()
+        val mayBeThere =
+            game.path in before.stopped ||
+                before.failed[game.path]?.let { it.mayBeThere && it.fileName == first.name } == true
+        val taken = upload(game.path, GameUpload(platformId, first), mayBeThere)
         if (taken) {
             val record = UploadRecord(game.size, game.mtimeMs, platformId, first.name, files.drop(1).map { it.name })
             records.update { it.copy(games = it.games + (game.path to record)) }
@@ -166,47 +170,52 @@ class GameUploader(
         val slugs = platforms.associate { it.id to it.slug }
         val known = records.read()
         for ((path, record) in known.games.filterKeys(which)) {
-            val rom =
-                slugs[record.platformId]?.let { slug ->
-                    current.onPlatform(slug).firstOrNull {
-                        it.fsName ==
-                            record.fileName
-                    }
-                }
-            if (rom != null) {
+            val rom = slugs[record.platformId]?.let { known.gameOf(record, current.onPlatform(it)) }
+            if (rom == null) {
+                if (record.rest.isNotEmpty()) change(path) { it.copy(stalled = it.stalled + 1) }
+            } else {
+                // Noted before the first track goes: from then on RomM has the game under another name.
+                change(path) { it.copy(romId = rom.id) }
                 val folder = File(path).parentFile
                 val left =
                     record.rest.dropWhile {
                         val track = File(folder, it)
                         known.failed[path]?.stands(track) != true &&
-                            upload(path, GameUpload(record.platformId, track, romId = rom.id))
+                            upload(path, GameUpload(record.platformId, track, romId = rom.id), mayBeThere = true)
                     }
-                records.update { all ->
-                    all.copy(
-                        games =
-                            all.games + (path to record.copy(rest = left, waitingForScan = false)),
-                    )
-                }
+                val stalled = if (left.isEmpty() || left.size < record.rest.size) 0 else record.stalled + 1
+                change(path) { it.copy(rest = left, waitingForScan = false, stalled = stalled) }
             }
         }
     }
 
+    private fun change(
+        path: String,
+        to: (UploadRecord) -> UploadRecord,
+    ) = records.update { all -> all.copy(games = all.games + (path to to(all.games.getValue(path)))) }
+
     private suspend fun upload(
         path: String,
         upload: GameUpload,
+        mayBeThere: Boolean,
     ): Boolean {
         // Sent anyway, a file that's gone would arrive empty.
         if (!upload.file.isFile) return note(path, upload.file, "${upload.file.name} is gone", again = true)
         uploading(path)
         records.update { it.copy(stopped = it.stopped + path) }
         return try {
-            uploads.uploadGame(upload) {}
-            records.update { it.copy(failed = it.failed - path, stopped = it.stopped - path) }
-            true
+            if (uploads.uploadGame(upload) {} || mayBeThere) {
+                records.update { it.copy(failed = it.failed - path, stopped = it.stopped - path) }
+                true
+            } else {
+                note(path, upload.file, OTHER_FILE, again = true)
+            }
         } catch (e: RommException.Unauthorized) {
             throw e
+        } catch (e: RommException.Blocked) {
+            note(path, upload.file, e.message.orEmpty(), again = true)
         } catch (e: RommException) {
-            note(path, upload.file, e.message.orEmpty(), e.retryable)
+            note(path, upload.file, e.message.orEmpty(), e.retryable, mayBeThere = e.retryable)
         } catch (_: IOException) {
             note(path, upload.file, "SaveHalla couldn't read ${upload.file.name}", again = true)
         } finally {
@@ -220,8 +229,9 @@ class GameUploader(
         file: File,
         reason: String,
         again: Boolean,
+        mayBeThere: Boolean = false,
     ): Boolean {
-        val failure = UploadFailure(reason, file.name, file.length(), file.lastModified(), again)
+        val failure = UploadFailure(reason, file.name, file.length(), file.lastModified(), again, mayBeThere)
         records.update { it.copy(failed = it.failed + (path to failure), stopped = it.stopped - path) }
         return false
     }
@@ -229,7 +239,20 @@ class GameUploader(
     private companion object {
         /** Runs started together, such as the twice-daily one and one asked for, would send the same games. */
         val oneRun = Mutex()
+        const val OTHER_FILE = "RomM has another file with this name"
+
+        /** Runs without a track sent before the games wait for the next ordinary run. */
+        const val MAX_STALLED = 4
         const val MISSING_TRACK = "A track its disc sheet names is missing"
         const val UNREAD_SHEET = "Its disc sheet can't be read"
     }
 }
+
+/** RomM's platform for [game]. One for a part of its system, such as the DSi, only when there is no other. */
+private fun platformOf(
+    game: LocalGame,
+    platforms: List<RommPlatform>,
+): RommPlatform? =
+    platforms
+        .filter { PlatformSlugs.same(it.slug, game.platform.orEmpty()) }
+        .minByOrNull { PlatformSlugs.isOffshoot(it.slug) }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -84,19 +85,25 @@ class GameUploaderTest {
         val entered = CompletableDeferred<Unit>()
         var gate: CompletableDeferred<Unit>? = null
 
-        override suspend fun platforms() =
-            listOf(RommPlatform(3, "gba", "Game Boy Advance"), RommPlatform(5, "psx", "PlayStation"))
+        var platforms = listOf(RommPlatform(3, "gba", "Game Boy Advance"), RommPlatform(5, "psx", "PlayStation"))
+
+        /** The names RomM has a file of. */
+        val there = mutableSetOf<String>()
+
+        override suspend fun platforms() = platforms
 
         override suspend fun uploadGame(
             upload: GameUpload,
             progress: (Long) -> Unit,
-        ) {
+        ): Boolean {
             fail?.let { throw it }
             failFor?.let { (name, e) -> if (upload.fileName == name) throw e }
             entered.complete(Unit)
             gate?.await()
+            if (upload.fileName in there) return false
             sent += "${upload.platformId} ${upload.fileName} ${upload.romId}"
             progress(upload.file.length())
+            return true
         }
 
         override suspend fun scan(platformIds: List<Int>): Boolean {
@@ -456,5 +463,130 @@ class GameUploaderTest {
         file.mkdirs()
         run(sheet)
         assertEquals(UploadNote.Failed("Its disc sheet can't be read", again = true), noteFor(sheet))
+    }
+
+    private fun disc(
+        name: String = "Game",
+        folder: String = "",
+    ): LocalGame {
+        listOf("one", "two").forEach { track ->
+            File(dir, "games/$folder$name ($track).bin").also { it.parentFile.mkdirs() }.writeText(track)
+        }
+        val sheet = listOf("one", "two").joinToString("") { "FILE \"$name ($it).bin\" BINARY\n" }
+        return game("$folder$name.cue", "psx", text = sheet)
+    }
+
+    private fun recordOf(game: LocalGame) = records.read().games.getValue(game.path)
+
+    /** RomM makes a folder of the sheet when the first track arrives, and names it without the ending. */
+    @Test
+    fun aDiscCutOffBetweenItsTracksIsCompleted() {
+        val cue = disc()
+        run(cue)
+        catalog = RommCatalog(listOf(rom(40, "Game.cue", "psx")))
+        uploads.failFor = "Game (two).bin" to RommException.Unreachable(IOException("wifi"))
+        assertTrue(run(cue).followUp)
+        assertEquals(listOf("Game (two).bin"), recordOf(cue).rest)
+        uploads.failFor = null
+        catalog = RommCatalog(listOf(rom(40, "Game", "psx")))
+        assertFalse(run(cue).followUp)
+        assertEquals(listOf("5 Game.cue null", "5 Game (one).bin 40", "5 Game (two).bin 40"), uploads.sent)
+    }
+
+    /** Beta.1 didn't keep RomM's ID. */
+    @Test
+    fun aDiscLeftIncompleteByAnEarlierVersionIsCompleted() {
+        val cue = disc()
+        val left = UploadRecord(cue.size, cue.mtimeMs, 5, "Game.cue", listOf("Game (two).bin"))
+        records.write(UploadRecords(games = mapOf(cue.path to left)))
+        catalog = RommCatalog(listOf(rom(40, "Game", "psx").copy(sizes = setOf(cue.size, 900))))
+        run(cue)
+        assertEquals(listOf("5 Game (two).bin 40"), uploads.sent)
+        // Not when that folder has another sheet.
+        records.write(UploadRecords(games = mapOf(cue.path to left)))
+        catalog = RommCatalog(listOf(rom(40, "Game", "psx").copy(sizes = setOf(1, 900))))
+        run(cue)
+        assertEquals(1, uploads.sent.size)
+    }
+
+    @Test
+    fun tracksAreNotSentToAGameThatTwoFilesCanBe() {
+        val (one, two) = listOf(disc(folder = "a/"), disc(folder = "b/"))
+        val record = UploadRecord(one.size, one.mtimeMs, 5, "Game.cue", listOf("Game (one).bin"))
+        records.write(UploadRecords(games = mapOf(one.path to record, two.path to record)))
+        catalog = RommCatalog(listOf(rom(40, "Game.cue", "psx")))
+        run(one, two)
+        assertEquals(emptyList(), uploads.sent)
+    }
+
+    @Test
+    fun aDiscThatNeverGetsOnStopsTheEarlyRuns() {
+        val cue = disc()
+        run(cue)
+        assertEquals(listOf(true, true, true, false, false), List(5) { run(cue).followUp })
+        // Once its game turns up, it goes on.
+        catalog = RommCatalog(listOf(rom(40, "Game.cue", "psx")))
+        uploads.failFor = "Game (one).bin" to RommException.Http(413, null)
+        assertFalse(run(cue).followUp)
+        uploads.failFor = null
+        File(dir, "games/Game (one).bin").writeText("smaller")
+        run(cue)
+        assertEquals(emptyList(), recordOf(cue).rest)
+        assertEquals(0, recordOf(cue).stalled)
+    }
+
+    @Test
+    fun aFileRommHasUnderTheSameNameIsNotTakenForSent() {
+        val eboot = game("Quest.gba", "gba")
+        uploads.there += "Quest.gba"
+        assertEquals(emptyList(), run(eboot).uploaded)
+        assertEquals(UploadNote.Failed("RomM has another file with this name", again = true), noteFor(eboot))
+        assertEquals(emptyMap(), records.read().games)
+        // Once the player has removed that one, this one goes.
+        uploads.there.clear()
+        assertEquals(listOf(eboot.path), run(eboot).uploaded)
+    }
+
+    @Test
+    fun aFileThatArrivedWithoutAnAnswerCountsAsSent() {
+        val quest = game("Quest.gba", "gba")
+        uploads.fail = RommException.Unreachable(SocketTimeoutException("timeout"))
+        run(quest)
+        uploads.fail = null
+        uploads.there += "Quest.gba"
+        assertEquals(listOf(quest.path), run(quest).uploaded)
+        // So does one whose run ended while it was sent.
+        records.write(UploadRecords(stopped = setOf(quest.path)))
+        assertEquals(listOf(quest.path), run(quest).uploaded)
+    }
+
+    @Test
+    fun aFirewallsRefusalIsTriedAgain() {
+        val quest = game("Quest.gba", "gba")
+        uploads.fail = RommException.Blocked()
+        run(quest)
+        assertEquals(true, (noteFor(quest) as UploadNote.Failed).again)
+        uploads.fail = null
+        assertEquals(listOf(quest.path), run(quest).uploaded)
+    }
+
+    @Test
+    fun aGameGoesToItsSystemRatherThanAPartOfIt() {
+        val dsi = RommPlatform(8, "nintendo-dsi", "Nintendo DSi")
+        uploads.platforms = listOf(dsi, RommPlatform(9, "nds", "Nintendo DS"))
+        run(game("Quest.nds", "nds"))
+        assertEquals(listOf("9 Quest.nds null"), uploads.sent)
+        uploads.platforms = listOf(dsi)
+        run(game("Other.nds", "nds"))
+        assertEquals("8 Other.nds null", uploads.sent.last())
+    }
+
+    /** RomM can have it under its folder's name. Sent, it would be there twice. */
+    @Test
+    fun aDiscRommHasTheSheetOfWaitsForTheAnswer() {
+        val cue = disc(name = "disc")
+        catalog = RommCatalog(listOf(rom(40, "Crazy Taxi", "psx", setOf("md5-disc.cue"))))
+        run(cue)
+        assertEquals(emptyList(), uploads.sent)
     }
 }

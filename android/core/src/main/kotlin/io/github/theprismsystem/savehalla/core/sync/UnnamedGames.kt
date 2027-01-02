@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
+import io.github.theprismsystem.savehalla.core.match.Regions
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.match.TitleIds
 import io.github.theprismsystem.savehalla.core.match.TitleKey
@@ -56,7 +57,7 @@ internal class UnnamedGames(
         val id = file.takeIf(::isNameless)?.let(::idsFor)?.singleOrNull()
         val inName = platformOf(file)?.let { TitleIds.inName(it, file.fileName) } != null
         val rom = roms.singleOrNull()?.takeIf { TitleIds.of(it).equals(id, ignoreCase = true) }
-        val sameKind = rom?.let { it.allRegions.isEmpty() == TitleKey.regions(file.fileName).isEmpty() } == true
+        val sameKind = rom?.let { it.allRegions.isEmpty() == Regions.inName(file.fileName).isEmpty() } == true
         return id?.takeIf { inName || sameKind }
     }
 
@@ -95,12 +96,12 @@ internal class UnnamedGames(
     /** The IDs [file] can have, going by its name, else by its title. */
     private fun idsFor(file: LocalGame): List<String> {
         val platform = platformOf(file) ?: return emptyList()
-        val regions = TitleKey.regions(file.fileName)
+        val regions = Regions.inName(file.fileName)
         val byTitle = {
             titlesOf(file.fileName)
                 .filter { titles[it] == 1 }
                 .flatMap { known.getValue(platform)[it].orEmpty() }
-                .filter { TitleKey.sameRegion(regions, it.regions) }
+                .filter { Regions.canBeSame(regions, it.regions) }
                 .map { it.id }
         }
         return (TitleIds.inName(platform, file.fileName)?.let(::listOf) ?: byTitle())
@@ -130,7 +131,7 @@ internal class UnnamedGames(
             }
         val here =
             shelf.updatesAndDlc.filter { PlatformSlugs.same(it.platform.orEmpty(), platform) }.flatMap { file ->
-                titlesOf(file.fileName).map { it to Known(file.titleId, TitleKey.regions(file.fileName)) }
+                titlesOf(file.fileName).map { it to Known(file.titleId, Regions.inName(file.fileName)) }
             }
         return (inRomm + here).groupBy({ it.first }, { it.second })
     }

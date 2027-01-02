@@ -463,4 +463,88 @@ class MatcherTest {
         val update = switchRom(2, name, zelda).copy(sizes = setOf(10))
         assertEquals(MatchResult.Matched(base, MatchedBy.ID), match(switch(name, zelda), base, update))
     }
+
+    /** A sheet names tracks, and many games have the very same one. */
+    private fun sheet(
+        path: String = "/games/Sonic/disc.gdi",
+        titleId: String = "MK-51000",
+    ) = LocalGame(path, 90, 1, "dreamcast", GameIdentity("dreamcast", titleId, titleId, titleId, 0), hashes)
+
+    private fun dreamcastRom(
+        id: Int,
+        name: String,
+        titleId: String? = null,
+    ) = CatalogRom(id, name, name, "dc", titleId, emptyList(), null, setOf(hashes.md5, hashes.sha1), setOf(90, 1000))
+
+    @Test
+    fun theHashOfASheetOnlyLeadsToAQuestion() {
+        val taxi = dreamcastRom(1, "Crazy Taxi")
+        listOf("disc.gdi", "disc.CUE", "disc.m3u").forEach { name ->
+            val file = sheet("/games/Sonic/$name")
+            assertEquals(MatchResult.NotInRomm, match(file, dreamcastRom(1, "Crazy Taxi", "MK-51035")), name)
+            assertEquals(MatchResult.Several(listOf(taxi)), match(file, taxi), name)
+            val unnamed = sheet("/games/Sonic/$name", titleId = "")
+            val known = dreamcastRom(2, "Skies", "MK-52001")
+            assertEquals(MatchResult.Several(listOf(taxi, known)), match(unnamed, taxi, known), name)
+            assertEquals(MatchResult.NotInRomm, match(file, taxi.copy(hashes = setOf("other"))), name)
+            // With its hash yet to be read too, as before a game is sent to RomM.
+            val thorough = Matcher(thorough = true) { it.copy(hashes = hashes) }
+            val late = thorough.match(file.copy(hashes = null), RommCatalog(listOf(taxi)), MatchAnswers())
+            assertEquals(MatchResult.Several(listOf(taxi)), late, name)
+        }
+    }
+
+    @Test
+    fun aSheetIsFoundByItsIdOrName() {
+        val sonic = dreamcastRom(2, "Sonic Adventure", "MK-51000")
+        val taxi = dreamcastRom(1, "Crazy Taxi", "MK-51035")
+        assertEquals(MatchResult.Matched(sonic, MatchedBy.ID), match(sheet(), taxi, sonic))
+        val named = sheet("/games/Sonic Adventure.cue", titleId = "")
+        assertEquals(MatchResult.Matched(sonic, MatchedBy.TITLE), match(named, taxi, sonic))
+    }
+
+    /** RomM has one ID for the whole set, that of its first disc. */
+    @Test
+    fun aLaterDiscOfASetIsFoundThoughItsIdDiffers() {
+        val set = dreamcastRom(3, "Skies", "MK-52001").copy(fsName = "Skies")
+        val second = sheet("/games/Skies (Disc 2).cue", "MK-52002")
+        assertEquals(MatchResult.Matched(set, MatchedBy.TITLE), match(second, set))
+        assertEquals(MatchResult.NotInRomm, match(second, set.copy(hashes = setOf("other"))))
+        assertEquals(MatchResult.NotInRomm, match(second, set.copy(sizes = setOf(90))))
+        assertEquals(MatchResult.NotInRomm, match(sheet("/games/Skies.cue", "MK-52002"), set))
+        val unreadable = Matcher { it }.match(second.copy(hashes = null), RommCatalog(listOf(set)), MatchAnswers())
+        assertEquals(MatchResult.NotInRomm, unreadable)
+        // The disc's own image is hashed whole, so its hash tells.
+        val image = second.copy(path = "/games/Skies (Disc 2).chd")
+        assertEquals(MatchResult.Matched(set, MatchedBy.HASH), match(image, set))
+    }
+
+    /** The very same bytes are the same game, whatever ID RomM read from them. */
+    @Test
+    fun aFileWithRommsHashIsTheGameWhateverItsId() {
+        val other = rom(1, titleId = "00000001", hashes = arrayOf(hashes.md5))
+        assertEquals(MatchResult.Matched(other, MatchedBy.HASH), match(game(), other))
+    }
+
+    @Test
+    fun aGameOfAnotherRegionByItsShortTagIsNoMatch() {
+        val usa = titled(1, "Quest (U) [!].gba", "gba", listOf("USA"))
+        assertEquals(MatchResult.NotInRomm, match(unknown("/g/Quest (J).gba", "gba"), usa))
+        assertEquals(MatchResult.Matched(usa, MatchedBy.TITLE), match(unknown("/g/Quest (USA).gba", "gba"), usa))
+    }
+
+    @Test
+    fun aGameWithAFileGoesBeforeOneWithout() {
+        val gone = rom(1, titleId = "47534845", hashes = arrayOf(hashes.md5)).copy(hasFile = false)
+        val there = gone.copy(id = 2, hasFile = true)
+        assertEquals(MatchResult.Matched(there, MatchedBy.HASH), match(game(), gone, there))
+        assertEquals(
+            MatchResult.Matched(there, MatchedBy.ID),
+            match(game(hashes = FileHashes("1", "2", "3")), gone, there),
+        )
+        assertEquals(MatchResult.Matched(gone, MatchedBy.HASH), match(game(), gone))
+        val named = titled(3, "Quest.gba", "gba")
+        val owned = named.copy(id = 4, hasFile = false)
+        assertEquals(MatchResult.Matched(named, MatchedBy.TITLE), match(unknown("/g/Quest.gba", "gba"), named, owned))
+    }
 }

@@ -18,6 +18,9 @@ object SignInScopes {
     /** Syncing saves. With [uploadGames], also sending game files and asking RomM to scan for them. */
     fun of(uploadGames: Boolean): List<String> = if (uploadGames) SYNC + WRITE_ROMS + RUN_TASKS else SYNC
 
+    /** The permissions for syncing saves that aren't among those [granted]. */
+    fun lacking(granted: Set<String>): List<String> = SYNC - granted
+
     /** Uploads need RomM to accept game files. Without the scan, RomM finds them at its own next scan. */
     fun allowUploads(granted: Set<String>): Boolean = WRITE_ROMS in granted
 }
