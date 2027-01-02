@@ -506,9 +506,9 @@ SaveHalla matches a file to a RomM game in this order:
    calculates the hash of a file larger than 256 MB only in one case. The game ID did not give a
    match, and RomM has a file whose size agrees. For systems whose games all have an ID (Switch, 3DS,
    Wii U, PS3 and PS Vita), SaveHalla tries the name before the hash. It then calculates the hash only
-   if RomM has a file of the same size without a known ID. SaveHalla never uses the hash of a playlist or
-   a disc sheet (`.m3u`, `.cue` or `.gdi`), because different games can have the same one. If the two
-   files have the same hash but different game IDs, they do not match.
+   if RomM has a file of the same size without a known ID. Different games can
+   have the same playlist or disc sheet (`.m3u`, `.cue` or `.gdi`). If only the hash of such a file agrees,
+   SaveHalla asks you "Which game is this?", unless the game IDs differ.
 3. By game ID: the ID in the game's header is the ID of a RomM game for that system. An example is
    `GSHE01` for a GameCube disc. If the header does not give the ID, SaveHalla can use the ID in the
    name of the file, on the device and in RomM. This applies to the systems whose games all have an ID.
@@ -549,7 +549,8 @@ If "Upload games RomM doesn't have" is on, SaveHalla uploads the games with save
 have. Their saves can then sync. When you turn it on, you must sign in again, because the upload
 needs RomM's permission to add games. The upload runs when you turn it on and two times each day. It
 uses only Wi-Fi or a different unmetered network. Before it sends a game, SaveHalla compares the hash
-of the file with RomM's files, so that RomM does not get a game two times. If RomM has a different file with the
+of the file with RomM's files, so that RomM does not get a game two times. If only the hash of a disc sheet agrees, SaveHalla asks you
+"Which game is this?" and does not send the game. If RomM has a different file with the
 same name, SaveHalla does not send the game, and the details of the game show a note.
 
 - SaveHalla uploads only games on the systems of the emulators that you turned on. RomM must already

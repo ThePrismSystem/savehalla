@@ -20,8 +20,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 ### Fixed
 
 - SaveHalla no longer takes one Dreamcast game for another because their `.gdi` files are the same. This also
-  applies to `.cue` and `.m3u` files. If beta.1 synced such a game as the wrong one, SaveHalla now corrects
-  that. Your answers to "Which game is this?" stay.
+  applies to `.cue` and `.m3u` files. If only that file agrees, SaveHalla now asks "Which game is this?", and the
+  game does not sync until you answer.
+- In beta.1, the save of a Dreamcast game may have gone to a different Dreamcast game in RomM. SaveHalla cannot
+  move it back. If a save is missing or wrong, look at the older saves of your other Dreamcast games in RomM.
 - SaveHalla now reads short regions in file names, such as `(U)`, `(E)` and `(J)`. Before, a Japanese game could
   match the American one in RomM.
 - If RomM's `http://` address leads to `https://`, SaveHalla now uses `https://`. Before, the sign-in failed, or
@@ -35,6 +37,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If the upload of a disc to RomM stops between two tracks, SaveHalla now sends the other tracks later.
 - If RomM has a different file with the same name as your game, the game now shows a note. Before, SaveHalla took it
   for uploaded.
+- If you sign in to a different server and the device cannot store the sign-in, SaveHalla now keeps what it
+  knows about the old server.
 - SaveHalla now reads RomM's list of games again if RomM sends an empty page before the end.
 - SaveHalla no longer asks you to choose between two entries of one game if only one of them has a file in RomM.
 - If the clock of the device was ahead and you set it back, SaveHalla now finds new games again at the next sync.
