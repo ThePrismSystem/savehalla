@@ -59,6 +59,24 @@ class CopyOfTest {
         assertEquals(CopyOf(HERE, "one here", null, "third"), ofHere("one here", SyncRecords()))
     }
 
+    /** RomM has no hash for some saves, and then only their IDs tell them apart. */
+    @Test
+    fun aSourceWhoseSavesHaveNoHashIsSeenToSyncAnother() {
+        val source = GameRecord(ROM, pulledSaveId = 5, slot = "slot")
+        val waiting = records(null, source).sourceOf(SOURCE, PATH, "one", "one here")
+        assertEquals(5, waiting.beforeId)
+        assertEquals(waiting.copy(sinceMs = NOW), settled(source, waiting).copyOf)
+        assertNull(settled(source.copy(pulledSaveId = 6), waiting).copyOf)
+        // One that never synced before did so now.
+        assertNull(settled(source, copy.copy(before = null)).copyOf)
+    }
+
+    @Test
+    fun aCopyThatAnEarlierVersionNotedStillReads() {
+        val stored = """{"pkg":"$SOURCE","hash":"one","before":"before","here":"one here"}"""
+        assertEquals(copy, Json.decodeFromString(CopyOf.serializer(), stored))
+    }
+
     @Test
     fun aCopyWaitsWhileItsSourceHasSentNothing() {
         val waits = copy.copy(sinceMs = NOW)

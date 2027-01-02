@@ -225,16 +225,23 @@ sealed interface SyncedBase {
 
     companion object {
         fun of(save: RommSave): SyncedBase = save.contentHash?.let(::Hash) ?: RommId(save.id)
+
+        /** As stored: a [hash], or the [id] of a save without one. */
+        internal fun of(
+            hash: String?,
+            id: Int?,
+        ): SyncedBase? = hash?.let(::Hash) ?: id?.let(::RommId)
     }
 }
 
 /** The save last synced, with whichever slot. Null when none was. */
 val GameRecord.base: SyncedBase?
-    get() = contentHash?.let { SyncedBase.Hash(it) } ?: pulledSaveId?.let { SyncedBase.RommId(it) }
+    get() = SyncedBase.of(contentHash, pulledSaveId)
 
 /**
  * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt] and [madeIn]
- * a layout, are the same. The only way these fields change, so they always tell of one save.
+ * a layout, are the same. All of these fields change here, so they tell of one save. Only [GameRecord.slot] and
+ * [GameRecord.syncedSaveAt] can be completed or cleared elsewhere, for the save they are already about.
  */
 fun GameRecord.syncedWith(
     base: SyncedBase,
