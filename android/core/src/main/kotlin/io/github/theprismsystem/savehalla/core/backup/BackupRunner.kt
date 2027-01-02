@@ -15,10 +15,15 @@ import io.github.theprismsystem.savehalla.core.romm.StateUpload
 import io.github.theprismsystem.savehalla.core.settings.Account
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.core.share.keepsApart
 import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
+import io.github.theprismsystem.savehalla.core.sync.LastLook
 import io.github.theprismsystem.savehalla.core.sync.Redirects
+import io.github.theprismsystem.savehalla.core.sync.SlotNow
+import io.github.theprismsystem.savehalla.core.sync.inTurn
+import io.github.theprismsystem.savehalla.core.sync.noteTaken
 import java.io.File
 import java.io.IOException
 
@@ -89,16 +94,18 @@ class BackupRunner(
     /** As [BackupEnvironment.step]. */
     val step: (SyncStep) -> Unit get() = environment.step
 
+    /** With a [look], RomM is asked once more before each upload. */
     suspend fun run(
         emulator: EmulatorRun,
         plan: BackupPlan,
+        look: LastLook? = null,
     ): BackupOutcome {
         val current = settings()
         val account = current.account
         return when {
             account is Account.TokenRefused -> BackupOutcome.SignedOut
             !current.backupStarted || account !is Account.SignedIn -> BackupOutcome.Done(0, 0)
-            else -> Pass(emulator, plan, current, account.deviceId).run()
+            else -> Pass(emulator, plan, current, account.deviceId, look).run()
         }
     }
 
@@ -248,6 +255,7 @@ class BackupRunner(
         private val plan: BackupPlan,
         private val settings: Settings,
         private val deviceId: String,
+        private val look: LastLook?,
     ) {
         private val layout = emulator.definition.layout
         private val pkg = emulator.pkg
@@ -392,38 +400,45 @@ class BackupRunner(
             base: ByteArray?,
         ): BackupOutcome? {
             val entries = plan.entries[target.game.path].orEmpty()
+            val isKept = target.game.path in plan.overwrite
+            val key = GameKey(pkg, target.game.path)
             return attempt(target, pkg, entries) {
-                val stored =
-                    client.uploadOnce(
-                        records,
-                        GameKey(pkg, target.game.path),
-                        SaveUpload(
-                            romId = target.romId,
-                            emulator = layout,
-                            emulatorVersion = version,
-                            slot = slot,
-                            deviceId = deviceId,
-                            contentHash = result.contentHash,
-                            keep = settings.keepVersions,
-                            fileName = result.artifact,
-                            body = unit,
-                            // Back up only never pulls, so a save this install never saw is kept as an older version.
-                            overwrite = settings.mode == SyncMode.BACKUP_ONLY || target.game.path in plan.overwrite,
-                            played =
-                                records
-                                    .read()
-                                    .game(pkg, target.game.path)
-                                    .forRom(target.romId)
-                                    .playedIn(
+                inTurn(deviceId, target.romId) {
+                    val record = records.read().game(pkg, target.game.path).forRom(target.romId)
+                    val now = look?.at(target, record, result.contentHash, isKept)
+                    if (now is SlotNow.Taken) return@inTurn records.noteTaken(pkg, target, now.save, entries)
+                    val inRomm = (now as? SlotNow.Has)?.save?.also { look.noteHad(it) }
+                    val stored =
+                        inRomm ?: client.uploadOnce(
+                            records,
+                            key,
+                            SaveUpload(
+                                romId = target.romId,
+                                emulator = layout,
+                                emulatorVersion = version,
+                                slot = slot,
+                                deviceId = deviceId,
+                                contentHash = result.contentHash,
+                                keep = settings.keepVersions,
+                                fileName = result.artifact,
+                                body = unit,
+                                // Back up only never pulls, so RomM keeps a save this install never saw.
+                                overwrite =
+                                    settings.mode == SyncMode.BACKUP_ONLY || isKept || now == SlotNow.Free(true),
+                                played =
+                                    record.playedIn(
                                         environment.emulatorName(pkg),
                                         collector.datedFiles(emulator, target, entries),
                                     ),
-                        ),
-                    )
-                val now = GameRecord(target.romId, uploadedAtMs = environment.now(), slot = slot)
-                val made = now.copy(syncedSaveAt = stored.updatedAt, syncedLayout = layout)
-                recordSent(target, result, base, made)
-                uploaded++
+                                isSeparate = settings.keepsApart(key, target, layout, records.read()),
+                            ),
+                        )
+                    val at = GameRecord(target.romId, uploadedAtMs = environment.now(), slot = slot)
+                    // RomM can have it as another emulator's.
+                    val made = at.copy(syncedSaveAt = stored.updatedAt, syncedLayout = stored.emulator ?: layout)
+                    recordSent(target, result, base, made)
+                    if (inRomm == null) uploaded++ else unchanged++
+                }
             }
         }
 
@@ -484,20 +499,26 @@ class BackupRunner(
             environment.tempDir.withTemp(state.path.substringAfterLast('/')) { file ->
                 if (copied(emulator, state, file)) {
                     attempt(state.target, pkg, mapOf(state.path to state.entry), state.path) {
-                        val stored =
-                            client.uploadState(
-                                StateUpload(
-                                    romId = state.target.romId,
-                                    emulator = layout,
-                                    emulatorVersion = version,
-                                    deviceId = deviceId,
-                                    fileName = file.name,
-                                    body = file,
-                                    maker = emulator.definition.stateMaker(pkg),
-                                ),
-                            )
-                        records.update { it.withSyncedState(pkg, state, stored, emulator.stateFolder(state.path)) }
-                        uploaded++
+                        inTurn(deviceId, state.target.romId) {
+                            val newer = look?.newer(state)
+                            val isSame = newer?.contentHash?.let { RommStateHash.isSame(file, it) } == true
+                            if (newer != null && !isSame) return@inTurn records.noteTaken(pkg, state, newer)
+                            val stored =
+                                newer
+                                    ?: client.uploadState(
+                                        StateUpload(
+                                            romId = state.target.romId,
+                                            emulator = layout,
+                                            emulatorVersion = version,
+                                            deviceId = deviceId,
+                                            fileName = file.name,
+                                            body = file,
+                                            maker = emulator.definition.stateMaker(pkg),
+                                        ),
+                                    )
+                            records.update { it.withSyncedState(pkg, state, stored, emulator.stateFolder(state.path)) }
+                            if (newer == null) uploaded++ else unchanged++
+                        }
                     }
                 } else {
                     null

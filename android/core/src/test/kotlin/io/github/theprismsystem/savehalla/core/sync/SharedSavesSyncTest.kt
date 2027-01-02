@@ -33,7 +33,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
     @Test
     fun anotherLayoutsNewerSaveComesDown() {
         synced()
-        source.saves = listOf(theirs("newer"))
+        source.saves = listOf(theirs("synced", 69), theirs("newer"))
         keepTheSame()
         assertEquals(1, sync().pulled)
         assertEquals("newer" to "armsx1", record().contentHash to record().syncedLayout)
@@ -43,7 +43,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
     @Test
     fun gamesNotKeptTheSameSeeTheirOwnLayoutOnly() {
         synced()
-        source.saves = listOf(theirs("newer"))
+        source.saves = listOf(theirs("newer").copy(originDeviceId = DEVICE))
         assertEquals(0, sync().pulled)
         assertEquals(listOf("duckstation"), uploads.map { it.emulator })
     }
@@ -60,7 +60,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
     }
 
     @Test
-    fun turningItOffSendsTheDevicesSave() {
+    fun turningItOffSendsTheNextSave() {
         synced()
         records.update { all ->
             all.withGame(gshe.game.path, 1, PKG) {
@@ -69,6 +69,10 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
         }
         // The last one this emulator made is older than what was shared since.
         source.saves = listOf(theirs("synced", 71), remote("ancient").copy(emulator = "duckstation"))
+        // RomM has it, and another upload would move it above newer ones.
+        assertEquals(0, sync().pulled)
+        assertTrue(uploads.isEmpty())
+        changeHere()
         sync()
         assertEquals(listOf("duckstation"), uploads.map { it.emulator })
         assertTrue(records.read().conflicts.isEmpty())

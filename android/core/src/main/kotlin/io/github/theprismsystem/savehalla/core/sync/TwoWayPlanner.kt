@@ -12,20 +12,19 @@ import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
-import io.github.theprismsystem.savehalla.core.romm.NEWEST_LAST
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
-import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /**
  * RomM's saves and states made by one emulator: the newest save of each game, and every state.
- * [othersStates] has the file names of the states of each game that another emulator made.
+ * [othersStates] has the file names of the states of each game that another emulator made. [slots] has every save.
  */
 data class RemoteView(
     val saves: Map<Int, RommSave>,
     val states: Map<Int, List<RommState>>,
     val othersStates: Map<Int, Set<String>> = emptyMap(),
+    val slots: Map<Int, SlotSaves> = emptyMap(),
 ) {
     companion object {
         /** [makers] are the names in [RommState.maker] of the states this emulator can use, null for one without. */
@@ -41,13 +40,16 @@ data class RemoteView(
                 states.partition {
                     it.emulator == layout && it.maker in makers
                 }
+            val slots =
+                saves.groupBy { it.romId }.mapValues { (romId, list) ->
+                    val (mine, theirs) = list.partition { it.emulator in layoutsOf(romId) }
+                    SlotSaves(mine, theirs)
+                }
             return RemoteView(
-                saves
-                    .filter { it.emulator in layoutsOf(it.romId) }
-                    .groupBy { it.romId }
-                    .mapValues { (_, list) -> list.maxWith(NEWEST_LAST) },
+                slots.mapNotNull { (romId, slot) -> slot.newest?.let { romId to it } }.toMap(),
                 own.groupBy { it.romId },
                 others.groupBy({ it.romId }, { it.fileName }).mapValues { it.value.toSet() },
+                slots,
             )
         }
     }
@@ -66,6 +68,11 @@ data class GameDecision(
     val save: SyncAction,
     val remoteSave: RommSave?,
     val states: List<StateDecision>,
+    /**
+     * [remoteSave] is another emulator's, and carries on the save here. It doesn't come down by itself, but the
+     * player can take it.
+     */
+    val isOffer: Boolean = false,
 )
 
 /**
@@ -147,7 +154,30 @@ class TwoWayPlanner(
         ) {
             null
         } else {
-            GameDecision(target, save, remoteSave, states)
+            val here = Here(hasSave, changed, synced != null)
+            weighed(GameDecision(target, save, remoteSave, states), remote, record, here)
+        }
+    }
+
+    /** The save on the device: whether there is one, it [changed], and it was synced with the shared slot. */
+    private class Here(
+        val hasSave: Boolean,
+        val changed: Boolean,
+        val isSynced: Boolean,
+    )
+
+    private fun weighed(
+        decision: GameDecision,
+        remote: RemoteView,
+        record: GameRecord?,
+        here: Here,
+    ): GameDecision {
+        val idle = record.takeIf { here.isSynced && !here.changed }
+        val slot = remote.slots[decision.target.romId] ?: SlotSaves()
+        return if (here.hasSave && !record.waitsForSource(here.changed)) {
+            decision.weighed(slot, record, idle, definition.layout, deviceId)
+        } else {
+            decision
         }
     }
 
@@ -255,12 +285,5 @@ class TwoWayPlanner(
 
         /** As it was at the last sync. */
         data object Synced : Token
-    }
-
-    /** Whether this RomM time is later than [other]. False when either can't be read. */
-    private fun String?.isAfter(other: String): Boolean {
-        val mine = this?.let(RommTime::epochMs)
-        val theirs = RommTime.epochMs(other)
-        return mine != null && theirs != null && mine > theirs
     }
 }

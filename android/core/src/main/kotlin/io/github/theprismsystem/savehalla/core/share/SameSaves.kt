@@ -1,8 +1,11 @@
 package io.github.theprismsystem.savehalla.core.share
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.settings.Settings.Companion.SHARED_SLOT
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.serialization.Serializable
 
 /**
@@ -53,6 +56,30 @@ internal fun Settings.layoutsByRom(
     return { rom ->
         games[rom].orEmpty().flatMap { layoutsOf(it.game.path, it.game.platform, layout) }.toSet() + layout
     }
+}
+
+/**
+ * Whether this device has another emulator whose saves the one of [key], with [layout], could use, and keeps a save in
+ * each. A save of one is then no newer state of the other's.
+ */
+internal fun Settings.keepsApart(
+    key: GameKey,
+    target: GameTarget,
+    layout: String,
+    records: SyncRecords,
+): Boolean {
+    val family = SaveFamilies.layoutsWith(layout, target.game.platform.orEmpty())
+    return mode == SyncMode.TWO_WAY &&
+        !sameSaves.keeps(key.path) &&
+        records.games.any { (other, record) ->
+            other.path == key.path &&
+                other.pkg != key.pkg &&
+                backsUp(other.pkg) &&
+                record.romId == target.romId &&
+                record.slot == SHARED_SLOT &&
+                record.layout != layout &&
+                record.layout in family
+        }
 }
 
 /** The layouts whose saves in RomM count as those of the game at [path] in an emulator with [layout]. */

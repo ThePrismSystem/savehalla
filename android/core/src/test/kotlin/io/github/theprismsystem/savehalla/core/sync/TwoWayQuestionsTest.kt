@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.romm.RommState
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -107,10 +108,67 @@ class TwoWayQuestionsTest : TwoWaySyncFixture() {
         changeHere()
         refusesStale = true
         source.saves = listOf(remote("synced"))
-        duringCollect = { source.fail = RommException.Http(500, "busy") }
+        // The run lists once, and the look before the upload is the second time.
+        source.duringListing = { if (source.listings == 2) source.fail = RommException.Http(500, "busy") }
         sync()
         assertEquals(emptyList(), uploads)
         assertEquals(70, records.read().conflicts[saveKey]?.remoteId)
+    }
+
+    @Test
+    fun nothingGoesUpWhenRommCannotBeLookedAtRightBefore() {
+        synced()
+        changeHere()
+        source.saves = listOf(remote("synced"))
+        duringCollect = { source.fail = RommException.Http(500, "busy") }
+        assertIs<BackupOutcome.Retry>(sync().outcome)
+        assertEquals(emptyList(), uploads)
+        assertEquals(emptyMap(), records.read().conflicts)
+    }
+
+    /** Two emulators with one layout sync for the first time, and both look at RomM before either sends. */
+    @Test
+    fun twoEmulatorsWithOneLayoutThatSyncAtOnceAsk() {
+        val other = File(dir, "other")
+        File(other, gci(gshe)).also { it.parentFile.mkdirs() }.writeText("ten minutes")
+        settings.update { it.copy(watched = setOf(PKG, OTHER)) }
+        duringCollect = { source.saves = listOf(remote("hundred hours").copy(originDeviceId = DEVICE)) }
+        sync(other, OTHER)
+        assertEquals(emptyList(), uploads)
+        val question =
+            records
+                .read()
+                .conflicts.values
+                .single()
+        assertEquals(OTHER to 70, question.pkg to question.remoteId)
+        assertEquals(setOf(gci(gshe)), question.local.keys)
+    }
+
+    @Test
+    fun aStateThatCameDuringTheRunIsAskedAbout() {
+        write(state, "my state")
+        synced()
+        source.saves = listOf(remote("synced"))
+        source.states = emptyList()
+        changeHere()
+        duringCollect = { source.states = listOf(stateInRomm(md5("their state"))) }
+        sync()
+        assertEquals(emptyList(), stateUploads)
+        val question = assertNotNull(records.read().conflicts[stateKey])
+        assertEquals(stateInRomm("").id to 1, question.remoteId to question.local.size)
+    }
+
+    @Test
+    fun theSameStateThatCameDuringTheRunIsNoted() {
+        write(state, "my state")
+        synced()
+        source.saves = listOf(remote("synced"))
+        changeHere()
+        duringCollect = { source.states = listOf(stateInRomm(md5("my state"))) }
+        assertEquals(BackupOutcome.Done(1, 1), sync().outcome)
+        assertEquals(emptyList(), stateUploads)
+        assertNull(records.read().conflicts[stateKey])
+        assertEquals(md5("my state"), record().states.getValue(state).version)
     }
 
     @Test

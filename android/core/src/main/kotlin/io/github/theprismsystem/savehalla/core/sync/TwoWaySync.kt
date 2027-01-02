@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
@@ -15,6 +16,8 @@ import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.share.layoutsByRom
@@ -28,7 +31,26 @@ class TwoWay(
     val source: SaveSource,
     val puller: PullRunner,
     val running: suspend (String) -> Boolean,
-)
+) {
+    /** RomM's lists as [run] sees them. */
+    internal fun viewFor(
+        run: EmulatorRun,
+        targets: List<GameTarget>,
+    ): (List<RommSave>, List<RommState>) -> RemoteView {
+        val definition = run.definition
+        val layouts = puller.settings().layoutsByRom(targets, definition.layout)
+        return { saves, states ->
+            RemoteView.of(saves, states, definition.layout, definition.usableMakers(run.pkg), layouts)
+        }
+    }
+
+    internal fun lastLook(
+        run: EmulatorRun,
+        targets: List<GameTarget>,
+        deviceId: String,
+        listed: RemoteView? = null,
+    ) = LastLook(source, deviceId, run.definition, listed, viewFor(run, targets))
+}
 
 /**
  * One emulator's run as [EmulatorSync] found it: [plan] is the backup plan over [snapshot], with each
@@ -104,11 +126,8 @@ class TwoWaySync(
     ): RemoteView {
         val ids = input.targets.map { it.romId }.distinct()
         val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT, deviceId)
-        val definition = input.pass.run.definition
-        val makers = definition.usableMakers(input.pass.run.pkg)
-        val layouts = twoWay.puller.settings().layoutsByRom(input.targets, definition.layout)
         val states = twoWay.source.states(ids)
-        return RemoteView.of(saves, states, definition.layout, makers, layouts)
+        return twoWay.viewFor(input.pass.run, input.targets)(saves, states)
     }
 
     private suspend fun synced(
@@ -127,12 +146,13 @@ class TwoWaySync(
                     TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
-                }.map { withoutSame(input, runner, it) }
+                }.map { withoutSame(input, runner, deviceId, it) }
         records.noteInSync(input, steps)
         noteConflicts(input, steps)
         val uploads = uploads(input, steps)
-        val first = runner.run(input.pass.run, uploads)
-        val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first))
+        val look = twoWay.lastLook(input.pass.run, input.targets, deviceId, remote)
+        val first = runner.run(input.pass.run, uploads, look)
+        val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first, look))
         val pulls =
             if (outcome is BackupOutcome.Done) {
                 TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps.restoring(outcome.undone))
@@ -147,13 +167,14 @@ class TwoWaySync(
         val plan: BackupPlan,
         val remote: RemoteView,
         val outcome: BackupOutcome,
+        val look: LastLook,
     )
 
     /**
      * RomM refuses an upload when the slot's newest save is one this device doesn't have, whichever
      * emulator made it. This lists the slot again for the saves RomM refused. If this emulator has no
-     * newer save there, nothing of the player's is at stake and the save goes up again, over the
-     * other one. If it has, the player decides.
+     * newer save there, the save goes up again, over the other one. If it has, the player decides. So they do
+     * when the [LastLook] before that upload finds progress of an emulator that this one could take saves from.
      */
     private suspend fun afterRefusals(
         input: TwoWayInput,
@@ -178,7 +199,7 @@ class TwoWaySync(
             }
         val again = refused.filter { latest != null && latest.newest(it) == sent.remote.newest(it) }
         val outcome =
-            if (again.isEmpty()) done else done.and(runner.run(input.pass.run, sent.plan.over(again)))
+            if (again.isEmpty()) done else done.and(runner.run(input.pass.run, sent.plan.over(again), sent.look))
         refusedFromRomm(pkg, latest ?: sent.remote)
         return outcome
     }
@@ -190,11 +211,13 @@ class TwoWaySync(
     private suspend fun withoutSame(
         input: TwoWayInput,
         runner: BackupRunner,
+        deviceId: String,
         step: TwoWayStep,
     ): TwoWayStep {
         val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
         val same =
             remote != null && runner.recordIfSame(input.pass.run, input.plan, step.decision.target, remote)
+        if (same) twoWay.source.noteHad(remote, deviceId)
         val states =
             step.states.map { (state, action) ->
                 val theirs = state.remote?.takeIf { action == SyncAction.CONFLICT }
