@@ -3,13 +3,18 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
 import io.github.theprismsystem.savehalla.core.library.KeptHashes
+import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.match.MatchAnswers
 import io.github.theprismsystem.savehalla.core.match.MatchResult
 import io.github.theprismsystem.savehalla.core.match.Matcher
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
+import io.github.theprismsystem.savehalla.core.match.isOtherVariantThan
+import io.github.theprismsystem.savehalla.core.match.roms
 
 /** The games in the library that sync, with the RomM game each one is. */
 internal class MatchedGames(
@@ -36,9 +41,10 @@ internal class MatchedGames(
 
     /**
      * The matched games of [pkg]'s that have saves, and the paths of those that match several RomM
-     * games. With [hash], hashes matching needs are read and kept. Without, as in a launch check, only
-     * the stored ones count, and so does a game that RomM or another emulator has a save of. [step] is
-     * told of a file read for its hashes.
+     * games. So are those of a hack, a beta or the like when RomM has the original and no file here is that, or the
+     * other way round. With the original here too, [OneFilePerRom] settles them. With [hash], hashes matching needs are
+     * read and kept. Without, as in a launch check, only the stored ones count, and so does a game that RomM or
+     * another emulator has a save of. [step] is told of a file read for its hashes.
      */
     fun targets(
         definition: EmulatorDefinition,
@@ -72,10 +78,45 @@ internal class MatchedGames(
                         game.savedIn.isNotEmpty() ||
                         (match as? MatchResult.Matched)?.rom?.id in catalog.saved
                 }.map { (game, _, match) -> game to match }
+        if (hash) stores.forgetWrongMatches(pkg, results, catalog, answers)
         val targets =
             results.mapNotNull { (game, result) ->
                 (result as? MatchResult.Matched)?.let { GameTarget(game, it.rom.id, game.path, it.by) }
             }
-        return targets to results.filter { it.second is MatchResult.Several }.map { it.first.path }
+        val unsure =
+            targets
+                .groupBy { it.romId }
+                .values
+                .filter { files -> files.none { it.isSure(catalog) } }
+                .flatten()
+        val several = results.filter { it.second is MatchResult.Several }.map { it.first.path }
+        return targets - unsure.toSet() to several + unsure.map { it.game.path }
     }
+}
+
+private fun GameTarget.isSure(catalog: RommCatalog) = catalog.byId(romId)?.let { !isOtherVariantThan(it) } != false
+
+/**
+ * Drops what [pkg] synced of a game as one in RomM that it can't be, and what was asked about that. Up to beta.1 a disc
+ * was matched by the hash of its sheet, which other games have too. A game the player chose stays, and so does one
+ * that other evidence still finds.
+ */
+private fun SyncStores.forgetWrongMatches(
+    pkg: String,
+    results: List<Pair<LocalGame, MatchResult>>,
+    catalog: RommCatalog,
+    answers: MatchAnswers,
+) = records.update { all ->
+    val wrong =
+        results
+            .filter { (game, match) ->
+                val rom = all.game(pkg, game.path)?.let { catalog.byId(it.romId) }
+                rom != null && game.path !in answers.byPath && rom !in match.roms && !Matcher.mayBe(game, rom)
+            }.map { (game, _) -> GameKey(pkg, game.path) }
+            .toSet()
+    all.copy(
+        games = all.games - wrong,
+        conflicts = all.conflicts.filterKeys { it.game !in wrong },
+        answers = all.answers.filterKeys { it.game !in wrong },
+    )
 }

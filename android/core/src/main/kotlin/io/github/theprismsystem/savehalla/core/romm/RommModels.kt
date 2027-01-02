@@ -62,6 +62,8 @@ data class CatalogRom(
     val hashes: Set<String>,
     /** The sizes of its files. None in a copy read before they were kept. */
     val sizes: Set<Long> = emptySet(),
+    /** False once RomM no longer finds its file, and for a game the player only noted as owned. */
+    val hasFile: Boolean = true,
 )
 
 /** The name SaveHalla shows for this game: RomM's name for it, else its file name. */
