@@ -89,6 +89,7 @@ fun ConflictScreen(
                     stringResource(R.string.save_played_in, state.emulator),
                     now,
                     Modifier.weight(1f),
+                    noDate = if (state.conflict.local.isEmpty()) R.string.slot_empty else R.string.slot_shared_card,
                 )
                 SlotCard(
                     stringResource(R.string.romm),

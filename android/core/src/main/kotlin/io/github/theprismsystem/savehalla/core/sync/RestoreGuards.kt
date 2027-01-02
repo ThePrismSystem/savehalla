@@ -16,13 +16,14 @@ import java.io.IOException
  * What a restore of [request]'s game must not write over in [pass]: a file that goes by another spelling, which
  * sigil takes for a missing one, one that the look at the folder missed, and the save of another maker's game.
  * Copies of those go in [folder]. Nor are the files at the paths [waiting], which still have to go back after another
- * game's restore stopped.
+ * game's restore stopped, and [namesakes], where this run restored the save of another game with the same ID.
  */
 internal class RestoreGuards(
     private val pass: PullPass,
     private val request: CollectRequest,
     private val folder: File,
     private val waiting: Set<String>,
+    private val namesakes: Set<String>,
 ) {
     /** Thrown in place of a write. */
     private class Unsafe(
@@ -57,6 +58,7 @@ internal class RestoreGuards(
         // After its first write, the file is the restore's own.
         if (written.put(at, path) != null) return
         if (path in waiting) refuse(halfRestored(path.substringAfterLast('/')))
+        if (path in namesakes) refuse(ONE_SAVE)
         val isOthers = isOthers(at)
         if (request.game.platform !in FOLDER_SAVES && !isListed(at)) {
             checkSpelling(path)
@@ -117,6 +119,12 @@ internal class RestoreGuards(
 
     private suspend fun putOthersBack() =
         others.forEach { (path, copy) -> if (copy == null) pass.access.remove(path) else pass.access.write(path, copy) }
+
+    private companion object {
+        const val ONE_SAVE =
+            "Another game in RomM has the same ID and the same save file as this one. SaveHalla has just restored " +
+                "that save, so it wrote nothing for this game."
+    }
 }
 
 /**

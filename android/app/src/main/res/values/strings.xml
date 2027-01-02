@@ -150,6 +150,7 @@
     <string name="details_never">Never</string>
     <string name="action_older_saves">Older saves</string>
     <string name="slot_empty">No save</string>
+    <string name="slot_shared_card">On a shared memory card, date not known</string>
     <string name="slot_none">None</string>
     <string name="slot_unread">Not read yet</string>
     <string name="slot_in_romm">In RomM</string>

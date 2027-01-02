@@ -6,6 +6,19 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If two games in RomM use the same save file on the device, such as the two discs of a GameCube game, SaveHalla now
+  uploads each new save for both. Before, the save of the second game stayed old in RomM, and a new device could get
+  that old save in place of the newest one. If an earlier version left such a save, two-way sync
+  corrects it, or asks you if it cannot tell which save is newer.
+- SaveHalla no longer asks about two different saves when you played a different game with the same game ID, such as
+  a hack of a Nintendo 64 game.
+- SaveHalla no longer asks about two different saves of a game when only a different game on the same memory card
+  changed. If it does ask about a save on such a card, it no longer shows the date of the card as the date of the save.
+- Newer saves from RomM for Dreamcast, Saturn and Sega CD games now download again after you save a different game on
+  the same memory card. Before, the download could fail at each sync.
+
 ## [0.1.0-beta.2] - 2027-01-02
 
 ### Added

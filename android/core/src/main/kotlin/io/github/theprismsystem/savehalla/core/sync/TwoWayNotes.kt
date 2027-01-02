@@ -45,7 +45,11 @@ internal fun JsonFileStore<SyncRecords>.noteInSync(
 ) {
     val run = input.pass.run
     val known = read()
-    val inSync = steps.filter { it.save == SyncAction.NOTHING }.associateBy { it.path }
+    val inSync =
+        steps
+            .filter {
+                it.save == SyncAction.NOTHING && it.decision.save == SyncAction.NOTHING
+            }.associateBy { it.path }
     change(run.pkg, inSync.values.map { it.decision.target }) { target ->
         val remote = inSync.getValue(target.game.path).decision.remoteSave
         val record = known.game(run.pkg, target.game.path).forRom(target.romId)
