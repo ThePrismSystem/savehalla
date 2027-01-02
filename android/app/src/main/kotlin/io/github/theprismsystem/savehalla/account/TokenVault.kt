@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
@@ -29,9 +30,16 @@ class TokenVault(
 ) : TokenStore {
     private val file = File(context.filesDir, "token.bin")
 
+    /** Throws an [IOException] when the keystore or the storage can't keep it. */
     override fun save(token: String) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, keys())
+        val cipher =
+            try {
+                sealing()
+            } catch (e: GeneralSecurityException) {
+                throw IOException("Couldn't keep the RomM token: ${e.message}", e)
+            } catch (e: ProviderException) {
+                throw IOException("Couldn't keep the RomM token: ${e.message}", e)
+            }
         val iv = cipher.iv
         val sealed = cipher.doFinal(token.toByteArray())
         val bytes =
@@ -46,8 +54,26 @@ class TokenVault(
             it.write(bytes)
             it.fd.sync()
         }
-        check(temp.renameTo(file)) { "Couldn't store the token" }
+        if (!temp.renameTo(file)) throw IOException("Couldn't keep the RomM token")
     }
+
+    /** What encrypts a token. A key the keystore can't give back makes way for a new one, as it opens nothing. */
+    private fun sealing(): Cipher =
+        try {
+            sealingWith(keys())
+        } catch (_: UnrecoverableKeyException) {
+            sealingWithANewKey()
+        } catch (_: InvalidKeyException) {
+            sealingWithANewKey()
+        }
+
+    private fun sealingWithANewKey(): Cipher {
+        keyStore().deleteEntry(ALIAS)
+        return sealingWith(keys())
+    }
+
+    private fun sealingWith(key: SecretKey): Cipher =
+        Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
 
     /**
      * The token. Null when none is stored or the file can't be opened any more. It is then damaged,
@@ -79,7 +105,13 @@ class TokenVault(
 
     override fun clear() {
         file.delete()
-        keyStore().deleteEntry(ALIAS)
+        try {
+            keyStore().deleteEntry(ALIAS)
+        } catch (_: GeneralSecurityException) {
+            // The token is gone, so the key opens nothing any more.
+        } catch (_: ProviderException) {
+            // The same.
+        }
     }
 
     private companion object {

@@ -9,6 +9,7 @@ import java.io.File
 import java.io.IOException
 import java.security.KeyStoreException
 import java.security.UnrecoverableKeyException
+import javax.crypto.KeyGenerator
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -78,5 +79,21 @@ class TokenVaultDeviceTest {
 
         // The length byte, the 12-byte IV and less than GCM's 16-byte tag.
         const val SHORT_BYTES = 1 + 12 + 4
+    }
+
+    /** As after a reset of the keystore. Signing in again must work, and not end the app each time. */
+    @Test
+    fun aKeyThatCantBeRecoveredMakesWayForANewOne() {
+        val fresh = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var asked = 0
+        val broken = TokenVault(context) { if (asked++ == 0) throw UnrecoverableKeyException("key gone") else fresh }
+        broken.save("rmm_device_token")
+        assertEquals("rmm_device_token", broken.load())
+    }
+
+    @Test
+    fun aKeystoreThatCantKeepTheTokenIsAnIoError() {
+        assertFailsWith<IOException> { TokenVault(context) { throw KeyStoreException("not ready") }.save("t") }
+        assertFailsWith<IOException> { TokenVault(context) { throw UnrecoverableKeyException("gone") }.save("t") }
     }
 }
