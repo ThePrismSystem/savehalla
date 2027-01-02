@@ -5,7 +5,7 @@ status: todo
 type: milestone
 priority: normal
 created_at: 2027-01-02T10:24:59Z
-updated_at: 2027-01-02T11:04:55Z
+updated_at: 2027-01-02T17:52:27Z
 ---
 
 Fixes from the second review of the whole code, which looked for lost, replaced and damaged saves.
@@ -13,5 +13,5 @@ Fixes from the second review of the whole code, which looked for lost, replaced 
 ## What is left
 
 - [x] Merge the fixes for missing and empty saves
-- [ ] Merge the fixes for two emulators that play one game
+- [x] Merge the fixes for two emulators that play one game
 - [ ] Test on a device and release
