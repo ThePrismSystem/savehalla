@@ -2,6 +2,8 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
+import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -78,6 +80,16 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         stores.forgetServer(JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
         sync(twoWay = twoWay())
         assertEquals("before the restore", File(root, gci).readText())
+    }
+
+    /** Else the half-written save would go to the new server as the player's when its backup is lost too. */
+    @Test
+    fun whatSigilSaidOfAStoppedRestoreSurvivesAChangeOfServer() {
+        cutOffRestore()
+        val unfinished = UnfinishedRestore(SigilStateKey(pkg, "gamecube", "dolphin_standalone"), "bWl4")
+        records.update { it.copy(unfinished = mapOf(GameKey(pkg, disc.path) to unfinished)) }
+        stores.forgetServer(JsonFileStore(File(dir, "catalog.json"), CatalogCache.serializer()) { CatalogCache() })
+        assertEquals(unfinished, records.read().unfinished[GameKey(pkg, disc.path)])
     }
 
     @Test

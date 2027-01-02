@@ -25,6 +25,7 @@ fun SyncStores.forgetServer(catalog: JsonFileStore<CatalogCache>) {
             noCore = it.noCore,
             coreQuestions = it.coreQuestions,
             pendingPutBacks = it.pendingPutBacks,
+            unfinished = it.unfinished,
             cardClaims = it.cardClaims,
             lastPlayed = it.lastPlayed,
         )
