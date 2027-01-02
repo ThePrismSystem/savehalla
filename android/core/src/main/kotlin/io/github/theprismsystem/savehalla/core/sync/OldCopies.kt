@@ -36,6 +36,7 @@ internal fun BackupPlan.withoutOld(
  * keeps one per name, and a newer one there would be lost. So do the saves that the player is asked about, or has
  * answered for, in whichever file the game is. RomM would refuse them, which takes away the question's details and
  * the answer. And so do those of games that share a save, while RomM can have different ones for them.
+ * A save made after the last one went missing waits too, as that one is still in RomM and the player is asked.
  */
 internal fun BackupPlan.unweighed(
     run: EmulatorRun,
@@ -56,7 +57,12 @@ internal fun BackupPlan.unweighed(
             asked.mapNotNull { known[it]?.romId }
     val kept = withoutOld(run, known).withoutUnsettled(targets, known)
     return kept.copy(
-        collect = kept.collect.filter { it.game.path !in asked && it.romId !in roms },
+        collect =
+            kept.collect.filter {
+                it.game.path !in asked &&
+                    it.romId !in roms &&
+                    known[it.game.path].forRom(it.romId)?.saveMissing != true
+            },
         states = emptyList(),
     )
 }

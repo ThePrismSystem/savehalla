@@ -1,7 +1,10 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import java.io.File
+import java.io.IOException
+import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -92,4 +95,37 @@ class TwoGamesNoSaveTest : TwoDiscsFixture() {
         repeat(3) { run() }
         assertEquals("$ODD, hour 41" to emptyList(), save.readText() to saves.toList())
     }
+
+    /** The save went missing, and RomM refuses to list its saves when the game has one again. */
+    private fun withoutRommsList(made: () -> Unit) {
+        second.delete()
+        roms.removeAt(1)
+        add(1, "hour 40 .....")
+        run()
+        saves.clear()
+        save.delete()
+        listFailure = RommException.Unreachable(IOException("away"))
+        run()
+        made()
+        listFailure = RommException.Blocked()
+        run()
+        assertEquals(emptyList(), saves)
+        listFailure = null
+        run()
+        assertEquals(1, asked().size)
+        assertEquals("hour 40 .....", inRomm(1))
+    }
+
+    @Test
+    fun aNewGameWaitsWhileRommListsNothing() = withoutRommsList { play("new game") }
+
+    /** Sigil calls it unchanged, as its state still has it. */
+    @Test
+    fun anOldSaveThatSigilKnowsWaitsWhileRommListsNothing() =
+        withoutRommsList {
+            val old = "hour 2 ."
+            play(old)
+            val state = Base64.getEncoder().encodeToString(old.toByteArray())
+            records.update { all -> all.copy(sigilState = all.sigilState.mapValues { state }) }
+        }
 }
