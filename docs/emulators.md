@@ -20,6 +20,9 @@ Some entries say that SaveHalla was not tested on a device with real saves of th
 entry says nothing about this, do not think that it was tested. Make a backup of your saves before you
 use two-way sync with an emulator for the first time.
 
+If an emulator has a window on the second screen of the device, SaveHalla syncs after that window closes
+too.
+
 SaveHalla cannot read the game ID in `.pbp`, `.ecm`, `.mds`, `.isz` and `.gcz` files. It does not back
 up the saves of a game that you have only in such a file, and the Status screen tells you. Convert a
 PlayStation or PlayStation 2 game to `.chd`, a PSP game to `.iso` or `.cso`, and a GameCube or Wii game
@@ -41,7 +44,7 @@ Some emulators can use the saves of one another. The list is in
 - Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names the file of memory card A, and `GCIFolderAPath` names its GCI folder. Dolphin adds the game's region to each of these. `GCIFolderAPathOverride` names the GCI folder without a change.
 - Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game, and `MemcardAPath` gives the game a card file of its own. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
 - Not backed up: a memory card in slot B. If there is one, the Status screen tells you. The saves of Game Boy Advance games that you play in Dolphin (`GBA/Saves`) are not backed up either.
-- Mods: on a memory card file, a game and a mod with the same four-letter ID have one save in SaveHalla. In a GCI folder, their saves stay separate
+- Mods: on a memory card file, a game and a mod with the same four-letter ID have one save in SaveHalla. In a GCI folder, their saves stay separate. Update SaveHalla on all of your devices, because 0.1.0-beta.1 can still mix them
 - Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.3.0 cannot. It cannot read the ID of a `.gcz` file, so convert that file to `.rvz` in Dolphin. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`. Dolphin and DolphinCS do not get each other's states.
@@ -463,7 +466,7 @@ for the test.
 - Names: `<name>-<SHA-256>.eep`, `.sra`, `.fla` and `.mpk`. The name is from the header of the game, and the SHA-256 is that of the full game. Thus, the first sync reads each Nintendo 64 game in full, one time
 - Save layout in sigil: `mupen64plus_standalone`. Sigil knows the files by a different name and has the bytes of `.sra` and `.fla` files in a different order, so SaveHalla converts the two
 - Save states: `{android_data}/files/data/states`, `<name>-<SHA-256>.state<slot>`
-- Not synced in full: Dezaemon 3D. SaveHalla backs up only the first third of its save, and a restore removes the rest. Turn off two-way sync before you play this game
+- Not synced in full: Dezaemon 3D. Its save has 96 KB. Sigil keeps only the first 32 KB, and a restore cuts the file to that size. If you play this game, turn off Gopher64 in SaveHalla
 - Not synced: saves of homebrew on a virtual SD card (`.img`) or in the game itself (`.romsave`)
 
 ## Joey64
@@ -541,7 +544,8 @@ SaveHalla does not ask in these cases, and the Status screen tells you what to d
   not read such a save. Move it to the folder of your core, or download the core that made it.
 - Two games have files with the same name, for example a Game Boy and a Game Boy Advance game that you
   play in mGBA. RetroArch can keep one save file for both, so SaveHalla leaves both games alone. Give one
-  of the files a different name, then play that game.
+  of the files a different name, then play that game. If RetroArch keeps the save states of two games in
+  the same files, SaveHalla leaves those states alone too.
 - The game is in a zip file and has no save. Play the game once.
 
 The Status screen also tells you if SaveHalla cannot read the history or the `.info` file. The setting
