@@ -19,8 +19,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Fixed
 
-- SaveHalla now finds an ARMSX2 or NetherSX2 memory card if its name has other uppercase and lowercase letters than
-  the name in the settings. Before, it could put a new, empty card in its place.
+- SaveHalla now finds a PlayStation or PlayStation 2 memory card if its name has other uppercase and lowercase
+  letters than the emulator expects. Before, it could put a new, empty card in its place.
+- SaveHalla no longer writes over a save file whose name differs only in uppercase and lowercase letters. It tells
+  you which file to rename.
 - If DuckStation has more than one memory card with saves of a game, SaveHalla now uses the newest one.
 - SaveHalla now finds the game folders that you set in PPSSPP.
 - SaveHalla now finds a RetroArch save in the folder of a different core than the one in the playlist.
@@ -28,7 +30,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - SaveHalla now reads the settings file of RetroArch in the same way as RetroArch. This includes files that it
   names with `#include`, and the place where newer versions keep the history.
 - A mod of a GameCube game can have the same ID as the game. SaveHalla no longer mixes the saves, save states and
-  Dolphin settings of the two, and a restore of one no longer removes the save of the other.
+  Dolphin settings of the two, and a restore of one no longer changes the save of the other. Update SaveHalla on
+  all of your devices, because an older version can still mix them.
 - SaveHalla now uses the GCI folder that the settings of one Dolphin game name.
 - If a second content folder is set in XenDroid+, SaveHalla now finds the names of the saves in it.
 - While Joey64 changes the format of its data folder, SaveHalla now waits.
