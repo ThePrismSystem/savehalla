@@ -43,9 +43,13 @@ class EventFollower(
         thread(isDaemon = true, name = "proc-poll") { pollProc() }
     }
 
-    /** Starts watching [packages]. Those already running are reported as started. */
+    /**
+     * Starts watching [packages]. Those already running are reported as started. Those that are gone are reported as
+     * died first, as an emulator can start again before the next [look].
+     */
     fun watch(packages: Set<String>) {
         watched = packages
+        checkKnownProcesses()
         val names = ProcSnapshot.names(proc)
         val now = ProcSnapshot.read(names, packages).filter { (pid, pkg) -> processes.hasUidOf(pid, pkg) }
         val mains = ProcSnapshot.mains(names, packages).filterValues { it in now }

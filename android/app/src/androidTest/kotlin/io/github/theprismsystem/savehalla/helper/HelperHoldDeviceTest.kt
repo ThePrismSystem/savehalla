@@ -99,6 +99,23 @@ class HelperHoldDeviceTest {
             }
         }
 
+    /** Android logs the end of a process before it is gone, so the helper can still know the last one. */
+    @Test
+    fun aStartRightAfterAnEndIsTheOnlyProcess() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                repeat(QUICK_STARTS) {
+                    val held = next(session, EventType.HELD)
+                    shell("am start -n $FAKE/.WriteSavesActivity")
+                    val pid = held.await().pid
+                    assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
+                    assertFalse(session.seesBesides(pid, setOf(FAKE)), "the ended process counts as a running one")
+                    assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
+                    shell("am force-stop $FAKE")
+                }
+            }
+        }
+
     @Test
     fun whatIsLeftOfAnEmulatorThatClosedItselfEnds() =
         runBlocking {
@@ -154,6 +171,7 @@ class HelperHoldDeviceTest {
     private fun state(pid: Int): String = shell("cat /proc/$pid/stat").substringAfter(") ").take(1)
 
     private companion object {
+        const val QUICK_STARTS = 5
         const val TIMEOUT_MS = 30_000L
         const val PAST_ANSWER_MS = 4_000L
         const val POLL_MS = 200L

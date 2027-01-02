@@ -68,6 +68,19 @@ class EventFollowerTest {
     }
 
     @Test
+    fun aQuickRestartEndsTheLastProcessFirst() {
+        process(100, PKG)
+        follower.watch(setOf(PKG))
+        File(proc, "100").deleteRecursively()
+        process(101, PKG)
+        follower.watch(setOf(PKG))
+        assertEquals(
+            listOf(EventType.STARTED to 100, EventType.DIED to 100, EventType.STARTED to 101),
+            events.map { it.type to it.pid },
+        )
+    }
+
+    @Test
     fun aSilentLogLeavesItToProc() {
         follower.watch(setOf(PKG))
         process(100, PKG)
