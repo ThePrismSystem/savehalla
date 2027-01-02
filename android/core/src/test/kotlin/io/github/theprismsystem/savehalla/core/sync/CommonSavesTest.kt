@@ -91,11 +91,12 @@ class CommonSavesTest {
     @Test
     fun anOldSaveOfTheOtherGameIsKnownBeforeEitherIsHere() {
         val old = save(2, "hour 2", 3)
-        assertTrue(common(line + old).isOldOfAnother(second, old))
-        assertFalse(common(line + old).isOldOfAnother(first, newest))
-        listOf(save(2, "hour 40", 3), save(2, "never seen", 3), save(2, "hour 2", 41)).forEach {
-            assertFalse(common(line + it).isOldOfAnother(second, it))
+        assertTrue(common(line + old).isOldOfAnother(second, old) { emptySet() })
+        assertFalse(common(line + old).isOldOfAnother(first, newest) { emptySet() })
+        listOf(save(2, "hour 40", 3), save(2, null, 3), save(2, "never seen", 3), save(2, "hour 2", 41)).forEach {
+            assertFalse(common(line + it).isOldOfAnother(second, it) { emptySet() })
         }
-        assertFalse(common(listOf(old)).isOldOfAnother(second, old))
+        assertFalse(common(line + old).isOldOfAnother(second, old) { setOf(it.game.path) })
+        assertFalse(common(listOf(old)).isOldOfAnother(second, old) { emptySet() })
     }
 }

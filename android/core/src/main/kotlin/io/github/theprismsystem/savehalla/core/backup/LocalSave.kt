@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 
 /** How the save on the device compares with RomM's and with the one last synced. */
@@ -20,11 +21,12 @@ enum class LocalSave {
 }
 
 /**
- * Whether [result] is the save this record says was last synced. Sigil can't tell that by itself: it keeps one save
- * per game ID, and two game files can have the same one.
+ * Whether [result] is the save this record says was last synced with the slot that two-way sync shares. One synced
+ * with another slot, as by a backup, was never compared with what is there. Sigil can't tell that by itself: it keeps
+ * one save per game ID, and two game files can have the same one.
  */
 internal fun GameRecord?.isOf(result: CollectResult.Collected): Boolean =
-    this != null && !putBackHere && copyOf == null && contentHash == result.contentHash
+    this != null && !putBackHere && copyOf == null && slot == Settings.SHARED_SLOT && contentHash == result.contentHash
 
 /** Whether [target]'s save in [result] is no change to [record], so that [remote] can take its place. */
 internal fun BackupPlan.isOlder(

@@ -154,16 +154,19 @@ class LaunchCheck(
             val base = known[it.target.game.path].forRom(it.target.romId)?.base
             val newer = it.remoteSave != null && SyncedBase.of(it.remoteSave) != base
             val asks = it.save == SyncAction.DOWNLOAD || (it.save == SyncAction.CONFLICT && newer)
-            it.remoteSave?.takeIf { save -> asks && !common.isOldOfAnother(it.target, save) }?.let { save ->
-                val isSure = common.weigh(it.target, save, known) { game -> files(game).keys } == Weighed.FINE
-                LaunchOffer(
-                    it.target,
-                    save,
-                    it.save == SyncAction.CONFLICT || !isSure,
-                    files(it.target),
-                    seen.plan.isOnSharedCard(it.target),
-                )
-            }
+            it.remoteSave
+                ?.takeIf { save ->
+                    asks && !common.isOldOfAnother(it.target, save) { game -> files(game).keys }
+                }?.let { save ->
+                    val isSure = common.weigh(it.target, save, known) { game -> files(game).keys } == Weighed.FINE
+                    LaunchOffer(
+                        it.target,
+                        save,
+                        it.save == SyncAction.CONFLICT || !isSure,
+                        files(it.target),
+                        seen.plan.isOnSharedCard(it.target),
+                    )
+                }
         }
     }
 

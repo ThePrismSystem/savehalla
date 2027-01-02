@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.forRom
@@ -29,8 +30,17 @@ internal class CommonSaves(
     private val targets: List<GameTarget>,
     private val remote: RemoteView,
 ) {
+    private val byId =
+        targets
+            .flatMap { target -> idsOf(target).map { (target.game.platform to it) to target } }
+            .groupBy({ it.first }, { it.second })
+
     /** The other games in RomM with an ID of [target]'s. Each can still have a save of its own. */
-    fun namesakes(target: GameTarget): List<GameTarget> = targets.filter { it.isNamesakeOf(target) }
+    fun namesakes(target: GameTarget): List<GameTarget> =
+        idsOf(target)
+            .flatMap { byId[target.game.platform to it].orEmpty() }
+            .distinct()
+            .filter { it.romId != target.romId }
 
     /** The games that have their save in the same files as [target], which [files] gives as they are now. */
     fun sharing(
@@ -75,12 +85,16 @@ internal class CommonSaves(
         }
     }
 
-    /** Whether RomM's save [theirs] of [target] is one that another game with its ID had before its newest. */
+    /**
+     * Whether RomM's save [theirs] of [target] is one that another game with its ID had before its newest. A game with
+     * other [files] than [target]'s has a save of its own.
+     */
     fun isOldOfAnother(
         target: GameTarget,
         theirs: RommSave,
+        files: (GameTarget) -> Set<String>,
     ): Boolean =
-        namesakes(target).any { other ->
+        namesakes(target).filter { files(it) == files(target) }.any { other ->
             val newest = remote.saves[other.romId]
             !theirs.isSameAs(newest) &&
                 RommTime.isAfter(newest?.updatedAt, theirs.updatedAt) &&
@@ -88,14 +102,25 @@ internal class CommonSaves(
         }
 
     private fun RommSave.isSameAs(other: RommSave?) = contentHash != null && contentHash == other?.contentHash
+}
 
-    private val GameRecord.syncedAtMs: Long? get() = syncedSaveAt?.let(RommTime::epochMs)
+private val GameRecord.syncedAtMs: Long? get() = syncedSaveAt?.let(RommTime::epochMs)
 
-    /** Whether this save is another one than [own]'s and was synced after it. So it counts when a time isn't known. */
-    private fun GameRecord.isNewerThan(own: GameRecord?): Boolean {
-        val isEarlier = RommTime.isAfter(own?.syncedSaveAt, syncedSaveAt) || own?.syncedSaveAt == syncedSaveAt
-        return own?.contentHash != contentHash && !(syncedAtMs != null && isEarlier)
-    }
+/** Whether this save is another one than [own]'s and was synced after it. So it counts when a time isn't known. */
+private fun GameRecord.isNewerThan(own: GameRecord?): Boolean {
+    val isEarlier = RommTime.isAfter(own?.syncedSaveAt, syncedSaveAt) || own?.syncedSaveAt == syncedSaveAt
+    return own?.contentHash != contentHash && !(syncedAtMs != null && isEarlier)
+}
+
+/**
+ * Whether the save in the files that this game shares with that of [other] comes from this one's: it was the last
+ * that SaveHalla sent or put there. [GameRecord.pulledAtMs] can be the time of a state, so it counts for this game only
+ * without any, and for the other one always.
+ */
+private fun GameRecord.isLastHere(other: GameRecord?): Boolean {
+    val mine = listOfNotNull(uploadedAtMs, pulledAtMs.takeIf { states.isEmpty() }).maxOrNull()
+    val theirs = other?.inRommAtMs
+    return other == null || (!other.putBackHere && mine != null && theirs != null && mine > theirs)
 }
 
 /** Whether this is another game in RomM with an ID of [target]'s. */
@@ -103,6 +128,28 @@ internal fun GameTarget.isNamesakeOf(target: GameTarget): Boolean =
     romId != target.romId &&
         game.platform == target.game.platform &&
         idsOf(this).any { it in idsOf(target) }
+
+/**
+ * This plan without the games of [targets] that share a save with another one that was last synced with another save.
+ * Without RomM's list, nothing tells which of the two the save on the device comes from.
+ */
+internal fun BackupPlan.withoutUnsettled(
+    targets: List<GameTarget>,
+    records: Map<String, GameRecord>,
+): BackupPlan {
+    val common = CommonSaves(targets, RemoteView(emptyMap(), emptyMap()))
+    val files = { game: GameTarget -> entries[game.game.path].orEmpty().keys }
+    return copy(
+        collect =
+            collect.filter { target ->
+                val own = records[target.game.path].forRom(target.romId)
+                common.sharing(target, files).all { other ->
+                    val theirs = records[other.game.path].forRom(other.romId)
+                    own?.contentHash == theirs?.contentHash
+                }
+            },
+    )
+}
 
 /** The steps of one run for games that share a save, decided over [input] and the emulator's [records]. */
 internal class CommonSteps(
@@ -117,66 +164,78 @@ internal class CommonSteps(
             .toSet()
 
     /**
-     * [steps], where no game takes a save that another one with the same save files has left behind. The newer save
-     * goes up for both, once nothing is open for the other game. [hashHere] collects the save of a game.
+     * [steps], where no game takes or sends a save that isn't newer than that of another one with the same save files.
+     * The newer save goes up for both, once nothing is open for the other game. [hashHere] collects the save of a game.
      */
     fun settle(
         steps: List<TwoWayStep>,
         hashHere: (GameTarget) -> String?,
     ): List<TwoWayStep> {
-        val weighed = steps.map { weighed(it, steps) }
-        val lagging = weighed.mapNotNull { lagging(it, weighed, hashHere) }.toMap()
-        return weighed.map { step -> lagging[step.path]?.let { step.copy(save = it) } ?: step }
+        val weighed = steps.map(::weighed)
+        val found = weighed.mapNotNull { traced(it, weighed, hashHere) }
+        // The same game can be found next to several others, and a question goes before the rest.
+        val actions = found.sortedBy { it.second == SyncAction.CONFLICT }.toMap()
+        val traced = weighed.map { step -> actions[step.path]?.let { step.copy(save = it) } ?: step }
+        return traced.map { if (waits(it, traced)) it.copy(save = SyncAction.NOTHING) else it }
     }
 
-    private fun weighed(
-        step: TwoWayStep,
-        all: List<TwoWayStep>,
-    ): TwoWayStep {
+    private fun weighed(step: TwoWayStep): TwoWayStep {
         val target = step.decision.target
         val theirs = step.decision.remoteSave?.takeIf { step.save in OPEN && step.saveAnswer == null }
         return when (theirs?.let { common.weigh(target, it, records, files) }) {
             null, Weighed.FINE -> step
             Weighed.UNSURE -> step.copy(save = SyncAction.CONFLICT)
-            Weighed.OLDER -> {
-                val others = common.sharing(target, files).map { it.game.path }
-                val isOpen = all.any { it.path in others && it.save in OPEN }
-                step.copy(save = if (isOpen) SyncAction.NOTHING else SyncAction.UPLOAD)
-            }
+            Weighed.OLDER -> step.copy(save = SyncAction.UPLOAD)
         }
     }
 
     /**
-     * What to do when [step]'s game was last synced with an older save than another one in the same files, as earlier
-     * versions could leave them. Either its save in RomM is behind, or the older save replaced the newer one here.
-     * Then the player decides for the other game, whose path comes with the action.
+     * What to do when [step]'s game was last synced with an older save than another one in the same files. Either its
+     * save in RomM is behind, or the older save took the place of the newer one here, and the player can have played on
+     * from it. Then the player decides for the other game, whose path comes with the action.
      */
-    private fun lagging(
+    private fun traced(
         step: TwoWayStep,
         all: List<TwoWayStep>,
         hashHere: (GameTarget) -> String?,
     ): Pair<String, SyncAction>? {
         val target = step.decision.target
-        val own = records[step.path].forRom(target.romId)?.takeIf { isIdle(step) && it.copyOf == null }
-        val newest = own?.let { common.newerOf(target, records, files)?.second }
-        val ahead = all.firstOrNull { it.decision.target.romId == newest?.romId && it.saveAnswer == null }
-        val here =
-            when (ahead?.save) {
-                // The files are as they were when this game synced, and changed for the other one.
-                SyncAction.UPLOAD -> own?.contentHash?.takeIf { ahead.path in changed }
-                SyncAction.NOTHING -> hashHere(target)
-                else -> null
-            }
+        val own = recordOf(step)?.takeIf { it.copyOf == null }
+        val (other, newest) = common.newerOf(target, records, files)?.takeIf { step.isUnasked } ?: return null
+        val ahead = all.firstOrNull { it.path == other.game.path && it.isUnasked && it.decision.remoteSave != null }
+        val isHere = { hash: String? -> hash != null && hash == hashHere(target) }
         return when {
-            ahead == null || here == null -> null
-            here == own?.contentHash -> ahead.path to SyncAction.CONFLICT
-            here == newest?.contentHash -> step.path to SyncAction.UPLOAD
+            ahead == null || own == null -> null
+            ahead.path in changed -> {
+                // The file is as it was when this game synced, or it changed since for both.
+                val isOwn = step.path !in changed || !newest.isLastHere(own)
+                (ahead.path to SyncAction.CONFLICT).takeIf { isOwn }
+            }
+            step.save != SyncAction.NOTHING || ahead.save != SyncAction.NOTHING -> null
+            isHere(own.contentHash) -> ahead.path to SyncAction.CONFLICT
+            isHere(newest.contentHash) -> step.path to SyncAction.UPLOAD
             else -> null
         }
     }
 
-    private fun isIdle(step: TwoWayStep) =
-        step.save == SyncAction.NOTHING && step.decision.remoteSave != null && step.path !in changed
+    /**
+     * Whether [step]'s save stays here while another game with the same files has a question or a download, so that one
+     * answer does for both. Not when it is the newer one of the two: the player's progress goes up.
+     */
+    private fun waits(
+        step: TwoWayStep,
+        all: List<TwoWayStep>,
+    ): Boolean {
+        val isPlainUpload = step.save == SyncAction.UPLOAD && step.saveAnswer == null
+        if (!isPlainUpload) return false
+        val others = common.sharing(step.decision.target, files).map { it.game.path }
+        return all.any { it.path in others && it.save in OPEN && recordOf(step)?.isNewerThan(recordOf(it)) != true }
+    }
+
+    private fun recordOf(step: TwoWayStep): GameRecord? = records[step.path].forRom(step.decision.target.romId)
+
+    /** Whether the player has no say in it, now or before. */
+    private val TwoWayStep.isUnasked get() = saveAnswer == null && save !in OPEN
 
     private companion object {
         val OPEN = setOf(SyncAction.DOWNLOAD, SyncAction.CONFLICT)

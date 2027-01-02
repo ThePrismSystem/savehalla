@@ -402,7 +402,7 @@ private suspend fun SyncStores.backUpOnly(
     runner: EmulatorSync.Runners,
     pulls: Boolean,
 ): TwoWayResult {
-    if (pulls) return TwoWayResult(runner.backup.run(run, plan.unweighed(run, records.read())))
+    if (pulls) return TwoWayResult(runner.backup.run(run, plan.unweighed(run, targets, records.read())))
     val known = records.read().forPackage(run.pkg)
     val (all, unasked) =
         plan.withLost(runner.twoWay?.source, targets, known, settings.read(), run.definition.layout)

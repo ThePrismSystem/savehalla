@@ -21,6 +21,7 @@ class LocalSaveTest {
         assertFalse(record.isOf(here.copy(contentHash = "played")))
         assertFalse(record.copy(putBackHere = true).isOf(here))
         assertFalse(record.copy(copyOf = CopyOf("org.a", "copied", "synced", "copied")).isOf(here))
+        assertFalse(record.copy(slot = "Thor").isOf(here))
         assertFalse(null.isOf(here))
     }
 

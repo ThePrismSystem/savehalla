@@ -91,7 +91,7 @@ class TwoWaySync(
                     else -> {
                         val run = input.pass.run
                         TwoWayResult(
-                            runner.run(run, input.plan.unweighed(run, records.read())),
+                            runner.run(run, input.plan.unweighed(run, input.targets, records.read())),
                             fallback = fallbackOf(e),
                         )
                     }

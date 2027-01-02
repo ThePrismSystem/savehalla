@@ -9,11 +9,13 @@ import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.CatalogRom
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
+import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** An N64 game and a hack of it: one ID, two games in RomM, and a save file for each. Sigil keeps one hash for both. */
 class NamesakeSavesTest : EmulatorSyncFixture() {
@@ -78,16 +80,17 @@ class NamesakeSavesTest : EmulatorSyncFixture() {
             val change = if (isLast) SaveChange.UNCHANGED else SaveChange.CHANGED
             answer = CollectResult.Collected("s", hash, change, hash.encodeToByteArray())
         }
-        storedAt = { add(it.romId, it.contentHash).updatedAt }
+        storedAt = { add(it.romId, it.contentHash, it.slot).updatedAt }
     }
 
     private fun add(
         rom: Int,
         hash: String,
+        slot: String = Settings.SHARED_SLOT,
     ): RommSave {
         second++
         val at = "2027-01-02T00:00:%02d".format(second)
-        return RommSave(100 + second, "s", "autosave", at, hash, rom, "libretro", "x").also { remoteSaves += it }
+        return RommSave(100 + second, "s", slot, at, hash, rom, "libretro", "x").also { remoteSaves += it }
     }
 
     private fun run() {
@@ -152,5 +155,49 @@ class NamesakeSavesTest : EmulatorSyncFixture() {
         assertEquals("original, 70 stars", saveOf(original).readText())
         assertEquals("hack, 50 stars", saveOf(hack).readText())
         assertEquals(emptyMap(), records.read().conflicts)
+    }
+
+    @Test
+    fun aBackupIsNoReasonToTakeRommsSaveOnceTwoWaySyncIsOn() {
+        settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
+        storedAt = { "2027-01-01T00:00:00" }
+        saveOf(original).writeText("original, 100 stars")
+        run()
+        assertEquals(1, saves.size)
+        add(1, "original, 2 stars")
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        run()
+        assertEquals("original, 100 stars", saveOf(original).readText())
+        assertEquals(
+            listOf(original.path),
+            records
+                .read()
+                .conflicts.keys
+                .map { it.game.path },
+        )
+        assertEquals(1, saves.size)
+    }
+
+    @Test
+    fun whatWasPlayedInBackUpOnlyIsAskedAboutWhenTwoWaySyncIsOnAgain() {
+        saveOf(original).writeText("original, 10 stars")
+        run()
+        settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
+        add(1, "original, 20 stars")
+        saveOf(original).writeText("original, 30 stars here")
+        run()
+        assertEquals("original, 30 stars here", saves.last().contentHash)
+        assertTrue(saves.last().slot != Settings.SHARED_SLOT)
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        run()
+        assertEquals("original, 30 stars here", saveOf(original).readText())
+        assertEquals(
+            listOf(original.path),
+            records
+                .read()
+                .conflicts.keys
+                .map { it.game.path },
+        )
+        assertEquals(2, saves.size)
     }
 }
