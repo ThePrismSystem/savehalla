@@ -302,12 +302,12 @@ class SigilRoundTripDeviceTest {
     fun cemu() {
         val account = "mlc01/usr/save/system/act/80000001/account.dat"
         val text = "AccountInstance_20120705\nPersistentId=80000001\nMiiName=0053\n"
-        val games =
-            id("wiiu", "000500001010EC00", "00050000/1010EC00") to id("wiiu", "0005000010101D00", "00050000/10101D00")
+        // As sigil gives them for a .wua file: the title ID is the second half, and the letters are small.
+        val games = id("wiiu", "1010ec00", "00050000/1010ec00") to id("wiiu", "10101d00", "00050000/10101d00")
         val case =
             Case("cemu", games.first, games.second, install = { it.put(account, text.toByteArray()) }) { root, saves ->
                 saves.forEach { (of, fill) ->
-                    val folder = "mlc01/usr/save/${of.saveId.lowercase()}/user"
+                    val folder = "mlc01/usr/save/${of.saveId}/user"
                     root.fill("$folder/80000001/save.dat", fill)
                     root.fill("$folder/common/shared.dat", fill)
                 }
