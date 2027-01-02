@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.files.Walked
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -55,7 +56,9 @@ class TwoWayPullsTest : PullRunnerFixture() {
                 plan,
                 SaveSnapshot(entries),
             ) { SaveSnapshot(entries) to plan }
-        val pulls = TwoWayPulls(TwoWay(source, runner) { false }, records, input) { emptyMap() }
+        val none = CommonSaves(input.targets, RemoteView(emptyMap(), emptyMap()))
+        val questions = PullQuestions(none) { _, files -> files.changedAtMs() }
+        val pulls = TwoWayPulls(TwoWay(source, runner) { false }, records, input, questions) { emptyMap() }
         return runBlocking { pulls.pull(listOf(step(gshe), step(gale))) }
     }
 

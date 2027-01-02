@@ -266,6 +266,9 @@ abstract class EmulatorSyncFixture {
         }
 
     protected val saves = mutableListOf<SaveUpload>()
+
+    /** When RomM says that it got an upload. */
+    protected var storedAt: (SaveUpload) -> String = { "now" }
     protected var uploadFailure: RommException? = null
     protected val states = mutableListOf<StateUpload>()
     protected val uploader =
@@ -277,7 +280,7 @@ abstract class EmulatorSyncFixture {
                     1,
                     upload.fileName,
                     upload.slot,
-                    "now",
+                    storedAt(upload),
                     upload.contentHash,
                     upload.romId,
                     upload.emulator,
@@ -444,7 +447,12 @@ abstract class EmulatorSyncFixture {
                 restorer,
                 records,
                 settings::read,
-                PullEnvironment(safetyIn(File(dir, "safety")) { now }, { now }, File(dir, "tmp")),
+                PullEnvironment(
+                    safetyIn(File(dir, "safety")) { now },
+                    { now },
+                    File(dir, "tmp"),
+                    collector = collector,
+                ),
             ),
         ) {
             asked++

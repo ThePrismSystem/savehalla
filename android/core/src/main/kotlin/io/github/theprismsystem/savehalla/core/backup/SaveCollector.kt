@@ -124,7 +124,14 @@ sealed interface CollectResult {
     /** None are the game's. [unowned] are the names of saves on a volume games share that name no game. */
     data class NoSaves(
         val unowned: List<String> = emptyList(),
-    ) : CollectResult
+        /** As in [Collected]. Null from a collector that keeps none. */
+        val state: ByteArray? = null,
+    ) : CollectResult {
+        override fun equals(other: Any?): Boolean =
+            other is NoSaves && unowned == other.unowned && state.contentEqualsNullable(other.state)
+
+        override fun hashCode(): Int = listOf(unowned, state.contentHashCode()).hashCode()
+    }
 
     /** Sigil wouldn't collect. */
     data class Refused(

@@ -80,19 +80,10 @@ internal fun JsonFileStore<SyncRecords>.noteKeptUnread(
     }
 }
 
-/** How the save on the device compares with one in RomM. */
-enum class Compared {
-    SAME,
-
-    /** Also a save that sigil refuses to collect. */
-    DIFFERENT,
-
-    /** Sigil finds no save in the files, but they can hold one that it can't read. */
-    UNREAD,
-
-    /** The files found for the game hold no save of it, such as a blank memory card. */
-    NO_SAVE,
-}
+private fun SyncRecords.stateOf(
+    emulator: EmulatorRun,
+    target: GameTarget,
+): ByteArray? = target.game.identity?.let { sigilStateFor(emulator.pkg, it, emulator.definition.layout) }
 
 /** Reads saves with sigil without sending them. [copy] copies a file of the device into the scratch folder. */
 internal class SaveLook(
@@ -102,24 +93,37 @@ internal class SaveLook(
     private val tempDir: File,
     private val copy: suspend (path: String, into: File) -> Unit,
 ) {
-    /** Compares [target]'s save with [remote], and notes when there is none. [same] hears of one that is equal. */
+    /**
+     * Compares [target]'s save with [remote] and the one last synced, and notes when there is none. [same] hears of one
+     * that is equal to [remote].
+     */
     suspend fun compare(
         emulator: EmulatorRun,
         plan: BackupPlan,
         target: GameTarget,
         remote: RommSave,
         same: (CollectResult.Collected) -> Unit,
-    ): Compared {
-        val result = collect(emulator, target)
+    ): LocalSave {
+        val base = records.read().stateOf(emulator, target)
+        val result = collected(emulator, target)
+        val found = noted(emulator, plan, target, base, result)
+        val record = records.read().game(emulator.pkg, target.game.path).forRom(target.romId)
         return when {
-            result is CollectResult.NoSaves ->
-                if (noteIfNone(emulator, plan, target, result)) Compared.NO_SAVE else Compared.UNREAD
-            result is CollectResult.Collected && result.contentHash == remote.contentHash -> {
-                same(result)
-                Compared.SAME
-            }
-            else -> Compared.DIFFERENT
+            result !is CollectResult.Collected -> found
+            result.contentHash == remote.contentHash -> LocalSave.SAME.also { same(result) }
+            plan.isOlder(target, record, result, remote) -> LocalSave.AS_SYNCED
+            else -> LocalSave.OTHER
         }
+    }
+
+    /** Whether the files of [target] hold no save, or one that can't be read. Notes when there is none. */
+    suspend fun find(
+        emulator: EmulatorRun,
+        plan: BackupPlan,
+        target: GameTarget,
+    ): LocalSave {
+        val base = records.read().stateOf(emulator, target)
+        return noted(emulator, plan, target, base, collected(emulator, target))
     }
 
     /** Notes the synced games of [plan] whose files changed and hold no save now. */
@@ -128,25 +132,29 @@ internal class SaveLook(
         plan: BackupPlan,
     ) {
         val known = records.read().forPackage(emulator.pkg)
-        plan.collect.filter { known[it.game.path].forRom(it.romId)?.base != null }.forEach { target ->
-            val result = collect(emulator, target)
-            if (result is CollectResult.NoSaves) noteIfNone(emulator, plan, target, result)
-        }
+        plan.collect
+            .filter { known[it.game.path].forRom(it.romId)?.base != null }
+            .forEach { find(emulator, plan, it) }
     }
 
-    private suspend fun noteIfNone(
+    /** Notes what a collect of [target] from sigil's state [base] gave. */
+    private suspend fun noted(
         emulator: EmulatorRun,
         plan: BackupPlan,
         target: GameTarget,
-        result: CollectResult.NoSaves,
-    ): Boolean {
+        base: ByteArray?,
+        result: CollectResult?,
+    ): LocalSave {
+        if (result is CollectResult.Collected) records.noteCard(emulator, target, result.unowned, hasSave = true)
+        if (result !is CollectResult.NoSaves) return LocalSave.OTHER
         val isNone = isNone(emulator, plan, target)
+        records.update { it.withVolumeSeen(emulator.pkg, target, emulator.definition.layout, base, result.state) }
         records.noteCard(emulator, target, result.unowned, hasSave = !isNone)
         if (isNone) {
             val files = plan.entries[target.game.path].orEmpty().keys
             records.noteNoSave(GameKey(emulator.pkg, target.game.path), target.romId, files)
         }
-        return isNone
+        return if (isNone) LocalSave.NO_SAVE else LocalSave.UNREAD
     }
 
     /**
@@ -206,21 +214,19 @@ internal class SaveLook(
         return Redirects(moved).real(emulator.saveRoot, path)
     }
 
-    private fun collect(
+    /** What sigil finds of [target]'s save now, or null for a game without an ID. Nothing is noted. */
+    fun collected(
         emulator: EmulatorRun,
         target: GameTarget,
-    ): CollectResult? {
-        val identity = target.game.identity ?: return null
-        val result =
+    ): CollectResult? =
+        target.game.identity?.let { identity ->
             tempDir.withTemp("look-${emulator.definition.layout}-${target.romId}") { unit ->
                 collector.collect(
                     emulator.collectRequest(target, identity, settings().profiles, records.read()),
                     unit,
                 )
             }
-        if (result is CollectResult.Collected) records.noteCard(emulator, target, result.unowned, hasSave = true)
-        return result
-    }
+        }
 
     private companion object {
         /** No emulator makes a larger memory card than one of 64 MB, with some bytes for error correction. */

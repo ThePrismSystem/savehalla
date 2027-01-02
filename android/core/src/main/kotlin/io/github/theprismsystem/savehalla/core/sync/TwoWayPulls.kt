@@ -6,10 +6,15 @@ import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.areEmpty
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
+import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.holdsSave
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 
 /** [pulled] counts the saves and states that came down. [stop] ends the run. */
@@ -17,6 +22,12 @@ internal class Pulls(
     val pulled: Int = 0,
     val deferred: List<String> = emptyList(),
     val stop: BackupOutcome? = null,
+)
+
+/** What can turn a pull into a question: another game with the same save, as [common] tells, and the save's [date]. */
+internal class PullQuestions(
+    val common: CommonSaves,
+    val date: (GameTarget, Map<String, FileEntry>) -> Long?,
 )
 
 /**
@@ -29,6 +40,7 @@ internal class TwoWayPulls(
     private val twoWay: TwoWay,
     private val records: JsonFileStore<SyncRecords>,
     private val input: TwoWayInput,
+    private val questions: PullQuestions,
     private val afterSave: suspend (GameTarget) -> Map<String, FileEntry>,
 ) {
     private var pulled = 0
@@ -39,7 +51,14 @@ internal class TwoWayPulls(
 
     suspend fun pull(steps: List<TwoWayStep>): Pulls {
         var stop: BackupOutcome? = null
-        val queue = steps.filter { it.pulls() }.iterator()
+        // Of games that share a save, the one with the newest goes first.
+        val newest =
+            compareByDescending<TwoWayStep> {
+                it.decision.remoteSave
+                    ?.updatedAt
+                    ?.let(RommTime::epochMs)
+            }
+        val queue = steps.filter { it.pulls() }.sortedWith(newest).iterator()
         while (stop == null && queue.hasNext()) {
             val step = queue.next()
             stop =
@@ -60,17 +79,23 @@ internal class TwoWayPulls(
         val run: suspend () -> PullOutcome,
     )
 
-    private fun pullsOf(step: TwoWayStep): List<Pull> {
+    private suspend fun pullsOf(step: TwoWayStep): List<Pull> {
         val target = step.decision.target
         val saves = input.plan.entries[step.path].orEmpty()
         val comesDown = step.save == SyncAction.DOWNLOAD && !isInTheWay(target)
         val save =
             step.decision.remoteSave?.takeIf { comesDown }?.let { remote ->
                 val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again || saves.areEmpty()
-                Pull(null) {
-                    val seen = saves.mapValues { (path, entry) -> written[path] ?: entry }
-                    val here = SaveFiles(seen) { filesNow(step.path, null).keys }
-                    twoWay.puller.pullSave(input.pass, target, remote, here, overwrite)
+                when (weighed(step, remote)) {
+                    // The next sync sends the newer save up for this game.
+                    Weighed.OLDER -> null
+                    Weighed.UNSURE -> Pull(null) { PullOutcome.Conflict }
+                    Weighed.FINE ->
+                        Pull(null) {
+                            val seen = saves.mapValues { (path, entry) -> written[path] ?: entry }
+                            val here = SaveFiles(seen) { filesNow(step.path, null).keys }
+                            twoWay.puller.pullSave(input.pass, target, remote, here, overwrite)
+                        }
                 }
             }
         val states =
@@ -96,6 +121,28 @@ internal class TwoWayPulls(
         return all.unclaimed
             .filter { it.pkg == run.pkg && it.layout == run.definition.layout && it.platform == target.game.platform }
             .any { Refusal.Exists.isOver(error, it.name) }
+    }
+
+    /**
+     * What [remote] is next to a save that this run brought down for another game. The player's answer stands. While
+     * no save is here, the newest one of the games with this ID comes down.
+     */
+    private suspend fun weighed(
+        step: TwoWayStep,
+        remote: RommSave,
+    ): Weighed {
+        val target = step.decision.target
+        val isAlone = step.saveAnswer != null || questions.common.namesakes(target).isEmpty()
+        if (isAlone) return Weighed.FINE
+        val plan = if (pulled == 0) input.plan else input.rescan().second
+        val files = { game: GameTarget -> plan.entries[game.game.path].orEmpty().keys }
+        val isStillBlank = step.isBlank && plan.entries[step.path] == input.plan.entries[step.path]
+        return when {
+            isStillBlank || !plan.holdsSave(step.path) ->
+                if (questions.common.isOldOfAnother(target, remote, files)) Weighed.OLDER else Weighed.FINE
+            pulled == 0 && !step.again -> Weighed.FINE
+            else -> questions.common.weigh(target, remote, records.read().forPackage(input.pass.run.pkg), files)
+        }
     }
 
     /** Pulls the game's save and states. Returns a stop for the whole run, or null to go on. */
@@ -141,7 +188,9 @@ internal class TwoWayPulls(
         step: TwoWayStep,
         state: StateDecision?,
     ) {
-        val conflict = step.conflict(input.pass.run.pkg, state, filesNow(step.path, state))
+        val files = filesNow(step.path, state)
+        val changedAt = if (state == null) questions.date(step.decision.target, files) else files.changedAtMs()
+        val conflict = step.conflict(input.pass.run.pkg, state, files, changedAt)
         records.update { it.withConflict(conflict) }
     }
 

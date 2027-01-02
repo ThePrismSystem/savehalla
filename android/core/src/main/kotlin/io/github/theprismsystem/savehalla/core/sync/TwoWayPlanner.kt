@@ -22,7 +22,8 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /**
  * RomM's saves and states made by one emulator: the newest save of each game, and every state.
- * [othersStates] has the file names of the states of each game that another emulator made.
+ * [othersStates] has the file names of the states of each game that another emulator made, and [hashes] the
+ * hash of every save of each game, older ones too.
  */
 data class RemoteView(
     val saves: Map<Int, RommSave>,
@@ -31,6 +32,10 @@ data class RemoteView(
     /** Every save in the slot, older ones and those of other emulators too. */
     val all: List<RommSave> = emptyList(),
 ) {
+    /** The hash of each of these saves, with its game. */
+    val hashes: Set<Pair<Int, String?>> =
+        all.filter { it.contentHash != null }.map { it.romId to it.contentHash }.toSet()
+
     /**
      * Whether RomM no longer lists the save that [record] was last synced with. It deletes old versions, but after it
      * went back to a backup, the game's ID can also be another game's.

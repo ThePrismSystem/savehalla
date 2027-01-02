@@ -172,7 +172,7 @@ class SigilAdapterDeviceTest {
     @Test
     fun noSavesForOtherGame() {
         val other = GameIdentity("gamecube", "47414C45", "GALE", "GALE", 0)
-        assertEquals(CollectResult.NoSaves(), collector.collect(request(other), File(work, "unit")))
+        assertIs<CollectResult.NoSaves>(collector.collect(request(other), File(work, "unit")))
     }
 
     /** A core that closes after the restore can write back the save it held. */

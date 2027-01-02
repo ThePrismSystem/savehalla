@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withGame
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -115,6 +116,58 @@ class LaunchCheckTest {
                 ),
                 check.check(pkg, "dev-1"),
             )
+        }
+
+    /** The second disc, a game of its own in RomM. */
+    private val second = gshe.copy(game = gshe.game.copy(path = "/g/disc2.iso"), romId = 3)
+
+    private fun checkDiscs(
+        known: SyncRecords,
+        entries: Map<String, FileEntry>,
+    ): LaunchCheck {
+        val plan =
+            BackupPlan(emptyList(), emptyList(), mapOf(gshe.game.path to entries, second.game.path to entries))
+        val run = EmulatorRun(pkg, dolphin, "/root", emptyList(), emptyMap())
+        return LaunchCheck(source, { known }, { listOf(LaunchGlance(run, listOf(gshe, second), plan)) })
+    }
+
+    private suspend fun LaunchCheck.offered() =
+        (check(pkg, "dev-1") as? LaunchDecision.Offer)?.games.orEmpty().map { it.target to it.conflict }
+
+    @Test
+    fun anOlderSaveOfTheOtherDiscIsNotOffered() =
+        runTest {
+            val newest = save(1, "hour 40").copy(updatedAt = "2026-12-24T10:00:00")
+            saves = listOf(save(1, "hour 2"), newest, save(3, "hour 2"))
+            assertEquals(listOf(gshe to false), checkDiscs(SyncRecords(), emptyMap()).offered())
+        }
+
+    @Test
+    fun aSaveThatMayBeOlderThanTheOtherDiscsIsAConflict() =
+        runTest {
+            val here = mapOf(gci(gshe) to entry(gci(gshe)))
+            val known =
+                SyncRecords()
+                    .withGame(gshe.game.path, 1, pkg) {
+                        GameRecord(1, here, "hour 40", slot = "autosave", syncedSaveAt = "2026-12-24T10:00:00")
+                    }.withGame(second.game.path, 3, pkg) {
+                        GameRecord(3, here, "hour 2", slot = "autosave", syncedSaveAt = "2026-12-22T10:00:00")
+                    }
+            saves = listOf(save(1, "hour 40"), save(3, "another"))
+            assertEquals(listOf(second to true), checkDiscs(known, here).offered())
+        }
+
+    @Test
+    fun theDateOfACardThatGamesShareIsNotShown() =
+        runTest {
+            val card = "GC/MemoryCardA.USA.raw"
+            saves = listOf(save(1, "theirs"))
+            val offer =
+                checkDiscs(
+                    SyncRecords(),
+                    mapOf(card to entry(card)),
+                ).check(pkg, "dev-1") as LaunchDecision.Offer
+            assertEquals(null, offer.games.single().hereMs)
         }
 
     @Test

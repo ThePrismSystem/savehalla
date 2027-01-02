@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.isUnread
 import io.github.theprismsystem.savehalla.core.backup.withConflict
+import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Answer
 import io.github.theprismsystem.savehalla.core.sync.Choice
@@ -38,7 +39,8 @@ class LaunchAnswer(
     ): List<Pair<LaunchOffer, PullOutcome>> =
         when (choice) {
             Choice.KEEP_ROMM ->
-                offer.games.map { game ->
+                // Of games that share a save, the one with the newest goes first.
+                offer.games.sortedByDescending { RommTime.epochMs(it.remote.updatedAt) }.map { game ->
                     // Once the emulator runs, a pull would write under it.
                     val outcome = if (released()) PullOutcome.Conflict else pull(game)
                     if (outcome != PullOutcome.Pulled) conflicted(game)

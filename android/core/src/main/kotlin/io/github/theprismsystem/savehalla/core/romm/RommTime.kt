@@ -11,6 +11,16 @@ object RommTime {
     fun epochMs(text: String): Long? =
         read { OffsetDateTime.parse(text).toInstant() } ?: read { LocalDateTime.parse(text).toInstant(ZoneOffset.UTC) }
 
+    /** Whether the time [text] is later than [other]. False when either can't be read. */
+    fun isAfter(
+        text: String?,
+        other: String?,
+    ): Boolean {
+        val mine = text?.let(::epochMs)
+        val theirs = other?.let(::epochMs)
+        return mine != null && theirs != null && mine > theirs
+    }
+
     private fun read(parse: () -> Instant): Long? =
         try {
             parse().toEpochMilli()

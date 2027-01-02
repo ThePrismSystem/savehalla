@@ -17,7 +17,6 @@ import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.layoutsOf
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Conflict
-import io.github.theprismsystem.savehalla.core.sync.Redirects
 import java.io.File
 import java.io.IOException
 
@@ -82,11 +81,11 @@ internal const val UNREADABLE = "Couldn't read "
  * states. A game's record and sigil's state change only once RomM has taken the upload.
  */
 class BackupRunner(
-    private val collector: SaveCollector,
+    internal val collector: SaveCollector,
     private val client: SaveUploader,
-    private val records: JsonFileStore<SyncRecords>,
-    private val settings: () -> Settings,
-    private val environment: BackupEnvironment,
+    internal val records: JsonFileStore<SyncRecords>,
+    internal val settings: () -> Settings,
+    internal val environment: BackupEnvironment,
 ) {
     /** As [BackupEnvironment.step]. */
     val step: (SyncStep) -> Unit get() = environment.step
@@ -107,15 +106,14 @@ class BackupRunner(
     internal val look = SaveLook(collector, records, settings, environment.tempDir, environment.copy)
 
     /**
-     * Collects [target]'s save and, when it holds just what [remote] does, records the two as synced.
-     * A save that can't be collected counts as different.
+     * Compares [target]'s save with [remote]. When it holds just what [remote] does, this records the two as synced.
      */
-    suspend fun recordIfSame(
+    suspend fun compare(
         emulator: EmulatorRun,
         plan: BackupPlan,
         target: GameTarget,
         remote: RommSave,
-    ): Compared = look.compare(emulator, plan, target, remote) { recordSame(emulator, plan, target, remote, it) }
+    ): LocalSave = look.compare(emulator, plan, target, remote) { recordSame(emulator, plan, target, remote, it) }
 
     /** Records [state] as synced when it holds just what [remote] does. False when it differs or can't be read. */
     suspend fun recordIfSameState(
@@ -309,20 +307,25 @@ class BackupRunner(
                             unit,
                         )
                 ) {
-                    is CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, result) }
+                    is CollectResult.NoSaves -> {
+                        records.update { it.withVolumeSeen(pkg, target, layout, base, result.state) }
+                        Step.Next.also { noteNoSaves(target, result) }
+                    }
                     is CollectResult.Collected -> {
+                        val key = GameKey(pkg, target.game.path)
                         records.noteCard(emulator, target, result.unowned, hasSave = true)
                         val isSettled =
                             target.game.path !in plan.overwrite &&
-                                records.settledCopy(GameKey(pkg, target.game.path), result.contentHash, settings()) {
+                                records.settledCopy(key, result.contentHash, settings()) {
                                     environment.now()
                                 }
                         val record = records.read().game(pkg, target.game.path).forRom(target.romId)
                         val sent = records.read().sentBefore(emulator, target, result, settings)
-                        val taken = plan.taken(target, result, record, slot).unlessSent(record, sent)
+                        val isOfAnother = records.read().hasForAnother(key, target.romId, result.contentHash)
+                        val taken = plan.taken(target, result, record, slot, isOfAnother).unlessSent(record, sent)
                         when (taken.unlessSettled(isSettled)) {
                             Taken.UPLOAD -> upload(target, result, unit, base).toStep()
-                            Taken.KEEP -> keep(target)
+                            Taken.KEEP -> keep(target, result.takeIf { it.change == SaveChange.UNCHANGED }, base)
                             Taken.SENT -> {
                                 recordSent(target, result, base, checkNotNull(sent))
                                 unchanged++
@@ -363,20 +366,32 @@ class BackupRunner(
             }
         }
 
-        private fun keep(target: GameTarget): Step {
+        /** Keeps the save as it is. [same] is what sigil collected from the state [base], if it saw no change. */
+        private fun keep(
+            target: GameTarget,
+            same: CollectResult.Collected?,
+            base: ByteArray?,
+        ): Step {
             val entries = plan.entries[target.game.path].orEmpty()
             records.update { all ->
-                all.withGame(target.game.path, target.romId, pkg) {
-                    it.copy(
-                        snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
-                        layout = layout,
-                        saveFolders = emulator.foldersOf(target, entries.keys),
-                        saveMissing = false,
-                        profile = profile,
-                        errors = it.errors.copy(save = null),
-                        putBackHere = false,
-                    )
-                }
+                all
+                    .withVolumeSeen(
+                        pkg,
+                        target,
+                        layout,
+                        base,
+                        same?.state,
+                    ).withGame(target.game.path, target.romId, pkg) {
+                        it.copy(
+                            snapshot = it.snapshot + all.seen(emulator, target, claimed, entries),
+                            layout = layout,
+                            saveFolders = emulator.foldersOf(target, entries.keys),
+                            saveMissing = false,
+                            profile = profile,
+                            errors = it.errors.copy(save = null),
+                            putBackHere = false,
+                        )
+                    }
             }
             unchanged++
             return Step.Next
@@ -540,21 +555,27 @@ private suspend fun SaveUploader.uploadOnce(
     }
 }
 
-/** What to do with [target]'s save, collected as [result], after the last sync left [record]. */
+/**
+ * What to do with [target]'s save, collected as [result], after the last sync left [record]. One that
+ * [isOfAnother], as [hasForAnother] says, is unchanged only for the other game. One that came after the last synced
+ * one was missing is new, also when sigil has seen it before.
+ */
 private fun BackupPlan.taken(
     target: GameTarget,
     result: CollectResult.Collected,
     record: GameRecord?,
     slot: String,
+    isOfAnother: Boolean,
 ): BackupRunner.Taken {
     val path = target.game.path
     val putBack = record?.putBackHere == true
+    val isNew = isOfAnother || (record?.saveMissing == true && record.contentHash != result.contentHash)
     return when {
         path in force -> BackupRunner.Taken.UPLOAD
         // Put back over itself: RomM has it as the newest already, unless it's the other mode's.
         putBack && result.contentHash == record?.contentHash && record.slot == slot -> BackupRunner.Taken.KEEP
         putBack || result.change == SaveChange.CHANGED -> BackupRunner.Taken.UPLOAD
-        result.change == SaveChange.UNCHANGED -> BackupRunner.Taken.KEEP
+        result.change == SaveChange.UNCHANGED -> if (isNew) BackupRunner.Taken.UPLOAD else BackupRunner.Taken.KEEP
         path in inRomm -> BackupRunner.Taken.RESTORE_AGAIN
         else -> BackupRunner.Taken.UPLOAD
     }
@@ -626,27 +647,6 @@ private fun SyncRecords.seen(
     claimed: List<String>,
     files: Map<String, FileEntry>,
 ) = if (claimedBy(emulator, target) == claimed) files else files.filterKeys { !SaveLocator.isSharedVolume(it) }
-
-/** [files], or none when one is a card with saves of other games too: its date is that of the last to save. */
-private fun SaveCollector.datedFiles(
-    emulator: EmulatorRun,
-    target: GameTarget,
-    files: Map<String, FileEntry>,
-): Map<String, FileEntry> {
-    val redirects =
-        Redirects(
-            target.game.identity
-                ?.let(emulator::redirectsFor)
-                .orEmpty(),
-        )
-    val owners = { path: String ->
-        cardIds(emulator.definition.layout, emulator.saveRoot, redirects.real(emulator.saveRoot, path)).size
-    }
-    val isShared = { path: String ->
-        SaveLocator.isSharedVolume(path) || (SaveLocator.isCard(path) && owners(path) > 1)
-    }
-    return if (files.keys.any(isShared)) emptyMap() else files
-}
 
 private fun SyncRecords.claimedBy(
     emulator: EmulatorRun,

@@ -11,6 +11,8 @@ import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.forRom
+import io.github.theprismsystem.savehalla.core.backup.holdSave
+import io.github.theprismsystem.savehalla.core.backup.isOnSharedCard
 import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
@@ -18,9 +20,11 @@ import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.share.layoutsByRom
+import io.github.theprismsystem.savehalla.core.sync.CommonSaves
 import io.github.theprismsystem.savehalla.core.sync.RemoteView
 import io.github.theprismsystem.savehalla.core.sync.SyncAction
 import io.github.theprismsystem.savehalla.core.sync.TwoWayPlanner
+import io.github.theprismsystem.savehalla.core.sync.Weighed
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
@@ -57,9 +61,11 @@ data class LaunchOffer(
     val remote: RommSave,
     val conflict: Boolean,
     val local: Map<String, FileEntry> = emptyMap(),
+    /** Whether the save is on a card with other games' saves, whose date can be that of another game. */
+    val isOnSharedCard: Boolean = false,
 ) {
-    /** When the save on this device last changed, where there is one. */
-    val hereMs: Long? get() = local.changedAtMs()
+    /** When the save on this device last changed, where that is known. */
+    val hereMs: Long? get() = if (isOnSharedCard) null else local.changedAtMs()
 
     /** Whether the player's answer replaces the files here even where sigil sees a change. Empty ones are no save. */
     val overwrites: Boolean get() = conflict || local.areEmpty()
@@ -164,19 +170,34 @@ class LaunchCheck(
                 definition.usableMakers(seen.run.pkg),
                 layoutsOf = settings().layoutsByRom(seen.targets, definition.layout),
             )
+        val common = CommonSaves(seen.targets, remote)
+        val files = { game: GameTarget -> seen.plan.entries[game.game.path].orEmpty() }
         return TwoWayPlanner(seen.run, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
             // A question about the save last synced isn't about a newer one. The sync after the game asks it.
             val base = known[it.target.game.path].forRom(it.target.romId)?.base
             val newer = it.remoteSave != null && SyncedBase.of(it.remoteSave) != base
             val asks = it.save == SyncAction.DOWNLOAD || (it.save == SyncAction.CONFLICT && newer)
-            it.remoteSave?.takeIf { asks }?.let { save ->
-                LaunchOffer(
-                    it.target,
-                    save,
-                    it.save == SyncAction.CONFLICT,
-                    seen.plan.entries[it.target.game.path].orEmpty(),
-                )
-            }
+            it.remoteSave
+                ?.takeIf { save ->
+                    asks && !common.isOldOfAnother(it.target, save) { game -> files(game).keys }
+                }?.let { save ->
+                    val isSure =
+                        common.weigh(it.target, save, known) { game ->
+                            files(game)
+                                .takeIf { here ->
+                                    here.holdSave()
+                                }.orEmpty()
+                                .keys
+                        } ==
+                            Weighed.FINE
+                    LaunchOffer(
+                        it.target,
+                        save,
+                        it.save == SyncAction.CONFLICT || !isSure,
+                        files(it.target),
+                        seen.plan.isOnSharedCard(it.target),
+                    )
+                }
         }
     }
 
