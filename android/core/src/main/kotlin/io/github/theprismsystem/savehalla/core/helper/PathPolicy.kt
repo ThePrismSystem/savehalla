@@ -30,7 +30,7 @@ class PathPolicy(
     private val volumes: List<Volume>,
     private val rootPrefix: String = "",
 ) {
-    /** An allowed folder of [pkg] by the path it's asked for with, and the [real] folder there. */
+    /** An allowed folder of [pkg] by the path it's asked for with, and its [real] place. A link there is refused. */
     private class Allowed(
         val pkg: String,
         val named: File,
@@ -43,7 +43,7 @@ class PathPolicy(
             .flatMap { pkg ->
                 val folders =
                     listOf("/data/data/$pkg", "/data/user/0/$pkg") + volumes.map { "${it.backing}/Android/data/$pkg" }
-                folders.map { File(rootPrefix + it) }.map { Allowed(pkg, it, it.canonicalFile) }
+                folders.map { File(rootPrefix + it) }.map { Allowed(pkg, it, it.behindParents()) }
             }
 
     /** Whether [file] (a path [check] returned) is on a volume that keeps no owners, such as an SD card. */
@@ -77,5 +77,8 @@ class PathPolicy(
         return file
     }
 }
+
+/** This folder with the links above it resolved, such as /data/user/0. A link in its own place is not followed. */
+private fun File.behindParents() = File(parentFile.canonicalFile, name)
 
 private fun File.isIn(folder: File) = this == folder || path.startsWith(folder.path + File.separator)

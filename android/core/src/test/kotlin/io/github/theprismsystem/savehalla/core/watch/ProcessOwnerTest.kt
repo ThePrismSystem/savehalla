@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -15,13 +16,14 @@ class ProcessOwnerTest {
         pid: Int,
         name: String,
         uid: Int,
+        state: String = "S (sleeping)",
     ) {
         val dir = File(proc, pid.toString()).apply { mkdirs() }
         File(dir, "cmdline").writeText("$name\u0000--flag\u0000")
         File(
             dir,
             "status",
-        ).writeText("Name:\t${name.take(15)}\nUmask:\t0077\nUid:\t$uid\t$uid\t$uid\t$uid\nGid:\t$uid\n")
+        ).writeText("Name:\t${name.take(15)}\nUmask:\t0077\nState:\t$state\nUid:\t$uid\t$uid\t$uid\t$uid\nGid:\t$uid\n")
     }
 
     @AfterTest
@@ -45,11 +47,12 @@ class ProcessOwnerTest {
     }
 
     @Test
-    fun emulatorSubprocessesAndOtherUsersAreOwned() {
+    fun emulatorSubprocessesAreOwnedButAnotherUsersCloneIsNot() {
         process(100, "$EMU:sandbox", EMU_UID)
+        // A cloned app or one in a work profile. Its saves are in that user's folders.
         process(101, EMU, 10 * PER_USER + EMU_UID)
         assertTrue(owner.owns(100, EMU))
-        assertTrue(owner.owns(101, EMU))
+        assertFalse(owner.owns(101, EMU))
     }
 
     @Test
@@ -94,11 +97,25 @@ class ProcessOwnerTest {
         process(100, EMU, 10200)
         process(101, EMU, 10 * PER_USER + EMU_UID)
         assertFalse(owner.hasUidOf(100, EMU))
-        assertTrue(owner.hasUidOf(101, EMU))
+        assertFalse(owner.hasUidOf(101, EMU))
         // Gone, or a package whose UID can't be read.
         assertTrue(owner.hasUidOf(102, EMU))
         assertTrue(owner.hasUidOf(100, "org.other"))
         assertFalse(owner.isUidOf(10200, EMU))
+    }
+
+    @Test
+    fun stoppedProcessesOfTheEmulatorsAreFound() {
+        process(100, EMU, EMU_UID, "T (stopped)")
+        process(101, EMU, EMU_UID, "S (sleeping)")
+        process(102, "<pre-initialized>", EMU_UID, "T (stopped)")
+        process(103, EMU, 10200, "T (stopped)")
+        // A debugger holds this one.
+        process(104, EMU, EMU_UID, "t (tracing stop)")
+        File(proc, "self").mkdirs()
+        assertEquals(listOf(100, 102), owner.stopped(listOf("org.other", EMU)).sorted())
+        assertEquals(emptyList(), owner.stopped(listOf("org.other")))
+        assertEquals(emptyList(), ProcessOwner(File(proc, "none")) { EMU_UID }.stopped(listOf(EMU)))
     }
 
     private companion object {

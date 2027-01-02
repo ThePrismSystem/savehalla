@@ -147,4 +147,16 @@ class PathPolicyTest {
         Files.createSymbolicLink(File(root, "data/data/org.pkg/shared").toPath(), shared.toPath())
         assertEquals(File(shared, "x"), linked.check("/data/user/0/org.pkg/shared/x"))
     }
+
+    @Test
+    fun aLinkInPlaceOfAPackagesFolderIsRefused() {
+        val data = File(root, "mnt/media_rw/1234-ABCD/Android/data").also { it.mkdirs() }
+        File(root, "etc/files").mkdirs()
+        Files.createSymbolicLink(File(data, "org.pkg").toPath(), File(root, "etc").toPath())
+        val card = PathPolicy(setOf("org.pkg"), Volume.defaults(listOf("1234-ABCD")), root.path)
+        listOf("", "/passwd", "/files").forEach {
+            assertFailsWith<PathRejected>(it) { card.check("/storage/1234-ABCD/Android/data/org.pkg$it") }
+        }
+        assertFailsWith<PathRejected> { card.check("/etc/passwd") }
+    }
 }

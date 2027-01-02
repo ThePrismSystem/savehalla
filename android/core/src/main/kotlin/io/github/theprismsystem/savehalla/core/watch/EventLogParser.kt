@@ -12,7 +12,8 @@ import io.github.theprismsystem.savehalla.core.helper.HelperEvent
  * Any app can write to the event log, under its own process ID. So process and activity-creation
  * lines count only from system_server. An activity line from a process the parser hasn't learned of
  * counts only once [processes] says it runs as that package. An app can also name its own process like
- * an emulator, so a start counts only with the emulator's UID.
+ * an emulator, so a start counts only with the emulator's UID. The system's lines start with the Android
+ * user, and those of other users are about clones, whose saves the helper doesn't serve.
  */
 class EventLogParser(
     private val processes: ProcessCheck,
@@ -33,7 +34,11 @@ class EventLogParser(
         line: String,
         watched: Set<String>,
     ): HelperEvent? {
-        val match = LINE.matchEntire(line.trim())?.takeIf { trusted(it.groupValues[2], it.groupValues[1]) }
+        val match =
+            LINE
+                .matchEntire(
+                    line.trim(),
+                )?.takeIf { trusted(it.destructured) }
         val stamp = match?.let { STAMP.find(line) } ?: return null
         val (linePid, tag, body) = match.destructured
         val atMs = "${stamp.groupValues[1]}${stamp.groupValues[2]}".toLong()
@@ -138,10 +143,12 @@ class EventLogParser(
         return if (pid != null && pkg != null) HelperEvent(type, pkg, pid, atMs) else null
     }
 
-    private fun trusted(
-        tag: String,
-        linePid: String,
-    ): Boolean = tag !in SYSTEM_TAGS || linePid.toIntOrNull()?.let(processes::isSystemServer) == true
+    /** Whether a line counts: the system's own ones only from system_server, and about the main user. */
+    private fun trusted(line: MatchResult.Destructured): Boolean {
+        val (linePid, tag, body) = line
+        val fromSystem = linePid.toIntOrNull()?.let(processes::isSystemServer) == true
+        return tag !in SYSTEM_TAGS || (fromSystem && body.substringBefore(',').trim() == MAIN_USER)
+    }
 
     private fun named(
         component: String,
@@ -164,6 +171,7 @@ class EventLogParser(
         /** When the line was logged, in seconds and thousandths. */
         val STAMP = Regex("""^\s*(\d{1,12})\.(\d{3})\s""")
         val LINE = Regex("""^[\d.]+\s+(\d+)\s+\d+\s+[VDIWEF]\s+([a-z_]+)\s*:\s*\[(.*)]$""")
+        const val MAIN_USER = "0"
         const val START_UID = 2
         const val START_NAME = 3
         const val DEATH_NAME = 2
