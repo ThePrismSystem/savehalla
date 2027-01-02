@@ -20,9 +20,9 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
 4. The app finds the game of each save, as [this section](#which-game-a-file-is) explains. It
    uploads the saves that changed after the last upload.
 5. If the app cannot connect to RomM, the upload waits and SaveHalla tries again later. A
-   check about every 6 hours finds saves that this process missed. Android can delay this check. SaveHalla also does this check when
-   the helper starts again, and for an emulator when you turn it on. The check skips an emulator
-   that is running, because the emulator can be writing a save.
+   check about every 6 hours finds saves that this process missed. Android can delay this check.
+   SaveHalla also does this check when the helper starts again, and for an emulator when you turn
+   it on. The check skips an emulator that is running, because the emulator can be writing a save.
 
 Saves and save states also upload over mobile data. Only game uploads and automatic updates wait for
 Wi-Fi or a different unmetered network. If RomM is in your home network, SaveHalla also syncs when that
@@ -114,7 +114,8 @@ upload this save over the one in RomM. It handles it as a conflict and asks you.
 1. The helper pauses the emulator when it starts, before it can load a save. Then the helper
    tells SaveHalla. If SaveHalla does not answer in 3 seconds, the emulator continues.
 2. SaveHalla asks RomM for newer saves of the emulator's games. It waits for a maximum of 2
-   seconds. If a sync of the same saves still runs, SaveHalla first waits some seconds for it. If RomM has no newer save, or does not answer in time, the emulator continues.
+   seconds. If a sync of the same saves still runs, SaveHalla first waits some seconds for it. If
+   RomM has no newer save, or does not answer in time, the emulator continues.
 3. If RomM has a newer save, a popup on top of the emulator tells you. Press A for Use RomM's. The
    function of B depends on the save on the device:
    - If it did not change, B is Not now. The game starts with it, and nothing changes in RomM.
@@ -145,8 +146,8 @@ The popup needs permission to show on top of other apps. The helper gives this p
 first time that it is necessary. If Android refuses, the choice waits on the Status screen. A
 notification tells you that RomM has a newer save.
 
-While this check runs, SaveHalla's own work on large game files
-for a different emulator or an upload waits.
+While this check runs, SaveHalla's own work on large game files for a different emulator or an
+upload waits.
 
 SaveHalla does the same check for emulators that name a save after the game's file, such as RetroArch
 and WatermelonDS. It looks in the folder where each game saves.

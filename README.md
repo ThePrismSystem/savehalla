@@ -124,7 +124,7 @@ of the saves before you use two-way sync with these emulators.
 In RetroArch, SaveHalla does not back up the saves of other systems, such as SNES, NES, PC Engine, Neo
 Geo Pocket, WonderSwan and Lynx.
 
-SaveHalla cannot read the game ID in `.gcz`, `.pbp` and `.ecm` files. Emulators that name a save after
+SaveHalla cannot read the game ID in `.gcz`, `.pbp`, `.ecm`, `.mds` and `.isz` files. Emulators that name a save after
 the ID of the game need it, so convert these files to a different format, such as `.rvz` or `.chd`.
 
 [docs/emulators.md](docs/emulators.md) gives the packages of each emulator, and the folders of its
@@ -152,27 +152,8 @@ e358c2ebd313db3a20d23e8dea112aaf20d5ac2a2726ea55fcc222a48109727c
 To see the certificate of an APK, run `apksigner verify --print-certs savehalla-<version>.apk`. Apps
 such as AppVerifier can also check it.
 
-Each release also has a Sigstore signature, `savehalla-<version>.apk.sigstore.json`. The release
-workflow of this repository makes the signature. To check that the APK came from this workflow and from
-a version tag, use [cosign](https://github.com/sigstore/cosign):
-
-```sh
-cosign verify-blob savehalla-<version>.apk \
-  --bundle savehalla-<version>.apk.sigstore.json \
-  --certificate-identity-regexp '^https://github\.com/ThePrismSystem/savehalla/\.github/workflows/(release\.yml@refs/tags/v.+|sign-release\.yml@refs/heads/main)$' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-Releases after 0.1.0-alpha.3 also have SLSA provenance, `savehalla-<version>.apk.intoto.jsonl`. This
-is a signed record of the workflow, commit and tag that built the APK. To check it, use
-[slsa-verifier](https://github.com/slsa-framework/slsa-verifier):
-
-```sh
-slsa-verifier verify-artifact savehalla-<version>.apk \
-  --provenance-path savehalla-<version>.apk.intoto.jsonl \
-  --source-uri github.com/ThePrismSystem/savehalla \
-  --source-tag v<version>
-```
+Each release also has a Sigstore signature and SLSA provenance. [SECURITY.md](SECURITY.md#checking-a-release)
+tells how to check them.
 
 From version 0.1.0-alpha.13, SaveHalla can update itself. In Settings, select "Check now", or turn on
 Automatic updates. [Updates](docs/how-it-works.md#updates) tells what SaveHalla checks before it
