@@ -149,12 +149,12 @@ class RommGamesTest {
         }
 
     @Test
-    fun aFileRommAlreadyHasCountsAsSent() =
+    fun aFileRommAlreadyHasIsNotSent() =
         runBlocking {
             answer(400, """{"detail":"File Quest.gba already exists"}""")
-            games.uploadGame(GameUpload(7, file("Quest.gba", 4))) {}
+            assertFalse(games.uploadGame(GameUpload(7, file("Quest.gba", 4))) {})
             answer(409, """{"detail":"The rom's folder has this file"}""")
-            games.uploadGame(GameUpload(7, file("Track 2.bin", 4), romId = 9)) {}
+            assertFalse(games.uploadGame(GameUpload(7, file("Track 2.bin", 4), romId = 9)) {})
             assertEquals(2, server.requestCount)
             answer(400, """{"detail":"Platform not found"}""")
             assertFailsWith<RommException.Http> { games.uploadGame(GameUpload(8, file("Other.gba", 4))) {} }
