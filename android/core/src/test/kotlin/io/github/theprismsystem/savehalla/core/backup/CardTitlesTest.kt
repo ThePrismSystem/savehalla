@@ -52,14 +52,15 @@ class CardTitlesTest {
     }
 
     @Test
-    fun ofSeveralCardsTheOneTheEmulatorOpensCounts() {
+    fun ofSeveralCardsTheFirstCounts() {
         val game = target("/g/Spyro (USA) (Rev 1).chd", 4, "SCUS-94467", "SCUS-94467", "psx")
         val hiding = "memcards/Spyro (USA) (Rev 1)_1.mcd"
         val real = "memcards/Spyro (USA)_1.mcd"
         val copy = "memcards/Copy of Spyro_1.mcd"
         val find = { listing: List<String> -> CardTitles.contentPathFor(game, { listOf("SCUS-94467") }, listing) }
-        assertEquals("Spyro (USA).cue", find(listOf(copy, hiding, real)))
-        assertEquals("Copy of Spyro.cue", find(listOf(copy, hiding)))
+        // The newest card is the first one listed. The title the game should have is no reason to take an older one.
+        assertEquals("Copy of Spyro.cue", find(listOf(copy, hiding, real)))
+        assertEquals("Spyro (USA).cue", find(listOf(real, copy)))
     }
 
     @Test

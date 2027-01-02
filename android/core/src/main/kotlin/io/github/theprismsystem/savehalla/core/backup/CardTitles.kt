@@ -33,7 +33,8 @@ object CardTitles {
 
     /**
      * `<title>.cue` for the card `memcards/<title>_1.mcd` holding the game's saves, or null. When several of
-     * [cards] hold some, it's the one with the title the game should have, else the first.
+     * [cards] hold some, it's the first. The title the game should have tells nothing, as the emulator can have another
+     * one for it.
      */
     fun contentPathFor(
         target: GameTarget,
@@ -41,15 +42,13 @@ object CardTitles {
         cards: List<String>,
     ): String? {
         val ids = target.discIds.ifEmpty { listOfNotNull(target.game.identity?.titleId) }.filter { it.isNotEmpty() }
-        val named =
-            cards
-                .mapNotNull { card ->
-                    CARD.matchEntire(card)?.groupValues?.get(1)?.takeIf { title ->
-                        title != SHARED &&
-                            ids.isNotEmpty() &&
-                            cardIds(card).any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
-                    }
-                }.map { "$it.cue" }
-        return guessFor(target).takeIf { it in named } ?: named.firstOrNull()
+        return cards
+            .firstNotNullOfOrNull { card ->
+                CARD.matchEntire(card)?.groupValues?.get(1)?.takeIf { title ->
+                    title != SHARED &&
+                        ids.isNotEmpty() &&
+                        cardIds(card).any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
+                }
+            }?.let { "$it.cue" }
     }
 }

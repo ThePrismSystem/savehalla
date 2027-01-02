@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -43,11 +44,29 @@ class IniFileTest {
         assertEquals("/cards/a.raw", ini["CORE"]?.get("memcardapath"))
     }
 
+    private fun game(
+        id: String,
+        maker: String? = null,
+    ) = GameIdentity("gamecube", id, id, id, 0, maker = maker)
+
+    /** A mod can have the ID of its game with a maker of its own. */
+    @Test
+    fun settingsFilesOfAnotherMakerAreNotTheGames() {
+        val names = listOf("G.ini", "GZL.ini", "GZLE01.ini", "GZLEX1.ini")
+        assertEquals(names - "GZLEX1.ini", names.filter { isDolphinSettingsOf(it, game("GZLE", "01")) })
+        assertEquals(names, names.filter { isDolphinSettingsOf(it, game("GZLE")) })
+    }
+
+    @Test
+    fun aByteOrderMarkIsNotPartOfTheFirstLine() {
+        assertEquals(mapOf("General" to mapOf("a" to "1")), IniFile.parse("\uFEFF[General]\na = 1\n"))
+    }
+
     @Test
     fun settingsFilesOfAGameGoByTheStartOfItsId() {
         val names = listOf("G.ini", "GZL.ini", "GZLE01.ini", "GZLE01r1.ini", "GZLP01.ini", "GAL.ini")
-        assertEquals(names.take(3), names.filter { isDolphinSettingsOf(it, "GZLE") })
-        assertEquals(emptyList(), names.filter { isDolphinSettingsOf(it, "") })
+        assertEquals(names.take(3), names.filter { isDolphinSettingsOf(it, game("GZLE")) })
+        assertEquals(emptyList(), names.filter { isDolphinSettingsOf(it, game("")) })
     }
 
     @Test

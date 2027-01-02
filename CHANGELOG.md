@@ -33,6 +33,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
   asks "Which game is this?" before it syncs the save.
 - SaveHalla now counts the 30 days of a backup by how long your device is on. Each time that the device is off
   counts for one day at most. The backups that you have now start at day 0.
+- hakuX and X1 BOX no longer share saves. Each app signs the saves of some games with its own keys, so the game
+  can say that a save from the other app is damaged. If you kept these saves the same, SaveHalla now leaves each
+  save in its own app, and the Status screen tells you so for two weeks.
+- If two games in RetroArch have files with the same name, RetroArch can keep one save file for both. SaveHalla
+  now leaves both games alone and asks you to give one of the files another name. Before, it sent the save to
+  both games in RomM.
+- If RetroArch keeps the save states of two games in the same files, SaveHalla now leaves those states alone and
+  tells you.
 
 ### Fixed
 
@@ -115,6 +123,29 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If EmuCoreX has no memory card in use, SaveHalla no longer downloads a save to a card that EmuCoreX ignores. It
   tells you to start a game in EmuCoreX once, or to pick a memory card. If you have the card
   `no card in use.ps2` from version 0.1.0-beta.1, select it in EmuCoreX. Your downloaded saves are on it.
+- SaveHalla now finds a PlayStation or PlayStation 2 memory card if its name has other uppercase and lowercase
+  letters than the emulator expects. Before, it could put a new, empty card in its place.
+- SaveHalla no longer writes over a save file whose name differs only in uppercase and lowercase letters. It tells
+  you which file to rename.
+- On a new device, the saves of more than one game can go on the same new memory card. SaveHalla now keeps all of
+  them on it. Before, each new save could replace the card and remove the saves of the other games.
+- If DuckStation has more than one memory card with saves of a game, SaveHalla now uses the newest one.
+- SaveHalla now finds the game folders that you set in PPSSPP.
+- SaveHalla now finds a RetroArch save in the folder of a different core than the one in the playlist.
+- SaveHalla now finds the RetroArch save of a game in a zip file, if the two have different names.
+- SaveHalla now reads the settings file of RetroArch in the same way as RetroArch. This includes files that it
+  names with `#include`, and the place where newer versions keep the history.
+- A mod of a GameCube game can have the same ID as the game. SaveHalla no longer mixes the saves, save states and
+  Dolphin settings of the two, and a restore of one no longer changes the save of the other. Update SaveHalla on
+  all of your devices, because an older version can still mix them.
+- SaveHalla now uses the GCI folder that the settings of one Dolphin game name.
+- If a second content folder is set in XenDroid+, SaveHalla now finds the names of the saves in it.
+- While Joey64 changes the format of its data folder, SaveHalla now waits.
+- If two emulators name one folder in different ways, SaveHalla now knows that they share it.
+- If an emulator has a window on each screen of the device, SaveHalla no longer takes it as closed when only one of
+  them closes.
+- If SaveHalla cannot read the game folders in the settings of an emulator, it now tells you.
+- If SaveHalla cannot read the disc sheet of a game, it now says so. Before, it said that a track was missing.
 
 ## [0.1.0-beta.1] - 2027-01-02
 

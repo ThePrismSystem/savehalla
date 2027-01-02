@@ -406,7 +406,9 @@ class GameUploaderTest {
     }
 
     @Test
-    fun sheetThatCantBeReadIsNotUploaded() = assertEquals(null, DiscFiles.of(File(dir, "Missing.cue")))
+    fun sheetThatCantBeReadIsNotTakenForOneWithoutTracks() {
+        assertFailsWith<IOException> { DiscFiles.of(File(dir, "Missing.cue")) }
+    }
 
     @Test
     fun aSecondRunWhileOneIsUnderWayLeavesItToThatOne() {
@@ -450,6 +452,17 @@ class GameUploaderTest {
         catalog = RommCatalog(listOf(rom(9, "Renamed.gba", "gba", setOf("md5-Big.gba"))))
         run(big)
         assertEquals(emptyList(), uploads.sent)
+    }
+
+    @Test
+    fun aSheetThatCantBeReadSaysSo() {
+        val sheet = game("Disc.cue", "psx", text = "FILE \"Disc.bin\" BINARY\n")
+        val file = File(sheet.path)
+        file.delete()
+        // Reading a folder fails, as a damaged card does.
+        file.mkdirs()
+        run(sheet)
+        assertEquals(UploadNote.Failed("Its disc sheet can't be read", again = true), noteFor(sheet))
     }
 
     private fun disc(

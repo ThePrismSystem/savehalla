@@ -139,6 +139,7 @@ private fun State(
         }
     Text(fullState(row, state, details), style = MaterialTheme.typography.bodyMedium, color = color)
     row.problem?.let { Small(it) }
+    if (row.parted.isNotEmpty()) Small(stringResource(R.string.detail_parted, row.parted.joinToString(", ")))
     row.notCopied.forEach { (name, why) -> Small(stringResource(R.string.detail_not_copied, name, why), Tokens.Error) }
 }
 

@@ -104,6 +104,15 @@ class Joey64SavesTest {
         assertSyncs()
     }
 
+    /** Joey64 writes the new format first, and then changes the files one by one. */
+    @Test
+    fun aFolderWhoseFormatStillChangesWaits() {
+        folder(format("""{"format":"retroarch"}""") + """<string name="format_changing|$LINK">x</string>""")
+        assertWaits(LeftOut.NEWER_IN_APP)
+        folder("""<string name="format_changing|content://other">x</string>""")
+        assertSyncs()
+    }
+
     private fun format(json: String) = """<string name="format|$LINK">$json</string>"""
 
     private companion object {

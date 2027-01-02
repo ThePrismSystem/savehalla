@@ -203,7 +203,15 @@ abstract class ShareFixture {
                     emptyMap()
                 }
             }
-        val run = EmulatorRun(pkg, definitionOf(pkg), root.path, emptyList(), emptyMap(), profile = profiles[pkg])
+        val run =
+            EmulatorRun(
+                pkg,
+                definitionOf(pkg),
+                root.path,
+                root.list().orEmpty().sorted(),
+                emptyMap(),
+                profile = profiles[pkg],
+            )
         return LaunchGlance(
             run,
             targets,
@@ -256,7 +264,9 @@ abstract class ShareFixture {
                 val save = File(request.collect.saveRoot, if (pkg in onCard) CARD else "$id.sav")
                 request.note(save.path)
                 if (pkg in onCard) {
-                    val now = cardOf(pkg) + (id to unit.readText())
+                    // As sigil, which starts a blank card when it isn't told of one.
+                    val before = if (CARD in request.collect.listing) cardOf(pkg) else emptyMap()
+                    val now = before + (id to unit.readText())
                     save.writeText(now.entries.joinToString("\n") { "${it.key}=${it.value}" })
                     clock += 10_000
                     save.setLastModified(clock)

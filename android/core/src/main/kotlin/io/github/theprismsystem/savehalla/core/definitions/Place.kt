@@ -21,6 +21,11 @@ data class Place(
      * read from there, as XenDroid does with its content root.
      */
     val depth: Int? = null,
+    /**
+     * A folder beside those of a second folder, with something in it for each of them under the same name, which goes
+     * with that one. XenDroid has the headers of saves so.
+     */
+    val beside: String? = null,
 ) {
     init {
         require(from.isEmpty() != (path == null)) { "The place $at needs either a setting or a path" }

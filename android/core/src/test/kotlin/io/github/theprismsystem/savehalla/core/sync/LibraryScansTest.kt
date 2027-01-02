@@ -194,4 +194,17 @@ class LibraryScansTest : EmulatorSyncFixture() {
         assertIs<BackupOutcome.Done>(assertIs<SyncResult.Ran>(sync()).outcome)
         assertEquals(listOf(disc.name), names())
     }
+
+    /** Android has links to its shared storage, and an app can store a path through one. */
+    @Test
+    fun oneFolderWithTwoNamesIsScannedOnce() {
+        val all = { folders: List<String> -> Settings(gameFolders = folders).scanFolders() }
+        val real = "/storage/emulated/0"
+        assertEquals(setOf("$real/roms"), all(listOf("$real/roms", "/sdcard/roms", "/storage/self/primary/roms/gc")))
+        // The games keep the paths that the records have.
+        assertEquals(setOf(real), all(listOf("/mnt/sdcard", "$real/roms")))
+        assertEquals(setOf("$real/roms"), all(listOf("/sdcard/roms", "$real/roms")))
+        assertEquals(setOf("/sdcard/roms"), all(listOf("/sdcard/roms", "/mnt/sdcard/roms/gc")))
+        assertEquals(setOf("/sdcard2/roms", "$real/roms"), all(listOf("/sdcard2/roms", "$real/roms")))
+    }
 }

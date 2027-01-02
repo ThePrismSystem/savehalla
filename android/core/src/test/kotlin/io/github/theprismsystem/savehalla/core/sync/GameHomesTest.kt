@@ -4,6 +4,8 @@ import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.foldersOf
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LibraryIndex
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
@@ -265,5 +267,20 @@ class GameHomesTest : ShippedSyncFixture() {
         assertEquals(emptyList(), requests)
         assertContains(note, "can't tell which one it uses")
         assertContains(note, "$SHARED/PocketNative/saves/$ID/user")
+    }
+
+    /** The app renames its new save into place, and finishes that at its next start when it was cut off. */
+    @Test
+    fun aSaveThatCtrnativeIsStillPuttingInPlaceIsLeftAlone() {
+        zelda()
+        val saves = "${data(CTR)}/Zelda/user/savedata"
+        put("${data(CTR)}/Zelda/rom.3ds")
+        put("$saves/$ID.new/main")
+        put("$saves/$ID.old/main")
+        settings.update { it.copy(watched = setOf(CTR), mode = SyncMode.TWO_WAY) }
+        remoteSaves = listOf(RommSave(5, "s", "autosave", "2026-12-23T10:00:00", "theirs", 20, "azahar", "dev-2"))
+        sync(definitions, forPackage = CTR, twoWay = twoWay())
+        assertEquals(emptyList(), requests)
+        assertEquals(emptyList(), restored)
     }
 }

@@ -92,13 +92,15 @@ data class SaveSearch(
  * How an app that plays from copies of the saves in the chosen folder tells which are in step. The preference in
  * [stamps] with the name of the save, without its ending, is the time its copy had when it last was. [formatKey],
  * before the link of the chosen folder, is the preference with the folder's save format, of which SaveHalla reads
- * [format] only. A folder without one has that format.
+ * [format] only. A folder without one has that format. While there is a preference [changingKey] with that link, the
+ * app still changes the format.
  */
 @Serializable
 data class WorkingCopies(
     val stamps: String,
     val formatKey: String,
     val format: String,
+    val changingKey: String? = null,
 )
 
 /** The [layout] of a core's saves, and the folder of its states beside that of the saves, if they sync. */

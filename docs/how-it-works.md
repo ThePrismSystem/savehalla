@@ -226,7 +226,6 @@ These emulators can use the saves of one another:
 | Wii | Dolphin, WiiDS |
 | Wii U | Cemu, Fractal |
 | PS3 | aPS3e, ARMSX3, RPCSX |
-| Xbox | hakuX, X1 BOX |
 | Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native, Alpine |
 | Switch 2 | Asterwake, Banana Native, Alpine |
 

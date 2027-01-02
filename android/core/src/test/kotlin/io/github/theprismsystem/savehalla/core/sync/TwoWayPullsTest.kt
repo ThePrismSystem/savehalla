@@ -50,7 +50,7 @@ class TwoWayPullsTest : PullRunnerFixture() {
         val plan = BackupPlan(emptyList(), emptyList(), held)
         val input =
             TwoWayInput(
-                passOver(over),
+                passOver(over, CARD),
                 listOf(gshe, gale),
                 plan,
                 SaveSnapshot(entries),

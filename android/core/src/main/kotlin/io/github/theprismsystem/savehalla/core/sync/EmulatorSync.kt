@@ -22,6 +22,7 @@ import io.github.theprismsystem.savehalla.core.library.LibraryScanner
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.RommCatalog
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
+import io.github.theprismsystem.savehalla.core.retroarch.namesakes
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -103,18 +104,20 @@ class EmulatorSync(
         val watch = WalkWatch(access)
         val redirects = watch.redirectsFor(definition, pkg, root)
         val routed = redirects.over(watch, root)
+        val plan =
+            (definition.saveModel as? SaveModel.Grouped)?.let {
+                corePlan(stores, it, definition.at(pkg, root, redirects), routed)
+            }
         val places =
-            when (val model = definition.saveModel) {
-                SaveModel.Plain -> listOf(SyncPlace(definition, root, redirects = redirects))
-                is SaveModel.Grouped ->
-                    when (val plan = corePlan(stores, model, definition.at(pkg, root, redirects), routed)) {
-                        CorePlan.SyncsItself -> emptyList()
-                        is CorePlan.Groups -> plan.groups.map(SyncPlace::of)
-                    }
+            when (plan) {
+                null -> listOf(SyncPlace(definition, root, redirects = redirects))
+                CorePlan.SyncsItself -> emptyList()
+                is CorePlan.Groups -> plan.groups.map(SyncPlace::of)
             }
         watch.cut.firstOrNull()?.let { return LaunchGlances(emptyList(), unreadFolder(it)) }
         val found = matched.targets(definition, pkg, catalog.cached(), hash = false).first
-        val held = stores.heldBack(definition.at(pkg, root, redirects), found, access)
+        val held =
+            stores.heldBack(definition.at(pkg, root, redirects), found, access) + plan?.namesakes(found).orEmpty()
         val all = found.filter { it.game.path !in held }
         val leftOut = settleAcross(places, all, pkg, routed).leftOut
         val problems = mutableListOf<String>()
@@ -222,7 +225,7 @@ class EmulatorSync(
                     stores.noteFolders(pkg, redirects.outside(root) + root, runner.stop)
                 }
                 val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
-                EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
+                val unread = EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
                 val putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
                 scanner.keys.offer(watch.keysOf(definition, pkg))
@@ -242,7 +245,7 @@ class EmulatorSync(
                             GroupedRun(this, model, definition.at(pkg, root, redirects), routed, runner).run(watch.cut)
                     }
                 val notes =
-                    listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote) +
+                    listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote, unread) +
                         access.homeFolders(definition, pkg, root).notes()
                 val told = (result as? SyncResult.Ran)?.let { notes.foldRight(it) { note, ran -> ran.telling(note) } }
                 told?.let { waiting.tell(pkg, it) } ?: result

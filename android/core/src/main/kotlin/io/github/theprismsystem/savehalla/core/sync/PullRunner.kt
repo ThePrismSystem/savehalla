@@ -134,6 +134,7 @@ class PullRunner(
     internal val environment: PullEnvironment,
 ) {
     val putBacks = PutBacks(environment.safety, records, environment.drives)
+    private val made = MadeFiles()
     private val replace = GuardedReplace(records, environment.safety, putBacks, environment.askEvery)
 
     /** Puts RomM's save [remote] in place of the game's files [here]. */
@@ -203,13 +204,13 @@ class PullRunner(
         isState: Boolean = false,
     ): PullOutcome {
         val root = pass.run.saveRoot
-        val files = copy.paths.associateWith { "$root/$it" } + copy.moved
-        val there = copy.paths.filter { pass.access.exists("$root/$it") }
+        val files = copy.filesFor(target, root)
+        val there = copy.paths.filter { it in files }.filter { pass.access.exists("$root/$it") }
+        val unusable = whyUnusable(copy, files)
         val game = target.game.identity
         return when {
             pass.isOnDrive && game == null -> records.failed(target, pass.run.pkg, NO_ID)
-            KeptCopy(copy.folder).whole(read = true) == null -> records.failed(target, pass.run.pkg, COPY_GONE)
-            SwitchFolders.holdOthers(copy.paths) -> records.failed(target, pass.run.pkg, COPY_MIXED)
+            unusable != null -> records.failed(target, pass.run.pkg, unusable)
             pass.isOnDrive && copy.paths.all { File(copy.folder, it).length() == 0L } ->
                 records.failed(target, pass.run.pkg, COPY_EMPTY)
             pass.isOnDrive && XboxDriveImage.isIn(copy.paths) != XboxDriveImage.isIn(pass.run.listing) ->
@@ -223,11 +224,11 @@ class PullRunner(
                     }
                 }) { note ->
                     files.forEach { (name, path) ->
-                        note(path)
+                        note(path, false)
                         onDrive.access.write(path, File(copy.folder, name))
                     }
                     (replaced - copy.paths.toSet()).forEach {
-                        note("$root/$it")
+                        note("$root/$it", false)
                         onDrive.access.remove("$root/$it")
                     }
                     RestoreResult.Restored(ByteArray(0))
@@ -320,7 +321,10 @@ class PullRunner(
         val content =
             run.restorePath(save.target, save.identity) ?: return records.failed(save.target, run.pkg, UNNAMED_CARD)
         val target = save.target.copy(contentPath = content)
-        val collect = run.collectRequest(target, save.identity, settings().profiles, records.read())
+        val asked = run.collectRequest(target, save.identity, settings().profiles, records.read())
+        val pathOf = { at: String -> run.pathFor(asked.n64?.onDevice(at) ?: at, save.identity) }
+        // An earlier pull of this run can have made the card that this game goes on.
+        val collect = made.listedIn(asked, pathOf)
         return replace.run(pass.onDrive(save.identity, environment.drives), save.target, save.here.paths, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
@@ -328,12 +332,19 @@ class PullRunner(
             }
         }) { note ->
             val isOver = records.read().isReplacedUnasked(run, save)
+            val waiting = records.read().waitingFiles(GameKey(run.pkg, save.target.game.path))
+            val guards = RestoreGuards(pass, collect, environment.tempDir.apply { mkdirs() }, waiting)
             val request =
                 RestoreRequest(collect, isOver, save.unit.name) { path ->
+                    val to = pathOf(path)
                     // Sigil writes from its own thread and waits for this.
-                    runBlocking { note(run.pathFor(collect.n64?.onDevice(path) ?: path, save.identity)) }
+                    runBlocking {
+                        guards.beforeWrite(path, to)
+                        note(to, guards.isOthers(path))
+                    }
                 }
-            restorer.restore(request, save.unit.file).also { result ->
+            guards.over { restorer.restore(request, save.unit.file) }.also { result ->
+                if (result is RestoreResult.Restored) made.note(guards.written, pass.access)
                 val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()
                 val platform = save.target.game.platform
                 if (names.isNotEmpty() && platform != null) {
@@ -410,6 +421,18 @@ class PullRunner(
     }
 
     companion object {
+        /** Why [copy], of which [files] are to be restored, can't be, or null. */
+        private fun whyUnusable(
+            copy: SafetyCopy,
+            files: Map<String, String>,
+        ): String? =
+            when {
+                KeptCopy(copy.folder).whole(read = true) == null -> COPY_GONE
+                files.isEmpty() -> COPY_OTHERS
+                SwitchFolders.holdOthers(copy.paths) -> COPY_MIXED
+                else -> null
+            }
+
         /** Noted on a game whose restore stopped partway, until its safety copy is back in place. */
         const val INCOMPLETE =
             "The restore stopped partway, so the save from before it goes back in place on the next sync"
@@ -424,6 +447,8 @@ class PullRunner(
                 "Save once in the game, then sync again."
 
         private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
+        private const val COPY_OTHERS =
+            "That backup only holds the save of another game with the same ID, so it wasn't restored"
         private const val COPY_EMPTY =
             "The game had no save when that backup was made, and SaveHalla can't remove a save from the Xbox drive"
         private const val COPY_OTHER_DRIVE =

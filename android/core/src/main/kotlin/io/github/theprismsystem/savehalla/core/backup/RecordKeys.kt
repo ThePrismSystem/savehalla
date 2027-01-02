@@ -79,7 +79,8 @@ data class ConflictKey(
 /**
  * Whose saves a state of sigil's is about. It covers every game of a platform in one emulator
  * package's save folder. For hakuX, whose saves SaveHalla reads itself, it covers one game, named
- * by [saveId]. Stored as `<pkg>:<platform>/<layout>`, with the save ID after another slash. Alpha.2
+ * by [saveId]. So it does for a GameCube game, by its ID with the maker: sigil goes by the ID alone, which a mod can
+ * have too. Stored as `<pkg>:<platform>/<layout>`, with the save ID after another slash. Alpha.2
  * left the package out, which reads as a key with an empty [pkg].
  */
 @Serializable(with = SigilStateKey.AsText::class)
@@ -94,12 +95,23 @@ data class SigilStateKey(
 
     companion object {
         private const val PARTS = 3
+        private const val GAMECUBE = "gamecube"
 
         fun of(
             pkg: String,
             game: GameIdentity,
             layout: String,
-        ) = SigilStateKey(pkg, game.platform, layout, game.saveId.takeIf { layout in DefinitionLoader.packed })
+        ) = SigilStateKey(pkg, game.platform, layout, ownIdOf(game, layout))
+
+        private fun ownIdOf(
+            game: GameIdentity,
+            layout: String,
+        ): String? =
+            when {
+                layout in DefinitionLoader.packed -> game.saveId
+                game.platform == GAMECUBE -> game.maker?.let { game.saveId + it }
+                else -> null
+            }
 
         fun parse(text: String): SigilStateKey {
             val parts = text.substringAfter(':').split('/', limit = PARTS)

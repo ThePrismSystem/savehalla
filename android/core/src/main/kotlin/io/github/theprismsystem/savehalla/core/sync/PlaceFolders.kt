@@ -101,10 +101,15 @@ internal suspend fun SaveRootAccess.secondaryFolders(
     primary: String,
 ): List<Pair<String, String>> {
     val depth = checkNotNull(second.depth)
-    return walk(path, depth)
-        ?.entries
-        .orEmpty()
-        .filter { it.isDirectory && it.path.count { c -> c == '/' } == depth - 1 }
-        .filterNot { exists("$primary/${it.path}") }
-        .map { "${second.at}/${it.path}" to "$path/${it.path}" }
+    val isBeside = { folder: String ->
+        second.beside != null && folder.split('/').getOrNull(depth - 1) == second.beside
+    }
+    return entriesIn(path, if (second.beside == null) depth else depth + 1)
+        .filter { it.isDirectory }
+        .map { it.path }
+        .filter { it.split('/').size == if (isBeside(it)) depth + 1 else depth }
+        .filterNot { folder ->
+            val parts = folder.split('/')
+            exists("$primary/" + (if (isBeside(folder)) parts - parts[depth - 1] else parts).joinToString("/"))
+        }.map { "${second.at}/$it" to "$path/$it" }
 }

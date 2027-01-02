@@ -12,6 +12,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class SyncRecordsTest {
     private val path = "/sdcard/roms/a.gba"
@@ -252,5 +253,19 @@ class SyncRecordsTest {
         val read = assertNotNull(JsonFileStore.decode(SyncRecords.serializer(), text))
         assertEquals(mapOf(GameKey("org.a", "/a.iso") to LeftOut.NO_ID), read.leftOut)
         assertEquals(mapOf("org.a" to "/a"), read.saveRoots)
+    }
+
+    /** Earlier versions kept one state for all GameCube games, and it still has what each of them was last. */
+    @Test
+    fun aGameCubeGameWithoutAStateOfItsOwnGoesByTheOneOfAll() {
+        val sunshine = GameIdentity("gamecube", "GMSE", "GMSE", "GMSE", 0, maker = "01")
+        val all = SigilStateKey("org.a", "gamecube", "dolphin")
+        val old = SyncRecords(sigilState = mapOf(all to "AQ=="))
+        assertEquals(listOf<Byte>(1), old.sigilStateFor("org.a", sunshine, "dolphin")?.toList())
+        // A pull goes by the record, as that state can be of a mod with the same ID.
+        assertTrue(old.lostState("org.a", sunshine, "dolphin", GameRecord(1, contentHash = "h", slot = "autosave")))
+        val own = old.withSigilState("org.a", sunshine, "dolphin", byteArrayOf(2))
+        assertEquals(listOf<Byte>(2), own.sigilStateFor("org.a", sunshine, "dolphin")?.toList())
+        assertEquals(listOf<Byte>(1), own.sigilStateFor("org.a", sunshine.copy(maker = "04"), "dolphin")?.toList())
     }
 }

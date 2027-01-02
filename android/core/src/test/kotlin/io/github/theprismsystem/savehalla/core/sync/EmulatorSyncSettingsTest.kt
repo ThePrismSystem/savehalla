@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -146,5 +147,16 @@ class EmulatorSyncSettingsTest : EmulatorSyncFixture() {
         File(root, "StateSaves/GSHE01.s01").delete()
         sync()
         assertEquals(null, records.read().game(pkg, disc.path)?.problem)
+    }
+
+    @Test
+    fun gameFoldersThatCantBeReadAreToldOf() {
+        val folders = dolphin.copy(gameFolders = listOf(Setting(prefs.path, SettingFormat.PREFS, key = "games")))
+        write(gci)
+        prefs.writeText("<map><string name=")
+        val note = assertIs<SyncResult.Ran>(sync(listOf(folders))).fallback.orEmpty()
+        assertContains(note, "can't read ${prefs.path}")
+        prefs.writeText("<map />")
+        assertEquals(null, assertIs<SyncResult.Ran>(sync(listOf(folders))).fallback)
     }
 }

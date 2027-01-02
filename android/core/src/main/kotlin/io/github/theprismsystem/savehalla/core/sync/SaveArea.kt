@@ -6,9 +6,10 @@ import io.github.theprismsystem.savehalla.core.backup.SaveClaim
 import io.github.theprismsystem.savehalla.core.backup.SaveClaims
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
+import io.github.theprismsystem.savehalla.core.backup.UnknownSaves
 import io.github.theprismsystem.savehalla.core.backup.isOf
 import io.github.theprismsystem.savehalla.core.backup.packedIn
-import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.holds
@@ -33,7 +34,7 @@ internal sealed class SaveArea(
     protected fun isStateOf(
         path: String,
         target: GameTarget,
-    ): Boolean = definition.stateSlot(path.substringAfterLast('/'), target, path.substringBeforeLast('/', "")) != null
+    ): Boolean = definition.stateSlotAt(path, target) != null
 
     /** Saves named after game IDs, below the save root's [folders], or kept on memory cards. */
     class ById(
@@ -81,10 +82,13 @@ internal sealed class SaveArea(
         snapshot: SaveSnapshot,
         cardIds: (String) -> List<String>,
     ) : SaveArea(group.definition, snapshot, cardIds) {
-        private val folder = checkNotNull(group.saveFolder)
+        private val saveFolder = checkNotNull(group.saveFolder)
+
+        /** The full path of the save folder. */
+        val folder = "${group.root}/$saveFolder"
         private val files =
-            snapshot.files.filter { it.startsWith("$folder/") }.map {
-                it.removePrefix("$folder/")
+            snapshot.files.filter { it.startsWith("$saveFolder/") }.map {
+                it.removePrefix("$saveFolder/")
             }
 
         /** Lower-case, as a state counts whatever the case of its name. [holds] decides. */
@@ -95,7 +99,7 @@ internal sealed class SaveArea(
         private val needsIds = files.any(SaveClaims::needsId)
         private val saves =
             SaveSnapshot(
-                snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, folder) } },
+                snapshot.entries.filterKeys { path -> definition.states.none { it.holds(path, saveFolder) } },
             )
 
         /** Whether [game] can have a save here, going by its name. */
@@ -105,8 +109,14 @@ internal sealed class SaveArea(
         fun holds(game: LocalGame): Boolean {
             val platform = game.platform ?: definition.platforms.first()
             val target = GameTarget(game, 0, contentOf(game)).withStemIdentity(platform)
-            val located = SaveLocator.locateByStem(listOf(target), saves, folder, cardIds)
+            val located = SaveLocator.locateByStem(listOf(target), saves, saveFolder, cardIds)
             return located.values.any { it.isNotEmpty() } || hasState(target)
+        }
+
+        /** The names of the saves directly in the folder that are of none of [games]. */
+        fun withoutGame(games: List<LocalGame>): List<String> {
+            val entries = files.filter { '/' !in it }.map { saves.entries["$saveFolder/$it"]?.copy(path = it) }
+            return UnknownSaves.withoutGame(entries.filterNotNull(), games.map { stemOf(contentOf(it)) }.toSet())
         }
 
         private fun contentOf(game: LocalGame) = group.contents[game.path] ?: game.path

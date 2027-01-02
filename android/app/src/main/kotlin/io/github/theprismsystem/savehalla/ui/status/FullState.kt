@@ -88,6 +88,7 @@ private fun fullReason(reason: NotBackedUp?): Int =
         NotBackedUp.OTHER_FORMAT -> R.string.games_other_format
         NotBackedUp.NO_CARD -> R.string.games_no_card
         NotBackedUp.ARCHIVE -> R.string.games_archive
+        NotBackedUp.SHARED_NAME -> R.string.games_shared_name
         NotBackedUp.NO_CORE -> R.string.games_no_core
         NotBackedUp.CARD_SAVE -> R.string.games_card_save
         NotBackedUp.NOT_IN_ROMM, null -> R.string.game_not_in_romm_detail

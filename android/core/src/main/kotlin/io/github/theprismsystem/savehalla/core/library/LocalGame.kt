@@ -23,6 +23,8 @@ data class LocalGame(
     val identifiedBy: String? = null,
     /** The size of the game in an archive. */
     val contentSize: Long? = null,
+    /** The name of the game in an archive. Empty when none could be read, and null in an index of an older version. */
+    val inside: String? = null,
     /** The emulator packages that have a save of it, or play a game RomM has a save of that this file is. */
     val savedIn: Set<String> = emptySet(),
     /** Those of [savedIn] that have no save of it on this device. RomM has one. */

@@ -82,15 +82,7 @@ class SafetyCopies(
         val manifest = kept.manifest()
         val there = (manifest.origins.values + kept.added()).distinct().filter { exists(it) }
         if (there.isEmpty()) return null
-        val now = open(manifest.game, manifest.root, emptyList(), copy)
-        var whole = false
-        try {
-            now.add(there, copy)
-            whole = true
-        } finally {
-            if (!whole) now.discard()
-        }
-        return now.folder
+        return copyOf(there, manifest.game, manifest.root, copy)
     }
 
     /** The copies kept of [game]'s files, newest first. */
@@ -216,3 +208,21 @@ internal fun freeName(
     generateSequence(1) { it + 1 }
         .map { File(within, if (it == 1) base else "$base-$it") }
         .first { !it.exists() }
+
+/** A new copy for [game] of the files at [paths], full paths, of which some can be outside [root]. */
+internal suspend fun SafetyCopies.copyOf(
+    paths: List<String>,
+    game: String,
+    root: String,
+    copy: suspend (String, File) -> Unit,
+): File {
+    val now = open(game, root, emptyList(), copy)
+    var whole = false
+    try {
+        now.add(paths, copy)
+        whole = true
+    } finally {
+        if (!whole) now.discard()
+    }
+    return now.folder
+}
