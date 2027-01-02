@@ -29,7 +29,7 @@ class WaitingPutBacks(
         // The note of an earlier try says that the save isn't back yet.
         if (!stores.hasPutBack(pkg)) {
             stores.records.update { all ->
-                val isNote = all.emulatorErrors[pkg]?.ran == true
+                val isNote = all.emulatorErrors[pkg]?.message?.contains(STILL_WAITS) == true
                 if (isNote) all.copy(emulatorErrors = all.emulatorErrors - pkg) else all
             }
         }
@@ -49,15 +49,7 @@ class WaitingPutBacks(
     ): PutBacks.Done {
         // Not under a running emulator, which would write its own over it.
         val closed = twoWay?.takeIf { stores.hasPutBack(at.pkg) && !it.running(at.pkg) } ?: return PutBacks.Done()
-        val games = stores.library.read().games
-        val done =
-            closed.puller.putBacks.pending(
-                at.pkg,
-                at.redirects
-                    .withGames(at.definition, at.pkg, at.root, games)
-                    .over(access, at.root)
-                    .overParts(at.definition, at.pkg, at.root),
-            )
+        val done = closed.puller.putBacks.pending(at.pkg, at.reachAll(stores, access))
         return PutBacks.Done(waiting = done.waiting)
     }
 
@@ -68,7 +60,7 @@ class WaitingPutBacks(
     ): SyncResult.Ran {
         val note = stores.news(pkg).note()
         if (note == null || ran.outcome !is BackupOutcome.Done) return ran
-        stores.records.update { all -> all.copy(putBackOver = all.putBackOver.filterKeys { it.pkg != pkg }) }
+        stores.records.update { all -> all.copy(putBackNews = all.putBackNews.filterKeys { it.pkg != pkg }) }
         return ran.telling(note)
     }
 }
@@ -78,7 +70,7 @@ private fun SyncStores.news(pkg: String): PutBacks.Done {
     val news =
         records
             .read()
-            .putBackOver
+            .putBackNews
             .filterKeys { it.pkg == pkg }
             .mapKeys { it.key.path }
 
@@ -89,6 +81,7 @@ private fun SyncStores.news(pkg: String): PutBacks.Done {
         mixed = those(PutBackEnd.MIXED),
         onDrive = those(PutBackEnd.ON_DRIVE),
         playedOn = those(PutBackEnd.PLAYED_ON),
+        cardGone = those(PutBackEnd.CARD_GONE),
         cards = news.values.flatMap { it.cards }.toSet(),
     )
 }

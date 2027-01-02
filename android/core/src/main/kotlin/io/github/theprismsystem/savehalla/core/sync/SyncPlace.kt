@@ -24,6 +24,8 @@ internal data class SyncPlace(
     val redirects: Redirects = Redirects(emptyMap()),
     val leftOut: Set<String> = emptySet(),
     val cut: Set<String> = emptySet(),
+    /** The games that [heldBack] gives, for a group. */
+    val held: Set<String> = emptySet(),
 ) {
     /** The folder of saves named after the games' files, for a group that has one. */
     val named = group?.saveFolder

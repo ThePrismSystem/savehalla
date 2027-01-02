@@ -161,6 +161,27 @@ class PullRunnerTest : PullRunnerFixture() {
         assertNull(record().problem)
     }
 
+    /** What the put-back had put back at once by then is older than what the player went on from. */
+    @Test
+    fun aSavePlayedOnAfterHalfAPutBackIsToldOf() {
+        val stuck =
+            object : SaveRootAccess by access {
+                override suspend fun remove(path: String): Unit = throw IOException("helper gone")
+            }
+        restorer.writes = "half written"
+        restorer.adds = "GC/second"
+        restorer.throws = IOException("helper gone")
+        assertEquals(
+            PullOutcome.Incomplete,
+            runBlocking { runner.pullSave(passOver(stuck), gshe, remoteSave, here(gci(gshe)), false) },
+        )
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        File(root, "GC/second").writeText("played on")
+        val done = runBlocking { runner.putBacks.pending(PKG, access) }
+        assertEquals(PutBacks.Done(playedOn = listOf(gshe.game.path)), done)
+        assertEquals("played on", File(root, "GC/second").readText())
+    }
+
     @Test
     fun putBackLeavesASaveThePlayerChangedSince() {
         var writable = false

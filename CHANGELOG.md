@@ -63,6 +63,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If you play a game before SaveHalla has put back all files of its old save, SaveHalla keeps your files. It now
   tells you that the save can be a mix, so you can check it.
 - If SaveHalla cannot put back a save after a restore that stopped, it now tells you why at each sync.
+- If the save is on an SD card that you no longer use, SaveHalla no longer waits for that card. It syncs the game in
+  the new folder and tells you where the old save is.
 - If you try to restore a save again before SaveHalla has put back the old one, it now tells you to wait for the
   next sync. Before, it told you to play the game.
 - After you restore a backup of a save state, SaveHalla no longer asks you to choose between two saves that

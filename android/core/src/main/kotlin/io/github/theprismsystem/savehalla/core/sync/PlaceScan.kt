@@ -60,12 +60,7 @@ internal class PlaceScan(
     ): Pair<List<GameTarget>, BackupPlan> {
         // A game whose half-restored save is still waiting for its safety copy is left alone.
         val records = stores.records.read()
-        // So is another file of its RomM game, which would sync as if this one had no save.
-        val waiting = records.pendingPutBacks.keys.filter { it.pkg == pkg }
-        val roms =
-            waiting.mapNotNull { records.games[it]?.romId } +
-                matched.filter { GameKey(pkg, it.game.path) in waiting }.map { it.romId }
-        val ready = matched.filter { it.romId !in roms }
+        val ready = matched.filter { GameKey(pkg, it.game.path) !in records.pendingPutBacks }
         val targets =
             if (definition.cardsNamedByTitle) {
                 // A copy of a card is older than the one the emulator writes.

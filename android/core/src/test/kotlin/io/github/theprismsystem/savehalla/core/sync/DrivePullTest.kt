@@ -2,11 +2,13 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.drive.FakeImage
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import kotlinx.coroutines.runBlocking
@@ -125,8 +127,14 @@ class DrivePullTest : PullRunnerFixture() {
         }
         assertFailsWith<OutOfMemoryError> { runBlocking { puller.putBacks.pending(PKG, access) } }
         image.afterWrite = {}
+        // The drive has the saves of each game, but only this one's goes back.
+        val other = GameRecord(2, pkg = PKG, snapshot = mapOf(drive.name to FileEntry(drive.name, false, 1, 1)))
+        records.update { it.copy(games = it.games + (GameKey(PKG, "/g/other.iso") to other)) }
         // After the kill nothing tells whether the player saved since, so what is there is kept too.
-        assertEquals(listOf(path), runBlocking { puller.putBacks.pending(PKG, access) }.replaced)
+        assertEquals(
+            PutBacks.Done(replaced = listOf(path)),
+            runBlocking { puller.putBacks.pending(PKG, access) },
+        )
         assertEquals("old", image.saved)
         val copies = safety.of(path).map { FakeImage.read(File(it.folder, drive.name)) }
         assertEquals(setOf("old", "half again"), copies.toSet())

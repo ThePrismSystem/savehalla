@@ -85,7 +85,7 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         cutOffRestore()
         catalogFailure = RommException.Unreachable(IOException("down"))
         assertFailsWith<RommException.Unreachable> { sync(twoWay = twoWay()) }
-        assertEquals(mapOf(GameKey(pkg, disc.path) to PutBackNews(PutBackEnd.REPLACED)), records.read().putBackOver)
+        assertEquals(mapOf(GameKey(pkg, disc.path) to PutBackNews(PutBackEnd.REPLACED)), records.read().putBackNews)
         stores.forgetServer(catalogStore)
         catalogFailure = null
         uploadFailure = RommException.Unreachable(IOException("down"))
@@ -111,14 +111,14 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
             val cards = if (end == PutBackEnd.REPLACED) setOf("Card A") else emptySet()
             val other = GameKey("other", disc.path) to PutBackNews(PutBackEnd.LOST)
             val news = mapOf(GameKey(pkg, disc.path) to PutBackNews(end, cards), other)
-            records.update { it.copy(putBackOver = news) }
+            records.update { it.copy(putBackNews = news) }
             write(gci, "played on before $end")
             uploadFailure = RommException.Unreachable(IOException("down"))
             assertIs<BackupOutcome.Retry>(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).outcome)
             uploadFailure = null
             assertTrue(text in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty(), text)
             assertNull(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback)
-            assertEquals(mapOf(other), records.read().putBackOver)
+            assertEquals(mapOf(other), records.read().putBackNews)
         }
     }
 
@@ -151,6 +151,15 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         assertNull(putBack())
         assertEquals("before the restore", File(root, gci).readText())
         assertEquals(mapOf("other" to stopped), records.read().emulatorErrors)
+    }
+
+    @Test
+    fun aNoteOfSomethingElseStaysAfterAPutBack() {
+        cutOffRestore()
+        val note = EmulatorError("SaveHalla can't read the memory card b.raw.", 1, ran = true)
+        records.update { it.copy(emulatorErrors = mapOf(pkg to note)) }
+        putBack()
+        assertEquals(mapOf(pkg to note), records.read().emulatorErrors)
     }
 
     /** Alone, it would look like the only one of the two with a save. */

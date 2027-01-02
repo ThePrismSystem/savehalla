@@ -113,7 +113,9 @@ class EmulatorSync(
                     }
             }
         watch.cut.firstOrNull()?.let { return LaunchGlances(emptyList(), unreadFolder(it)) }
-        val all = matched.targets(definition, pkg, catalog.cached(), hash = false).first
+        val found = matched.targets(definition, pkg, catalog.cached(), hash = false).first
+        val held = stores.heldBack(definition.at(pkg, root, redirects), found, access)
+        val all = found.filter { it.game.path !in held }
         val leftOut = settleAcross(places, all, pkg, routed).leftOut
         val problems = mutableListOf<String>()
         val seen =
@@ -183,7 +185,9 @@ class EmulatorSync(
         val backup: BackupRunner,
         val twoWay: TwoWay?,
         val stop: StopWhen,
-    )
+    ) {
+        val ages get() = twoWay?.puller?.putBacks?.ages
+    }
 
     private fun skipReason(
         pkg: String,
@@ -274,7 +278,9 @@ class EmulatorSync(
         stores.keyStatesByFile(pkg, definition, games)
         stores.forgetLaterDiscs(pkg, games)
         if (group == null) stores.noteLeftOut(pkg, all, shared.keys) else stores.noteShared(pkg, shared.keys)
-        val scan = PlaceScan(stores, place, access, games, cards::ids)
+        val at = definition.at(pkg, root, place.redirects)
+        val held = if (group == null) stores.heldBack(at, all, access, games, runner.ages) else place.held
+        val scan = PlaceScan(stores, place, access, games.filter { it.game.path !in held }, cards::ids)
         val found = scan.plan(snapshot, pkg)
         stores.forgetGoneStates(pkg, games, snapshot)
         val watch = WalkWatch(access)

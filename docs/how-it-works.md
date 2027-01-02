@@ -43,6 +43,9 @@ If a restore stops before it is complete, SaveHalla puts back the save from befo
 network or RomM, and it also occurs for an emulator that you turned off. Until the save is back, SaveHalla does
 not sync that game. If another of your files is the same game in RomM, that file waits too.
 
+If the save was on an SD card that is not in, SaveHalla waits for the card. If you set the emulator to a different
+folder, SaveHalla stops waiting and syncs the game there. The save from before the restore stays in Older saves.
+
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
 problem. SaveHalla does not use the emulator's default folder in this case, because that folder

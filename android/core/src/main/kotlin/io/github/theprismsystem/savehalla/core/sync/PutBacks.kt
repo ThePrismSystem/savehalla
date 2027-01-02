@@ -27,6 +27,9 @@ class PutBacks(
     private val records: JsonFileStore<SyncRecords>,
     private val drives: DriveSaves? = null,
 ) {
+    /** How long the copies have been kept. */
+    internal val ages get() = safety.ages
+
     /**
      * Writes [kept] back where it came from and removes what the restore added. Null once that is done, else why it
      * failed.
@@ -71,7 +74,8 @@ class PutBacks(
      * didn't go back. Those of [onDrive] are empty, as the game had no save before, and what the restore wrote to
      * the Xbox drive can't be removed. Those of [waiting] couldn't go back yet, each with the reason.
      * The player saved over some files of those of [playedOn], and the others are of another save. [cards]
-     * are the files that went back in [replaced] and hold saves of other games too.
+     * are the files that went back in [replaced] and hold saves of other games too. Those of [cardGone] are of files
+     * on an SD card that is out, and the emulator now saves somewhere else.
      */
     data class Done(
         val lost: List<String> = emptyList(),
@@ -81,6 +85,7 @@ class PutBacks(
         val waiting: Map<String, String> = emptyMap(),
         val playedOn: List<String> = emptyList(),
         val cards: Set<String> = emptySet(),
+        val cardGone: List<String> = emptyList(),
     )
 
     /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
@@ -107,7 +112,7 @@ class PutBacks(
                 .flatMap {
                     records
                         .read()
-                        .putBackOver[GameKey(pkg, it)]
+                        .putBackNews[GameKey(pkg, it)]
                         ?.cards
                         .orEmpty()
                 }.toSet(),
@@ -145,7 +150,7 @@ class PutBacks(
         records.update { all ->
             val news = outcome.end?.let { PutBackNews(it, cards.takeIf { outcome == Outcome.Replaced }.orEmpty()) }
             val settled = all.after(outcome, key)
-            if (news == null) settled else settled.copy(putBackOver = settled.putBackOver + (key to news))
+            if (news == null) settled else settled.copy(putBackNews = settled.putBackNews + (key to news))
         }
         return outcome
     }
@@ -257,11 +262,13 @@ class PutBacks(
         val left = left(kept).orEmpty()
         val now = left.keys.associateWith { if (access.exists(it)) access.sha256(it) else null }
         val played = now.filter { (path, hash) -> hash != left[path] && hash != before[path] }.keys
-        // Those the restore changed and the player didn't save over are of another save than the player's.
-        val others = left.filter { (path, hash) -> hash != before[path] }.keys - played
+        // The player went on from files that the restore had changed. So any other one is of another save than theirs,
+        // also one that the put-back had already put back.
+        val wasHalf = left.any { (path, hash) -> hash != before[path] }
+        val others = now.filter { (path, hash) -> hash != null && path !in played }
         return when {
             played.isEmpty() -> null
-            others.isEmpty() -> Outcome.Settled
+            !wasHalf || others.isEmpty() -> Outcome.Settled
             else -> Outcome.PlayedOn
         }
     }
@@ -286,7 +293,8 @@ class PutBacks(
     }
 }
 
-private suspend fun isOnMissingCard(
+/** Whether a file that [kept] is of is on an SD card that isn't in. */
+internal suspend fun isOnMissingCard(
     kept: KeptCopy,
     manifest: KeptCopy.Manifest?,
     access: SaveRootAccess,
@@ -362,7 +370,8 @@ private fun SyncRecords.cardsWith(key: GameKey): Set<String> {
             .flatMap { it.snapshot.keys }
             .toSet()
     val copied = pendingPutBacks[key]?.let { KeptCopy(File(it)).whole() }?.paths.orEmpty()
-    return copied.filter(others::contains).map { it.substringAfterLast('/') }.toSet()
+    // Of an Xbox drive, only the one game's part goes back.
+    return copied.filter { it in others && it != XboxDriveImage.FILE }.map { it.substringAfterLast('/') }.toSet()
 }
 
 private val IOException.reason: String get() = message ?: javaClass.simpleName
@@ -377,7 +386,7 @@ private fun SyncRecords.withPutBackWaiting(key: GameKey): SyncRecords =
  * These records with nothing left to put back for the game under [key]. With [error], which is noted on
  * it, the files stay as the stopped restore left them, so sigil's word that it didn't finish counts.
  */
-private fun SyncRecords.withoutPutBack(
+internal fun SyncRecords.withoutPutBack(
     key: GameKey,
     error: String? = null,
 ): SyncRecords =

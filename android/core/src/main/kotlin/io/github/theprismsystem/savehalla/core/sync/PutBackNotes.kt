@@ -21,10 +21,18 @@ internal fun PutBacks.Done.note(): String? =
             "$it. The backup from before it also holds saves of other games, so SaveHalla didn't put it back. Check " +
                 "that save in the game."
         },
+        stopped(cardGone)?.let {
+            "$it, and the SD card with the save is not in. The emulator now uses a different folder, so SaveHalla " +
+                "syncs the game there. You find the save from before the restore in Status, under Older saves of the " +
+                "game."
+        },
         stopped(onDrive)?.let {
             "$it. SaveHalla can't remove what it wrote to the Xbox drive, so restore the save again."
         },
     ).plus(waiting.map { (game, why) -> waitingNote(game, why) }).takeIf { it.isNotEmpty() }?.joinToString(" ")
+
+/** In each note of a save that waits. */
+internal const val STILL_WAITS = "SaveHalla can't put back the save from before it yet"
 
 /** That other games went back too, with the memory [cards] they are on. */
 private fun cardsNote(cards: Set<String>): String =
@@ -37,7 +45,7 @@ private fun cardsNote(cards: Set<String>): String =
 private fun waitingNote(
     game: String,
     why: String,
-) = "${stopped(listOf(game))}, and SaveHalla can't put back the save from before it yet ($why). It tries again at " +
+) = "${stopped(listOf(game))}, and $STILL_WAITS ($why). It tries again at " +
     "each sync. Don't play the game until the save is back."
 
 private fun stopped(games: List<String>): String? =
