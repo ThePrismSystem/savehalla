@@ -15,8 +15,15 @@ class EmulatorProblemTest {
         assertEquals(EmulatorProblem.Gone, ran(BackupOutcome.Done(0, 0)))
         assertEquals(EmulatorProblem.Unchanged, ran(BackupOutcome.Retry("RomM can't be reached")))
         assertEquals(EmulatorProblem.Unchanged, ran(BackupOutcome.SignedOut))
-        assertEquals(EmulatorProblem.Noted("why", ran = true), ran(BackupOutcome.Done(0, 0), fallback = "why"))
-        assertEquals(EmulatorProblem.Noted("why", ran = false), ran(BackupOutcome.SignedOut, "why"))
+        assertEquals(EmulatorProblem.Noted("why"), ran(BackupOutcome.Done(0, 0), fallback = "why"))
+    }
+
+    /** A note such as that a card slot isn't backed up would pass for why RomM is out of reach. */
+    @Test
+    fun aNoteIsNotWhyARunStopped() {
+        listOf(BackupOutcome.Retry("down"), BackupOutcome.SignedOut, BackupOutcome.NeedsProfile(listOf("a"))).forEach {
+            assertEquals(EmulatorProblem.Unchanged, ran(it, "Slot B isn't backed up."))
+        }
     }
 
     @Test

@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.work
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
@@ -12,7 +10,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.status.AttentionKind
-import io.github.theprismsystem.savehalla.service.Notifier
 import java.io.File
 
 /**
@@ -35,8 +32,7 @@ class ShareSavesWorker(
         return Result.success()
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo =
-        ForegroundInfo(Notifier.EXPEDITED_ID, graph.notifier.expedited())
+    override suspend fun getForegroundInfo(): ForegroundInfo = graph.expeditedInfo()
 
     companion object {
         private const val KEY_PACKAGE = "package"
@@ -44,16 +40,15 @@ class ShareSavesWorker(
 
         /**
          * As [enqueue], after [pkg] closed without a network. With one, its sync queues the run once the save is in
-         * RomM, so that the others need not send it too.
+         * RomM, so that the others need not send it too. That sync also puts back what a cut-off restore left.
          */
         fun enqueueOffline(
             context: Context,
             pkg: String,
         ) {
-            val networks = context.getSystemService(ConnectivityManager::class.java)
-            val reached = networks.getNetworkCapabilities(networks.activeNetwork)
-            // A sync waits for a network that works, so one without the internet counts as none.
-            if (reached?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true) enqueue(context, pkg)
+            if (context.hasRommNetwork()) return
+            PutBackWorker.enqueue(context)
+            enqueue(context, pkg)
         }
 
         /** Queues a run for the games of [pkg], or of all emulators, unless no game is kept the same. */

@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.work
 
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import io.github.theprismsystem.savehalla.core.setup.SyncPhase
 import java.util.UUID
@@ -12,7 +14,15 @@ class QueuedSyncsTest {
         pkg: String,
         state: WorkInfo.State,
         attempts: Int = 0,
-    ) = WorkInfo(UUID.randomUUID(), state, setOf("sync", "$SYNC_TAG$pkg"), runAttemptCount = attempts)
+        check: Boolean = false,
+        constraints: Constraints = Constraints.NONE,
+    ): WorkInfo {
+        val tags = setOfNotNull("sync", "$SYNC_TAG$pkg", CHECK_TAG.takeIf { check })
+        return WorkInfo(UUID.randomUUID(), state, tags, runAttemptCount = attempts, constraints = constraints)
+    }
+
+    /** What beta.1 asked for: a network that Android reached the internet on. */
+    private val withInternet = Constraints(requiredNetworkType = NetworkType.CONNECTED)
 
     @Test
     fun aJobThatNeverRanIsQueuedLikeOneToTryAgain() {
@@ -46,6 +56,30 @@ class QueuedSyncsTest {
         assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, emptyList<WorkInfo>().joinPolicy(check = false))
     }
 
+    /** A check leaves out an emulator that runs, so one may not take the place of an upload. */
+    @Test
+    fun theSyncsHeldBackStartOverAsTheyWere() {
+        val jobs =
+            listOf(
+                job("org.upload", WorkInfo.State.ENQUEUED, attempts = 3),
+                job("org.check", WorkInfo.State.ENQUEUED, attempts = 1, check = true),
+                job("org.both", WorkInfo.State.ENQUEUED, attempts = 1, check = true),
+                job("org.both", WorkInfo.State.BLOCKED),
+                job("org.beta1", WorkInfo.State.ENQUEUED, constraints = withInternet),
+                job("org.offline", WorkInfo.State.ENQUEUED),
+                job("org.running", WorkInfo.State.RUNNING, attempts = 2),
+                job("org.done", WorkInfo.State.SUCCEEDED, attempts = 2),
+            )
+        val expected = mapOf("org.upload" to false, "org.check" to true, "org.both" to false, "org.beta1" to false)
+        assertEquals(expected, jobs.heldBack())
+    }
+
+    @Test
+    fun aNewSyncReplacesOneThatWaitsForTheInternet() {
+        val beta1 = job("org.a", WorkInfo.State.ENQUEUED, constraints = withInternet)
+        assertEquals(ExistingWorkPolicy.REPLACE, listOf(beta1).joinPolicy(check = false))
+    }
+
     /** The first sync of all emulators is under way when the helper it starts asks for a check of them. */
     @Test
     fun aCatchUpLeavesTheSyncsUnderWay() {
@@ -65,7 +99,9 @@ class QueuedSyncsTest {
                 job("org.offline", WorkInfo.State.ENQUEUED),
                 job("org.retry", WorkInfo.State.ENQUEUED, attempts = 2),
                 job("org.done", WorkInfo.State.SUCCEEDED),
+                job("org.failed", WorkInfo.State.FAILED),
             )
+        assertEquals(SyncPhase.PROBLEM, jobs.phaseOf("org.failed", failed = false))
         assertEquals(SyncPhase.RUNNING, jobs.phaseOf("org.running", failed = false))
         assertEquals(SyncPhase.WAITING, jobs.phaseOf("org.offline", failed = false))
         assertEquals(SyncPhase.WAITING, jobs.phaseOf("org.none", failed = false))

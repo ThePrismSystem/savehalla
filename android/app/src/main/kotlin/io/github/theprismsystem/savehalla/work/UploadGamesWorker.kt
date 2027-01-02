@@ -17,7 +17,6 @@ import io.github.theprismsystem.savehalla.core.library.KeptHashes
 import io.github.theprismsystem.savehalla.core.match.CatalogSync
 import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
 import io.github.theprismsystem.savehalla.core.romm.RommException
-import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.sync.upToDate
 import io.github.theprismsystem.savehalla.core.upload.GameReads
 import io.github.theprismsystem.savehalla.core.upload.GameUploader
@@ -71,8 +70,7 @@ class UploadGamesWorker(
             if (uploader.run(games).followUp) followUp(applicationContext)
             Result.success()
         } catch (_: RommException.Unauthorized) {
-            graph.account.markSignedOut()
-            graph.notifier.attention(AttentionKind.SIGNED_OUT, null)
+            graph.signedOut()
             Result.success()
         } catch (_: RommException) {
             Result.retry()

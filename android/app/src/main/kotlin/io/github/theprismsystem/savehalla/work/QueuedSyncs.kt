@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.work
 
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -29,7 +30,8 @@ internal fun List<WorkInfo>.phaseOf(
     return when {
         own.any { it.state == WorkInfo.State.RUNNING } -> SyncPhase.RUNNING
         own.isEmpty() || pkg in own.untriedPackages() -> SyncPhase.WAITING
-        failed -> SyncPhase.PROBLEM
+        // A job fails only when it couldn't even note why.
+        failed || own.any { it.state == WorkInfo.State.FAILED } -> SyncPhase.PROBLEM
         own.queued().isNotEmpty() -> SyncPhase.LATER
         else -> SyncPhase.DONE
     }
@@ -39,8 +41,24 @@ internal fun List<WorkInfo>.phaseOf(
 internal fun List<WorkInfo>.queuedPackages(): Set<String> = queued().flatMap(::packagesOf).toSet()
 
 /**
- * How a new job joins these, its unique work's. One waiting to try again would hold it back for up
- * to 5 hours, so the new job takes its place. Any other finishes first. A [check] skips an emulator that
+ * Whether this job waits for its next try. Versions up to beta.1 asked for a network with internet, so one of theirs
+ * can wait for good at home with only RomM in reach.
+ */
+private fun WorkInfo.isHeldBack(): Boolean =
+    state == WorkInfo.State.ENQUEUED &&
+        (runAttemptCount > 0 || constraints.requiredNetworkType != NetworkType.NOT_REQUIRED)
+
+/** The emulator packages with a job that is held back, and whether every job of theirs still to run is a check. */
+internal fun List<WorkInfo>.heldBack(): Map<String, Boolean> =
+    filterNot { it.state.isFinished }
+        .flatMap { job -> packagesOf(job).map { it to job } }
+        .groupBy({ it.first }, { it.second })
+        .filterValues { jobs -> jobs.any { it.isHeldBack() } }
+        .mapValues { (_, jobs) -> jobs.all { CHECK_TAG in it.tags } }
+
+/**
+ * How a new job joins these, its unique work's. One that is held back would hold it back for up
+ * to 5 hours too, so the new job takes its place. Any other finishes first. A [check] skips an emulator that
  * runs, so in that place it could drop an upload. It leaves the waiting one there and isn't queued. A [catchUp],
  * for what happened before the helper started, isn't needed while any other is still to finish.
  */
@@ -50,7 +68,7 @@ internal fun List<WorkInfo>.joinPolicy(
 ): ExistingWorkPolicy =
     when {
         catchUp && any { !it.state.isFinished } -> ExistingWorkPolicy.KEEP
-        none { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 } -> ExistingWorkPolicy.APPEND_OR_REPLACE
+        none { it.isHeldBack() } -> ExistingWorkPolicy.APPEND_OR_REPLACE
         check -> ExistingWorkPolicy.KEEP
         else -> ExistingWorkPolicy.REPLACE
     }
@@ -74,3 +92,6 @@ internal fun packagesOf(info: WorkInfo): List<String> =
 
 /** Starts the tag that names a sync job's emulator package. */
 internal const val SYNC_TAG = "sync:"
+
+/** Marks a sync job that skips an emulator which runs. */
+internal const val CHECK_TAG = "sync-check"

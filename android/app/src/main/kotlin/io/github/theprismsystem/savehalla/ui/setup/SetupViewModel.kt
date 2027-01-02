@@ -202,7 +202,8 @@ class SetupViewModel(
             local.update { it.copy(startedAt = System.currentTimeMillis()) }
             reach(SetupStep.FIRST_SYNC)
             val settings = graph.settings.update { it.copy(backupStarted = true) }
-            settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it) }
+            // One that is open can be halfway through a save. It syncs once it closes.
+            settings.watched.forEach { SyncEmulatorWorker.enqueue(app, it, check = true) }
             StartHelperWorker.enqueue(app)
             SyncStatusService.startIfWanted(app)
             refresh()
