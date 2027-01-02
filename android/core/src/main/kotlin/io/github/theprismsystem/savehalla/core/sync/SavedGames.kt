@@ -69,13 +69,29 @@ internal class SavedGames(
         noteWithoutFile(areas.filterIsInstance<SaveArea.ById>())
     }
 
-    /** Notes the games in RomM that only a save here tells of, so the player can see what isn't backed up. */
+    /**
+     * Notes the games in RomM that only a save here tells of, so the player can see what isn't backed up. Not those
+     * whose save synced before the file went away, nor those that a file without a readable ID may be.
+     */
     private fun noteWithoutFile(areas: List<SaveArea.ById>) {
+        val synced =
+            stores.records
+                .read()
+                .games
+                .filter { (key, record) -> key.pkg == pkg && record.hasSynced }
+                .values
+                .map { it.romId }
+                .toSet()
         val missing =
             areas
                 .flatMap { area ->
                     val claims = area.claims()
-                    ownerless(claims, claims - shelf.all.flatMap { area.claimsOf(it, claims) }.toSet())
+                    val left = claims - shelf.all.flatMap { area.claimsOf(it, claims) }.toSet()
+                    val unsynced =
+                        catalog.ownerless(definition.platforms, claims, left).filter { it.id !in synced }
+                    val told =
+                        if (unsynced.isEmpty()) emptyList() else namelessIn(area).flatMap(inRomm::romsOf).map { it.id }
+                    unsynced.filter { it.id !in told }.map { it.title }
                 }.distinct()
                 .sorted()
         if (stores.records
@@ -90,18 +106,6 @@ internal class SavedGames(
             all.copy(withoutFile = if (missing.isEmpty()) others else others + (pkg to missing))
         }
     }
-
-    /** The titles of the RomM games named by [left], unless another save of theirs in [claims] has an owner. */
-    private fun ownerless(
-        claims: Set<SaveClaim>,
-        left: Set<SaveClaim>,
-    ): List<String> =
-        definition.platforms
-            .flatMap(catalog::onPlatform)
-            .distinct()
-            .filter { rom ->
-                left.any { rom.isNamedBy(it) } && (claims - left).none { rom.isNamedBy(it) }
-            }.map { it.title }
 
     /** Notes the games with a save that turned up in [area] since [find]. */
     private fun findNewIn(area: SaveArea) {
@@ -192,18 +196,18 @@ internal class SavedGames(
         val standIns = standInsFor(nobodys, area)
         found += standIns.keys
         nobodys -= standIns.values.flatten().toSet()
-        // A save nobody owns may be of a game whose ID can't be read, which the player is told of. Not of one
-        // whose ID is known another way: that ID is on no save here.
-        val nameless =
-            if (nobodys.isEmpty()) {
-                emptyList()
-            } else {
-                shelf.all.filter {
-                    area.mayHold(it) && it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null
-                }
-            }
-        return found + nameless
+        // A save nobody owns may be of a game whose ID can't be read, which the player is told of.
+        return found + if (nobodys.isEmpty()) emptyList() else namelessIn(area)
     }
+
+    /**
+     * The games in [area] whose ID can't be read. Not one whose ID is known another way: that ID is on no save
+     * here.
+     */
+    private fun namelessIn(area: SaveArea.ById): List<LocalGame> =
+        shelf.all.filter {
+            area.mayHold(it) && it.identity == null && unnamed.idOf(it, inRomm.romsOf(it)) == null
+        }
 
     /** An update or DLC for each game that has one of the saves [left] but no file known to be it. */
     private fun standInsFor(
@@ -237,6 +241,16 @@ internal class SavedGames(
         }
     }
 }
+
+/** The games on [platforms] named by [left], unless another save of theirs in [claims] has an owner. */
+private fun RommCatalog.ownerless(
+    platforms: List<String>,
+    claims: Set<SaveClaim>,
+    left: Set<SaveClaim>,
+): List<CatalogRom> =
+    platforms.flatMap(::onPlatform).distinct().filter { rom ->
+        left.any { rom.isNamedBy(it) } && (claims - left).none { rom.isNamedBy(it) }
+    }
 
 private fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {
     val id = TitleIds.of(this).orEmpty()
