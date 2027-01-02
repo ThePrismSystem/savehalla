@@ -15,8 +15,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
   save from RomM again. Before, it did nothing, and the next new save went to RomM without a question.
 - A blank memory card no longer causes the question about two different saves. SaveHalla now copies the save from
   RomM. This occurred most in Flycast, which makes a blank second card for all games.
+- A Game Boy game with a clock that you opened in RetroArch but did not save no longer causes that question. The
+  file with the clock does not count as a save.
 - If you keep the save on the device and that save is gone before the next sync, your answer no longer applies to
-  the next save that the game makes.
+  the next save that the game makes. The same applies if SaveHalla cannot read the save that you keep.
 - SaveHalla no longer sends empty save states to RomM, where they replaced the good ones.
 - If RomM's save state is older than the one that the device synced last, for example after you restore RomM from a
   backup, SaveHalla now asks you. Before, the older state replaced the one on the device.

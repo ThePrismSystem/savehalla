@@ -211,7 +211,8 @@ class TwoWaySync(
         return when (compared) {
             Compared.SAME -> step.copy(save = SyncAction.NOTHING, states = states)
             Compared.NO_SAVE -> step.copy(save = SyncAction.DOWNLOAD, states = states, again = true)
-            else -> step.copy(states = states)
+            null -> step.copy(states = states)
+            else -> step.copy(states = states, isUnread = compared == Compared.UNREAD)
         }
     }
 

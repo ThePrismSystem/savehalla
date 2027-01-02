@@ -85,15 +85,17 @@ internal class TwoWayPulls(
         return listOfNotNull(save) + states
     }
 
-    /** Whether the last pull found a save on the card that games share, and the player has yet to say whose it is. */
+    /**
+     * Whether a save that the last pull found in its way is still on the card that games share, and the player has yet
+     * to say whose it is.
+     */
     private fun isInTheWay(target: GameTarget): Boolean {
         val run = input.pass.run
         val all = records.read()
-        val error = all.game(run.pkg, target.game.path)?.errors?.pull
-        return error?.startsWith(Refusal.Exists.IN_THE_WAY) == true &&
-            all.unclaimed.any {
-                it.pkg == run.pkg && it.layout == run.definition.layout && it.platform == target.game.platform
-            }
+        val error = all.game(run.pkg, target.game.path)?.errors?.pull ?: return false
+        return all.unclaimed
+            .filter { it.pkg == run.pkg && it.layout == run.definition.layout && it.platform == target.game.platform }
+            .any { Refusal.Exists.isOver(error, it.name) }
     }
 
     /** Pulls the game's save and states. Returns a stop for the whole run, or null to go on. */

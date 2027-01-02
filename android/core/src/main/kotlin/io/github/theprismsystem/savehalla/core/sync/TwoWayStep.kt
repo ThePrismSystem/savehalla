@@ -20,6 +20,8 @@ internal data class TwoWayStep(
      * here hold no save.
      */
     val again: Boolean = false,
+    /** Whether the save on the device is known to be one that can't be read, so that nothing of it goes up. */
+    val isUnread: Boolean = false,
 ) {
     val path: String get() = decision.target.game.path
 
@@ -41,6 +43,7 @@ internal data class TwoWayStep(
                 statePath = state?.path,
                 localChangedAtMs = local.changedAtMs(),
                 local = local,
+                isUnread = state == null && isUnread,
             )
         val known =
             if (state == null) decision.remoteSave?.let(base::withRemote) else state.remote?.let(base::withRemote)
@@ -56,13 +59,14 @@ internal data class TwoWayStep(
             files: (StateDecision?) -> Map<String, FileEntry>,
         ): TwoWayStep {
             val stale = mutableListOf<ConflictKey>()
+            val path = decision.target.game.path
 
             fun standing(
                 state: StateDecision?,
                 id: Int?,
                 updatedAt: String?,
             ): Choice? {
-                val key = ConflictKey(GameKey(pkg, decision.target.game.path), state?.path)
+                val key = ConflictKey(GameKey(pkg, path), state?.path)
                 val answer = answers[key] ?: return null
                 val holds = answer.holdsFor(files(state), id, updatedAt)
                 if (!holds) stale += key
@@ -73,7 +77,15 @@ internal data class TwoWayStep(
                 decision.states.map { state ->
                     state to resolve(state.action, standing(state, state.remote?.id, state.remote?.updatedAt))
                 }
-            return TwoWayStep(decision, resolve(decision.save, saveAnswer), saveAnswer, states, stale)
+            val isKeptUnread = saveAnswer != null && answers[ConflictKey(GameKey(pkg, path))]?.isUnread == true
+            return TwoWayStep(
+                decision,
+                resolve(decision.save, saveAnswer),
+                saveAnswer,
+                states,
+                stale,
+                isUnread = decision.isUnread || isKeptUnread,
+            )
         }
 
         /** The answer overrides the decision: RomM's copy comes down, or the device's goes up. */

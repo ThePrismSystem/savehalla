@@ -83,6 +83,8 @@ data class GameDecision(
     val save: SyncAction,
     val remoteSave: RommSave?,
     val states: List<StateDecision>,
+    /** Whether the save is still the one that the last sync couldn't read. */
+    val isUnread: Boolean = false,
 )
 
 /**
@@ -164,7 +166,7 @@ class TwoWayPlanner(
         ) {
             null
         } else {
-            GameDecision(target, save, remoteSave, states)
+            GameDecision(target, save, remoteSave, states, plan.isStillUnread(target, record))
         }
     }
 
@@ -213,7 +215,7 @@ class TwoWayPlanner(
     private fun BackupPlan.hasChanged(
         target: GameTarget,
         record: GameRecord?,
-    ) = collect.any { it.game.path == target.game.path } || record?.isUnread == true
+    ) = collects(target) || record?.isUnread == true
 
     /** A state that can't be read is left as it is: nothing tells whether the player changed it. */
     private fun states(
@@ -299,3 +301,12 @@ class TwoWayPlanner(
         return mine != null && theirs != null && mine > theirs
     }
 }
+
+/** Whether the files of [target]'s save aren't those of the last sync. */
+private fun BackupPlan.collects(target: GameTarget) = collect.any { it.game.path == target.game.path }
+
+/** Whether [target]'s save has the same files as when it couldn't be read. */
+private fun BackupPlan.isStillUnread(
+    target: GameTarget,
+    record: GameRecord?,
+) = record?.isUnread == true && !collects(target)

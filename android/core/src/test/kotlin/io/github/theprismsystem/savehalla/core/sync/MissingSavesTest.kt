@@ -347,6 +347,73 @@ class MissingSavesTest : EmulatorSyncFixture() {
         assertEquals(emptyList(), saves.map { it.contentHash })
     }
 
+    /** A game that was opened here and never saved can leave files that sigil finds no save in. */
+    private fun keptUnread() {
+        synced()
+        records.update { it.copy(games = emptyMap(), sigilState = emptyMap()) }
+        write(gci, "$ODD bytes")
+        sync(twoWay = twoWay())
+        keepThisDevices()
+    }
+
+    @Test
+    fun keepingASaveThatCannotBeReadIsNotForTheFirstRealOne() {
+        keptUnread()
+        aNewGameIsAskedAbout()
+        keepThisDevices()
+        write(gci, "new game, played on")
+        sync(twoWay = twoWay())
+        assertEquals(listOf("new game, played on"), saves.map { it.contentHash })
+    }
+
+    @Test
+    fun keepingASaveThatCannotBeReadHoldsWhileItsFilesAreTheSame() {
+        keptUnread()
+        repeat(2) { sync(twoWay = twoWay()) }
+        assertEquals(0 to 1, records.read().conflicts.size to records.read().answers.size)
+        aNewGameIsAskedAbout()
+    }
+
+    @Test
+    fun aKeptSaveThatCannotBeReadLaterIsNotForTheNextOne() {
+        synced()
+        write(gci, "two hundred hours")
+        remoteSaves = listOf(remote("theirs", "2026-12-24T10:00:00", 2))
+        sync(twoWay = twoWay())
+        keepThisDevices()
+        write(gci, "$ODD, three hundred hours")
+        repeat(2) { sync(twoWay = twoWay()) }
+        assertEquals("$ODD, three hundred hours", file.readText())
+        assertEquals(0, records.read().conflicts.size)
+        aNewGameIsAskedAbout()
+    }
+
+    /** Nothing goes up, so RomM's list of games isn't read for it at each sync. */
+    @Test
+    fun aKeptSaveThatCannotBeReadDoesNotReadTheGamesAgain() {
+        synced()
+        write(gci, "$ODD save")
+        remoteSaves = listOf(remote("theirs", "2026-12-24T10:00:00", 2))
+        sync(twoWay = twoWay())
+        keepThisDevices()
+        romFailure = RommException.Http(500, null)
+        platformCalls = 0
+        repeat(3) { sync(twoWay = twoWay()) }
+        assertEquals(0, platformCalls)
+    }
+
+    /** RomM has no save of the game left, so there is nothing to ask about. */
+    @Test
+    fun aSaveThatCannotBeReadReadsTheGamesAgainOnlyOnce() {
+        synced()
+        write(gci, "$ODD save")
+        remoteSaves = emptyList()
+        romFailure = RommException.Http(500, null)
+        platformCalls = 0
+        repeat(3) { sync(twoWay = twoWay()) }
+        assertEquals(1, platformCalls)
+    }
+
     private fun keepThisDevices() =
         records.update { all ->
             checkNotNull(Conflicts.answer(all, all.conflicts.values.single(), Choice.KEEP_DEVICE))

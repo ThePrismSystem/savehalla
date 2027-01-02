@@ -41,6 +41,8 @@ data class Conflict(
     /** When RomM's copy was last played, and in which emulator, where its upload said so. */
     val remotePlayedAtMs: Long? = null,
     val remoteEmulator: String? = null,
+    /** Whether sigil finds no save in [local], which can still hold one that it can't read. */
+    val isUnread: Boolean = false,
 ) {
     val key: ConflictKey get() = ConflictKey(GameKey(pkg, path), statePath)
 
@@ -83,11 +85,14 @@ data class Answer(
     val local: Map<String, FileEntry> = emptyMap(),
     val remoteId: Int? = null,
     val remoteUpdatedAt: String? = null,
+    /** As [Conflict.isUnread]. */
+    val isUnread: Boolean = false,
 ) {
     /**
      * Whether the choice still stands with [files] on the device and RomM's copy [id], from
      * [updatedAt]. A newer copy in RomM is one the player hasn't weighed. So is a device save that
-     * changed since, unless it's the one they're keeping.
+     * changed since, unless it's the one they're keeping and it can be read: a game whose files hold no save that
+     * can be read can write its first one.
      */
     fun holdsFor(
         files: Map<String, FileEntry>,
@@ -95,10 +100,11 @@ data class Answer(
         updatedAt: String?,
     ): Boolean {
         val sameRemote = id == remoteId && updatedAt == remoteUpdatedAt
+        val sameFiles = SaveSnapshot(files).changedSince(SaveSnapshot(local)).isEmpty()
         return sameRemote &&
             when (choice) {
-                Choice.KEEP_DEVICE -> files.holdSave()
-                Choice.KEEP_ROMM -> id != null && SaveSnapshot(files).changedSince(SaveSnapshot(local)).isEmpty()
+                Choice.KEEP_DEVICE -> files.holdSave() && (!isUnread || sameFiles)
+                Choice.KEEP_ROMM -> id != null && sameFiles
             }
     }
 }
@@ -142,7 +148,7 @@ object Conflicts {
     ): SyncRecords? {
         val key = shown.key
         if (records.conflicts[key] != shown) return null
-        val answer = Answer(choice, shown.local, shown.remoteId, shown.remoteUpdatedAt)
+        val answer = Answer(choice, shown.local, shown.remoteId, shown.remoteUpdatedAt, shown.isUnread)
         return records.copy(conflicts = records.conflicts - key, answers = records.answers + (key to answer))
     }
 }

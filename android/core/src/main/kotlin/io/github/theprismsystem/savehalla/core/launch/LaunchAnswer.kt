@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
+import io.github.theprismsystem.savehalla.core.backup.isUnread
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.Answer
@@ -47,7 +48,13 @@ class LaunchAnswer(
                 val answers =
                     offer.games.filter { it.conflict && hasSave(it) }.associate { game ->
                         ConflictKey(GameKey(pkg, game.target.game.path)) to
-                            Answer(Choice.KEEP_DEVICE, game.local, game.remote.id, game.remote.updatedAt)
+                            Answer(
+                                Choice.KEEP_DEVICE,
+                                game.local,
+                                game.remote.id,
+                                game.remote.updatedAt,
+                                isUnread(game),
+                            )
                     }
                 records.update { it.copy(conflicts = it.conflicts - answers.keys, answers = it.answers + answers) }
                 emptyList()
@@ -64,6 +71,14 @@ class LaunchAnswer(
         return key !in known.withoutSave && (isSynced || ConflictKey(key) in known.conflicts)
     }
 
+    /** Whether the last sync couldn't read the save of [game]. */
+    private fun isUnread(game: LaunchOffer): Boolean {
+        val known = records.read()
+        val key = GameKey(pkg, game.target.game.path)
+        return known.conflicts[ConflictKey(key)]?.isUnread == true ||
+            known.games[key].forRom(game.target.romId)?.isUnread == true
+    }
+
     /** Leaves RomM's newer saves as conflicts, for when the player can't be asked or didn't answer. */
     fun leave(offer: LaunchDecision.Offer) {
         offer.games.forEach(::conflicted)
@@ -78,6 +93,7 @@ class LaunchAnswer(
                 pkg,
                 localChangedAtMs = game.hereMs,
                 local = game.local,
+                isUnread = isUnread(game),
             ).withRemote(remote)
         records.update { it.withConflict(conflict) }
     }

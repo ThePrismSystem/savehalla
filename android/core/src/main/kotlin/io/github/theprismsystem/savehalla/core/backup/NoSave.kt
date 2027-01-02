@@ -6,14 +6,23 @@ import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
+import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import java.io.File
 import java.io.IOException
 
-/** Whether any of these files has something in it. A device that loses power as a game saves can leave an empty one. */
-internal fun Map<String, FileEntry>.holdSave(): Boolean = values.any { it.size > 0 }
+/**
+ * Whether any of these files, by path, can hold a save. A device that loses power as a game saves can leave an empty
+ * one, and a file with the console's clock holds none.
+ */
+internal fun Map<String, FileEntry>.holdSave(): Boolean = any { (path, file) -> canHoldSave(path, file) }
 
-/** Whether there are files here, all of them empty. Whatever replaces them replaces no save. */
+private fun canHoldSave(
+    path: String,
+    file: FileEntry,
+) = file.size > 0 && !SaveLocator.CLOCK_FILE.matches(path)
+
+/** Whether there are files here, none of which can hold a save. Whatever replaces them replaces no save. */
 internal fun Map<String, FileEntry>.areEmpty(): Boolean = isNotEmpty() && !holdSave()
 
 /** Whether the game at [path] has save files here with something in them. */
@@ -55,12 +64,31 @@ internal fun JsonFileStore<SyncRecords>.noteNoSave(
  */
 internal val GameRecord.isUnread: Boolean get() = errors.save?.startsWith(NOT_COLLECTED) == true
 
+/**
+ * Notes that the save of [key] that the player keeps can't be read from [files]. The answer then counts for these files
+ * alone: what the game writes next can be its first real save.
+ */
+internal fun JsonFileStore<SyncRecords>.noteKeptUnread(
+    key: GameKey,
+    files: Map<String, FileEntry>,
+) = update { all ->
+    val kept = all.answers[ConflictKey(key)]?.takeIf { it.choice == Choice.KEEP_DEVICE }
+    if (kept == null) {
+        all
+    } else {
+        all.copy(answers = all.answers + (ConflictKey(key) to kept.copy(local = files, isUnread = true)))
+    }
+}
+
 /** How the save on the device compares with one in RomM. */
 enum class Compared {
     SAME,
 
-    /** Also a save that can't be read. */
+    /** Also a save that sigil refuses to collect. */
     DIFFERENT,
+
+    /** Sigil finds no save in the files, but they can hold one that it can't read. */
+    UNREAD,
 
     /** The files found for the game hold no save of it, such as a blank memory card. */
     NO_SAVE,
@@ -83,9 +111,9 @@ internal class SaveLook(
         same: (CollectResult.Collected) -> Unit,
     ): Compared {
         val result = collect(emulator, target)
-        val isNone = result is CollectResult.NoSaves && noteIfNone(emulator, plan, target, result)
         return when {
-            isNone -> Compared.NO_SAVE
+            result is CollectResult.NoSaves ->
+                if (noteIfNone(emulator, plan, target, result)) Compared.NO_SAVE else Compared.UNREAD
             result is CollectResult.Collected && result.contentHash == remote.contentHash -> {
                 same(result)
                 Compared.SAME
@@ -123,8 +151,9 @@ internal class SaveLook(
 
     /**
      * Whether [target], in whose files sigil found no save, has none for certain. Each file of its own is empty, a
-     * memory card without a save, or filled with one byte, as emulators make a new one. Anything else can be a save
-     * that can't be read. Sigil does read a card that all games share, and doesn't write over what it has.
+     * memory card without a save, or filled with one byte, as emulators make a new one, or has only the console's
+     * clock. Anything else can be a save that can't be read. Sigil does read a card that all games share, and doesn't
+     * write over what it has.
      */
     suspend fun isNone(
         emulator: EmulatorRun,
@@ -133,7 +162,7 @@ internal class SaveLook(
     ): Boolean =
         plan.entries[target.game.path]
             .orEmpty()
-            .filter { (path, file) -> file.size > 0 && !SaveLocator.isSharedVolume(path) }
+            .filter { (path, file) -> canHoldSave(path, file) && !SaveLocator.isSharedVolume(path) }
             .all { (path, file) -> isBlank(emulator, real(emulator, target, path), file) }
 
     private suspend fun isBlank(

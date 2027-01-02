@@ -354,6 +354,7 @@ class BackupRunner(
             }
             val why = look.missedBy(emulator, target).why(files.keys)
             records.noteCard(emulator, target, result.unowned, hasSave = why != null || path in plan.overwrite)
+            records.noteKeptUnread(GameKey(pkg, path), files)
             if (why == null) return
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {

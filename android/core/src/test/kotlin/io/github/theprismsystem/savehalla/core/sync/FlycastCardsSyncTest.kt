@@ -87,6 +87,33 @@ class FlycastCardsSyncTest : ShippedSyncFixture() {
         assertEquals(2, restored.size)
     }
 
+    /** The player deletes the save in the way in its game. Another save without an owner stays on the card. */
+    @Test
+    fun theSaveComesDownOnceNothingIsInItsWay() {
+        answer = CollectResult.NoSaves(listOf("SONICADV_SYS", "OTHER"))
+        refusal = Refusal.Exists(listOf("SONICADV_SYS"))
+        twoWaySync()
+        answer = CollectResult.NoSaves(listOf("OTHER"))
+        refusal = null
+        repeat(2) { twoWaySync() }
+        assertEquals(2, restored.size)
+    }
+
+    /** Sigil says of such a card only that it has no save of the game. */
+    @Test
+    fun keepingACardWithASaveOfNoKnownGameIsNotForTheFirstSave() {
+        card("MK-51000_vmu_save_A1.bin")
+        answer = CollectResult.NoSaves(listOf("SONICADV_SYS"))
+        twoWaySync()
+        records.update { checkNotNull(Conflicts.answer(it, it.conflicts.values.single(), Choice.KEEP_DEVICE)) }
+        twoWaySync()
+        assertEquals(0, records.read().conflicts.size)
+        card("MK-51000_vmu_save_A1.bin", "new game")
+        answer = CollectResult.Collected("vmu_A1.bin", "new", SaveChange.CHANGED, byteArrayOf(1))
+        twoWaySync()
+        assertEquals(1 to 0, records.read().conflicts.size to saves.size)
+    }
+
     private fun answered() =
         records.update {
             val answer = Answer(Choice.KEEP_DEVICE, emptyMap(), saved.id, saved.updatedAt)

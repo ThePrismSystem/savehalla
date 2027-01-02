@@ -9,7 +9,7 @@ internal class GamesChanged : Exception()
 /**
  * Throws [GamesChanged] when a save would go to, or come from, another game than the player's. RomM can give a game's
  * ID to another one after it went back to a backup. Then it no longer has the save last synced either, so only for
- * such saves [sameGames] asks RomM.
+ * such saves [sameGames] asks RomM. Nothing goes up of a save that can't be read, so it asks nothing for that.
  */
 internal suspend fun requireSameGames(
     steps: List<TwoWayStep>,
@@ -19,7 +19,7 @@ internal suspend fun requireSameGames(
 ) {
     val doubtful =
         steps
-            .filter { it.save == SyncAction.UPLOAD || it.save == SyncAction.DOWNLOAD }
+            .filter { it.save == SyncAction.DOWNLOAD || (it.save == SyncAction.UPLOAD && !it.isUnread) }
             .map { it.decision.target }
             .filter { remote.lacksSaveOf(records[it.game.path].forRom(it.romId)) }
             .map { it.romId }
