@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.conflict.ConflictViewModel
+import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -18,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** Two-way sync with the RomM test server: RomM's newer save at launch, conflicts, and a pulled state. */
 @RunWith(AndroidJUnit4::class)
@@ -78,6 +80,26 @@ class TwoWayEndToEndDeviceTest {
                     .conflicts,
             )
             nextStartAsksNothing(romm, romId)
+        }
+    }
+
+    @Test
+    fun aDownloadEndsWhatIsLeftOfTheEmulator() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val romm = e2e.admin()
+            e2e.startSyncing(romm, SyncMode.TWO_WAY)
+            val romId = romm.romId(DISC)
+            val played = e2e.playAndLeave()
+            e2e.await("the save in RomM", UPLOAD_TIMEOUT_MS) {
+                e2e.autosaves(romm, romId).any { data(romm.content(it.getInt("id"))).contentEquals(data(played)) }
+            }
+            val newer = e2e.gci("newer, from Odin".toByteArray())
+            romm.uploadSave(romId, "autosave", romm.registerDevice("Odin"), SAVE_NAME to newer, "e2e-left")
+            SyncEmulatorWorker.enqueue(e2e.app, STAND_IN_PACKAGE, check = true)
+            e2e.await("RomM's newer save", UPLOAD_TIMEOUT_MS) {
+                e2e.read(SAVE)?.let(::data)?.contentEquals(data(newer)) == true
+            }
+            assertFalse(e2e.isLeft(), "the download left the process")
         }
     }
 

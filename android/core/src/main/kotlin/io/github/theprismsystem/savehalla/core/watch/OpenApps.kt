@@ -23,15 +23,17 @@ class OpenApps(
     /**
      * As [of], but ends each closed package in [look] that still has a process, before its saves are written. Such a
      * process can be used again at the next start, and then goes on with the save it read before. One that [end]
-     * doesn't end counts as open.
+     * doesn't end counts as open, and so does one that is still [settling], as it can be writing its save.
      */
     fun afterEnding(
         processes: Map<String, Set<Int>>,
         look: Collection<String>,
+        settling: Set<String>,
         end: (String, Set<Int>) -> Boolean,
     ): Set<String> {
         val open = of(processes)
-        return open + (processes.keys - open).filter { it in look && !end(it, processes.getValue(it)) }
+        return open +
+            (processes.keys - open).filter { it in look && (it in settling || !end(it, processes.getValue(it))) }
     }
 
     /**

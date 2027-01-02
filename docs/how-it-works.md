@@ -630,6 +630,9 @@ question, and shows you what changed when you open it again. It does this only i
 - SaveHalla does not sync, restore or upload at that time.
 - SaveHalla is not open on the screen.
 
+If Android does not let SaveHalla install apps, SaveHalla does not update itself. To open the Android
+setting, turn automatic updates off and on again.
+
 Automatic updates are not available in three cases:
 
 - You start the helper with Run script as Root. An update stops the helper, and SaveHalla does not

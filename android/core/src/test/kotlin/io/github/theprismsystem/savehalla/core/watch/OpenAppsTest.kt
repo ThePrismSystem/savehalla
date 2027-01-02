@@ -65,11 +65,15 @@ class OpenAppsTest {
         fun open(
             look: String,
             ends: Boolean,
-        ) = apps.afterEnding(processes, listOf(look)) { pkg, pids -> ends.also { ended += pkg to pids } }
+            settling: Set<String> = emptySet(),
+        ) = apps.afterEnding(processes, listOf(look), settling) { pkg, pids -> ends.also { ended += pkg to pids } }
         assertEquals(setOf("org.home"), open("org.left", ends = true))
         assertEquals(listOf("org.left" to setOf(1, 4)), ended)
         assertEquals(setOf("org.home", "org.left"), open("org.left", ends = false))
         ended.clear()
+        // It closed a moment ago and can still be writing.
+        assertEquals(setOf("org.home", "org.left"), open("org.left", ends = true, settling = setOf("org.left")))
+        assertEquals(emptyList(), ended)
         assertEquals(setOf("org.home"), open("org.home", ends = true))
         assertEquals(emptyList(), ended)
     }

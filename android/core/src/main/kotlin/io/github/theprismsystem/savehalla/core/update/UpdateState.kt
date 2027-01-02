@@ -79,7 +79,10 @@ fun UpdateState.afterStart(
     nowMs: Long,
 ): UpdateState {
     val done = installing?.takeIf { (it.releases.firstOrNull()?.code ?: Long.MAX_VALUE) <= installed }
+    // What went wrong with a version says nothing once that one or a later one runs.
+    val isPast = newer.none { it.code > installed }
     return copy(
+        problem = problem?.takeUnless { isPast && it.ofVersion },
         newer = newer.filter { it.code > installed },
         refused = refused.filter { it > installed }.toSet(),
         asksFor = asksFor?.takeIf { it > installed },
@@ -98,6 +101,34 @@ enum class AutoBlock {
 
     /** This Android asks the player before each install. */
     ANDROID_ASKS,
+
+    /** The player turned automatic updates on, but SaveHalla may not install apps yet. */
+    NOT_ALLOWED,
+}
+
+/** What an install would interrupt. [emulatorRuns] is only asked when nothing else is. */
+class InstallBlockers(
+    val isOnScreen: Boolean,
+    val isUploading: Boolean,
+    val isSyncing: Boolean,
+    val emulatorRuns: suspend () -> Boolean,
+)
+
+/** What a turn of the automatic updates does. */
+enum class AutoTurn { NONE, LATER, NOW }
+
+/** The turn when the player turned the updates [on] and [block] stands in their way. */
+suspend fun autoTurn(
+    on: Boolean,
+    block: AutoBlock?,
+    blockers: InstallBlockers,
+): AutoTurn {
+    val busy = blockers.isOnScreen || blockers.isUploading || blockers.isSyncing
+    return when {
+        !on || (block != null && block != AutoBlock.NOT_ALLOWED) -> AutoTurn.NONE
+        block != null || busy || blockers.emulatorRuns() -> AutoTurn.LATER
+        else -> AutoTurn.NOW
+    }
 }
 
 /** Whether [installer] is the app [ownPackage] or Android's own installer, by which a player opens an APK. */
@@ -106,6 +137,7 @@ fun autoBlock(
     installer: String?,
     ownPackage: String,
     androidAsks: Boolean = false,
+    mayInstall: Boolean = true,
 ): AutoBlock? {
     val byHand =
         installer == null || installer == ownPackage || installer == SHELL || installer.endsWith(PACKAGE_INSTALLER)
@@ -113,6 +145,7 @@ fun autoBlock(
         !byHand -> AutoBlock.OTHER_INSTALLER
         androidAsks -> AutoBlock.ANDROID_ASKS
         startsByHand -> AutoBlock.RUN_SCRIPT
+        !mayInstall -> AutoBlock.NOT_ALLOWED
         else -> null
     }
 }

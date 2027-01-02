@@ -80,6 +80,10 @@ class CloseDetector(
     fun ending(nowMs: Long): Map<String, Set<Int>> =
         processes().filterKeys { nowMs - packages.getValue(it).destroyedAt in SETTLED_MS until ENDING_MS }
 
+    /** The packages that lost an activity or a process so short ago that they can still write their save. */
+    fun settling(nowMs: Long): Set<String> =
+        processes().filterKeys { nowMs - packages.getValue(it).destroyedAt in 0 until SETTLED_MS }.keys
+
     /**
      * Events that bring a client connecting now to where this detector is for [pkgs]: each running
      * emulator's processes, and when it went to the background. One already reported closed is left out.

@@ -90,8 +90,13 @@ class HelperServer(
             ): Set<String> {
                 // Reads /proc each time. The event log can miss a start, as while logcat restarts.
                 watch(look.toSet())
-                val processes = synchronized(detector) { detector.processes() }
-                return if (end) openApps.afterEnding(processes, look, AppOps::end) else openApps.of(processes)
+                val now = System.currentTimeMillis()
+                val (processes, settling) = synchronized(detector) { detector.processes() to detector.settling(now) }
+                return if (end) {
+                    openApps.afterEnding(processes, look, settling, AppOps::end)
+                } else {
+                    openApps.of(processes)
+                }
             }
 
             override fun ack(

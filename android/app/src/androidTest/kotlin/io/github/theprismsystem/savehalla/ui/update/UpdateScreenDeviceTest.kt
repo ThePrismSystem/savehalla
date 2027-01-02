@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -235,6 +236,17 @@ class UpdateScreenDeviceTest {
         val row = hasText(text(R.string.settings_auto_update)).and(isToggleable())
         rule.onNode(row).assertIsEnabled().performClick()
         assertEquals(listOf(true), turned)
+    }
+
+    @Test
+    fun aMissingPermissionLeavesTheSwitchInReach() {
+        settings(UpdateUi("1", auto = true, block = AutoBlock.NOT_ALLOWED))
+        scrollTo(text(R.string.settings_auto_update))
+        rule
+            .onNode(hasText(text(R.string.settings_auto_update)).and(isToggleable()))
+            .assertIsEnabled()
+            .assertIsOn()
+        rule.onNodeWithText(text(R.string.settings_auto_update_allow)).assertExists()
     }
 
     @Test

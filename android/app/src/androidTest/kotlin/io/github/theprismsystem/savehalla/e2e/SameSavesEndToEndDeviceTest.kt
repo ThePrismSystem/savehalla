@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 private const val SECOND_MS = 1000
 
@@ -101,6 +102,22 @@ class SameSavesEndToEndDeviceTest {
                 }
             assertEquals(mapOf<String, CopyOutcome>(SECOND_PACKAGE to CopyOutcome.Copied), copied)
             assertContentEquals(data(played), second()?.let(::data))
+        }
+    }
+
+    @Test
+    fun aCopyEndsWhatIsLeftOfTheEmulator() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            start(SyncMode.TWO_WAY, same = false)
+            val played = e2e.playOnce()
+            e2e.await("the save in RomM", UPLOAD_TIMEOUT_MS) { rommSaves().isNotEmpty() }
+            val path = File(e2e.folder, DISC).path
+            runBlocking { e2e.graph.shares.copy(path, STAND_IN_PACKAGE, listOf(SECOND_PACKAGE)) }
+            e2e.playAndLeave()
+            val back = runBlocking { e2e.graph.shares.copy(path, SECOND_PACKAGE, listOf(STAND_IN_PACKAGE)) }
+            assertEquals(mapOf<String, CopyOutcome>(STAND_IN_PACKAGE to CopyOutcome.Copied), back)
+            assertFalse(e2e.isLeft(), "the copy left the process")
+            assertContentEquals(data(played), e2e.read(SAVE)?.let(::data))
         }
     }
 

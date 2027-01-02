@@ -66,6 +66,14 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If you turn off an emulator, SaveHalla still keeps the saves in your other emulators the same.
 - If a game gets its newest save from RomM when it starts, SaveHalla no longer asks which save to continue with.
 - On Wi-Fi without internet, SaveHalla now copies saves between your emulators too.
+- SaveHalla can now update itself on all versions of Android 13. Version 0.1.0-alpha.13 cannot install this
+  update on the first versions of Android 13. If "Update" fails there, install the APK from GitHub one time.
+- If automatic updates are on but Android does not let SaveHalla install apps, Settings now tells you. Before,
+  no update came and SaveHalla did not say why.
+- If you do not answer the question of Android about an update, SaveHalla now waits 1 minute, not 3, before it
+  syncs again.
+- SaveHalla now waits 5 seconds after you close an emulator before it writes a save there, so the emulator can
+  complete its own save.
 - SaveHalla no longer holds a full hakuX save in memory, so large saves do not fill the memory.
 
 ## [0.1.0-alpha.13] - 2027-01-01

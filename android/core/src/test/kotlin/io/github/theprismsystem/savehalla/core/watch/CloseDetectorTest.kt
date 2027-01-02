@@ -210,4 +210,16 @@ class CloseDetectorTest {
     private companion object {
         const val PKG = "org.dolphinemu.dolphinemu"
     }
+
+    @Test
+    fun anEmulatorThatJustLostItsLastActivityIsSettling() {
+        event(EventType.STARTED, pid = 1)
+        assertEquals(emptySet(), detector.settling(0))
+        event(EventType.DESTROYED, at = 1_000)
+        assertEquals(setOf(PKG), detector.settling(1_000))
+        assertEquals(setOf(PKG), detector.settling(5_999))
+        assertEquals(emptySet(), detector.settling(6_000))
+        // A clock that was set back doesn't hold it up.
+        assertEquals(emptySet(), detector.settling(0))
+    }
 }

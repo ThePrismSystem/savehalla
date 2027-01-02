@@ -197,6 +197,30 @@ class GitHubReleasesTest {
             }
         }
 
+    /** As GitHub does for every file of a release. */
+    @Test
+    fun aRedirectOverHTTPSIsFollowed() =
+        runTest {
+            val moved = {
+                github.server.enqueue(
+                    MockResponse
+                        .Builder()
+                        .code(302)
+                        .addHeader("Location", github.url + "/stored")
+                        .build(),
+                )
+            }
+            moved()
+            github.answer("ab".repeat(32) + "  savehalla.apk")
+            assertEquals("ab".repeat(32), github.releases.sha256(release("v0.1.0", base = github.url)))
+            moved()
+            github.answer("apk")
+            val into = File(dir, "a.apk")
+            github.releases.download(release("v0.1.0", base = github.url), into)
+            assertEquals("apk", into.readText())
+            assertEquals(listOf(false, true, false, true), List(4) { github.server.takeRequest().target == "/stored" })
+        }
+
     @Test
     fun aDownloadThatStopsLeavesNoFile() =
         runTest {

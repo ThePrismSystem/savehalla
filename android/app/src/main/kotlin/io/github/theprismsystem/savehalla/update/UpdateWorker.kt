@@ -15,6 +15,9 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.helper.sees
+import io.github.theprismsystem.savehalla.core.update.AutoTurn
+import io.github.theprismsystem.savehalla.core.update.InstallBlockers
+import io.github.theprismsystem.savehalla.core.update.autoTurn
 import io.github.theprismsystem.savehalla.service.RunningEmulators
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.coroutineScope
@@ -41,13 +44,13 @@ class UpdateWorker(
     private fun isOn() = graph.settings.read().let { it.autoUpdate && updates.block(it) == null }
 
     private suspend fun install(): Result =
-        when {
-            !isOn() -> Result.success()
-            !updates.mayInstall || !isFree() -> again()
-            else -> {
+        when (turn()) {
+            AutoTurn.NONE -> Result.success()
+            AutoTurn.LATER -> again()
+            AutoTurn.NOW -> {
                 updates.updater.install(automatic = true) { handOver ->
                     // Asked again after the download, which gives the player time to start a game.
-                    graph.locks.allIdleWithin(0) { if (isOn() && isFree()) handOver() else null }
+                    graph.locks.allIdleWithin(0) { if (turn() == AutoTurn.NOW) handOver() else null }
                 }
                 val state = updates.updater.read()
                 if (state.newer.isEmpty() || state.waitsForPlayer) Result.success() else again()
@@ -57,9 +60,17 @@ class UpdateWorker(
     /** After some tries, the next daily check starts over. */
     private fun again() = if (runAttemptCount < MOST_TRIES) Result.retry() else Result.success()
 
-    /** Whether an install would interrupt nothing: no sync, no game upload, no emulator, and no player here. */
-    private suspend fun isFree(): Boolean =
-        !isOnScreen() && graph.uploadingGame.value == null && graph.steps.value.isEmpty() && !emulatorRuns()
+    private suspend fun turn(): AutoTurn {
+        val settings = graph.settings.read()
+        val blockers =
+            InstallBlockers(
+                isOnScreen = isOnScreen(),
+                isUploading = graph.uploadingGame.value != null,
+                isSyncing = graph.steps.value.isNotEmpty(),
+                ::emulatorRuns,
+            )
+        return autoTurn(settings.autoUpdate, updates.block(settings), blockers)
+    }
 
     private fun isOnScreen(): Boolean {
         val process = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
