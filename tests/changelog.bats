@@ -148,6 +148,37 @@ commit_head() {
   [ "$status" -eq 0 ]
 }
 
+@test "entry wants the line under Unreleased, not in a release that is out" {
+  make_repo
+  echo two >android/app/src/main/App.kt
+  sed 's/^- Second feature.$/&\n- Another thing./' CHANGELOG.md >tmp && mv tmp CHANGELOG.md
+  commit_head
+  run "$script" entry
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"add a line to CHANGELOG.md under [Unreleased]"* ]]
+}
+
+@test "entry doesn't count a line that is only taken away" {
+  make_repo
+  echo two >android/app/src/main/App.kt
+  sed '/^- A thing that was broken.$/d' CHANGELOG.md >tmp && mv tmp CHANGELOG.md
+  commit_head
+  run "$script" entry
+  [ "$status" -eq 1 ]
+}
+
+@test "entry doesn't count a line that main got since" {
+  make_repo
+  git checkout -qb pull-request
+  echo two >android/app/src/main/App.kt
+  commit_head
+  git checkout -q -
+  sed 's/^- A thing that was broken.$/- Another thing./' CHANGELOG.md >tmp && mv tmp CHANGELOG.md
+  git commit -qam main
+  BASE_SHA="$(git rev-parse HEAD)" run "$script" entry
+  [ "$status" -eq 1 ]
+}
+
 @test "entry accepts an app change labelled skip-changelog" {
   make_repo
   echo two >android/app/src/main/App.kt
