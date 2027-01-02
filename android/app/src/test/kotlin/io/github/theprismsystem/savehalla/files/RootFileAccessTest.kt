@@ -132,7 +132,7 @@ class RootFileAccessTest {
 
     @Test
     fun aTimedWriteKeepsItsTime() {
-        assertTrue(access.write(ROOT, "digits.txt", "abc".encodeToByteArray(), 1_700_000_000_000))
+        access.write(ROOT, "digits.txt", "abc".byteInputStream(), 1_700_000_000_000)
         assertEquals(1_700_000_000_000, File(files, "digits.txt").lastModified())
     }
 

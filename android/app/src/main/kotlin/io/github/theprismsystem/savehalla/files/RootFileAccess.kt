@@ -4,7 +4,6 @@ import com.nendo.sigil.SigilFileEntry
 import com.nendo.sigil.SigilFolderFileAccess
 import com.nendo.sigil.SigilPartFileAccess
 import com.nendo.sigil.SigilReadable
-import com.nendo.sigil.SigilStreamFileAccess
 import io.github.theprismsystem.savehalla.core.helper.BlockReads
 import io.github.theprismsystem.savehalla.core.helper.Data
 import io.github.theprismsystem.savehalla.core.helper.Entries
@@ -27,6 +26,7 @@ import io.github.theprismsystem.savehalla.core.helper.readChunks
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * Lets sigil read emulator folders through the root helper. Sigil calls it on an I/O thread and
@@ -36,10 +36,9 @@ import java.io.IOException
  */
 class RootFileAccess(
     private val session: HelperSession,
-) : SigilStreamFileAccess,
+) : TimedFileAccess,
     SigilFolderFileAccess,
-    SigilPartFileAccess,
-    TimedFileAccess {
+    SigilPartFileAccess {
     override fun list(
         root: String,
         path: String,
@@ -83,13 +82,9 @@ class RootFileAccess(
     override fun write(
         root: String,
         path: String,
-        data: ByteArray,
+        content: InputStream,
         mtimeMs: Long,
-    ): Boolean {
-        val input = data.inputStream()
-        session.send(join(root, path), mtimeMs) { input.read(it) }
-        return true
-    }
+    ) = session.send(join(root, path), mtimeMs) { content.read(it) }
 
     override fun mtime(
         root: String,

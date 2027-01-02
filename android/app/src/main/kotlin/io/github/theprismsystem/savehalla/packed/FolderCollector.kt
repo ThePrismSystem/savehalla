@@ -2,35 +2,47 @@ package io.github.theprismsystem.savehalla.packed
 
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.definitions.PackedFiles
 import io.github.theprismsystem.savehalla.core.definitions.PackedSaves
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.packed.FolderUnit
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.files.TimedFileAccess
+import io.github.theprismsystem.savehalla.files.stream
 import java.io.File
+import java.io.IOException
 
-/** Collects the saves of a layout that SaveHalla packs itself. */
+/** Collects the saves of a layout that SaveHalla packs itself. [access] chooses how to reach each file. */
 class FolderCollector(
     private val saves: PackedSaves,
-    private val access: TimedFileAccess,
+    private val access: (path: String) -> TimedFileAccess,
 ) : SaveCollector {
     override fun collect(
         request: CollectRequest,
         into: File,
-    ): CollectResult {
-        val entries = PackedFolder(request, access).entries(saves.of(request.game))
-        if (entries.isEmpty()) return CollectResult.NoSaves()
-        FolderUnit.write(entries, into)
-        val hash = FolderUnit.contentHash(entries)
-        return CollectResult.Collected(
-            "${request.game.saveId.replace('/', '_').lowercase()}.zip",
-            hash,
-            if (request.state?.decodeToString() == hash) SaveChange.UNCHANGED else SaveChange.CHANGED,
-            hash.encodeToByteArray(),
-        )
-    }
+    ): CollectResult =
+        try {
+            val entries = PackedFolder(request, access).entries(saves.of(request.game))
+            if (entries.isEmpty()) CollectResult.NoSaves() else collected(request, FolderUnit.write(entries, into))
+        } catch (e: HelperUnavailable) {
+            throw e
+        } catch (e: IOException) {
+            // One file that can't be read is no reason to leave the other games.
+            CollectResult.Refused(Refusal.Io(e.message))
+        }
+
+    private fun collected(
+        request: CollectRequest,
+        hash: String,
+    ) = CollectResult.Collected(
+        "${request.game.saveId.replace('/', '_').lowercase()}.zip",
+        hash,
+        if (request.state?.decodeToString() == hash) SaveChange.UNCHANGED else SaveChange.CHANGED,
+        hash.encodeToByteArray(),
+    )
 
     override fun cardIds(
         layout: String,
@@ -44,7 +56,7 @@ class FolderCollector(
 /** The save root of [request], with each file where it really is. */
 internal class PackedFolder(
     private val request: CollectRequest,
-    private val access: TimedFileAccess,
+    private val access: (path: String) -> TimedFileAccess,
 ) {
     private val redirects = Redirects(request.redirects)
 
@@ -53,21 +65,27 @@ internal class PackedFolder(
     private fun <T> at(
         path: String,
         call: TimedFileAccess.(String, String) -> T,
-    ): T = real(path).let { access.call(it.substringBeforeLast('/'), it.substringAfterLast('/')) }
+    ): T = real(path).let { access(it).call(it.substringBeforeLast('/'), it.substringAfterLast('/')) }
 
-    /** The game's [files], read with their times. */
+    /** The game's [files], with their times. Each is read when it's needed. */
     fun entries(files: PackedFiles): List<FolderUnit.Entry> =
         files.among(request.listing).mapNotNull { path ->
-            val bytes = at(path) { root, name -> read(root, name) } ?: return@mapNotNull null
-            FolderUnit.Entry(checkNotNull(files.nameOf(path)), bytes, at(path) { root, name -> mtime(root, name) } ?: 0)
+            val time = at(path) { root, name -> mtime(root, name) } ?: return@mapNotNull null
+            FolderUnit.Entry(checkNotNull(files.nameOf(path)), time) {
+                at(path) { root, name -> open(root, name) }?.stream() ?: throw IOException("$path is gone")
+            }
         }
 
     fun write(
         path: String,
         entry: FolderUnit.Entry,
-    ) = at(path) { root, name -> write(root, name, entry.bytes, entry.mtimeMs) }
+    ) = at(path) { root, name -> entry.open().use { write(root, name, it, entry.mtimeMs) } }
 
-    fun remove(path: String) = at(path) { root, name -> remove(root, name) }
+    /** Plain access doesn't throw when it can't, and a file left behind would be part of the restored save. */
+    fun remove(path: String) =
+        at(path) { root, name ->
+            if (!remove(root, name) && mtime(root, name) != null) throw IOException("$path can't be removed")
+        }
 
     /** Removes the folders [within] the layout's that had [files] and have nothing in them now. */
     fun removeEmpty(

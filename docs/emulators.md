@@ -338,7 +338,7 @@ these times. If there is a title update in `TDATA/<title id>/$u`, the save inclu
 ## X1 BOX
 
 These facts come from the source code of the app. SaveHalla was not tested with it on a device. The
-restore was tested on an empty drive of the same size.
+restore was tested on empty drives of the same size, as a raw image and as a qcow2 image.
 
 - Packages: `com.izzy2lost.x1box`
 - Systems: Xbox, from `.iso` and `.xiso` files
@@ -350,8 +350,12 @@ restore was tested on an empty drive of the same size.
 
 The drive image has the saves of all games and a size of about 8 GB. SaveHalla reads and writes only the
 saves of one game in it. The copy that SaveHalla keeps before a restore also has only that game. If the
-game had no save before the restore, SaveHalla cannot remove the new one from the image. If X1 BOX
-starts during a restore, SaveHalla stops. It puts the save back after you close X1 BOX.
+game had no save before the restore, SaveHalla cannot remove the new one from the image. If such a
+restore stops before it is complete, SaveHalla tells you to restore the save again. If X1 BOX starts
+during a restore, SaveHalla stops. It puts the save back after you close X1 BOX.
+
+SaveHalla does not restore a backup from a drive image to folders, or from folders to a drive image. It
+tells you if a backup is of the other kind.
 
 The hakuX core of X1 BOX uses a copy of the saves, and X1 BOX puts them back in the image after you
 close the game. While X1 BOX still has to do this, SaveHalla does not sync. It asks you to open X1 BOX

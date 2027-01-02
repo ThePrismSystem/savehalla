@@ -11,4 +11,10 @@ object FileAccessFor {
         root: String,
         session: HelperSession,
     ): SigilFileAccess = if (RootPaths.needsRoot(root)) RootFileAccess(session) else PosixFileAccess
+
+    /** As [pick], for the files that SaveHalla packs itself, which keep their times. */
+    fun timed(
+        path: String,
+        session: HelperSession,
+    ): TimedFileAccess = if (RootPaths.needsRoot(path)) RootFileAccess(session) else PlainFileAccess
 }

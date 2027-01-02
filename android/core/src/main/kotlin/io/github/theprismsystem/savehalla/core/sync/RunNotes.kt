@@ -14,6 +14,10 @@ internal fun PutBacks.Done.note(): String? =
             )} stopped partway. The backup from before it " +
                 "also holds saves of other games, so SaveHalla didn't put it back. Check that save in the game."
         },
+        onDrive.takeIf { it.isNotEmpty() }?.let { games ->
+            "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. SaveHalla can't remove " +
+                "what it wrote to the Xbox drive, so restore the save again."
+        },
     ).takeIf { it.isNotEmpty() }?.joinToString(" ")
 
 private fun replacedNote(games: List<String>): String =

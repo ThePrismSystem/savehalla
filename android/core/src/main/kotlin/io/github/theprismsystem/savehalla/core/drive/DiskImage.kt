@@ -11,11 +11,13 @@ class DamagedDrive(
 ) : IOException(why)
 
 /** A file read at any place: [read] gives up to the asked number of bytes, fewer only at the end. */
-fun interface ReadAt {
+fun interface ReadAt : AutoCloseable {
     fun read(
         at: Long,
         length: Int,
     ): ByteArray
+
+    override fun close() = Unit
 }
 
 /** What a console's drive holds, from a file that is the drive byte for byte or a qcow2 image of it. */

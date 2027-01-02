@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
 import io.github.theprismsystem.savehalla.core.backup.UnreadableCard
+import io.github.theprismsystem.savehalla.core.drive.FakeImage.Companion.hashOf
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.sync.LocalRootAccess
 import io.github.theprismsystem.savehalla.core.sync.RestoreRequest
@@ -65,13 +66,27 @@ class DriveSavesTest {
         val into = File(dir, "out")
         val first = assertIs<CollectResult.Collected>(collector.collect(request(), into))
         assertEquals(SaveChange.CHANGED, first.change)
-        assertEquals("hash of old", first.state?.decodeToString())
-        val again = assertIs<CollectResult.Collected>(collector.collect(request("hash of old"), into))
+        assertEquals(hashOf("old"), first.state?.decodeToString())
+        val again = assertIs<CollectResult.Collected>(collector.collect(request(hashOf("old")), into))
         assertEquals(SaveChange.UNCHANGED, again.change)
         saved = null
         assertIs<CollectResult.NoSaves>(collector.collect(request(), into))
         assertEquals(listOf("4D530004", "4D530064", "54540001"), collector.cardIds("x1box", "", "hdd.img"))
         assertEquals(listOf("UDATA"), collector.subdirs("x1box"))
+    }
+
+    @Test
+    fun aRestoreThatStoppedOnTheImageIsDoneAgain() {
+        saved = "half"
+        image.unfinished = "sigil's own note"
+        val found = assertIs<CollectResult.Collected>(collector.collect(request("sigil's own note"), File(dir, "out")))
+        assertEquals(SaveChange.RESTORE_UNDONE, found.change)
+        val again = RestoreRequest(request("sigil's own note"), false)
+        assertIs<RestoreResult.Restored>(restorer.restore(again, unit("new")))
+        assertEquals("new", saved)
+        // A hash is SaveHalla's own, and of no use to sigil.
+        collector.collect(request(hashOf("new")), File(dir, "out"))
+        assertEquals(null, image.given)
     }
 
     @Test
@@ -92,12 +107,12 @@ class DriveSavesTest {
 
     @Test
     fun aRestoreDoesntTakeTheSaveOfAnyoneWhoPlayedOn() {
-        assertIs<RestoreResult.Conflict>(restorer.restore(RestoreRequest(request("hash of x"), false), unit("new")))
+        assertIs<RestoreResult.Conflict>(restorer.restore(RestoreRequest(request(hashOf("x")), false), unit("new")))
         assertEquals("old", saved)
-        val done = restorer.restore(RestoreRequest(request("hash of old"), false), unit("new"))
-        assertEquals("hash of new", assertIs<RestoreResult.Restored>(done).state.decodeToString())
+        val done = restorer.restore(RestoreRequest(request(hashOf("old")), false), unit("new"))
+        assertEquals(hashOf("new"), assertIs<RestoreResult.Restored>(done).state.decodeToString())
         assertEquals("new", saved)
-        assertIs<RestoreResult.Restored>(restorer.restore(RestoreRequest(request("hash of x"), true), unit("newer")))
+        assertIs<RestoreResult.Restored>(restorer.restore(RestoreRequest(request(hashOf("x")), true), unit("newer")))
         assertEquals("newer", saved)
         refusal = Refusal.Other("DAMAGED", null)
         listOf(true, false).forEach {
@@ -118,7 +133,7 @@ class DriveSavesTest {
             val kept = File(dir, "kept")
             access().copy(path, kept)
             assertEquals("old", FakeImage.read(kept))
-            assertEquals("hash of old", access().sha256(path))
+            assertEquals(hashOf("old"), access().sha256(path))
             saved = "half"
             access().write(path, kept)
             assertEquals("old", saved)
@@ -133,8 +148,9 @@ class DriveSavesTest {
             access().copy(path, kept)
             assertContentEquals(ByteArray(0), kept.readBytes())
             assertEquals("", access().sha256(path))
-            saved = "new"
             access().write(path, kept)
+            saved = "new"
+            assertFailsWith<IOException> { access().write(path, kept) }
             assertEquals("new", saved)
         }
 

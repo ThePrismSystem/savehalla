@@ -26,6 +26,7 @@ import io.github.theprismsystem.savehalla.core.backup.withSigilState
 import io.github.theprismsystem.savehalla.core.backup.withState
 import io.github.theprismsystem.savehalla.core.backup.withUnclaimed
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
+import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
@@ -211,6 +212,8 @@ class PullRunner(
             SwitchFolders.holdOthers(copy.paths) -> records.failed(target, pass.run.pkg, COPY_MIXED)
             pass.isOnDrive && copy.paths.all { File(copy.folder, it).length() == 0L } ->
                 records.failed(target, pass.run.pkg, COPY_EMPTY)
+            pass.isOnDrive && XboxDriveImage.isIn(copy.paths) != XboxDriveImage.isIn(pass.run.listing) ->
+                records.failed(target, pass.run.pkg, COPY_OTHER_DRIVE)
             !pass.proceed() -> PullOutcome.Running
             else -> {
                 val onDrive = pass.onDrive(game, environment.drives)
@@ -432,6 +435,9 @@ class PullRunner(
         private const val COPY_MIXED = "That backup also holds saves of other games, so it wasn't restored"
         private const val COPY_EMPTY =
             "The game had no save when that backup was made, and SaveHalla can't remove a save from the Xbox drive"
+        private const val COPY_OTHER_DRIVE =
+            "That backup is of another kind of Xbox drive than X1 BOX has now, so it wasn't restored. " +
+                "One is a drive image, and the other is folders."
         internal const val COPY_GONE = "That backup is gone or damaged"
     }
 }

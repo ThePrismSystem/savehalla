@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.library
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.zip.CRC32
 
@@ -38,6 +39,19 @@ object FileHasher {
     fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().eachChunk { buffer, count -> digest.update(buffer, 0, count) }
+        return hex(digest.digest())
+    }
+
+    /** The MD5 of what [input] gives, which also goes to [into]. */
+    fun md5(
+        input: InputStream,
+        into: OutputStream? = null,
+    ): String {
+        val digest = MessageDigest.getInstance("MD5")
+        input.eachChunk { buffer, count ->
+            digest.update(buffer, 0, count)
+            into?.write(buffer, 0, count)
+        }
         return hex(digest.digest())
     }
 

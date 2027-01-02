@@ -17,49 +17,53 @@ import java.io.IOException
  */
 class FolderRestorer(
     private val saves: PackedSaves,
-    private val access: TimedFileAccess,
+    private val access: (path: String) -> TimedFileAccess,
 ) : SaveRestorer {
     override fun restore(
         request: RestoreRequest,
         unit: File,
     ): RestoreResult {
-        val collect = request.collect
-        val files = saves.of(collect.game)
-        val incoming =
-            try {
-                FolderUnit.read(unit, files)
-            } catch (e: IOException) {
-                return RestoreResult.Refused(Refusal.Other(DAMAGED, e.message))
-            }
+        val files = saves.of(request.collect.game)
+        var isWhole = false
         return try {
-            val current = PackedFolder(collect, access).entries(files)
-            val changedHere =
-                current.isNotEmpty() && FolderUnit.contentHash(current) != collect.state?.decodeToString()
-            if (changedHere && !request.overwriteLocal) RestoreResult.Conflict else replace(request, files, incoming)
+            FolderUnit.read(unit, files) { incoming ->
+                // This reads all of the unit, so a damaged one is known before anything is written.
+                val hash = FolderUnit.contentHash(incoming)
+                isWhole = true
+                if (changedHere(request, files)) {
+                    RestoreResult.Conflict
+                } else {
+                    replace(request, files, incoming)
+                    RestoreResult.Restored(hash.encodeToByteArray())
+                }
+            }
         } catch (e: IOException) {
-            // Some files may be written already. The caller puts its safety copy back.
-            RestoreResult.Refused(Refusal.Io(e.message))
+            // Of a whole unit, some files may be written already. The caller puts its safety copy back.
+            RestoreResult.Refused(if (isWhole) Refusal.Io(e.message) else Refusal.Other(DAMAGED, e.message))
         }
+    }
+
+    private fun changedHere(
+        request: RestoreRequest,
+        files: PackedFiles,
+    ): Boolean {
+        if (request.overwriteLocal) return false
+        val current = PackedFolder(request.collect, access).entries(files)
+        return current.isNotEmpty() && FolderUnit.contentHash(current) != request.collect.state?.decodeToString()
     }
 
     private fun replace(
         request: RestoreRequest,
         files: PackedFiles,
         incoming: List<FolderUnit.Entry>,
-    ): RestoreResult {
+    ) {
         val folder = PackedFolder(request.collect, access)
         val local = files.among(request.collect.listing)
-        val whole = local.associateBy { it.lowercase() }
-        val folders = local.map(files::folderOf).associateBy { it.lowercase() }
-
-        fun spelled(path: String): String {
-            val named = files.folderOf(path)
-            return whole[path.lowercase()] ?: ((folders[named.lowercase()] ?: named) + path.removePrefix(named))
-        }
+        val spelling = Spelling(local)
         val written =
             incoming
                 .map { entry ->
-                    val path = spelled(checkNotNull(files.pathOf(entry.name)))
+                    val path = spelling.of(checkNotNull(files.pathOf(entry.name)))
                     request.note(folder.real(path))
                     folder.write(path, entry)
                     path.lowercase()
@@ -68,7 +72,21 @@ class FolderRestorer(
         val gone = local.filter { it.lowercase() !in written }
         gone.forEach(folder::remove)
         folder.removeEmpty(gone, within = saves.folders)
-        return RestoreResult.Restored(FolderUnit.contentHash(incoming).encodeToByteArray())
+    }
+
+    /** How [files], and each of the folders they are in, are spelled on the device. */
+    private class Spelling(
+        files: List<String>,
+    ) {
+        private val known =
+            files
+                .flatMap { file -> generateSequence(file) { it.substringBeforeLast('/', "").ifEmpty { null } } }
+                .associateBy { it.lowercase() }
+
+        /** [path] with the names that are there already, and its own where nothing is. */
+        fun of(path: String): String =
+            known[path.lowercase()]
+                ?: if ('/' in path) "${of(path.substringBeforeLast('/'))}/${path.substringAfterLast('/')}" else path
     }
 
     private companion object {

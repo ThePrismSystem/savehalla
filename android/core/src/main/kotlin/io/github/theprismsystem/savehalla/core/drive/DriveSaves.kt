@@ -27,6 +27,9 @@ object XboxDriveImage {
 
     internal fun isIn(listing: Collection<String>) = FILE in listing
 
+    /** The game with the title ID [id], which is all that the drive has of it. */
+    internal fun gameOf(id: String) = GameIdentity("xbox", id, id, id, 0)
+
     /** The game that the safety copy [unit] is of. Null for an empty one, of a game that had no save. */
     internal fun gameIn(unit: File): GameIdentity? {
         if (unit.length() == 0L) return null
@@ -39,7 +42,7 @@ object XboxDriveImage {
                     .split('/')[1]
                     .uppercase()
             }
-        return GameIdentity("xbox", id, id, id, 0)
+        return gameOf(id)
     }
 }
 
@@ -54,8 +57,13 @@ class DriveCollector(
         into: File,
     ): CollectResult =
         if (XboxDriveImage.isIn(request.listing)) {
-            val result = image.collect(request.copy(state = null), into)
-            if (result is CollectResult.Collected) result.since(request.state) else result
+            // Any other state is sigil's own, of a restore that stopped. It knows from that what was left half written.
+            val unfinished = request.state?.takeUnless { HASH.matches(it.decodeToString()) }
+            val result = image.collect(request.copy(state = unfinished), into)
+            when {
+                result !is CollectResult.Collected || result.change == SaveChange.RESTORE_UNDONE -> result
+                else -> result.since(request.state)
+            }
         } else {
             folders.collect(request, into)
         }
@@ -72,12 +80,16 @@ class DriveCollector(
         cardPath: String,
     ): List<String> =
         try {
-            XboxDrive(DiskImage.of(read(cardPath))).gameIds()
+            read(cardPath).use { XboxDrive(DiskImage.of(it)).gameIds() }
         } catch (e: DamagedDrive) {
             throw UnreadableCard(e.message.orEmpty()).apply { initCause(e) }
         }
 
     override fun subdirs(layout: String): List<String> = folders.subdirs(layout)
+
+    private companion object {
+        val HASH = Regex("[0-9a-f]{32}")
+    }
 }
 
 /** Restores to the image with [image], and to folders with [folders]. [collector] tells what the image has now. */
@@ -96,7 +108,7 @@ class DriveRestorer(
             val now = if (request.overwriteLocal) null else collector.collect(request.collect, incoming)
             when {
                 now is CollectResult.Refused -> RestoreResult.Refused(now.why)
-                now is CollectResult.Collected && now.change != SaveChange.UNCHANGED -> RestoreResult.Conflict
+                now is CollectResult.Collected && now.change == SaveChange.CHANGED -> RestoreResult.Conflict
                 else -> restored(request, unit, incoming)
             }
         } finally {
@@ -180,13 +192,16 @@ class DriveSaves(
             }
         }
 
-        /** Sigil can't take a game's saves off a drive, so for an empty file the new ones stay. */
+        /** Sigil can't take a game's saves off a drive, so an empty file goes back only when there are none. */
         override suspend fun write(
             path: String,
             from: File,
         ) {
             if (!isImage(path)) return inner.write(path, from)
-            if (from.length() == 0L) return
+            if (from.length() == 0L) {
+                if (sha256(path).isNotEmpty()) throw IOException("SaveHalla can't remove a save from the Xbox drive")
+                return
+            }
             val result = restorer.restore(RestoreRequest(request, overwriteLocal = true), from)
             if (result !is RestoreResult.Restored) throw IOException("The drive didn't take the save back")
         }

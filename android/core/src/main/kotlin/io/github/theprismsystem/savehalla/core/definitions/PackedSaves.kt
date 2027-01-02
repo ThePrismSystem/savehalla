@@ -58,9 +58,6 @@ class PackedFiles internal constructor(
 
     /** Where the file that a unit calls [name] goes. Null for one that isn't the game's. */
     fun pathOf(name: String): String? = paths.firstNotNullOfOrNull { it.pathOf(name) }
-
-    /** The folders of [path] that the layout names, and so the same for all spellings of one file when lower-case. */
-    fun folderOf(path: String): String = paths.first { it.nameOf(path) != null }.folderOf(path)
 }
 
 /** A path on the device, and the one in a unit. Both have the same `*` in them, and either ends in `/` or neither. */
@@ -70,13 +67,10 @@ internal class PackedPath(
 ) {
     private val localForm = formOf(local)
     private val unitForm = formOf(unit)
-    private val folders = local.count { it == '/' }
 
     fun nameOf(path: String): String? = localForm.moved(path, unit)
 
     fun pathOf(name: String): String? = unitForm.moved(name, local)
-
-    fun folderOf(path: String): String = path.split('/').take(folders).joinToString("/")
 
     /** [path], which has this form, as [into] has it. */
     private fun Regex.moved(

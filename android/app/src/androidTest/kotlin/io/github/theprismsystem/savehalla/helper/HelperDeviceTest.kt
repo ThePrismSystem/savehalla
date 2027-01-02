@@ -214,11 +214,13 @@ class HelperDeviceTest {
             val saves = DefinitionLoader.packed.getValue("hakux")
             val request = CollectRequest(game, "hakux", "", drive.path, listing, emptyMap(), null, null)
             val unit = File(context.cacheDir, "hakux-unit.zip")
-            val collected = assertIs<CollectResult.Collected>(FolderCollector(saves, access).collect(request, unit))
+            val collected = assertIs<CollectResult.Collected>(FolderCollector(saves) { access }.collect(request, unit))
             meta.delete()
 
             val restored =
-                FolderRestorer(saves, access).restore(RestoreRequest(request.copy(state = collected.state), true), unit)
+                FolderRestorer(
+                    saves,
+                ) { access }.restore(RestoreRequest(request.copy(state = collected.state), true), unit)
 
             assertIs<RestoreResult.Restored>(restored)
             assertEquals("meta", meta.readText())

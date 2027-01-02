@@ -51,7 +51,6 @@ class PackedSavesTest {
         val packed = PackedSaves(listOf("mc0/{save_id}*/", "mc1/{save_id}*/"))
         val files = packed.of(game("SLUS-20152", "BASLUS-20152"))
         assertEquals("mc0/BASLUS-20152AC04/SYS", files.nameOf("mc0/BASLUS-20152AC04/SYS"))
-        assertEquals("mc0/BASLUS-20152AC04", files.folderOf("mc0/BASLUS-20152AC04/SYS"))
         assertEquals("mc1/BASLUS-20152/a/b", files.nameOf("MC1/BASLUS-20152/a/b"))
         listOf("mc0/BASLUS-20999/SYS", "mc0/BASLUS-20152", "mc2/BASLUS-20152/SYS", "mc0/BASLUS-20152/../x").forEach {
             assertFalse(files.holds(it), it)
