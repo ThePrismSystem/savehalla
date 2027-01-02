@@ -95,8 +95,8 @@ The screenshots show sample games. The screen has the same size as the top scree
 | X360 Mobile | Xbox 360 | No |
 | Peanuts Native, including Valhall Native | Switch | No |
 | Asterwake | Switch 2, Switch | No |
-| Banana Native | Switch 2 | No |
-| Alpine | Switch 2 | No |
+| Banana Native | Switch 2, Switch | No |
+| Alpine | Switch 2, Switch | No |
 | WatermelonDS | Nintendo DS | Yes |
 | melonDS | Nintendo DS | Yes |
 | SeedlessDS | Nintendo DS | Yes |
@@ -228,7 +228,7 @@ SaveHalla backs up saves and save states to RomM, and copies newer ones to the d
 sync. It restores older saves, and it can upload games that RomM does not have.
 
 Start in Back up only mode. This mode does not change the saves on the device unless you restore one or
-use one in another emulator.
+use one in another emulator, one time or each time it changes.
 Use it until you know that SaveHalla works correctly with your emulators.
 
 The first design is in

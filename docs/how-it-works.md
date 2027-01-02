@@ -64,6 +64,7 @@ You choose a mode during setup, and you can change it in Settings.
 
 - Back up only is the default. It sends saves to RomM. It changes a save on the device only
   when you restore an older save, or [use a save in another emulator](#use-a-save-in-another-emulator).
+  If you keep the saves of some emulators the same, SaveHalla changes them each time you play.
 - Two-way sync also copies newer saves from RomM to the device.
 
 In two-way sync, all devices upload a game's save to the same slot in RomM, `autosave`. In Back
@@ -78,7 +79,8 @@ replaces the state before it, from this device or from a different one.
 
 Some emulators use the same names for save states, but cannot load each other's states. Examples are
 NetherSX2 and ARMSX2, and two RetroArch cores for one game. Two-way sync copies a state only to the
-emulator that made it.
+emulator that made it, or to a version of it that can load the state. For example, PPSSPP and PPSSPP Gold
+can load each other's states.
 
 ### After you close a game
 
@@ -182,7 +184,8 @@ and are turned on. There are two ways:
 
 SaveHalla copies the save on the device, in Back up only and in two-way sync. It makes a backup of each
 save that it replaces, and you can restore it from Older saves. It does not write to an emulator that is
-open. That emulator gets the save after you close it. A game that you left with the Home button is still
+open. If you keep the saves the same, that emulator gets the save after you close it. If you selected
+**Copy**, close the emulator and select **Copy** again. A game that you left with the Home button is still
 open, so also remove it from the list of recent apps.
 
 These emulators can use the saves of one another:
@@ -202,12 +205,12 @@ These emulators can use the saves of one another:
 | Wii U | Cemu, Fractal |
 | PS3 | aPS3e, ARMSX3, RPCSX |
 | Xbox | hakuX, X1 BOX |
-| Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native |
+| Switch | Eden, Citron Neo, Lemon, Peanuts Native, Asterwake, Banana Native, Alpine |
 | Switch 2 | Asterwake, Banana Native, Alpine |
 
 The versions of one emulator can also use the saves of one another, for example Dolphin and DolphinCS, or
-NetherSX2 and NetherSX2-Turnip. Save states work only in the emulator that made them, so
-SaveHalla does not copy them. If you delete a save in one emulator, the others keep
+NetherSX2 and NetherSX2-Turnip. Most save states work only in the emulator that made them, so
+SaveHalla does not copy them here. If you delete a save in one emulator, the others keep
 theirs. If their saves are kept the same, SaveHalla then puts the save back in that emulator.
 
 If the emulators have different saves when you turn this on, or if you played in two of them before

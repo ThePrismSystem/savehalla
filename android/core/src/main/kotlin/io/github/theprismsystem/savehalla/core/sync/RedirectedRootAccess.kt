@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import java.io.File
@@ -99,3 +101,7 @@ private fun String.below(root: String): String? =
         startsWith("$root/") -> removePrefix("$root/")
         else -> null
     }
+
+/** Where the folders of [target]'s saves went, its own settings counted. */
+internal fun EmulatorRun.movedFor(target: GameTarget) =
+    Redirects(target.game.identity?.let(::redirectsFor) ?: redirects)

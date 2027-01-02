@@ -22,7 +22,7 @@ import java.io.File
 @DeviceOnly
 class AppUpdates(
     private val context: Context,
-    store: JsonFileStore<UpdateState>,
+    internal val store: JsonFileStore<UpdateState>,
     http: OkHttpClient,
 ) {
     val installed = AppVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong())

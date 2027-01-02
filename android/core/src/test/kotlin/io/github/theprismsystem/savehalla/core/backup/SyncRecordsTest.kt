@@ -11,6 +11,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class SyncRecordsTest {
     private val path = "/sdcard/roms/a.gba"
@@ -251,5 +252,14 @@ class SyncRecordsTest {
                 .base,
         )
         assertEquals(null, GameRecord(5).base)
+    }
+
+    @Test
+    fun aReasonOfANewerVersionLeavesTheRestOfTheRecords() {
+        val leftOut = """{"org.a:/a.iso":"NO_ID","org.a:/b.iso":"FROM_LATER","org.a:/c.iso":{}}"""
+        val text = """{"saveRoots":{"org.a":"/a"},"leftOut":$leftOut}"""
+        val read = assertNotNull(JsonFileStore.decode(SyncRecords.serializer(), text))
+        assertEquals(mapOf(GameKey("org.a", "/a.iso") to LeftOut.NO_ID), read.leftOut)
+        assertEquals(mapOf("org.a" to "/a"), read.saveRoots)
     }
 }

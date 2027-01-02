@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.update.ApkFacts
 import java.io.File
 import java.security.MessageDigest
@@ -50,5 +51,5 @@ object ApkFiles {
     }
 
     private fun hex(certificate: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(certificate).joinToString("") { "%02x".format(it) }
+        FileHasher.hex(MessageDigest.getInstance("SHA-256").digest(certificate))
 }

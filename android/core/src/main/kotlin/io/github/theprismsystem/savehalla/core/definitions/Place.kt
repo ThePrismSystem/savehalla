@@ -24,6 +24,10 @@ data class Place(
 ) {
     init {
         require(from.isEmpty() != (path == null)) { "The place $at needs either a setting or a path" }
+        require(
+            depth == null || (!onlyIfThere && relativeTo == null),
+        ) { "A second folder for $at is always used as it is" }
+        requireBelowRoot(at, relativeTo.orEmpty())
         require((path == null) == (GamePath(at).fixed == at)) { "Only a path of its own can depend on the game: $at" }
     }
 

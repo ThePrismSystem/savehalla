@@ -104,11 +104,12 @@ class HelperHoldDeviceTest {
         runBlocking {
             withTimeout(TIMEOUT_MS) {
                 session.call { Watch(it, listOf(FAKE)) }
-                val ended = next(EventType.ENDED)
-                shell("am start -n $FAKE/.WriteSavesActivity")
-                while (saveSize() == null) delay(POLL_MS)
-                assertEquals(FAKE, ended.await().pkg)
-                assertTrue(shell("pidof $FAKE").isNotBlank(), "Android ended the process itself")
+                // Android can end a process that nothing shows at any time, and then there is nothing left to end.
+                do {
+                    val ended = next(EventType.ENDED)
+                    shell("am start -n $FAKE/.WriteSavesActivity")
+                    assertEquals(FAKE, ended.await().pkg)
+                } while (shell("pidof $FAKE").isBlank())
                 // Reading its saves leaves it. Before they are written, it ends.
                 assertFalse(session.sees(FAKE))
                 assertTrue(shell("pidof $FAKE").isNotBlank(), "a look ended the process")

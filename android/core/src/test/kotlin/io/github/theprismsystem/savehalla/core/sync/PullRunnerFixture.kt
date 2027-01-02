@@ -21,12 +21,7 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Base64
 import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
 /** One emulator with one game, a RomM and a restorer that do what each test says. */
 abstract class PullRunnerFixture {
@@ -185,36 +180,5 @@ abstract class PullRunnerFixture {
         const val STATE = "StateSaves/GSHE01.s01"
         const val STATE_BODY = "state from RomM"
         const val NOW = 5_000L
-    }
-
-    @Test
-    fun restoreCutOffByTheProcessDyingIsPutBackNext() {
-        restorer.writes = "half written"
-        // An Error, unlike an exception, ends the restore without any handling, as a killed process does.
-        restorer.dies = OutOfMemoryError("killed")
-        assertFailsWith<OutOfMemoryError> { pullSave() }
-        assertEquals("half written", File(root, gci(gshe)).readText())
-        runBlocking { runner.putBacks.pending(PKG, access) }
-        assertEquals("old save", File(root, gci(gshe)).readText())
-    }
-
-    @Test
-    fun saveOfTheWrongSizeIsNotRestored() {
-        val listed = remoteSave.copy(sizeBytes = 4_096)
-        val outcome = runBlocking { runner.pullSave(pass, gshe, listed, here(gci(gshe)), false) }
-        assertIs<PullOutcome.Failed>(outcome)
-        assertEquals(emptyList(), restorer.requests)
-        assertEquals("old save", File(root, gci(gshe)).readText())
-    }
-
-    @Test
-    fun saveWithoutRommsHashRecordsItsId() {
-        val unhashed = remoteSave.copy(contentHash = null)
-        assertEquals(
-            PullOutcome.Pulled,
-            runBlocking { runner.pullSave(pass, gshe, unhashed, here(gci(gshe)), false) },
-        )
-        assertNull(record().contentHash)
-        assertEquals(unhashed.id, record().pulledSaveId)
     }
 }

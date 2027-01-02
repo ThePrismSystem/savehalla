@@ -607,7 +607,8 @@
   "name": "Banana Native",
   "layout": "peanuts",
   "platforms": [
-   "switch-2"
+   "switch-2",
+   "switch"
   ],
   "extensions": {
    "switch": [

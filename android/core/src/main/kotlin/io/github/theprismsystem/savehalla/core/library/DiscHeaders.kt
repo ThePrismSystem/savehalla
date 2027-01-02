@@ -81,18 +81,12 @@ class DiscHeaders(
                     header?.int(GAMECUBE_MAGIC_AT) == GAMECUBE_MAGIC
                 }
             if (id == null || !isDisc) return Found(null)
-            val hex = id.toByteArray().joinToString("") { "%02X".format(it) }
+            val hex = FileHasher.hex(id.toByteArray()).uppercase()
             return Found(
                 GameIdentity(
                     platform,
                     hex,
-                    if (platform ==
-                        WII
-                    ) {
-                        wiiFolder()
-                    } else {
-                        id
-                    },
+                    if (platform == WII) wiiFolder() else id,
                     id,
                     0,
                     maker = makerOf(header),

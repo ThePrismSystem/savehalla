@@ -201,13 +201,14 @@ class DefinitionLoaderTest {
         }
     }
 
+    private val fake =
+        """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
+            """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
+            """"sources":["test"]}"""
+
     @Test
     fun extraDefinitionsAreAdded() {
-        val extra =
-            """{"id":"fake","name":"Fake","packages":["com.example.fake"],"layout":"dolphin_standalone",""" +
-                """"platforms":["gamecube"],"extensions":{"gamecube":["iso"]},"saveRoot":["{android_data}/files"],""" +
-                """"sources":["test"]}"""
-        assertEquals("fake", DefinitionLoader.loadAll(listOf(extra)).forPackage("com.example.fake")?.id)
+        assertEquals("fake", DefinitionLoader.loadAll(listOf(fake)).forPackage("com.example.fake")?.id)
     }
 
     @Test
@@ -255,6 +256,41 @@ class DefinitionLoaderTest {
         assertEquals(SaveModel.FileNamed(checkNotNull(melon.fileSaves)), melon.saveModel)
         assertEquals(SaveModel.PerCore, all.first { it.perCore }.saveModel)
         assertEquals(SaveModel.Plain, all.first { it.id == "dolphin" }.saveModel)
+    }
+
+    @Test
+    fun factsThatContradictEachOtherFailAtLoad() {
+        val all = DefinitionLoader.loadAll()
+        val ps2 = all.first { it.cardSlots.isNotEmpty() }
+        val melon = all.first { it.id == "melonds" }
+        val saves = checkNotNull(melon.fileSaves)
+        val content =
+            all
+                .first { it.id == "xendroid" }
+                .saveFolders
+                ?.places
+                .orEmpty()
+        val second = content.first { it.depth != null }
+        val relative = content.first { it.depth == null }
+        val badState = """{"folder":"/states","pattern":"(?<id>.+)(?<slot>.)","id":"${IdForm.CONTENT_STEM.name}"}"""
+        listOf<() -> Any>(
+            { melon.copy(names = mapOf("com.other" to "Other")) },
+            { melon.copy(stateMakers = mapOf("com.other" to "other")) },
+            { ps2.copy(cardSlots = ps2.cardSlots + "no option") },
+            { second.copy(onlyIfThere = true) },
+            { second.copy(relativeTo = "") },
+            { FileSaves(appFolder = "a", placeKey = "key") },
+            { FileSaves(appFolder = "a", file = "f", places = mapOf("x" to SavePlace.APP)) },
+            // A path that leaves the save root would be read as one below it.
+            { relative.copy(at = "/content") },
+            { relative.copy(relativeTo = "/content") },
+            { melon.copy(installedGames = listOf("/games")) },
+            { melon.copy(ownGames = listOf("../games")) },
+            { saves.copy(appStates = "/states") },
+            { GameMove("/card", "Card", "Path", "memcards") },
+            { DefinitionLoader.loadAll(listOf(fake.replace("\"sources\"", "\"states\":[$badState],\"sources\""))) },
+            { SavePart("wii", "x", "{root}", folders = mapOf("/saves" to "{root}")) },
+        ).forEachIndexed { at, made -> assertFailsWith<IllegalArgumentException>("$at") { made() } }
     }
 
     @Test

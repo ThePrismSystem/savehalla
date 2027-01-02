@@ -408,7 +408,7 @@ for the test.
 ## Banana Native
 
 - Packages: `dev.bananative.android`
-- Systems: Switch 2, from `.nup` and `.nsp` files
+- Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
 - Save folder and moved saves: the same as in Asterwake, because the two share their code
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
@@ -416,7 +416,7 @@ for the test.
 ## Alpine
 
 - Packages: `dev.nxnative.android.thormesh`
-- Systems: Switch 2
+- Systems: Switch 2 and Switch
 - All other facts are the same as for Banana Native, because Alpine is made from it.
 
 ## Flycast

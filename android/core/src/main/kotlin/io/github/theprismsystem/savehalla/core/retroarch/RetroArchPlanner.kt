@@ -249,7 +249,7 @@ class RetroArchPlanner(
     ): Placement {
         val options = files.options(library, content, used.coreOptions)
         val folder = used.saves.folderFor(content, library)
-        val stem = "$folder/${content.substringAfterLast('/').substringBeforeLast('.')}"
+        val stem = "$folder/${stemOf(content)}"
         val older =
             CoreSaves.mayBeOlderSaturn(core, options) && access.exists("$stem.bkr") && !access.exists("$stem.srm")
         val saves =
@@ -330,15 +330,13 @@ class RetroArchPlanner(
 
         private fun folderOf(content: String) = content.substringBeforeLast('/').substringAfterLast('/')
 
-        private fun gameOf(content: String) = content.substringAfterLast('/').substringBeforeLast('.')
-
         suspend fun overrides(
             library: String,
             content: String,
         ): List<String> {
             if (!config.overrides) return emptyList()
             val names = namesIn(library)
-            return listOf(library, folderOf(content), gameOf(content))
+            return listOf(library, folderOf(content), stemOf(content))
                 .map { "$it.cfg" }
                 .filter { it in names }
                 .mapNotNull { text("$dir/$library/$it") }
@@ -355,7 +353,7 @@ class RetroArchPlanner(
         ): Map<String, String> {
             val names = namesIn(library)
             val own =
-                (if (files.perGame) listOf(gameOf(content), folderOf(content)) else emptyList()) +
+                (if (files.perGame) listOf(stemOf(content), folderOf(content)) else emptyList()) +
                     (if (files.perCore) listOf(library) else emptyList())
             val file = own.map { "$it.opt" }.firstOrNull { it in names }?.let { "$dir/$library/$it" } ?: files.shared
             return text(file)?.let(CoreSaves::optionsIn).orEmpty()

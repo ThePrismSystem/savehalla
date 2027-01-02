@@ -18,7 +18,7 @@ internal class SharePlan(
         val current = known?.takeIf { hash == it.hash || (member?.hash == hash && member.version == it.version) }
         val next = current ?: SharedSave(hash, (known?.version ?: 0) + 1, known?.members.orEmpty(), playedAt(copy.from))
         val have = saves.filterKeys { it !in copy.to }
-        return have.entries.fold(next) { shared, (pkg, save) -> shared.with(pkg, save) }
+        return have.entries.fold(next) { shared, (pkg, save) -> shared.reached(pkg, save) }
     }
 
     /** What to ask about the saves of [ask], each under the emulator it was played in. */
@@ -52,14 +52,10 @@ internal class SharePlan(
 internal fun SharedSave.reached(
     pkg: String,
     save: SeenSave,
-): SharedSave = with(pkg, save)
-
-private fun SharedSave.with(
-    pkg: String,
-    save: SeenSave,
-) = save.hash?.let { hash ->
-    copy(members = members + (pkg to Member(hash, save.files, version, save.place)))
-} ?: this
+): SharedSave =
+    save.hash?.let { hash ->
+        copy(members = members + (pkg to Member(hash, save.files, version, save.place)))
+    } ?: this
 
 /** Decides the game at [path] from what each emulator that is [on] has, by package and path. */
 internal fun decide(

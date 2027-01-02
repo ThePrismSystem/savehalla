@@ -88,7 +88,10 @@ object DefinitionLoader {
             }
 
     private fun definition(own: JsonObject): EmulatorDefinition =
-        json.decodeFromJsonElement(withFamily(own) { read("families/$it.json") })
+        json.decodeFromJsonElement<EmulatorDefinition>(withFamily(own) { read("families/$it.json") }).also { made ->
+            // Checked only here: RetroArch's settings name its state folder in any way that Android takes.
+            made.states.forEach { requireBelowRoot(it.folder) }
+        }
 
     private fun read(file: String): JsonObject =
         requireNotNull(DefinitionLoader::class.java.getResource("/emulators/$file")) { "emulators/$file is missing" }
@@ -133,7 +136,12 @@ internal fun withFamily(
 fun List<EmulatorDefinition>.installed(label: (String) -> String?): List<EmulatorDefinition> =
     map { definition ->
         val others = definition.labels.filter { (pkg, expected) -> label(pkg) != expected }.keys
-        definition.copy(packages = definition.packages - others, labels = definition.labels - others)
+        definition.copy(
+            packages = definition.packages - others,
+            labels = definition.labels - others,
+            names = definition.names - others,
+            stateMakers = definition.stateMakers - others,
+        )
     }
 
 /** The definition of the emulator [pkg], with the name of that very app where its definition is for several. */

@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.filesaves
 
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -242,7 +243,7 @@ private fun FileSaves.placeOf(
 
 private fun isArchive(game: LocalGame) = game.path.substringAfterLast('.').lowercase() in setOf("zip", "7z")
 
-internal fun stemOf(game: LocalGame) = game.path.substringAfterLast('/').substringBeforeLast('.')
+internal fun stemOf(game: LocalGame) = stemOf(game.path)
 
 /** The game's own folder when the [library] covers it, or may: a folder there SaveHalla can't place is null. */
 private fun folderOf(

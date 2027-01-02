@@ -148,7 +148,10 @@ enum class NotificationMode {
     WHEN_NEEDED,
 }
 
-/** Backup only uploads. Two-way sync also brings newer saves in RomM back to the device. */
+/**
+ * Backup only uploads, and changes a save on the device only when the player restores one or uses one in another
+ * emulator. Two-way sync also brings newer saves in RomM back to the device.
+ */
 @Serializable
 enum class SyncMode {
     @SerialName("BACKUP_ONLY")
