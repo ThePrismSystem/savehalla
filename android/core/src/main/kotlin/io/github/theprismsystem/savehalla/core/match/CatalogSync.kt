@@ -83,15 +83,18 @@ class CatalogSync(
     ): List<CatalogRom> {
         val roms = mutableListOf<CatalogRom>()
         var empty = 0
+        var total = 0
         do {
             val page = client.roms(platformId, roms.size, PAGE)
             roms += page.items
             count(page.items.size)
+            total = page.total ?: 0
             empty = if (page.items.isEmpty()) empty + 1 else 0
             // Without a total, a page shorter than asked for is the last. One without games before the total is asked
             // for once more. Then the total is taken to be wrong, or no read would ever end.
             val more = page.total?.let { roms.size < it && empty < 2 } ?: (page.items.size == PAGE)
         } while (more)
+        if (roms.size < total) reads.isShort = true
         // A game RomM added meanwhile moves the last one of a page to the next.
         return roms.distinctBy { it.id }
     }

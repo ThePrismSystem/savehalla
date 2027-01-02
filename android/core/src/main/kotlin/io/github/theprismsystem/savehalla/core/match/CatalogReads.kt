@@ -49,6 +49,10 @@ class CatalogReads(
             failing.value = value
         }
 
+    /** Whether RomM sent fewer games than it said it has, so the list should be read again before long. */
+    @Volatile
+    internal var isShort = false
+
     /** [block] once no other read is under way. */
     internal suspend fun <T> alone(block: suspend () -> T): T = reading.withLock { block() }
 

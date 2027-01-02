@@ -388,4 +388,20 @@ class CatalogSyncTest {
             CatalogSync(romm, store(), reads).upToDate(setOf("ngc"), times, START + 2 * DAY, DAY)
             assertEquals(null, reads.problem.value)
         }
+
+    /** It can lack games, which would look missing from RomM. */
+    @Test
+    fun aListThatCameShortIsReadAgainAfterAnHour() =
+        runBlocking {
+            val reads = CatalogReads()
+            val times = times()
+            val store = store()
+            val hour = 60L * 60 * 1000
+            CatalogSync(paged(3, listOf(1, 2)), store, reads).upToDate(setOf("ngc"), times, START, DAY)
+            requests.clear()
+            val whole = CatalogSync(paged(3, listOf(1, 2, 3)), store, reads)
+            assertEquals(2, whole.upToDate(setOf("ngc"), times, START + hour - 1, DAY).size)
+            assertEquals(3, whole.upToDate(setOf("ngc"), times, START + hour, DAY).size)
+            assertEquals(START + hour, times.read().catalogMs)
+        }
 }
