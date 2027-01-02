@@ -121,13 +121,18 @@ internal class KeptCopy(
     /** Where each file was copied from. */
     fun origins(): List<String> = manifest().origins.values.toList()
 
-    /** Notes, before it happens, that a restore writes the file at [path]. [added] when there was none. */
+    /**
+     * Notes, before it happens, that a restore writes the file at [path]. [added] when there was none, and [isOthers]
+     * when it is the save of another game alone.
+     */
     fun noteWrite(
         path: String,
         added: Boolean,
+        isOthers: Boolean = false,
     ) {
         val mark = if (added) ADDED else REPLACED
-        val line = mark + JSON.encodeToString(String.serializer(), path) + "\n"
+        val name = JSON.encodeToString(String.serializer(), path)
+        val line = (if (isOthers) "$OTHERS$name\n" else "") + "$mark$name\n"
         FileOutputStream(File(folder, WRITES), true).use {
             it.write(line.toByteArray())
             it.fd.sync()
@@ -138,23 +143,19 @@ internal class KeptCopy(
     val wrote: Boolean get() = File(folder, WRITES).isFile
 
     /** The full paths of the files a restore wrote where there were none. */
-    fun added(): List<String> {
-        val lines = File(folder, WRITES).takeIf { it.isFile }?.readLines().orEmpty()
-        return lines
-            .filter { it.startsWith(ADDED) }
-            .mapNotNull { line ->
-                try {
-                    JSON.decodeFromString(String.serializer(), line.removePrefix(ADDED))
-                } catch (_: SerializationException) {
-                    // Cut off as the device went down, so before the write it was for.
-                    null
-                }
-            }.distinct()
-    }
+    fun added(): List<String> = noted(folder, ADDED)
 
-    /** Writes each file back where it was copied from, with [write]. */
-    suspend fun putBack(write: suspend (String, File) -> Unit) {
-        manifest().origins.forEach { (name, origin) -> write(origin, File(folder, name)) }
+    /** The full paths of the files that are the save of another game alone, which the restore wrote to as well. */
+    val others: Set<String> get() = noted(folder, OTHERS).toSet()
+
+    /** Writes each file but those of [except] back where it was copied from, with [write]. */
+    suspend fun putBack(
+        except: Set<String> = emptySet(),
+        write: suspend (String, File) -> Unit,
+    ) {
+        manifest().origins.filterValues { it !in except }.forEach { (name, origin) ->
+            write(origin, File(folder, name))
+        }
     }
 
     val isDescribed: Boolean get() = File(folder, MANIFEST).isFile
@@ -183,8 +184,29 @@ internal class KeptCopy(
         const val ADDED = "+"
         const val REPLACED = "="
 
+        /** An earlier version passes over this line. */
+        const val OTHERS = "~"
+
         /** A newer version can have added a field. */
         val JSON = Json { ignoreUnknownKeys = true }
+
+        /** The paths noted with [mark] of the copy in [folder]. */
+        fun noted(
+            folder: File,
+            mark: String,
+        ): List<String> {
+            val lines = File(folder, WRITES).takeIf { it.isFile }?.readLines().orEmpty()
+            return lines
+                .filter { it.startsWith(mark) }
+                .mapNotNull { line ->
+                    try {
+                        JSON.decodeFromString(String.serializer(), line.removePrefix(mark))
+                    } catch (_: SerializationException) {
+                        // Cut off as the device went down, so before the write it was for.
+                        null
+                    }
+                }.distinct()
+        }
     }
 }
 

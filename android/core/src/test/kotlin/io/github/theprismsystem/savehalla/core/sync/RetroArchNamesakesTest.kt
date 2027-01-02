@@ -334,4 +334,38 @@ class RetroArchNamesakesTest : RetroArchSyncFixture() {
         assertEquals(listOf(9), saves.map { it.romId })
         assertEquals(emptyMap(), records.read().leftOut)
     }
+
+    /** The file is half restored, so the other game with that name must not send it either. */
+    @Test
+    fun aSharedSaveThatWaitsToGoBackIsSentForNeitherGame() {
+        twoSystems()
+        val quest = File(games, "Quest (USA).gba").path
+        val n64 = File(games, "Quest (USA).n64")
+        val kept =
+            runBlocking {
+                safetyIn(
+                    File(dir, "kept"),
+                ) { now }.open(quest, ra.path, listOf("saves/Quest (USA).srm")) { from, into ->
+                    File(from).copyTo(into, overwrite = true)
+                }
+            }
+        records.update { it.copy(pendingPutBacks = mapOf(GameKey(raPkg, quest) to kept.folder.path)) }
+        raSync()
+        assertEquals(emptyList(), saves)
+        assertEquals(
+            setOf(LeftOut.SHARED_NAME),
+            records
+                .read()
+                .leftOut.values
+                .toSet(),
+        )
+        // The wait ends by itself once the copy is back, and with the other file renamed the game syncs.
+        sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
+        assertEquals(emptyList(), saves)
+        n64.delete()
+        now += DAY
+        raSync()
+        assertEquals(listOf(9), saves.map { it.romId })
+    }
 }

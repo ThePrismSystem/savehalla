@@ -224,11 +224,11 @@ class PullRunner(
                     }
                 }) { note ->
                     files.forEach { (name, path) ->
-                        note(path)
+                        note(path, false)
                         onDrive.access.write(path, File(copy.folder, name))
                     }
                     (replaced - copy.paths.toSet()).forEach {
-                        note("$root/$it")
+                        note("$root/$it", false)
                         onDrive.access.remove("$root/$it")
                     }
                     RestoreResult.Restored(ByteArray(0))
@@ -332,14 +332,15 @@ class PullRunner(
             }
         }) { note ->
             val isOver = records.read().isReplacedUnasked(run, save)
-            val guards = RestoreGuards(pass, collect, environment.tempDir.apply { mkdirs() })
+            val waiting = records.read().waitingFiles(GameKey(run.pkg, save.target.game.path))
+            val guards = RestoreGuards(pass, collect, environment.tempDir.apply { mkdirs() }, waiting)
             val request =
                 RestoreRequest(collect, isOver, save.unit.name) { path ->
                     val to = pathOf(path)
                     // Sigil writes from its own thread and waits for this.
                     runBlocking {
                         guards.beforeWrite(path, to)
-                        note(to)
+                        note(to, guards.isOthers(path))
                     }
                 }
             guards.over { restorer.restore(request, save.unit.file) }.also { result ->

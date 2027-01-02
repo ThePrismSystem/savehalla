@@ -17,7 +17,7 @@ import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /** What a restore calls with a file's full path before it writes or removes the file. */
-internal typealias NoteWrite = suspend (path: String) -> Unit
+internal typealias NoteWrite = suspend (path: String, isOthers: Boolean) -> Unit
 
 /**
  * Replaces a game's save files so that whatever stops it partway, the files from before can go
@@ -79,7 +79,10 @@ internal class GuardedReplace(
         var stopped = false
             private set
 
-        suspend fun note(path: String) {
+        suspend fun note(
+            path: String,
+            isOthers: Boolean,
+        ) {
             if (asked.elapsedNow() >= askEvery) {
                 stopped = !pass.proceed()
                 asked = TimeSource.Monotonic.markNow()
@@ -91,7 +94,7 @@ internal class GuardedReplace(
                 kept.add(listOf(path), pass.access::copy)
                 before.note(listOf(path))
             }
-            kept.noteWrite(path, added = !there)
+            kept.noteWrite(path, added = !there, isOthers)
         }
     }
 

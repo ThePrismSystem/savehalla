@@ -27,20 +27,23 @@ class PutBacks(
     private val records: JsonFileStore<SyncRecords>,
     private val drives: DriveSaves? = null,
 ) {
+    private val otherMakers = OtherMakersFiles(safety, records)
+
     /** How long the copies have been kept. */
     internal val ages get() = safety.ages
 
     /**
      * Writes [kept] back where it came from and removes what the restore added. Null once that is done, else why it
-     * failed.
+     * failed. The files of [except] stay as they are.
      */
     internal suspend fun write(
         kept: KeptCopy,
         access: SaveRootAccess,
+        except: Set<String> = emptySet(),
     ): String? =
         try {
-            kept.putBack { path, from -> access.write(path, from) }
-            kept.added().filter { access.exists(it) }.forEach { access.remove(it) }
+            kept.putBack(except) { path, from -> access.write(path, from) }
+            kept.added().filter { it !in except && access.exists(it) }.forEach { access.remove(it) }
             null
         } catch (e: IOException) {
             e.reason
@@ -132,6 +135,7 @@ class PutBacks(
         val outcome =
             try {
                 val files = reach(kept, manifest, access)
+                if (manifest != null) otherMakers.putBack(key, kept, left(kept), access)
                 when {
                     manifest == null -> Outcome.Lost
                     // An earlier version took a folder of many games for one save. The others may be played since.
@@ -236,7 +240,7 @@ class PutBacks(
             // After a power cut, the old note would take the half written save for the player's.
             kept.folder.forceNames()
         }
-        val why = write(kept, access)
+        val why = write(kept, access, kept.others)
         if (onDrive && why != null) noteLeft(kept, access)
         return when {
             why != null -> Outcome.Waiting(why)
@@ -259,7 +263,8 @@ class PutBacks(
             manifest.origins.entries.associate { (name, origin) ->
                 origin to (manifest.seals[name]?.sha256 ?: FileHasher.sha256(File(kept.folder, name)))
             }
-        val left = left(kept).orEmpty()
+        // What became of another game's file says nothing of this save.
+        val left = left(kept).orEmpty() - kept.others
         val now = left.keys.associateWith { if (access.exists(it)) access.sha256(it) else null }
         val played = now.filter { (path, hash) -> hash != left[path] && hash != before[path] }.keys
         // The player went on from files that the restore had changed. So any other one is of another save than theirs,
@@ -369,7 +374,9 @@ private fun SyncRecords.cardsWith(key: GameKey): Set<String> {
             .values
             .flatMap { it.snapshot.keys }
             .toSet()
-    val copied = pendingPutBacks[key]?.let { KeptCopy(File(it)).whole() }?.paths.orEmpty()
+    val kept = pendingPutBacks[key]?.let { KeptCopy(File(it)) }
+    val theirs = kept?.others.orEmpty()
+    val copied = kept?.whole()?.let { all -> all.paths.filter { "${all.root}/$it" !in theirs } }.orEmpty()
     // Of an Xbox drive, only the one game's part goes back.
     return copied.filter { it in others && it != XboxDriveImage.FILE }.map { it.substringAfterLast('/') }.toSet()
 }
