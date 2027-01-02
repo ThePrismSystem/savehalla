@@ -7,8 +7,10 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
  * left out, as the scan of the other finds its games.
  */
 internal fun Settings.scanFolders(): Set<String> {
-    val all = (gameFolders + emulatorFolders.values.flatten()).map { it.trimEnd('/') }.toSet()
-    return all.filter { folder -> all.none { folder.isScannedWith(it) } }.toSet()
+    val all = (gameFolders + emulatorFolders.values.flatten()).map { it.trimEnd('/') }.distinctBy(DocumentTree::real)
+    return all
+        .filter { folder -> all.none { DocumentTree.real(folder).isScannedWith(DocumentTree.real(it)) } }
+        .toSet()
 }
 
 /** Whether a scan of [above] goes into this folder below it. It passes over hidden and private folders. */

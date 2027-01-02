@@ -123,6 +123,6 @@ private suspend fun SaveRootAccess.shippedSettings(
     games: List<GameTarget>,
 ): Map<String, String> {
     val folder = definition.gameSettings?.shipped?.let { PathTemplate.resolve(it, pkg) } ?: return emptyMap()
-    val ids = games.mapNotNull { it.game.identity?.saveId }.toSet()
+    val ids = games.mapNotNull { it.game.identity }.toSet()
     return textsIn(folder) { entry -> ids.any { isDolphinSettingsOf(entry.path, it) } }
 }

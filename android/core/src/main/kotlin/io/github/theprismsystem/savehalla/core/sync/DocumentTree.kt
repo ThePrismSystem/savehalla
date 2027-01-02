@@ -33,6 +33,16 @@ object DocumentTree {
             else -> null
         }
 
+    /**
+     * [path] as Android's own name for shared storage has it. Settings can have one of the links to it, and two
+     * that name one folder are to compare as the same.
+     */
+    fun real(path: String): String =
+        LINKS.firstOrNull { path == it || path.startsWith("$it/") }?.let { PathTemplate.SHARED + path.removePrefix(it) }
+            ?: path
+
+    private val LINKS = listOf("/sdcard", "/mnt/sdcard", "/storage/self/primary")
+
     /** The folder the player picked for [link], as `volume:path`. Null for a path or a link to another provider. */
     fun pickedFolder(link: String): String? =
         when {

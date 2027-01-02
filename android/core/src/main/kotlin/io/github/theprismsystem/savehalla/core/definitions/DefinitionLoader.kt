@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.definitions
 
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.foldersOf
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -162,7 +163,7 @@ fun List<EmulatorDefinition>.sharingFolder(
     return watched
         .filter { other ->
             val theirs = saveRoots[other]
-            if (own == null || theirs == null) other in builds else own == theirs
+            if (own == null || theirs == null) other in builds else DocumentTree.real(own) == DocumentTree.real(theirs)
         }.toSet() + pkg
 }
 
@@ -172,7 +173,7 @@ fun List<EmulatorDefinition>.sharingAnyFolder(
     watched: Set<String>,
     records: SyncRecords,
 ): Set<String> {
-    val own = records.foldersOf(pkg)
-    val beside = watched.filter { other -> records.foldersOf(other).any { it in own } }
+    val own = records.foldersOf(pkg).map(DocumentTree::real)
+    val beside = watched.filter { other -> records.foldersOf(other).any { DocumentTree.real(it) in own } }
     return sharingFolder(pkg, watched, records.saveRoots) + beside
 }

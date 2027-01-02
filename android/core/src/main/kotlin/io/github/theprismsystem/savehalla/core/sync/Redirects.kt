@@ -156,14 +156,15 @@ private suspend fun SaveRootAccess.gameNands(
         .fold(emptyMap()) { all, more -> all + more }
 }
 
-/** The cards are listed, so that the scan sees them. */
+/** The cards and GCI folders are listed, so that the scan sees them. */
 private suspend fun SaveRootAccess.gameCards(
     definition: EmulatorDefinition,
     settings: Map<String, String>,
 ): Map<String, String> {
     val cards =
         settings.flatMap { (file, text) ->
-            DolphinCards.ofGame(listOf(IniFile.parse(text))).map { (card, path) ->
+            val ini = listOf(IniFile.parse(text))
+            (DolphinCards.ofGame(ini) + DolphinCards.folderOfGame(ini)).map { (card, path) ->
                 DolphinCards.listedAs(card, file) to path
             }
         }
