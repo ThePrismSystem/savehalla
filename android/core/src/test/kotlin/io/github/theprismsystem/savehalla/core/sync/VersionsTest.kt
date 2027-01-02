@@ -353,6 +353,33 @@ class VersionsTest {
         )
     }
 
+    /** To play on a half-written save, as for a game without one, would be the wrong advice. */
+    @Test
+    fun aGameWhoseLastRestoreStoppedPartwayWaitsForIt() {
+        records.update { it.copy(pendingPutBacks = mapOf(GameKey(PKG, gshe.game.path) to "/safety/1")) }
+        val empty = Versions(runner, LocalRootAccess(), { LaunchGlances(emptyList()) }, { listOf("GC") }) { false }
+        val restore = { path: String ->
+            runBlocking { empty.restore(path, save(2, "2026-12-21T10:00:00"), PKG) }
+        }
+        assertEquals(RestoreOutcome.Incomplete, restore(gshe.game.path))
+        assertIs<RestoreOutcome.Failed>(restore("/games/other.iso"))
+    }
+
+    /** A state can be one that never synced, which the records don't know for a state. */
+    @Test
+    fun aBackupOfAStateLeavesTheSaveAlone() {
+        val state = "StateSaves/GSHE01.s01"
+        File(root, state).apply { parentFile.mkdirs() }.writeText("old state")
+        val safety = SafetyCopies(safetyDir, { NOW })
+        runBlocking {
+            safety.keep(gshe.game.path, root.path, listOf(state)) { from, into -> File(from).copyTo(into) }
+        }
+        File(root, state).writeText("new state")
+        assertEquals(RestoreOutcome.Restored, restoreCopy())
+        assertEquals("old state", File(root, state).readText())
+        assertEquals(false, records.read().games[GameKey(PKG, gshe.game.path)]?.putBackHere)
+    }
+
     @Test
     fun restoreRefusedWhileTheEmulatorRuns() {
         running = true
