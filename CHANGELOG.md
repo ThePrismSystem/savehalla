@@ -6,6 +6,17 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If you have a game in two emulators that can use the same saves, an old save in one of them no longer replaces
+  newer progress in the other one. If this occurred before the update, SaveHalla asks you which save to keep.
+- If another device has newer progress from a different emulator that can use the same saves, SaveHalla now asks you
+  before it puts your save above it in RomM. It also offers that save when you start the game.
+- If two emulators sync different saves of one game at the same time, SaveHalla now asks you which save to keep.
+  Before, the save that arrived first in RomM was replaced on the device without a question.
+- SaveHalla no longer replaces a save state in RomM that came from another device while a sync was in progress. It asks
+  you which one to keep.
+
 ## [0.1.0-beta.2] - 2027-01-02
 
 ### Added

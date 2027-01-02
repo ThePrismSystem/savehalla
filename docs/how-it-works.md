@@ -129,6 +129,9 @@ example, after you restore RomM from a backup. SaveHalla handles it as a conflic
 SaveHalla does not sync the deletion of a save. If you delete a save on the device, SaveHalla
 copies it from RomM again. If you delete a save in RomM, SaveHalla uploads it again.
 
+SaveHalla looks at RomM again immediately before each upload. If a newer save or save state came there
+after the sync started, SaveHalla does not replace it. It asks you.
+
 If you start a game while its save is missing, the game can make a new save. SaveHalla does not
 upload this save over the one in RomM. It handles it as a conflict and asks you.
 
@@ -146,6 +149,9 @@ upload this save over the one in RomM. It handles it as a conflict and asks you.
 
    You can also go to an answer with the D-pad. A then gives that answer.
 4. The emulator continues after you answer, or after 45 seconds without an answer.
+
+The popup can also offer a save that you made in a different emulator on another device, if that device
+had the save that you have here. See [this section](#the-same-game-in-more-than-one-emulator).
 
 The popup ignores buttons for the first 0.7 seconds, because a press then can be for the emulator.
 
@@ -186,11 +192,18 @@ Some emulators use the same save format. Examples are Azahar and 3comp, or Peanu
 Thus, with two-way sync, they share one save in RomM for each game. If you play the game in one of them,
 the others that can play it get that save. If their saves are different, SaveHalla asks which one to keep.
 An emulator with a different save format has its own save in RomM, for example Eden.
+If two such emulators have the same save, RomM keeps it one time. SaveHalla uploads the save of the second
+emulator after you play the game in it.
 [The emulators page](emulators.md) gives the save layout of each emulator. Emulators with the same layout
 use the same format.
 
 Peanuts Native, Eden, Citron Neo and Lemon do not play Switch 2 games, so SaveHalla ignores those games
 for them.
+
+Another device can have a newer save of the game from an emulator with a different format. If this
+emulator can use that save, SaveHalla does not put your save above it without a question. It asks you when
+the save here also changed. If you keep two emulators of a game separate on one device, SaveHalla puts the
+label "Not shared with other emulators" on their saves in RomM, and does not ask about them.
 
 The Status screen has a row for each emulator that has a save of a game. If two emulators use the same
 save file in the same folder, the game has one row with the names of both. If SaveHalla keeps the saves of
@@ -259,7 +272,10 @@ If you start a new game in one of these emulators, for example after you install
 the newest, and SaveHalla copies it to the others. To get the earlier save back, use Older saves.
 
 RomM keeps one save for a game whose saves are the same. If you turn this off, each emulator goes back to
-its own saves in RomM, and SaveHalla uploads the save that each has now.
+its own saves in RomM. SaveHalla uploads the save that an emulator has now, unless RomM has that save already.
+
+Each device has its own setting for this. If this device keeps the saves of a game the same, and another
+device made a save without the one that you have here, SaveHalla asks you which one to keep.
 
 ### Backups on the device
 
@@ -353,7 +369,10 @@ RomM keeps no older save states. If you keep the device's state, it replaces Rom
 state permanently.
 
 There is also a conflict when RomM refuses an upload because a different device saved to the slot
-first. If that save is from a different emulator, there is no conflict, and SaveHalla uploads yours.
+first. If this emulator cannot use that save, there is no conflict, and SaveHalla uploads yours.
+
+An older save can become the newest one in RomM again. SaveHalla 0.1.0-beta.2 and earlier versions could
+cause this. SaveHalla asks you before it copies such a save to the device.
 
 Your answer applies only to those two saves. If one of them changes before you answer, the question
 changes to the new saves. If one changes before the next sync, SaveHalla can ask again.
@@ -699,7 +718,8 @@ one screen, all of this is beside the list, or below it if the screen is narrow.
   package name of the emulator, or is `autosave` in two-way sync. If "Older saves to keep" is a number, RomM
   deletes the saves above that number.
 - In two-way sync and for restores, it asks for a game's saves and save states and their files. It also
-  asks for the name of the device that made a save.
+  asks which devices sent or downloaded a save, and for their names. If RomM has the same save
+  as this device, SaveHalla tells RomM that this device has it.
 - With game uploads on, it sends each game file that RomM does not have, in parts of 8 MiB, and the
   system of the game. Then it asks RomM to scan that system.
 
