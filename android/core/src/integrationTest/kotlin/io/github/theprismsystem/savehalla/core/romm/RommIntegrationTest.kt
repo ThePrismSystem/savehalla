@@ -317,12 +317,15 @@ class RommIntegrationTest {
             val other = old.copy(emulator = "retroarch_dolphin")
             val answer = device.client.uploadSave(other)
             assertEquals(first.id to "dolphin_standalone", answer.id to answer.emulator)
-            assertEquals(listOf(second.id, first.id), rows().map { it.id })
+            val moved = rows()
+            assertEquals(listOf(second.id, first.id), moved.map { it.id })
 
-            // With overwrite it gets a row of its own, and the old one stays where it is.
+            // With overwrite it gets a row of its own, and the others stay as they are. RomM gives a row that it moves
+            // up a time of up to a second ahead, so the new row needn't be the last.
             val own = device.client.uploadSave(other.copy(overwrite = true, isSeparate = true))
-            assertEquals(listOf(second.id, first.id, own.id), rows().map { it.id })
-            val listed = rows().last()
+            val (ours, others) = rows().partition { it.id == own.id }
+            assertEquals(moved.map { it.id to it.updatedAt }, others.map { it.id to it.updatedAt })
+            val listed = ours.single()
             assertEquals("retroarch_dolphin" to true, listed.emulator to listed.isSeparate)
         }
 
