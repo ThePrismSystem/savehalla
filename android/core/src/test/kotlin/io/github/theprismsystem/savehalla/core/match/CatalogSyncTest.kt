@@ -8,9 +8,11 @@ import io.github.theprismsystem.savehalla.core.romm.RommPlatform
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.sync.RefreshTimes
 import io.github.theprismsystem.savehalla.core.sync.upToDate
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
@@ -192,17 +194,20 @@ class CatalogSyncTest {
 
     private val both = setOf("gamecube", "ps2")
 
+    /** Starts [block] and runs it until it has to wait, so the next one started finds its read under way. */
+    private fun <T> CoroutineScope.begin(block: suspend CoroutineScope.() -> T) =
+        async(start = CoroutineStart.UNDISPATCHED, block = block)
+
     @Test
     fun syncsAtTheSameTimeReadTheListOnce() =
         runBlocking {
             val reads = CatalogReads()
             val times = times()
-            val romm = FakeRomm(mapOf(ngc to 2, ps2 to 3), onRequest = { delay(20) })
-            val sizes =
-                List(
-                    4,
-                ) { async { CatalogSync(romm, store(), reads).upToDate(both, times, START, DAY).size } }.awaitAll()
-            assertEquals(List(4) { 5 }, sizes)
+            val held = CompletableDeferred<Unit>()
+            val romm = FakeRomm(mapOf(ngc to 2, ps2 to 3), onRequest = { held.await() })
+            val syncs = List(4) { begin { CatalogSync(romm, store(), reads).upToDate(both, times, START, DAY).size } }
+            held.complete(Unit)
+            assertEquals(List(4) { 5 }, syncs.awaitAll())
             assertEquals(listOf(1, 2), requests.map { it.first }.sorted())
         }
 
@@ -211,24 +216,20 @@ class CatalogSyncTest {
         runBlocking<Unit> {
             val reads = CatalogReads()
             val times = times()
+            val held = CompletableDeferred<Unit>()
             val romm =
                 FakeRomm(mapOf(ngc to 2), onRequest = {
-                    delay(50)
+                    held.await()
                     throw RommException.Unreachable(IOException("gone"))
                 })
-            val results =
+            val syncs =
                 List(3) {
-                    async {
-                        runCatching {
-                            CatalogSync(
-                                romm,
-                                store(),
-                                reads,
-                            ).upToDate(setOf("ngc"), times, START, DAY)
-                        }
+                    begin {
+                        runCatching { CatalogSync(romm, store(), reads).upToDate(setOf("ngc"), times, START, DAY) }
                     }
-                }.awaitAll()
-            assertEquals(3, results.count { it.exceptionOrNull() is RommException.Unreachable })
+                }
+            held.complete(Unit)
+            assertEquals(3, syncs.awaitAll().count { it.exceptionOrNull() is RommException.Unreachable })
             assertEquals(1, requests.size)
             // The next sync asks RomM again.
             assertEquals(
@@ -243,11 +244,9 @@ class CatalogSyncTest {
             var clock = START
             val reads = CatalogReads({ clock })
             val counts = mapOf(ngc to 2, ps2 to 3)
+            // The systems are read in order on this one thread, so the first is done when the second fails.
             val stops: suspend (Int) -> Unit = {
-                if (it == 2) {
-                    delay(50)
-                    throw RommException.Unreachable(IOException("gone"))
-                }
+                if (it == 2) throw RommException.Unreachable(IOException("gone"))
             }
 
             suspend fun stopped() {
@@ -301,20 +300,20 @@ class CatalogSyncTest {
             val reads = CatalogReads()
             val times = times()
             CatalogSync(FakeRomm(mapOf(ngc to 2)), store(), reads).upToDate(setOf("ngc"), times, START, DAY)
-            requests.clear()
+            val held = CompletableDeferred<Unit>()
             val failing =
                 FakeRomm(mapOf(ngc to 2), onRequest = {
-                    delay(50)
+                    held.await()
                     throw RommException.Unreachable(IOException("gone"))
                 })
             val later = START + 2 * DAY
-            val sync = async { CatalogSync(failing, store(), reads).upToDate(setOf("ngc"), times, later, DAY) }
-            while (requests.isEmpty()) delay(1)
+            val sync = begin { CatalogSync(failing, store(), reads).upToDate(setOf("ngc"), times, later, DAY) }
             val upload =
-                async {
+                begin {
                     val romm = FakeRomm(mapOf(ngc to 3))
                     CatalogSync(romm, store(), reads).upToDate(setOf("ngc"), times, later, maxAgeMs = 0)
                 }
+            held.complete(Unit)
             assertEquals(listOf(2, 3), listOf(sync.await().size, upload.await().size))
         }
 }

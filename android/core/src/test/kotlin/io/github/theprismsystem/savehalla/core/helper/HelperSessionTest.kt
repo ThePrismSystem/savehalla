@@ -110,13 +110,12 @@ class HelperSessionTest {
     fun helperThatStopsReadingEndsTheCall() =
         runBlocking {
             val quiet = PipedOutputStream()
-            val stalled = HelperSession(PipedInputStream(quiet, PIPE), StuckOutput(), scope)
+            val output = StuckOutput()
+            val stalled = HelperSession(PipedInputStream(quiet, PIPE), output, scope)
             try {
-                val started = System.nanoTime()
                 assertFailsWith<IOException> { stalled.call(timeoutMs = 200) { Stat(it, "/x") } }
-                val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
-                assertTrue(tookMs < STUCK_MS / 2, "the write held the call for $tookMs ms")
                 // The session hung up to end the write, so later calls fail at once instead of queueing behind it.
+                assertTrue(output.hungUp, "the write held the call until it gave up")
                 assertTrue(stalled.isGone)
             } finally {
                 stalled.close()
@@ -331,11 +330,17 @@ class HelperSessionTest {
         }
 }
 
-private const val STUCK_MS = 2_000L
+/** Much longer than a session waits for a write, so only hanging up can end one before it. */
+private const val STUCK_MS = 30_000L
 
 /** A socket the helper has stopped reading: a write blocks until it's closed, or for [STUCK_MS]. */
 private class StuckOutput : OutputStream() {
     private val closed = CountDownLatch(1)
+
+    /** Whether the session closing this ended the write. */
+    @Volatile
+    var hungUp = false
+        private set
 
     override fun write(b: Int) = block()
 
@@ -348,7 +353,7 @@ private class StuckOutput : OutputStream() {
     override fun close() = closed.countDown()
 
     private fun block() {
-        closed.await(STUCK_MS, TimeUnit.MILLISECONDS)
+        hungUp = closed.await(STUCK_MS, TimeUnit.MILLISECONDS)
         throw IOException("nobody reads")
     }
 }

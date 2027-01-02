@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.ui
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
@@ -17,6 +18,7 @@ import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -146,8 +148,9 @@ class AnswerViewModelsDeviceTest {
                 model.open(game)
                 model.close()
             }
-            // Long enough for the list, which is empty for a game the library doesn't have.
-            delay(SETTLE_MS)
+            // The load that the close stopped.
+            val loads = model.viewModelScope.coroutineContext.job.children
+            withTimeout(WAIT_MS) { loads.forEach { it.join() } }
             assertNull(model.state.value)
             withContext(Dispatchers.Main) { model.open(game) }
             withTimeout(WAIT_MS) { model.state.first { it?.rows != null } }
@@ -156,7 +159,6 @@ class AnswerViewModelsDeviceTest {
     private companion object {
         const val ROM = 12
         const val ID_CHARS = 8
-        const val SETTLE_MS = 1_000L
         const val WAIT_MS = 10_000L
         const val POLL_MS = 50L
     }
