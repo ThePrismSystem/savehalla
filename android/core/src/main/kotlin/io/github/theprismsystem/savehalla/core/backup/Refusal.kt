@@ -47,7 +47,12 @@ sealed interface Refusal {
         val names: List<String>,
     ) : Refusal {
         override val message get() =
-            "The shared card already has ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
+            "$IN_THE_WAY ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
+
+        companion object {
+            /** Starts [message]. */
+            const val IN_THE_WAY = "The shared card already has"
+        }
     }
 
     /** Another client uploaded an Xbox save with signatures that no console has, to be made again for this one. */

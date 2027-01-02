@@ -28,6 +28,16 @@ interface SaveCollector {
         cardPath: String,
     ): List<String>
 
+    /**
+     * Whether the file at [cardPath] is a memory card that can be read and has no save, whole or damaged. False when
+     * that isn't certain.
+     */
+    fun isBlankCard(
+        layout: String,
+        saveRoot: String,
+        cardPath: String,
+    ): Boolean = false
+
     /** The folders under the save root the emulator writes saves into, relative to the root. */
     fun subdirs(layout: String): List<String>
 }

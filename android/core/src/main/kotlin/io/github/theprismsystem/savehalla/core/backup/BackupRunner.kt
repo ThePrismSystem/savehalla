@@ -104,13 +104,13 @@ class BackupRunner(
         }
     }
 
-    internal val look = SaveLook(collector, records, settings, environment.tempDir)
+    internal val look = SaveLook(collector, records, settings, environment.tempDir, environment.copy)
 
     /**
      * Collects [target]'s save and, when it holds just what [remote] does, records the two as synced.
      * A save that can't be collected counts as different.
      */
-    fun recordIfSame(
+    suspend fun recordIfSame(
         emulator: EmulatorRun,
         plan: BackupPlan,
         target: GameTarget,
@@ -336,19 +336,24 @@ class BackupRunner(
             }
         }
 
-        /** Sigil found none of the game's saves in the files found for it. RomM's can come down when there is none. */
-        private fun noteNoSaves(
+        /**
+         * Sigil found none of the game's saves in the files found for it. RomM's can come down when there is none for
+         * certain. A save that the player keeps counts as one, also when it can't be read.
+         */
+        private suspend fun noteNoSaves(
             target: GameTarget,
             result: CollectResult.NoSaves,
         ) {
             val path = target.game.path
             val files = plan.entries[path].orEmpty()
-            val why = look.missedBy(emulator, target).why(files.keys)
-            records.noteCard(emulator, target, result.unowned, hasSave = why != null)
-            if (look.isNone(emulator, plan, target, result)) {
-                records.noteNoSave(GameKey(pkg, path), target.romId)
+            if (look.isNone(emulator, plan, target)) {
+                records.noteCard(emulator, target, result.unowned, hasSave = false)
+                records.noteNoSave(GameKey(pkg, path), target.romId, files.keys)
                 if (path in plan.inRomm) undone += path
+                return
             }
+            val why = look.missedBy(emulator, target).why(files.keys)
+            records.noteCard(emulator, target, result.unowned, hasSave = why != null || path in plan.overwrite)
             if (why == null) return
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {

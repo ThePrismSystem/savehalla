@@ -77,11 +77,16 @@ class CatalogSync(
 
     /**
      * Whether RomM's games [ids] are still those of the last read. After RomM went back to a backup, a scan can give a
-     * game the ID that another one had. For more than a few, it is quicker to read the whole list.
+     * game the ID that another one had. For more than a few, it is quicker to read the whole list. That also tells of
+     * a game that RomM can't show alone.
      */
     suspend fun stillHas(ids: Set<Int>): Boolean {
         val known = store.read().roms.associateBy { it.id }
-        return ids.size <= ASKED_ONE_BY_ONE && ids.all { client.rom(it)?.isGame(known[it]) == true }
+        return try {
+            ids.size <= ASKED_ONE_BY_ONE && ids.all { client.rom(it)?.isGame(known[it]) == true }
+        } catch (_: RommException.Http) {
+            false
+        }
     }
 
     /** The games that RomM was last known to have a save or state of. */

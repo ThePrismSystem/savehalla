@@ -3,11 +3,15 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.GameErrors
+import io.github.theprismsystem.savehalla.core.backup.NOT_COLLECTED
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.backup.SaveLook
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.SaveRootSource
 import io.github.theprismsystem.savehalla.core.definitions.Setting
 import io.github.theprismsystem.savehalla.core.definitions.SettingFormat
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperGone
 import io.github.theprismsystem.savehalla.core.launch.LaunchCheck
 import io.github.theprismsystem.savehalla.core.launch.LaunchDecision
@@ -49,7 +53,7 @@ class MissingSavesTest : EmulatorSyncFixture() {
             val change =
                 if (requests.last().state?.decodeToString() == text) SaveChange.UNCHANGED else SaveChange.CHANGED
             answer =
-                if (text.isEmpty() || text == BLANK) {
+                if (text.isEmpty() || text == BLANK || text.startsWith(ODD)) {
                     CollectResult.NoSaves()
                 } else {
                     CollectResult.Collected("save.gci", text, change, text.encodeToByteArray())
@@ -248,12 +252,7 @@ class MissingSavesTest : EmulatorSyncFixture() {
     @Test
     fun rommsSaveReplacesAnEmptyFileFromBefore() {
         synced()
-        write(gci, "")
-        settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
-        sync(twoWay = twoWay())
-        records.update { all -> all.copy(games = all.games.mapValues { it.value.copy(saveMissing = false) }) }
-        assertEquals(0L, record.snapshot.getValue(gci).size)
-        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        notedUnread("")
         sync(twoWay = twoWay())
         assertEquals("restored", file.readText())
     }
@@ -289,15 +288,85 @@ class MissingSavesTest : EmulatorSyncFixture() {
     }
 
     @Test
-    fun aCardWithOtherGamesSavesIsNoBlankOne() {
+    fun aBlankFileWhosePullWaitsStillHasNoSave() {
         synced()
         write(gci, BLANK)
-        cardOwner = "47414C45"
-        listFailure = RommException.Unreachable(IOException("away from home"))
+        running = true
+        repeat(2) {
+            sync(twoWay = twoWay())
+            assertEquals(true, record.saveMissing)
+        }
+        running = false
+        aNewGameIsAskedAbout()
+    }
+
+    @Test
+    fun aPullThatWaitedComesDownAtTheNextSync() {
+        synced()
+        write(gci, BLANK)
+        running = true
         sync(twoWay = twoWay())
-        listFailure = null
-        assertEquals(0, assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).pulled)
-        assertEquals(false to BLANK, record.saveMissing to file.readText())
+        running = false
+        sync(twoWay = twoWay())
+        assertEquals("restored", file.readText())
+    }
+
+    /** As beta.2 left it: the blank file is noted with an error, and no save came down. */
+    @Test
+    fun rommsSaveComesBackOntoABlankFileFromBefore() {
+        synced()
+        notedUnread(BLANK)
+        sync(twoWay = twoWay())
+        assertEquals("restored" to null, file.readText() to record.problem)
+    }
+
+    private fun notedUnread(text: String) {
+        write(gci, text)
+        val seen = mapOf(gci to FileEntry(gci, false, file.length(), file.lastModified()))
+        val error = GameErrors(save = NOT_COLLECTED + file.name)
+        records.update { all ->
+            all.copy(games = all.games.mapValues { it.value.copy(snapshot = seen, errors = error) })
+        }
+    }
+
+    @Test
+    fun aSaveThatCannotBeReadStays() {
+        synced()
+        write(gci, "$ODD, a hundred and one hours")
+        repeat(2) { assertEquals(0, assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).pulled) }
+        assertEquals(true to false, (record.problem != null) to record.saveMissing)
+        // A newer one in RomM is a question.
+        remoteSaves = listOf(remote("theirs", "2026-12-24T10:00:00", 2))
+        sync(twoWay = twoWay())
+        assertEquals("$ODD, a hundred and one hours", file.readText())
+        assertEquals(1, records.read().conflicts.size)
+        keepThisDevices()
+        repeat(2) { sync(twoWay = twoWay()) }
+        assertEquals("$ODD, a hundred and one hours", file.readText())
+        assertEquals(0 to 1, records.read().conflicts.size to records.read().answers.size)
+        assertEquals(emptyList(), saves.map { it.contentHash })
+    }
+
+    private fun keepThisDevices() =
+        records.update { all ->
+            checkNotNull(Conflicts.answer(all, all.conflicts.values.single(), Choice.KEEP_DEVICE))
+        }
+
+    @Test
+    fun aFileThatCannotBeCopiedIsNotKnownToBeBlank() {
+        synced()
+        write(gci, BLANK)
+        val look =
+            SaveLook(collector, records, settings::read, File(dir, "tmp")) { _, _ -> throw IOException("gone") }
+        val lost = SaveLook(collector, records, settings::read, File(dir, "tmp")) { _, _ -> throw HelperGone() }
+        runBlocking {
+            val glance = glanceSync().glance(pkg, access).seen.single()
+            val target = glance.targets.single()
+            assertEquals(false, look.isNone(glance.run, glance.plan, target))
+            assertFailsWith<HelperGone> { lost.isNone(glance.run, glance.plan, target) }
+            val large = mapOf(target.game.path to mapOf(gci to FileEntry(gci, false, Long.MAX_VALUE, 1)))
+            assertEquals(false, lost.isNone(glance.run, glance.plan.copy(entries = large), target))
+        }
     }
 
     @Test
@@ -306,12 +375,7 @@ class MissingSavesTest : EmulatorSyncFixture() {
         write(gci, "a hundred and one hours")
         remoteSaves = listOf(remote("theirs", "2026-12-24T10:00:00", 2))
         sync(twoWay = twoWay())
-        val asked =
-            records
-                .read()
-                .conflicts.values
-                .single()
-        records.update { checkNotNull(Conflicts.answer(it, asked, Choice.KEEP_DEVICE)) }
+        keepThisDevices()
         file.delete()
         listFailure = RommException.Unreachable(IOException("away from home"))
         sync(twoWay = twoWay())
@@ -354,7 +418,8 @@ class MissingSavesTest : EmulatorSyncFixture() {
 
     private companion object {
         const val HOURS = "a hundred hours"
-        const val BLANK = "blank"
+        const val BLANK = "\u0000\u0000\u0000"
+        const val ODD = "odd"
         const val STATE = "StateSaves/GSHE01.s01"
     }
 }

@@ -20,8 +20,7 @@ internal class MissedSaves(
         return onCards(own) ?: inFiles(own)
     }
 
-    /** As [why], for memory cards among [files] with saves of other games only, or that can't be read. */
-    fun onCards(files: Collection<String>): String? {
+    private fun onCards(files: List<String>): String? {
         val owners = mutableSetOf<String>()
         for (file in files) {
             try {

@@ -336,8 +336,10 @@ class BackupRunnerTest {
         val remote = RommSave(70, "s.zip", "autosave", "2026-12-31T00:00:00Z", "content1", 1, dolphin.layout, null)
         val run = EmulatorRun("org.dolphinemu.dolphinemu", dolphin, "/root", listOf("GC/x"), emptyMap())
         val found = CollectResult.Collected("unit", "content1", SaveChange.CHANGED, byteArrayOf(1), listOf("SONIC"))
+        val path = "saves/Genesis Plus GX/scd_U.brm"
+        val plan = plan(lunar).copy(entries = mapOf(lunar.game.path to mapOf(path to entry(path))))
         collector.answer(lunar, CollectResult.NoSaves(listOf("SONIC", "LUNAR")), found)
-        assertEquals(Compared.DIFFERENT, runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(Compared.NO_SAVE, runBlocking { runner.recordIfSame(run, plan, lunar, remote) })
         assertEquals(listOf("SONIC", "LUNAR"), records.read().unclaimed.map { it.name })
         assertEquals(
             listOf(dolphin.layout),
@@ -346,7 +348,7 @@ class BackupRunnerTest {
                 .withoutSave.values
                 .toList(),
         )
-        assertEquals(Compared.SAME, runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(Compared.SAME, runBlocking { runner.recordIfSame(run, plan, lunar, remote) })
         assertEquals(listOf("SONIC"), records.read().unclaimed.map { it.name })
         assertEquals(emptyMap(), records.read().withoutSave)
     }

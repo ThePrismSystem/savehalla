@@ -3,7 +3,9 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.backup.withClaim
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -51,6 +53,7 @@ class FlycastCardsSyncTest : ShippedSyncFixture() {
     @Test
     fun aBlankCardOfTheGameIsNoSave() {
         card("MK-51000_vmu_save_A1.bin")
+        blankCards += "MK-51000_vmu_save_A1.bin"
         theSaveComesDown()
     }
 
@@ -67,6 +70,21 @@ class FlycastCardsSyncTest : ShippedSyncFixture() {
         answer = CollectResult.NoSaves(listOf("SONICADV_SYS"))
         twoWaySync()
         assertEquals(1 to 0, records.read().conflicts.size to restored.size)
+    }
+
+    /** The save on the card has the name of RomM's. Nothing comes down until the player says whose it is. */
+    @Test
+    fun aSaveInTheWayIsNotFetchedAtEachSync() {
+        answer = CollectResult.NoSaves(listOf("SONICADV_SYS"))
+        refusal = Refusal.Exists(listOf("SONICADV_SYS"))
+        twoWaySync()
+        twoWaySync()
+        assertEquals(1 to 1, restored.size to records.read().unclaimed.size)
+        refusal = null
+        records.update { it.withClaim(it.unclaimed.single(), null) }
+        answer = CollectResult.NoSaves()
+        twoWaySync()
+        assertEquals(2, restored.size)
     }
 
     private fun answered() =

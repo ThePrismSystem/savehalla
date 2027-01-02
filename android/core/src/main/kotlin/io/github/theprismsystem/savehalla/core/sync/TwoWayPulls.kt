@@ -2,9 +2,11 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.Refusal
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.areEmpty
+import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -61,8 +63,9 @@ internal class TwoWayPulls(
     private fun pullsOf(step: TwoWayStep): List<Pull> {
         val target = step.decision.target
         val saves = input.plan.entries[step.path].orEmpty()
+        val comesDown = step.save == SyncAction.DOWNLOAD && !isInTheWay(target)
         val save =
-            step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
+            step.decision.remoteSave?.takeIf { comesDown }?.let { remote ->
                 val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again || saves.areEmpty()
                 Pull(null) {
                     val seen = saves.mapValues { (path, entry) -> written[path] ?: entry }
@@ -80,6 +83,17 @@ internal class TwoWayPulls(
                 }
             }
         return listOfNotNull(save) + states
+    }
+
+    /** Whether the last pull found a save on the card that games share, and the player has yet to say whose it is. */
+    private fun isInTheWay(target: GameTarget): Boolean {
+        val run = input.pass.run
+        val all = records.read()
+        val error = all.game(run.pkg, target.game.path)?.errors?.pull
+        return error?.startsWith(Refusal.Exists.IN_THE_WAY) == true &&
+            all.unclaimed.any {
+                it.pkg == run.pkg && it.layout == run.definition.layout && it.platform == target.game.platform
+            }
     }
 
     /** Pulls the game's save and states. Returns a stop for the whole run, or null to go on. */

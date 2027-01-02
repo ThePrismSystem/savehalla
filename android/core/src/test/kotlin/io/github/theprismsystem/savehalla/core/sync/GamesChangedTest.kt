@@ -68,6 +68,15 @@ class GamesChangedTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun aGameThatRommCannotShowAloneIsReadInTheList() {
+        synced()
+        remoteSaves = listOf(newer)
+        romFailure = RommException.Http(500, null)
+        assertEquals(1, assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).pulled)
+        assertEquals(1, platformCalls)
+    }
+
+    @Test
     fun aSaveThatRommStillHasCostsNone() {
         synced()
         remoteSaves = listOf(sent, newer)

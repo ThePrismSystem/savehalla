@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.SyncedBase
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.holdsSave
+import io.github.theprismsystem.savehalla.core.backup.isUnread
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
@@ -128,7 +129,7 @@ class TwoWayPlanner(
     ): GameDecision? {
         val files = plan.entries[target.game.path].orEmpty().keys
         val hasSave = plan.holdsSave(target.game.path)
-        val changed = plan.collect.any { it.game.path == target.game.path }
+        val changed = plan.hasChanged(target, record)
         val base =
             record?.base?.let(Token::Known)?.takeUnless {
                 target.game.path in plan.otherProfile || isAnother(target, files, changed, record)
@@ -207,6 +208,12 @@ class TwoWayPlanner(
         known: StateRecord,
         changed: Set<String>,
     ) = path in changed && isElsewhere(path, known)
+
+    /** Whether [target]'s save changed here. One that couldn't be read did, also with the files of the last sync. */
+    private fun BackupPlan.hasChanged(
+        target: GameTarget,
+        record: GameRecord?,
+    ) = collect.any { it.game.path == target.game.path } || record?.isUnread == true
 
     /** A state that can't be read is left as it is: nothing tells whether the player changed it. */
     private fun states(
