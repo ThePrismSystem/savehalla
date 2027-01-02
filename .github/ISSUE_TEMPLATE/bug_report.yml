@@ -40,7 +40,7 @@ body:
     attributes:
       label: SaveHalla version
       description: Shown in Android's app info for SaveHalla.
-      placeholder: 0.1.0-alpha.1
+      placeholder: 0.1.0-beta.2
     validations:
       required: true
 
@@ -52,6 +52,15 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: romm
+    attributes:
+      label: RomM version
+      description: Open `/api/heartbeat` at your RomM address, and look for VERSION.
+      placeholder: 5.5.2
+    validations:
+      required: true
+
   - type: dropdown
     id: root
     attributes:
@@ -60,7 +69,8 @@ body:
         - Magisk
         - KernelSU
         - APatch
-        - Root built into the device's firmware
+        - The root service of the AYN Thor
+        - Run script as Root in the firmware's settings
         - Other
     validations:
       required: true
@@ -85,9 +95,31 @@ body:
       required: true
 
   - type: textarea
+    id: status
+    attributes:
+      label: What SaveHalla shows
+      description: The text at the top of the Status screen. For a problem with one game, also the text that its Details button shows. A screenshot is fine.
+    validations:
+      required: false
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        A log helps most if you get it immediately after the problem. Connect the device to a computer with [adb](https://developer.android.com/tools/adb), and run this command:
+
+        `adb logcat -d -s SaveHalla SaveHallaHelper sync data update AndroidRuntime:E`
+
+        Read the log before you send it, because issues are public. It can contain the names of your games and apps, and some lines of other apps. Remove what you do not want to share.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
     id: context
     attributes:
       label: Additional Context
-      description: Any other context, screenshots, or logs that might help.
+      description: Any other context or screenshots that might help.
     validations:
       required: false
