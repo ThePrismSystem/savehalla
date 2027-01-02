@@ -12,6 +12,10 @@ internal fun idsOf(target: GameTarget): List<String> =
         .filter { it.length >= MIN_ID }
         .distinct()
 
+/** Whether one of [owners], the IDs on a card, is this game's. */
+internal fun GameTarget.owns(owners: List<String>): Boolean =
+    owners.any { owner -> idsOf(this).any { owner.equals(it, ignoreCase = true) } }
+
 /** Whether the file at [path] is the game's alone. A card or shared volume can hold other games' saves too. */
 internal fun EmulatorDefinition.isOnlyOf(
     target: GameTarget,

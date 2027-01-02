@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.match.isArchive
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 
 /**
  * A core in RetroArch's core folder, what it calls itself, and what its info file says: the [systems] it plays,
@@ -92,9 +93,7 @@ internal class InstalledCores(
 
     private suspend fun all(): List<InstalledCore> =
         read ?: access
-            .walk(config.coresDir, 1)
-            ?.entries
-            .orEmpty()
+.entriesIn(config.coresDir)
             .mapNotNull { RetroArchHistory.coreName(it.path) }
             .sorted()
             .mapNotNull { core ->
@@ -104,9 +103,7 @@ internal class InstalledCores(
     /** The play time logs, newest first. RetroArch writes one when a game closes (runtime_file.c). */
     private suspend fun playLogs(): List<FileEntry> =
         logs ?: access
-            .walk(config.playLogDir, 2)
-            ?.entries
-            .orEmpty()
+.entriesIn(config.playLogDir, 2)
             .filter { !it.isDirectory && it.path.endsWith(LOG_SUFFIX) }
             .sortedByDescending { it.mtimeMs }
             .also { logs = it }

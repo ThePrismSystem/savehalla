@@ -108,10 +108,10 @@ private suspend fun SaveRootAccess.firstLooks(
                 read(
                     look.setting.file,
                 )?.let(look.setting::values).orEmpty().mapNotNull(DocumentTree::settingPath)
-            offMissingCard(folders)?.let { throw cardOut(definition, it) }
+            requireCards(definition, folders)
             val name = Regex(look.files)
             folders.map { it.trimEnd('/') }.flatMap { folder ->
-                val files = walk(folder, 1)?.entries.orEmpty().filter { !it.isDirectory && name.matches(it.path) }
+                val files = entriesIn(folder).filter { !it.isDirectory && name.matches(it.path) }
                 files.map { it.path to "$folder/${it.path}" }
             }
         }
@@ -150,7 +150,7 @@ private suspend fun SaveRootAccess.gameNands(
     settings: Map<String, String>,
 ): Map<String, String> {
     val nands = DolphinNands.named(settings)
-    offMissingCard(nands.values.toList())?.let { throw cardOut(definition, it) }
+    requireCards(definition, nands.values.toList())
     return nands
         .map { (id, nand) -> DolphinNands.redirects(id, nand, walk(DolphinNands.titlesIn(nand), 2)) }
         .fold(emptyMap()) { all, more -> all + more }
@@ -167,7 +167,7 @@ private suspend fun SaveRootAccess.gameCards(
                 DolphinCards.listedAs(card, file) to path
             }
         }
-    offMissingCard(cards.map { it.second })?.let { throw cardOut(definition, it) }
+    requireCards(definition, cards.map { it.second })
     return cards.filter { (_, path) -> exists(path) }.toMap()
 }
 

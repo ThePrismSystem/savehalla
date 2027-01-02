@@ -130,7 +130,7 @@ object SaveLocator {
         owners: List<String>?,
     ): Boolean =
         SHARED_VOLUMES[target.game.platform]?.matches(file) == true ||
-            owners.orEmpty().any { owner -> idsOf(target).any { owner.equals(it, ignoreCase = true) } }
+            target.owns(owners.orEmpty())
 
     /**
      * [target] with its saves named after the disc last played, for a set whose discs each have a
@@ -162,11 +162,10 @@ object SaveLocator {
         files: List<String>,
         cards: Map<String, List<String>>,
     ): List<String> {
-        val ids = idsOf(target)
         return files.filter { path ->
             isNamedFor(target, path) ||
                 FlycastCards.isOf(target, path) ||
-                cards[path].orEmpty().any { owner -> ids.any { owner.equals(it, ignoreCase = true) } }
+                target.owns(cards[path].orEmpty())
         }
     }
 }

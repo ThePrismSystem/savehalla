@@ -14,6 +14,7 @@ import io.github.theprismsystem.savehalla.core.retroarch.CoreGroup
 import io.github.theprismsystem.savehalla.core.retroarch.CorePlan
 import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 import io.github.theprismsystem.savehalla.core.sync.missingCard
 import io.github.theprismsystem.savehalla.core.sync.readSettings
 import io.github.theprismsystem.savehalla.core.sync.requireChosen
@@ -221,9 +222,7 @@ class FileSavePlanner(
     /** When each file in [folder] was last changed, without the empty ones. */
     private suspend fun timesIn(folder: String): Map<String, Long> =
         access
-            .walk(folder, 1)
-            ?.entries
-            .orEmpty()
+.entriesIn(folder)
             .filter { it.size > 0 }
             .associate { it.path to it.mtimeMs }
 

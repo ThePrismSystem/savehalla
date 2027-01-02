@@ -8,7 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.isOf
 import io.github.theprismsystem.savehalla.core.backup.packedIn
-import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.holds
@@ -33,7 +33,7 @@ internal sealed class SaveArea(
     protected fun isStateOf(
         path: String,
         target: GameTarget,
-    ): Boolean = definition.stateSlot(path.substringAfterLast('/'), target, path.substringBeforeLast('/', "")) != null
+    ): Boolean = definition.stateSlotAt(path, target) != null
 
     /** Saves named after game IDs, below the save root's [folders], or kept on memory cards. */
     class ById(

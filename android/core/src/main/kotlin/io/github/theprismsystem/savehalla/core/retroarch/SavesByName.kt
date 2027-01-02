@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.LocalGame
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 
 /**
  * A save or state last changed at [mtimeMs]. RetroArch names the folder of each after the core, unless the
@@ -25,9 +26,7 @@ internal class SavesByName(
     private suspend fun filesIn(folder: String): List<FileEntry> =
         listed.getOrPut(folder) {
             access
-                .walk(folder, SORTED_DEPTH)
-                ?.entries
-                .orEmpty()
+.entriesIn(folder, SORTED_DEPTH)
                 .filter { !it.isDirectory && SaveClaims.hasSaveName(it.path) }
         }
 

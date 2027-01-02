@@ -12,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
 import io.github.theprismsystem.savehalla.core.definitions.isDolphinSettingsOf
 import io.github.theprismsystem.savehalla.core.definitions.preferenceValue
 import io.github.theprismsystem.savehalla.core.definitions.readOptions
+import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import java.nio.file.Files
 
 /** The run as sigil needs it: the root's files and the options the definition reads for [games]. */
@@ -93,10 +94,15 @@ internal suspend fun SaveRootAccess.gameSettings(
 
 /** The INI files directly in [folder], name to text. */
 internal suspend fun SaveRootAccess.settingsFiles(folder: String): Map<String, String> =
-    walk(folder, 1)
-        ?.entries
-        .orEmpty()
-        .filter { !it.isDirectory && it.path.endsWith(".ini") }
+    textsIn(folder) { !it.isDirectory && it.path.endsWith(".ini") }
+
+/** The text of each file directly in [folder] that is [wanted], by its name. */
+private suspend fun SaveRootAccess.textsIn(
+    folder: String,
+    wanted: (FileEntry) -> Boolean,
+): Map<String, String> =
+    entriesIn(folder)
+        .filter(wanted)
         .mapNotNull { entry -> readText("$folder/${entry.path}")?.let { entry.path to it } }
         .toMap()
 
@@ -118,10 +124,5 @@ private suspend fun SaveRootAccess.shippedSettings(
 ): Map<String, String> {
     val folder = definition.gameSettings?.shipped?.let { PathTemplate.resolve(it, pkg) } ?: return emptyMap()
     val ids = games.mapNotNull { it.game.identity?.saveId }.toSet()
-    return walk(folder, 1)
-        ?.entries
-        .orEmpty()
-        .filter { entry -> ids.any { isDolphinSettingsOf(entry.path, it) } }
-        .mapNotNull { entry -> readText("$folder/${entry.path}")?.let { entry.path to it } }
-        .toMap()
+    return textsIn(folder) { entry -> ids.any { isDolphinSettingsOf(entry.path, it) } }
 }
