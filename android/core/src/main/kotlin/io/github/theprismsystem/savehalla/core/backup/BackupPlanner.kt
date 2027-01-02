@@ -178,7 +178,7 @@ class BackupPlanner(
             .filter { (_, entry) -> !entry.isDirectory }
             .mapNotNull { (path, _) ->
                 definition
-                    .stateSlot(path.substringAfterLast('/'), target, folder = path.substringBeforeLast('/', ""))
+                    .stateSlotAt(path, target)
                     ?.let { (_, slot) -> path to slot }
             }.toMap()
 
@@ -232,3 +232,9 @@ fun EmulatorDefinition.stateSlot(
             }
         }
 }
+
+/** As [stateSlot], for the file at [path] below the save root. */
+fun EmulatorDefinition.stateSlotAt(
+    path: String,
+    target: GameTarget,
+): Pair<StateRule, Int>? = stateSlot(path.substringAfterLast('/'), target, folder = path.substringBeforeLast('/', ""))

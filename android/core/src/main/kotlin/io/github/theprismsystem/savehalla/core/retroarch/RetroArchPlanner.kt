@@ -6,15 +6,12 @@ import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
-import io.github.theprismsystem.savehalla.core.helper.FolderGrants
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
-import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
-import io.github.theprismsystem.savehalla.core.sync.missingCard
-import io.github.theprismsystem.savehalla.core.sync.reaches
+import io.github.theprismsystem.savehalla.core.sync.entriesIn
 
 /**
  * One core's games, synced as an emulator of their own: [definition] has the core as its layout and
@@ -82,7 +79,7 @@ class RetroArchPlanner(
         // RetroArch's default folders are on shared storage once it may write there.
         val shared = "${PathTemplate.SHARED}/$HOME"
         val home = if (access.exists(shared)) shared else root
-        val folders = SetFolders(pkg)
+        val folders = SetFolders(access, pkg)
 
         suspend fun parse(own: List<String>): RetroArchConfig {
             val texts = listOf(text) + own
@@ -99,7 +96,7 @@ class RetroArchPlanner(
         val leftOut = mutableMapOf<String, LeftOut>()
         guesses.filterValues { it == CoreGuess.OtherFolder }.keys.associateWithTo(leftOut) { LeftOut.NO_CORE_FOLDER }
         val libraries = Libraries(config.infoDir)
-        val files = CoreFiles(config)
+        val files = CoreFiles(access, config)
         val placed =
             games.mapNotNull { game ->
                 val played = cores[game.path]
@@ -172,68 +169,6 @@ class RetroArchPlanner(
             }.toMap()
     }
 
-    /** The folders the settings name for saves and states, each looked at once. */
-    private inner class SetFolders(
-        private val pkg: String,
-    ) {
-        private val usable = HashMap<String, Boolean>()
-        private var granted: FolderGrants? = null
-        private var asked = false
-
-        /** The folders RetroArch can't use, by the one it uses instead of each. */
-        val notes = LinkedHashMap<String, String>()
-
-        /** The folders RetroArch uses instead of the ones it can't. */
-        val standIns: Set<String> get() = notes.values.toSet()
-
-        /** Notes which folders [config], read from [texts], has in place of those RetroArch can't use. */
-        suspend fun note(
-            texts: List<String>,
-            config: RetroArchConfig,
-        ) = texts.map(RetroArchConfig::values).forEach { set ->
-            RetroArchConfig.SAVED_TO.zip(listOf(config.saves, config.states)).forEach { (key, used) ->
-                val value = set[key]?.takeUnless { isUsable(it) } ?: return@forEach
-                notes.getOrPut(DocumentTree.toPath(value) ?: value) { used.folder ?: BESIDE_THE_GAME }
-            }
-        }
-
-        /** The SD cards the games' folders are on that aren't in. */
-        val missingCards = LinkedHashSet<String>()
-
-        /**
-         * Whether [folder] is on an SD card that isn't in. What it holds is there again once the card is, and
-         * what another folder has may be old.
-         */
-        suspend fun isOnMissingCard(folder: String): Boolean =
-            access.missingCard(folder)?.also { missingCards += it } != null
-
-        private suspend fun grants(): FolderGrants? {
-            if (!asked) granted = access.grants(pkg)
-            asked = true
-            return granted
-        }
-
-        /** The values RetroArch ignores: it can't see a folder there (configuration.c, config_load_file). */
-        suspend fun unusableIn(texts: List<String>): Set<String> =
-            texts
-                .flatMap { RetroArchConfig.values(it).entries }
-                .filter { (key, value) -> key in RetroArchConfig.SAVED_TO && !isUsable(value) }
-                .map { it.value }
-                .toSet()
-
-        private suspend fun isUsable(value: String): Boolean =
-            usable.getOrPut(value) {
-                val path = DocumentTree.toPath(value)
-                when {
-                    // The content's folder, the default one and those below the config's own aren't chosen folders.
-                    value.isEmpty() || value == "default" || value.startsWith(":") || path == null -> true
-                    access.missingCard(path) != null -> true
-                    grants()?.reaches(value) == false -> false
-                    else -> access.exists(path)
-                }
-            }
-    }
-
     private class Placed(
         val game: String,
         val content: String,
@@ -285,9 +220,7 @@ class RetroArchPlanner(
     ): Map<String, PlayedWith> {
         val playlists =
             access
-                .walk(config.playlistDir, 1)
-                ?.entries
-                .orEmpty()
+                .entriesIn(config.playlistDir)
                 .filter { !it.isDirectory && it.path.endsWith(PLAYLIST) }
                 .sortedBy { it.path }
                 .mapNotNull { coresIn("${config.playlistDir}/${it.path}") }
@@ -301,64 +234,6 @@ class RetroArchPlanner(
         } catch (_: FileTooLarge) {
             null
         }
-
-    /**
-     * RetroArch's own files for a core, in `<core>/` in the config folder. The override files are
-     * `<core>.cfg`, `<content folder>.cfg` and `<game>.cfg`, loaded in that order (configuration.c,
-     * config_load_override). The core options are in `.opt` files. Each core's folder is listed
-     * once, and only the files in it are read.
-     */
-    private inner class CoreFiles(
-        private val config: RetroArchConfig,
-    ) {
-        private val dir = config.overridesDir
-        private val listed = HashMap<String, Set<String>>()
-        private val read = HashMap<String, String?>()
-
-        private suspend fun namesIn(library: String): Set<String> =
-            listed.getOrPut(library) {
-                access
-                    .walk("$dir/$library", 1)
-                    ?.entries
-                    .orEmpty()
-                    .filter { !it.isDirectory }
-                    .map { it.path }
-                    .toSet()
-            }
-
-        private suspend fun text(path: String): String? = read.getOrPut(path) { access.readText(path) }
-
-        private fun folderOf(content: String) = content.substringBeforeLast('/').substringAfterLast('/')
-
-        suspend fun overrides(
-            library: String,
-            content: String,
-        ): List<String> {
-            if (!config.overrides) return emptyList()
-            val names = namesIn(library)
-            return listOf(library, folderOf(content), stemOf(content))
-                .map { "$it.cfg" }
-                .filter { it in names }
-                .mapNotNull { text("$dir/$library/$it") }
-        }
-
-        /**
-         * The options that move saves, from the one file RetroArch takes them from (runloop.c,
-         * runloop_init_core_options_path): the game's, its folder's, the core's or the shared one.
-         */
-        suspend fun options(
-            library: String,
-            content: String,
-            files: CoreOptionFiles,
-        ): Map<String, String> {
-            val names = namesIn(library)
-            val own =
-                (if (files.perGame) listOf(stemOf(content), folderOf(content)) else emptyList()) +
-                    (if (files.perCore) listOf(library) else emptyList())
-            val file = own.map { "$it.opt" }.firstOrNull { it in names }?.let { "$dir/$library/$it" } ?: files.shared
-            return text(file)?.let(CoreSaves::optionsIn).orEmpty()
-        }
-    }
 
     private data class Placement(
         val core: String,
@@ -404,7 +279,6 @@ class RetroArchPlanner(
         const val APP_DATA = "{app_data}"
         const val HOME = "RetroArch"
         const val DREAMCAST = "dc"
-        const val BESIDE_THE_GAME = "the game's folder"
 
         /** Where Android mounts an SD card. */
     }
