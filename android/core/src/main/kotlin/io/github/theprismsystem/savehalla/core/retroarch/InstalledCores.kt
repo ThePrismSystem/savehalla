@@ -89,11 +89,12 @@ internal sealed interface CoreGuess {
 internal class InstalledCores(
     private val access: SaveRootAccess,
     private val config: RetroArchConfig,
+    private val answers: CoreAnswers,
 ) {
     private var read: List<InstalledCore>? = null
     private var logs: List<FileEntry>? = null
 
-    private suspend fun all(): List<InstalledCore> =
+    suspend fun all(): List<InstalledCore> =
         read ?: access
             .entriesIn(config.coresDir)
             .mapNotNull { RetroArchHistory.coreName(it.path) }
@@ -130,7 +131,6 @@ internal class InstalledCores(
     suspend fun coreOf(
         game: LocalGame,
         saved: List<SavedFile>,
-        answers: CoreAnswers,
         isShared: (InstalledCore) -> Boolean = { false },
     ): CoreGuess? {
         val able = all().filter { it.plays(game.platform) }

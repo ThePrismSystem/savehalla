@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
 import io.github.theprismsystem.savehalla.core.backup.SaveLocator
 import io.github.theprismsystem.savehalla.core.backup.SyncStep
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.plays
 import io.github.theprismsystem.savehalla.core.library.GameReader
@@ -43,12 +44,13 @@ internal class SavedGames(
 
     /**
      * Notes the games with saves in [areas], those at the paths [waiting], and when they can come down, those of
-     * the saves RomM has. Also notes the saves that no game is known for, those [withoutGame] included.
+     * the saves RomM has. Also notes the saves that no game is known for, those that are [unknown] to the planner
+     * included.
      */
     fun find(
         areas: List<SaveArea>,
         waiting: Set<String> = emptySet(),
-        withoutGame: List<String> = emptyList(),
+        unknown: UnknownNames = UnknownNames(),
     ) {
         val others = shelf.all.filter { it.path in waiting }
         val here = (areas.flatMap(::gamesIn) + others).distinctBy { it.path }.mapNotNull(shelf::open)
@@ -63,7 +65,7 @@ internal class SavedGames(
         shelf.all.filter { GameKey(pkg, it.path) in synced }.forEach(shelf::open)
         val paths = both.map { it.path }.toSet()
         shelf.save(pkg, paths, away = paths - here.map { it.path }.toSet())
-        SavesWithoutGame(stores.records, catalog, definition, pkg, shelf.all).note(areas, withoutGame)
+        SavesWithoutGame(stores.records, catalog, definition, pkg, shelf.all).note(areas, unknown)
     }
 
     /** Notes the games with a save that turned up in [area] since [find]. */

@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.retroarch
 
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.stemOf
+import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 
 /**
  * The games among [placed] that RetroArch gives the same files, since it names saves and save states after the
@@ -24,7 +25,7 @@ internal class SharedNames(
         groupBy { folder(it.place).lowercase() to stemOf(it.content).lowercase() }
             .values
             .map { games -> games.map { it.game }.toSet() }
-            .filter { it.size > 1 }
+            .filter { games -> games.distinctBy(DocumentTree::real).size > 1 }
 }
 
 /**

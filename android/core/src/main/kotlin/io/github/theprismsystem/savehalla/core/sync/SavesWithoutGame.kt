@@ -2,7 +2,9 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.SaveClaim
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.backup.UnknownSaves
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -22,11 +24,12 @@ internal class SavesWithoutGame(
 ) {
     /**
      * Notes the games in RomM that only a save here tells of, so the player can see what isn't backed up. Also notes
-     * the names of the other saves without a game: those in [named], those named after a file and those with an ID.
+     * the names of the other saves without a game: those in [named], those named after a file and those with an ID. A
+     * game that synced before is known, though its file is gone.
      */
     fun note(
         areas: List<SaveArea>,
-        named: List<String>,
+        named: UnknownNames,
     ) {
         val left =
             areas.filterIsInstance<SaveArea.ById>().associate { area ->
@@ -35,9 +38,20 @@ internal class SavesWithoutGame(
             }
         val missing = left.flatMap { (claims, those) -> ownerless(claims, those) }.distinct().sorted()
         val unknown = left.values.flatten().filter { claim -> onPlatforms.none { it.isNamedBy(claim) } }
-        val others = (named + namedForNone(areas) + unknown.mapNotNull(UnknownSaves::nameOf)).distinct().sorted()
-        records.noteLists(pkg, missing, others)
+        val others = named.withoutGame + namedForNone(areas) + unknown.mapNotNull(UnknownSaves::nameOf)
+        val synced = syncedNames()
+        val withoutGame = others.distinct().filter { it.lowercase() !in synced }.sorted()
+        records.noteLists(pkg, missing, UnknownNames(withoutGame, named.ofOtherSystems))
     }
+
+    private fun syncedNames(): Set<String> =
+        records
+            .read()
+            .games
+            .filter { (key, game) -> key.pkg == pkg && game.contentHash != null }
+            .keys
+            .map { stemOf(it.path).lowercase() }
+            .toSet()
 
     /** The names of the saves in the [areas] named after games' files that no game here has. */
     private fun namedForNone(areas: List<SaveArea>): List<String> {
@@ -49,7 +63,7 @@ internal class SavesWithoutGame(
         }
     }
 
-    private val onPlatforms get() = definition.platforms.flatMap(catalog::onPlatform).distinct()
+    private val onPlatforms by lazy { definition.platforms.flatMap(catalog::onPlatform).distinct() }
 
     /** The titles of the RomM games named by [left], unless another save of theirs in [claims] has an owner. */
     private fun ownerless(
@@ -62,24 +76,22 @@ internal class SavesWithoutGame(
             }.map { it.title }
 }
 
-/** Notes the games of [pkg] [withoutFile] and its [savesWithoutGame], unless they are as noted before. */
+/** Notes the games of [pkg] [withoutFile] and its other [saves], unless they are as noted before. */
 private fun JsonFileStore<SyncRecords>.noteLists(
     pkg: String,
     withoutFile: List<String>,
-    savesWithoutGame: List<String>,
+    saves: UnknownNames,
 ) {
     fun Map<String, List<String>>.with(names: List<String>) = if (names.isEmpty()) this - pkg else this + (pkg to names)
+
+    fun SyncRecords.noted() =
+        copy(
+            withoutFile = this.withoutFile.with(withoutFile),
+            savesWithoutGame = savesWithoutGame.with(saves.withoutGame),
+            savesOfOtherSystems = savesOfOtherSystems.with(saves.ofOtherSystems),
+        )
     val now = read()
-    val games = now.withoutFile.with(withoutFile)
-    val saves = now.savesWithoutGame.with(savesWithoutGame)
-    if (games != now.withoutFile || saves != now.savesWithoutGame) {
-        update {
-            it.copy(
-                withoutFile = it.withoutFile.with(withoutFile),
-                savesWithoutGame = it.savesWithoutGame.with(savesWithoutGame),
-            )
-        }
-    }
+    if (now.noted() != now) update { it.noted() }
 }
 
 internal fun CatalogRom.isNamedBy(claim: SaveClaim): Boolean {

@@ -124,7 +124,11 @@ class RetroArchConfigTest {
     fun anEmptyHistoryPathFallsBackToTheHistoryFolder() {
         val config =
             parse("content_history_path = \"\"\ncontent_history_directory = \"/storage/emulated/0/RA/history\"\n")
-        assertEquals(listOf("/storage/emulated/0/RA/history/content_history.lpl"), config.historyFiles)
+        // Without a path, RetroArch sets the default one after it.
+        assertEquals(
+            listOf("/storage/emulated/0/RA/history/content_history.lpl") + defaultHistory,
+            config.historyFiles,
+        )
     }
 
     @Test

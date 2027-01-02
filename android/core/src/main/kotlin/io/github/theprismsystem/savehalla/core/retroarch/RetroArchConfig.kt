@@ -163,7 +163,8 @@ data class RetroArchConfig(
 
         /**
          * A folder that the player set wins over the file (configuration.c, config_load_file), though older versions
-         * did that the other way round. Newer ones have the default file in the playlists' `builtin` folder.
+         * did that the other way round. Without a path, both use the default file, which newer ones have in
+         * the playlists' `builtin` folder.
          */
         private fun historyFiles(
             settings: Settings,
@@ -171,8 +172,9 @@ data class RetroArchConfig(
             appData: String,
         ): List<String> {
             val folder = settings.folder(HISTORY_FOLDER, "")?.takeIf { it.isNotEmpty() }
-            val set = listOfNotNull(folder?.let { "$it/$HISTORY" }, settings.file("content_history_path"))
-            return set.ifEmpty { listOf("$playlists/builtin/$HISTORY", "$appData/$HISTORY") }
+            val path = settings.file("content_history_path")
+            return listOfNotNull(folder?.let { "$it/$HISTORY" }) +
+                (path?.let(::listOf) ?: listOf("$playlists/builtin/$HISTORY", "$appData/$HISTORY"))
         }
 
         private fun cloudSync(

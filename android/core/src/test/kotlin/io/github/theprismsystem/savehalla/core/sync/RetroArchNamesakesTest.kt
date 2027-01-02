@@ -5,6 +5,9 @@ import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.SavePlace
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
+import io.github.theprismsystem.savehalla.core.retroarch.Placed
+import io.github.theprismsystem.savehalla.core.retroarch.Placement
+import io.github.theprismsystem.savehalla.core.retroarch.SharedNames
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -204,5 +207,84 @@ class RetroArchNamesakesTest : RetroArchSyncFixture() {
                 .leftOut.values
                 .toSet(),
         )
+    }
+
+    private fun playStation(vararg played: File): () -> SyncResult {
+        retroArchGame()
+        File(raData, "info/pcsx_rearmed_libretro.info").writeText("corename = \"PCSX-ReARMed\"\n")
+        history(*played.map { it to "pcsx_rearmed" }.toTypedArray())
+        write("saves/PCSX-ReARMed/Crash.srm", under = ra)
+        val systems =
+            retroarch.copy(
+                platforms = listOf("psx"),
+                extensions = mapOf("psx" to listOf("cue", "m3u", "chd", "img")),
+            )
+        return { sync(listOf(dolphin, systems), forPackage = raPkg) }
+    }
+
+    private fun psx(
+        name: String,
+        text: String,
+    ) = File(games, name).also {
+        it.writeText(text)
+        identities[name] = GameIdentity("psx", "SCUS-94900", "SCUS-94900", "SCUS-94900", 0)
+    }
+
+    /** RetroArch's scan of a folder lists the tracks of a disc too. */
+    @Test
+    fun theFilesOfADiscAreNoOtherGame() {
+        roms += rom(30, "SCUS-94900", platform = "psx")
+        val track = File(games, "Crash.bin").apply { writeText("track") }
+        val cue = psx("Crash.cue", "FILE \"Crash.bin\" BINARY\n")
+        playStation(track, cue)()
+        assertEquals(listOf(30), saves.map { it.romId })
+        assertEquals(emptyMap(), records.read().leftOut)
+    }
+
+    @Test
+    fun aDiscSheetThatIsListedForItsImageIsNoOtherGame() {
+        roms += rom(30, "SCUS-94900", platform = "psx")
+        val image = psx("Crash.img", "disc")
+        val sheet = File(games, "Crash.ccd").apply { writeText("[CloneCD]") }
+        playStation(image, sheet)()
+        assertEquals(listOf(30), saves.map { it.romId })
+    }
+
+    /** Nothing tells which tracks it has, so the file beside it proves no other game. */
+    @Test
+    fun aDiscSheetThatCantBeReadProvesNoOtherGame() {
+        roms += rom(30, "SCUS-94900", platform = "psx")
+        val track = File(games, "Crash.bin").apply { writeText("track") }
+        val cue = psx("Crash.cue", "FILE \"Crash.bin\" BINARY\n")
+        val run = playStation(track, cue)
+        run()
+        saves.clear()
+        write("saves/PCSX-ReARMed/Crash.srm", "played on", under = ra)
+        unreadable += cue.name
+        cue.setReadable(false)
+        run()
+        assertEquals(listOf(30), saves.map { it.romId })
+    }
+
+    @Test
+    fun aFileBesideASheetThatDoesntNameItIsAnotherGame() {
+        roms += rom(30, "SCUS-94900", platform = "psx")
+        val other = File(games, "other/Crash.bin").apply { parentFile.mkdirs() }.apply { writeText("another game") }
+        val cue = psx("Crash.cue", "FILE \"Crash (Track 1).bin\" BINARY\n")
+        playStation(other, cue)()
+        assertEquals(emptyList(), saves)
+    }
+
+    /** `/sdcard` is a link to the shared storage. */
+    @Test
+    fun oneFileUnderTwoNamesIsOneGame() {
+        val placed = { path: String ->
+            val place = Placement("mgba", "/saves/mGBA", "/states/mGBA", emptyMap())
+            Placed(path, path, place)
+        }
+        val two = listOf("/storage/emulated/0/gba/Quest.gba", "/sdcard/gba/Quest.gba").map(placed)
+        assertEquals(emptyList(), SharedNames(two).saves)
+        assertEquals(emptySet(), SharedNames(two).states)
+        assertEquals(1, SharedNames(two + placed("/storage/1234/Quest.gba")).saves.size)
     }
 }

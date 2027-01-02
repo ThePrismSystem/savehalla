@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
@@ -104,7 +105,7 @@ internal class GroupedRun(
         val plan = corePlan(stores, model, at, watch, findWaiting = true)
         if (plan !is CorePlan.Groups) return plan
         val before = savedGames()
-        findGames(placesOf(plan), plan.waiting, plan.withoutGame)
+        findGames(placesOf(plan), plan.waiting, plan.unknown)
         val new = savedGames() - before - plan.waiting
         // The ID of a game can tell that it is of a part, and may have been read only now.
         val again = plan.noCore.any { it in new } || definition.parts.isNotEmpty()
@@ -126,7 +127,7 @@ internal class GroupedRun(
     private suspend fun findGames(
         places: List<SyncPlace>,
         waiting: Set<String>,
-        withoutGame: List<String>,
+        unknown: UnknownNames,
     ) {
         val areas =
             places.map { place ->
@@ -139,7 +140,7 @@ internal class GroupedRun(
             definition,
             pkg,
             stores.searchFor(pkg, catalog.cached(), runner.backup.step),
-        ).find(areas, waiting, withoutGame)
+        ).find(areas, waiting, unknown)
     }
 }
 

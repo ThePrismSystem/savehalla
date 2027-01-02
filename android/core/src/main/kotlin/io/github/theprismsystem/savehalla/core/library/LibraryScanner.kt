@@ -259,7 +259,7 @@ private val NO_GAMES = setOf("downloaded_media", "dev_flash")
 private fun isPrivate(dir: File) = dir.parentFile?.name == "Android" && dir.name in setOf("data", "obb")
 
 /** The files a playlist, cue sheet or gdi names, and the tracks of the sheets a playlist names. */
-private fun referencedBy(file: File): List<String> =
+internal fun referencedBy(file: File): List<String> =
     if (file.extension.equals("m3u", ignoreCase = true)) {
         val entries = file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val listed = entries.map { File(file.parentFile, it) }

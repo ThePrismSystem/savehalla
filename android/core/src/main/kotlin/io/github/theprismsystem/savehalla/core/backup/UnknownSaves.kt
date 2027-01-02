@@ -4,6 +4,12 @@ import io.github.theprismsystem.savehalla.core.definitions.asciiOfHex
 import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 
+/** What saves without a known game are called: those [withoutGame], and those [ofOtherSystems] than SaveHalla syncs. */
+data class UnknownNames(
+    val withoutGame: List<String> = emptyList(),
+    val ofOtherSystems: List<String> = emptyList(),
+)
+
 /** What to call the saves of games that SaveHalla doesn't know. */
 object UnknownSaves {
     /**

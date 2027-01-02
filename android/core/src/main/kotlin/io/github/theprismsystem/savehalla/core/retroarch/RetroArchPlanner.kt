@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.retroarch
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.PathTemplate
@@ -63,7 +64,7 @@ sealed interface CorePlan {
         /** The names of games with save states that belong to more than one. Those states don't sync. */
         val sharedStates: Set<String> = emptySet(),
         /** The names of the saves that no game in the library has, when the planner looks for them. */
-        val withoutGame: List<String> = emptyList(),
+        val unknown: UnknownNames = UnknownNames(),
     ) : CorePlan
 }
 
@@ -98,13 +99,21 @@ class RetroArchPlanner(
         val saves = SavesByName(access, config)
         val libraries = Libraries(access, config.infoDir)
         val named = cores(config, history.orEmpty())
-        val listed = named - elsewhere(games.filter { it.path !in history.orEmpty() }, named, pkg, saves, libraries)
-        val guesses = guessed(games, listed, pkg, saves, answers.takeIf { history != null } ?: CoreAnswers())
+        val installed = InstalledCores(access, config, answers.takeIf { history != null } ?: CoreAnswers())
+        val doubted = elsewhere(games.filter { it.path !in history.orEmpty() }, named, pkg, saves, libraries)
+        val all = guessed(games, named - doubted, pkg, saves, installed)
+        // A save in the folder of a core that doesn't play the game is another game's.
+        val guesses = all.filter { (path, guess) -> path !in doubted || guess is CoreGuess.Known }
+        val listed = named - doubted.intersect(guesses.keys)
         val cores = listed + guesses.known()
         val placer = Placer(access, config, libraries, ::parse)
         val placed = games.mapNotNull { game -> cores[game.path]?.let { placer.place(game.path, it) } }
-        val sharing = SharedNames(placed + strangers(placed, listed).mapNotNull { placer.place(it.key, it.value) })
+        val sharing =
+            SharedNames(
+                placed + OtherGames(access).namedAs(placed, listed).mapNotNull { placer.place(it.key, it.value) },
+            )
         val noCore = games.map { it.path }.toSet() - placed.map { it.game }.toSet()
+        val others = OtherSystems(definition, installed, listed)
         return CorePlan.Groups(
             groupsOf(placed, sharing.states, definition, folders),
             noCore,
@@ -118,7 +127,7 @@ class RetroArchPlanner(
             played = history.orEmpty().keys.toList(),
             sharedNames = sharing.saves,
             sharedStates = placed.filter { it.game in sharing.states && saves.hasState(it) }.names(),
-            withoutGame = if (findWaiting) saves.withoutGame(games, placed) else emptyList(),
+            unknown = if (findWaiting) saves.unknown(games, placed, others) else UnknownNames(),
         )
     }
 
@@ -135,7 +144,8 @@ class RetroArchPlanner(
 
     /**
      * The [games] that [named] has only a playlist's core for, while their save is in the folder of another core. The
-     * player can have used that one before the history began, and the playlist's core doesn't read the save.
+     * player can have used that one before the history began, and the playlist's core doesn't read the save. Or the
+     * save is of a game of another system with the same name.
      */
     private suspend fun elsewhere(
         games: List<LocalGame>,
@@ -150,21 +160,6 @@ class RetroArchPlanner(
                 val library = libraries.nameOf(named.getValue(path).core)
                 library != null && files.all { !it.coreFolder.isNullOrEmpty() && it.coreFolder != library }
             }.keys
-
-    /** The games in [listed] named as one of [placed] that the library doesn't have. An old entry has no file. */
-    private suspend fun strangers(
-        placed: List<Placed>,
-        listed: Map<String, PlayedWith>,
-    ): List<Map.Entry<String, PlayedWith>> {
-        val known = placed.map { it.game }.toSet()
-        val names = placed.names().map { it.lowercase() }.toSet()
-        return listed.entries.filter { (path, played) ->
-            path !in known &&
-                stemOf(played.contentOf(path)).lowercase() in names &&
-                path.startsWith("/") &&
-                access.exists(path)
-        }
-    }
 
     private fun List<Placed>.names(): Set<String> = map { stemOf(it.content) }.toSet()
 
@@ -195,18 +190,17 @@ class RetroArchPlanner(
         listed: Map<String, PlayedWith>,
         pkg: String,
         saves: SavesByName,
-        answers: CoreAnswers,
+        installed: InstalledCores,
     ): Map<String, CoreGuess> {
         val games = all.filter { it.path !in listed }
         val namesakes = Namesakes(all, listed, saves.config)
         val known = { game: LocalGame -> pkg in game.savedIn }
         val files = saves.of(if (findWaiting) games else games.filter(known))
-        val installed = InstalledCores(access, saves.config)
         return games
             .filter { it.path in files || known(it) }
             .mapNotNull { game ->
                 installed
-                    .coreOf(game, files[game.path].orEmpty(), answers) { namesakes.couldOwn(game, it) }
+                    .coreOf(game, files[game.path].orEmpty()) { namesakes.couldOwn(game, it) }
                     ?.let { namesakes.settle(game, it) }
                     ?.namedAs(game, files[game.path].orEmpty())
                     ?.let { game.path to it }

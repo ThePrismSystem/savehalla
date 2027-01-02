@@ -59,6 +59,8 @@ data class SyncRecords(
      * of the game's file, or the ID of the game. RomM can lack those games too.
      */
     val savesWithoutGame: Map<String, List<String>> = emptyMap(),
+    /** As [savesWithoutGame], those of systems that SaveHalla doesn't sync for the emulator. */
+    val savesOfOtherSystems: Map<String, List<String>> = emptyMap(),
     /** Emulator packages whose save folder has never been there, as before their first start. */
     val notSetUp: Set<String> = emptySet(),
     /** The hash of each save whose upload failed last time. RomM can have stored it all the same. */

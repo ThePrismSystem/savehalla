@@ -1,6 +1,7 @@
 package io.github.theprismsystem.savehalla.core.retroarch
 
 import io.github.theprismsystem.savehalla.core.backup.SaveClaims
+import io.github.theprismsystem.savehalla.core.backup.UnknownNames
 import io.github.theprismsystem.savehalla.core.backup.UnknownSaves
 import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -58,16 +59,22 @@ internal class SavesByName(
         filesIn(of.place.states).any { stemOf(of.content) in SaveClaims.stemsIn(it.path) }
 
     /**
-     * The names of the saves that none of [games] has, and no file in an archive, as [placed] tells. Only in a folder
-     * of RetroArch's own: beside the games, other files look like saves.
+     * The names of the saves that none of [games] has, and no file in an archive, as [placed] tells, with those of
+     * [others] apart. Only in a folder of RetroArch's own: beside the games, other files look like saves.
      */
-    suspend fun withoutGame(
+    suspend fun unknown(
         games: List<LocalGame>,
         placed: List<Placed>,
-    ): List<String> {
-        val folder = config.saves.folder?.takeUnless { config.saves.inContentDir } ?: return emptyList()
+        others: OtherSystems,
+    ): UnknownNames {
+        val folder = config.saves.folder?.takeUnless { config.saves.inContentDir } ?: return UnknownNames()
         val known = (games.flatMap(::namesOf) + placed.map { stemOf(it.content) }).toSet()
-        return UnknownSaves.withoutGame(filesIn(folder), known)
+        val folders = if (config.saves.byCore) others.folders() else emptySet()
+        val names = others.names()
+        val (theirs, rest) =
+            filesIn(folder).partition { it.path.substringBeforeLast('/', "").substringAfterLast('/') in folders }
+        val (played, missing) = UnknownSaves.withoutGame(rest, known).partition { it.lowercase() in names }
+        return UnknownNames(missing, (UnknownSaves.withoutGame(theirs, emptySet()) + played).distinct().sorted())
     }
 
     private companion object {
