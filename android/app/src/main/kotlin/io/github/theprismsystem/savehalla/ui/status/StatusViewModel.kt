@@ -89,6 +89,8 @@ class StatusViewModel(
             state.copy(details = details(state.needs + state.games, copies))
         }.combine(graph.uploadingGame) { state, path ->
             state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
+        }.combine(graph.helperProblem) { state, problem ->
+            state.copy(helperProblem = problem)
         }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
@@ -207,7 +209,9 @@ class StatusViewModel(
         row.pkg?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
     }
 
-    fun startHelper() = StartHelperWorker.enqueue(getApplication())
+    /** Starts the helper the player's usual way, or by [starter]. */
+    fun startHelper(starter: String? = null) =
+        StartHelperWorker.enqueue(getApplication(), byPlayer = true, starter = starter)
 
     private companion object {
         const val TICK_MS = 5_000L

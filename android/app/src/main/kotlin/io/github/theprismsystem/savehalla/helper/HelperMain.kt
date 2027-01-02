@@ -50,8 +50,9 @@ object HelperMain {
                 exitProcess(EXIT_TAKEN)
             }
         Log.i(TAG, "Helper $version started by $starter, serving UID $appUid")
-        val known =
-            DefinitionLoader.loadAll(ownDefinitions()).flatMap { it.packages }.toSet() + BuildConfig.APPLICATION_ID
+        val emulators = DefinitionLoader.loadAll(ownDefinitions()).flatMap { it.packages }.toSet()
+        // The device tests use the app's own folder too.
+        val known = if (BuildConfig.DEBUG) emulators + BuildConfig.APPLICATION_ID else emulators
         val server = HelperServer(socket, AppPresence(appUid, ::lookUp), starter, version, known)
         val crash = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->

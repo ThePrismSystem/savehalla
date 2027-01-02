@@ -33,6 +33,8 @@ import io.github.theprismsystem.savehalla.work.SyncGraph
 import io.github.theprismsystem.savehalla.work.catchUp
 import io.github.theprismsystem.savehalla.work.clearSettled
 import io.github.theprismsystem.savehalla.work.ensureHelper
+import io.github.theprismsystem.savehalla.work.noteStart
+import io.github.theprismsystem.savehalla.work.waitsForPlayer
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -96,10 +98,13 @@ class SyncStatusService : Service() {
         while (currentCoroutineContext().isActive) {
             runCatching {
                 // One the player started shows up at once, but running the root command again waits longer each time.
-                val start = starts.isDue(SystemClock.elapsedRealtime())
+                // After a refusal the player has to act first, and asking again could show over a game.
+                val waits = graph.helperProblem.value?.waitsForPlayer() == true
+                val start = !waits && starts.isDue(SystemClock.elapsedRealtime())
                 val launched = if (start) graph.ensureHelper(scope) else graph.launcher(scope).attach()
                 if (launched is LaunchResult.Running) {
                     starts.worked()
+                    graph.noteStart(launched)
                     // One the player started from the firmware's menu.
                     graph.catchUp(scope, launched.hello)
                     follow(launched.session)
@@ -183,7 +188,18 @@ class SyncStatusService : Service() {
         }
     }
 
+    /** Keeps the ongoing notification's line true, also after a store couldn't be read. */
     private suspend fun keepStatus() {
+        while (currentCoroutineContext().isActive) {
+            runCatching { followStatus() }.onFailure { e ->
+                if (e !is Exception || e is CancellationException) throw e
+                Log.w(TAG, "Couldn't read the status; trying again: ${e.forLog()}")
+            }
+            delay(RECONNECT_MS)
+        }
+    }
+
+    private suspend fun followStatus() {
         val ticks = flow { while (true) emit(Unit).also { delay(TICK_MS) } }
         val syncs = WorkManager.getInstance(this).getWorkInfosByTagFlow(SyncEmulatorWorker.TAG)
         combine(syncs, ticks) { jobs, _ ->

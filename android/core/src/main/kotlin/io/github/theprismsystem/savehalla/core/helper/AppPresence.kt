@@ -11,6 +11,13 @@ class AppPresence(
 ) {
     private var last: Int? = startUid
 
+    /**
+     * Whether the helper talks to a client connecting as [peerUid]: only SaveHalla itself. Anything else, root
+     * and the shell included, could read and write emulator data as root. A stranger is refused without a
+     * look at the package list, so it can't keep the helper busy with it.
+     */
+    fun serves(peerUid: Int): Boolean = peerUid == startUid && uid() == peerUid
+
     /** The app's user ID, or null once it's uninstalled, also when it was installed again. */
     @Synchronized
     fun uid(): Int? {

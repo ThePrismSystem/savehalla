@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.helper.HelperMain
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -39,7 +40,7 @@ class HelperStartDeviceTest {
             val launcher = SyncGraph.get(context).launcher(this)
             helper.stop()
             // SELinux hides the emulator's su from apps, as on a phone without root.
-            assertEquals(LaunchResult.NeedsPlayer(StartFile.PATH), launcher.ensureRunning(SU))
+            assertEquals(LaunchResult.NeedsPlayer(StartFile.PATH), launcher.ensureRunning(SU, byPlayer = true))
             helper.startFromTheStartFile(launcher)
         }
 
@@ -55,8 +56,8 @@ class HelperStartDeviceTest {
                     "--starter external --version $OLD_VERSION " +
                     "</dev/null >/dev/null 2>&1 &\n",
             )
-            helper.shell("su 0 sh ${oldStart.path}")
-            helper.await("the old helper") { helper.socket in helper.shell("cat /proc/net/unix") }
+            shell("su 0 sh ${oldStart.path}")
+            helper.await("the old helper") { helper.socket in shell("cat /proc/net/unix") }
             // For a moment, the process that becomes the helper's logcat has the helper's name too.
             var old = ""
             helper.await("one old helper") { helper.ids().singleOrNull()?.also { old = it } != null }
