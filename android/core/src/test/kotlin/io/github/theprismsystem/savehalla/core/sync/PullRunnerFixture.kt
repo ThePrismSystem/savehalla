@@ -10,6 +10,7 @@ import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
+import io.github.theprismsystem.savehalla.core.md5
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -164,12 +165,6 @@ abstract class PullRunnerFixture {
 
     protected fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-
-    protected fun md5(text: String) =
-        java.security.MessageDigest
-            .getInstance("MD5")
-            .digest(text.toByteArray())
-            .joinToString("") { "%02x".format(it) }
 
     protected fun here(vararg paths: String) = SaveFiles(paths.toList())
 

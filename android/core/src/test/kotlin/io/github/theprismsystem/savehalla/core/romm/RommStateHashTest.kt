@@ -1,8 +1,8 @@
 package io.github.theprismsystem.savehalla.core.romm
 
+import io.github.theprismsystem.savehalla.core.md5
 import java.io.File
 import java.nio.file.Files
-import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
@@ -17,9 +17,6 @@ class RommStateHashTest {
     fun cleanUp() {
         dir.deleteRecursively()
     }
-
-    private fun md5(text: String) =
-        MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun zip(vararg entries: Pair<String, String>): File =
         File(dir, "state.p2s").also { file ->
