@@ -13,6 +13,10 @@ All notable changes to SaveHalla are documented in this file. The format follows
   If the helper stops, open SaveHalla and press "Start root helper" first.
 - If you refused root, SaveHalla no longer asks for it again every few minutes. Press "Start root helper" to try
   again.
+- If root does not start the root helper, the Status screen and Settings now have a "Run script as Root" button
+  below the reason.
+- If you replaced the `Android/data` folder of an emulator with a link, SaveHalla now follows the link only to the
+  folder of the same emulator on another storage volume. For other links, it shows an error that says what to do.
 - "Start at boot" in Settings now says what happens if you turn it off.
 - The notification icon is now larger.
 

@@ -429,14 +429,16 @@ package.
   the emulator's folders.
 - The emulator owns those folders and can replace a folder with a symlink after the check. Thus
   the helper opens each folder in the path without links. It makes a new file itself, and sets the
-  owner through the open file. It also refuses a symlink in the place of the emulator's own folder.
+  owner through the open file. It also refuses a symlink in the place of the emulator's own folder,
+  unless it goes to the folder of the same emulator on another storage volume.
 - To see emulators start and close, the helper reads the system event log (`logcat -b events`). It
   also checks `/proc` every 2 seconds, and before SaveHalla writes a save. A process counts as an
   emulator only if it has the user ID of the emulator's package. A copy of the emulator in a second
   Android user or a work profile does not count, because SaveHalla does not read the saves of that
   user.
-- If something ends the helper while it pauses an emulator, the next helper lets that emulator
-  continue.
+- Before the helper pauses an emulator, it notes this in `/dev`, where only root can write. If
+  something ends the helper then, the next helper lets that emulator continue. It does not touch a game
+  that another tool paused.
 
 ### How the helper starts
 
@@ -456,8 +458,10 @@ For the menu, SaveHalla writes `Download/SaveHalla/start-savehalla.sh`. This fil
 starts the helper the same way as the other methods. You choose the file in the menu. SaveHalla
 makes a new file only when you press the button to start the helper. It deletes the file when the
 helper runs, or after 5 minutes. If the helper stops at another time, a notification asks you to open
-SaveHalla and start it. SaveHalla uses this method only if you chose it in the setup, or if the
-device has no other method.
+SaveHalla and start it. SaveHalla uses this method if you chose it in the setup, or if the
+device has no other method. If root does not start the helper, the Status screen and Settings show the
+reason and a Run script as Root button. If the helper then starts from the file, SaveHalla
+continues to use this method.
 
 > [!WARNING]
 > First press the button to start the helper in SaveHalla. Then choose the file immediately. The menu
