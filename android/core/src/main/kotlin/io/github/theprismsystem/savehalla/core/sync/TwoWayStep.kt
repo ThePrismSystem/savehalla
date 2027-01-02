@@ -22,11 +22,12 @@ internal data class TwoWayStep(
 
     fun pulls(): Boolean = save == SyncAction.DOWNLOAD || states.any { it.second == SyncAction.DOWNLOAD }
 
-    /** The conflict over the save, or over [state], with [local] here and what RomM has for it. */
+    /** The conflict over the save, or over [state], with [local] here since [changedAtMs] and what RomM has for it. */
     fun conflict(
         pkg: String,
         state: StateDecision?,
         local: Map<String, FileEntry>,
+        changedAtMs: Long? = local.changedAtMs(),
     ): Conflict {
         val target = decision.target
         val base =
@@ -36,7 +37,7 @@ internal data class TwoWayStep(
                 pkg = pkg,
                 slot = state?.slot,
                 statePath = state?.path,
-                localChangedAtMs = local.changedAtMs(),
+                localChangedAtMs = changedAtMs,
                 local = local,
             )
         val known =

@@ -330,6 +330,40 @@ class BackupRunnerTest {
         )
     }
 
+    /** Sigil restores to such a card only if it's as its last state tells. */
+    @Test
+    fun theStateOfACardThatGamesShareIsKeptWithoutAnUpload() {
+        val (sonic, lunar) = onSharedCard(gshe) to onSharedCard(gale)
+        val unchanged = CollectResult.Collected("unit", "content1", SaveChange.UNCHANGED, byteArrayOf(7))
+        collector.answer(sonic, unchanged)
+        run(plan(sonic))
+        assertEquals(
+            listOf("Bw=="),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
+        collector.answer(lunar, CollectResult.NoSaves(state = byteArrayOf(8)), CollectResult.NoSaves())
+        run(plan(lunar))
+        assertEquals(
+            listOf("CA=="),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
+        run(plan(lunar))
+        assertEquals(
+            listOf("CA=="),
+            records
+                .read()
+                .sigilState.values
+                .toList(),
+        )
+        assertEquals(emptyList(), romm.saves)
+    }
+
     @Test
     fun aComparisonWithRommAlsoFindsSavesOfNoKnownGame() {
         val lunar = onSharedCard(gale)
@@ -337,7 +371,7 @@ class BackupRunnerTest {
         val run = EmulatorRun("org.dolphinemu.dolphinemu", dolphin, "/root", listOf("GC/x"), emptyMap())
         val found = CollectResult.Collected("unit", "content1", SaveChange.CHANGED, byteArrayOf(1), listOf("SONIC"))
         collector.answer(lunar, CollectResult.NoSaves(listOf("SONIC", "LUNAR")), found)
-        assertFalse(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(LocalSave.OTHER, runner.compare(run, plan(lunar), lunar, remote))
         assertEquals(listOf("SONIC", "LUNAR"), records.read().unclaimed.map { it.name })
         assertEquals(
             listOf(dolphin.layout),
@@ -346,7 +380,7 @@ class BackupRunnerTest {
                 .withoutSave.values
                 .toList(),
         )
-        assertTrue(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(LocalSave.SAME, runner.compare(run, plan(lunar), lunar, remote))
         assertEquals(listOf("SONIC"), records.read().unclaimed.map { it.name })
         assertEquals(emptyMap(), records.read().withoutSave)
     }

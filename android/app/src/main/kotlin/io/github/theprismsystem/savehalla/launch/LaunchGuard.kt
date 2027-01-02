@@ -181,6 +181,7 @@ class LaunchGuard(
                     game.conflict,
                     played?.let { graph.nameOf(it.pkg) } ?: game.remote.played?.emulator,
                     game.remote.originDeviceName.takeIf { played == null },
+                    game.isOnSharedCard,
                 )
             },
             graph.settings.read().keepBackups,

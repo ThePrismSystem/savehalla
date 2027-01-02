@@ -39,6 +39,18 @@ class RestoreGuardsTest : PullRunnerFixture() {
         }
     }
 
+    @Test
+    fun theSaveOfAnotherGameWithTheIdIsNotWrittenOverInOneRun() {
+        val live = File(root, gci(gshe))
+        restorer.notes = live.path
+        val other = gshe.copy(game = gshe.game.copy(path = "/g/disc2.iso"), romId = 2)
+        assertEquals(PullOutcome.Pulled, pull(pass))
+        restorer.writes = null
+        assertContains(assertIs<PullOutcome.Failed>(pull(pass, other)).reason, "has the same ID")
+        assertEquals("restored save", live.readText())
+        assertEquals(PullOutcome.Pulled, pull(pass))
+    }
+
     /** A folder card that sigil takes for a missing one gets all of its files anew. */
     @Test
     fun aFolderUnderAnotherSpellingIsNotWrittenInto() {

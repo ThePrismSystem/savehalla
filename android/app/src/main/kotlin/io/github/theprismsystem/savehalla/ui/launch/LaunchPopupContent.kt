@@ -48,6 +48,8 @@ data class LaunchGameUi(
     val conflict: Boolean,
     val rommEmulator: String? = null,
     val rommDevice: String? = null,
+    /** The save here is on a card with other games' saves, so [hereMs] isn't known. */
+    val isOnSharedCard: Boolean = false,
 )
 
 data class LaunchUi(
@@ -119,7 +121,14 @@ private fun Game(
 ) {
     Text(game.title, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium, color = Tokens.Text)
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SlotCard(stringResource(R.string.this_device), game.hereMs, null, now, Modifier.weight(1f))
+        SlotCard(
+            stringResource(R.string.this_device),
+            game.hereMs,
+            null,
+            now,
+            Modifier.weight(1f),
+            noDate = if (game.isOnSharedCard) R.string.slot_shared_card else R.string.slot_empty,
+        )
         SlotCard(
             stringResource(R.string.romm),
             game.rommMs,

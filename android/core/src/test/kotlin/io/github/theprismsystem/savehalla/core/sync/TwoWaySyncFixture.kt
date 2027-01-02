@@ -196,7 +196,7 @@ abstract class TwoWaySyncFixture {
             restorer,
             records,
             settings::read,
-            PullEnvironment(safetyIn(File(dir, "safety")) { NOW }, { NOW }, File(dir, "pull")),
+            PullEnvironment(safetyIn(File(dir, "safety")) { NOW }, { NOW }, File(dir, "pull"), collector = collector),
         )
     protected val twoWay = TwoWaySync(records, TwoWay(source, puller) { it in running })
     protected val runner =

@@ -70,6 +70,20 @@ class LaunchAnswerTest {
     }
 
     @Test
+    fun theNewestSaveComesDownFirst() {
+        val newer = zelda.copy(remote = zelda.remote.copy(updatedAt = "2026-12-24T10:00:00"))
+        val outcomes =
+            runBlocking {
+                answer.act(
+                    Choice.KEEP_ROMM,
+                    LaunchDecision.Offer(listOf(kirby, newer)),
+                    { false },
+                ) { PullOutcome.Pulled }
+            }
+        assertEquals(listOf(newer, kirby), outcomes.map { it.first })
+    }
+
+    @Test
     fun pullsThatDidntComeDownWaitAsConflicts() {
         val failed = PullOutcome.Failed("no space")
         val outcomes =

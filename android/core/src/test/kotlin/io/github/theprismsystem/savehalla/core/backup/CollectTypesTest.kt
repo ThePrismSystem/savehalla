@@ -34,6 +34,16 @@ class CollectTypesTest {
     }
 
     @Test
+    fun noSavesComparesStateByContent() {
+        val none = CollectResult.NoSaves(listOf("SONIC"), byteArrayOf(4))
+        assertEquals(none, CollectResult.NoSaves(listOf("SONIC"), byteArrayOf(4)))
+        assertEquals(none.hashCode(), CollectResult.NoSaves(listOf("SONIC"), byteArrayOf(4)).hashCode())
+        assertNotEquals(none, CollectResult.NoSaves(listOf("SONIC"), byteArrayOf(5)))
+        assertNotEquals(none, CollectResult.NoSaves(state = byteArrayOf(4)))
+        assertNotEquals<Any>(none, collected(byteArrayOf(4)))
+    }
+
+    @Test
     fun requestsOfOtherDiscsOrFoldersDiffer() {
         assertNotEquals(request(null), request(null).copy(discIds = listOf("SCUS-94163")))
         assertNotEquals(request(null), request(null).copy(redirects = mapOf("saves" to "/sd")))
