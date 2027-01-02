@@ -20,6 +20,7 @@ internal class HomeFolders(
     private class Found(
         val parts: Map<GamePart, String>,
         val folder: String,
+        val isOld: Boolean,
     )
 
     private val homes = definition.saveFolders?.homes ?: GameHomes(emptyList(), emptyList())
@@ -29,7 +30,7 @@ internal class HomeFolders(
         val all = all()
         val unsure = if (isOrderKnown) emptySet() else inSeveral(all).flatten().toSet()
         return all
-            .filter { it !in unsure }
+            .filter { it !in unsure && !it.isOld }
             .reversed()
             .flatMap(::placesOf)
             .toMap()
@@ -49,6 +50,7 @@ internal class HomeFolders(
 
     /** What to tell the player of the games that don't sync, or that sync from one of several folders. */
     suspend fun notes(): List<String> {
+        val all = all()
         val unsure =
             homes.at
                 .filter { isUnsure(it) }
@@ -56,7 +58,8 @@ internal class HomeFolders(
         return unsure.map {
             "${definition.name} has more than one save folder for the game in $it. SaveHalla can't tell which one it " +
                 "uses, so it leaves that game alone."
-        } + inSeveral(all()).map { found -> twiceNote(definition.name, found.map { it.folder }, isOrderKnown) }
+        } + listOfNotNull(all.firstOrNull { it.isOld }?.let { oldNote(definition.name, it.folder) }) +
+            inSeveral(all).map { found -> twiceNote(definition.name, found.map { it.folder }, isOrderKnown) }
     }
 
     private suspend fun all(): List<Found> =
@@ -79,8 +82,7 @@ internal class HomeFolders(
 
     private suspend fun isUnsure(home: GameHome): Boolean =
         home.unless
-            ?.let { access.walk(file(it), 1) }
-            ?.entries
+            ?.let { access.entriesIn(file(it)) }
             .orEmpty()
             .isNotEmpty()
 
@@ -90,7 +92,11 @@ internal class HomeFolders(
             listOf(home)
         } else {
             (listOf(PathTemplate.SHARED) + access.cards()).map {
-                home.copy(marker = home.marker.replace(VOLUME, it), path = home.path.replace(VOLUME, it))
+                home.copy(
+                    marker = home.marker.replace(VOLUME, it),
+                    path = home.path.replace(VOLUME, it),
+                    older = home.older?.replace(VOLUME, it),
+                )
             }
         }
 
@@ -100,13 +106,15 @@ internal class HomeFolders(
             home.from?.let { from ->
                 read(from.file)?.let { from.rootFrom(it, file(from.file).substringBeforeLast('/')) }
             }
-        named?.let { access.offMissingCard(listOf(it)) }?.let { throw cardOut(definition, it) }
+        access.requireCards(definition, listOfNotNull(named))
         val path = GamePath(named ?: file(home.path))
         val own = home.saveId?.let { mapOf(GamePart.SAVE_ID to it) }.orEmpty()
         return matching(named ?: file(home.marker)).flatMap { found ->
             val folder = path.of(found) ?: return@flatMap emptyList()
+            val old = home.older?.let { GamePath(file(it)).of(found) }
+            val isOld = old != null && access.entriesIn(old).isNotEmpty() && !access.exists(folder)
             val games = home.games?.let { matching("$folder/$it") } ?: listOf(found)
-            games.map { Found(it[GamePart.TITLE_ID]?.let(::partsOf).orEmpty() + it + own, folder) }
+            games.map { Found(it[GamePart.TITLE_ID]?.let(::partsOf).orEmpty() + it + own, folder, isOld) }
         }
     }
 
@@ -117,8 +125,7 @@ internal class HomeFolders(
             if (path.fixed == template) {
                 listOf(template).filter { access.exists(it) }
             } else {
-                val walked = access.walk(path.fixed, path.depth)?.entries.orEmpty()
-                walked.map { "${path.fixed}/${it.path}" }.sorted()
+                access.entriesIn(path.fixed, path.depth).map { "${path.fixed}/${it.path}" }.sorted()
             }
         return there.mapNotNull(path::match)
     }
@@ -142,6 +149,14 @@ private fun twiceNote(
             "SaveHalla can't tell which one it uses, so it leaves that game alone until only one is left: " +
                 folders.joinToString(", ")
         }
+
+/** That an older version of the app [name] made saves that the app has yet to move to [folder]. */
+private fun oldNote(
+    name: String,
+    folder: String,
+): String =
+    "$name has saves from an older version, which are not in $folder yet. SaveHalla leaves those games alone. " +
+        "Update $name and open it one time."
 
 internal fun SaveRootAccess.homeFolders(
     definition: EmulatorDefinition,
