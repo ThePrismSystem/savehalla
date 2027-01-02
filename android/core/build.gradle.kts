@@ -52,6 +52,15 @@ testing {
     }
 }
 
+// The integration tests are tests, so their own lines aren't code to cover.
+kover {
+    currentProject {
+        sources {
+            excludedSourceSets.add("integrationTest")
+        }
+    }
+}
+
 // Only the integration job (-Psavehalla.integration) measures the integration tests. Elsewhere the
 // coverage reports leave them out, so they never run without their server.
 if (!providers.gradleProperty("savehalla.integration").isPresent) {
