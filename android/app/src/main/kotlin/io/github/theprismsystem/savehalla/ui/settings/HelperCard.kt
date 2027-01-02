@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.start.StartFile
+import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.start.text
 import io.github.theprismsystem.savehalla.ui.status.time
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -53,9 +55,10 @@ internal fun HelperCard(
                     color = Tokens.Text,
                 )
             }
-            if (!helper.running && state.settings.starter == StartFile.STARTER) {
+            val problem = helper.problem ?: LaunchResult.NeedsTap.takeIf { state.settings.starter == StartFile.STARTER }
+            problem?.takeUnless { helper.running }?.text()?.let {
                 Text(
-                    stringResource(R.string.helper_start_script, StartFile.PATH),
+                    stringResource(it.id, it.detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = Tokens.TextSecondary,
                 )

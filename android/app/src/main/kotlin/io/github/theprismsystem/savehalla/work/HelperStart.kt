@@ -8,16 +8,29 @@ import io.github.theprismsystem.savehalla.core.helper.Ok
 import io.github.theprismsystem.savehalla.core.settings.watchRequest
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.update
 
-/** Makes sure the helper runs, started the player's chosen way when it has to be. */
+/**
+ * Makes sure the helper runs, started the player's chosen way when it has to be. [byPlayer] is for a start
+ * that the player asked for just now.
+ */
 @DeviceOnly
 internal suspend fun SyncGraph.ensureHelper(
     scope: CoroutineScope,
     pkg: String? = null,
+    byPlayer: Boolean = false,
 ): LaunchResult =
-    launcher(scope, pkg).ensureRunning(settings.read().starter).also {
+    launcher(scope, pkg).ensureRunning(settings.read().starter, byPlayer).also {
+        noteStart(it)
         if (it is LaunchResult.Running) catchUp(scope, it.hello)
     }
+
+/** Keeps what became of a start for the screens, and for the status service, which then knows whether to try again. */
+@DeviceOnly
+internal fun SyncGraph.noteStart(launched: LaunchResult) {
+    helperProblem.update { launched.problemAfter(it) }
+    helperRunning.value = launched is LaunchResult.Running
+}
 
 /**
  * Tells a helper that started since the last one was told what to watch and hold, and queues a check of
@@ -48,14 +61,14 @@ private suspend fun SyncGraph.tellWatch(session: HelperSession): Boolean =
         session.close()
     }
 
-/** [ensureHelper], noting whether the helper runs and telling the player what to do when it doesn't. */
+/** [ensureHelper], telling the player what to do when the helper doesn't run. */
 @DeviceOnly
 internal suspend fun SyncGraph.startHelper(
     scope: CoroutineScope,
     pkg: String? = null,
+    byPlayer: Boolean = false,
 ): LaunchResult {
-    val launched = ensureHelper(scope, pkg)
-    helperRunning.value = launched is LaunchResult.Running
-    launched.notice()?.let { (kind, detail) -> notifier.attention(kind, null, detail) }
+    val launched = ensureHelper(scope, pkg, byPlayer)
+    launched.problemAfter(helperProblem.value)?.let(notifier::helperStopped)
     return launched
 }

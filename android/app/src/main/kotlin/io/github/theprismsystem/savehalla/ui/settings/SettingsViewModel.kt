@@ -18,6 +18,7 @@ import io.github.theprismsystem.savehalla.ui.setup.DataPicker
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
+import io.github.theprismsystem.savehalla.work.noteStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -71,7 +72,7 @@ class SettingsViewModel(
         return SettingsUiState(
             settings,
             server,
-            HelperCardState(hello != null, hello?.starter, hello?.startedAtMs),
+            HelperCardState(hello != null, hello?.starter, hello?.startedAtMs, graph.helperProblem.value),
             uploads,
             graph.times
                 .read()
@@ -152,6 +153,7 @@ class SettingsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
             val launched = graph.launcher(viewModelScope).restart(settings.starter)
+            graph.noteStart(launched)
             if (launched is LaunchResult.Running) {
                 try {
                     launched.session.call { settings.watchRequest(it, graph.definitions) }

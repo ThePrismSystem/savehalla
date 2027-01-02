@@ -37,7 +37,9 @@ class StartHelperWorker(
                 if (inputData.getBoolean(KEY_IF_RUNNING, false)) {
                     graph.launcher(this).attach() ?: return@coroutineScope Result.success()
                 } else {
-                    graph.startHelper(this)
+                    // A later try can run when the player has left.
+                    val byPlayer = inputData.getBoolean(KEY_BY_PLAYER, false) && runAttemptCount == 0
+                    graph.startHelper(this, byPlayer = byPlayer)
                 }
             when {
                 launched is LaunchResult.Running -> {
@@ -74,6 +76,7 @@ class StartHelperWorker(
     companion object {
         const val NAME = "start-helper"
         private const val KEY_IF_RUNNING = "if-running"
+        private const val KEY_BY_PLAYER = "by-player"
 
         /** How often a start is tried again. The next check or a tap tries after that. */
         private const val TRIES = 5
@@ -81,15 +84,16 @@ class StartHelperWorker(
         /**
          * Starts the helper and hands it the watch and hold lists. A start asked for while one runs, as
          * after a setting change during a root prompt, runs again after it with the settings then. With
-         * [ifRunning] a helper that isn't running is left alone.
+         * [ifRunning] a helper that isn't running is left alone. [byPlayer] is for the player's tap on Start.
          */
         fun enqueue(
             context: Context,
             ifRunning: Boolean = false,
+            byPlayer: Boolean = false,
         ) {
             val request =
                 OneTimeWorkRequestBuilder<StartHelperWorker>()
-                    .setInputData(workDataOf(KEY_IF_RUNNING to ifRunning))
+                    .setInputData(workDataOf(KEY_IF_RUNNING to ifRunning, KEY_BY_PLAYER to byPlayer))
                     .build()
             WorkManager.getInstance(context).join(NAME, request)
         }

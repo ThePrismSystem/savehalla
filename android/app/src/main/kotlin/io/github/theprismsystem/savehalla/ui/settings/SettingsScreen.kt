@@ -41,6 +41,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.NotificationMode
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.ui.setup.DataActions
 import io.github.theprismsystem.savehalla.ui.setup.DataUi
 import io.github.theprismsystem.savehalla.ui.shell.EvenSegments
@@ -55,6 +56,8 @@ data class HelperCardState(
     val running: Boolean,
     val starter: String?,
     val startedAtMs: Long?,
+    /** What the last start ran into. */
+    val problem: LaunchResult? = null,
 )
 
 data class SettingsUiState(

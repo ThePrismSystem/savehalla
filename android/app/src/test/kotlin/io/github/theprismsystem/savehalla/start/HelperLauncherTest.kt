@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.helper.FailureCode
 import io.github.theprismsystem.savehalla.core.helper.Hello
 import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.helper.HelperSession
+import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.files.FakeHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -99,25 +100,46 @@ class HelperLauncherTest {
         root.deleteRecursively()
     }
 
+    private val waiting = StartResult.NeedsPlayer(StartFile.PATH)
+
     @Test
-    fun scriptStarterGoesLastAndWaitsForThePlayer() =
+    fun theStartFileIsForADeviceWithNoOtherStarter() =
         runBlocking {
-            val script =
-                FakeStarter("script", result = StartResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"))
-            val su = FakeStarter("su", result = StartResult.Failed("no binary"))
-            val result = launcher(script, su).ensureRunning(null)
-            assertEquals(LaunchResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"), result)
-            assertEquals(listOf("start with su"), su.commands)
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
+            val su = FakeStarter("su", isAvailable = false)
+            val asked = launcher(script, su).ensureRunning("su", byPlayer = true)
+            assertEquals(LaunchResult.NeedsPlayer(StartFile.PATH), asked)
             assertEquals(listOf("start with script"), script.commands)
+        }
+
+    @Test
+    fun aFailedStarterKeepsItsReasonAndMakesNoStartFile() =
+        runBlocking {
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
+            val su = FakeStarter("su", result = StartResult.Failed("no binary"))
+            listOf(false, true).forEach { byPlayer ->
+                val result = launcher(script, su).ensureRunning("su", byPlayer)
+                assertEquals(LaunchResult.Failed("su", "no binary"), result)
+            }
+            assertEquals(emptyList(), script.commands)
+        }
+
+    @Test
+    fun withoutThePlayerNoStartFileIsMade() =
+        runBlocking {
+            val su = FakeStarter("su")
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
+            assertEquals(LaunchResult.NeedsTap, launcher(su, script).ensureRunning(StartFile.STARTER))
+            assertEquals(LaunchResult.NeedsTap, launcher(script).ensureRunning(null))
+            assertEquals(emptyList(), script.commands + su.commands)
         }
 
     @Test
     fun scriptStarterIsNotUsedWhenAnotherStartsTheHelper() =
         runBlocking {
-            val script =
-                FakeStarter("script", result = StartResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"))
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
             val thor = FakeStarter("thor")
-            assertIs<LaunchResult.Running>(launcher(script, thor).ensureRunning(null))
+            assertIs<LaunchResult.Running>(launcher(script, thor).ensureRunning(null, byPlayer = true))
             assertEquals(emptyList(), script.commands)
         }
 
@@ -125,10 +147,32 @@ class HelperLauncherTest {
     fun scriptPreferredAsksThePlayerWithoutTryingRoot() =
         runBlocking {
             val su = FakeStarter("su")
-            val script =
-                FakeStarter("script", result = StartResult.NeedsPlayer("Download/SaveHalla/start-savehalla.sh"))
-            assertIs<LaunchResult.NeedsPlayer>(launcher(su, script).ensureRunning("script"))
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
+            val launcher = launcher(su, script)
+            assertIs<LaunchResult.NeedsPlayer>(launcher.ensureRunning(StartFile.STARTER, byPlayer = true))
+            assertIs<LaunchResult.NeedsPlayer>(launcher.restart(StartFile.STARTER))
             assertEquals(emptyList(), su.commands)
+        }
+
+    @Test
+    fun anOldHelperStopsAlsoWhenOnlyThePlayerCanStartTheNextOne() =
+        runBlocking {
+            running = APP_VERSION - 1
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
+            assertEquals(LaunchResult.NeedsTap, launcher(script).ensureRunning(StartFile.STARTER))
+            assertEquals(1, stops)
+            assertEquals(emptyList(), script.commands)
+        }
+
+    @Test
+    fun aHelperFromTheMenuCleansUpAsSoonAsItIsSeen() =
+        runBlocking {
+            val script = FakeStarter(StartFile.STARTER, result = waiting)
+            assertEquals(null, launcher(script).running())
+            assertEquals(0, script.cleanedUp)
+            running = APP_VERSION
+            assertIs<LaunchResult.Running>(launcher(script).attach())
+            assertEquals(1, script.cleanedUp)
         }
 
     @Test

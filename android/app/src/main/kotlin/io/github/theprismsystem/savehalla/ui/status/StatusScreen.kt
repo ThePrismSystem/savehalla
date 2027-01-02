@@ -43,6 +43,7 @@ import io.github.theprismsystem.savehalla.core.status.StatusFilter
 import io.github.theprismsystem.savehalla.core.status.StatusList
 import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.Summary
+import io.github.theprismsystem.savehalla.start.StartText
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
@@ -66,6 +67,8 @@ data class StatusUiState(
     val rommRead: Boolean = true,
     /** Saves also come down from RomM by themselves. */
     val pulls: Boolean = false,
+    /** Why the root helper didn't start, and what the player can do. */
+    val helperProblem: StartText? = null,
 ) {
     /** The game with [key], or the one the screen starts with. */
     fun focused(key: String?): StatusRow? = StatusList.focused(key, needs, games)
@@ -232,6 +235,13 @@ private fun Headline(
         }
 
         if (summary == Summary.HelperStopped) {
+            state.helperProblem?.let {
+                Text(
+                    stringResource(it.id, it.detail),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Tokens.TextSecondary,
+                )
+            }
             Button(actions.onStartHelper) { Text(stringResource(R.string.action_start_helper)) }
         }
         if (summary == Summary.NoFilesAccess) {
