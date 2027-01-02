@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.core.update.InstallResult
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -22,10 +23,13 @@ class SessionInstallerDeviceTest {
         val before = sessions()
         val apk = File(context.cacheDir, "refused.apk").apply { writeText("no apk") }
         try {
-            val result =
-                runBlocking { withTimeout(TIMEOUT_MS) { SessionInstaller(context).install(apk, mayAsk = false) } }
-            assertEquals(InstallResult.FAILED, result)
-            assertEquals(before, sessions())
+            runBlocking {
+                withTimeout(TIMEOUT_MS) {
+                    assertEquals(InstallResult.FAILED, SessionInstaller(context).install(apk, mayAsk = false))
+                    // Android gives its answer a moment before it drops the session.
+                    while (sessions() != before) delay(POLL_MS)
+                }
+            }
         } finally {
             apk.delete()
         }
@@ -33,5 +37,6 @@ class SessionInstallerDeviceTest {
 
     private companion object {
         const val TIMEOUT_MS = 30_000L
+        const val POLL_MS = 50L
     }
 }
