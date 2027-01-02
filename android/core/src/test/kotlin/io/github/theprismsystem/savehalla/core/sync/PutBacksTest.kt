@@ -156,10 +156,135 @@ class PutBacksTest {
                 ): Unit = throw IOException("unreadable")
             }
         File(root, "a.sav").writeText("half")
-        assertEquals(PutBacks.Done(), pending(unreadable))
+        val done = pending(unreadable)
+        assertEquals(PutBacks.Done(waiting = mapOf(GAME to "unreadable")), done)
+        assertTrue("(unreadable)" in done.note().orEmpty(), done.note())
         assertTrue(stillWaiting())
         assertEquals("half", File(root, "a.sav").readText())
     }
+
+    /** Access that can't write [name], as when the storage is full or the helper goes away. */
+    private fun failingOn(
+        name: String,
+        why: String? = "no space",
+    ) = object : SaveRootAccess by access {
+        override suspend fun write(
+            path: String,
+            from: File,
+        ) {
+            if (path.endsWith(name)) throw IOException(why)
+            access.write(path, from)
+        }
+    }
+
+    /** A restore that wrote a.sav, b.sav and the new c.sav, and was then cut off with the app. */
+    private fun cutOff(): File {
+        File(root, "a.sav").writeText("old a")
+        File(root, "b.sav").writeText("old b")
+        val kept = waiting("a.sav", "b.sav")
+        KeptCopy(kept).noteWrite("${root.path}/c.sav", added = true)
+        listOf("a", "b", "c").forEach { File(root, "$it.sav").writeText("new $it") }
+        return kept
+    }
+
+    private fun saves() = listOf("a", "b", "c").map { File(root, "$it.sav").takeIf(File::exists)?.readText() }
+
+    private val before = listOf("old a", "old b", null)
+
+    @Test
+    fun aPutBackThatStopsHalfwayGoesOnAtTheNextRun() {
+        cutOff()
+        assertEquals(mapOf(GAME to "no space"), pending(failingOn("b.sav")).waiting)
+        assertEquals(listOf("old a", "new b", "new c"), saves())
+        assertTrue(stillWaiting())
+        assertEquals(listOf(GAME), pending().replaced)
+        assertEquals(before, saves())
+        assertFalse(stillWaiting())
+    }
+
+    /** The manifests of the first versions don't say what each file held. */
+    @Test
+    fun soDoesThatOfACopyFromBeforeSeals() {
+        val kept = cutOff()
+        File(kept, "manifest.json").writeText("""{"game":"$GAME","root":"${root.path}","paths":["a.sav","b.sav"]}""")
+        pending(failingOn("b.sav"))
+        pending()
+        assertEquals(before, saves())
+    }
+
+    @Test
+    fun aPutBackThatCannotRemoveWhatTheRestoreAddedGoesOnToo() {
+        cutOff()
+        val stuck =
+            object : SaveRootAccess by access {
+                override suspend fun remove(path: String): Unit = throw IOException("busy")
+            }
+        assertEquals(mapOf(GAME to "busy"), pending(stuck).waiting)
+        assertEquals(listOf("old a", "old b", "new c"), saves())
+        pending()
+        assertEquals(before, saves())
+    }
+
+    /** All files are back, but the app was killed before the records said so. */
+    @Test
+    fun aPutBackCutOffAtItsEndIsDoneAgain() {
+        cutOff()
+        pending(failingOn("b.sav"))
+        File(root, "b.sav").writeText("old b")
+        File(root, "c.sav").delete()
+        pending()
+        assertEquals(before, saves())
+        assertFalse(stillWaiting())
+    }
+
+    @Test
+    fun aSaveMadeAfterAPutBackStoppedHalfwayStays() {
+        cutOff()
+        pending(failingOn("b.sav"))
+        File(root, "a.sav").writeText("played on")
+        assertEquals(PutBacks.Done(), pending())
+        assertEquals(listOf("played on", "new b", "new c"), saves())
+        assertFalse(stillWaiting())
+    }
+
+    @Test
+    fun aSaveThePlayerDeletedSinceDoesNotComeBack() {
+        cutOff()
+        pending(failingOn("a.sav"))
+        File(root, "a.sav").delete()
+        assertEquals(PutBacks.Done(), pending())
+        assertEquals(listOf(null, "new b", "new c"), saves())
+    }
+
+    @Test
+    fun aPutBackThatKeepsFailingIsToldAtEachRun() {
+        cutOff()
+        repeat(3) {
+            val note = pending(failingOn("a.sav", null)).note().orEmpty()
+            assertTrue("of a stopped partway" in note && "(IOException)" in note, note)
+            assertEquals(PullRunner.INCOMPLETE, errorOfGame())
+        }
+        pending()
+        assertNull(errorOfGame())
+        assertEquals(before, saves())
+    }
+
+    /** A first restore can be cut off before the game has a record. */
+    @Test
+    fun aGameWithoutARecordIsToldOfToo() {
+        cutOff()
+        records.update { it.copy(games = emptyMap()) }
+        assertEquals(mapOf(GAME to "no space"), pending(failingOn("a.sav")).waiting)
+        assertEquals(emptyMap(), records.read().games)
+        assertTrue(stillWaiting())
+    }
+
+    private fun errorOfGame() =
+        records
+            .read()
+            .games
+            .getValue(KEY)
+            .problem
 
     @Test
     fun damagedNoteCountsAsNone() {

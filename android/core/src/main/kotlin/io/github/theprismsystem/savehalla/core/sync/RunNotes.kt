@@ -18,6 +18,10 @@ internal fun PutBacks.Done.note(): String? =
             "A restore of ${games.joinToString(", ", transform = ::stemOf)} stopped partway. SaveHalla can't remove " +
                 "what it wrote to the Xbox drive, so restore the save again."
         },
+        waiting.takeIf { it.isNotEmpty() }?.entries?.joinToString(" ") { (game, why) ->
+            "A restore of ${stemOf(game)} stopped partway, and SaveHalla can't put back the save from before it yet " +
+                "($why). It tries again at each sync. Don't play the game until the save is back."
+        },
     ).takeIf { it.isNotEmpty() }?.joinToString(" ")
 
 private fun replacedNote(games: List<String>): String =

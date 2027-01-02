@@ -107,6 +107,33 @@ class DrivePullTest : PullRunnerFixture() {
         assertEquals("played on", image.saved)
     }
 
+    /** A drive is changed in place, so half a put-back leaves a save there that is neither the old nor the new one. */
+    @Test
+    fun aPutBackThatStopsHalfwayOnTheDriveGoesOn() {
+        image.afterWrite = {
+            image.afterWrite = { throw IOException("still") }
+            throw IOException("stopped")
+        }
+        assertIs<PullOutcome.Incomplete>(pull(drive.name))
+        image.afterWrite = {
+            image.saved = "half"
+            throw IOException("once more")
+        }
+        val path = target.game.path
+        assertEquals(setOf(path), runBlocking { puller.putBacks.pending(PKG, access) }.waiting.keys)
+        image.afterWrite = {
+            image.saved = "half again"
+            throw OutOfMemoryError("killed")
+        }
+        assertFailsWith<OutOfMemoryError> { runBlocking { puller.putBacks.pending(PKG, access) } }
+        image.afterWrite = {}
+        // After the kill nothing tells whether the player saved since, so what is there is kept too.
+        assertEquals(listOf(path), runBlocking { puller.putBacks.pending(PKG, access) }.replaced)
+        assertEquals("old", image.saved)
+        val copies = safety.of(path).map { FakeImage.read(File(it.folder, drive.name)) }
+        assertEquals(setOf("old", "half again"), copies.toSet())
+    }
+
     @Test
     fun anOpenDriveIsLeftAloneUntilItsEmulatorCloses() {
         image.afterWrite = {

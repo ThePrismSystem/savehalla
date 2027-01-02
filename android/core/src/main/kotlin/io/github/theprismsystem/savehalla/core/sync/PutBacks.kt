@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
 import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
+import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
@@ -23,17 +24,20 @@ class PutBacks(
     private val records: JsonFileStore<SyncRecords>,
     private val drives: DriveSaves? = null,
 ) {
-    /** Writes [kept] back where it came from and removes what the restore added. False when that failed too. */
+    /**
+     * Writes [kept] back where it came from and removes what the restore added. Null once that is done, else why it
+     * failed.
+     */
     internal suspend fun write(
         kept: KeptCopy,
         access: SaveRootAccess,
-    ): Boolean =
+    ): String? =
         try {
             kept.putBack { path, from -> access.write(path, from) }
             kept.added().filter { access.exists(it) }.forEach { access.remove(it) }
-            true
-        } catch (_: IOException) {
-            false
+            null
+        } catch (e: IOException) {
+            e.reason
         }
 
     /**
@@ -62,13 +66,14 @@ class PutBacks(
      * waited for no longer. Those of [replaced] went back over files the player may have saved since,
      * which are now a safety copy themselves. Those of [mixed] hold saves of other games too, so they
      * didn't go back. Those of [onDrive] are empty, as the game had no save before, and what the restore wrote to
-     * the Xbox drive can't be removed.
+     * the Xbox drive can't be removed. Those of [waiting] couldn't go back yet, each with the reason.
      */
     data class Done(
         val lost: List<String> = emptyList(),
         val replaced: List<String> = emptyList(),
         val mixed: List<String> = emptyList(),
         val onDrive: List<String> = emptyList(),
+        val waiting: Map<String, String> = emptyMap(),
     )
 
     /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
@@ -80,6 +85,7 @@ class PutBacks(
         val replaced = mutableListOf<String>()
         val mixed = mutableListOf<String>()
         val onDrive = mutableListOf<String>()
+        val waiting = mutableMapOf<String, String>()
         records.read().pendingPutBacks.filterKeys { it.pkg == pkg }.forEach { (key, path) ->
             val kept = KeptCopy(File(path))
             val manifest = kept.whole(read = true)
@@ -103,12 +109,18 @@ class PutBacks(
             } else if (savedSince(kept, files)) {
                 // The player's own save since then is newer than the copy, which stays in the safety folder.
                 records.update { it.withoutPutBack(key) }
-            } else if (asLeft(kept, files) && write(kept, files)) {
-                if (File(kept.folder, UNSURE).isFile) replaced += key.path
-                records.update { it.withoutPutBack(key) }
+            } else {
+                val why = asLeft(kept, files) ?: writeAgain(kept, manifest, files)
+                if (why != null) {
+                    waiting[key.path] = why
+                    records.update { it.withPutBackWaiting(key) }
+                } else {
+                    if (File(kept.folder, UNSURE).isFile) replaced += key.path
+                    records.update { it.withoutPutBack(key) }
+                }
             }
         }
-        return Done(lost, replaced, mixed, onDrive)
+        return Done(lost, replaced, mixed, onDrive, waiting)
     }
 
     private suspend fun isOnMissingCard(
@@ -168,27 +180,54 @@ class PutBacks(
     /**
      * Keeps a copy of the files as they are when nothing says what the restore left in them, as
      * after the app was killed. The player may have saved over them since, also over those the
-     * restore added. False when that can't be done yet.
+     * restore added. Null once that is done, else why it can't be yet.
      */
     private suspend fun asLeft(
         kept: KeptCopy,
         access: SaveRootAccess,
-    ): Boolean {
-        if (left(kept) != null) return true
+    ): String? {
+        if (left(kept) != null) return null
         return try {
             if (safety.again(kept, access::exists, access::copy) != null) File(kept.folder, UNSURE).writeText("")
             noteLeft(kept, access)
-            true
-        } catch (_: IOException) {
-            false
+            null
+        } catch (e: IOException) {
+            e.reason
         }
     }
 
+    /**
+     * As [write], for a copy whose note says what the restore left. A drive is changed in place, and the hash of a save
+     * on it is not that of the copy. So the note no longer fits once a write began, and a new one is made when it fails.
+     */
+    private suspend fun writeAgain(
+        kept: KeptCopy,
+        manifest: KeptCopy.Manifest,
+        access: SaveRootAccess,
+    ): String? {
+        val onDrive = XboxDriveImage.FILE in manifest.paths
+        if (onDrive) File(kept.folder, LEFT).delete()
+        return write(kept, access).also { if (onDrive && it != null) noteLeft(kept, access) }
+    }
+
+    /**
+     * Whether a file is no longer as the restore left it, and not because an earlier put-back stopped partway. What
+     * that one did is known: a file is as in the copy again, or one that the restore added is gone.
+     */
     private suspend fun savedSince(
         kept: KeptCopy,
         access: SaveRootAccess,
-    ): Boolean =
-        left(kept).orEmpty().any { (path, hash) -> (if (access.exists(path)) access.sha256(path) else null) != hash }
+    ): Boolean {
+        val manifest = kept.manifest()
+        val before =
+            manifest.origins.entries.associate { (name, origin) ->
+                origin to (manifest.seals[name]?.sha256 ?: FileHasher.sha256(File(kept.folder, name)))
+            }
+        return left(kept).orEmpty().any { (path, hash) ->
+            val now = if (access.exists(path)) access.sha256(path) else null
+            now != hash && now != before[path]
+        }
+    }
 
     /** What [noteLeft] noted, or null without a note that reads. */
     private fun left(kept: KeptCopy): Map<String, String?>? =
@@ -215,6 +254,14 @@ class PutBacks(
         val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)
     }
 }
+
+private val IOException.reason: String get() = message ?: javaClass.simpleName
+
+/** These records with the game under [key] marked as half restored, also after a restore that ended with the app. */
+private fun SyncRecords.withPutBackWaiting(key: GameKey): SyncRecords =
+    games[key]?.let { game ->
+        copy(games = games + (key to game.copy(errors = game.errors.copy(pull = PullRunner.INCOMPLETE))))
+    } ?: this
 
 /**
  * These records with nothing left to put back for the game under [key]. With [error], which is noted on
