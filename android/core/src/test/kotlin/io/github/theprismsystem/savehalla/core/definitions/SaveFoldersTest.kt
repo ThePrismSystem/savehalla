@@ -20,6 +20,7 @@ class SaveFoldersTest {
             <string name="folder_save_0100A">/storage/sd/mine/zelda/</string>
             <string name="folder_pack_0100A">/storage/sd/packs/0100A</string>
             <string name="folder_save_0100B">/storage/sd/saves/switch</string>
+            <string name="folder_save_root">/storage/sd/saves/all</string>
             <boolean name="folder_save_flag" value="true" />
         </map>
         """.trimIndent()

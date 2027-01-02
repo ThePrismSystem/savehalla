@@ -78,7 +78,7 @@ suspend fun SaveRootAccess.redirectsFor(
             ?.let(DolphinCards::redirects)
             .orEmpty()
     val others =
-        cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(folders, moved, root, read) +
+        cards + moved + secondary + newerSaves(folders, moved, root) + ownFolders(definition, moved, root, read) +
             gamePlaces(folders.places, file) + homeFolders(definition, pkg, root).places() +
             firstLooks(definition, read) +
             ofGames(definition, pkg, root)

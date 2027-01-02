@@ -5,19 +5,30 @@
   "packages": [
     "dev.nxnative.android.thormesh"
   ],
-  "platforms": [
-    "switch-2",
-    "switch"
-  ],
-  "extensions": {
-    "switch": [
-      "nup",
-      "nsp"
-    ]
+  "saveFolders": {
+    "places": [
+      {
+        "at": "saves",
+        "from": [
+          {
+            "setting": {
+              "file": "{app_data}/shared_prefs/launcher.xml",
+              "format": "prefs",
+              "key": "folder_save_root"
+            }
+          }
+        ]
+      }
+    ],
+    "perGame": {
+      "file": "{app_data}/shared_prefs/launcher.xml",
+      "keyPrefix": "folder_save_"
+    }
   },
   "sources": [
     "Alpine 2.0.1038 source, ci/alpine/TESTERS.md: the app is dev.nxnative.android.thormesh",
     "Alpine 2.0.1038 is built from Banana Native, with its AppStorage.java and Folders.java",
-    "Alpine 2.0.1038 dm/games: folders of games with Switch 1 IDs (0100...) beside those with Switch 2 IDs (0400...)"
+    "Alpine 2.0.1038 dm/games: folders of games with Switch 1 IDs (0100...) beside those with Switch 2 IDs (0400...)",
+    "Alpine 2.0.1038 Folders.java save and GameActivity.java saveDir: folder_save_root in shared_prefs/launcher.xml is the folder for all games, with a <title id> folder for each. A game's own folder wins over it, and the app's own folder is not in use while it is set. Released since 2.0.896"
   ]
 }
