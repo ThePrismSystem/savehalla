@@ -85,7 +85,7 @@ fun AppShell(
 @Composable
 internal fun TitleRow(
     mode: SyncMode,
-    modifier: Modifier = Modifier.fillMaxWidth(),
+    modifier: Modifier = Modifier,
     end: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
