@@ -40,15 +40,13 @@ class ShareSavesWorker(
 
         /**
          * As [enqueue], after [pkg] closed without a network. With one, its sync queues the run once the save is in
-         * RomM, so that the others need not send it too. That sync also puts back what a cut-off restore left.
+         * RomM, so that the others need not send it too.
          */
         fun enqueueOffline(
             context: Context,
             pkg: String,
         ) {
-            if (context.hasRommNetwork()) return
-            PutBackWorker.enqueue(context)
-            enqueue(context, pkg)
+            if (!context.hasRommNetwork()) enqueue(context, pkg)
         }
 
         /** Queues a run for the games of [pkg], or of all emulators, unless no game is kept the same. */

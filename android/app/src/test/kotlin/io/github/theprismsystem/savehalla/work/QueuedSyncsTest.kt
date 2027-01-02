@@ -4,20 +4,25 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
+import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.setup.SyncPhase
+import io.github.theprismsystem.savehalla.core.sync.SkipReason
+import io.github.theprismsystem.savehalla.core.sync.SyncResult
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class QueuedSyncsTest {
     private fun job(
         pkg: String,
         state: WorkInfo.State,
         attempts: Int = 0,
-        check: Boolean = false,
+        marks: Set<String> = emptySet(),
         constraints: Constraints = Constraints.NONE,
     ): WorkInfo {
-        val tags = setOfNotNull("sync", "$SYNC_TAG$pkg", CHECK_TAG.takeIf { check })
+        val tags = marks + "sync" + "$SYNC_TAG$pkg"
         return WorkInfo(UUID.randomUUID(), state, tags, runAttemptCount = attempts, constraints = constraints)
     }
 
@@ -62,16 +67,38 @@ class QueuedSyncsTest {
         val jobs =
             listOf(
                 job("org.upload", WorkInfo.State.ENQUEUED, attempts = 3),
-                job("org.check", WorkInfo.State.ENQUEUED, attempts = 1, check = true),
-                job("org.both", WorkInfo.State.ENQUEUED, attempts = 1, check = true),
+                job("org.check", WorkInfo.State.ENQUEUED, attempts = 1, marks = setOf(CHECK_TAG)),
+                job("org.open", WorkInfo.State.ENQUEUED, attempts = 1, marks = setOf(CHECK_TAG, UNTIL_CLOSED_TAG)),
+                job("org.both", WorkInfo.State.ENQUEUED, attempts = 1, marks = setOf(CHECK_TAG)),
                 job("org.both", WorkInfo.State.BLOCKED),
                 job("org.beta1", WorkInfo.State.ENQUEUED, constraints = withInternet),
                 job("org.offline", WorkInfo.State.ENQUEUED),
                 job("org.running", WorkInfo.State.RUNNING, attempts = 2),
                 job("org.done", WorkInfo.State.SUCCEEDED, attempts = 2),
             )
-        val expected = mapOf("org.upload" to false, "org.check" to true, "org.both" to false, "org.beta1" to false)
+        val expected =
+            mapOf(
+                "org.upload" to emptySet(),
+                "org.check" to setOf(CHECK_TAG),
+                "org.open" to setOf(CHECK_TAG, UNTIL_CLOSED_TAG),
+                "org.both" to emptySet(),
+                "org.beta1" to emptySet(),
+            )
         assertEquals(expected, jobs.heldBack())
+    }
+
+    /** Or the first sync of an emulator that is open would count as done with nothing in RomM. */
+    @Test
+    fun aFirstSyncOfAnOpenEmulatorRunsAgain() {
+        val open = SyncResult.Skipped(SkipReason.RUNNING)
+        val first = setOf(CHECK_TAG, UNTIL_CLOSED_TAG)
+        assertTrue(open.isForLater(first))
+        assertFalse(open.isForLater(setOf(CHECK_TAG)))
+        assertFalse(SyncResult.Skipped(SkipReason.NO_SAVE_ROOT).isForLater(first))
+        assertFalse(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()).isForLater(first))
+        val again =
+            listOf(job("org.open", WorkInfo.State.ENQUEUED, attempts = 1, marks = setOf(CHECK_TAG, UNTIL_CLOSED_TAG)))
+        assertEquals(SyncPhase.LATER, again.phaseOf("org.open", failed = false))
     }
 
     @Test

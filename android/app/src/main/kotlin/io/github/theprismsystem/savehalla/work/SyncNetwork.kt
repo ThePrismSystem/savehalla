@@ -38,9 +38,13 @@ internal fun Context.hasRommNetwork(): Boolean = has(NetworkCapabilities.NET_CAP
 internal fun Context.isBehindSignIn(): Boolean = has(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
 
 /**
- * Whether RomM itself answers, asked without the token. Android takes a home network for one with a sign-in too, when
- * a filter there blocks its check.
+ * Whether Android reached the internet on this network. It hasn't at home without internet, and for the first seconds
+ * on any network, when it doesn't know of a sign-in page yet.
  */
+@DeviceOnly
+internal fun Context.isNetworkProven(): Boolean = has(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
+/** Whether RomM itself answers, asked without the token, which a sign-in page could take for itself. */
 @DeviceOnly
 internal suspend fun SyncGraph.isRommThere(): Boolean =
     try {

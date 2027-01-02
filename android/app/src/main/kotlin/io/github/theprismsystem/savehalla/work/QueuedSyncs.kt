@@ -7,6 +7,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.setup.SyncPhase
+import io.github.theprismsystem.savehalla.core.sync.SkipReason
+import io.github.theprismsystem.savehalla.core.sync.SyncResult
 
 /**
  * The sync jobs still to run: waiting for a connection, for their next try, or behind another of their
@@ -48,13 +50,22 @@ private fun WorkInfo.isHeldBack(): Boolean =
     state == WorkInfo.State.ENQUEUED &&
         (runAttemptCount > 0 || constraints.requiredNetworkType != NetworkType.NOT_REQUIRED)
 
-/** The emulator packages with a job that is held back, and whether every job of theirs still to run is a check. */
-internal fun List<WorkInfo>.heldBack(): Map<String, Boolean> =
+/**
+ * The emulator packages with a job that is held back, and the marks of a job that does the work of all theirs still to
+ * run: none when one of them is no check.
+ */
+internal fun List<WorkInfo>.heldBack(): Map<String, Set<String>> =
     filterNot { it.state.isFinished }
         .flatMap { job -> packagesOf(job).map { it to job } }
         .groupBy({ it.first }, { it.second })
         .filterValues { jobs -> jobs.any { it.isHeldBack() } }
-        .mapValues { (_, jobs) -> jobs.all { CHECK_TAG in it.tags } }
+        .mapValues { (_, jobs) ->
+            if (jobs.all { CHECK_TAG in it.tags }) jobs.flatMap { it.tags }.toSet() intersect MARKS else emptySet()
+        }
+
+/** Whether a job with these [tags] that ended so has to run again, as the emulator was open. */
+internal fun SyncResult.isForLater(tags: Set<String>): Boolean =
+    UNTIL_CLOSED_TAG in tags && this is SyncResult.Skipped && reason == SkipReason.RUNNING
 
 /**
  * How a new job joins these, its unique work's. One that is held back would hold it back for up
@@ -95,3 +106,8 @@ internal const val SYNC_TAG = "sync:"
 
 /** Marks a sync job that skips an emulator which runs. */
 internal const val CHECK_TAG = "sync-check"
+
+/** Marks a check that tries again until the emulator is closed, as its first sync. */
+internal const val UNTIL_CLOSED_TAG = "sync-until-closed"
+
+private val MARKS = setOf(CHECK_TAG, UNTIL_CLOSED_TAG)

@@ -69,8 +69,9 @@ class PutBackWorker(
         runCatching {
             val tools = EmulatorTools(graph, client, session, pkg)
             val twoWay = TwoWay(client.sync, tools.puller) { session.seesBeforeWrite(graph.sharing(it)) }
-            val note = WaitingPutBacks(graph.stores, graph.definitions).putBack(pkg, tools.access, twoWay)
             val settings = graph.settings.read()
+            val syncFollows = settings.backsUp(pkg) && applicationContext.hasRommNetwork()
+            val note = WaitingPutBacks(graph.stores, graph.definitions).putBack(pkg, tools.access, twoWay, syncFollows)
             if (note != null && pkg in settings.watched) graph.noteProblem(pkg, note, ran = true)
             // The save that is back may be one that RomM doesn't have.
             val isBack = pkg !in graph.waitingPutBacks()

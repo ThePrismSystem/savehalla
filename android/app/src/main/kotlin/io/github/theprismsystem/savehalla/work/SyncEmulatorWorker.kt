@@ -57,8 +57,9 @@ class SyncEmulatorWorker(
 
     override suspend fun doWork(): Result {
         val pkg = inputData.getString(KEY_PACKAGE) ?: return Result.failure()
-        // The network's own page would pass for an answer of RomM's. The emulators still share their saves.
-        val isCutOff = applicationContext.isBehindSignIn() && !graph.isRommThere()
+        // A sign-in page of the network would get the token, and pass for an answer of RomM's. The emulators still
+        // share their saves.
+        val isCutOff = !applicationContext.isNetworkProven() && !graph.isRommThere()
         val result = if (isCutOff) Result.retry() else synced(pkg)
         return result.also { ShareSavesWorker.enqueue(applicationContext, pkg) }
     }
@@ -203,7 +204,7 @@ class SyncEmulatorWorker(
         ran: Pair<SyncResult, SyncRecords>,
     ): Result {
         val (result, before) = ran
-        if (result !is SyncResult.Ran) return Result.success()
+        if (result !is SyncResult.Ran) return if (result.isForLater(tags)) Result.retry() else Result.success()
         graph.waiting.update { it.after(pkg, result.outcome) }
         val asked = graph.pending.read()
         graph.pending.update { it.copy(byEmulator = it.byEmulator + (pkg to result.needsAnswer)) }
@@ -236,23 +237,31 @@ class SyncEmulatorWorker(
 
         /**
          * [check] marks the periodic check's syncs, which skip an emulator the helper sees running. With
-         * [catchUp], an emulator whose sync is still to finish gets no other.
+         * [catchUp], an emulator whose sync is still to finish gets no other. With [untilClosed], a check tries again
+         * until the emulator is closed.
          */
         fun enqueue(
             context: Context,
             pkg: String,
             check: Boolean = false,
             catchUp: Boolean = false,
-        ) = WorkManager.getInstance(context).join(nameOf(pkg), request(pkg, check), check, catchUp)
+            untilClosed: Boolean = false,
+        ) {
+            val marks = setOfNotNull(CHECK_TAG.takeIf { check }, UNTIL_CLOSED_TAG.takeIf { untilClosed })
+            WorkManager.getInstance(context).join(nameOf(pkg), request(pkg, marks), check, catchUp)
+        }
 
-        /** Starts the syncs over that are [heldBack], as RomM may answer by now. */
+        /**
+         * Starts the syncs over that are [heldBack], as RomM may answer by now. One that began by itself since the
+         * look is stopped, and the new one does all of its work.
+         */
         fun tryAgain(context: Context) {
             val work = WorkManager.getInstance(context)
             val jobs = work.getWorkInfosByTag(TAG)
             jobs.addListener(
                 {
-                    jobs.get().heldBack().forEach { (pkg, check) ->
-                        work.enqueueUniqueWork(nameOf(pkg), ExistingWorkPolicy.REPLACE, request(pkg, check))
+                    jobs.get().heldBack().forEach { (pkg, marks) ->
+                        work.enqueueUniqueWork(nameOf(pkg), ExistingWorkPolicy.REPLACE, request(pkg, marks))
                     }
                 },
                 Runnable::run,
@@ -263,15 +272,15 @@ class SyncEmulatorWorker(
 
         private fun request(
             pkg: String,
-            check: Boolean,
+            marks: Set<String>,
         ) = OneTimeWorkRequestBuilder<SyncEmulatorWorker>()
-            .setInputData(workDataOf(KEY_PACKAGE to pkg, KEY_CHECK to check))
+            .setInputData(workDataOf(KEY_PACKAGE to pkg, KEY_CHECK to (CHECK_TAG in marks)))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setConstraints(rommNetwork())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .addTag(TAG)
             .addTag(tag(pkg))
-            .apply { if (check) addTag(CHECK_TAG) }
+            .apply { marks.forEach(::addTag) }
             .build()
     }
 }

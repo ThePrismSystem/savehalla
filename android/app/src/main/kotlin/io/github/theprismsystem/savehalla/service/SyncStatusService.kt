@@ -27,6 +27,7 @@ import io.github.theprismsystem.savehalla.core.sync.forLog
 import io.github.theprismsystem.savehalla.core.watch.CloseDetector
 import io.github.theprismsystem.savehalla.launch.LaunchGuard
 import io.github.theprismsystem.savehalla.start.LaunchResult
+import io.github.theprismsystem.savehalla.work.PutBackWorker
 import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import io.github.theprismsystem.savehalla.work.SyncGraph
@@ -176,6 +177,9 @@ class SyncStatusService : Service() {
         }
 
     private fun queue(closed: List<String>) {
+        if (closed.isEmpty()) return
+        // Also for one that doesn't sync now, as while signed out.
+        PutBackWorker.enqueue(this)
         val settings = graph.settings.read()
         closed.filter { settings.backsUp(it) }.forEach {
             SyncEmulatorWorker.enqueue(this, it)
