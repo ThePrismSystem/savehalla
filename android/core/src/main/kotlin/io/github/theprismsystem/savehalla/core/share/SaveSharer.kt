@@ -76,13 +76,12 @@ class SaveSharer(
         return Ran(changed, records.read().questions.keys - before.questions.keys)
     }
 
-    /** One that isn't supported any more may have been able to. */
     private fun canShare(
         pkg: String,
         other: String,
     ): Boolean {
-        val one = definitions().forPackage(pkg) ?: return true
-        return definitions().forPackage(other)?.let(one::sharesWith) ?: true
+        val layouts = listOfNotNull(definitions().forPackage(pkg)?.layout, definitions().forPackage(other)?.layout)
+        return layouts.size < 2 || !SaveFamilies.areParted(layouts[0], layouts[1])
     }
 
     /** The player chose the save of [pkg] for the game at [path], when it had [hash]. The next run acts on it. */

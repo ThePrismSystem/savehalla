@@ -95,6 +95,7 @@
     <string name="emu_shares">Shares saves with %s</string>
     <string name="state_which_saves">Different saves</string>
     <string name="state_not_copied">Copy failed</string>
+    <string name="detail_parted">SaveHalla no longer copies saves of this game between %1$s. Each of these apps signs its saves with its own keys, so the game can say that a save from the other app is damaged. If it does, restore an older save.</string>
     <string name="detail_not_copied">SaveHalla could not copy this save to or from %1$s: %2$s</string>
     <string name="detail_which_saves">These emulators have different saves of this game. Choose the save to continue with.</string>
     <string name="state_conflict">Two saves, pick one</string>
@@ -192,7 +193,7 @@
     <string name="versions_unreachable">Couldn\'t reach RomM to list this game\'s saves. Try again once this device is online.</string>
     <string name="games_no_core">SaveHalla doesn\'t know which core plays this game yet. Play it once in RetroArch and its saves sync after that.</string>
     <string name="games_shared_folder">This game\'s save folder is used for other games or files too, so SaveHalla leaves the save alone. Choose a folder for only this game in the emulator\'s settings.</string>
-    <string name="games_shared_name">Another game\'s file has the same name, so the emulator keeps one save file for both games. SaveHalla can\'t tell which game the save is from, so it leaves both alone. Give one of the two game files another name, then play that game.</string>
+    <string name="games_shared_name">Another game\'s file has the same name, so the emulator keeps one save file for both games. SaveHalla can\'t tell which game the save is from, so it leaves both alone. Give one of the two game files another name, then play that game. The game that keeps the old name also keeps the save file, even if the save is from the other game. If a game has the wrong save, restore an older save.</string>
     <string name="games_same_save">%s use the same save for this game.</string>
     <string name="games_no_id">SaveHalla can\'t tell which game this file is, so it can\'t find its saves. They stay on this device.</string>
     <string name="games_history_unreadable">SaveHalla can\'t read RetroArch\'s history, so it doesn\'t know which core plays this game. Its saves stay on this device.</string>

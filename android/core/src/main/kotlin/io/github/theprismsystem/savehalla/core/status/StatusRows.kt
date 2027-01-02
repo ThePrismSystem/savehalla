@@ -62,6 +62,8 @@ data class StatusRow(
     val usable: Boolean = false,
     /** As in [GameRow.notCopied]. */
     val notCopied: Map<String, String> = emptyMap(),
+    /** As in [GameRow.parted]. */
+    val parted: List<String> = emptyList(),
 ) {
     /**
      * Tells the row from any other in a list. One game file can have a row for each emulator that
@@ -309,6 +311,7 @@ object StatusRows {
             sharesSave = game.sharesSave,
             usable = game.usable && reason == null,
             notCopied = game.notCopied,
+            parted = game.parted,
             candidates = if (row.kind == RowKind.ONLY_IN_ROMM) game.cores else row.candidates,
         )
     }

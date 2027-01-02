@@ -6,7 +6,6 @@ import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -535,10 +534,6 @@ class SaveSharerTest : ShareFixture() {
             assertEquals(mapOf(FF7 to Parted(setOf(DUCK, ARMS, RETRO), 1_000)), parted.parted)
             assertEquals(parted, parted.parting(2_000, apart))
             assertEquals(emptyMap(), parted.parting(1_000 + TOLD_MS, apart).parted)
-            val told = parted.failing(emptyMap(), emptyMap(), settings.sameSaves, setOf(DUCK, ARMS)).failures
-            assertEquals(setOf(DUCK, ARMS), told.getValue(FF7).keys)
-            assertContains(told.getValue(FF7).getValue(DUCK), "its own keys")
-            assertEquals(emptyMap(), parted.failing(emptyMap(), emptyMap(), SameSaves(), setOf(DUCK)).failures)
         }
 
     @Test
@@ -556,6 +551,7 @@ class SaveSharerTest : ShareFixture() {
             val now = shared.read()
             assertEquals(emptyMap(), now.games)
             assertEquals(emptyMap(), now.questions)
-            assertEquals(setOf(DUCK, ARMS), now.failures.getValue(FF7).keys)
+            assertEquals(setOf(DUCK, ARMS, "gone"), now.parted.getValue(FF7).emulators)
+            assertEquals(emptyMap(), now.failures)
         }
 }

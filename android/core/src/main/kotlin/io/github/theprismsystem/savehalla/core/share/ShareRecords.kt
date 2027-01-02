@@ -37,8 +37,9 @@ data class ShareRecords(
 }
 
 /**
- * These records without what is known of the games whose emulators can't share a save, as [canShare] says of two
- * packages. An earlier version copied saves between them. The player is told of that from [nowMs] on, for [TOLD_MS].
+ * These records without what is known of the games whose emulators can't share a save any more, as [canShare] says of
+ * two packages. An earlier version copied saves between them. The player is told of that from [nowMs] on, for
+ * [TOLD_MS].
  */
 internal fun ShareRecords.parting(
     nowMs: Long,
@@ -68,13 +69,8 @@ data class Parted(
     val atMs: Long,
 )
 
-/** Two weeks. There is nothing to put right, so the player can't make the message go. */
+/** Two weeks. There is nothing to put right, so the message goes by itself. */
 internal const val TOLD_MS = 14L * 24 * 60 * 60 * 1000
-
-/** What the player is told of each emulator in [ShareRecords.parted]. */
-private const val OWN_KEYS =
-    "It signs its saves with its own keys, so SaveHalla no longer copies saves between it and your other emulators. " +
-        "If the game says that the save is damaged, restore an older save."
 
 /**
  * The save with [hash] that the emulators of a game are to have. Each new one gets the next [version]. An emulator
@@ -185,10 +181,6 @@ internal fun ShareRecords.failing(
         failures.flatMap { (path, those) ->
             those.filterKeys { it !in looks && it in on }.map { (pkg, why) -> Triple(path, pkg, why) }
         }
-    val apart =
-        parted.flatMap { (path, those) ->
-            those.emulators.filter { it in on }.map { Triple(path, it, OWN_KEYS) }
-        }
-    val all = (kept + hidden + failed + apart).filter { same.keeps(it.first) }
+    val all = (kept + hidden + failed).filter { same.keeps(it.first) }
     return copy(failures = all.groupBy { it.first }.mapValues { (_, of) -> of.associate { it.second to it.third } })
 }

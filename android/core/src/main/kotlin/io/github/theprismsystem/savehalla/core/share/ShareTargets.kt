@@ -120,7 +120,7 @@ class ShareTargets(
 }
 
 /** Whether the two can use one another's saves, for one of their consoles or more. */
-internal fun EmulatorDefinition.sharesWith(other: EmulatorDefinition): Boolean =
+private fun EmulatorDefinition.sharesWith(other: EmulatorDefinition): Boolean =
     platforms.any { console ->
         val family = SaveFamilies.layoutsWith(layout, console)
         val theirs = SaveFamilies.layoutsWith(other.layout, console)

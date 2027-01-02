@@ -10,6 +10,15 @@ import io.github.theprismsystem.savehalla.core.match.PlatformSlugs
  * console, which the two don't share, so a game can call the save of the other one damaged.
  */
 object SaveFamilies {
+    /** The layouts that an earlier version took for one family. */
+    private val PARTED = setOf("hakux", "x1box")
+
+    /** Whether an earlier version copied saves between the two layouts, and this one doesn't. */
+    internal fun areParted(
+        layout: String,
+        other: String,
+    ): Boolean = layout != other && layout in PARTED && other in PARTED
+
     private val GAME_BOY = setOf("gambatte", "mgba", "mgba_standalone", "sameboy", "vbam")
 
     private val FAMILIES =
