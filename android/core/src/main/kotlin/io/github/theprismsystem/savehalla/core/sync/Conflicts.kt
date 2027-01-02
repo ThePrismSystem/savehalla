@@ -115,6 +115,10 @@ data class PlayedHere(
     val atMs: Long,
 )
 
+/** The games, by path, whose save in [pkg] the player is asked about, or has answered for. */
+internal fun SyncRecords.askedAbout(pkg: String): Set<String> =
+    (conflicts.keys + answers.keys).filter { it.statePath == null && it.game.pkg == pkg }.map { it.game.path }.toSet()
+
 object Conflicts {
     /**
      * Which emulator on this device made RomM's save of [romId] from [updatedAt], when it isn't the one of

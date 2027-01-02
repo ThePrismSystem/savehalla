@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
+import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.LocalSave
@@ -18,6 +19,8 @@ import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommException
+import io.github.theprismsystem.savehalla.core.romm.RommSave
+import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.share.layoutsByRom
@@ -31,7 +34,26 @@ class TwoWay(
     val source: SaveSource,
     val puller: PullRunner,
     val running: suspend (String) -> Boolean,
-)
+) {
+    /** RomM's lists as [run] sees them. */
+    internal fun viewFor(
+        run: EmulatorRun,
+        targets: List<GameTarget>,
+    ): (List<RommSave>, List<RommState>) -> RemoteView {
+        val definition = run.definition
+        val layouts = puller.settings().layoutsByRom(targets, definition.layout)
+        return { saves, states ->
+            RemoteView.of(saves, states, definition.layout, definition.usableMakers(run.pkg), layouts)
+        }
+    }
+
+    internal fun lastLook(
+        run: EmulatorRun,
+        targets: List<GameTarget>,
+        deviceId: String,
+        listed: RemoteView? = null,
+    ) = LastLook(source, deviceId, listed, viewFor(run, targets))
+}
 
 /**
  * One emulator's run as [EmulatorSync] found it: [plan] is the backup plan over [snapshot], with each
@@ -111,11 +133,8 @@ class TwoWaySync(
     ): RemoteView {
         val ids = input.targets.map { it.romId }.distinct()
         val saves = twoWay.source.saves(ids, Settings.SHARED_SLOT, deviceId)
-        val definition = input.pass.run.definition
-        val makers = definition.usableMakers(input.pass.run.pkg)
-        val layouts = twoWay.puller.settings().layoutsByRom(input.targets, definition.layout)
         val states = twoWay.source.states(ids)
-        return RemoteView.of(saves, states, definition.layout, makers, layouts)
+        return twoWay.viewFor(input.pass.run, input.targets)(saves, states)
     }
 
     private suspend fun synced(
@@ -130,7 +149,7 @@ class TwoWaySync(
         val common = CommonSaves(input.targets, remote)
         val steps =
             TwoWayPlanner(input.pass.run, deviceId)
-                .decide(input.targets, input.plan, games, remote)
+                .decide(input.targets, input.plan, games, remote, known.askedAbout(pkg))
                 .map { decision ->
                     TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
@@ -147,8 +166,9 @@ class TwoWaySync(
         records.noteInSync(input, steps)
         noteConflicts(input, runner, steps)
         val uploads = uploads(input, steps)
-        val first = runner.run(input.pass.run, uploads)
-        val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first))
+        val look = twoWay.lastLook(input.pass.run, input.targets, deviceId, remote)
+        val first = runner.run(input.pass.run, uploads, look)
+        val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first, look))
         val pulls =
             if (outcome is BackupOutcome.Done) {
                 val questions =
@@ -166,13 +186,13 @@ class TwoWaySync(
         val plan: BackupPlan,
         val remote: RemoteView,
         val outcome: BackupOutcome,
+        val look: LastLook,
     )
 
     /**
      * RomM refuses an upload when the slot's newest save is one this device doesn't have, whichever
      * emulator made it. This lists the slot again for the saves RomM refused. If this emulator has no
-     * newer save there, nothing of the player's is at stake and the save goes up again, over the
-     * other one. If it has, the player decides.
+     * newer save there, the save goes up again, over the other one. If it has, the player decides.
      */
     private suspend fun afterRefusals(
         input: TwoWayInput,
@@ -197,7 +217,7 @@ class TwoWaySync(
             }
         val again = refused.filter { latest != null && latest.newest(it) == sent.remote.newest(it) }
         val outcome =
-            if (again.isEmpty()) done else done.and(runner.run(input.pass.run, sent.plan.over(again)))
+            if (again.isEmpty()) done else done.and(runner.run(input.pass.run, sent.plan.over(again), sent.look))
         refusedFromRomm(pkg, latest ?: sent.remote)
         return outcome
     }
@@ -223,7 +243,10 @@ class TwoWaySync(
             }
         return when (compared) {
             LocalSave.SAME -> step.copy(save = SyncAction.NOTHING, states = states)
-            LocalSave.AS_SYNCED -> step.copy(save = SyncAction.DOWNLOAD, states = states)
+            LocalSave.AS_SYNCED -> {
+                val isInLine = step.decision.isInLine
+                step.copy(save = if (isInLine) SyncAction.DOWNLOAD else SyncAction.CONFLICT, states = states)
+            }
             LocalSave.NO_SAVE -> step.copy(states = states).blank()
             LocalSave.UNREAD -> step.copy(states = states, isUnread = true)
             LocalSave.OTHER -> step.copy(states = states, isUnread = false)
@@ -311,6 +334,7 @@ class TwoWaySync(
             // Also the plan's own: a save matched to another ROM, which sigil sees as unchanged.
             force = up.map { it.game.path }.filter { it !in changed || it in input.plan.force || it in kept }.toSet(),
             overwrite = kept,
+            madeFrom = steps.mapNotNull { step -> step.madeFrom?.let { step.path to it } }.toMap(),
             inRomm = steps.filter { it.decision.remoteSave != null }.map { it.path }.toSet(),
         )
     }

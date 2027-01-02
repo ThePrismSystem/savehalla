@@ -220,6 +220,8 @@ data class GameRecord(
     val syncedSaveAt: String? = null,
     /** The layout RomM has the save last synced in. It can be another emulator's. Null in older records. */
     val syncedLayout: String? = null,
+    /** RomM's row of the save last synced. Null in older records. */
+    val syncedRow: SyncedRow? = null,
     /**
      * The player put an older save back. Sigil then finds the save its last restore replaced and wants
      * that restore again, but this one is to go up.
@@ -284,20 +286,40 @@ sealed interface SyncedBase {
     }
 }
 
+/**
+ * A save in RomM by its [id], with the [hash] and file [extension] it had. After RomM went back to a backup, another
+ * save can get the ID. A copy that was never sent itself has the row of a later save, which the emulator that it came
+ * from sent.
+ */
+@Serializable
+data class SyncedRow(
+    val id: Int,
+    val hash: String? = null,
+    val extension: String? = null,
+) {
+    fun isOf(save: RommSave): Boolean = id == save.id && hash.equals(save.contentHash, ignoreCase = true)
+
+    companion object {
+        fun of(save: RommSave) = SyncedRow(save.id, save.contentHash, save.extension)
+    }
+}
+
 /** The save last synced, with whichever slot. Null when none was. */
 val GameRecord.base: SyncedBase?
     get() = SyncedBase.of(contentHash, pulledSaveId)
 
 /**
  * This record once the save on the device and [base] in RomM's [slot], last changed there at [updatedAt] and [madeIn]
- * a layout, are the same. All of these fields change here, so they tell of one save. Only [GameRecord.slot] and
- * [GameRecord.syncedSaveAt] can be completed or cleared elsewhere, for the save they are already about.
+ * a layout, with this [row], are the same. All of these fields change here, so they tell of one save. Only
+ * [GameRecord.slot] and [GameRecord.syncedSaveAt] can be completed or cleared elsewhere, for the save they are already
+ * about.
  */
 fun GameRecord.syncedWith(
     base: SyncedBase,
     slot: String,
     updatedAt: String?,
     madeIn: String?,
+    row: SyncedRow?,
 ): GameRecord =
     copy(
         contentHash = (base as? SyncedBase.Hash)?.hash,
@@ -305,20 +327,23 @@ fun GameRecord.syncedWith(
         slot = slot,
         syncedSaveAt = updatedAt,
         syncedLayout = madeIn,
+        syncedRow = row,
         saveMissing = false,
         errors = errors.saveSynced(),
         copyOf = null,
     )
 
-/** A save as RomM has it: its [base] to compare with, its [slot], when it last changed and the [layout] it's in. */
+/** A save as RomM has it: its [base] to compare with, [slot], [layout] and [row], and when it last changed. */
 class SyncedAs(
     val base: SyncedBase,
     val slot: String,
     val updatedAt: String?,
     val layout: String?,
+    val row: SyncedRow?,
 ) {
     companion object {
-        fun of(save: RommSave) = SyncedAs(SyncedBase.of(save), Settings.SHARED_SLOT, save.updatedAt, save.emulator)
+        fun of(save: RommSave) =
+            SyncedAs(SyncedBase.of(save), Settings.SHARED_SLOT, save.updatedAt, save.emulator, SyncedRow.of(save))
 
         /** The save [record] was last synced with, if any. */
         fun of(record: GameRecord?): SyncedAs? {
@@ -327,7 +352,7 @@ class SyncedAs(
             return if (base == null || slot == null) {
                 null
             } else {
-                SyncedAs(base, slot, record.syncedSaveAt, record.syncedLayout ?: record.layout)
+                SyncedAs(base, slot, record.syncedSaveAt, record.syncedLayout ?: record.layout, record.syncedRow)
             }
         }
     }

@@ -34,13 +34,19 @@ class RommSaveSync internal constructor(
         romIds: List<Int>,
         slot: String,
         deviceId: String,
-    ): List<RommSave> =
+    ): List<RommSave> = listed(romIds, slot, deviceId).map { it.toSave() }
+
+    internal suspend fun listed(
+        romIds: List<Int>,
+        slot: String,
+        deviceId: String,
+    ): List<SaveDto> =
         romIds.chunked(IDS_PER_REQUEST).flatMap { page ->
             // RomM hides other devices from a device's token. A save it lists for a device names
             // them all.
             val url = api.url("api/saves").addQueryParameter("slot", slot).addQueryParameter("device_id", deviceId)
             page.forEach { url.addQueryParameter("rom_ids", it.toString()) }
-            api.get(url.build(), ListSerializer(SaveDto.serializer())).map { it.toSave() }
+            api.get(url.build(), ListSerializer(SaveDto.serializer()))
         }
 
     /** Every state of [romIds], asking for at most 100 games at a time. */

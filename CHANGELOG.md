@@ -6,8 +6,22 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2027-01-02
+
 ### Fixed
 
+- If you have a game in two emulators that can use the same saves, an old save in one of them no longer replaces
+  newer progress in the other one. If this occurred before the update, SaveHalla asks you which save to keep.
+- SaveHalla no longer replaces a save with one from another device that was not made from it. It asks you which one
+  to keep. For this, each save now has a label in RomM that tells which save it was made from. Update all of your
+  devices to 0.1.0-beta.3, and use the same setting for "Same save in all emulators" on all of them.
+- After you restore RomM from a backup or delete a game's saves in RomM, SaveHalla no longer replaces a save that
+  RomM lost with an older one from another device. It asks you.
+- If you put an older save back, it now becomes the newest save in RomM, also when RomM has it already.
+- If two emulators sync different saves of one game at the same time, SaveHalla now asks you which save to keep.
+  Before, the save that arrived first in RomM was replaced on the device without a question.
+- SaveHalla no longer replaces a save state in RomM that came from another device while a sync was in progress. It asks
+  you which one to keep.
 - If you install an emulator again or clear its data, and a game then makes a new save, SaveHalla now asks you
   before this save replaces the one in RomM. Before, it asked only if a sync with RomM had seen that the save was
   missing.
@@ -1073,7 +1087,8 @@ Messages and storage:
 - A notification that always shows whether every save is in RomM, or that only appears
   when something needs you.
 
-[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.2...HEAD
+[Unreleased]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.3...HEAD
+[0.1.0-beta.3]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.2...v0.1.0-beta.3
 [0.1.0-beta.2]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-beta.1...v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.13...v0.1.0-beta.1
 [0.1.0-alpha.13]: https://github.com/ThePrismSystem/savehalla/compare/v0.1.0-alpha.12...v0.1.0-alpha.13

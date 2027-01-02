@@ -25,6 +25,7 @@ import io.github.theprismsystem.savehalla.core.sync.RemoteView
 import io.github.theprismsystem.savehalla.core.sync.SyncAction
 import io.github.theprismsystem.savehalla.core.sync.TwoWayPlanner
 import io.github.theprismsystem.savehalla.core.sync.Weighed
+import io.github.theprismsystem.savehalla.core.sync.askedAbout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
@@ -141,8 +142,10 @@ class LaunchCheck(
                 // One listing for every folder. Each folder's games are decided by their own
                 // layout.
                 val saves = source.saves(ids, Settings.SHARED_SLOT, deviceId)
-                val known = records().withCopiesSettled(pkg, settings(), now).forPackage(pkg)
-                seen.flatMap { offersIn(it, saves, known, deviceId) }.ofSameGames(saves, known, sameGames)
+                val all = records().withCopiesSettled(pkg, settings(), now)
+                val known = all.forPackage(pkg)
+                val asked = all.askedAbout(pkg)
+                seen.flatMap { offersIn(it, saves, known, asked, deviceId) }.ofSameGames(saves, known, sameGames)
             }
         return if (offers.isEmpty()) LaunchDecision.Resume else LaunchDecision.Offer(offers)
     }
@@ -166,6 +169,7 @@ class LaunchCheck(
         seen: LaunchGlance,
         saves: List<RommSave>,
         known: Map<String, GameRecord>,
+        asked: Set<String>,
         deviceId: String,
     ): List<LaunchOffer> {
         val definition = seen.run.definition
@@ -179,7 +183,7 @@ class LaunchCheck(
             )
         val common = CommonSaves(seen.targets, remote)
         val files = { game: GameTarget -> seen.plan.entries[game.game.path].orEmpty() }
-        return TwoWayPlanner(seen.run, deviceId).decide(seen.targets, seen.plan, known, remote).mapNotNull {
+        return TwoWayPlanner(seen.run, deviceId).decide(seen.targets, seen.plan, known, remote, asked).mapNotNull {
             // A question about the save last synced isn't about a newer one. The sync after the game asks it.
             val base = known[it.target.game.path].forRom(it.target.romId)?.base
             val newer = it.remoteSave != null && SyncedBase.of(it.remoteSave) != base

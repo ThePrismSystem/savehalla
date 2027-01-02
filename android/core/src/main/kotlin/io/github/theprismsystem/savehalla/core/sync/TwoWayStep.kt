@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.SyncedRow
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 
@@ -24,8 +25,22 @@ internal data class TwoWayStep(
     val isUnread: Boolean = false,
     /** Whether the files on the device hold no save for certain. */
     val isBlank: Boolean = false,
+    /** Whether the save here is known to come after RomM's, which is an old one of another game with the same files. */
+    val isLater: Boolean = false,
 ) {
     val path: String get() = decision.target.game.path
+
+    /**
+     * RomM's save that an upload was made from: what the player kept the one here over, or the one last synced. The
+     * save of another game wasn't made from any of this one's.
+     */
+    val madeFrom: SyncedRow?
+        get() =
+            when {
+                saveAnswer != null -> decision.remoteSave?.let(SyncedRow::of)
+                isLater -> null
+                else -> decision.base
+            }
 
     fun pulls(): Boolean = save == SyncAction.DOWNLOAD || states.any { it.second == SyncAction.DOWNLOAD }
 

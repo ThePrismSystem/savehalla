@@ -52,6 +52,7 @@ class EmulatorSyncTest : EmulatorSyncFixture() {
         assertEquals("autosave", saves.single().slot)
         remoteSaves =
             listOf(
+                RommSave(1, "save.gci", "autosave", "2026-12-23T09:00:00", "content", 7, "dolphin_standalone", "dev-1"),
                 RommSave(70, "save.zip", "autosave", "2026-12-23T10:00:00", "theirs", 7, "dolphin_standalone", "dev-2"),
             )
         assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList(), pulled = 1), sync(twoWay = twoWay()))

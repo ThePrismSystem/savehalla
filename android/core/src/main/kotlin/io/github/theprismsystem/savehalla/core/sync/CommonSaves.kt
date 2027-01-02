@@ -9,6 +9,7 @@ import io.github.theprismsystem.savehalla.core.backup.idsOf
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 
 /** What RomM's save of a game is next to the one on the device, which another game in RomM has too. */
 internal enum class Weighed {
@@ -79,7 +80,7 @@ internal class CommonSaves(
         val isPast = RommTime.isAfter(newest.syncedSaveAt, theirs.updatedAt)
         return when {
             theirs.contentHash == newest.contentHash -> Weighed.FINE
-            isPast && newest.romId to theirs.contentHash in remote.hashes -> Weighed.OLDER
+            isPast && isBefore(theirs, newest, target) -> Weighed.OLDER
             // The other game gets the same newer save.
             !isPast && theirs.isSameAs(remote.saves[newest.romId]) -> Weighed.FINE
             else -> Weighed.UNSURE
@@ -101,6 +102,19 @@ internal class CommonSaves(
                 RommTime.isAfter(newest?.updatedAt, theirs.updatedAt) &&
                 other.romId to theirs.contentHash in remote.hashes
         }
+
+    /** Whether the other game's save of [newest] was made from the one that it had with the content of [theirs]. */
+    private fun isBefore(
+        theirs: RommSave,
+        newest: GameRecord,
+        target: GameTarget,
+    ): Boolean {
+        val slot = remote.slots[newest.romId] ?: return false
+        val old = theirs.contentHash?.let(slot::holding)
+        val next = slot.parent(newest)
+        val family = SaveFamilies.layoutsWith(old?.emulator.orEmpty(), target.game.platform.orEmpty())
+        return old != null && next != null && slot.line(old, next, old.emulator, family) != Line.UNKNOWN
+    }
 
     private fun RommSave.isSameAs(other: RommSave?) = contentHash != null && contentHash == other?.contentHash
 }
@@ -193,7 +207,7 @@ internal class CommonSteps(
         return when (theirs?.let { common.weigh(target, it, records, files) }) {
             null, Weighed.FINE -> step
             Weighed.UNSURE -> step.copy(save = SyncAction.CONFLICT)
-            Weighed.OLDER -> step.copy(save = SyncAction.UPLOAD)
+            Weighed.OLDER -> step.copy(save = SyncAction.UPLOAD, isLater = true)
         }
     }
 

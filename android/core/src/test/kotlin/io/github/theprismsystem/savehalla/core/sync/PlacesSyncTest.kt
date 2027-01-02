@@ -20,8 +20,8 @@ class PlacesSyncTest : EmulatorSyncFixture() {
     private val save = File(root, "$ID/user/savedata/$ID/main")
     private val record get() = records.read().games.getValue(GameKey(app, cart.path))
 
-    private fun pull(save: RommSave) {
-        remoteSaves = listOf(save)
+    private fun pull(vararg saves: RommSave) {
+        remoteSaves = saves.toList()
         sync(listOf(threeComp), forPackage = app, twoWay = twoWay())
     }
 
@@ -42,7 +42,7 @@ class PlacesSyncTest : EmulatorSyncFixture() {
                 .single()
                 .mtimeMs,
         )
-        pull(first.copy(id = 41, updatedAt = "2027-01-01T01:00:00Z"))
+        pull(first, first.copy(id = 41, updatedAt = "2027-01-01T01:00:00Z"))
         assertEquals(2, restored.size)
         assertEquals(emptyMap(), records.read().conflicts)
     }

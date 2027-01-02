@@ -7,6 +7,8 @@ import io.github.theprismsystem.savehalla.core.backup.CopyOf
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
+import io.github.theprismsystem.savehalla.core.backup.SyncedAs
+import io.github.theprismsystem.savehalla.core.backup.syncedWith
 import io.github.theprismsystem.savehalla.core.backup.withCopiesSettled
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
@@ -33,7 +35,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
     @Test
     fun anotherLayoutsNewerSaveComesDown() {
         synced()
-        source.saves = listOf(theirs("newer"))
+        source.saves = listOf(theirs("synced", 69), theirs("newer").copy(madeFrom = 69))
         keepTheSame()
         assertEquals(1, sync().pulled)
         assertEquals("newer" to "armsx1", record().contentHash to record().syncedLayout)
@@ -43,7 +45,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
     @Test
     fun gamesNotKeptTheSameSeeTheirOwnLayoutOnly() {
         synced()
-        source.saves = listOf(theirs("newer"))
+        source.saves = listOf(theirs("newer").copy(originDeviceId = DEVICE))
         assertEquals(0, sync().pulled)
         assertEquals(listOf("duckstation"), uploads.map { it.emulator })
     }
@@ -60,7 +62,7 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
     }
 
     @Test
-    fun turningItOffSendsTheDevicesSave() {
+    fun turningItOffSendsTheNextSave() {
         synced()
         records.update { all ->
             all.withGame(gshe.game.path, 1, PKG) {
@@ -68,7 +70,12 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
             }
         }
         // The last one this emulator made is older than what was shared since.
-        source.saves = listOf(theirs("synced", 71), remote("ancient").copy(emulator = "duckstation"))
+        val shared = theirs("synced", 71).copy(updatedAt = "2026-12-24T10:00:00")
+        source.saves = listOf(shared, remote("ancient").copy(emulator = "duckstation"))
+        // RomM has it, and another upload would move it above newer ones.
+        assertEquals(0, sync().pulled)
+        assertTrue(uploads.isEmpty())
+        changeHere()
         sync()
         assertEquals(listOf("duckstation"), uploads.map { it.emulator })
         assertTrue(records.read().conflicts.isEmpty())
@@ -257,8 +264,9 @@ class SharedSavesSyncTest : TwoWaySyncFixture() {
         source.saves = listOf(theirs("older", 69))
         settle()
         assertEquals(0, sync().pulled)
-        sent { it.copy(contentHash = "newer", slot = "autosave", syncedSaveAt = "2026-12-23T10:00:00") }
-        source.saves = listOf(theirs("newer"))
+        val newer = theirs("newer")
+        sent { it.syncedWith(SyncedAs.of(newer)) }
+        source.saves = listOf(newer)
         settle()
         assertEquals(1, sync().pulled)
         assertTrue(uploads.isEmpty() && records.read().conflicts.isEmpty())

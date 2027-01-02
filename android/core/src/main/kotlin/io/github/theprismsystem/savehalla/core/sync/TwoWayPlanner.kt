@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.SyncedRow
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.forRom
 import io.github.theprismsystem.savehalla.core.backup.holdsSave
@@ -14,16 +15,16 @@ import io.github.theprismsystem.savehalla.core.backup.stateSlot
 import io.github.theprismsystem.savehalla.core.backup.waitsForSource
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.pathOf
-import io.github.theprismsystem.savehalla.core.romm.NEWEST_LAST
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.settings.Settings
+import io.github.theprismsystem.savehalla.core.share.SaveFamilies
 
 /**
  * RomM's saves and states made by one emulator: the newest save of each game, and every state.
  * [othersStates] has the file names of the states of each game that another emulator made, and [hashes] the
- * hash of every save of each game, older ones too.
+ * hash of every save of each game, older ones too. [slots] has every save, by game.
  */
 data class RemoteView(
     val saves: Map<Int, RommSave>,
@@ -31,6 +32,7 @@ data class RemoteView(
     val othersStates: Map<Int, Set<String>> = emptyMap(),
     /** Every save in the slot, older ones and those of other emulators too. */
     val all: List<RommSave> = emptyList(),
+    val slots: Map<Int, SlotSaves> = emptyMap(),
 ) {
     /** The hash of each of these saves, with its game. */
     val hashes: Set<Pair<Int, String?>> =
@@ -62,14 +64,17 @@ data class RemoteView(
                 states.filter { it.sizeBytes != 0L }.partition {
                     it.emulator == layout && it.maker in makers
                 }
+            val slots =
+                saves.groupBy { it.romId }.mapValues { (romId, list) ->
+                    val (mine, theirs) = list.partition { it.emulator in layoutsOf(romId) }
+                    SlotSaves(mine, theirs)
+                }
             return RemoteView(
-                saves
-                    .filter { it.emulator in layoutsOf(it.romId) }
-                    .groupBy { it.romId }
-                    .mapValues { (_, list) -> list.maxWith(NEWEST_LAST) },
+                slots.mapNotNull { (romId, slot) -> slot.newest?.let { romId to it } }.toMap(),
                 own.groupBy { it.romId },
                 others.groupBy({ it.romId }, { it.fileName }).mapValues { it.value.toSet() },
                 saves,
+                slots,
             )
         }
     }
@@ -90,6 +95,10 @@ data class GameDecision(
     val states: List<StateDecision>,
     /** Whether the save is still the one that the last sync couldn't read. */
     val isUnread: Boolean = false,
+    /** RomM's row of the save that the one here was made from. Null when that isn't known. */
+    val base: SyncedRow? = null,
+    /** Whether [remoteSave] can take the place of the save last synced unasked, if that is the one here. */
+    val isInLine: Boolean = false,
 )
 
 /**
@@ -122,10 +131,15 @@ class TwoWayPlanner(
         plan: BackupPlan,
         records: Map<String, GameRecord>,
         remote: RemoteView,
+        asked: Set<String> = emptySet(),
     ): List<GameDecision> =
         targets.mapNotNull { target ->
             val record = records[target.game.path].forRom(target.romId)
-            decide(target, plan, record, remote)
+            val waits = record.waitsForSource(plan.hasChanged(target, record))
+            val isIdle = plan.holdsSave(target.game.path) && !waits
+            decide(target, plan, record, remote)?.let { found ->
+                found.weighed(isIdle, record, remote, isAsked = target.game.path in asked)
+            }
         }
 
     private fun decide(
@@ -133,7 +147,7 @@ class TwoWayPlanner(
         plan: BackupPlan,
         record: GameRecord?,
         remote: RemoteView,
-    ): GameDecision? {
+    ): Found? {
         val files = plan.entries[target.game.path].orEmpty().keys
         val hasSave = plan.holdsSave(target.game.path)
         val changed = plan.hasChanged(target, record)
@@ -171,9 +185,62 @@ class TwoWayPlanner(
         ) {
             null
         } else {
-            GameDecision(target, save, remoteSave, states, plan.isStillUnread(target, record))
+            val decision = GameDecision(target, save, remoteSave, states, plan.isStillUnread(target, record))
+            Found(decision, hasBase = synced != null, isSynced = synced == local)
         }
     }
+
+    /**
+     * A [decision] over the newest saves alone. [hasBase] says that the save here comes from the one last synced with
+     * the shared slot, and [isSynced] that it still is that one.
+     */
+    private class Found(
+        val decision: GameDecision,
+        val hasBase: Boolean,
+        val isSynced: Boolean,
+    )
+
+    /**
+     * This decision, where RomM's save takes the place of one that [isIdle], not played since the last sync, only when
+     * it was made from that. A question that the player [isAsked] goes only once that is certain: RomM can drop the
+     * saves that tell otherwise.
+     */
+    private fun Found.weighed(
+        isIdle: Boolean,
+        record: GameRecord?,
+        remote: RemoteView,
+        isAsked: Boolean,
+    ): GameDecision {
+        val synced = record?.takeIf { it.base != null && it.slot == Settings.SHARED_SLOT } ?: return decision
+        val slot = remote.slots[decision.target.romId] ?: SlotSaves()
+        val family =
+            SaveFamilies.layoutsWith(
+                definition.layout,
+                decision.target.game.platform
+                    .orEmpty(),
+            )
+        val line = decision.remoteSave?.let { slot.lineTo(it, synced, definition.layout, family) }
+        val known =
+            decision.copy(
+                base = slot.parent(synced)?.takeIf { hasBase }?.let(SyncedRow::of),
+                isInLine = line == Line.PROVEN || (line == Line.LIKELY && !isAsked),
+            )
+        return if (isIdle && isSynced) known.ofIdle(slot, synced, family) else known
+    }
+
+    private fun GameDecision.ofIdle(
+        slot: SlotSaves,
+        record: GameRecord,
+        family: Set<String>,
+    ): GameDecision =
+        when {
+            save == SyncAction.DOWNLOAD && !isInLine -> copy(save = SyncAction.CONFLICT)
+            save == SyncAction.UPLOAD && slot.needsNo(record, definition.layout, family) ->
+                copy(save = SyncAction.NOTHING, remoteSave = slot.synced(record) ?: remoteSave)
+            // RomM lost it, and has an older one that other devices can still have.
+            save == SyncAction.UPLOAD && remoteSave != null -> copy(save = SyncAction.CONFLICT)
+            else -> this
+        }
 
     /**
      * This action, unless [remote] is older than the save last synced. Then the player decides. When that one was
@@ -297,13 +364,6 @@ class TwoWayPlanner(
         val theirs = remote?.updatedAt?.let(RommTime::epochMs)
         val wentBack = ours != null && theirs != null && ours > theirs
         return if (wentBack && this == SyncAction.DOWNLOAD) SyncAction.CONFLICT else this
-    }
-
-    /** Whether this RomM time is later than [other]. False when either can't be read. */
-    private fun String?.isAfter(other: String): Boolean {
-        val mine = this?.let(RommTime::epochMs)
-        val theirs = RommTime.epochMs(other)
-        return mine != null && theirs != null && mine > theirs
     }
 }
 

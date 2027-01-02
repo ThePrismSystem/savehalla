@@ -165,7 +165,8 @@ class TwoWayPlannerTest {
     @Test
     fun newerInRommIsADownload() {
         val newer = save("new")
-        val decision = single(decide(saves = listOf(newer)))
+        val synced = save("synced", id = 69, updatedAt = "2026-12-22T09:00:00")
+        val decision = single(decide(saves = listOf(synced, newer)))
         assertEquals(SyncAction.DOWNLOAD, decision.save)
         assertEquals(newer, decision.remoteSave)
     }
@@ -175,7 +176,7 @@ class TwoWayPlannerTest {
         // RomM gave no hash, so the save this device pulled is recognized by RomM's ID for it.
         val pulled = GameRecord(1, slot = "autosave", pulledSaveId = 70)
         assertEquals(SyncAction.NOTHING, single(decide(pulled, listOf(save(null, id = 70)))).save)
-        assertEquals(SyncAction.DOWNLOAD, single(decide(pulled, listOf(save(null, id = 71)))).save)
+        assertEquals(SyncAction.DOWNLOAD, single(decide(pulled, listOf(save(null, id = 70), save(null, id = 71)))).save)
     }
 
     @Test

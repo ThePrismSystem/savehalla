@@ -56,8 +56,9 @@ data class UnreadableState(
  * games, by path, to upload even when sigil finds them unchanged. [otherProfile] are those whose save is of
  * another profile than the one last synced.
  *
- * Two-way sync adds two sets of games, by game path:
+ * Two-way sync adds these, by game path:
  * - [overwrite]: those that replace RomM's newer save
+ * - [madeFrom]: RomM's save that each one to upload was made from, where that is known
  * - [inRomm]: those RomM has a save for. After a restore that came undone, that save can come down
  *   again.
  */
@@ -72,6 +73,7 @@ data class BackupPlan(
     /** State files that couldn't be read. */
     val unreadable: List<UnreadableState> = emptyList(),
     val otherProfile: Set<String> = emptySet(),
+    val madeFrom: Map<String, SyncedRow> = emptyMap(),
 ) {
     /**
      * This plan with the saves collected again that [records] have from another profile than

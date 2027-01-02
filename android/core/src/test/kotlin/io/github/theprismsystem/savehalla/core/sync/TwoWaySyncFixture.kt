@@ -154,6 +154,9 @@ abstract class TwoWaySyncFixture {
         var stateDownloadFail: RommException? = null
         var listings = 0
 
+        /** Run once a list of saves is ready to go. */
+        var duringListing: () -> Unit = {}
+
         /** Run once a save or state has come down, before anything is written. */
         var duringDownload: () -> Unit = {}
         var duringStateDownload: () -> Unit = {}
@@ -165,7 +168,7 @@ abstract class TwoWaySyncFixture {
         ): List<RommSave> {
             listings++
             fail?.let { throw it }
-            return saves.filter { it.romId in romIds && it.slot == slot }
+            return saves.filter { it.romId in romIds && it.slot == slot }.also { duringListing() }
         }
 
         override suspend fun states(romIds: List<Int>) = states.filter { it.romId in romIds }
@@ -289,6 +292,10 @@ abstract class TwoWaySyncFixture {
         hash: String,
         id: Int = 70,
     ) = RommSave(id, "save.zip", "autosave", "2026-12-23T10:00:00", hash, 1, LAYOUT, "dev-2", "Odin")
+
+    /** RomM's list once another device sent [hash] after the save that [synced] tells of. */
+    protected fun newerInRomm(hash: String = "theirs") =
+        listOf(remote("synced", 69).copy(updatedAt = "2026-12-23T09:00:00"), remote(hash))
 
     protected fun record() = assertNotNull(records.read().game(PKG, gshe.game.path))
 

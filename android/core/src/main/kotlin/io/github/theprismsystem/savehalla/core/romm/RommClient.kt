@@ -113,7 +113,7 @@ class RommClient(
         upload.keep?.let { url.addQueryParameter("autocleanup_limit", it.toString()) }
         val body = multipart("saveFile", upload.fileName, upload.body)
         return try {
-            api.label(api.post(url.build(), body, SaveDto.serializer(), slow = true), upload.played)
+            api.label(api.post(url.build(), body, SaveDto.serializer(), slow = true), upload)
         } catch (e: RommException) {
             // RomM may have taken the upload though its answer didn't arrive in time or readable. If the
             // slot's newest save is from this device and has the same contents, uploading again would
@@ -125,11 +125,11 @@ class RommClient(
 
     override suspend fun stored(upload: SaveUpload): RommSave? =
         sync
-            .saves(listOf(upload.romId), upload.slot, upload.deviceId)
-            .maxWithOrNull(NEWEST_LAST)
+            .listed(listOf(upload.romId), upload.slot, upload.deviceId)
+            .maxWithOrNull(compareBy(NEWEST_LAST) { it.toSave() })
             ?.takeIf {
                 it.originDeviceId == upload.deviceId && it.contentHash.equals(upload.contentHash, ignoreCase = true)
-            }
+            }?.let { api.label(it, upload) }
 
     override suspend fun uploadState(upload: StateUpload): RommState {
         val url =
@@ -177,19 +177,22 @@ internal val RommException.mayHaveWorked: Boolean
     get() = (this is RommException.Http && unreadableAnswer) || cause is SocketTimeoutException
 
 /**
- * Puts [played] on [save], beside the labels the player gave it. RomM has the save already, so a failure
- * here only leaves it with the date of its upload.
+ * Puts on [save] what [upload] says of it, beside the labels the player gave it. RomM has the save already, so a
+ * failure here only leaves it with the date of its upload.
  */
 private suspend fun RommHttp.label(
     save: SaveDto,
-    played: Played?,
+    upload: SaveUpload,
 ): RommSave {
-    if (played == null) return save.toSave()
-    val labels = save.labels.orEmpty().filterNot(Played::isLabel) + played.label
+    val before = save.labels.orEmpty()
+    val madeFrom = upload.madeFrom?.takeIf { save.id > it.newest && before.none(MadeFrom::isLabel) }
+    val ours = listOfNotNull(upload.played?.label, madeFrom?.label)
+    if (ours.isEmpty()) return save.toSave()
+    val labels = before.filterNot(Played::isLabel) + ours
     val body = jsonBody(LabelsDto.serializer(), LabelsDto(labels))
     return try {
         check(send(url("api/saves/${save.id}/labels").build()) { put(body) })
-        save.toSave().copy(played = played)
+        save.copy(labels = labels).toSave()
     } catch (_: RommException) {
         save.toSave()
     }

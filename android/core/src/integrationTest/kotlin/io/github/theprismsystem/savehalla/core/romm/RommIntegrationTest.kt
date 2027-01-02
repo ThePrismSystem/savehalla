@@ -303,6 +303,39 @@ class RommIntegrationTest {
             )
         }
 
+    /** Why an upload looks at the slot first: RomM goes by content alone, and moves the old row above newer saves. */
+    @Test
+    fun theSameContentFromAnotherEmulatorMovesTheOldRowUp() =
+        runBlocking {
+            val device = shared(0)
+            val rom = disc(device.client)
+            val slot = "twice-$unique"
+            val old = save(rom, device, slot, "hour 10 $unique", keep = 5)
+            val first = device.client.uploadSave(old)
+            val second = device.client.uploadSave(save(rom, device, slot, "hour 50 $unique", keep = 5))
+            val rows =
+                suspend {
+                    device.client.sync
+                        .saves(listOf(rom), slot, device.id)
+                        .sortedWith(compareBy({ it.updatedAt }, { it.id }))
+                }
+
+            val other = old.copy(emulator = "retroarch_dolphin")
+            val answer = device.client.uploadSave(other.copy(madeFrom = MadeFrom(first.id, second.id)))
+            assertEquals(first.id to "dolphin_standalone", answer.id to answer.emulator)
+            assertNull(answer.madeFrom)
+            val moved = rows()
+            assertEquals(listOf(second.id, first.id), moved.map { it.id })
+
+            // With overwrite it gets a row of its own, and the others stay as they are. RomM gives a row that it moves
+            // up a time of up to a second ahead, so the new row needn't be the last.
+            val own = device.client.uploadSave(other.copy(overwrite = true, madeFrom = MadeFrom(first.id, second.id)))
+            val (ours, others) = rows().partition { it.id == own.id }
+            assertEquals(moved.map { it.id to it.updatedAt }, others.map { it.id to it.updatedAt })
+            val listed = ours.single()
+            assertEquals("retroarch_dolphin" to first.id, listed.emulator to listed.madeFrom)
+        }
+
     @Test
     fun downloadThenUploadIsAccepted() =
         runBlocking {

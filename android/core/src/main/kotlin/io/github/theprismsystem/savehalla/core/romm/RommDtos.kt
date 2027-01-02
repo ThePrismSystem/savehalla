@@ -137,6 +137,7 @@ internal data class SaveDto(
             deviceSyncs.firstOrNull { it.deviceId == originDeviceId }?.deviceName,
             sizeBytes,
             Played.from(labels.orEmpty()),
+            MadeFrom.from(labels.orEmpty()),
         )
 }
 

@@ -80,7 +80,7 @@ class NamesakeSavesTest : EmulatorSyncFixture() {
             val change = if (isLast) SaveChange.UNCHANGED else SaveChange.CHANGED
             answer = CollectResult.Collected("s", hash, change, hash.encodeToByteArray())
         }
-        storedAt = { add(it.romId, it.contentHash, it.slot).updatedAt }
+        answering = { add(it.romId, it.contentHash, it.slot) }
     }
 
     private fun add(
@@ -160,7 +160,7 @@ class NamesakeSavesTest : EmulatorSyncFixture() {
     @Test
     fun aBackupIsNoReasonToTakeRommsSaveOnceTwoWaySyncIsOn() {
         settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
-        storedAt = { "2027-01-01T00:00:00" }
+        answering = { add(it.romId, it.contentHash, it.slot).copy(updatedAt = "2027-01-01T00:00:00") }
         saveOf(original).writeText("original, 100 stars")
         run()
         assertEquals(1, saves.size)

@@ -63,6 +63,12 @@ instrument_passed() {
   grep -q '^OK (' <<<"$output"
 }
 
+# What had the focus and which apps crashed or hung, to tell a fault of the emulator from one of the app.
+show_device_state() {
+  "$ADB" shell dumpsys window | grep mCurrentFocus || true
+  "$ADB" logcat -d -b events -s am_anr am_crash || true
+}
+
 # Runs one `am instrument` pass and fails the script unless every test in it passed.
 instrument() {
   local results
@@ -70,6 +76,7 @@ instrument() {
   echo "$results"
   if ! instrument_passed "$results"; then
     echo "instrumented tests failed" >&2
+    show_device_state >&2
     exit 1
   fi
 }
@@ -131,6 +138,12 @@ use_wifi() {
   "$ADB" shell svc wifi disable
   "$ADB" shell svc wifi enable
   wait_until "Wi-Fi is the default network" on_wifi
+}
+
+# A dialog about another app that crashed or hangs, such as System UI on a slow emulator, would keep the focus
+# from every test after it.
+hide_error_dialogs() {
+  "$ADB" shell settings put global hide_error_dialogs 1
 }
 
 # Writes $1 as the release build's settings.
@@ -320,6 +333,7 @@ main() {
   # A run stopped halfway, or an earlier version of this script, may have left it permissive.
   "$ADB" shell setenforce 1
   use_wifi
+  hide_error_dialogs
   gradle installDebug installDebugAndroidTest :fake-emulator:installDebug
 
   local apk

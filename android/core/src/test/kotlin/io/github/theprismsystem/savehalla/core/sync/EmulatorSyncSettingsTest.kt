@@ -97,7 +97,8 @@ class EmulatorSyncSettingsTest : EmulatorSyncFixture() {
         cutFolders += folder
         val ran = assertIs<SyncResult.Ran>(sync(listOf(own), twoWay = twoWay()))
         assertEquals(true, ran.fallback?.startsWith("SaveHalla couldn't read every file in $folder."))
-        assertEquals(0, listings)
+        // Only the look right before the upload.
+        assertEquals(1, listings)
         val glances = runBlocking { glanceSync(listOf(own)).glance(pkg, access) }
         assertEquals(emptyList(), glances.seen)
         assertEquals("SaveHalla couldn't read every file in $folder.", glances.problem)
