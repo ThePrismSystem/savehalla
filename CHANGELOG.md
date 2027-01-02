@@ -102,6 +102,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   letters than the emulator expects. Before, it could put a new, empty card in its place.
 - SaveHalla no longer writes over a save file whose name differs only in uppercase and lowercase letters. It tells
   you which file to rename.
+- On a new device, the saves of more than one game can go on the same new memory card. SaveHalla now keeps all of
+  them on it. Before, each new save could replace the card and remove the saves of the other games.
 - If DuckStation has more than one memory card with saves of a game, SaveHalla now uses the newest one.
 - SaveHalla now finds the game folders that you set in PPSSPP.
 - SaveHalla now finds a RetroArch save in the folder of a different core than the one in the playlist.

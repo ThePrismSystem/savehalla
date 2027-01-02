@@ -2,7 +2,9 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.FOLDER_SAVES
+import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.isGciOfOtherMaker
 import io.github.theprismsystem.savehalla.core.backup.isOfOtherMaker
 import io.github.theprismsystem.savehalla.core.files.Walked
 import java.io.File
@@ -10,7 +12,8 @@ import java.io.IOException
 
 /**
  * What a restore of [request]'s game must not write over in [pass]: a file that goes by another spelling, which
- * sigil takes for a missing one, and the save of another maker's game. Copies of those go in [folder].
+ * sigil takes for a missing one, one that the look at the folder missed, and the save of another maker's game.
+ * Copies of those go in [folder].
  */
 internal class RestoreGuards(
     private val pass: PullPass,
@@ -29,6 +32,9 @@ internal class RestoreGuards(
     private val others = LinkedHashMap<String, File?>()
     private var unsafe: Unsafe? = null
 
+    /** The files written, by where the layout has them, with the path each is reached by. */
+    val written = LinkedHashMap<String, String>()
+
     /** Runs [restore], which has to call [beforeWrite] before each write. */
     suspend fun over(restore: suspend () -> RestoreResult): RestoreResult =
         try {
@@ -44,8 +50,14 @@ internal class RestoreGuards(
         at: String,
         path: String,
     ) {
-        if (request.game.platform !in FOLDER_SAVES && !isListed(at)) checkSpelling(path)
-        if (request.game.isOfOtherMaker(at) && path !in others) {
+        // After its first write, the file is the restore's own.
+        if (written.put(at, path) != null) return
+        val isOthers = request.game.isOfOtherMaker(at)
+        if (request.game.platform !in FOLDER_SAVES && !isListed(at)) {
+            checkSpelling(path)
+            if (!isOthers && pass.access.exists(path)) refuse(unseen(path.substringAfterLast('/')))
+        }
+        if (isOthers) {
             val copy = File(folder, "other-${others.size}").takeIf { pass.access.exists(path) }
             copy?.let { pass.access.copy(path, it) }
             others[path] = copy
@@ -66,28 +78,44 @@ internal class RestoreGuards(
             if (around != null && around.entries.none { it.path == name }) {
                 val other = around.entries.firstOrNull { it.path.equals(name, ignoreCase = true) }?.path
                 // Where letter case counts, the emulator looks for a file of its own.
-                if ((other != null || around.truncated) && pass.access.exists(file)) refuse(name, other)
+                if ((other != null || around.truncated) && pass.access.exists(file)) refuse(otherName(name, other))
             }
             file = parent
         }
     }
 
-    private fun refuse(
+    private val app get() = pass.run.definition.name
+
+    private fun otherName(
         name: String,
         other: String?,
-    ) {
-        val app = pass.run.definition.name
-        val why =
-            if (other == null) {
-                "SaveHalla couldn't read every file in the save folder of $app, so it can't tell which file " +
-                    "$name is. It wrote nothing."
-            } else {
-                "$app already has the file $other. Its name has other uppercase and lowercase letters than $name, so " +
-                    "SaveHalla wrote nothing. Rename the file to $name, then sync again."
-            }
-        throw Unsafe(why).also { unsafe = it }
+    ) = if (other == null) {
+        "SaveHalla couldn't read every file in the save folder of $app, so it can't tell which file $name is. " +
+            "It wrote nothing."
+    } else {
+        "$app already has the file $other. Its name has other uppercase and lowercase letters than $name, so " +
+            "SaveHalla wrote nothing. Rename the file to $name, then sync again."
     }
+
+    private fun unseen(name: String) =
+        "SaveHalla didn't see the file $name when it read the save folder of $app. The file can have saves of other " +
+            "games, so SaveHalla wrote nothing. Sync again."
+
+    private fun refuse(why: String): Nothing = throw Unsafe(why).also { unsafe = it }
 
     private suspend fun putOthersBack() =
         others.forEach { (path, copy) -> if (copy == null) pass.access.remove(path) else pass.access.write(path, copy) }
+}
+
+/**
+ * The files of this copy to put back for [target], each by its name in the copy with its full path. Those of
+ * the save root go below [root]. An earlier version
+ * also kept the save of another maker's game with the same ID, and that one stays as it is.
+ */
+internal fun SafetyCopy.filesFor(
+    target: GameTarget,
+    root: String,
+): Map<String, String> {
+    val all = paths.associateWith { "$root/$it" } + moved
+    return all.filterValues { !target.isGciOfOtherMaker(it) }
 }

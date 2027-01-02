@@ -14,6 +14,10 @@ internal fun GameIdentity.isOfOtherMaker(path: String): Boolean {
     return maker != null && id.equals(saveId, ignoreCase = true) && !theirs.equals(maker, ignoreCase = true)
 }
 
+/** As [isOfOtherMaker], for the real path of a file in whichever folder Dolphin has its GCI files. */
+internal fun GameTarget.isGciOfOtherMaker(path: String): Boolean =
+    isOfOtherMaker("Card A/${path.substringAfterLast('/')}")
+
 /** The ID of the GameCube game whose save in a GCI folder is at [path]. */
 internal fun gciIdOf(path: String): String? = GCI.find(path)?.groupValues?.last()
 

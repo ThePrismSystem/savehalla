@@ -26,7 +26,7 @@ class PullWritesTest : PullRunnerFixture() {
         restorer.writesTo = card
         restorer.writes = null
         restorer.result = RestoreResult.Refused(Refusal.Io("disk full"))
-        val outcome = runBlocking { runner.pullSave(pass, gshe, remoteSave, here(), false) }
+        val outcome = runBlocking { runner.pullSave(passOver(access, card), gshe, remoteSave, here(), false) }
         assertIs<PullOutcome.Failed>(outcome)
         assertEquals("other games", File(root, card).readText())
         assertEquals("other games", File(kept().single(), card).readText())
@@ -87,6 +87,7 @@ class PullWritesTest : PullRunnerFixture() {
                     mapOf(
                         "SCUS-94163.ini" to settings,
                     ),
+                gameFiles = setOf(own.path),
             )
         restorer.notes = "${root.path}/memcards/shared_card_1.mcd"
         restorer.afterNote = { own.writeText("half") }
