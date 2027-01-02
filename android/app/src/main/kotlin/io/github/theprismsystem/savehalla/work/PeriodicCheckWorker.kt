@@ -21,6 +21,7 @@ class PeriodicCheckWorker(
             .filter { settings.backsUp(it) }
             // The status service may not be running to know, so each sync asks the helper too.
             .forEach { SyncEmulatorWorker.enqueue(applicationContext, it, check = true) }
+        PutBackWorker.enqueue(applicationContext)
         ShareSavesWorker.enqueue(applicationContext)
         return Result.success()
     }

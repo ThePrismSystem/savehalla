@@ -10,10 +10,9 @@ sealed interface EmulatorProblem {
     /** The run can't tell, as it stopped early or didn't start. */
     data object Unchanged : EmulatorProblem
 
+    /** The run finished, and the player should know of [message]. */
     data class Noted(
         val message: String,
-        /** Whether the run finished all the same. */
-        val ran: Boolean,
     ) : EmulatorProblem
 }
 
@@ -21,9 +20,12 @@ sealed interface EmulatorProblem {
 fun SyncResult.problemOf(): EmulatorProblem =
     when (this) {
         is SyncResult.Ran ->
-            // A run that fell back to a backup says why until a full run clears it.
-            fallback?.let { EmulatorProblem.Noted(it, ran = outcome is BackupOutcome.Done) }
-                ?: if (outcome is BackupOutcome.Done) EmulatorProblem.Gone else EmulatorProblem.Unchanged
+            when {
+                // What it has to tell isn't why it stopped, and the next run tells it too.
+                outcome !is BackupOutcome.Done -> EmulatorProblem.Unchanged
+                fallback != null -> EmulatorProblem.Noted(fallback)
+                else -> EmulatorProblem.Gone
+            }
         is SyncResult.Skipped ->
             when (reason) {
                 // The Emulators screen says what to do about one without a save folder.
