@@ -43,7 +43,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   states over newer ones in RomM. The questions about different saves and your answers also stay.
 - If a restore stops before it is complete, SaveHalla now puts the save back without a network too. It also does
   this if the emulator is off or if RomM refuses the sign-in.
-- If SaveHalla puts a save back and the sync then stops, the next sync now tells you about the save.
+- If SaveHalla puts a save back and the sync then stops, the next sync now tells you about the save. It also tells
+  you if SaveHalla could not put the save back.
 - If RomM is out of reach, the Status screen no longer shows a note about an emulator as the reason for a failed
   sync. The first sync no longer shows such a note as a problem.
 - The Status screen now tells you that two-way sync is paused, also if the emulator has a different note.
@@ -52,6 +53,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - In Back up only, SaveHalla now tells you if RomM does not list your saves. SaveHalla then cannot find the saves that
   RomM lost.
 - The first sync no longer reads the saves of an emulator that is open. It tries again until you close the emulator.
+- While a save waits for SaveHalla to put it back, a second file of the same game now waits too. Before, SaveHalla
+  could sync the second file as if the first had no save.
 - If SaveHalla cannot read all saves and you have two files of one game, it no longer uploads the save of one file as
   if the other file had none.
 - If you set the clock of your device ahead, SaveHalla no longer deletes the backups of your saves.

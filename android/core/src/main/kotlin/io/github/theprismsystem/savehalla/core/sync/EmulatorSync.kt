@@ -203,9 +203,8 @@ class EmulatorSync(
         pkg: String,
         access: SaveRootAccess,
         runner: Runners,
-    ): SyncResult {
-        var putBack = PutBacks.Done()
-        return try {
+    ): SyncResult =
+        try {
             val root = stores.rootOfRun(definition, pkg, access)
             if (root == null) {
                 stores.records.update { it.copy(notSetUp = it.notSetUp + pkg) }
@@ -221,7 +220,7 @@ class EmulatorSync(
                 val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
-                putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
+                val putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 stores.readN64Names(definition, scanner.reader, runner.backup.step)
@@ -245,7 +244,7 @@ class EmulatorSync(
                 told?.let { waiting.tell(pkg, it) } ?: result
             }
         } catch (_: NewFolders) {
-            SyncResult.Skipped(SkipReason.NEW_FOLDERS, putBack.note())
+            SyncResult.Skipped(SkipReason.NEW_FOLDERS)
         } catch (_: HelperUnavailable) {
             // Whatever was left goes in the next run, once the helper is back.
             SyncResult.Ran(BackupOutcome.Retry(HelperGone.MESSAGE), emptyList())
@@ -253,7 +252,6 @@ class EmulatorSync(
             // RomM refused the token before any upload could, as when reading its games.
             SyncResult.Ran(BackupOutcome.SignedOut, emptyList())
         }
-    }
 
     internal suspend fun backUp(
         place: SyncPlace,

@@ -1,10 +1,14 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
+import io.github.theprismsystem.savehalla.core.backup.EmulatorError
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
+import io.github.theprismsystem.savehalla.core.backup.PutBackNews
 import io.github.theprismsystem.savehalla.core.backup.SigilStateKey
 import io.github.theprismsystem.savehalla.core.backup.UnfinishedRestore
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
+import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -81,7 +85,7 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         cutOffRestore()
         catalogFailure = RommException.Unreachable(IOException("down"))
         assertFailsWith<RommException.Unreachable> { sync(twoWay = twoWay()) }
-        assertEquals(setOf(GameKey(pkg, disc.path)), records.read().putBackOver)
+        assertEquals(mapOf(GameKey(pkg, disc.path) to PutBackNews(PutBackEnd.REPLACED)), records.read().putBackOver)
         stores.forgetServer(catalogStore)
         catalogFailure = null
         uploadFailure = RommException.Unreachable(IOException("down"))
@@ -91,6 +95,79 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         uploadFailure = null
         assertTrue("under Older saves" in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty())
         assertNull(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback)
+    }
+
+    @Test
+    fun whatBecameOfACopyIsToldOnceByTheRunThatFinishes() {
+        val texts =
+            mapOf(
+                PutBackEnd.LOST to "is gone",
+                PutBackEnd.REPLACED to "on Card A went back too",
+                PutBackEnd.MIXED to "didn't put it back",
+                PutBackEnd.ON_DRIVE to "Xbox drive",
+                PutBackEnd.PLAYED_ON to "a mix of two saves",
+            )
+        texts.forEach { (end, text) ->
+            val cards = if (end == PutBackEnd.REPLACED) setOf("Card A") else emptySet()
+            val other = GameKey("other", disc.path) to PutBackNews(PutBackEnd.LOST)
+            val news = mapOf(GameKey(pkg, disc.path) to PutBackNews(end, cards), other)
+            records.update { it.copy(putBackOver = news) }
+            write(gci, "played on before $end")
+            uploadFailure = RommException.Unreachable(IOException("down"))
+            assertIs<BackupOutcome.Retry>(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).outcome)
+            uploadFailure = null
+            assertTrue(text in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty(), text)
+            assertNull(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback)
+            assertEquals(mapOf(other), records.read().putBackOver)
+        }
+    }
+
+    /** The sync that follows would take the note away again within seconds. */
+    @Test
+    fun theSyncThatFollowsTellsOfACopyThatIsGone() {
+        cutOffRestore().deleteRecursively()
+        assertNull(runBlocking { WaitingPutBacks(stores, listOf(dolphin)).putBack(pkg, access, twoWay(), true) })
+        assertTrue("is gone" in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty())
+    }
+
+    /** No sync takes the note away for an emulator that is signed out. */
+    @Test
+    fun theNoteThatASaveWaitsGoesOnceItIsBack() {
+        val kept = cutOffRestore()
+        val left =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw IOException("no space")
+            }
+        val note = runBlocking { WaitingPutBacks(stores, listOf(dolphin)).putBack(pkg, left, twoWay(), true) }
+        assertTrue("can't put back" in note.orEmpty(), note)
+        val stopped = EmulatorError("RomM refused the sign-in.", 1)
+        records.update {
+            it.copy(emulatorErrors = mapOf(pkg to EmulatorError(note.orEmpty(), 1, ran = true), "other" to stopped))
+        }
+        File(kept, "unsure").delete()
+        assertNull(putBack())
+        assertEquals("before the restore", File(root, gci).readText())
+        assertEquals(mapOf("other" to stopped), records.read().emulatorErrors)
+    }
+
+    /** Alone, it would look like the only one of the two with a save. */
+    @Test
+    fun anotherFileOfAGameThatWaitsIsNotSyncedInItsPlace() {
+        val hack = File(games, "SaveHalla Disc (Hack) (USA).iso").apply { writeText("hack") }
+        identities[hack.name] = GameIdentity("gamecube", "4748414b", "GHAK", "GHAK", 0)
+        roms = mutableListOf(rom(7, null).copy(name = "SaveHalla Disc"))
+        write("GC/USA/Card A/01-GHAK-SaveHalla.gci", "the hack's")
+        cutOffRestore()
+        running = true
+        assertEquals(SyncResult.Ran(BackupOutcome.Done(0, 0), emptyList()), sync(twoWay = twoWay()))
+        assertEquals(emptyList(), saves)
+        running = false
+        val result = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertEquals(setOf(disc.path, hack.path), result.needsAnswer.toSet())
+        assertEquals(emptyList(), saves)
     }
 
     private fun putBack(definitions: List<EmulatorDefinition> = listOf(dolphin)) =

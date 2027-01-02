@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
+import io.github.theprismsystem.savehalla.core.backup.PutBackNews
 import io.github.theprismsystem.savehalla.core.backup.SwitchFolders
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.drive.DriveSaves
@@ -86,9 +88,10 @@ class PutBacks(
         pkg: String,
         access: SaveRootAccess,
     ): Done {
-        val known = records.read()
         val outcomes =
-            known.pendingPutBacks
+            records
+                .read()
+                .pendingPutBacks
                 .filterKeys { it.pkg == pkg }
                 .map { (key, path) -> key.path to settle(key, KeptCopy(File(path)), access) }
 
@@ -100,7 +103,14 @@ class PutBacks(
             those(Outcome.OnDrive),
             outcomes.mapNotNull { (game, end) -> (end as? Outcome.Waiting)?.why?.let { game to it } }.toMap(),
             those(Outcome.PlayedOn),
-            those(Outcome.Replaced).flatMap { known.cardsWith(GameKey(pkg, it)) }.toSet(),
+            those(Outcome.Replaced)
+                .flatMap {
+                    records
+                        .read()
+                        .putBackOver[GameKey(pkg, it)]
+                        ?.cards
+                        .orEmpty()
+                }.toSet(),
         )
     }
 
@@ -111,6 +121,7 @@ class PutBacks(
         access: SaveRootAccess,
     ): Outcome {
         val manifest = kept.whole(read = true)
+        val cards = records.read().cardsWith(key)
         // Without the card, its files look removed. They wait until it is in.
         if (isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
         val outcome =
@@ -129,7 +140,13 @@ class PutBacks(
                 // A file that can't be read now. The other games still sync.
                 Outcome.Waiting(e.reason)
             }
-        records.update { it.after(outcome, key) }
+        // The player hears only now to look for it in the older saves, so its age counts from now.
+        if (outcome == Outcome.PlayedOn || outcome == Outcome.Mixed) safety.ages.forget(kept.folder.name)
+        records.update { all ->
+            val news = outcome.end?.let { PutBackNews(it, cards.takeIf { outcome == Outcome.Replaced }.orEmpty()) }
+            val settled = all.after(outcome, key)
+            if (news == null) settled else settled.copy(putBackOver = settled.putBackOver + (key to news))
+        }
         return outcome
     }
 
@@ -305,6 +322,18 @@ private sealed interface Outcome {
     ) : Outcome
 }
 
+/** What the player should hear of this outcome. One that waits is told at each run, so it has no end yet. */
+private val Outcome.end: PutBackEnd?
+    get() =
+        when (this) {
+            Outcome.Lost -> PutBackEnd.LOST
+            Outcome.Replaced -> PutBackEnd.REPLACED
+            Outcome.Mixed -> PutBackEnd.MIXED
+            Outcome.OnDrive -> PutBackEnd.ON_DRIVE
+            Outcome.PlayedOn -> PutBackEnd.PLAYED_ON
+            Outcome.Settled, is Outcome.Waiting -> null
+        }
+
 /** These records once the copy for the game under [key] has come to [outcome]. */
 private fun SyncRecords.after(
     outcome: Outcome,
@@ -325,7 +354,7 @@ private fun holdsOthers(
 ): Boolean = SwitchFolders.holdOthers(manifest.paths + kept.added().map { it.removePrefix("${manifest.root}/") })
 
 /** The files of the safety copy of [key]'s save that hold saves of other games too, as a memory card does. */
-private fun SyncRecords.cardsWith(key: GameKey): List<String> {
+private fun SyncRecords.cardsWith(key: GameKey): Set<String> {
     val others =
         games
             .filterKeys { it.pkg == key.pkg && it != key }
@@ -333,7 +362,7 @@ private fun SyncRecords.cardsWith(key: GameKey): List<String> {
             .flatMap { it.snapshot.keys }
             .toSet()
     val copied = pendingPutBacks[key]?.let { KeptCopy(File(it)).whole() }?.paths.orEmpty()
-    return copied.filter(others::contains).map { it.substringAfterLast('/') }
+    return copied.filter(others::contains).map { it.substringAfterLast('/') }.toSet()
 }
 
 private val IOException.reason: String get() = message ?: javaClass.simpleName

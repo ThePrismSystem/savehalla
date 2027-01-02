@@ -51,6 +51,9 @@ class CopyAges(
         to: String,
     ) = change { all -> all.copy(seen = all.seen - from + listOfNotNull(all.seen[from]?.let { to to it })) }
 
+    /** The copy [name] is as new at the next look. */
+    internal fun forget(name: String) = change { it.copy(seen = it.seen - name) }
+
     /** Without the note, as on a full disk, the time since the last one counts at the next sync. */
     private fun change(block: (AgeNotes) -> AgeNotes) {
         try {

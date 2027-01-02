@@ -33,7 +33,7 @@ data class SafetyCopy(
 class SafetyCopies(
     private val dir: File,
     private val now: () -> Long,
-    private val ages: CopyAges,
+    internal val ages: CopyAges,
     private val shared: SharedCopies? = null,
     /** Null keeps the copies for good. */
     private val keepMs: () -> Long? = { KEEP_MS },

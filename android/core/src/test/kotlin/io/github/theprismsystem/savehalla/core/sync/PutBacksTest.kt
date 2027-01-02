@@ -250,6 +250,27 @@ class PutBacksTest {
         assertFalse(stillWaiting())
     }
 
+    /** The player is told to find the copy, so the time that it waited doesn't count. */
+    @Test
+    fun theCopyOfAMixedSaveIsKeptAMonthFromThen() {
+        var up = 0L
+        val notes = JsonFileStore(File(dir, "ages.json"), AgeNotes.serializer()) { AgeNotes() }
+        val aging = SafetyCopies(File(dir, "safety"), { SafetyCopies.EARLIEST + up }, CopyAges(notes) { Uptime(1, up) })
+        val kept = cutOff()
+        pending(failingOn("b.sav"))
+        aging.prune(setOf(kept.path))
+        up += SafetyCopies.KEEP_MS
+        File(root, "a.sav").writeText("played on")
+        assertEquals(listOf(GAME), runBlocking { PutBacks(aging, records).pending(PKG, access) }.playedOn)
+        aging.prune()
+        up += SafetyCopies.KEEP_MS - 1
+        aging.prune()
+        assertEquals(1, aging.of(GAME).size)
+        up += 1
+        aging.prune()
+        assertEquals(emptyList(), aging.of(GAME))
+    }
+
     @Test
     fun aSaveMadeWholeAfterAPutBackStoppedIsNoMix() {
         cutOff()
