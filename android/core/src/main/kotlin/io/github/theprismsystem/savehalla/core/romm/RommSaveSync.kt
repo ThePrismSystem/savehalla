@@ -24,6 +24,15 @@ interface SaveSource {
         id: Int,
         into: File,
     )
+
+    /**
+     * Tells RomM that [deviceId] has the same save, without a download. A save that goes up from there then counts
+     * as later than this one.
+     */
+    suspend fun noteHad(
+        id: Int,
+        deviceId: String,
+    ) = Unit
 }
 
 class RommSaveSync internal constructor(
@@ -68,6 +77,14 @@ class RommSaveSync internal constructor(
         into: File,
     ) {
         api.download(api.url("api/states/$id/content").build(), into)
+    }
+
+    override suspend fun noteHad(
+        id: Int,
+        deviceId: String,
+    ) {
+        val body = jsonBody(HadDto.serializer(), HadDto(deviceId))
+        api.check(api.send(api.url("api/saves/$id/downloaded").build()) { post(body) })
     }
 
     private companion object {

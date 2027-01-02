@@ -621,13 +621,11 @@ class RommClientTest {
                     """"last_synced_at":"2026-12-22T10:00:00","is_untracked":false,"is_current":true}]"""
             answer(200, "[${SAVE.dropLast(1)},\"origin_device_id\":\"dev-2\",$syncs}]")
             // RomM hides other devices from a device's token, but names each in the save's syncs.
-            assertEquals(
-                "Odin",
-                client.sync
-                    .saves(listOf(12), "autosave", "dev-1")
-                    .single()
-                    .originDeviceName,
-            )
+            val save = client.sync.saves(listOf(12), "autosave", "dev-1").single()
+            assertEquals("Odin", save.originDeviceName)
+            // It makes up a sync for the device that asks. That one never had the save.
+            assertEquals(setOf("dev-2"), save.syncedBy)
+            assertFalse(save.isSeparate)
             assertEquals("dev-1", server.takeRequest().url.queryParameter("device_id"))
         }
 

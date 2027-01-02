@@ -297,6 +297,76 @@ class RommIntegrationTest {
             )
         }
 
+    /** Why an upload looks at the slot first: RomM goes by content alone, and moves the old row above newer saves. */
+    @Test
+    fun theSameContentFromAnotherEmulatorMovesTheOldRowUp() =
+        runBlocking {
+            val device = shared(0)
+            val rom = disc(device.client)
+            val slot = "twice-$unique"
+            val old = save(rom, device, slot, "hour 10 $unique", keep = 5)
+            val first = device.client.uploadSave(old)
+            val second = device.client.uploadSave(save(rom, device, slot, "hour 50 $unique", keep = 5))
+            val rows =
+                suspend {
+                    device.client.sync
+                        .saves(listOf(rom), slot, device.id)
+                        .sortedWith(compareBy({ it.updatedAt }, { it.id }))
+                }
+
+            val other = old.copy(emulator = "retroarch_dolphin")
+            val answer = device.client.uploadSave(other)
+            assertEquals(first.id to "dolphin_standalone", answer.id to answer.emulator)
+            assertEquals(listOf(second.id, first.id), rows().map { it.id })
+
+            // With overwrite it gets a row of its own, and the old one stays where it is.
+            val own = device.client.uploadSave(other.copy(overwrite = true, isSeparate = true))
+            assertEquals(listOf(second.id, first.id, own.id), rows().map { it.id })
+            val listed = rows().last()
+            assertEquals("retroarch_dolphin" to true, listed.emulator to listed.isSeparate)
+        }
+
+    @Test
+    fun aListTellsWhichDevicesHadASave() =
+        runBlocking {
+            val first = shared(0)
+            val second = shared(1)
+            val rom = disc(first.client)
+            val slot = "had-$unique"
+            val sent = first.client.uploadSave(save(rom, first, slot, "progress $unique", keep = 5))
+            val had = { asks: Device ->
+                suspend {
+                    asks.client.sync
+                        .saves(listOf(rom), slot, asks.id)
+                        .single()
+                        .syncedBy
+                }
+            }
+            assertEquals(setOf(first.id), had(second)())
+            second.client.sync.downloadSave(sent.id, second.id, File(dir, "had"))
+            assertEquals(setOf(first.id, second.id), had(second)())
+            assertEquals(setOf(first.id, second.id), had(first)())
+        }
+
+    @Test
+    fun aDeviceCanSayThatItHadASave() =
+        runBlocking {
+            val first = shared(0)
+            val second = shared(1)
+            val rom = disc(first.client)
+            val slot = "noted-$unique"
+            val sent = first.client.uploadSave(save(rom, first, slot, "the same $unique", keep = 5))
+            second.client.sync.noteHad(sent.id, second.id)
+            val listed =
+                second.client.sync
+                    .saves(listOf(rom), slot, second.id)
+                    .single()
+            assertEquals(setOf(first.id, second.id) to sent.updatedAt, listed.syncedBy to listed.updatedAt)
+            // So the next upload isn't refused.
+            second.client.uploadSave(save(rom, second, slot, "more $unique", keep = 5))
+            Unit
+        }
+
     @Test
     fun downloadThenUploadIsAccepted() =
         runBlocking {

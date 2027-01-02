@@ -137,6 +137,8 @@ internal data class SaveDto(
             deviceSyncs.firstOrNull { it.deviceId == originDeviceId }?.deviceName,
             sizeBytes,
             Played.from(labels.orEmpty()),
+            deviceSyncs.filter { it.hadSave(updatedAt) }.map { it.deviceId }.toSet(),
+            RommSave.SEPARATE in labels.orEmpty(),
         )
 }
 
@@ -146,10 +148,24 @@ internal data class LabelsDto(
 )
 
 @Serializable
+internal data class HadDto(
+    @SerialName("device_id") val deviceId: String,
+)
+
+@Serializable
 internal data class DeviceSyncDto(
     @SerialName("device_id") val deviceId: String,
     @SerialName("device_name") val deviceName: String? = null,
-)
+    @SerialName("is_current") val isCurrent: Boolean = true,
+    @SerialName("last_synced_at") val lastSyncedAt: String? = null,
+) {
+    /**
+     * False for what RomM makes up for the device that asks when it never had the save from [updatedAt]: a sync at
+     * that very time that isn't current.
+     */
+    fun hadSave(updatedAt: String): Boolean =
+        isCurrent || (lastSyncedAt != null && RommTime.epochMs(lastSyncedAt) != RommTime.epochMs(updatedAt))
+}
 
 @Serializable
 internal data class StateDto(
