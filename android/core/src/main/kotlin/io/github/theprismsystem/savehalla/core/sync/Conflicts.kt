@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
+import io.github.theprismsystem.savehalla.core.backup.holdSave
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
@@ -96,7 +97,7 @@ data class Answer(
         val sameRemote = id == remoteId && updatedAt == remoteUpdatedAt
         return sameRemote &&
             when (choice) {
-                Choice.KEEP_DEVICE -> files.isNotEmpty()
+                Choice.KEEP_DEVICE -> files.holdSave()
                 Choice.KEEP_ROMM -> id != null && SaveSnapshot(files).changedSince(SaveSnapshot(local)).isEmpty()
             }
     }

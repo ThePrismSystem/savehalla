@@ -69,6 +69,7 @@ class ConflictsTest {
         assertTrue(mine.holdsFor(played, 70, "monday"))
         assertFalse(mine.holdsFor(played, 71, "tuesday"))
         assertFalse(mine.holdsFor(emptyMap(), 70, "monday"))
+        assertFalse(mine.holdsFor(played.mapValues { it.value.copy(size = 0) }, 70, "monday"))
     }
 
     @Test

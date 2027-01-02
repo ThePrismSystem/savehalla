@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupFixtures.gshe
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -84,8 +85,33 @@ class LaunchAnswerTest {
         assertEquals("Odin", conflictOf(zelda)?.remoteDeviceName)
     }
 
+    private val zeldaKey = GameKey(PKG, gale.game.path)
+
+    private fun zeldaSynced(missing: Boolean = false) =
+        records.update { all ->
+            all.withGame(gale.game.path, 2, PKG) { it.copy(contentHash = "synced", saveMissing = missing) }
+        }
+
+    private fun answersToKeep(): Int {
+        runBlocking { answer.act(Choice.KEEP_DEVICE, offer, { false }) { error("no pull") } }
+        return records.read().answers.size
+    }
+
+    @Test
+    fun bKeepsNothingOfAGameThatMayHaveNoSaveHere() {
+        assertEquals(0, answersToKeep())
+        zeldaSynced(missing = true)
+        assertEquals(0, answersToKeep())
+        zeldaSynced()
+        records.update { it.copy(withoutSave = mapOf(zeldaKey to "dolphin_standalone")) }
+        assertEquals(0, answersToKeep())
+        records.update { it.copy(withoutSave = emptyMap()) }
+        assertEquals(1, answersToKeep())
+    }
+
     @Test
     fun bKeepsThisDevicesSaveOnlyWhereItChanged() {
+        zeldaSynced()
         assertEquals(
             emptyList(),
             runBlocking {

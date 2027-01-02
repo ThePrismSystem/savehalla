@@ -118,6 +118,23 @@ class LaunchCheckTest {
         }
 
     @Test
+    fun aGameThatCanBeAnotherInRommIsNotOffered() =
+        runTest {
+            saves = listOf(save(1, "theirs"), save(2, "gale"))
+            val asked = mutableListOf<Set<Int>>()
+            var isSame = false
+            val sameGames: suspend (Set<Int>) -> Boolean = {
+                asked += it
+                isSame
+            }
+            val offered = { decision: LaunchDecision -> (decision as LaunchDecision.Offer).games.map { it.target } }
+            assertEquals(listOf(gale), offered(check.check(pkg, "dev-1", sameGames)))
+            isSame = true
+            assertEquals(listOf(gshe, gale), offered(check.check(pkg, "dev-1", sameGames)))
+            assertEquals(listOf(setOf(1), setOf(1)), asked)
+        }
+
+    @Test
     fun changedOnBothSidesIsAnOfferedConflict() =
         runTest {
             changed = true

@@ -4,7 +4,6 @@ import io.github.theprismsystem.savehalla.core.files.withTemp
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
 import io.github.theprismsystem.savehalla.core.library.FileHasher
-import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.romm.RommClient
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
@@ -50,7 +49,10 @@ data class BackupEnvironment(
 )
 
 sealed interface BackupOutcome {
-    /** [undone] are the games, by path, whose restore came undone and whose save RomM can send again. */
+    /**
+     * [undone] are the games, by path, whose save RomM can send: a restore of it came undone, or there is no save
+     * of the game here.
+     */
     data class Done(
         val uploaded: Int,
         val unchanged: Int,
@@ -102,30 +104,18 @@ class BackupRunner(
         }
     }
 
+    internal val look = SaveLook(collector, records, settings, environment.tempDir)
+
     /**
      * Collects [target]'s save and, when it holds just what [remote] does, records the two as synced.
-     * False for a save that differs or can't be collected.
+     * A save that can't be collected counts as different.
      */
     fun recordIfSame(
         emulator: EmulatorRun,
         plan: BackupPlan,
         target: GameTarget,
         remote: RommSave,
-    ): Boolean {
-        val identity = target.game.identity?.takeIf { remote.contentHash != null } ?: return false
-        val layout = emulator.definition.layout
-        val result =
-            environment.tempDir.withTemp("same-$layout-${target.romId}") { unit ->
-                val request = emulator.collectRequest(target, identity, settings().profiles, records.read())
-                collector.collect(request, unit)
-            }
-        val collected = result as? CollectResult.Collected
-        val unowned = collected?.unowned ?: (result as? CollectResult.NoSaves)?.unowned
-        unowned?.let { records.noteCard(emulator, target, it, hasSave = collected != null) }
-        val same = collected?.takeIf { it.contentHash == remote.contentHash }
-        if (same != null) recordSame(emulator, plan, target, remote, same)
-        return same != null
-    }
+    ): Compared = look.compare(emulator, plan, target, remote) { recordSame(emulator, plan, target, remote, it) }
 
     /** Records [state] as synced when it holds just what [remote] does. False when it differs or can't be read. */
     suspend fun recordIfSameState(
@@ -319,7 +309,7 @@ class BackupRunner(
                             unit,
                         )
                 ) {
-                    is CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, identity, result.unowned) }
+                    is CollectResult.NoSaves -> Step.Next.also { noteNoSaves(target, result) }
                     is CollectResult.Collected -> {
                         records.noteCard(emulator, target, result.unowned, hasSave = true)
                         val isSettled =
@@ -346,18 +336,19 @@ class BackupRunner(
             }
         }
 
-        /** Sigil found none of the game's saves in the files found for it, but the [unowned] ones on a shared card. */
+        /** Sigil found none of the game's saves in the files found for it. RomM's can come down when there is none. */
         private fun noteNoSaves(
             target: GameTarget,
-            identity: GameIdentity,
-            unowned: List<String>,
+            result: CollectResult.NoSaves,
         ) {
-            val files = plan.entries[target.game.path].orEmpty()
-            val redirects = Redirects(emulator.redirectsFor(identity))
-            val missed =
-                MissedSaves { collector.cardIds(layout, emulator.saveRoot, redirects.real(emulator.saveRoot, it)) }
-            val why = missed.why(files.keys)
-            records.noteCard(emulator, target, unowned, hasSave = why != null)
+            val path = target.game.path
+            val files = plan.entries[path].orEmpty()
+            val why = look.missedBy(emulator, target).why(files.keys)
+            records.noteCard(emulator, target, result.unowned, hasSave = why != null)
+            if (look.isNone(emulator, plan, target, result)) {
+                records.noteNoSave(GameKey(pkg, path), target.romId)
+                if (path in plan.inRomm) undone += path
+            }
             if (why == null) return
             records.update { all ->
                 all.withGame(target.game.path, target.romId, pkg) {
@@ -482,7 +473,8 @@ class BackupRunner(
 
         private suspend fun state(state: StateTarget): BackupOutcome? =
             environment.tempDir.withTemp(state.path.substringAfterLast('/')) { file ->
-                if (copied(emulator, state, file)) {
+                // A game can empty the file as it writes, and RomM keeps no older state.
+                if (copied(emulator, state, file) && file.length() > 0) {
                     attempt(state.target, pkg, mapOf(state.path to state.entry), state.path) {
                         val stored =
                             client.uploadState(
@@ -605,7 +597,7 @@ private fun SyncRecords.sentBefore(
 }
 
 /** Notes whether [target] has a save, and the [unowned] ones on the card that its platform shares. */
-private fun JsonFileStore<SyncRecords>.noteCard(
+internal fun JsonFileStore<SyncRecords>.noteCard(
     emulator: EmulatorRun,
     target: GameTarget,
     unowned: List<String>,

@@ -4,6 +4,7 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.areEmpty
 import io.github.theprismsystem.savehalla.core.backup.withConflict
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
@@ -62,7 +63,7 @@ internal class TwoWayPulls(
         val saves = input.plan.entries[step.path].orEmpty()
         val save =
             step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
-                val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again
+                val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again || saves.areEmpty()
                 Pull(null) {
                     val seen = saves.mapValues { (path, entry) -> written[path] ?: entry }
                     val here = SaveFiles(seen) { filesNow(step.path, null).keys }

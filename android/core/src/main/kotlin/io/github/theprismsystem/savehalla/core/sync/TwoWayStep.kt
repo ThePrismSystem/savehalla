@@ -15,7 +15,10 @@ internal data class TwoWayStep(
     val saveAnswer: Choice?,
     val states: List<Pair<StateDecision, SyncAction>>,
     val stale: List<ConflictKey>,
-    /** RomM's save replaces the device's even where sigil sees a change: the restore of it came undone. */
+    /**
+     * RomM's save replaces the device's even where sigil sees a change: the restore of it came undone, or the files
+     * here hold no save.
+     */
     val again: Boolean = false,
 ) {
     val path: String get() = decision.target.game.path

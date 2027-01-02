@@ -3,6 +3,7 @@ package io.github.theprismsystem.savehalla.core.sync
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.BackupRunner
+import io.github.theprismsystem.savehalla.core.backup.Compared
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
@@ -72,12 +73,16 @@ data class TwoWayResult(
 class TwoWaySync(
     private val records: JsonFileStore<SyncRecords>,
     private val twoWay: TwoWay,
+    /** Whether RomM's games with these IDs are still the ones that this run matched. */
+    private val sameGames: suspend (Set<Int>) -> Boolean = { true },
 ) {
     suspend fun run(
         input: TwoWayInput,
         runner: BackupRunner,
         deviceId: String,
     ): TwoWayResult {
+        // Before RomM is asked: a save that is missing while RomM is out of reach is missing all the same.
+        records.noteMissing(input.pass.run.pkg, input.targets, input.plan)
         val remote =
             runCatching { listed(input, deviceId) }.getOrElse { e ->
                 if (e !is RommException) throw e
@@ -118,16 +123,17 @@ class TwoWaySync(
         remote: RemoteView,
     ): TwoWayResult {
         val pkg = input.pass.run.pkg
-        records.noteMissing(pkg, input.targets, input.plan)
         val known = records.read()
+        val games = known.forPackage(pkg)
         val steps =
             TwoWayPlanner(input.pass.run, deviceId)
-                .decide(input.targets, input.plan, known.forPackage(pkg), remote)
+                .decide(input.targets, input.plan, games, remote)
                 .map { decision ->
                     TwoWayStep.of(decision, known.answers, pkg) { state ->
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
                 }.map { withoutSame(input, runner, it) }
+        requireSameGames(steps, games, remote, sameGames)
         records.noteInSync(input, steps)
         noteConflicts(input, steps)
         val uploads = uploads(input, steps)
@@ -185,7 +191,8 @@ class TwoWaySync(
 
     /**
      * [step], with nothing to ask about a save or state that turns out the same on both sides, as
-     * after a reinstall. Until it's read, one without a record only looks changed.
+     * after a reinstall. Until it's read, one without a record only looks changed. If the files turn out to hold
+     * no save, such as a blank memory card, RomM's comes down.
      */
     private suspend fun withoutSame(
         input: TwoWayInput,
@@ -193,8 +200,7 @@ class TwoWaySync(
         step: TwoWayStep,
     ): TwoWayStep {
         val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
-        val same =
-            remote != null && runner.recordIfSame(input.pass.run, input.plan, step.decision.target, remote)
+        val compared = remote?.let { runner.recordIfSame(input.pass.run, input.plan, step.decision.target, it) }
         val states =
             step.states.map { (state, action) ->
                 val theirs = state.remote?.takeIf { action == SyncAction.CONFLICT }
@@ -202,7 +208,11 @@ class TwoWaySync(
                 val sameState = ours != null && runner.recordIfSameState(input.pass.run, ours, theirs)
                 state to if (sameState) SyncAction.NOTHING else action
             }
-        return step.copy(save = if (same) SyncAction.NOTHING else step.save, states = states)
+        return when (compared) {
+            Compared.SAME -> step.copy(save = SyncAction.NOTHING, states = states)
+            Compared.NO_SAVE -> step.copy(save = SyncAction.DOWNLOAD, states = states, again = true)
+            else -> step.copy(states = states)
+        }
     }
 
     /**

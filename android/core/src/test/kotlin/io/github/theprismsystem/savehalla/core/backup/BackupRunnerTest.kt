@@ -337,7 +337,7 @@ class BackupRunnerTest {
         val run = EmulatorRun("org.dolphinemu.dolphinemu", dolphin, "/root", listOf("GC/x"), emptyMap())
         val found = CollectResult.Collected("unit", "content1", SaveChange.CHANGED, byteArrayOf(1), listOf("SONIC"))
         collector.answer(lunar, CollectResult.NoSaves(listOf("SONIC", "LUNAR")), found)
-        assertFalse(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(Compared.DIFFERENT, runner.recordIfSame(run, plan(lunar), lunar, remote))
         assertEquals(listOf("SONIC", "LUNAR"), records.read().unclaimed.map { it.name })
         assertEquals(
             listOf(dolphin.layout),
@@ -346,7 +346,7 @@ class BackupRunnerTest {
                 .withoutSave.values
                 .toList(),
         )
-        assertTrue(runner.recordIfSame(run, plan(lunar), lunar, remote))
+        assertEquals(Compared.SAME, runner.recordIfSame(run, plan(lunar), lunar, remote))
         assertEquals(listOf("SONIC"), records.read().unclaimed.map { it.name })
         assertEquals(emptyMap(), records.read().withoutSave)
     }

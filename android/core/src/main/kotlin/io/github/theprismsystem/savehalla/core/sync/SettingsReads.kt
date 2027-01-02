@@ -118,7 +118,7 @@ internal suspend fun SyncStores.rootOfRun(
     pkg: String,
     access: SaveRootAccess,
 ): String? {
-    val found = access.saveRoot(definition, pkg)
+    val found = foundRoot(definition, pkg, access)
     val last = records.read().saveRoots[pkg]
     if (found == null) {
         // An SD card taken out, or a folder gone: say so instead of syncing as if it had no saves.

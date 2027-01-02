@@ -28,7 +28,7 @@ import io.github.theprismsystem.savehalla.core.sync.Conflicts
 import io.github.theprismsystem.savehalla.core.sync.PullOutcome
 import io.github.theprismsystem.savehalla.core.sync.SaveFiles
 import io.github.theprismsystem.savehalla.core.sync.forLog
-import io.github.theprismsystem.savehalla.core.sync.noteMissing
+import io.github.theprismsystem.savehalla.core.sync.launchGlance
 import io.github.theprismsystem.savehalla.core.sync.pullPass
 import io.github.theprismsystem.savehalla.service.attention
 import io.github.theprismsystem.savehalla.ui.launch.LaunchGameUi
@@ -109,22 +109,17 @@ class LaunchGuard(
                 client.sync,
                 graph.records::read,
                 { pkg ->
-                    // A game this device has no save of yet can have one in RomM since the last sync.
-                    CatalogSync(client, graph.catalog).refreshSaved(states = false)
                     tools.sync
-                        .glance(pkg, tools.access)
+                        .launchGlance(pkg, tools.access)
                         .also { looked -> looked.problem?.let { Log.w(TAG, "The launch check of $pkg left out: $it") } }
                         .seen
-                        .also { found ->
-                            seen = found
-                            // Whatever RomM answers, a save the game makes now is not a change to the old one.
-                            found.forEach { graph.records.noteMissing(pkg, it.targets, it.plan) }
-                        }
+                        .also { seen = it }
                 },
                 settings = graph.syncSettings,
                 log = { Log.i(TAG, it) },
             )
-        val decision = LongReads.pausedFor { check.check(held.pkg, deviceId) }
+        val catalog = CatalogSync(client, graph.catalog)
+        val decision = LongReads.pausedFor { check.check(held.pkg, deviceId, catalog::stillHas) }
         val glances = seen
         if (decision is LaunchDecision.Offer) {
             val shown = ui(decision, held.pkg)
@@ -135,7 +130,7 @@ class LaunchGuard(
                         val glance = checkNotNull(glances.holding(path))
                         // A pull stops before writing once the helper has let, or is about to let, the emulator run.
                         val pass = glance.run.pullPass(tools.access) { held.isStillHeld(System.currentTimeMillis()) }
-                        tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.conflict)
+                        tools.puller.pullSave(pass, game.target, game.remote, SaveFiles(game.local), game.overwrites)
                     }
                 if (outcomes.any { it.second == PullOutcome.SignedOut }) graph.account.markSignedOut()
                 val told = outcomes.attention { shown.games.getOrNull(decision.games.indexOf(it))?.title }

@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.SyncedBase
+import io.github.theprismsystem.savehalla.core.backup.areEmpty
 import io.github.theprismsystem.savehalla.core.backup.base
 import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
@@ -59,6 +60,9 @@ data class LaunchOffer(
 ) {
     /** When the save on this device last changed, where there is one. */
     val hereMs: Long? get() = local.changedAtMs()
+
+    /** Whether the player's answer replaces the files here even where sigil sees a change. Empty ones are no save. */
+    val overwrites: Boolean get() = conflict || local.areEmpty()
 }
 
 /**
@@ -74,14 +78,16 @@ class LaunchCheck(
     private val log: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** [sameGames] tells whether RomM's games with these IDs are still the ones that were matched. */
     suspend fun check(
         pkg: String,
         deviceId: String,
+        sameGames: suspend (Set<Int>) -> Boolean = { true },
     ): LaunchDecision {
         val started = now()
         var walkedMs: Long? = null
         return try {
-            withTimeoutOrNull(BUDGET_MS) { decide(pkg, deviceId) { walkedMs = now() - started } }
+            withTimeoutOrNull(BUDGET_MS) { decide(pkg, deviceId, sameGames) { walkedMs = now() - started } }
                 ?: LaunchDecision.Resume.also {
                     // Says how often the question can't be asked in time, and whether the walk is why.
                     val walk = walkedMs?.let { "the walk took $it ms" } ?: "the walk hadn't finished"
@@ -105,6 +111,7 @@ class LaunchCheck(
     private suspend fun decide(
         pkg: String,
         deviceId: String,
+        sameGames: suspend (Set<Int>) -> Boolean,
         walked: () -> Unit,
     ): LaunchDecision {
         val seen = glance(pkg)
@@ -122,9 +129,24 @@ class LaunchCheck(
                 // layout.
                 val saves = source.saves(ids, Settings.SHARED_SLOT, deviceId)
                 val known = records().withCopiesSettled(pkg, settings(), now).forPackage(pkg)
-                seen.flatMap { offersIn(it, saves, known, deviceId) }
+                seen.flatMap { offersIn(it, saves, known, deviceId) }.ofSameGames(saves, known, sameGames)
             }
         return if (offers.isEmpty()) LaunchDecision.Resume else LaunchDecision.Offer(offers)
+    }
+
+    /**
+     * These offers, without those of games whose ID can be another game's in RomM by now. The next sync settles which
+     * game each one is.
+     */
+    private suspend fun List<LaunchOffer>.ofSameGames(
+        saves: List<RommSave>,
+        known: Map<String, GameRecord>,
+        sameGames: suspend (Set<Int>) -> Boolean,
+    ): List<LaunchOffer> {
+        val remote = RemoteView(emptyMap(), emptyMap(), all = saves)
+        val doubtful = filter { remote.lacksSaveOf(known[it.target.game.path].forRom(it.target.romId)) }
+        val ids = doubtful.map { it.target.romId }.toSet()
+        return if (ids.isEmpty() || sameGames(ids)) this else this - doubtful.toSet()
     }
 
     private fun offersIn(

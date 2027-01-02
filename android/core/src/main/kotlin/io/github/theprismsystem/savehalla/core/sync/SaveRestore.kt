@@ -150,7 +150,10 @@ internal fun restored(
                     )
             }
         }
-    val known = recorded.withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
+    val known =
+        recorded
+            .withSigilState(run.pkg, save.identity, run.definition.layout, result.state)
+            .let { it.copy(withoutSave = it.withoutSave - GameKey(run.pkg, path)) }
     return if (pulled == null) known else known.settled(ConflictKey(GameKey(run.pkg, path)))
 }
 
