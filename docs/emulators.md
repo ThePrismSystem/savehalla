@@ -16,8 +16,9 @@ SaveHalla scans the game folders that you chose in SaveHalla, and also the game 
 emulator's settings name. It reads the games in an emulator's own folder through the helper, during
 the sync of that emulator.
 
-An entry tells you if SaveHalla was not tested on a device with real saves of that emulator. Make a
-backup of your saves before you use two-way sync with such an emulator.
+Some entries say that SaveHalla was not tested on a device with real saves of that emulator. If an
+entry says nothing about this, do not think that it was tested. Make a backup of your saves before you
+use two-way sync with an emulator for the first time.
 
 SaveHalla cannot read the game ID in `.pbp`, `.ecm`, `.mds`, `.isz` and `.gcz` files. It does not back
 up the saves of a game that you have only in such a file, and the Status screen tells you. Convert a
@@ -417,7 +418,7 @@ for the test.
 ## Asterwake
 
 - Packages: `dev.asterwake.android`
-- Systems: Switch 2 and Switch, from `.nup`, `.nsp`, `.xci`, `.nsz` and `.xcz` files. SaveHalla does not read `.nx` files
+- Systems: Switch 2 and Switch, from `.nup`, `.nsp`, `.xci`, `.nsz` and `.xcz` files
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves: a game's own save folder, the same as in Peanuts Native. This version has no global save folder.
 - Not backed up: saves of users other than the first, the same as in Peanuts Native
