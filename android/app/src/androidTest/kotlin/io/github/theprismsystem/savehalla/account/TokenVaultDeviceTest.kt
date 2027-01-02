@@ -73,14 +73,6 @@ class TokenVaultDeviceTest {
         assertFalse(File(context.filesDir, "token.bin").exists())
     }
 
-    private companion object {
-        // A length byte of 0x80 or more reads as negative.
-        const val DAMAGED_LENGTH: Byte = -128
-
-        // The length byte, the 12-byte IV and less than GCM's 16-byte tag.
-        const val SHORT_BYTES = 1 + 12 + 4
-    }
-
     /** As after a reset of the keystore. Signing in again must work, and not end the app each time. */
     @Test
     fun aKeyThatCantBeRecoveredMakesWayForANewOne() {
@@ -95,5 +87,13 @@ class TokenVaultDeviceTest {
     fun aKeystoreThatCantKeepTheTokenIsAnIoError() {
         assertFailsWith<IOException> { TokenVault(context) { throw KeyStoreException("not ready") }.save("t") }
         assertFailsWith<IOException> { TokenVault(context) { throw UnrecoverableKeyException("gone") }.save("t") }
+    }
+
+    private companion object {
+        // A length byte of 0x80 or more reads as negative.
+        const val DAMAGED_LENGTH: Byte = -128
+
+        // The length byte, the 12-byte IV and less than GCM's 16-byte tag.
+        const val SHORT_BYTES = 1 + 12 + 4
     }
 }

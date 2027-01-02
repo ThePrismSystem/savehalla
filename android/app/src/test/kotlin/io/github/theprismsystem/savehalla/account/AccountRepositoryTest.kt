@@ -4,10 +4,12 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.signin.SignInResult
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -16,8 +18,11 @@ class AccountRepositoryTest {
     private class MemoryTokens : TokenStore {
         var token: String? = null
 
-        override fun save(token: String) {
-            this.token = token
+        var isFull = false
+
+        override fun seal(token: String): () -> Unit {
+            if (isFull) throw IOException("no space")
+            return { this.token = token }
         }
 
         override fun load() = token
@@ -207,5 +212,27 @@ class AccountRepositoryTest {
         assertEquals(3, changes)
         account.signOut()
         assertEquals(null, settings.read().signInEndsAtMs)
+    }
+
+    @Test
+    fun aSignInThatCantBeKeptLeavesTheOldServerAsItWas() {
+        var changes = 0
+        val account =
+            AccountRepository(settings, tokens, onNewServer = {
+                // Until here, the old server's requests must not get the new token.
+                assertEquals("tok", tokens.token)
+                changes++
+                it()
+            })
+        account.signIn(SignInResult.SignedIn("tok", "dev-1", setOf("roms.read")), "https://a.example", "Thor")
+        val other = SignInResult.SignedIn("tok2", "dev-9", setOf("roms.read"))
+        tokens.isFull = true
+        assertFailsWith<IOException> { account.signIn(other, "https://b.example", "Thor") }
+        assertEquals(0, changes)
+        assertEquals("tok", account.tokenFor("https://a.example"))
+        tokens.isFull = false
+        account.signIn(other, "https://b.example", "Thor")
+        assertEquals(1, changes)
+        assertEquals("tok2", account.tokenFor("https://b.example"))
     }
 }

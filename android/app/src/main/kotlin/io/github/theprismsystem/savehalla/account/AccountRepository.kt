@@ -35,7 +35,10 @@ class AccountRepository(
         server: String,
         deviceName: String,
     ) {
-        val change = { store(result, server, deviceName) }
+        // First, as a sign-in this device can't keep must not cost what is known of the old server. The token stays
+        // out of use until then, or a request under way would send it to that server.
+        val keepToken = vault.seal(result.token)
+        val change = { store(result, server, deviceName, keepToken) }
         if (settings.read().isAnotherLibrary(server, result.deviceId)) onNewServer(change) else change()
         onSignedIn(settings.read())
     }
@@ -45,8 +48,9 @@ class AccountRepository(
         result: SignInResult.SignedIn,
         server: String,
         deviceName: String,
+        keepToken: () -> Unit,
     ) {
-        vault.save(result.token)
+        keepToken()
         settings.update {
             it.copy(
                 serverUrl = server,
