@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.GameKey
+import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.match.CatalogCache
 import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
@@ -70,6 +71,61 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
         assertEquals(BackupOutcome.Done(1, 0), result.outcome)
         // Nothing says what the restore left, so the player hears where their save is if they played on.
         assertTrue("under Older saves" in result.fallback.orEmpty(), result.fallback)
+    }
+
+    /** The save is back, so no later run puts it back and tells of it by itself. */
+    @Test
+    fun aRunThatStopsLeavesItToTheNextToTell() {
+        cutOffRestore()
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        assertFailsWith<RommException.Unreachable> { sync(twoWay = twoWay()) }
+        assertEquals(setOf(GameKey(pkg, disc.path)), records.read().putBackOver)
+        stores.forgetServer(catalogStore)
+        catalogFailure = null
+        uploadFailure = RommException.Unreachable(IOException("down"))
+        val retried = assertIs<SyncResult.Ran>(sync(twoWay = twoWay()))
+        assertIs<BackupOutcome.Retry>(retried.outcome)
+        assertNull(retried.fallback)
+        uploadFailure = null
+        assertTrue("under Older saves" in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty())
+        assertNull(assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback)
+    }
+
+    private fun putBack(definitions: List<EmulatorDefinition> = listOf(dolphin)) =
+        runBlocking { WaitingPutBacks(stores, definitions).putBack(pkg, access, twoWay()) }
+
+    @Test
+    fun aSaveGoesBackWithTheEmulatorOffAndSignedOut() {
+        cutOffRestore()
+        settings.update { it.copy(watched = emptySet(), signedOut = true) }
+        catalogFailure = RommException.Unreachable(IOException("down"))
+        assertTrue("under Older saves" in putBack().orEmpty())
+        assertEquals("before the restore", File(root, gci).readText())
+        assertEquals(0, platformCalls + listings)
+        // Once the emulator is on again, its first sync tells of it too, as nothing showed it meanwhile.
+        settings.update { it.copy(watched = setOf(pkg), signedOut = false) }
+        catalogFailure = null
+        assertTrue("under Older saves" in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty())
+    }
+
+    @Test
+    fun aSaveWaitsWhileItsEmulatorRunsOrIsGone() {
+        assertNull(putBack())
+        cutOffRestore()
+        running = true
+        assertNull(putBack())
+        running = false
+        assertNull(putBack(emptyList()))
+        assertNull(putBack(listOf(dolphin.copy(saveRoot = listOf("${dir.path}/none")))))
+        assertEquals("half written", File(root, gci).readText())
+        assertEquals(1, records.read().pendingPutBacks.size)
+    }
+
+    @Test
+    fun aCopyThatIsGoneIsToldByItself() {
+        cutOffRestore().deleteRecursively()
+        assertTrue("is gone" in putBack().orEmpty())
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
     }
 
     @Test

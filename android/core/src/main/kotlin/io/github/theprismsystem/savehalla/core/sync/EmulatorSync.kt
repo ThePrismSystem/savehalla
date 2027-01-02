@@ -50,6 +50,7 @@ class EmulatorSync(
 ) {
     internal val matched = MatchedGames(stores, scanner.reader)
     private val scans = LibraryScans(stores, scanner, clock)
+    private val waiting = WaitingPutBacks(stores, definitions)
 
     /** Backs up [pkg]. With [twoWay], and two-way sync on, newer saves in RomM come back too. */
     suspend fun sync(
@@ -221,19 +222,7 @@ class EmulatorSync(
                 val cardNote = watch.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
                 EmulatorFolders(stores, scanner).note(definition, pkg, root, redirects.over(watch, root))
                 // Before reading RomM: a save half written by a restore goes back even with RomM down.
-                // Not under a running emulator, which would write its own over it.
-                val closed = runner.twoWay?.takeIf { stores.hasPutBack(pkg) && !it.running(pkg) }
-                putBack =
-                    closed
-                        ?.puller
-                        ?.putBacks
-                        ?.pending(
-                            pkg,
-                            redirects
-                                .withGames(definition, pkg, root, stores.library.read().games)
-                                .over(access, root)
-                                .overParts(definition, pkg, root),
-                        ) ?: PutBacks.Done()
+                putBack = waiting.putBack(definition.at(pkg, root, redirects), access, runner.twoWay)
                 scanner.keys.offer(watch.keysOf(definition, pkg))
                 refresh(definition, pkg)
                 stores.readN64Names(definition, scanner.reader, runner.backup.step)
@@ -254,7 +243,7 @@ class EmulatorSync(
                     listOfNotNull(putBack.note(), routed.lostFolderNote(definition, pkg), cardNote) +
                         access.homeFolders(definition, pkg, root).notes()
                 val told = (result as? SyncResult.Ran)?.let { notes.foldRight(it) { note, ran -> ran.telling(note) } }
-                told ?: result
+                told?.let { waiting.tell(pkg, it) } ?: result
             }
         } catch (_: NewFolders) {
             SyncResult.Skipped(SkipReason.NEW_FOLDERS, putBack.note())
@@ -415,9 +404,3 @@ internal fun SyncStores.searchFor(
     catalog: RommCatalog,
     step: (SyncStep) -> Unit,
 ) = GameSearch(catalog, settings.read().pullsFor(pkg), step)
-
-private fun SyncStores.hasPutBack(pkg: String): Boolean =
-    records
-        .read()
-        .pendingPutBacks.keys
-        .any { it.pkg == pkg }

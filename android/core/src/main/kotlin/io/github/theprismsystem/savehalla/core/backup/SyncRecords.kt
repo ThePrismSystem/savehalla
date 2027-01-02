@@ -66,6 +66,11 @@ data class SyncRecords(
     val withoutSave: Map<GameKey, String> = emptyMap(),
     /** The games in RetroArch's history by package, the last played first. */
     val lastPlayed: Map<String, List<String>> = emptyMap(),
+    /**
+     * The games whose save went back over files that the player may have saved since, until a finished run tells of
+     * it. They are about this device's files, so they outlive a change of server.
+     */
+    val putBackOver: Set<GameKey> = emptySet(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
