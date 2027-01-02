@@ -310,7 +310,7 @@ class GameUploaderTest {
         uploads.fail = null
         run(quest)
         assertEquals(emptyList(), uploads.sent)
-        run(game("Quest.gba", "gba", text = "a smaller dump"))
+        run(game("Quest.gba", "gba", text = "smaller"))
         assertEquals(listOf("3 Quest.gba null"), uploads.sent)
         assertNull(noteFor(quest))
     }
