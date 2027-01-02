@@ -184,6 +184,7 @@ The root helper:
 
 Messages and storage:
 
+- On a small screen, the "Update ready" button is readable again and leaves room for the older saves of a game.
 - If the storage of the device is full, SaveHalla now tells you. Before, it closed when you changed a setting or
   answered a question. If a sync stops because of this, SaveHalla tries again.
 - If SaveHalla cannot write to the folder for its data, for example because the SD card is full, it now tries again
