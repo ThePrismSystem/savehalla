@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
@@ -17,11 +18,29 @@ import kotlin.test.assertTrue
 class SafetyCopiesTest {
     private val dir: File = Files.createTempDirectory("safety").toFile()
     private var now = 1_000L
-    private val copies = SafetyCopies(dir, { now })
+    private var up = 0L
+    private var boot = 1
+    private val agesFile = File(dir.parentFile, "${dir.name}-ages.json")
+    private val ages = CopyAges(JsonFileStore(agesFile, AgeNotes.serializer()) { AgeNotes() }) { Uptime(boot, up) }
+    private val copies = SafetyCopies(dir, { now }, ages = ages)
+
+    /** Real time passes, and the clock runs with it. */
+    private fun pass(days: Int) {
+        now += days * DAY_MS
+        up += days * DAY_MS
+    }
+
+    /** The device is off for [days], and then starts again. */
+    private fun off(days: Int) {
+        now += days * DAY_MS
+        up = 0
+        boot++
+    }
 
     @AfterTest
     fun cleanUp() {
         dir.deleteRecursively()
+        listOf("", ".bak", ".tmp").forEach { File(agesFile.path + it).deleteRecursively() }
     }
 
     private fun keep(vararg paths: String): File? =
@@ -82,10 +101,15 @@ class SafetyCopiesTest {
     fun prunesAfterThirtyDays() {
         now = MADE
         val old = assertNotNull(keep("a.gci"))
-        now += 10 * DAY_MS
+        copies.prune()
+        pass(days = 10)
         val recent = assertNotNull(keep("a.gci"))
         File(dir, "not-a-copy").mkdirs()
-        now = MADE + 30 * DAY_MS
+        copies.prune()
+        pass(days = 19)
+        copies.prune()
+        assertTrue(old.exists())
+        pass(days = 1)
         copies.prune()
         assertFalse(old.exists())
         assertTrue(recent.exists())
@@ -96,7 +120,8 @@ class SafetyCopiesTest {
     fun copyAStoppedRestoreNeedsIsNotPruned() {
         now = MADE
         val pending = assertNotNull(keep("a.gci"))
-        now += 60 * DAY_MS
+        copies.prune()
+        pass(days = 60)
         copies.prune(setOf(pending.path))
         assertTrue(pending.exists())
         copies.prune()
@@ -113,9 +138,122 @@ class SafetyCopiesTest {
         now = MADE
         copies.prune()
         assertEquals(listOf(MADE, MADE), copies.of("/g/gshe.iso").map { it.atMs })
-        now += 30 * DAY_MS
+        pass(days = 30)
         copies.prune()
         assertEquals(emptyList(), copies.of("/g/gshe.iso"))
+    }
+
+    @Test
+    fun aClockSetAheadDeletesNothingHoweverOftenItIs() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        copies.prune()
+        repeat(40) {
+            now += 400 * DAY_MS
+            repeat(3) { copies.prune() }
+            now -= 400 * DAY_MS
+            copies.prune()
+        }
+        // A little each time, with the clock never back in between.
+        repeat(40) {
+            now += DAY_MS
+            copies.prune()
+        }
+        assertTrue(kept.exists())
+    }
+
+    @Test
+    fun aClockSetAheadAndBackAcrossRestartsDeletesNothing() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        copies.prune()
+        repeat(40) {
+            off(days = 400)
+            copies.prune()
+            off(days = -400)
+            copies.prune()
+        }
+        assertTrue(kept.exists())
+    }
+
+    @Test
+    fun aCopyStillGoesOnceTheClockIsRightAgain() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        now += 400 * DAY_MS
+        copies.prune()
+        now = MADE
+        pass(days = 30)
+        copies.prune()
+        assertFalse(kept.exists())
+    }
+
+    /** A clock that is behind, as after a flat battery, renames no copy to a time before SaveHalla. */
+    @Test
+    fun aClockBeforeSaveHallaChangesNoName() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        now = 1_000
+        copies.prune()
+        assertTrue(kept.exists())
+    }
+
+    @Test
+    fun theTimeTheDeviceIsOffCountsForADayAtMost() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        copies.prune()
+        repeat(29) {
+            off(days = 5)
+            copies.prune()
+        }
+        assertTrue(kept.exists())
+        off(days = 1)
+        copies.prune()
+        assertFalse(kept.exists())
+    }
+
+    @Test
+    fun aRestartThatTheSystemDoesNotCountIsSeenByTheUptime() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        up = 90 * DAY_MS
+        copies.prune()
+        up = 30 * DAY_MS
+        copies.prune()
+        assertFalse(kept.exists())
+    }
+
+    @Test
+    fun aFullDiskStopsNoPrune() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        copies.prune()
+        // No note can be written while a folder is in the way of it.
+        File(agesFile.path + ".tmp/in the way").mkdirs()
+        pass(days = 29)
+        copies.prune()
+        assertTrue(kept.exists())
+        pass(days = 1)
+        copies.prune()
+        assertFalse(kept.exists())
+    }
+
+    @Test
+    fun withoutAgesNothingIsDeleted() {
+        now = MADE
+        val kept = assertNotNull(keep("a.gci"))
+        now += 400 * DAY_MS
+        SafetyCopies(dir, { now }).prune()
+        assertTrue(kept.exists())
+    }
+
+    /** A newer version can add a field, and another app can't make a backup unreadable with one. */
+    @Test
+    fun aManifestWithAnUnknownFieldStillReads() {
+        val manifest = File(assertNotNull(keep("a.gci")), "manifest.json")
+        manifest.writeText(manifest.readText().replaceFirst("{", """{"later":1,"""))
+        assertEquals(1, copies.of("/g/gshe.iso").size)
     }
 
     @Test

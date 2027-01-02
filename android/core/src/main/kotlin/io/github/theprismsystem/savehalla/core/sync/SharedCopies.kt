@@ -27,8 +27,17 @@ class SharedCopies(
 ) {
     val dir: File? get() = folder()
 
-    /** Whether [copy] is as SaveHalla made it. [isShared] says that it's in [dir]. One that just went isn't. */
+    /**
+     * Whether [copy] is as SaveHalla made it. [isShared] says that it's in [dir]. Another app could have changed a
+     * file there that has no hash in the manifest, as in the copies of the first versions.
+     */
     internal fun trusts(
+        copy: KeptCopy,
+        isShared: Boolean,
+    ): Boolean = made(copy, isShared) && (!isShared || copy.whole()?.isSealed == true)
+
+    /** Whether SaveHalla made [copy], whatever its files hold now. One that just went isn't known. */
+    internal fun made(
         copy: KeptCopy,
         isShared: Boolean,
     ): Boolean =
@@ -56,8 +65,10 @@ class SharedCopies(
         val (old, new) = done.partition { now - KeptCopy(it).madeAtMs >= SafetyCopies.SETTLED_MS }
         old.forEach { folder ->
             // Of the private copy: another app can change the one in the player's folder at any time.
-            val seal = KeptCopy(folder).seal()
-            val trusted = trusts(KeptCopy(folder), isShared = false)
+            val copy = KeptCopy(folder)
+            val trusted = trusts(copy, isShared = false)
+            if (trusted) copy.sealAll()
+            val seal = copy.seal()
             move(folder, to, seal) { if (trusted) trust.update { it.copy(shared = it.shared + seal) } }
         }
         return new.isNotEmpty()
