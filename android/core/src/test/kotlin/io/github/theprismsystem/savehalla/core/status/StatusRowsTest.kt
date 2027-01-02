@@ -5,6 +5,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.StateRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.askingFor
 import io.github.theprismsystem.savehalla.core.games.GameRow
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.library.LocalGame
@@ -255,6 +256,23 @@ class StatusRowsTest {
         val (needs, rest) = StatusRows.from(records, emptyMap(), SyncActivity(), emptyMap(), ::nameOf)
         assertEquals(listOf("org.b"), needs.map { it.emulator })
         assertEquals(listOf("org.a"), rest.map { it.pkg })
+    }
+
+    /** The emulator is off, so nothing asks which save to keep. Its save and RomM's are still not the same. */
+    @Test
+    fun aConflictOfAnEmulatorThatIsOffIsNotCalledSynced() {
+        val off = Conflict("/g/a.iso", 3, "org.off")
+        val on = Conflict("/g/b.iso", 3, DOLPHIN)
+        val games = mapOf(GameKey("org.off", "/g/a.iso") to uploaded(5), key("/g/b.iso") to uploaded(4))
+        val records = SyncRecords(games, conflicts = mapOf(off.key to off, on.key to on))
+        val unasked = records.conflictsOutside(setOf(DOLPHIN))
+        assertEquals(setOf(off.key.game), unasked)
+        val asked = records.askingFor(setOf(DOLPHIN))
+        val (_, others) = StatusRows.from(asked, emptyMap(), SyncActivity(unasked = unasked), emptyMap(), ::nameOf)
+        assertEquals(listOf("/g/a.iso" to RowKind.LEFT_OUT), others.map { it.path to it.kind })
+        val listed = StatusRows.all(others, emptyList(), listOf(GameRow("/g/a.iso", "A", "", null, pkg = null)))
+        assertEquals(listOf(NotBackedUp.EMULATOR_OFF to "org.off"), listed.map { it.reason to it.emulator })
+        assertEquals(RowKind.LEFT_OUT, listed.single().kind)
     }
 
     @Test

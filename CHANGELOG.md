@@ -8,7 +8,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ### Added
 
-- Settings now has a Licences page. It names all the software in SaveHalla, with its licences.
+- Settings now has a Licences page. It names the libraries in SaveHalla, with their licences.
 - The Emulators screen now names systems in RetroArch that SaveHalla cannot back up yet, such as SNES and NES.
 - If SaveHalla cannot find the game file of a save, the Status screen now tells you, and tells you what to do.
 
@@ -26,6 +26,7 @@ All notable changes to SaveHalla are documented in this file. The format follows
   or answered a question.
 - The Status screen now notices when the root helper stops, also if the notification is off.
 - If you turn off an emulator, SaveHalla no longer counts its open questions about two different saves.
+  The list shows such a game as not backed up, because its save is not the same as the one in RomM.
 - If the device has no page to let SaveHalla install updates, SaveHalla now tells you. Before, it closed.
 
 ## [0.1.0-beta.1] - 2027-01-02

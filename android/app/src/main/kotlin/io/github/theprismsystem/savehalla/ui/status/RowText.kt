@@ -78,6 +78,7 @@ private fun shortReason(reason: NotBackedUp?): Int =
         NotBackedUp.NO_CARD -> R.string.reason_no_card
         NotBackedUp.ARCHIVE -> R.string.reason_archive
         NotBackedUp.NO_CORE -> R.string.reason_no_core
+        NotBackedUp.EMULATOR_OFF -> R.string.reason_emulator_off
         NotBackedUp.CARD_SAVE -> R.string.reason_card_save
         NotBackedUp.NOT_IN_ROMM, null -> R.string.reason_not_in_romm
     }

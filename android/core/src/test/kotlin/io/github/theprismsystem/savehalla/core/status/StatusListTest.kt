@@ -67,8 +67,8 @@ class StatusListTest {
                 game("k", MatchResult.NotInRomm),
             )
         val rows = StatusRows.all(emptyList(), emptyList(), reasons)
-        // A save the player gave no game has a row of its own.
-        assertEquals(NotBackedUp.entries - NotBackedUp.CARD_SAVE, rows.map { it.reason })
+        // A save the player gave no game has a row of its own, and so has one of an emulator that is off.
+        assertEquals(NotBackedUp.entries - NotBackedUp.CARD_SAVE - NotBackedUp.EMULATOR_OFF, rows.map { it.reason })
         assertTrue(rows.all { it.kind.notBackedUp })
         assertEquals(listOf(RowKind.LEFT_OUT, RowKind.NOT_IN_ROMM), rows.takeLast(2).map { it.kind })
     }

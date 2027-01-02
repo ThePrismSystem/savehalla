@@ -369,7 +369,7 @@ class SyncGraph private constructor(
                 records
                     .read()
                     .games.values
-                    .any { it.uploadedAtMs != null },
+                    .any { it.hasSynced },
         )
     }
 

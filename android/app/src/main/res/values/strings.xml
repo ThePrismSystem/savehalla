@@ -12,6 +12,7 @@
 
     <!-- Status: summary sentence -->
     <string name="status_all_in_romm">Every save that SaveHalla found a game for is in RomM.</string>
+    <plurals name="notif_left_out"><item quantity="one">One game isn\'t backed up. Open SaveHalla to see why.</item><item quantity="other">%d games aren\'t backed up. Open SaveHalla to see why.</item></plurals>
     <plurals name="status_left_out"><item quantity="one">One game isn\'t backed up. The list shows why.</item><item quantity="other">%d games aren\'t backed up. The list shows why.</item></plurals>
     <string name="status_uploading_one">Uploading %1$s.</string>
     <string name="status_checking_one">Checking the saves of %1$s.</string>
@@ -215,6 +216,8 @@
     <string name="detail_which_core">More than one of your RetroArch cores can play this game. To sync its save, choose the core that you use.</string>
     <string name="detail_away_core">RomM has a save of this game, but this device has none. To get it, first choose the core that you use for this game. Then open Older saves and choose Restore.</string>
     <string name="reason_no_core_folder">Not in a core\'s folder</string>
+    <string name="reason_emulator_off">Emulator is off</string>
+    <string name="games_emulator_off">The save on this device and the one in RomM are different. Turn on the emulator in Emulators, and SaveHalla asks which one to keep.</string>
     <string name="reason_card_save">No game for this save</string>
     <string name="games_card_save">This save is on a shared memory card. You said that it is from none of your games, or its game has not synced since you answered. To change your answer, select Wrong game?</string>
     <string name="games_no_core_folder">This game\'s save isn\'t in the folder of a core that you have, so RetroArch doesn\'t read it. Move the save to the folder of the core that you use, for example saves/mGBA, or download the core that made it.</string>
@@ -261,8 +264,8 @@
     <string name="emu_on">%1$d of %2$d on</string>
     <string name="emu_turn_on_all">Turn on all</string>
     <string name="emu_row_version">Version %s</string>
-    <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up. Add its folder in Settings.</string>
-    <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up. Add their folders in Settings.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up. Add their folders in Settings.</item></plurals>
+    <string name="emu_without_file">SaveHalla can\'t find the game file of %s, so its save isn\'t backed up. If you still have the file, add its folder in Settings.</string>
+    <plurals name="emu_without_file_more"><item quantity="one">SaveHalla can\'t find the game files of %1$s and %2$d more game, so their saves aren\'t backed up. If you still have the files, add their folders in Settings.</item><item quantity="other">SaveHalla can\'t find the game files of %1$s and %2$d more games, so their saves aren\'t backed up. If you still have the files, add their folders in Settings.</item></plurals>
     <string name="emu_not_set_up">SaveHalla can\'t find its saves, so it doesn\'t back them up. If the emulator is new, start a game in it once.</string>
     <string name="emu_left_out_systems">SaveHalla can\'t back up some systems in %1$s yet, such as %2$s.</string>
     <string name="emu_saves_in">Saves in %s</string>

@@ -353,7 +353,8 @@ search, or you show only the games that are not backed up.
   Restore to get it.
 - If a save waits to sync, the details give the reason.
 - If a game in RomM has a save on this device, but SaveHalla cannot find the game file, a line above
-  the games tells you. Add the folder of the file in Settings.
+  the games tells you. If you still have the file, add its folder in Settings. If the save went to RomM
+  before you deleted the file, there is no such line.
 
 The sentence at the top is about the saves that SaveHalla knows. For an emulator that plays systems
 that SaveHalla cannot back up, such as RetroArch, the Emulators screen names some of these systems.

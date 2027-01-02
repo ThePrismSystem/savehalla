@@ -86,6 +86,16 @@ fun StatusRow.consoleIn(
     return Consoles.nameOf(library.firstOrNull { if (card == null) it.path == path else it.platform == card }, rom)
 }
 
+/**
+ * The games with a conflict in an emulator that isn't [watched], which
+ * [io.github.theprismsystem.savehalla.core.backup.askingFor] leaves out.
+ */
+fun SyncRecords.conflictsOutside(watched: Set<String>): Set<GameKey> =
+    conflicts.keys
+        .map { it.game }
+        .filter { it.pkg !in watched }
+        .toSet()
+
 enum class RowKind {
     UPLOADED,
     DOWNLOADED,
@@ -140,6 +150,9 @@ enum class NotBackedUp {
     NO_CORE,
     NOT_IN_ROMM,
 
+    /** Its save and RomM's differ, and its emulator is off, so nothing asks the player which one to keep. */
+    EMULATOR_OFF,
+
     /** A save on a shared card that the player gave no game that syncs. */
     CARD_SAVE,
 }
@@ -150,12 +163,14 @@ enum class NotBackedUp {
  * - uploads waiting for RomM with their next try
  * - the emulator packages whose sync is [queued]
  * - when the next periodic check runs
+ * - the games with a conflict that is [unasked], as their emulator is off
  */
 data class SyncActivity(
     val uploading: Set<GameKey> = emptySet(),
     val waiting: Map<GameKey, Long> = emptyMap(),
     val nextCheckMs: Long? = null,
     val queued: Set<String> = emptySet(),
+    val unasked: Set<GameKey> = emptySet(),
 )
 
 /** The status screen's two lists: games that need an answer, then every other game that synced, newest first. */
@@ -174,11 +189,23 @@ object StatusRows {
         val unmatched = needs.filter { it.kind == RowKind.WHICH_GAME }.map { it.path }.toSet()
         val conflicting = needs.mapNotNull { it.conflict?.game }.toSet() + records.openCoreQuestions.keys
         val answered = { key: GameKey -> key.path in unmatched || key in conflicting }
+        val off =
+            activity.unasked.filterNot(answered).map {
+                StatusRow(
+                    path = it.path,
+                    pkg = it.pkg,
+                    title = title(it.path, matches[it.path]),
+                    emulator = nameOf(it.pkg),
+                    kind = RowKind.LEFT_OUT,
+                    reason = NotBackedUp.EMULATOR_OFF,
+                )
+            }
         val known =
             records.games
                 // Nothing syncs a game with a shared folder, so its row would call an old copy current.
-                .filterKeys { !answered(it) && records.leftOut[it] != LeftOut.SHARED_FOLDER }
-                .map { (key, record) ->
+                .filterKeys {
+                    !answered(it) && it !in activity.unasked && records.leftOut[it] != LeftOut.SHARED_FOLDER
+                }.map { (key, record) ->
                     recent(key, record, matches[key.path], activity, nameOf(key.pkg)).copy(
                         cardSaves =
                             records.cardClaims
@@ -202,7 +229,7 @@ object StatusRows {
                 whichSave(it, nameOf(it.pkg)).copy(kind = RowKind.LEFT_OUT, reason = NotBackedUp.CARD_SAVE)
             }
         return needs to
-            (known + starting + idle).sortedWith(
+            (known + starting + idle + off).sortedWith(
                 compareBy<StatusRow> { it.kind != RowKind.UPLOADING }.thenByDescending { it.atMs ?: Long.MIN_VALUE },
             )
     }
@@ -286,6 +313,7 @@ object StatusRows {
         val settled = synced == null || synced.kind in SETTLED
         val reason =
             reasonOf(game)?.takeIf { settled && (synced == null || it != NotBackedUp.NOT_IN_ROMM) }
+                ?: row.reason
                 ?: NotBackedUp.NOT_IN_ROMM.takeIf { row.kind.notBackedUp }
         return row.copy(
             emulator = game.group,
