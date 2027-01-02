@@ -87,3 +87,45 @@ raw_run() {
   ADB=never_root run become_root
   [ "$status" -ne 0 ]
 }
+
+# One line of what uiautomator writes: a button with [text] at [bounds].
+screen_with() {
+  echo "<?xml version='1.0'?><hierarchy><node index=\"0\" text=\"\" bounds=\"[0,0][1080,1920]\"><node text=\"$1\" class=\"a\" bounds=\"$2\" /></node></hierarchy>"
+}
+
+@test "centre_of gives the middle of the text on the screen" {
+  run centre_of "$(screen_with Continue '[100,200][300,260]')" Continue
+  [ "$status" -eq 0 ]
+  [ "$output" = "200 230" ]
+}
+
+@test "centre_of fails for a text that isn't on the screen" {
+  run centre_of "$(screen_with 'Continue later' '[100,200][300,260]')" Continue
+  [ "$status" -ne 0 ]
+  [ -z "$output" ]
+}
+
+@test "approval_code reads the code from the link on the screen" {
+  run approval_code "$(screen_with 'Open http://10.0.2.2:18090/device?user_code=ABCD-1234 and approve' '[0,0][9,9]')"
+  [ "$status" -eq 0 ]
+  [ "$output" = "ABCD-1234" ]
+  run approval_code "$(screen_with Continue '[0,0][9,9]')"
+  [ "$status" -ne 0 ]
+}
+
+@test "same_save compares the saves without the directory entry that sigil writes" {
+  cd "$BATS_TEST_TMPDIR" || exit 1
+  printf '%064d%s' 1 data >here
+  printf '%064d%s' 2 data >there
+  printf '%064d%s' 2 other >another
+  run same_save here there
+  [ "$status" -eq 0 ]
+  run same_save here another
+  [ "$status" -ne 0 ]
+}
+
+@test "main refuses an argument it doesn't know" {
+  ADB=false run main everything
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Usage:"* ]]
+}

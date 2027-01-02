@@ -16,7 +16,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.theprismsystem.savehalla.fakeemulator"
+        // The sync of the release build gives it the package of an emulator that build knows (scripts/device-test.sh).
+        applicationId =
+            providers
+                .gradleProperty("savehalla.standIn")
+                .getOrElse("io.github.theprismsystem.savehalla.fakeemulator")
         minSdk = 30
         targetSdk = 36
         versionCode = 1
