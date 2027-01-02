@@ -284,6 +284,19 @@ class TwoEmulatorsTest {
         assertEquals(true, assertIs<LaunchDecision.Offer>(handheld.start(DUCK)).games.single().conflict)
     }
 
+    @Test
+    fun aSaveThatRommLostIsAskedAboutWhenAnotherDeviceHasProgress() {
+        val phone = device("phone", SWAN)
+        val handheld = device("handheld", DUCK)
+        handheld.play(DUCK, "duck 1")
+        handheld.sync(DUCK)
+        romm.delete(DUCK)
+        phone.play(SWAN, "swan 1")
+        phone.sync(SWAN)
+        handheld.sync(DUCK)
+        assertEquals("swan 1" to 1, romm.newest to handheld.questions.size)
+    }
+
     /** The handheld runs a version that sent its save without a question. */
     @Test
     fun aSaveWhoseDeviceNeverHadTheOneHereIsAskedAbout() {
