@@ -148,12 +148,15 @@ class SettingsViewModel(
         }
     }
 
-    /** Stops the helper and starts a new one, which is told the watched emulators again. */
-    fun restartHelper() {
+    /**
+     * Stops the helper and starts a new one, which is told the watched emulators again. [fromFile] makes the start
+     * file for it, for a player whose root didn't start the helper.
+     */
+    fun restartHelper(fromFile: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val settings = graph.settings.read()
-            val launched = graph.launcher(viewModelScope).restart(settings.starter)
-            graph.noteStart(launched)
+            val launched = graph.launcher(viewModelScope).restart(if (fromFile) StartFile.STARTER else settings.starter)
+            graph.noteStart(launched, byPlayer = true)
             if (launched is LaunchResult.Running) {
                 try {
                     launched.session.call { settings.watchRequest(it, graph.definitions) }

@@ -122,6 +122,9 @@ class HelperLauncherTest {
                 assertEquals(LaunchResult.Failed("su", "no binary"), result)
             }
             assertEquals(emptyList(), script.commands)
+            // The button beside the reason asks for the file.
+            val file = launcher(script, su).ensureRunning(StartFile.STARTER, byPlayer = true)
+            assertEquals(LaunchResult.NeedsPlayer(StartFile.PATH), file)
         }
 
     @Test

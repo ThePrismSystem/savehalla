@@ -97,10 +97,10 @@ class ScriptStarterDeviceTest {
         runBlocking {
             val starter = ScriptStarter()
             starter.start(command)
-            starter.deleteLeftOver()
+            assertTrue(starter.deleteLeftOver())
             assertTrue(file.exists())
             check(file.setLastModified(System.currentTimeMillis() - 2 * StartFile.KEPT_MS))
-            starter.deleteLeftOver()
+            assertFalse(starter.deleteLeftOver())
             assertFalse(file.exists())
         }
 

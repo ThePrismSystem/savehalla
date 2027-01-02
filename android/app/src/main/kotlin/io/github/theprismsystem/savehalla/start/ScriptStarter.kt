@@ -45,11 +45,11 @@ class ScriptStarter(
         withContext(Dispatchers.IO) { File(storage, StartFile.PATH).delete() }
     }
 
-    /** Deletes a file nobody ran in time, such as one from before an update. */
-    suspend fun deleteLeftOver() {
+    /** Deletes a file nobody ran in time, such as one from before an update. True when a newer one still waits. */
+    suspend fun deleteLeftOver(): Boolean =
         withContext(Dispatchers.IO) {
             val file = File(storage, StartFile.PATH)
             if (file.exists() && StartFile.isLeftOver(file.lastModified(), System.currentTimeMillis())) file.delete()
+            file.exists()
         }
-    }
 }

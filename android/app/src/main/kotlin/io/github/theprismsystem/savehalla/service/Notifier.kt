@@ -22,7 +22,7 @@ import io.github.theprismsystem.savehalla.core.status.AttentionKind
 import io.github.theprismsystem.savehalla.core.status.Summary
 import io.github.theprismsystem.savehalla.core.status.Unsettled
 import io.github.theprismsystem.savehalla.start.LaunchResult
-import io.github.theprismsystem.savehalla.start.text
+import io.github.theprismsystem.savehalla.start.noticeText
 import io.github.theprismsystem.savehalla.work.notice
 
 /** SaveHalla's notifications: the quiet ongoing status, and the ones that need the player. */
@@ -136,7 +136,7 @@ class Notifier(
 
     /** Says that the helper doesn't run, why, and what to do. */
     fun helperStopped(problem: LaunchResult) =
-        attention(problem.notice(), null, problem.text()?.let { context.getString(it.id, it.detail) })
+        attention(problem.notice(), null, problem.noticeText()?.let { context.getString(it.id, it.detail) })
 
     private fun builder(channel: String) =
         NotificationCompat

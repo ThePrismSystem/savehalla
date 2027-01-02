@@ -9,7 +9,11 @@ data class StartText(
     val detail: String = "",
 )
 
-/** Why the helper doesn't run and what the player can do, the same in setup, on the screens and in the notification. */
+/** [text] for the notification, which can't point at a button. */
+fun LaunchResult.noticeText(): StartText? =
+    if (this == LaunchResult.NeedsTap) StartText(R.string.helper_needs_tap) else text()
+
+/** Why the helper doesn't run and what the player can do, the same in setup and on the screens. */
 fun LaunchResult.text(): StartText? =
     when (this) {
         is LaunchResult.Running -> null
@@ -19,5 +23,5 @@ fun LaunchResult.text(): StartText? =
         is LaunchResult.NoReply -> StartText(R.string.helper_no_reply)
         is LaunchResult.NameTaken -> StartText(R.string.helper_name_taken, app)
         is LaunchResult.NeedsPlayer -> StartText(R.string.setup_script_steps, path)
-        LaunchResult.NeedsTap -> StartText(R.string.helper_needs_tap)
+        LaunchResult.NeedsTap -> StartText(R.string.helper_needs_tap_here)
     }

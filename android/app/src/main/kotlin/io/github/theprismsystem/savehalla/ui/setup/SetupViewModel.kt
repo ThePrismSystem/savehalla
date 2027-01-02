@@ -161,7 +161,7 @@ class SetupViewModel(
         local.update { it.copy(helper = it.helper.copy(starting = true, problem = null)) }
         viewModelScope.launch(Dispatchers.IO) {
             val launched = graph.launcher(viewModelScope).ensureRunning(starter, byPlayer = true)
-            graph.noteStart(launched)
+            graph.noteStart(launched, byPlayer = true)
             if (launched is LaunchResult.Running) {
                 graph.settings.update { it.copy(starter = launched.hello.starter) }
                 launched.session.close()

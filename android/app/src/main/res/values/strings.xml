@@ -313,6 +313,7 @@
     <string name="root_su">Root manager (su)</string>
     <string name="starter_script">Run script as Root</string>
     <string name="setup_script_steps">Open your handheld\'s settings, choose Run script as Root, and pick %1$s. Do it right away: until then another app could change the file, which runs as root. SaveHalla deletes the file when the root helper starts, or after 5 minutes. If there\'s no such setting, this device needs a root manager. If you use KernelSU or APatch, allow SaveHalla in its app first, then try again.</string>
+    <string name="helper_needs_tap_here">SaveHalla needs your help to start the root helper. Tap the button below and follow the steps. Don\'t run a start file that is already in Download: another app could have changed it.</string>
     <string name="helper_needs_tap">SaveHalla needs your help to start the root helper. Open SaveHalla, tap Start root helper on the Status screen, and follow the steps there. Don\'t run a start file that is already in Download: another app could have changed it.</string>
     <string name="settings_updates">Updates</string>
     <string name="settings_updates_unchecked">You have %1$s.</string>

@@ -10,7 +10,6 @@ import io.github.theprismsystem.savehalla.DeviceOnly
 import io.github.theprismsystem.savehalla.core.start.StartFile
 import io.github.theprismsystem.savehalla.start.LaunchResult
 import io.github.theprismsystem.savehalla.start.ScriptStarter
-import io.github.theprismsystem.savehalla.start.running
 import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.TimeUnit
 
@@ -25,28 +24,31 @@ class StartFileWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         coroutineScope {
-            ScriptStarter().started()
             val graph = SyncGraph.get(applicationContext)
-            val running = graph.launcher(this).running() != null
-            graph.helperRunning.value = running
-            // The steps to run the file no longer work.
-            if (graph.helperProblem.value is LaunchResult.NeedsPlayer) {
-                graph.helperProblem.value = LaunchResult.NeedsTap.takeUnless { running }
-            }
-            if (!running && graph.settings.read().backupStarted) graph.notifier.helperStopped(LaunchResult.NeedsTap)
+            // First, as a helper that came from the file says so only while its steps are still noted.
+            val running = graph.launcher(this).attach()
+            running?.session?.close()
+            ScriptStarter().started()
+            // The player's time to run it is over, so the steps for it go.
+            graph.noteStart(running ?: LaunchResult.NeedsTap, byPlayer = true)
+            if (running == null && graph.settings.read().backupStarted) graph.tellProblem()
             Result.success()
         }
 
     companion object {
         private const val NAME = "start-file"
 
-        /** Deletes the file once its time is up, counted from now. */
-        fun enqueue(context: Context) {
+        /** Deletes the file once its time is up, counted from now. One that [isNew] starts the time again. */
+        fun enqueue(
+            context: Context,
+            isNew: Boolean,
+        ) {
             val request =
                 OneTimeWorkRequestBuilder<StartFileWorker>()
                     .setInitialDelay(StartFile.KEPT_MS, TimeUnit.MILLISECONDS)
                     .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, request)
+            val policy = if (isNew) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniqueWork(NAME, policy, request)
         }
     }
 }

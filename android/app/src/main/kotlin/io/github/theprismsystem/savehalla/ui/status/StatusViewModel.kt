@@ -26,7 +26,6 @@ import io.github.theprismsystem.savehalla.core.status.StatusRow
 import io.github.theprismsystem.savehalla.core.status.SyncActivity
 import io.github.theprismsystem.savehalla.core.sync.Versions
 import io.github.theprismsystem.savehalla.start.running
-import io.github.theprismsystem.savehalla.start.text
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.PeriodicCheckWorker
 import io.github.theprismsystem.savehalla.work.StartHelperWorker
@@ -91,7 +90,7 @@ class StatusViewModel(
         }.combine(graph.uploadingGame) { state, path ->
             state.copy(uploadingGame = path?.substringAfterLast('/')?.substringBeforeLast('.'))
         }.combine(graph.helperProblem) { state, problem ->
-            state.copy(helperProblem = problem?.text())
+            state.copy(helperProblem = problem)
         }.flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
@@ -210,7 +209,9 @@ class StatusViewModel(
         row.pkg?.let { SyncEmulatorWorker.enqueue(getApplication(), it) }
     }
 
-    fun startHelper() = StartHelperWorker.enqueue(getApplication(), byPlayer = true)
+    /** Starts the helper the player's usual way, or by [starter]. */
+    fun startHelper(starter: String? = null) =
+        StartHelperWorker.enqueue(getApplication(), byPlayer = true, starter = starter)
 
     private companion object {
         const val TICK_MS = 5_000L
