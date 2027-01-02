@@ -382,7 +382,9 @@ file. This occurs, for example, in RetroArch without a playlist.
 Two games in RomM can have the same game ID and use the same save file on the device. An example is a GameCube
 game on two discs, if RomM has each disc as a separate game. SaveHalla uploads each new save for both games. If RomM
 has a different save for each game, SaveHalla downloads the newest one. If the other save is an older save of the
-same game, SaveHalla replaces it in RomM. If SaveHalla cannot tell that, it asks you.
+same game, SaveHalla replaces it in RomM. If SaveHalla cannot tell that, it asks you. If the save on the device comes
+from the older of the two saves, SaveHalla also asks before it uploads your progress. Until you answer, it uploads
+that save for neither game.
 
 ## The Status screen
 
