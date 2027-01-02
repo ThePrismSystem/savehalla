@@ -1,8 +1,10 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.LeftOut
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.SavePlace
+import io.github.theprismsystem.savehalla.core.files.Walked
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
 import io.github.theprismsystem.savehalla.core.retroarch.Placed
@@ -286,5 +288,40 @@ class RetroArchNamesakesTest : RetroArchSyncFixture() {
         assertEquals(emptyList(), SharedNames(two).saves)
         assertEquals(emptySet(), SharedNames(two).states)
         assertEquals(1, SharedNames(two + placed("/storage/1234/Quest.gba")).saves.size)
+    }
+
+    private var cut = ""
+
+    /** The listing of the folder [cut] stops before its first file. */
+    override val access: SaveRootAccess
+        get() {
+            val whole = super.access
+            return object : SaveRootAccess by whole {
+                override suspend fun walk(
+                    root: String,
+                    maxDepth: Int,
+                ) = if (root == cut) Walked(emptyList(), truncated = true) else whole.walk(root, maxDepth)
+            }
+        }
+
+    /** Without its playlist, nothing tells that the other game has the save too. */
+    @Test
+    fun aGameThatSharedItsSaveWaitsWhileThePlaylistsCantBeRead() {
+        twoSystems()
+        val (quest, n64) = listOf("Quest (USA).gba", "Quest (USA).n64").map { File(games, it) }
+        history(quest to "mgba")
+        val item = "{\"path\":\"${n64.path}\",\"core_path\":\"/cores/mupen64plus_next_libretro_android.so\"}"
+        write("playlists/N64.lpl", "{\"items\":[$item]}", ra)
+        raSync()
+        assertEquals(2, records.read().leftOut.size)
+        cut = "${ra.path}/playlists"
+        raSync()
+        assertEquals(emptyList(), saves)
+        assertEquals(LeftOut.SHARED_NAME, records.read().leftOut[GameKey(raPkg, quest.path)])
+        cut = ""
+        File(ra, "playlists/N64.lpl").delete()
+        raSync()
+        assertEquals(listOf(9), saves.map { it.romId })
+        assertEquals(emptyMap(), records.read().leftOut)
     }
 }

@@ -46,6 +46,16 @@ internal fun SyncStores.noteNamesakes(
     if (told.isNotEmpty()) addLeftOut(pkg, told.associate { it.path to LeftOut.SHARED_NAME })
 }
 
+/** The games of [pkg] that [noteNamesakes] noted last, by path. */
+internal fun SyncStores.namesakesIn(pkg: String): Set<String> =
+    records
+        .read()
+        .leftOut
+        .filter { (key, why) -> key.pkg == pkg && why == LeftOut.SHARED_NAME }
+        .keys
+        .map { it.path }
+        .toSet()
+
 /** Notes the matched games of [pkg] without an ID whose saves one of [groups] has under the ID. */
 internal fun SyncStores.noteWithoutId(
     pkg: String,

@@ -43,6 +43,7 @@ internal class GroupedRun(
         val places = placesOf(plan)
         val groups = plan as? CorePlan.Groups
         val saved = groups?.waiting.orEmpty() + gamesToPull()
+        val sharedBefore = if (short.isEmpty()) emptySet() else stores.namesakesIn(pkg)
         stores.records.update { all ->
             val noCore = groups?.noCore.orEmpty().filter { it in saved }
             all.copy(
@@ -60,7 +61,8 @@ internal class GroupedRun(
                 noteQuestions(plan.questions.filterKeys { path -> all.any { it.game.path == path } }, plan.played)
                 val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
                 stores.noteFolders(pkg, places.map(SyncPlace::folder).toSet() + moved + root, runner.stop)
-                val namesakes = plan.namesakes(all)
+                // Without a playlist that can't be read now, the other game with the same save file is missing.
+                val namesakes = plan.namesakes(all) + all.map { it.game.path }.filter { it in sharedBefore }
                 stores.noteNamesakes(pkg, namesakes, stores.settings.read().pullsFor(pkg))
                 val settled = sync.settleAcross(places, all.filter { it.game.path !in namesakes }, pkg, access)
                 val leftOut = settled.leftOut + namesakes
