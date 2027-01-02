@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.conflict
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,15 +14,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,14 +33,21 @@ import androidx.compose.ui.unit.dp
 import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
+import io.github.theprismsystem.savehalla.ui.shell.FocusedAnswer
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.SecondaryButton
+import io.github.theprismsystem.savehalla.ui.shell.Small
+import io.github.theprismsystem.savehalla.ui.shell.answer
 import io.github.theprismsystem.savehalla.ui.shell.onButtonPress
 import io.github.theprismsystem.savehalla.ui.status.SlotCard
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
 
 const val CONFLICT_TAG = "conflict"
 
-/** Asks which of two changed saves to keep: A keeps RomM's, B this device's, X decides later. */
+/**
+ * Asks which of two changed saves to keep. A gives the answer that has the focus, which is RomM's until the player
+ * goes to another one. B keeps this device's and X decides later.
+ */
 @Composable
 fun ConflictScreen(
     state: ConflictUiState,
@@ -52,14 +61,23 @@ fun ConflictScreen(
     val keepRomm = stringResource(R.string.conflict_keep_romm)
     val keepDevice = stringResource(R.string.conflict_keep_device)
     val later = stringResource(R.string.conflict_later)
+    val labels = listOf(keepRomm, keepDevice, later)
+    val first = remember { FocusRequester() }
+    val focused = remember { FocusedAnswer() }
+    var onScreen by remember { mutableStateOf(false) }
     Column(
         modifier
             .fillMaxSize()
             .safeDrawingPadding()
             .padding(start = 40.dp, end = 40.dp, top = 22.dp)
             .testTag(CONFLICT_TAG)
-            .onButtonPress { faceButton(it, onAnswer, onLater) }
-            .focusRequester(focus)
+            .onButtonPress { key ->
+                // The screen itself has the focus first, and a direction would not go to what is in it.
+                val enters = onScreen && key in DIRECTIONS
+                if (enters) first.requestFocus()
+                enters || faceButton(key, focused, onAnswer, onLater)
+            }.focusRequester(focus)
+            .onFocusChanged { onScreen = it.isFocused }
             .focusable(),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -81,15 +99,13 @@ fun ConflictScreen(
                 )
             }
             if (state.rommEmulator == null) UploadDateNote()
-            Choices(listOf(keepRomm, keepDevice, later), onAnswer, onLater)
-            Text(
-                noteText(state),
-                Modifier.padding(top = 16.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = Tokens.TextSecondary,
-            )
+            Choices(labels, focused, first, onAnswer, onLater)
+            Small(noteText(state), modifier = Modifier.padding(top = 16.dp, bottom = 12.dp))
         }
-        ButtonLegend(listOf(LegendItem("A", keepRomm), LegendItem("B", keepDevice), LegendItem("X", later)), null)
+        ButtonLegend(
+            listOf(LegendItem("A", labels[focused.index]), LegendItem("B", keepDevice), LegendItem("X", later)),
+            null,
+        )
         Spacer(Modifier.padding(bottom = 4.dp))
     }
     LaunchedEffect(state.key) { focus.requestFocus() }
@@ -123,11 +139,10 @@ internal fun rommFooter(
 /** That RomM's date can be later than when the save was played. */
 @Composable
 internal fun UploadDateNote() {
-    Text(
+    Small(
         stringResource(R.string.save_upload_date_note),
-        Modifier.padding(top = 8.dp),
-        style = MaterialTheme.typography.bodySmall,
         color = Tokens.NeedsAnswer,
+        modifier = Modifier.padding(top = 8.dp),
     )
 }
 
@@ -135,6 +150,8 @@ internal fun UploadDateNote() {
 @Composable
 private fun Choices(
     labels: List<String>,
+    focused: FocusedAnswer,
+    first: FocusRequester,
     onAnswer: (Choice) -> Unit,
     onLater: () -> Unit,
 ) {
@@ -144,21 +161,29 @@ private fun Choices(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Button({ onAnswer(Choice.KEEP_ROMM) }) { Text(labels[0]) }
-        OutlinedButton({ onAnswer(Choice.KEEP_DEVICE) }, border = BorderStroke(1.dp, Tokens.Primary)) {
-            Text(labels[1], color = Tokens.LinkPressed)
-        }
-        TextButton(onLater) { Text(labels[2], color = Tokens.TextSecondary) }
+        Button({ onAnswer(Choice.KEEP_ROMM) }, Modifier.focusRequester(first).answer(focused, 0)) { Text(labels[0]) }
+        SecondaryButton(labels[1], { onAnswer(Choice.KEEP_DEVICE) }, Modifier.answer(focused, 1))
+        TextButton(onLater, Modifier.answer(focused, 2)) { Text(labels[2], color = Tokens.TextSecondary) }
     }
 }
 
+private val DIRECTIONS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+
 private fun faceButton(
     key: Key,
+    focused: FocusedAnswer,
     onAnswer: (Choice) -> Unit,
     onLater: () -> Unit,
 ): Boolean =
     when (key) {
-        Key.ButtonA -> true.also { onAnswer(Choice.KEEP_ROMM) }
+        Key.ButtonA ->
+            true.also {
+                when (focused.index) {
+                    0 -> onAnswer(Choice.KEEP_ROMM)
+                    1 -> onAnswer(Choice.KEEP_DEVICE)
+                    else -> onLater()
+                }
+            }
         Key.ButtonB -> true.also { onAnswer(Choice.KEEP_DEVICE) }
         Key.ButtonX -> true.also { onLater() }
         else -> false

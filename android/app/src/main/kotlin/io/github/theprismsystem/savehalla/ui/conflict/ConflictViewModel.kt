@@ -1,8 +1,6 @@
 package io.github.theprismsystem.savehalla.ui.conflict
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.gameTitle
 import io.github.theprismsystem.savehalla.core.match.catalog
@@ -10,9 +8,9 @@ import io.github.theprismsystem.savehalla.core.romm.RommTime
 import io.github.theprismsystem.savehalla.core.sync.Choice
 import io.github.theprismsystem.savehalla.core.sync.Conflict
 import io.github.theprismsystem.savehalla.core.sync.Conflicts
+import io.github.theprismsystem.savehalla.ui.GraphViewModel
 import io.github.theprismsystem.savehalla.ui.tickEvery
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
-import io.github.theprismsystem.savehalla.work.SyncGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,8 +48,7 @@ data class ConflictUiState(
 /** The open "Both saves changed" choice, if any, and the answer to it. */
 class ConflictViewModel(
     app: Application,
-) : AndroidViewModel(app) {
-    private val graph = SyncGraph.get(app)
+) : GraphViewModel(app) {
     private val key = MutableStateFlow<ConflictKey?>(null)
 
     /** The choice as the records have it. A sync can change what it is about while it's open. */
@@ -63,7 +60,7 @@ class ConflictViewModel(
             }.distinctUntilChanged()
             .map { it?.let(::build) }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(screenScope, SharingStarted.Eagerly, null)
 
     fun open(conflict: ConflictKey) {
         key.value = conflict
@@ -79,7 +76,7 @@ class ConflictViewModel(
      */
     fun answer(choice: Choice) {
         val shown = state.value?.conflict ?: return
-        viewModelScope.launch(Dispatchers.IO) {
+        screenScope.launch(Dispatchers.IO) {
             var taken = false
             graph.records.update { all ->
                 val answered = Conflicts.answer(all, shown, choice)
