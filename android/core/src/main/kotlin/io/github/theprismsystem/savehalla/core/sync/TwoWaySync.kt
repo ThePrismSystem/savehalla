@@ -6,11 +6,14 @@ import io.github.theprismsystem.savehalla.core.backup.BackupRunner
 import io.github.theprismsystem.savehalla.core.backup.ConflictKey
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.LocalSave
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.StateTarget
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
+import io.github.theprismsystem.savehalla.core.backup.changedAtMs
 import io.github.theprismsystem.savehalla.core.backup.forPackage
 import io.github.theprismsystem.savehalla.core.backup.game
+import io.github.theprismsystem.savehalla.core.backup.hashOf
 import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.backup.withGame
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
@@ -120,6 +123,7 @@ class TwoWaySync(
         val pkg = input.pass.run.pkg
         records.noteMissing(pkg, input.targets, input.plan)
         val known = records.read()
+        val common = CommonSaves(input.targets, remote)
         val steps =
             TwoWayPlanner(input.pass.run, deviceId)
                 .decide(input.targets, input.plan, known.forPackage(pkg), remote)
@@ -128,14 +132,22 @@ class TwoWaySync(
                         if (state == null) input.saveEntries(decision.target) else input.stateEntry(state)
                     }
                 }.map { withoutSame(input, runner, it) }
+                .let { found ->
+                    CommonSteps(common, input, records.read().forPackage(pkg)).settle(found) {
+                        runner.hashOf(input.pass.run, it)
+                    }
+                }
         records.noteInSync(input, steps)
-        noteConflicts(input, steps)
+        noteConflicts(input, runner, steps)
         val uploads = uploads(input, steps)
         val first = runner.run(input.pass.run, uploads)
         val outcome = afterRefusals(input, runner, deviceId, Sent(uploads, remote, first))
         val pulls =
             if (outcome is BackupOutcome.Done) {
-                TwoWayPulls(twoWay, records, input) { recordPulled(input, it) }.pull(steps.restoring(outcome.undone))
+                val questions =
+                    PullQuestions(common) { target, files -> runner.changedAtMs(input.pass.run, target, files) }
+                TwoWayPulls(twoWay, records, input, questions) { recordPulled(input, it) }
+                    .pull(steps.restoring(outcome.undone))
             } else {
                 Pulls(stop = outcome)
             }
@@ -185,7 +197,8 @@ class TwoWaySync(
 
     /**
      * [step], with nothing to ask about a save or state that turns out the same on both sides, as
-     * after a reinstall. Until it's read, one without a record only looks changed.
+     * after a reinstall. Until it's read, one without a record only looks changed. So does one on a card where another
+     * game saved.
      */
     private suspend fun withoutSame(
         input: TwoWayInput,
@@ -193,8 +206,13 @@ class TwoWaySync(
         step: TwoWayStep,
     ): TwoWayStep {
         val remote = step.decision.remoteSave?.takeIf { step.save == SyncAction.CONFLICT }
-        val same =
-            remote != null && runner.recordIfSame(input.pass.run, input.plan, step.decision.target, remote)
+        val compared = remote?.let { runner.compare(input.pass.run, input.plan, step.decision.target, it) }
+        val save =
+            when (compared) {
+                LocalSave.SAME -> SyncAction.NOTHING
+                LocalSave.AS_SYNCED -> SyncAction.DOWNLOAD
+                LocalSave.OTHER, null -> step.save
+            }
         val states =
             step.states.map { (state, action) ->
                 val theirs = state.remote?.takeIf { action == SyncAction.CONFLICT }
@@ -202,7 +220,7 @@ class TwoWaySync(
                 val sameState = ours != null && runner.recordIfSameState(input.pass.run, ours, theirs)
                 state to if (sameState) SyncAction.NOTHING else action
             }
-        return step.copy(save = if (same) SyncAction.NOTHING else step.save, states = states)
+        return step.copy(save = save, states = states)
     }
 
     /**
@@ -211,6 +229,7 @@ class TwoWaySync(
      */
     private fun noteConflicts(
         input: TwoWayInput,
+        runner: BackupRunner,
         steps: List<TwoWayStep>,
     ) {
         val pkg = input.pass.run.pkg
@@ -220,7 +239,9 @@ class TwoWaySync(
                 .flatMap { step ->
                     val save =
                         if (step.save == SyncAction.CONFLICT) {
-                            listOf(step.conflict(pkg, null, input.saveEntries(step.decision.target)))
+                            val files = input.saveEntries(step.decision.target)
+                            val changedAt = runner.changedAtMs(input.pass.run, step.decision.target, files)
+                            listOf(step.conflict(pkg, null, files, changedAt))
                         } else {
                             emptyList()
                         }

@@ -20,12 +20,14 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 
 /**
  * RomM's saves and states made by one emulator: the newest save of each game, and every state.
- * [othersStates] has the file names of the states of each game that another emulator made.
+ * [othersStates] has the file names of the states of each game that another emulator made, and [hashes] the
+ * hash of every save of each game, older ones too.
  */
 data class RemoteView(
     val saves: Map<Int, RommSave>,
     val states: Map<Int, List<RommState>>,
     val othersStates: Map<Int, Set<String>> = emptyMap(),
+    val hashes: Set<Pair<Int, String?>> = emptySet(),
 ) {
     companion object {
         /** [makers] are the names in [RommState.maker] of the states this emulator can use, null for one without. */
@@ -48,6 +50,7 @@ data class RemoteView(
                     .mapValues { (_, list) -> list.maxWith(NEWEST_LAST) },
                 own.groupBy { it.romId },
                 others.groupBy({ it.romId }, { it.fileName }).mapValues { it.value.toSet() },
+                saves.filter { it.contentHash != null }.map { it.romId to it.contentHash }.toSet(),
             )
         }
     }
