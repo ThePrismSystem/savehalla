@@ -31,7 +31,8 @@ class LaunchGate(
 
     /**
      * The hold [event] starts, if any. One read late at [nowMs] starts none. Nor does a main process that starts while
-     * another one of its package is [inUse], as Android can start it again under a game. A death ends its process's hold.
+     * another one of its package is [inUse], as Android can start it again under a game. A death ends its process's
+     * hold.
      */
     fun onEvent(
         event: HelperEvent,

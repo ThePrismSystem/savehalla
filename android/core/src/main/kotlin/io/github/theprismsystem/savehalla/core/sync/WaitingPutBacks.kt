@@ -4,6 +4,8 @@ import io.github.theprismsystem.savehalla.core.backup.BackupOutcome
 import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
+import io.github.theprismsystem.savehalla.core.helper.HelperUnavailable
+import java.io.IOException
 
 /** Puts back the saves that a cut-off restore left half written, as the first step of a sync or by itself. */
 class WaitingPutBacks(
@@ -22,7 +24,19 @@ class WaitingPutBacks(
         syncFollows: Boolean = false,
     ): String? {
         val definition = definitions.forPackage(pkg)?.takeIf { stores.hasPutBack(pkg) }
-        val root = definition?.let { stores.rootOfRun(it, pkg, access) } ?: return null
+        val root =
+            try {
+                definition?.let { stores.rootOfRun(it, pkg, access) }
+            } catch (e: HelperUnavailable) {
+                throw e
+            } catch (e: IOException) {
+                putBackInPlace(pkg, access, twoWay)
+                throw e
+            }
+        if (definition == null || root == null) {
+            putBackInPlace(pkg, access, twoWay)
+            return null
+        }
         val redirects = access.redirectsFor(definition, pkg, root)
         access.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
         val done = putBack(Installed(definition, pkg, root, redirects), access, twoWay)
@@ -36,6 +50,21 @@ class WaitingPutBacks(
         return listOfNotNull(if (syncFollows) null else stores.news(pkg).note(), done.note())
             .joinToString(" ")
             .ifEmpty { null }
+    }
+
+    /**
+     * Puts back [pkg]'s saves though its save folder can't be found, as after the player removed it. Another emulator
+     * can save in the same files, and doesn't sync them until they are whole. What becomes of these copies is noted
+     * for when the emulator syncs again.
+     */
+    private suspend fun putBackInPlace(
+        pkg: String,
+        access: SaveRootAccess,
+        twoWay: TwoWay,
+    ) {
+        if (stores.hasPutBack(pkg) && !twoWay.running(pkg)) {
+            twoWay.puller.putBacks.pending(pkg) { it.inPlace(access) }
+        }
     }
 
     /**

@@ -23,11 +23,15 @@ import io.github.theprismsystem.savehalla.core.sync.TwoWayPlanner
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
-/** One emulator's run, matched games and what one walk of its save root found, for [LaunchCheck]. */
+/**
+ * One emulator's run, matched games and what one walk of its save root found, for [LaunchCheck]. The [halfRestored]
+ * games, by path, aren't among the targets until their files are back as before a restore that stopped.
+ */
 class LaunchGlance(
     val run: EmulatorRun,
     val targets: List<GameTarget>,
     val plan: BackupPlan,
+    val halfRestored: Set<String> = emptySet(),
 ) {
     /** The game the file at [gamePath] is, or is a disc of. */
     fun targetOf(gamePath: String): GameTarget? = targets.firstOrNull { gamePath in it.paths }
@@ -37,7 +41,10 @@ class LaunchGlance(
 class LaunchGlances(
     val seen: List<LaunchGlance>,
     val problem: String? = null,
-)
+) {
+    /** Whether the save of the game at [gamePath] is left out as it is half restored. */
+    fun isHalfRestored(gamePath: String): Boolean = seen.any { gamePath in it.halfRestored }
+}
 
 /** The glance whose games include the one at [gamePath]. */
 fun List<LaunchGlance>.holding(gamePath: String): LaunchGlance? = firstOrNull { it.targetOf(gamePath) != null }

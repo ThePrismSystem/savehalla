@@ -15,8 +15,8 @@ import java.io.IOException
 /**
  * What a restore of [request]'s game must not write over in [pass]: a file that goes by another spelling, which
  * sigil takes for a missing one, one that the look at the folder missed, and the save of another maker's game.
- * Copies of those go in [folder]. Nor are the files at the paths [waiting], which still have to go back after another
- * game's restore stopped.
+ * Copies of those go in [folder]. Nor are the files at the real paths [waiting], which still have to go back after
+ * another restore stopped.
  */
 internal class RestoreGuards(
     private val pass: PullPass,
@@ -56,7 +56,7 @@ internal class RestoreGuards(
     ) {
         // After its first write, the file is the restore's own.
         if (written.put(at, path) != null) return
-        if (path in waiting) refuse(halfRestored(path.substringAfterLast('/')))
+        pass.halfRestored(listOf(path), waiting)?.let(::refuse)
         val isOthers = isOthers(at)
         if (request.game.platform !in FOLDER_SAVES && !isListed(at)) {
             checkSpelling(path)
@@ -105,10 +105,6 @@ internal class RestoreGuards(
             "SaveHalla wrote nothing. Rename the file to $name, then sync again."
     }
 
-    private fun halfRestored(name: String) =
-        "A restore of another game stopped partway, and SaveHalla first has to put $name back. It tries that at each " +
-            "sync."
-
     private fun unseen(name: String) =
         "SaveHalla didn't see the file $name when it read the save folder of $app. The file can have saves of other " +
             "games, so SaveHalla wrote nothing. Sync again."
@@ -132,11 +128,29 @@ internal fun SafetyCopy.filesFor(
     return all.filterValues { !target.isGciOfOtherMaker(it) }
 }
 
-/** The full paths of the files that still have to go back after stopped restores of games other than [key]'s. */
-internal fun SyncRecords.waitingFiles(key: GameKey): Set<String> =
+/**
+ * The real paths of the files that still have to go back after stopped restores, apart from that of [key]. Those of
+ * every emulator count, as two can save in one folder.
+ */
+internal fun SyncRecords.waitingFiles(key: GameKey? = null): Set<String> =
     pendingPutBacks
-        .filterKeys { it.pkg == key.pkg && it != key }
+        .filterKeys { it != key }
         .values
-        .map { KeptCopy(File(it)) }
-        .flatMap { kept -> kept.whole()?.let { it.origins.values + kept.added() }.orEmpty() }
+        .flatMap { KeptCopy(File(it)).realFiles() }
         .toSet()
+
+/** Whether the file at [path] is one of [waiting]. A copy of an earlier version only has the path of the layout. */
+internal fun SaveRootAccess.isAmong(
+    waiting: Set<String>,
+    path: String,
+): Boolean = path in waiting || DocumentTree.real(realPath(path)) in waiting
+
+/** Why nothing may be written at [paths], full paths, when one of them is among the files [waiting] to go back. */
+internal fun PullPass.halfRestored(
+    paths: Collection<String>,
+    waiting: Set<String>,
+): String? =
+    paths.firstOrNull { access.isAmong(waiting, it) }?.let {
+        "A restore of this or another game stopped partway, and SaveHalla first has to put " +
+            "${it.substringAfterLast('/')} back. It tries that at each sync."
+    }

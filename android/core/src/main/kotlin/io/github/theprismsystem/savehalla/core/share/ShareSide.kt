@@ -220,7 +220,11 @@ class ShareSide(
         path: String,
     ): String? =
         // A glance leaves out a game whose last restore stopped partway.
-        if (GameKey(pkg, path) in puller.records.read().pendingPutBacks) PullRunner.INCOMPLETE else glances.problem
+        if (GameKey(pkg, path) in puller.records.read().pendingPutBacks || glances.isHalfRestored(path)) {
+            PullRunner.INCOMPLETE
+        } else {
+            glances.problem
+        }
 
     /** Collects the saves of [paths] into [folder]. A game without one isn't in the answer. */
     suspend fun take(

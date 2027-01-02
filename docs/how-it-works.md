@@ -46,7 +46,8 @@ If two of your files are the same game in RomM and SaveHalla finds a save for on
 
 If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
 network or RomM, and it also occurs for an emulator that you turned off. Until the save is back, SaveHalla does
-not sync that game. If another of your files is the same game in RomM, that file waits too.
+not sync that game. If another of your files is the same game in RomM, that file waits too. If another emulator
+saves in the same file, that emulator also waits with the game.
 
 If the save was on an SD card that is not in, SaveHalla waits for the card. If you set the emulator to a different
 folder, SaveHalla stops waiting and syncs the game there. The save from before the restore stays in Older saves.

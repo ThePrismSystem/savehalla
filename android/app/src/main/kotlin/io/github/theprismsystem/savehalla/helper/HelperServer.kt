@@ -74,6 +74,7 @@ class HelperServer(
             runCatching { PackagesList.uidOf(File(PackagesList.PATH).readText(), pkg) }.getOrNull()
         }
     private val record = HoldRecord(File(HelperNames.holdRecord(BuildConfig.APPLICATION_ID)), owner::startOf)
+    private val pauses = Pauses(owner, record)
     private val follower = EventFollower(::onEvent, owner)
 
     @Volatile
@@ -197,26 +198,14 @@ class HelperServer(
                     gate.onEvent(event, holding, detector.closed(), System.currentTimeMillis()) {
                         openApps.anyInUse(others())
                     }
-                closed to hold?.takeIf(::stop)
+                // Under the lock that a release takes the hold with, so the resume can't come before the pause.
+                val held = hold?.takeIf(pauses::start)
+                if (hold != null && held == null) gate.release(hold.pkg, hold.pid)
+                closed to held
             }
         push(event)
         if (held != null) held(held)
         closed.forEach(::wakeUnlessWatched)
-    }
-
-    /**
-     * Pauses the process of [hold]. This is under the lock that a release takes the hold with, so its resume can't come
-     * before the pause. False for a process that isn't really the emulator, whatever the event said.
-     */
-    private fun stop(hold: LaunchGate.Hold): Boolean {
-        if (!owner.owns(hold.pid, hold.pkg)) {
-            Log.w(TAG, "Not holding ${hold.pid}: it isn't ${hold.pkg}")
-            gate.release(hold.pkg, hold.pid)
-            return false
-        }
-        record.add(hold.pid)
-        Signals.stop(hold.pid)
-        return true
     }
 
     private fun held(hold: LaunchGate.Hold) {
@@ -228,8 +217,7 @@ class HelperServer(
 
     private fun release(hold: LaunchGate.Hold) {
         Log.i(TAG, "Resuming ${hold.pkg} (${hold.pid})")
-        Signals.resume(hold.pid)
-        record.remove(hold.pid)
+        pauses.end(hold)
         push(HelperEvent(EventType.RELEASED, hold.pkg, hold.pid, System.currentTimeMillis()))
     }
 

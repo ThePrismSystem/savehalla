@@ -101,7 +101,8 @@ class Versions(
                 val glances = glance(pkg)
                 val seen = glances.seen.holding(gamePath)
                 val target = seen?.targetOf(gamePath)
-                if (GameKey(pkg, gamePath) in pulls.records.read().pendingPutBacks) {
+                val isPending = GameKey(pkg, gamePath) in pulls.records.read().pendingPutBacks
+                if (isPending || glances.isHalfRestored(gamePath)) {
                     // A glance leaves out a game whose last restore stopped partway.
                     RestoreOutcome.Incomplete
                 } else if (seen == null || target == null) {

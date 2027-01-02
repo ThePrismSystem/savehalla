@@ -1,5 +1,6 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.BackupPlan
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.PutBackEnd
@@ -39,6 +40,18 @@ internal suspend fun SyncStores.heldBack(
         .filter { it.romId in roms || isOf(known.pendingPutBacks.keys, it) }
         .map { it.game.path }
         .toSet()
+}
+
+/**
+ * Which of [targets] have a file in this plan that still [waits] to go back, by path, with each other game file of the
+ * same RomM game. Another emulator's restore can have left that file half written.
+ */
+internal fun BackupPlan.halfRestored(
+    targets: List<GameTarget>,
+    waits: (path: String) -> Boolean,
+): Set<String> {
+    val roms = targets.filter { filesOf(it).any(waits) }.map { it.romId }.toSet()
+    return targets.filter { it.romId in roms }.map { it.game.path }.toSet()
 }
 
 /** The copies that wait, by game: those of files on an SD card that isn't in, and the others. Null without any. */

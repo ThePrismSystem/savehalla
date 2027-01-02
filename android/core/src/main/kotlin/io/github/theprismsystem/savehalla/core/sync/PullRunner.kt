@@ -206,7 +206,10 @@ class PullRunner(
         val root = pass.run.saveRoot
         val files = copy.filesFor(target, root)
         val there = copy.paths.filter { it in files }.filter { pass.access.exists("$root/$it") }
-        val unusable = whyUnusable(copy, files)
+        val waiting = records.read().waitingFiles(GameKey(pass.run.pkg, target.game.path))
+        val unusable =
+            whyUnusable(copy, files)
+                ?: pass.halfRestored(files.values + replaced.map { "$root/$it" }, waiting)
         val game = target.game.identity
         return when {
             pass.isOnDrive && game == null -> records.failed(target, pass.run.pkg, NO_ID)

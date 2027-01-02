@@ -161,7 +161,7 @@ class LaunchGuard(
             canShow = { overlayAllowed(held.session) },
         )
 
-    /** Whether another process of the held emulator runs, such as that of its game, or another emulator in its folder. */
+    /** Whether another process of the held emulator runs, such as that of its game, or an emulator with its folder. */
     private suspend fun runsBesides(held: Held): Boolean = held.session.seesBesides(held.pid, graph.sharing(held.pkg))
 
     private fun ui(

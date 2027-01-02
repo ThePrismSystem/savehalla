@@ -10,11 +10,6 @@ import io.github.theprismsystem.savehalla.core.drive.XboxDriveImage
 import io.github.theprismsystem.savehalla.core.library.FileHasher
 import io.github.theprismsystem.savehalla.core.store.JsonFileStore
 import io.github.theprismsystem.savehalla.core.store.forceNames
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.nullable
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
@@ -57,14 +52,12 @@ class PutBacks(
         kept: KeptCopy,
         access: SaveRootAccess,
     ) {
-        val note = File(kept.folder, LEFT)
         try {
             if (isOnMissingCard(kept, kept.whole(), access)) return
             val touched = kept.origins() + kept.added()
-            val left = touched.associateWith { if (access.exists(it)) access.sha256(it) else null }
-            val whole = File(kept.folder, "$LEFT.tmp")
-            whole.writeText(JSON.encodeToString(LEFT_SERIALIZER, left))
-            if (!whole.renameTo(note)) throw IOException("Couldn't write $note")
+            LeftNote(kept.folder).write(
+                touched.associateWith { if (access.exists(it)) access.sha256(it) else null },
+            )
         } catch (_: IOException) {
             // Can't read them either: nothing to compare with later.
         }
@@ -95,13 +88,29 @@ class PutBacks(
     suspend fun pending(
         pkg: String,
         access: SaveRootAccess,
+    ): Done = pending(pkg) { access }
+
+    /** As above, for those of its copies for which [reach] gives a way to their files. */
+    internal suspend fun pending(
+        pkg: String,
+        reach: (KeptCopy) -> SaveRootAccess?,
     ): Done {
         val outcomes =
             records
                 .read()
                 .pendingPutBacks
                 .filterKeys { it.pkg == pkg }
-                .map { (key, path) -> key.path to settle(key, KeptCopy(File(path)), access) }
+                .mapNotNull { (key, path) ->
+                    val kept = KeptCopy(File(path))
+                    val outcome =
+                        if (kept.isUntouched) {
+                            records.update { it.withoutPutBack(key) }
+                            Outcome.Settled
+                        } else {
+                            reach(kept)?.let { settle(key, kept, it) }
+                        }
+                    outcome?.let { key.path to it }
+                }
 
         fun those(outcome: Outcome) = outcomes.filter { it.second == outcome }.map { it.first }
         return Done(
@@ -130,16 +139,13 @@ class PutBacks(
     ): Outcome {
         val manifest = kept.whole(read = true)
         val cards = records.read().cardsWith(key)
-        // The files are the player's own, whatever they hold now.
-        val isUntouched = kept.isUnwritten && left(kept) == null
         // Without the card, its files look removed. They wait until it is in.
-        if (!isUntouched && isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
+        if (isOnMissingCard(kept, manifest, access)) return Outcome.Waiting(null)
         val outcome =
             try {
                 val files = reach(kept, manifest, access)
-                if (manifest != null && !isUntouched) otherMakers.putBack(key, kept, left(kept), access)
+                if (manifest != null) otherMakers.putBack(key, kept, LeftNote(kept.folder).read(), access)
                 when {
-                    isUntouched -> Outcome.Settled
                     manifest == null -> Outcome.Lost
                     // An earlier version took a folder of many games for one save. The others may be played since.
                     holdsOthers(kept, manifest) -> Outcome.Mixed
@@ -189,7 +195,7 @@ class PutBacks(
         root: String,
         access: SaveRootAccess,
     ): Boolean {
-        val left = left(kept)
+        val left = LeftNote(kept.folder).read()
         val id =
             records
                 .read()
@@ -217,7 +223,7 @@ class PutBacks(
         kept: KeptCopy,
         access: SaveRootAccess,
     ): String? {
-        if (left(kept) != null) return null
+        if (LeftNote(kept.folder).read() != null) return null
         return try {
             if (safety.again(kept, access::exists, access::copy) != null) File(kept.folder, UNSURE).writeText("")
             noteLeft(kept, access)
@@ -239,7 +245,7 @@ class PutBacks(
         asLeft(kept, access)?.let { return Outcome.Waiting(it) }
         val onDrive = XboxDriveImage.FILE in manifest.paths
         if (onDrive) {
-            File(kept.folder, LEFT).delete()
+            LeftNote(kept.folder).delete()
             // After a power cut, the old note would take the half written save for the player's.
             kept.folder.forceNames()
         }
@@ -267,7 +273,7 @@ class PutBacks(
                 origin to (manifest.seals[name]?.sha256 ?: FileHasher.sha256(File(kept.folder, name)))
             }
         // What became of another game's file says nothing of this save.
-        val left = left(kept).orEmpty() - kept.others
+        val left = LeftNote(kept.folder).read().orEmpty() - kept.others
         val now = left.keys.associateWith { if (access.exists(it)) access.sha256(it) else null }
         val played = now.filter { (path, hash) -> hash != left[path] && hash != before[path] }.keys
         // The player went on from files that the restore had changed. So any other one is of another save than theirs,
@@ -281,23 +287,9 @@ class PutBacks(
         }
     }
 
-    /** What [noteLeft] noted, or null without a note that reads. */
-    private fun left(kept: KeptCopy): Map<String, String?>? =
-        File(kept.folder, LEFT).takeIf { it.isFile }?.let { note ->
-            try {
-                JSON.decodeFromString(LEFT_SERIALIZER, note.readText())
-            } catch (_: SerializationException) {
-                null
-            }
-        }
-
     private companion object {
-        const val LEFT = "left.json"
-
         /** Marks a copy whose restore's files were kept too, as they could be the player's. */
         const val UNSURE = "unsure"
-        val JSON = Json
-        val LEFT_SERIALIZER = MapSerializer(String.serializer(), String.serializer().nullable)
     }
 }
 
