@@ -343,12 +343,17 @@ class PullRunner(
             val record = known.game(run.pkg, save.target.game.path).forRom(save.target.romId)
             // The record already told that the save on the device is the one last synced.
             val settled = record?.sigilBehind == true || known.lostState(run.pkg, save.identity, layout, record)
+            val guards = RestoreGuards(pass, collect, environment.tempDir.apply { mkdirs() })
             val request =
                 RestoreRequest(collect, save.overwriteLocal || settled, save.unit.name) { path ->
+                    val to = run.pathFor(collect.n64?.onDevice(path) ?: path, save.identity)
                     // Sigil writes from its own thread and waits for this.
-                    runBlocking { note(run.pathFor(collect.n64?.onDevice(path) ?: path, save.identity)) }
+                    runBlocking {
+                        guards.beforeWrite(path, to)
+                        note(to)
+                    }
                 }
-            restorer.restore(request, save.unit.file).also { result ->
+            guards.over { restorer.restore(request, save.unit.file) }.also { result ->
                 val names = ((result as? RestoreResult.Refused)?.why as? Refusal.Exists)?.names.orEmpty()
                 val platform = save.target.game.platform
                 if (names.isNotEmpty() && platform != null) {

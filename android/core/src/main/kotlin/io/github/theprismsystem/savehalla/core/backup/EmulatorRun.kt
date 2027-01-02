@@ -26,6 +26,8 @@ data class EmulatorRun(
     val profile: String? = null,
     /** The folder sigil reads the saves from: the save root, or a core's folder below it. */
     val sigilRoot: String = saveRoot,
+    /** Whether the storage of the memory cards takes two names that differ only in letter case for one file. */
+    val foldsCase: Boolean = false,
     /** Folders below the save root the emulator keeps elsewhere, as `Redirects` holds them. */
     val redirects: Map<String, String> = emptyMap(),
     /** The definition's per-game settings files, name to text. */
@@ -63,10 +65,10 @@ data class EmulatorRun(
             options + (own.option to own.card.replace("{serial}", game.titleId))
         } else {
             options
-        }.mapValues { (_, value) -> if (SaveLocator.isCard(value)) cards.nameOf(value) else value }
+        }.let(cards::named)
     }
 
-    private val cards by lazy { ListedCards(listing) }
+    private val cards by lazy { ListedCards(listing, foldsCase) }
 
     /**
      * [redirects], with the places of [game]'s own saves, which win over those of a game with the same extra data, and
@@ -137,7 +139,7 @@ data class EmulatorRun(
      */
     fun listingFor(game: GameIdentity): List<String> {
         val files = if (game.platform in FOLDER_SAVES) listing else listing.filterNot { it.endsWith("/") }
-        val listing = withOwnFolders(files, game).filterNot(game::isOfOtherMaker)
+        val listing = withOwnFolders(cards.withFixedNames(files), game).filterNot(game::isOfOtherMaker)
         val own = definition.gameMoves(gameSettings, game)
         if (own.isEmpty()) return listing
         val (present, absent) = own.entries.partition { (move, value) -> move.below(saveRoot, value) in gameFiles }
@@ -153,16 +155,12 @@ private fun EmulatorRun.withOwnFolders(
 ): List<String> =
     definition.gameFolders(gameSettings, game).entries.fold(files) { all, (at, folder) ->
         val listed = redirects.filterValues { it == folder }.keys.firstOrNull { it != at }
-        val own =
-            files.filter { listed != null && it.startsWith("$listed/") }.map {
-                at +
-                    it.removePrefix(listed.orEmpty())
-            }
-        all.filterNot { it.startsWith("$at/") } + own
+        val own = files.filter { listed != null && it.startsWith("$listed/") }.map { it.removePrefix(listed.orEmpty()) }
+        all.filterNot { it.startsWith("$at/") } + own.map { "$at$it" }
     }
 
 /** The platforms whose saves sigil carries as folders, empty ones included (its docs/sync.md, "What syncs"). */
-private val FOLDER_SAVES = setOf("switch", "wiiu", "psvita", "ps3", "psp", "wii", "3ds", "xbox360")
+internal val FOLDER_SAVES = setOf("switch", "wiiu", "psvita", "ps3", "psp", "wii", "3ds", "xbox360")
 
 /**
  * What sigil needs to collect or restore the save of [target], which [identity] names. [profiles]

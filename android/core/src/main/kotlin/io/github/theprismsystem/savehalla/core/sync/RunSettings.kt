@@ -2,6 +2,7 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorRun
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.ListedCards
 import io.github.theprismsystem.savehalla.core.backup.SaveSnapshot
 import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.definitions.DolphinCards
@@ -61,6 +62,7 @@ internal suspend fun EmulatorDefinition.runOf(
         gameSettings = gameSettings,
         gameFiles = gameFiles,
         ownCards = ownCards,
+        foldsCase = ListedCards.otherSpelling(snapshot.listing)?.let { access.exists("$root/$it") } == true,
         shippedSettings = access.shippedSettings(definition, pkg, games),
         gamePreferences =
             definition.gamePreferences

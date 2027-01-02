@@ -22,7 +22,7 @@ fun SyncRecords.sigilStateFor(
 
 /**
  * Whether the state kept for [identity]'s own save was lost while [record] still tells what was last
- * synced. Alpha.2 kept one state for all games of a layout that needs one for each.
+ * synced. Earlier versions kept one state for all games of a layout that needs one for each.
  */
 internal fun SyncRecords.lostState(
     pkg: String,
