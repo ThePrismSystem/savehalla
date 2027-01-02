@@ -73,6 +73,18 @@ class SaveExchangeTest : ShareFixture() {
             assertEquals(mapOf(ARMS to CopyOutcome.NoSave), exchange.copy("/games/other.chd", DUCK, listOf(ARMS)))
         }
 
+    /** To play the game once, as for one without a save, would be the wrong advice. */
+    @Test
+    fun aGameWhoseLastRestoreStoppedPartwayWaitsForIt() =
+        runTest {
+            play(DUCK, "far")
+            records.update { it.copy(pendingPutBacks = mapOf(GameKey(ARMS, FF7) to "/safety/1")) }
+            val incomplete = CopyOutcome.Failed(PullRunner.INCOMPLETE)
+            assertEquals(mapOf(ARMS to incomplete), exchange.copy(FF7, DUCK, listOf(ARMS)))
+            assertEquals(mapOf(DUCK to incomplete), exchange.copy(FF7, ARMS, listOf(DUCK)))
+            assertEquals("far", file(DUCK, FF7).readText())
+        }
+
     @Test
     fun aSingleCopyIsSentUnlessBothShareTheirSavesInRomm() =
         runTest {

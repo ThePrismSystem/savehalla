@@ -72,6 +72,7 @@ class PlacesRoundTripDeviceTest {
                 it.copy(
                     marker = below(it.marker),
                     path = below(it.path),
+                    older = it.older?.let(::below),
                     from = null,
                     unless = null,
                 )

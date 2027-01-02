@@ -30,11 +30,11 @@ SOFTWARE.
 
 ===============================================================================
 
-argosy-sigil 2.0.0
+argosy-sigil 2.3.0
 https://github.com/rommapp/argosy-sigil
 Mozilla Public License 2.0
 SaveHalla contains this library without changes. Its source code is at
-https://github.com/rommapp/argosy-sigil/tree/v2.0.0
+https://github.com/rommapp/argosy-sigil/tree/v2.3.0
 The licences of the code that it contains come last in this text.
 
 ===============================================================================

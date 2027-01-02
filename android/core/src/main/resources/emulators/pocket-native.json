@@ -25,11 +25,13 @@
       "at": [
         {
           "marker": "{volume}/PocketNative/games/{title_id}",
-          "path": "{volume}/PocketNative/saves/{title_id}/user"
+          "path": "{volume}/PocketNative/saves/{title_id}/user",
+          "older": "{volume}/PocketNative/games/{title_id}/data"
         },
         {
           "marker": "{volume}/Android/data/{package}/files/games/{title_id}",
-          "path": "{volume}/Android/data/{package}/files/saves/{title_id}/user"
+          "path": "{volume}/Android/data/{package}/files/saves/{title_id}/user",
+          "older": "{volume}/Android/data/{package}/files/games/{title_id}/data"
         }
       ],
       "places": [
@@ -53,7 +55,7 @@
     }
   },
   "sources": [
-    "Pocket Native at d16a3f8, android/app/build.gradle.kts: the app is io.github.pocketnative",
+    "Pocket Native at d16a3f8, scripts/android/inside.sh: the app is io.github.pocketnative",
     "android/app/java/io/github/pocketnative/Launcher.java: the folders are PocketNative on each volume, then the app's own folder on each. ROM_KINDS are the files it opens",
     "recompiler/abi/src/folders.rs: games/<ID> is a game's build and saves/<ID> has its saves. IDs are 16 upper-case hex digits",
     "engine/core/src/services/host_archive.rs: in saves/<ID>/user, a save is savedata/<ID> and extra data is extdata/<ID>, each with a .format file beside it",

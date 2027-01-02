@@ -3,14 +3,19 @@
   "name": "aPS3e",
   "family": "rpcs3",
   "packages": [
-    "aenu.aps3e"
+    "aenu.aps3e",
+    "aenu.aps3e.premium"
   ],
+  "names": {
+    "aenu.aps3e.premium": "aPS3e Premium"
+  },
   "layout": "aps3e",
   "saveRoot": [
     "{android_data}/files/aps3e/config"
   ],
   "sources": [
     "aPS3e Application.java: the app's data is getExternalFilesDir(\"aps3e\"), with RPCS3's tree in config/",
-    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout aps3e, saves at dev_hdd0/home/00000001/savedata/, PARAM.SFO up to 4 levels down"
+    "argosy-sigil 2.0.0 docs/platforms/ps3.md: layout aps3e, saves at dev_hdd0/home/00000001/savedata/, PARAM.SFO up to 4 levels down",
+    "aPS3e at b5ae1af, app/build.gradle.bak: the paid build is aenu.aps3e.premium"
   ]
 }

@@ -1,7 +1,6 @@
 package io.github.theprismsystem.savehalla.core.status
 
 import io.github.theprismsystem.savehalla.core.backup.EmulatorError
-import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.withEmulatorError
 import io.github.theprismsystem.savehalla.core.launch.LaunchOffer
@@ -129,7 +128,7 @@ class Unsettled(
             AttentionKind.UPLOAD_FAILED -> recordsOf(about).none { it.problem != null }
             AttentionKind.CONFLICT -> !hasConflict(about)
             AttentionKind.NEWER_IN_ROMM ->
-                !hasConflict(about) && recordsOf(about).any { (it.syncedAtMs ?: Long.MIN_VALUE) > shownAtMs }
+                !hasConflict(about) && recordsOf(about).any { (it.inRommAtMs ?: Long.MIN_VALUE) > shownAtMs }
             AttentionKind.SYNC_FAILED, AttentionKind.EMULATOR_NOTE ->
                 records.emulatorErrors[about]?.kind != kind || about !in settings.watched
             AttentionKind.NEEDS_PROFILE ->
@@ -160,6 +159,3 @@ fun JsonFileStore<SyncRecords>.noteError(
     update { all -> all.withEmulatorError(pkg, error).also { isNew = it.second }.first }
     return error.kind.takeIf { isNew }
 }
-
-/** When the game's save last went up or came down. */
-private val GameRecord.syncedAtMs: Long? get() = listOfNotNull(uploadedAtMs, pulledAtMs).maxOrNull()

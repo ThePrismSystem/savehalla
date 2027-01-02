@@ -2,8 +2,10 @@ package io.github.theprismsystem.savehalla.core.sync
 
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.FOLDER_SAVES
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.backup.Refusal
+import io.github.theprismsystem.savehalla.core.backup.SyncRecords
 import io.github.theprismsystem.savehalla.core.backup.isGciOfOtherMaker
 import io.github.theprismsystem.savehalla.core.backup.isOfOtherMaker
 import io.github.theprismsystem.savehalla.core.files.Walked
@@ -13,12 +15,14 @@ import java.io.IOException
 /**
  * What a restore of [request]'s game must not write over in [pass]: a file that goes by another spelling, which
  * sigil takes for a missing one, one that the look at the folder missed, and the save of another maker's game.
- * Copies of those go in [folder].
+ * Copies of those go in [folder]. Nor are the files at the paths [waiting], which still have to go back after another
+ * game's restore stopped.
  */
 internal class RestoreGuards(
     private val pass: PullPass,
     private val request: CollectRequest,
     private val folder: File,
+    private val waiting: Set<String>,
 ) {
     /** Thrown in place of a write. */
     private class Unsafe(
@@ -52,7 +56,8 @@ internal class RestoreGuards(
     ) {
         // After its first write, the file is the restore's own.
         if (written.put(at, path) != null) return
-        val isOthers = request.game.isOfOtherMaker(at)
+        if (path in waiting) refuse(halfRestored(path.substringAfterLast('/')))
+        val isOthers = isOthers(at)
         if (request.game.platform !in FOLDER_SAVES && !isListed(at)) {
             checkSpelling(path)
             if (!isOthers && pass.access.exists(path)) refuse(unseen(path.substringAfterLast('/')))
@@ -63,6 +68,9 @@ internal class RestoreGuards(
             others[path] = copy
         }
     }
+
+    /** Whether the layout has the save of another maker's game at [at]. */
+    fun isOthers(at: String): Boolean = request.game.isOfOtherMaker(at)
 
     /** Sigil has seen the file, so it writes there knowingly. */
     private fun isListed(at: String) =
@@ -97,6 +105,10 @@ internal class RestoreGuards(
             "SaveHalla wrote nothing. Rename the file to $name, then sync again."
     }
 
+    private fun halfRestored(name: String) =
+        "A restore of another game stopped partway, and SaveHalla first has to put $name back. It tries that at each " +
+            "sync."
+
     private fun unseen(name: String) =
         "SaveHalla didn't see the file $name when it read the save folder of $app. The file can have saves of other " +
             "games, so SaveHalla wrote nothing. Sync again."
@@ -119,3 +131,12 @@ internal fun SafetyCopy.filesFor(
     val all = paths.associateWith { "$root/$it" } + moved
     return all.filterValues { !target.isGciOfOtherMaker(it) }
 }
+
+/** The full paths of the files that still have to go back after stopped restores of games other than [key]'s. */
+internal fun SyncRecords.waitingFiles(key: GameKey): Set<String> =
+    pendingPutBacks
+        .filterKeys { it.pkg == key.pkg && it != key }
+        .values
+        .map { KeptCopy(File(it)) }
+        .flatMap { kept -> kept.whole()?.let { it.origins.values + kept.added() }.orEmpty() }
+        .toSet()

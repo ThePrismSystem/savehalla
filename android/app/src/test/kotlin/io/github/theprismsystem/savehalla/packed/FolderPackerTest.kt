@@ -18,7 +18,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -238,6 +240,20 @@ class FolderPackerTest {
         val other = File(dir, "other.zip")
         FolderUnit.write(listOf(FolderUnit.Entry("UDATA/4d530065/x", byteArrayOf(1), time)), other)
         assertIs<RestoreResult.Refused>(restorer.restore(RestoreRequest(request(), overwriteLocal = true), other))
+        assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
+    }
+
+    @Test
+    fun aUnitSignedForNoConsoleLeavesTheSave() {
+        file("UDATA/4d530064/TitleMeta.xbx", "meta")
+        val locked = File(dir, "locked.zip")
+        ZipOutputStream(locked.outputStream()).use { zip ->
+            zip.setComment("sigil xbox-locked-zero")
+            zip.putNextEntry(ZipEntry("UDATA/4d530064/TitleMeta.xbx"))
+            zip.write(1)
+        }
+        val result = restorer.restore(RestoreRequest(request(), overwriteLocal = true), locked)
+        assertEquals(RestoreResult.Refused(Refusal.SignedElsewhere), result)
         assertEquals("meta", File(drive, "UDATA/4d530064/TitleMeta.xbx").readText())
     }
 

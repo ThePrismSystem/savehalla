@@ -99,7 +99,7 @@ class PullWritesTest : PullRunnerFixture() {
         assertEquals("own card", own.readText())
         // The copy of a card from elsewhere can be restored too.
         own.writeText("later")
-        val copy = SafetyCopies(safetyDir, { NOW }).of(psx.game.path).single()
+        val copy = safetyIn(safetyDir) { NOW }.of(psx.game.path).single()
         assertEquals(PullOutcome.Pulled, runBlocking { runner.restoreCopy(over, psx, copy, emptyList()) })
         assertEquals("own card", own.readText())
     }
@@ -121,7 +121,7 @@ class PullWritesTest : PullRunnerFixture() {
 
     @Test
     fun emulatorStartedDuringTheRestoreGetsItsOldSave() {
-        val eager = PullEnvironment(SafetyCopies(safetyDir, { NOW }), { NOW }, tempDir, Duration.ZERO)
+        val eager = PullEnvironment(safetyIn(safetyDir) { NOW }, { NOW }, tempDir, Duration.ZERO)
         val asking = PullRunner(source, restorer, records, { settings }, eager)
         var asked = 0
         restorer.adds = "GC/USA/Card A/01-GSHE-Second.gci"

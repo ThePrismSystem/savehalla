@@ -16,6 +16,18 @@ SaveHalla scans the game folders that you chose in SaveHalla, and also the game 
 emulator's settings name. It reads the games in an emulator's own folder through the helper, during
 the sync of that emulator.
 
+Some entries say that SaveHalla was not tested on a device with real saves of that emulator. If an
+entry says nothing about this, do not think that it was tested. Make a backup of your saves before you
+use two-way sync with an emulator for the first time.
+
+If an emulator has a window on the second screen of the device, SaveHalla syncs after that window closes
+too.
+
+SaveHalla cannot read the game ID in `.pbp`, `.ecm`, `.mds`, `.isz` and `.gcz` files. It does not back
+up the saves of a game that you have only in such a file, and the Status screen tells you. Convert a
+PlayStation or PlayStation 2 game to `.chd`, a PSP game to `.iso` or `.cso`, and a GameCube or Wii game
+to `.rvz`.
+
 Some emulators can use the saves of one another. The list is in
 [Use a save in another emulator](how-it-works.md#use-a-save-in-another-emulator).
 
@@ -27,18 +39,19 @@ Some emulators can use the saves of one another. The list is in
   - `3`: the folder that the key `customUserDirPath` names in the same file
   - `1`: `{shared}/dolphin-emu`
   - `2`: `dolphin-emu` on the SD card
-  - all other values: `{android_data}/files`. If that folder is empty, the old `{shared}/dolphin-emu`
+  - all other values: `{android_data}/files`. DolphinCS also uses this folder while it has no access to all files. If that folder is empty, the old `{shared}/dolphin-emu`
 - Game folders: `[General] ISOPath0`, `ISOPath1` and so on in `Config/Dolphin.ini`
 - Moved saves: `[General] NANDRootPath` in `Config/Dolphin.ini` holds the Wii saves. `[Core] MemcardAPath` names the file of memory card A, and `GCIFolderAPath` names its GCI folder. Dolphin adds the game's region to each of these. `GCIFolderAPathOverride` names the GCI folder without a change.
 - Per-game settings: `[Core] SlotA` and `MemoryCardSize` change the slot A card of a game, and `MemcardAPath` gives the game a card file of its own. They are in `GameSettings/<game ID>.ini`, `<first three>.ini` or `<first letter>.ini`. Dolphin first reads its own settings for games, in `{app_data}/files/Sys/GameSettings`. `[Main.General] NANDRootPath` gives a Wii game its own Wii folder.
-- Not backed up: a memory card in slot B. If there is one, the Status screen tells you.
-- Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.0.0 cannot. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
+- Not backed up: a memory card in slot B. If there is one, the Status screen tells you. The saves of Game Boy Advance games that you play in Dolphin (`GBA/Saves`) are not backed up either.
+- Mods: on a memory card file, a game and a mod with the same four-letter ID have one save in SaveHalla. In a GCI folder, their saves stay separate. Update SaveHalla on all of your devices, because 0.1.0-beta.1 can still mix them
+- Game IDs: SaveHalla reads the ID of a `.ciso` file itself, as sigil 2.3.0 cannot. It cannot read the ID of a `.gcz` file, so convert that file to `.rvz` in Dolphin. It accepts a GameCube ID only if the disc has the GameCube mark at 0x1C
 - Save layout in sigil: `dolphin_standalone`
 - Save states: `StateSaves`, files matching `^(?<id>[A-Z0-9]{4})[A-Z0-9]{2}\.s(?<slot>\d{2})$`. Dolphin and DolphinCS do not get each other's states.
 
 ## Eden
 
-- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.eden.eden_nightly`, `dev.legacy.eden_emulator`, `com.miHoYo.Yuanshen` (the optimized build, which has the package name of a game: SaveHalla uses it only if Android shows the name "Eden Optimized"), `dev.igawa6.edenduo`
+- Packages: `dev.eden.eden_emulator`, `dev.eden.eden_emulator.nightly`, `dev.eden.eden_nightly`, `dev.legacy.eden_emulator`, `dev.legacy.eden_emulator.nightly`, `com.miHoYo.Yuanshen.nightly`, `com.miHoYo.Yuanshen` (the optimized build, which has the package name of a game: SaveHalla uses it only if Android shows the name "Eden Optimized"), `dev.igawa6.edenduo`
 - Systems: Switch. It does not play Switch 2 games, so SaveHalla ignores games whose ID starts with `0400`
 - Save folder: `{android_data}/files`
 - Game folders: `[UI] Paths\gamedirs\<n>\path` in `config/config.ini`
@@ -51,7 +64,7 @@ Some emulators can use the saves of one another. The list is in
 ## Citron Neo
 
 - Packages: `org.citron.citron_emu`, `org.citron.citron_emu.ea`
-- Moved saves: `[Data%20Storage] global_custom_save_path` in `config/config.ini` names the folder that replaces `nand`. Citron Neo does not use the save folder and NAND folder settings of Eden
+- Moved saves: `[Data%20Storage] global_custom_save_path` in `config/config.ini` names the folder that you chose, with `/nand` at its end. The saves are in `user/save` in it. All other files, such as the users, stay in the `nand` folder of the app. Citron Neo does not use the save folder and NAND folder settings of Eden
 - A save folder for one game: only Citron Neo on a computer can set it. SaveHalla does not read it
 - Save layout in sigil: `citron`
 - It does not open `.nsz` and `.xcz` files
@@ -61,13 +74,14 @@ Some emulators can use the saves of one another. The list is in
 
 - Packages: `dev.lemon.lemon_emulator`, `dev.lemon.lemon_emulator.lite`, `dev.lemon.lemon_emulator.nightly`, `dev.lemon.lemon_emulator.experimental`, `dev.legacy.lemon_emulator`
 - Packages with the name of a different app: `com.antutu.ABenchMark`, if Android shows the name "Lemon Spoofed", and `com.miHoYo.Yuanshen`, if Android shows the name "Lemon Optimized"
+- Iron Lemon: `dev.ironlemon.ironlemon_emulator`, and `com.antutu.benchmark.full`, if Android shows the name "Iron Lemon Spoofed". It has the same folders as Lemon. It was not tested on a device with real saves
 - Save layout in sigil: `lemon`
 - All other facts are the same as for Eden.
 
 ## Azahar
 
 - Packages: `org.azahar_emu.azahar`, `io.github.rfandango.azahar` (Azahar RF), `io.github.lime3ds.android`
-- Systems: 3DS
+- Systems: 3DS, also from `.bcci` and `.bcxi` files, which have a game and its update
 - Save folder: the folder that the key `CITRA_DIRECTORY` names in `{app_data}/shared_prefs/{package}_preferences.xml`. Lime3DS builds from before Azahar use the key `LIME3DS_DIRECTORY`
 - Game folders: `game_path` in `{app_data}/shared_prefs/{package}_preferences.xml`. Azahar RF can have
   more than one game folder, and keeps them in the JSON list `game_paths` in the same file
@@ -93,7 +107,7 @@ Some emulators can use the saves of one another. The list is in
 - Save folder: `saves/<title ID>/user` in that folder. The save is in `savedata/<title ID>`, and the extra data is in `extdata`
 - Save layout in sigil: `azahar`. The files of a save are the same as in Azahar
 - SaveHalla backs up and restores a game only after you add it to Pocket Native
-- Not synced: saves of Download Play. Versions before 0.7.0 kept saves in a different folder, so update Pocket Native and open it one time
+- Not synced: saves of Download Play. Versions before 0.7.0 kept saves in `games/<title ID>/data`. While a save is only there, SaveHalla leaves the game alone. The Status screen tells you to update Pocket Native and open it one time
 - Save states: Pocket Native has none
 - A backup was tested on an AYN Thor
 
@@ -119,7 +133,7 @@ Some emulators can use the saves of one another. The list is in
 - Save layouts of these games: `wiids-galaxy`, `wiids-sunshine`, `wiids-double-dash`, `wiids-pokemon-xd`, `wiids-pokemon-colosseum` and `wiids-city-folk`, which are SaveHalla's own
 - SaveHalla backs up and restores a game only after you start it one time in WiiDS
 - If you play New Super Mario Bros. Wii or Brawl from more than one set of files, such as a different dump or a mod, WiiDS has a save for each one in `Saves`. SaveHalla cannot tell which one is in use, so it leaves that game alone and tells you
-- Not synced: mods, such as Retro Rewind, MSMBWii, Eclipse, Kaizo Galaxy, Double Dash!! Plus, Pokémon XG and Project+. A mod has the game ID of the original game, but its save is different
+- Not synced: Resident Evil 4 Wii Edition, and mods, such as Retro Rewind, MSMBWii, Eclipse, Kaizo Galaxy, Double Dash!! Plus, Pokémon XG and Project+. A mod has the game ID of the original game, but its save is different
 - SaveHalla reads the full ID of the disc, for example `GMSE01`, for the games with saves that only WiiDS can use. Thus it does not give the save of Super Mario Sunshine to Eclipse, which has the ID `GMSE04`
 - Not tested on a device with real saves
 
@@ -144,6 +158,7 @@ were tested on an AYN Thor with PokeDaisy 1.7.3. GameCube saves were not tested 
 - GameCube saves: as in Dolphin, in `{android_data}/files/wii/user`
 - Save layouts in sigil: `mgba_standalone` (`mgba` for `.srm`), `melonds` (`libretro` for `.srm`), `azahar` and `dolphin_standalone`
 - SaveHalla backs up and restores 3DS and GameCube games only after you start a game of that system one time in PokeDaisy
+- 3DS games can also be `.bcci` and `.bcxi` files
 - Not synced: games in `.zip` and `.7z` files, Wii games, which the released app does not have, and the fan games for computers
 - Save states: not backed up
 
@@ -163,6 +178,7 @@ were tested on an AYN Thor with PokeDaisy 1.7.3. GameCube saves were not tested 
 - Save folder: the folder of the game by default. If `use_rom_dir` is off, the folder that you chose in `sram_dir`. If `sram_dir` is not in use, there is one exception. A game that you open from a frontend, and that is not in the library's folders (`rom_search_dirs`), saves to `{android_data}/files/saves`.
 - Save layout in sigil: `melonds`, or `libretro` when `save_file_use_srm_extension` names saves `.srm`
 - Save states: `<game file name>.ml<slot>`. SaveHalla backs them up only if they are in the same folder as the saves. This is so when `save_state_location` is `save_dir`, the default. It is also so when `save_state_location` is `rom_dir` and the saves are in the folder of the game
+- Not synced: the save of a Game Boy Advance game in the second slot
 
 SaveHalla cannot read a save folder from a provider other than the device's own storage. The sync then
 stops, and the Status screen shows the cause.
@@ -185,6 +201,7 @@ stops, and the Status screen shows the cause.
 - Profiles: SaveHalla uses the profile that `_current` in `{app_data}/shared_prefs/profiles.xml` names. A profile other than Default has its own settings file and its own save folders
 - Save layout in sigil: `desmume`, or `melonds` when `_RawSavFormat` names saves `.sav`. A game can have its own value
 - Save states: `<game file name>_<slot>.dss`, in the same folder as the saves. In the app's storage, they are in `savestates`
+- If RomM has a save that is shorter than the save chip of the game, SeedlessDS starts the game without a save
 
 ## DuckStation
 
@@ -199,11 +216,12 @@ stops, and the Status screen shows the cause.
 - Save states: `savestates`, files matching `^(?<id>[A-Z]{4}-\d{5})_(?<slot>\d+)\.sav$`. SaveHalla does not back up the resume state, `<serial>_resume.sav`.
 - Memory cards have the name of the game, so SaveHalla finds a game's card by the IDs on the card
 - If there is no card yet, a save from RomM goes to a new card. The card has the name of the ROM file without its disc number, its revision and the text in square brackets, if that name has a region such as `(USA)`. Most of DuckStation's titles have this form. SaveHalla does not restore to a name with other tags, such as `(Demo)`.
+- Some games have more than one ID, for example a later release. DuckStation can use the first ID for the card and the states of all of them. SaveHalla does not find the states of such a game.
 - If more than one card has saves of a game, SaveHalla uses the card with this name. If there is none, it uses the card that changed last.
 
 ## ARMSX1
 
-- Packages: `com.nanodata.armsx`
+- Packages: `com.nanodata.armsx`, version 0.7.0 or later. Version 0.1.4 kept its memory cards in a different folder, which SaveHalla does not read
 - Systems: PlayStation
 - Save folder: the data folder that you chose in ARMSX1's setup (`systemDir` in `shared_prefs/ARMSX2.xml`), else `{android_data}/files`
 - Save layout in sigil: `armsx1`
@@ -250,6 +268,8 @@ stops, and the Status screen shows the cause.
 - Save folder: the folder that `{app_data}/files/memstick_dir.txt` names, else the one of `{android_data}/files` and `{shared}` that holds a `PSP` folder. If the named folder itself has the name `PSP`, in capital or small letters, it is the PSP folder. Its saves are then in its `SAVEDATA`. For a folder from Android's file picker, this applies only if the folder is at the top of its volume. Thus PPSSPP makes a `PSP` folder in a folder such as `roms/psp`.
 - Game folders: `[General] CurrentDirectory` in `PSP/SYSTEM/ppsspp.ini`, which is the last folder of the game browser
 - Save layout in sigil: `ppsspp_standalone`
+- Not backed up: a save with an ID that is not the ID of the game, which some later releases have
+- Not backed up: game data that a game installs on the memory stick
 - Save states: `PSP/PPSSPP_STATE`, files matching `^(?<id>[A-Z]{4}\d{5})_\d\.\d{2}_(?<slot>\d+)\.ppst$`
 
 ## Vita3K
@@ -275,7 +295,7 @@ stops, and the Status screen shows the cause.
 
 ## aPS3e
 
-- Packages: `aenu.aps3e`
+- Packages: `aenu.aps3e`, `aenu.aps3e.premium` (aPS3e Premium, which was not tested on a device)
 - Systems: PS3
 - Save folder: `{android_data}/files/aps3e/config`
 - Installed games: each folder in `dev_hdd0/game` that holds `PS3_GAME/PARAM.SFO` or `PARAM.SFO`
@@ -326,6 +346,7 @@ back up the saves of that game, and the Status screen tells you.
 
 - Packages: `com.rfandango.haku_x`, `com.xboxmali.emulator.debug` (Xbox-Mali, which is made from hakuX)
 - Systems: Xbox, from `.iso` and `.xiso` files
+- Game folders: `gamesFolders` in `{app_data}/shared_prefs/x1box_prefs.xml`, or `gamesFolderUri` from older versions
 - Save folder: `{app_data}/files/native/hdd/Partition1`, which is the E: drive as plain folders
 - Save layout: `hakux`, which is SaveHalla's own layout
 - Save states: not backed up. All the states of a game share copies of its cache drives in `files/native/states/<title id>.<version>/blobs`. A state does not load without these copies, so SaveHalla cannot restore a state file alone on a different device.
@@ -344,9 +365,10 @@ restore was tested on empty drives of the same size, as a raw image and as a qco
 - Systems: Xbox, from `.iso` and `.xiso` files
 - Game folders: `gamesFolderUri` in `{app_data}/shared_prefs/x1box_prefs.xml`
 - Save folder: `{android_data}/files/x1box` or `{app_data}/files/x1box`, whichever has the drive image `hdd.img`. X1 BOX copies the image that you select to this file. If `hddPath` in `x1box_prefs.xml` names a different file that is there, SaveHalla uses the folder of that file. If there is no image, the saves are in `{app_data}/files/hakux/hdd/Partition1`, as plain folders.
-- Save layout in sigil: `x1box`. The saves are the same as those of hakuX, so the two apps can use the same save.
+- Save layout in sigil: `x1box`. The files are the same as those of hakuX. But each app signs the saves of some games with its own keys, so a game can say that a save from the other app is damaged. SaveHalla does not copy saves between them.
 - Not synced: a drive image with a name other than `hdd.img`. SaveHalla tells you about it.
 - Save states: not backed up
+- Some games accept a save only on the console that made it. To use such a save on a different device, also copy `x1box/eeprom.bin` to that device. SaveHalla does not copy this file
 
 The drive image has the saves of all games and a size of about 8 GB. SaveHalla reads and writes only the
 saves of one game in it. The copy that SaveHalla keeps before a restore also has only that game. If the
@@ -365,6 +387,7 @@ and close it again.
 
 - Packages: `xendroid.compose`, `xendroid.compose.fork`
 - Systems: Xbox 360
+- Game folders: `game_dir_path` in `{app_data}/files/datastore/xendroid_prefs.preferences_pb`. XenDroid+ can have more than one, in `game_dir_paths`
 - Save folder: `{android_data}/files/compose`
 - Moved saves: `[Storage] content_root` in `xenia-canary.config.toml` moves the content folder. A relative path starts at the save folder. `content_root_secondary` names a second content folder, for example on an SD card. If the main content folder has no save folder for a game, SaveHalla uses the one in the second content folder.
 - Save layout in sigil: `xendroid`
@@ -398,18 +421,20 @@ for the test.
 ## Asterwake
 
 - Packages: `dev.asterwake.android`
-- Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
+- Systems: Switch 2 and Switch, from `.nup`, `.nsp`, `.xci`, `.nsz` and `.xcz` files
 - Save folder: `{android_data}/files`, else `{app_data}/files`
 - Moved saves: a game's own save folder, the same as in Peanuts Native. This version has no global save folder.
 - Not backed up: saves of users other than the first, the same as in Peanuts Native
+- Game IDs: the `header_key` in `{app_data}/no_backup/prod.keys`, for games with an encrypted header
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
 ## Banana Native
 
-- Packages: `dev.bananative.android`
-- Systems: Switch 2 and Switch, from `.nup` and `.nsp` files
-- Save folder and moved saves: the same as in Asterwake, because the two share their code
+- Packages: `dev.bananative.app`, `dev.bananative.android`
+- Systems: Switch 2 and Switch, from `.nup` and `.nsp` files. SaveHalla does not read `.nx` files
+- Save folder and a game's own save folder: the same as in Asterwake, because the two share their code
+- Moved saves, all games: `folder_saves_root` in `{app_data}/shared_prefs/launcher.xml` names the save folder, which holds a `<title id>` folder for each game. The game's own save folder comes first. If the save folder for all games is not there, the sync stops and the Status screen tells you
 - Save layout in sigil: `peanuts`
 - Save states: not backed up
 
@@ -417,6 +442,7 @@ for the test.
 
 - Packages: `dev.nxnative.android.thormesh`
 - Systems: Switch 2 and Switch
+- Moved saves, all games: the setting has the name `folder_save_root`
 - All other facts are the same as for Banana Native, because Alpine is made from it.
 
 ## Flycast
@@ -440,6 +466,7 @@ for the test.
 - Names: `<name>-<SHA-256>.eep`, `.sra`, `.fla` and `.mpk`. The name is from the header of the game, and the SHA-256 is that of the full game. Thus, the first sync reads each Nintendo 64 game in full, one time
 - Save layout in sigil: `mupen64plus_standalone`. Sigil knows the files by a different name and has the bytes of `.sra` and `.fla` files in a different order, so SaveHalla converts the two
 - Save states: `{android_data}/files/data/states`, `<name>-<SHA-256>.state<slot>`
+- Not synced in full: Dezaemon 3D. Its save has 96 KB. Sigil keeps only the first 32 KB, and a restore cuts the file to that size. If you play this game, turn off Gopher64 in SaveHalla
 - Not synced: saves of homebrew on a virtual SD card (`.img`) or in the game itself (`.romsave`)
 
 ## Joey64
@@ -451,6 +478,7 @@ for the test.
 - Save format: a data folder can have its saves as RetroArch or RMG names and stores them. SaveHalla reads only the RetroArch format. If you use the other one, the Status screen tells you to change it
 - Save layout in sigil: `mupen64plus_next`
 - Save states: `<game file name>.state<slot>` in `states`, beside `saves`. SaveHalla does not back up the states that Joey64 makes when you close a game (`.auto`)
+- Not synced: the disks of the 64DD (`.disk_save`) and the Game Boy saves that you use with the Transfer Pak
 
 ## Lemuroid
 
@@ -460,14 +488,14 @@ for the test.
 - Nintendo DS: if melonDS is the core, the newer of `.srm` and `.dsv` is the save. Lemuroid uses a `.sav` file only if there is no other. If DeSmuME is the core, `.dsv` is the save. The core is `pref_key_core_selection_nds` in `{app_data}/files/harmony_prefs/harmony_options`. If it is not set, the core is DeSmuME when there is a `.dsv` file, else melonDS
 - Save layout in sigil: the layout of the core that Lemuroid has for the system, as in RetroArch
 - Save states: `{android_data}/files/states/<core>`, `<game file>.slot1` to `.slot4`. SaveHalla does not back up the state that Lemuroid makes when you close a game, because Lemuroid can load it in place of a newer save. It also does not back up Nintendo DS states, which need a second file
-- Not synced: games in a zip, and PSP, PlayStation 2, GameCube and 3DS games
+- Not synced: games in a zip, and games of all other systems, such as NES, SNES, PSP, PlayStation 2, GameCube and 3DS
 
 ## PICO-8
 
 - Packages: `io.wip.pico8`
 - Systems: PICO-8, from `.p8` and `.p8.png` files
 - Save folder: `{shared}/Documents/pico8/data/cdata`
-- The code of a cart gives the name of its save, with `cartdata("name")`. SaveHalla reads the cart to get that name. Carts with the same name have the same save. A cart that does not call `cartdata` has no save
+- The code of a cart gives the name of its save, with `cartdata("name")`. SaveHalla reads the cart to get that name. Carts with the same name have the same save. A cart that does not call `cartdata` has no save. SaveHalla finds the name only if it is written in full in the cart itself. It does not find a name that the code makes from parts, or a name in an `#include` file
 - Game folders: to sync the carts that you get in Splore, add `Documents/pico8/data` to the game folders in SaveHalla
 - Save layout: `pico8`, which SaveHalla packs itself
 - Save states: PICO-8 has none
@@ -514,8 +542,10 @@ SaveHalla does not ask in these cases, and the Status screen tells you what to d
 
 - RetroArch sorts saves by core, and the save is not in the folder of an installed core. RetroArch does
   not read such a save. Move it to the folder of your core, or download the core that made it.
-- A game with the same file name could own the save, for example a Game Boy and a Game Boy Advance game
-  that you play in mGBA. Play the game once.
+- Two games have files with the same name, for example a Game Boy and a Game Boy Advance game that you
+  play in mGBA. RetroArch can keep one save file for both, so SaveHalla leaves both games alone. Give one
+  of the files a different name, then play that game. If RetroArch keeps the save states of two games in
+  the same files, SaveHalla leaves those states alone too.
 - The game is in a zip file and has no save. Play the game once.
 
 The Status screen also tells you if SaveHalla cannot read the history or the `.info` file. The setting
@@ -576,5 +606,5 @@ SaveHalla does not scan these archives:
 SaveHalla does not back up RetroArch's automatic states (`.state.auto`).
 
 RetroArch's own cloud sync can send saves to the RetroArch sync path of the same RomM server. In this
-case, SaveHalla does not sync RetroArch. Sigil 2.0.0 finds the saves of SNES, NES, PC Engine, Neo Geo
+case, SaveHalla does not sync RetroArch. Sigil 2.3.0 finds the saves of SNES, NES, PC Engine, Neo Geo
 Pocket, WonderSwan and Lynx, but cannot sync them. Thus this page does not list those systems.

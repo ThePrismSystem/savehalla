@@ -51,10 +51,9 @@ internal class TwoWayPulls(
         return Pulls(pulled, deferred, stop)
     }
 
-    /** One pull: of the save, for a null [state], or of a state. [local] are the files it was decided over. */
+    /** One pull: of the save, for a null [state], or of a state. */
     private class Pull(
         val state: StateDecision?,
-        val local: Map<String, FileEntry>,
         val run: suspend () -> PullOutcome,
     )
 
@@ -64,16 +63,17 @@ internal class TwoWayPulls(
         val save =
             step.decision.remoteSave?.takeIf { step.save == SyncAction.DOWNLOAD }?.let { remote ->
                 val overwrite = step.saveAnswer == Choice.KEEP_ROMM || step.again
-                Pull(null, saves) {
+                Pull(null) {
                     val seen = saves.mapValues { (path, entry) -> written[path] ?: entry }
-                    twoWay.puller.pullSave(input.pass, target, remote, SaveFiles(seen), overwrite)
+                    val here = SaveFiles(seen) { filesNow(step.path, null).keys }
+                    twoWay.puller.pullSave(input.pass, target, remote, here, overwrite)
                 }
             }
         val states =
             step.states.filter { it.second == SyncAction.DOWNLOAD }.mapNotNull { (state, _) ->
                 val seen = input.snapshot.entries[state.path]
                 state.remote?.let { remote ->
-                    Pull(state, input.stateEntry(state)) {
+                    Pull(state) {
                         twoWay.puller.pullState(input.pass, target, state, remote, seen)
                     }
                 }
@@ -88,9 +88,10 @@ internal class TwoWayPulls(
         while (stop == null && deferred.isEmpty() && queue.hasNext()) {
             val pull = queue.next()
             val outcome = if (input.pass.proceed()) pull.run() else PullOutcome.Running
-            stop = noted(outcome, step, pull)
+            stop = noted(outcome, step)
             if (outcome == PullOutcome.Pulled && pull.state == null) written += afterSave(step.decision.target)
             if (outcome is PullOutcome.Failed) noteBack(outcome.putBack)
+            if (outcome == PullOutcome.Conflict) conflicted(step, pull.state)
         }
         return stop
     }
@@ -104,23 +105,35 @@ internal class TwoWayPulls(
                 }.mapValues { it.value.now }
     }
 
-    /** Notes how [step]'s [pull] went. Returns a stop for the whole run, or null. */
+    /** Counts how a pull of [step] went. Returns a stop for the whole run, or null. */
     private fun noted(
         outcome: PullOutcome,
         step: TwoWayStep,
-        pull: Pull,
     ): BackupOutcome? =
         when (outcome) {
             PullOutcome.Pulled -> null.also { pulled++ }
-            PullOutcome.Conflict -> null.also { conflicted(step.conflict(input.pass.run.pkg, pull.state, pull.local)) }
             PullOutcome.Running -> null.also { deferred += step.path }
-            is PullOutcome.Failed, PullOutcome.Incomplete -> null
+            is PullOutcome.Failed, PullOutcome.Incomplete, PullOutcome.Conflict -> null
             is PullOutcome.NeedsProfile -> BackupOutcome.NeedsProfile(outcome.profiles)
             PullOutcome.SignedOut -> BackupOutcome.SignedOut
             is PullOutcome.Retry -> BackupOutcome.Retry(outcome.reason, step.path)
         }
 
-    private fun conflicted(conflict: Conflict) {
+    /** Asks about the save, or [state], with the files as they are now: an answer holds only for those it was about. */
+    private suspend fun conflicted(
+        step: TwoWayStep,
+        state: StateDecision?,
+    ) {
+        val conflict = step.conflict(input.pass.run.pkg, state, filesNow(step.path, state))
         records.update { it.withConflict(conflict) }
+    }
+
+    /** The files of the save of the game at [path], or of its [state], as a new look finds them. */
+    private suspend fun filesNow(
+        path: String,
+        state: StateDecision?,
+    ): Map<String, FileEntry> {
+        val (snapshot, plan) = input.rescan()
+        return if (state == null) plan.entries[path].orEmpty() else snapshot.entries.filterKeys { it == state.path }
     }
 }

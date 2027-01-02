@@ -257,6 +257,20 @@ class GameHomesTest : ShippedSyncFixture() {
     }
 
     @Test
+    fun aSaveThatPocketNativeHasNotMovedYetIsLeftAlone() {
+        zelda()
+        put("${data(POCKET)}/made")
+        put("$SHARED/PocketNative/games/$ID/title.so")
+        put("$SHARED/PocketNative/games/$ID/data/user/savedata/$ID/main")
+        val note = assertIs<SyncResult.Ran>(run(POCKET)).fallback.orEmpty()
+        assertEquals(emptyList(), requests)
+        assertContains(note, "Update Pocket Native and open it one time")
+        // The app has moved it, and left a file that it couldn't.
+        put("$SHARED/PocketNative/saves/$ID/user/savedata/$ID/main")
+        assertEquals(ID, collected(POCKET).game.titleId)
+    }
+
+    @Test
     fun aGameThatPocketNativeHasOnTwoVolumesIsLeftAlone() {
         zelda()
         listOf(data(POCKET), "$SHARED/PocketNative").forEach {

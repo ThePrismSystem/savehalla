@@ -40,4 +40,9 @@ data class GameHome(
     val from: SaveRootSource? = null,
     /** While this folder has anything in it, the app can play from there, and nothing tells which one it uses. */
     val unless: String? = null,
+    /**
+     * Where older versions of the app kept the game's saves, a [GamePath] with the parts that [marker] has. While it
+     * has files and [path] isn't there, the app hasn't moved them yet.
+     */
+    val older: String? = null,
 )

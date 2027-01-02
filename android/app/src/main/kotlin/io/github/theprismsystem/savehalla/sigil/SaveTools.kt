@@ -1,6 +1,8 @@
 package io.github.theprismsystem.savehalla.sigil
 
+import com.nendo.sigil.PosixFileAccess
 import io.github.theprismsystem.savehalla.DeviceOnly
+import io.github.theprismsystem.savehalla.core.backup.OwnSavesRestorer
 import io.github.theprismsystem.savehalla.core.backup.RoutedCollector
 import io.github.theprismsystem.savehalla.core.backup.RoutedRestorer
 import io.github.theprismsystem.savehalla.core.backup.SaveCollector
@@ -29,7 +31,11 @@ object SaveTools {
     }
 
     fun restorer(session: HelperSession): SaveRestorer {
-        val sigil = SigilSaveRestorer { FileAccessFor.pick(it, session) }
+        val units = SigilSaveCollector { PosixFileAccess }
+        val sigil =
+            OwnSavesRestorer(SigilSaveRestorer { FileAccessFor.pick(it, session) }) { unit ->
+                units.cardIds("", "", unit.path)
+            }
         val folders =
             DefinitionLoader.packed.mapValues {
                 FolderRestorer(

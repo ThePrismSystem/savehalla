@@ -8,6 +8,7 @@ import io.github.theprismsystem.savehalla.core.backup.game
 import io.github.theprismsystem.savehalla.core.backup.isOnlyOf
 import io.github.theprismsystem.savehalla.core.backup.located
 import io.github.theprismsystem.savehalla.core.backup.stateSlot
+import io.github.theprismsystem.savehalla.core.backup.stateSlotAt
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.SaveModel
 import io.github.theprismsystem.savehalla.core.definitions.forPackage
@@ -17,6 +18,7 @@ import io.github.theprismsystem.savehalla.core.launch.LaunchGlance
 import io.github.theprismsystem.savehalla.core.launch.LaunchGlances
 import io.github.theprismsystem.savehalla.core.launch.holding
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.romm.NEWEST_LAST
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
 import java.io.IOException
@@ -84,7 +86,7 @@ class Versions(
             // in RomM, so nothing here knows of them.
             val located = seen.plan.located(target.game.path)
             val replaced = if (isState) emptyList() else located.filter { seen.run.definition.isOnlyOf(target, it) }
-            pulls.restoreCopy(pass, target, copy, replaced)
+            pulls.restoreCopy(pass, target, copy, replaced, isState)
         }
 
     private suspend fun whileClosed(
@@ -99,7 +101,10 @@ class Versions(
                 val glances = glance(pkg)
                 val seen = glances.seen.holding(gamePath)
                 val target = seen?.targetOf(gamePath)
-                if (seen == null || target == null) {
+                if (GameKey(pkg, gamePath) in pulls.records.read().pendingPutBacks) {
+                    // A glance leaves out a game whose last restore stopped partway.
+                    RestoreOutcome.Incomplete
+                } else if (seen == null || target == null) {
                     RestoreOutcome.Failed(glances.problem ?: NOT_FOUND)
                 } else {
                     val pass = seen.run.pullPass(access) { !running(pkg) }
@@ -131,9 +136,8 @@ class Versions(
     ): Boolean =
         moved.isEmpty() &&
             paths.all { path ->
-                val folder = path.substringBeforeLast('/', "")
                 (definition.isOnlyOf(target, path) && definition.savesIn(path)) ||
-                    definition.stateSlot(path.substringAfterLast('/'), target, folder) != null
+                    definition.stateSlotAt(path, target) != null
             }
 
     /** Whether [path] is in a save folder. The ID can also be in the name of a game's settings or cheats. */
@@ -149,7 +153,7 @@ class Versions(
         private const val NOT_FOUND =
             "SaveHalla can't tell yet where this emulator keeps the save. Play the game once, close it, then try again."
         private const val OTHER_FOLDER = "This backup is from another emulator's save folder, or from before it moved."
-        private const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
+        internal const val PICK_PROFILE = "Pick a profile for this emulator under Emulators, then try again."
         private const val SIGNED_OUT = "Sign in to RomM again."
         private const val CHANGED_HERE =
             "The save on this device changed since the last sync, so it wasn't replaced. Try again after the next sync."
@@ -169,7 +173,7 @@ class Versions(
                 .flatMap { source.saves(listOf(romId), it, deviceId) }
                 .filter { it.romId == romId && (layouts == null || it.emulator in layouts) }
                 .distinctBy { it.id }
-                .sortedWith(compareByDescending<RommSave> { it.updatedAt }.thenByDescending { it.id })
+                .sortedWith(NEWEST_LAST.reversed())
 
         /**
          * The emulator package whose save of [game] to show and restore. It is the one that last
@@ -184,7 +188,7 @@ class Versions(
         ): String? =
             records.games
                 .filterKeys { it.path == game.path }
-                .maxByOrNull { (_, record) -> maxOf(record.uploadedAtMs ?: 0, record.pulledAtMs ?: 0) }
+                .maxByOrNull { (_, record) -> record.inRommAtMs ?: 0 }
                 ?.key
                 ?.pkg
                 ?: game.installedBy

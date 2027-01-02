@@ -23,7 +23,7 @@ object TitleIds {
             "psvita" to ::sony,
         )
 
-    /** What sigil 2.0.0 gives, in RomM too, for a disc it takes the format or the maker of for a GameCube game. */
+    /** What sigil 2.3.0 gives, in RomM too, for a disc it takes the format or the maker of for a GameCube game. */
     private val NOT_IDS = setOf("4349534F", "53454741")
 
     /** Whether [titleId] is only the start of a disc sigil took for a GameCube game's ID. */

@@ -50,6 +50,12 @@ sealed interface Refusal {
             "The shared card already has ${names.joinToString(", ")}. Tell SaveHalla which game it is from."
     }
 
+    /** Another client uploaded an Xbox save with signatures that no console has, to be made again for this one. */
+    data object SignedElsewhere : Refusal {
+        override val message get() =
+            "Another app uploaded this Xbox save in a form that SaveHalla can't use"
+    }
+
     /** SaveHalla wrote nothing, as [message] says. */
     data class Unsafe(
         override val message: String,
@@ -76,6 +82,7 @@ sealed interface Refusal {
                 "UNCOLLECTED" -> Uncollected(problem)
                 "IO" -> Io(problem, state)
                 "EXISTS" -> Exists(problem.orEmpty().lines().filter { it.isNotEmpty() })
+                "NEEDS_KEY" -> SignedElsewhere
                 else -> Other(code, problem)
             }
 

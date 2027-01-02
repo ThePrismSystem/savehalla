@@ -1,0 +1,180 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  }
+ },
+ {
+  "name": "move nand 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\nand_directory = /storage/1234-ABCD/moved0\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+   "redirects": {
+    "nand": "/storage/1234-ABCD/moved0"
+   }
+  }
+ },
+ {
+  "name": "move nand 0 gone",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\nand_directory = /storage/emulated/0/gone\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  }
+ },
+ {
+  "name": "move nand 1",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved1",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[Data%20Storage]\nnand_directory = /storage/1234-ABCD/moved1\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+   "redirects": {
+    "nand": "/storage/1234-ABCD/moved1"
+   }
+  }
+ },
+ {
+  "name": "move nand 1 gone",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[Data%20Storage]\nnand_directory = /storage/emulated/0/gone\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  }
+ },
+ {
+  "name": "move nand/user/save 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved2/user/save",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\save_directory = /storage/1234-ABCD/moved2\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+   "redirects": {
+    "nand/user/save": "/storage/1234-ABCD/moved2/user/save"
+   }
+  }
+ },
+ {
+  "name": "move nand/user/save 0 gone",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\save_directory = /storage/emulated/0/gone\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  }
+ },
+ {
+  "name": "games 0",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved3",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\gamedirs\\1\\path = /storage/1234-ABCD/moved3\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+   "games": [
+    "/storage/1234-ABCD/moved3"
+   ]
+  }
+ },
+ {
+  "name": "newer folders",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/account/0123456789abcdef0123456789abcdef/0100F2C0115B6000/0/file": "",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/device/0100F2C0115B6000/0/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+   "redirects": {
+    "nand/user/save/0000000000000000/00000000000000000000000000000000/0100F2C0115B6000": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/device/0100F2C0115B6000/0",
+    "nand/user/save/0000000000000000/EFCDAB8967452301EFCDAB8967452301/0100F2C0115B6000": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/account/0123456789abcdef0123456789abcdef/0100F2C0115B6000/0"
+   }
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/1234-ABCD/moved1",
+   "/storage/1234-ABCD/moved2/user/save",
+   "/storage/1234-ABCD/moved3",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\nand_directory = /storage/1234-ABCD/moved0\nPaths\\save_directory = /storage/1234-ABCD/moved2\nPaths\\gamedirs\\1\\path = /storage/1234-ABCD/moved3\n[Data%20Storage]\nnand_directory = /storage/1234-ABCD/moved1\n",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/account/0123456789abcdef0123456789abcdef/0100F2C0115B6000/0/file": "",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/device/0100F2C0115B6000/0/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files",
+   "redirects": {
+    "nand": "/storage/1234-ABCD/moved0",
+    "nand/user/save": "/storage/1234-ABCD/moved2/user/save"
+   },
+   "games": [
+    "/storage/1234-ABCD/moved3"
+   ]
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/config/config.ini": "[UI]\nPaths\\nand_directory = /storage/1234-ABCD/moved0\nPaths\\save_directory = /storage/1234-ABCD/moved2\nPaths\\gamedirs\\1\\path = /storage/1234-ABCD/moved3\n[Data%20Storage]\nnand_directory = /storage/1234-ABCD/moved1\n",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/account/0123456789abcdef0123456789abcdef/0100F2C0115B6000/0/file": "",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/nand/user/save/device/0100F2C0115B6000/0/file": ""
+  },
+  "found": {
+   "error": "Can't find Lemon's saves in /storage/1234-ABCD/moved0. Put back the SD card they're on, then sync again."
+  }
+ }
+]

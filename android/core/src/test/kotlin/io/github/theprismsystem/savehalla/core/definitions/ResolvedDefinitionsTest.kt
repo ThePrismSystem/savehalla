@@ -168,6 +168,23 @@ class ResolvedDefinitionsTest {
         before.forEach { (pkg, facts) -> assertEquals(facts, now[pkg], pkg) }
     }
 
+    /** A package without a record would go unnoticed in both tests above. */
+    @Test
+    fun everyPackageHasARecord() {
+        val packages = definitions.flatMap { it.packages }.toSortedSet()
+        val found =
+            folder
+                .list()
+                .orEmpty()
+                .filter { it != FACTS }
+                .map { it.removeSuffix(".json") }
+        assertEquals(packages, found.toSortedSet())
+        assertEquals(
+            packages,
+            Json.decodeFromString<Map<String, Facts>>(File(folder, FACTS).readText()).keys.toSortedSet(),
+        )
+    }
+
     private companion object {
         const val FACTS = "facts.json"
     }

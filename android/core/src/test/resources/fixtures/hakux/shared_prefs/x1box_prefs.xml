@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="gamesFolders">content://com.android.externalstorage.documents/tree/primary%3AXbox&#10;content://com.android.externalstorage.documents/tree/1234-ABCD%3AGames%2FXbox</string>
+    <string name="gamesFolderUri">content://com.android.externalstorage.documents/tree/primary%3AOld</string>
+</map>

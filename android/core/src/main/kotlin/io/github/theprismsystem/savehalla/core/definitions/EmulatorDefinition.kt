@@ -119,6 +119,10 @@ data class EmulatorDefinition(
         return options + cardSlots.zip(used + List(cardSlots.size) { NO_CARD })
     }
 
+    /** Whether no card is in use, by the [options] from [withCards]. A save would go to one the emulator ignores. */
+    fun hasNoCard(options: Map<String, String>): Boolean =
+        cardSlots.isNotEmpty() && cardSlots.all { options[it] == NO_CARD }
+
     /** The name of [pkg] in [stateMakers]. */
     fun stateMaker(pkg: String): String = stateMakers[pkg] ?: pkg
 
@@ -143,8 +147,11 @@ internal fun requireBelowRoot(vararg paths: String) =
         require(!path.startsWith("/") && ".." !in path.split('/')) { "$path has to be below the save root" }
     }
 
-/** The name of no card, for an emulator with none in use. */
-private const val NO_CARD = "no card in use.ps2"
+/**
+ * The name of no card, for an emulator with none in use. Version 0.1.0-beta.1 could make a card with the name
+ * "no card in use.ps2", which a player can have picked since.
+ */
+private const val NO_CARD = "savehalla no card.ps2"
 
 /** How an emulator lays out its saves, which decides how a sync finds them. */
 sealed interface SaveModel {

@@ -129,16 +129,19 @@ class PullRunnerTest : PullRunnerFixture() {
         assertEquals("IO: the helper couldn't write", record().problem)
     }
 
+    /** Access whose writes fail until [writable]. */
+    private fun failingWrites(writable: () -> Boolean) =
+        object : SaveRootAccess by access {
+            override suspend fun write(
+                path: String,
+                from: File,
+            ) = if (writable()) access.write(path, from) else throw IOException("helper gone")
+        }
+
     @Test
     fun failedPutBackIsRetriedFirst() {
         var writable = false
-        val flaky =
-            object : SaveRootAccess by access {
-                override suspend fun write(
-                    path: String,
-                    from: File,
-                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
-            }
+        val flaky = failingWrites { writable }
         restorer.writes = "half written"
         restorer.throws = IOException("helper gone")
         val outcome =
@@ -158,16 +161,31 @@ class PullRunnerTest : PullRunnerFixture() {
         assertNull(record().problem)
     }
 
+    /** What the put-back had put back at once by then is older than what the player went on from. */
+    @Test
+    fun aSavePlayedOnAfterHalfAPutBackIsToldOf() {
+        val stuck =
+            object : SaveRootAccess by access {
+                override suspend fun remove(path: String): Unit = throw IOException("helper gone")
+            }
+        restorer.writes = "half written"
+        restorer.adds = "GC/second"
+        restorer.throws = IOException("helper gone")
+        assertEquals(
+            PullOutcome.Incomplete,
+            runBlocking { runner.pullSave(passOver(stuck), gshe, remoteSave, here(gci(gshe)), false) },
+        )
+        assertEquals("old save", File(root, gci(gshe)).readText())
+        File(root, "GC/second").writeText("played on")
+        val done = runBlocking { runner.putBacks.pending(PKG, access) }
+        assertEquals(PutBacks.Done(playedOn = listOf(gshe.game.path)), done)
+        assertEquals("played on", File(root, "GC/second").readText())
+    }
+
     @Test
     fun putBackLeavesASaveThePlayerChangedSince() {
         var writable = false
-        val flaky =
-            object : SaveRootAccess by access {
-                override suspend fun write(
-                    path: String,
-                    from: File,
-                ) = if (writable) access.write(path, from) else throw IOException("helper gone")
-            }
+        val flaky = failingWrites { writable }
         restorer.writes = "half written"
         restorer.throws = IOException("helper gone")
         runBlocking { runner.pullSave(passOver(flaky), gshe, remoteSave, here(gci(gshe)), false) }
@@ -469,13 +487,13 @@ class PullRunnerTest : PullRunnerFixture() {
     @Test
     fun safetyCopyGoesBackInPlaceOfTheSave() {
         pullSave()
-        val copy = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).single()
+        val copy = safetyIn(safetyDir) { NOW }.of(gshe.game.path).single()
         val extra = File(root, "GC/USA/Card A/01-GSHE-Extra.gci").apply { writeText("made since") }
         assertEquals(PullOutcome.Pulled, restoreCopy(copy, listOf(gci(gshe), "GC/USA/Card A/01-GSHE-Extra.gci")))
         assertEquals("old save", File(root, gci(gshe)).readText())
         assertFalse(extra.exists())
         // What it replaced is kept too, so this can be taken back.
-        val second = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).first { it != copy }
+        val second = safetyIn(safetyDir) { NOW }.of(gshe.game.path).first { it != copy }
         assertEquals("restored save", File(second.folder, gci(gshe)).readText())
         // The record says nothing of it, so the next sync uploads the save as the newest.
         assertEquals("romm-hash", record().contentHash)
@@ -484,7 +502,7 @@ class PullRunnerTest : PullRunnerFixture() {
     @Test
     fun safetyCopyThatIsGoneIsNotRestored() {
         pullSave()
-        val copy = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).single()
+        val copy = safetyIn(safetyDir) { NOW }.of(gshe.game.path).single()
         copy.folder.deleteRecursively()
         assertIs<PullOutcome.Failed>(restoreCopy(copy, listOf(gci(gshe))))
         assertEquals("restored save", File(root, gci(gshe)).readText())
@@ -494,7 +512,7 @@ class PullRunnerTest : PullRunnerFixture() {
     fun safetyCopyWithSavesOfOtherGamesIsNotRestored() {
         val other = "saves/0400486024DEC000/010074F013262000/save.dat"
         File(root, other).apply { parentFile.mkdirs() }.writeText("old")
-        val safety = SafetyCopies(safetyDir, { NOW })
+        val safety = safetyIn(safetyDir) { NOW }
         runBlocking { safety.keep(gshe.game.path, root.path, listOf(other)) { from, into -> File(from).copyTo(into) } }
         File(root, other).writeText("played since")
         assertIs<PullOutcome.Failed>(restoreCopy(safety.of(gshe.game.path).single(), emptyList()))
@@ -504,7 +522,7 @@ class PullRunnerTest : PullRunnerFixture() {
     @Test
     fun safetyCopyIsNotRestoredUnderARunningEmulator() {
         pullSave()
-        val copy = SafetyCopies(safetyDir, { NOW }).of(gshe.game.path).single()
+        val copy = safetyIn(safetyDir) { NOW }.of(gshe.game.path).single()
         val open = PullPass(run, access) { false }
         assertEquals(
             PullOutcome.Running,

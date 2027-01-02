@@ -40,7 +40,11 @@ two-way sync, the save states and the questions about different saves then wait 
 If two of your files are the same game in RomM and SaveHalla finds a save for only one, that save waits too.
 
 If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
-network or RomM, and it also occurs for an emulator that you turned off.
+network or RomM, and it also occurs for an emulator that you turned off. Until the save is back, SaveHalla does
+not sync that game. If another of your files is the same game in RomM, that file waits too.
+
+If the save was on an SD card that is not in, SaveHalla waits for the card. If you set the emulator to a different
+folder, SaveHalla stops waiting and syncs the game there. The save from before the restore stays in Older saves.
 
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
@@ -257,8 +261,14 @@ If the app stops before the write is complete, the next sync restores the files 
 play the game before that sync. Thus SaveHalla first makes a backup of the files as they are, and
 tells you.
 
+If SaveHalla cannot restore the files at that sync, it tells you why and tries again at each sync. Do not
+play the game until the save is back. If you play it, SaveHalla keeps your files, and tells you if the
+save can be a mix of two saves.
+
 Older saves lists the backups of a game and can restore them. SaveHalla deletes them after 30 days,
-unless you set "Keep backups" to Forever in Settings.
+unless you set "Keep backups" to Forever in Settings. The clock of the device does not change this,
+because SaveHalla counts the time that the device is on. Each time that the device is off counts for
+one day at most, so a backup can stay longer.
 
 ### Your data folder
 
@@ -727,12 +737,15 @@ The logs do not contain the RomM address or the token.
 
 [argosy-sigil](https://github.com/rommapp/argosy-sigil) identifies game files, and finds and copies
 emulator saves. Its licence is [MPL-2.0](../android/app/src/main/assets/licenses/sigil-LICENSE.txt), and
-"Licences" in Settings shows the licence of each library in SaveHalla. SaveHalla contains version 2.0.0 without changes, and
+"Licences" in Settings shows the licence of each library in SaveHalla. SaveHalla contains version 2.3.0 without changes, and
 `scripts/verify-sigil.sh` checks its SHA-256.
 
 Sigil reads Xbox saves only from a drive image. The emulator hakuX keeps its drive as plain
 folders, so SaveHalla makes the same zip for it that sigil makes from an image. X1 BOX has a drive
 image. Sigil has no list of the games in an image, so SaveHalla reads the names of their folders itself.
+
+On a PlayStation, PlayStation 2 or GameCube memory card, each save has the ID of its game. SaveHalla does
+not restore a backup that has no save with an ID of the game. Nothing on the device changes then.
 
 Sigil does not know the saves of Play!, PICO-8, ScummVM, Vita Native and some games of WiiDS. SaveHalla
 packs the files of these saves itself, without a change to them.

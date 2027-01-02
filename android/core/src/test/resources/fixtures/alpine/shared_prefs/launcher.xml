@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="folder_save_root">/storage/1234-ABCD/Saves</string>
+    <string name="folder_save_0100F2C0115B6000">/storage/1234-ABCD/Zelda</string>
+    <string name="folder_pack_0100F2C0115B6000">/storage/1234-ABCD/Packs/Zelda</string>
+</map>

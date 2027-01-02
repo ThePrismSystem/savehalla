@@ -24,6 +24,8 @@ class SigilGameIdentifier(
             Sigil.extractOrThrow(path, platform, prodKeysText = keys.header?.toByteArray()).let {
                 val addOn = it.switchContentType in ADD_ONS
                 GameIdentity(it.platformSlug, it.titleId, it.saveId, it.rawSerial, it.features, addOn)
+                    // Sigil reads the memory of a Mega Drive cartridge, which names no game.
+                    .takeUnless { game -> game.platform == MEGA_DRIVE }
             }
         } catch (e: SigilException) {
             // Sigil also says IO of a file too short to be a game of [platform], which reads fine.
@@ -41,6 +43,7 @@ class SigilGameIdentifier(
     }
 
     private companion object {
+        const val MEGA_DRIVE = "genesis"
         val ADD_ONS = setOf(SigilResult.SwitchContentType.Patch, SigilResult.SwitchContentType.Addon)
     }
 }

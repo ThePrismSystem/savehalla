@@ -115,17 +115,20 @@ data class FirstLook(
 
 /**
  * A prefs-xml file ([file] is a [PathTemplate]) whose strings named `<keyPrefix><title id>` each name
- * a game's folder.
+ * a game's folder. Other settings can start with the prefix too. With [keepsInApp], a game can stay in the app's own
+ * folder after the player chose one for all games, as in Peanuts.
  */
 @Serializable
 data class PerGameFolders(
     val file: String,
     val keyPrefix: String,
+    val keepsInApp: Boolean = false,
 ) {
     /** Title ID to folder, from the file's [text]. */
     fun read(text: String): Map<String, String> =
         PrefsXml(text)
             .withPrefix(keyPrefix)
+            .filterKeys(TITLE_ID::matches)
             .mapNotNull { (id, value) ->
                 DocumentTree
                     .settingPath(value.trim())
@@ -133,4 +136,8 @@ data class PerGameFolders(
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { id to it }
             }.toMap()
+
+    private companion object {
+        val TITLE_ID = Regex("[0-9A-Fa-f]+")
+    }
 }
