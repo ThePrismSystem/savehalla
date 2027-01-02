@@ -47,7 +47,12 @@ If two of your files are the same game in RomM and SaveHalla finds a save for on
 If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
 network or RomM, and it also occurs for an emulator that you turned off. Until the save is back, SaveHalla does
 not sync that game. If another of your files is the same game in RomM, that file waits too. If another emulator
-saves in the same file, that emulator also waits with the game.
+saves in the same file, that emulator also waits with the game. The Status screen then names the emulator of the
+restore, and the cause if SaveHalla could not put the save back.
+
+If you removed the emulator of the restore, SaveHalla can usually still put the save back. If it does not know where
+the files were, it stops waiting and tells you to check the save in the game. The save from before the restore
+stays in Older saves.
 
 If the save was on an SD card that is not in, SaveHalla waits for the card. If you set the emulator to a different
 folder, SaveHalla stops waiting and syncs the game there. The save from before the restore stays in Older saves.
@@ -164,7 +169,8 @@ same save folder runs. Such a process can write the old save over the new one. A
 you to close the game. SaveHalla copies the save when the emulator stops.
 
 Some emulators, such as XenDroid and Asterwake, run the game in a process of its own. If such a game is
-open, SaveHalla does not pause the emulator and does not write its saves. XenDroid can also start a game
+open, SaveHalla does not show the popup and does not write the emulator's saves. If the game is in the background,
+SaveHalla can pause the emulator for a moment when you open it again. XenDroid can also start a game
 directly from a frontend or a shortcut. SaveHalla does not do this check then, so start XenDroid itself first
 if you played on another device.
 

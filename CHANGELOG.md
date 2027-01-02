@@ -15,11 +15,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If a sync or a restore stopped before it wrote a save, SaveHalla could later put the earlier save over your new
   progress. Now it leaves that save alone.
 - If two emulators save in the same folder and a restore in one of them stopped, SaveHalla could send the incomplete
-  save from the other one to RomM. Now the other emulator waits until SaveHalla has put the save back.
+  save from the other one to RomM. Now the other emulator waits until SaveHalla has put the save back, and the
+  Status screen tells you which restore it waits for.
 - In rare cases, a sync of one emulator could move the backup that a restore in another emulator had just made. If that
   restore then stopped, SaveHalla could not put the save back. Now new backups stay where they are.
-- RetroArch could load its automatic state from before over a newer save from RomM, so you lost progress. SaveHalla
-  now moves that state to the backup of the earlier save, and you can get it back from Older saves.
+- With "Auto Load State" on, RetroArch could load its automatic state from before over a newer save from RomM, so you
+  lost progress. SaveHalla now moves that state to the backup of the earlier save and tells you. You can get it back
+  from Older saves.
 - If Android stops a sync, SaveHalla now immediately puts back a save that waits for it. Before, this could wait
   until the next check.
 
