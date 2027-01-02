@@ -1,9 +1,7 @@
 package io.github.theprismsystem.savehalla.ui.update
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,17 +23,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -48,14 +39,14 @@ import io.github.theprismsystem.savehalla.core.update.Release
 import io.github.theprismsystem.savehalla.core.update.notesOf
 import io.github.theprismsystem.savehalla.ui.shell.ButtonLegend
 import io.github.theprismsystem.savehalla.ui.shell.LegendItem
+import io.github.theprismsystem.savehalla.ui.shell.Small
 import io.github.theprismsystem.savehalla.ui.shell.bottomDivider
+import io.github.theprismsystem.savehalla.ui.shell.pageKeys
 import io.github.theprismsystem.savehalla.ui.theme.Tokens
-import kotlinx.coroutines.launch
 
 const val UPDATE_TAG = "update"
 const val NOTES_TAG = "update-notes"
 private const val WIDE_DP = 700
-private const val SCROLL_DP = 120
 
 /** The changelog of the new version, and whether to install it now: A updates, B leaves it for later. */
 @Composable
@@ -171,29 +162,6 @@ private fun ChangelogPage(
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
-/** A confirms and B goes back, wherever the focus is. Up and down on the D-pad or the left stick scroll. */
-@Composable
-private fun Modifier.pageKeys(
-    scroll: ScrollState,
-    onConfirm: () -> Unit,
-    onBack: () -> Unit,
-): Modifier {
-    val scope = rememberCoroutineScope()
-    val step = with(LocalDensity.current) { SCROLL_DP.dp.toPx() }
-    val steps = mapOf(Key.DirectionUp to -step, Key.DirectionDown to step)
-    return onPreviewKeyEvent { event ->
-        val down = event.type == KeyEventType.KeyDown
-        // Held down, A would confirm again and again.
-        val pressed = down && event.nativeKeyEvent.repeatCount == 0
-        when (event.key) {
-            Key.ButtonA -> true.also { if (pressed) onConfirm() }
-            Key.ButtonB -> true.also { if (pressed) onBack() }
-            in steps -> true.also { if (down) scope.launch { scroll.scrollBy(steps.getValue(event.key)) } }
-            else -> false
-        }
-    }
-}
-
 @Composable
 private fun Notes(
     releases: List<Release>,
@@ -260,16 +228,12 @@ private fun Fact(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Tokens.TextSecondary)
-    Text(value, style = MaterialTheme.typography.bodySmall, color = Tokens.Text)
+    Small(name, modifier = Modifier.weight(1f))
+    Small(value, color = Tokens.Text)
 }
 
 @Composable
 private fun Note(
     text: String,
     error: Boolean = false,
-) = Text(
-    text,
-    style = MaterialTheme.typography.bodySmall,
-    color = if (error) Tokens.Error else Tokens.TextSecondary,
-)
+) = Small(text, color = if (error) Tokens.Error else Tokens.TextSecondary)

@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import javax.inject.Inject
 
 plugins {
@@ -119,10 +122,52 @@ kover {
     }
 }
 
-// Some unit tests read the manifest and network rules from disk. Run them again when those change.
+/** Tells the unit tests the libraries of the release APK, each of which needs an entry in the licence notices. */
+class ShippedModules(
+    @get:Input val modules: Provider<Set<String>>,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dsavehalla.modules=${modules.get().sorted().joinToString(",")}")
+
+    companion object {
+        fun below(root: ResolvedComponentResult): Set<String> {
+            val seen = linkedSetOf(root)
+            val open = ArrayDeque(seen)
+            while (open.isNotEmpty()) {
+                open
+                    .removeFirst()
+                    .dependencies
+                    .filterIsInstance<ResolvedDependencyResult>()
+                    .map { it.selected }
+                    .filter(seen::add)
+                    .forEach(open::add)
+            }
+            return seen
+                .map { it.id }
+                .filterIsInstance<ModuleComponentIdentifier>()
+                .map { "${it.group}:${it.module}" }
+                .toSet()
+        }
+    }
+}
+
+val shippedModules = objects.setProperty<String>()
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        shippedModules.set(
+            variant.runtimeConfiguration.incoming.resolutionResult.rootComponent
+                .map(ShippedModules::below),
+        )
+    }
+}
+
+// Some unit tests read the manifest, the network rules and the licences from disk. Run them again when those change.
 tasks.withType<Test>().configureEach {
     inputs.file("src/main/AndroidManifest.xml")
     inputs.dir("src/main/res/xml")
+    inputs.dir("src/main/assets/licenses")
+    inputs.dir("libs")
+    jvmArgumentProviders.add(ShippedModules(shippedModules))
 }
 
 /** Writes the GameCube disc the device tests play, from the script RomM's test library uses too. */
