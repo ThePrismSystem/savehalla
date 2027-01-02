@@ -1,0 +1,30 @@
+[
+ {
+  "name": "default folder /data/data/org.scummvm.scummvm/files/saves",
+  "folders": [
+   "/data/data/org.scummvm.scummvm/files/saves",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/org.scummvm.scummvm/files/saves/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/org.scummvm.scummvm/files/saves"
+  }
+ },
+ {
+  "name": "a save folder",
+  "folders": [
+   "/data/data/org.scummvm.scummvm/files/saves",
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/Scumm"
+  ],
+  "files": {
+   "/data/data/org.scummvm.scummvm/files/scummvm.ini": "[scummvm]\nsavepath=/storage/1234-ABCD/Scumm\n"
+  },
+  "found": {
+   "root": "/storage/1234-ABCD/Scumm",
+   "isNamed": true
+  }
+ }
+]

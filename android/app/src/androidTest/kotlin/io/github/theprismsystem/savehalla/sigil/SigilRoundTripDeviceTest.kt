@@ -7,6 +7,7 @@ import io.github.theprismsystem.savehalla.core.backup.CardTitles
 import io.github.theprismsystem.savehalla.core.backup.CollectRequest
 import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.OwnSavesRestorer
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.GameIdentity
@@ -282,6 +283,94 @@ class SigilRoundTripDeviceTest {
         assertEquals(setOf("$game/save.bin", "$game/empty"), case.roundTrip())
     }
 
+    @Test
+    fun citra() {
+        val games =
+            id("3ds", "0004000000033500", "00040000/00033500") to id("3ds", "0004000000030800", "00040000/00030800")
+        val case =
+            Case("citra", games.first, games.second) { root, saves ->
+                saves.forEach { (of, fill) ->
+                    val data = "$CONSOLE/title/${of.saveId}/data"
+                    root.fill("$data/00000001/save.bin", fill)
+                    root.fill("$data/00000001.metadata", 0)
+                }
+            }
+        assertEquals(2, case.roundTrip().size)
+    }
+
+    @Test
+    fun cemu() {
+        val account = "mlc01/usr/save/system/act/80000001/account.dat"
+        val text = "AccountInstance_20120705\nPersistentId=80000001\nMiiName=0053\n"
+        val games =
+            id("wiiu", "000500001010EC00", "00050000/1010EC00") to id("wiiu", "0005000010101D00", "00050000/10101D00")
+        val case =
+            Case("cemu", games.first, games.second, install = { it.put(account, text.toByteArray()) }) { root, saves ->
+                saves.forEach { (of, fill) ->
+                    val folder = "mlc01/usr/save/${of.saveId.lowercase()}/user"
+                    root.fill("$folder/80000001/save.dat", fill)
+                    root.fill("$folder/common/shared.dat", fill)
+                }
+            }
+        assertEquals(2, case.roundTrip().size)
+    }
+
+    @Test
+    fun vita3k() {
+        val user = "<user id=\"00\" name=\"Player\" />"
+        val case =
+            Case(
+                "vita3k",
+                id("psvita", "PCSE00001"),
+                id("psvita", "PCSE00002"),
+                install = { it.put("ux0/user/00/user.xml", user.toByteArray()) },
+            ) { root, saves ->
+                saves.forEach { (of, fill) -> root.fill("ux0/user/00/savedata/${of.saveId}/SAVEDATA.BIN", fill) }
+            }
+        assertEquals(setOf("ux0/user/00/savedata/PCSE00001/SAVEDATA.BIN"), case.roundTrip())
+    }
+
+    @Test
+    fun xbox360() {
+        val player = "E030000012345678"
+        val profile = "content/$player/FFFE07D1/00010000/$player/Account"
+        listOf("xendroid", "xenia_edge").forEach { layout ->
+            val case =
+                Case(
+                    layout,
+                    id("xbox360", "4D5307E6"),
+                    id("xbox360", "4D530919"),
+                    install = { it.put(profile, ByteArray(ACCOUNT_SIZE)) },
+                ) { root, saves ->
+                    saves.forEach { (of, fill) ->
+                        val folder = "content/$player/${of.saveId}"
+                        root.fill("$folder/00000001/SaveGame/data.bin", fill)
+                        root.put("$folder/Headers/00000001/SaveGame.header", ByteArray(HEADER_SIZE))
+                    }
+                }
+            assertEquals(2, case.roundTrip().size, layout)
+        }
+    }
+
+    /** Sigil would give the saves of other games to this one, and say so only afterwards. */
+    @Test
+    fun aCardOfOtherGamesIsNotRestored() {
+        val own =
+            OwnSavesRestorer(restorer) { card -> collector.cardIds("", "", card.path) }
+        val sharedCard = sharedPs1("psxlab/cards/card1.mcd")
+        val case = Case("armsx1", ff7, crash, put = sharedCard)
+        val root = File(work, "others").apply { mkdirs() }
+        case.put(case, root, mapOf(ff7 to 1, crash to 2))
+        case.collect(root, "crash", crash)
+        case.collect(root, "ff7")
+        val before = File(root, "psxlab/cards/card1.mcd").readBytes()
+        val request = RestoreRequest(case.request(root), overwriteLocal = true)
+        val refused = assertIs<RestoreResult.Refused>(own.restore(request, File(work, "crash")))
+        assertEquals("NOT_FOUND", refused.why.message)
+        assertTrue(before.contentEquals(File(root, "psxlab/cards/card1.mcd").readBytes()))
+        assertIs<RestoreResult.Restored>(own.restore(request, File(work, "ff7")))
+    }
+
     private val psp = id("psp", "ULUS10041") to id("psp", "ULUS10064")
 
     private fun pspFolders(root: String): Case.(File, Map<GameIdentity, Byte>) -> Unit =
@@ -435,6 +524,10 @@ class SigilRoundTripDeviceTest {
     private companion object {
         /** What a US game's save name starts with on a PlayStation card, before its serial. */
         const val SAVE_PREFIX = "BA"
+
+        /** The sizes of an Xbox 360 profile and of a save's header. */
+        const val ACCOUNT_SIZE = 0x17C
+        const val HEADER_SIZE = 0x148
         val ZEROS = "0".repeat(32)
         val CONSOLE = "sdmc/Nintendo 3DS/$ZEROS/$ZEROS"
 

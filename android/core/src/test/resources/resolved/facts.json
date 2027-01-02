@@ -26,6 +26,91 @@
    "[]"
   ]
  },
+ "aenu.aps3e.premium": {
+  "name": "aPS3e Premium",
+  "layout": "aps3e",
+  "platforms": [
+   "ps3"
+  ],
+  "extensions": {
+   "ps3": [
+    "iso",
+    "pkg"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[PS3_GAME/PARAM.SFO, PARAM.SFO]",
+   "[dev_hdd0/game]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.antutu.ABenchMark": {
+  "name": "Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/com.antutu.ABenchMark/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "com.antutu.benchmark.full": {
+  "name": "Iron Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/com.antutu.benchmark.full/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
  "com.armsx2": {
   "name": "ARMSX2",
   "layout": "pcsx2_standalone",
@@ -144,6 +229,35 @@
    "[]"
   ]
  },
+ "com.flycast.emulator": {
+  "name": "Flycast",
+  "layout": "flycast_standalone",
+  "platforms": [
+   "dreamcast"
+  ],
+  "extensions": {
+   "dreamcast": [
+    "gdi",
+    "cdi",
+    "chd",
+    "cue"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+?)(?:_(?=\\d))?(?<slot>(?<=_)\\d{1,2}|)\\.state$, id=CONTENT_STEM)]",
+   "com.flycast.emulator",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "GameSettingsFiles(folder=, naming=SERIAL, moves=[], shipped=null, gameList=null, sectionsIn={above_root}/emu.cfg)",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
  "com.github.stenzek.duckstation": {
   "name": "DuckStation",
   "layout": "duckstation",
@@ -157,7 +271,8 @@
     "m3u",
     "iso",
     "pbp",
-    "ecm"
+    "ecm",
+    "bin"
    ]
   },
   "rest": [
@@ -168,6 +283,33 @@
    "[]",
    "Plain",
    "GameSettingsFiles(folder=gamesettings, naming=SERIAL, moves=[GameMove(file=memcards/shared_card_1.mcd, section=MemoryCards, key=Card1Path, relativeTo=memcards), GameMove(file=memcards/shared_card_2.mcd, section=MemoryCards, key=Card2Path, relativeTo=memcards)], shipped=null, gameList=null, sectionsIn=null)",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.izzy2lost.x1box": {
+  "name": "X1 BOX",
+  "layout": "x1box",
+  "platforms": [
+   "xbox"
+  ],
+  "extensions": {
+   "xbox": [
+    "iso",
+    "xiso"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
    "null",
    "[]",
    "[]",
@@ -216,6 +358,34 @@
    "[]"
   ]
  },
+ "com.joeysretro.joey64": {
+  "name": "Joey64",
+  "layout": "mupen64plus_next",
+  "platforms": [
+   "n64"
+  ],
+  "extensions": {
+   "n64": [
+    "n64",
+    "z64",
+    "v64"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "com.joeysretro.joey64",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file={app_data}/shared_prefs/data_folder.xml, placeKey=null, places={}, place=CHOSEN, folderKey=tree, chosenSubfolder=saves, unchosen=APP, appFolder={app_data}/files/saves, appStates=null, movesOut=false, otherLayout=null, stateLocationKey=null, searchDirsKey=null, profile=null, cores={n64=PlatformCore(layout=mupen64plus_next, states=states, orNewer=[], orElse=null, other=null)}, workingCopies=WorkingCopies(stamps={app_data}/shared_prefs/srm_sync.xml, formatKey=format|, format=retroarch), search=null, name=GAME_FILE, archives=true))",
+   "null",
+   "null",
+   "[]",
+   "[n64]",
+   "null",
+   "[]"
+  ]
+ },
  "com.miHoYo.Yuanshen": {
   "name": "Eden",
   "layout": "eden",
@@ -245,6 +415,35 @@
    "[0400]"
   ]
  },
+ "com.miHoYo.Yuanshen.nightly": {
+  "name": "Eden Optimized Nightly",
+  "layout": "eden",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/com.miHoYo.Yuanshen.nightly/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
  "com.nanodata.armsx": {
   "name": "ARMSX1",
   "layout": "armsx1",
@@ -267,6 +466,62 @@
    "[]",
    "[]",
    "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.pokedaisy.app": {
+  "name": "PokeDaisy",
+  "layout": "mgba_standalone",
+  "platforms": [
+   "gba",
+   "gb",
+   "gbc",
+   "nds",
+   "3ds",
+   "gamecube"
+  ],
+  "extensions": {
+   "gba": [
+    "gba"
+   ],
+   "gb": [
+    "gb"
+   ],
+   "gbc": [
+    "gbc"
+   ],
+   "nds": [
+    "nds"
+   ],
+   "3ds": [
+    "3ds",
+    "cci",
+    "cxi",
+    "zcci",
+    "bcci",
+    "bcxi"
+   ],
+   "gamecube": [
+    "iso",
+    "gcm",
+    "gcz",
+    "rvz",
+    "wia",
+    "ciso"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file={app_data}/shared_prefs/pokedaisy.xml, placeKey=null, places={}, place=APP, folderKey=null, chosenSubfolder=null, unchosen=BESIDE_GAME, appFolder={root}/saves, appStates=null, movesOut=false, otherLayout=null, stateLocationKey=null, searchDirsKey=null, profile=null, cores={gba=PlatformCore(layout=mgba_standalone, states=null, orNewer=[], orElse=mgba, other=null), gb=PlatformCore(layout=mgba_standalone, states=null, orNewer=[], orElse=mgba, other=null), gbc=PlatformCore(layout=mgba_standalone, states=null, orNewer=[], orElse=mgba, other=null), nds=PlatformCore(layout=melonds, states=null, orNewer=[], orElse=libretro, other=null)}, workingCopies=null, search=SaveSearch(ownKey=romsavedir_, chosenKey=saves_dir_override, moreKey=extra_save_dirs, besideFirst=[nds]), name=GAME_FILE, archives=false))",
    "null",
    "null",
    "[]",
@@ -367,6 +622,97 @@
   ]
  },
  "com.retroarch.aarch64": {
+  "name": "RetroArch",
+  "layout": "libretro",
+  "platforms": [
+   "gb",
+   "gbc",
+   "gba",
+   "n64",
+   "nds",
+   "genesis",
+   "32x",
+   "sms",
+   "gamegear",
+   "segacd",
+   "psx",
+   "psp",
+   "saturn",
+   "dreamcast"
+  ],
+  "extensions": {
+   "gb": [
+    "gb"
+   ],
+   "gbc": [
+    "gbc"
+   ],
+   "gba": [
+    "gba"
+   ],
+   "n64": [
+    "n64",
+    "z64",
+    "v64"
+   ],
+   "nds": [
+    "nds"
+   ],
+   "genesis": [
+    "md",
+    "gen",
+    "smd"
+   ],
+   "32x": [
+    "32x"
+   ],
+   "sms": [
+    "sms"
+   ],
+   "gamegear": [
+    "gg"
+   ],
+   "segacd": [
+    "cue",
+    "chd"
+   ],
+   "psx": [
+    "cue",
+    "chd",
+    "pbp",
+    "m3u"
+   ],
+   "psp": [
+    "iso",
+    "cso",
+    "pbp"
+   ],
+   "saturn": [
+    "cue",
+    "chd"
+   ],
+   "dreamcast": [
+    "gdi",
+    "cdi",
+    "chd"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d*)$, id=CONTENT_STEM)]",
+   "retroarch",
+   "false",
+   "[]",
+   "[]",
+   "PerCore",
+   "null",
+   "null",
+   "[]",
+   "[gb, gbc, gba, n64, nds, genesis, 32x, sms, gamegear]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.retroarch.quest": {
   "name": "RetroArch",
   "layout": "libretro",
   "platforms": [
@@ -575,6 +921,217 @@
    "[]"
   ]
  },
+ "com.sbro.emucorex": {
+  "name": "EmuCoreX",
+  "layout": "pcsx2_standalone",
+  "platforms": [
+   "ps2"
+  ],
+  "extensions": {
+   "ps2": [
+    "iso",
+    "chd",
+    "cso",
+    "zso",
+    "gz",
+    "bin",
+    "cue"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "com.sbro.emucorex",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "GameSettingsFiles(folder=gamesettings, naming=SERIAL_CRC, moves=[], shipped=null, gameList=null, sectionsIn=null)",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.seedlessds.app": {
+  "name": "SeedlessDS",
+  "layout": "desmume",
+  "platforms": [
+   "nds"
+  ],
+  "extensions": {
+   "nds": [
+    "nds"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$, id=CONTENT_STEM)]",
+   "com.seedlessds.app",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file={app_data}/shared_prefs/seedless_config{settings}.xml, placeKey=_SaveLocation, places={1=APP, 2=CHOSEN}, place=BESIDE_GAME, folderKey=_SaveFolder, chosenSubfolder=null, unchosen=APP, appFolder={app_data}/files/SeedlessDS/user{profile}/backup, appStates=savestates, movesOut=true, otherLayout=OtherLayout(key=_RawSavFormat, layout=melonds, perGame=PerGamePrefs(folder={app_data}/shared_prefs, name=pg{settings}_{game}.xml, onKey=_HasPerGame)), stateLocationKey=null, searchDirsKey=null, profile=SaveProfile(file={app_data}/shared_prefs/profiles.xml, key=_current, first=Default, folder=p, settings=__), cores={}, workingCopies=null, search=null, name=GAME_FILE, archives=true))",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.seedlessds.app.playstore": {
+  "name": "SeedlessDS",
+  "layout": "desmume",
+  "platforms": [
+   "nds"
+  ],
+  "extensions": {
+   "nds": [
+    "nds"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)_(?<slot>\\d{1,2})\\.dss$, id=CONTENT_STEM)]",
+   "com.seedlessds.app.playstore",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file={app_data}/shared_prefs/seedless_config{settings}.xml, placeKey=_SaveLocation, places={1=APP, 2=CHOSEN}, place=BESIDE_GAME, folderKey=_SaveFolder, chosenSubfolder=null, unchosen=APP, appFolder={app_data}/files/SeedlessDS/user{profile}/backup, appStates=savestates, movesOut=true, otherLayout=OtherLayout(key=_RawSavFormat, layout=melonds, perGame=PerGamePrefs(folder={app_data}/shared_prefs, name=pg{settings}_{game}.xml, onKey=_HasPerGame)), stateLocationKey=null, searchDirsKey=null, profile=SaveProfile(file={app_data}/shared_prefs/profiles.xml, key=_current, first=Default, folder=p, settings=__), cores={}, workingCopies=null, search=null, name=GAME_FILE, archives=true))",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.swordfish.lemuroid": {
+  "name": "Lemuroid",
+  "layout": "libretro",
+  "platforms": [
+   "gb",
+   "gbc",
+   "gba",
+   "n64",
+   "nds",
+   "genesis",
+   "sms",
+   "gamegear",
+   "segacd",
+   "psx"
+  ],
+  "extensions": {
+   "gb": [
+    "gb"
+   ],
+   "gbc": [
+    "gbc"
+   ],
+   "gba": [
+    "gba"
+   ],
+   "n64": [
+    "n64",
+    "z64"
+   ],
+   "nds": [
+    "nds"
+   ],
+   "genesis": [
+    "md",
+    "gen",
+    "smd"
+   ],
+   "sms": [
+    "sms"
+   ],
+   "gamegear": [
+    "gg"
+   ],
+   "segacd": [
+    "cue",
+    "chd"
+   ],
+   "psx": [
+    "cue",
+    "chd",
+    "pbp",
+    "m3u"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.[^.]+\\.slot(?<slot>[1-4])$, id=CONTENT_STEM)]",
+   "com.swordfish.lemuroid",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file=null, placeKey=null, places={}, place=APP, folderKey=null, chosenSubfolder=null, unchosen=BESIDE_GAME, appFolder={android_data}/files/saves, appStates=null, movesOut=false, otherLayout=null, stateLocationKey=null, searchDirsKey=null, profile=null, cores={gb=PlatformCore(layout=gambatte, states=states/gambatte, orNewer=[], orElse=null, other=null), gbc=PlatformCore(layout=gambatte, states=states/gambatte, orNewer=[], orElse=null, other=null), gba=PlatformCore(layout=mgba, states=states/mgba, orNewer=[], orElse=null, other=null), n64=PlatformCore(layout=mupen64plus_next, states=states/mupen64plus_next_gles3, orNewer=[], orElse=null, other=null), nds=PlatformCore(layout=libretro, states=null, orNewer=[desmume], orElse=melonds, other=OtherCore(folder={app_data}/files/harmony_prefs/harmony_options, key=pref_key_core_selection_nds, value=desmume, layout=desmume)), genesis=PlatformCore(layout=genesis_plus_gx, states=states/genesis_plus_gx, orNewer=[], orElse=null, other=null), sms=PlatformCore(layout=genesis_plus_gx, states=states/genesis_plus_gx, orNewer=[], orElse=null, other=null), gamegear=PlatformCore(layout=genesis_plus_gx, states=states/genesis_plus_gx, orNewer=[], orElse=null, other=null), segacd=PlatformCore(layout=genesis_plus_gx, states=states/genesis_plus_gx, orNewer=[], orElse=null, other=null), psx=PlatformCore(layout=pcsx_rearmed, states=states/pcsx_rearmed, orNewer=[], orElse=null, other=null)}, workingCopies=null, search=null, name=GAME_FILE, archives=false))",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.virtualapplications.play": {
+  "name": "Play!",
+  "layout": "play",
+  "platforms": [
+   "ps2"
+  ],
+  "extensions": {
+   "ps2": [
+    "iso",
+    "mds",
+    "isz",
+    "cso",
+    "cue",
+    "chd"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=states, pattern=(?<id>.+)\\.st(?<slot>\\d+)\\.zip, id=DISC_SERIAL)]",
+   "com.virtualapplications.play",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "com.xboxmali.emulator.debug": {
+  "name": "Xbox-Mali",
+  "layout": "hakux",
+  "platforms": [
+   "xbox"
+  ],
+  "extensions": {
+   "xbox": [
+    "iso",
+    "xiso"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
  "dev.asterwake.android": {
   "name": "Asterwake",
   "layout": "peanuts",
@@ -585,7 +1142,10 @@
   "extensions": {
    "switch": [
     "nup",
-    "nsp"
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
    ]
   },
   "rest": [
@@ -599,7 +1159,7 @@
    "null",
    "[UnreadSaves(pattern=saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+, note=Asterwake has saves of more than one user. SaveHalla backs up the first user's only.)]",
    "[]",
-   "null",
+   "/data/data/dev.asterwake.android/no_backup/prod.keys",
    "[]"
   ]
  },
@@ -626,6 +1186,63 @@
    "null",
    "null",
    "[UnreadSaves(pattern=saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+, note=Banana Native has saves of more than one user. SaveHalla backs up the first user's only.)]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "dev.bananative.app": {
+  "name": "Banana Native",
+  "layout": "peanuts",
+  "platforms": [
+   "switch-2",
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nup",
+    "nsp"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[UnreadSaves(pattern=saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+, note=Banana Native has saves of more than one user. SaveHalla backs up the first user's only.)]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "dev.dfd.fractal": {
+  "name": "Fractal",
+  "layout": "cemu",
+  "platforms": [
+   "wiiu"
+  ],
+  "extensions": {
+   "wiiu": [
+    "wua",
+    "wux",
+    "wud",
+    "rpx"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
    "[]",
    "null",
    "[]"
@@ -689,6 +1306,35 @@
    "[0400]"
   ]
  },
+ "dev.eden.eden_nightly": {
+  "name": "Eden",
+  "layout": "eden",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.eden.eden_nightly/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
  "dev.igawa6.edenduo": {
   "name": "Eden Duo",
   "layout": "eden",
@@ -715,6 +1361,35 @@
    "[]",
    "[]",
    "/storage/emulated/0/Android/data/dev.igawa6.edenduo/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.ironlemon.ironlemon_emulator": {
+  "name": "Iron Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.ironlemon.ironlemon_emulator/files/keys/prod.keys",
    "[0400]"
   ]
  },
@@ -747,6 +1422,209 @@
    "[0400]"
   ]
  },
+ "dev.legacy.eden_emulator.nightly": {
+  "name": "Eden Legacy Nightly",
+  "layout": "eden",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.legacy.eden_emulator.nightly/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.legacy.lemon_emulator": {
+  "name": "Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.legacy.lemon_emulator/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.lemon.lemon_emulator": {
+  "name": "Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.lemon.lemon_emulator.experimental": {
+  "name": "Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.experimental/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.lemon.lemon_emulator.lite": {
+  "name": "Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.lite/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.lemon.lemon_emulator.nightly": {
+  "name": "Lemon",
+  "layout": "lemon",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/dev.lemon.lemon_emulator.nightly/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "dev.nxnative.android.mali": {
+  "name": "Valhall Native",
+  "layout": "peanuts",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci",
+    "nsz",
+    "xcz"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[UnreadSaves(pattern=saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+, note=Valhall Native has saves of more than one user. SaveHalla backs up the first user's only.)]",
+   "[]",
+   "/data/data/dev.nxnative.android.mali/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
  "dev.nxnative.android.peanuts": {
   "name": "Peanuts Native",
   "layout": "peanuts",
@@ -774,6 +1652,115 @@
    "[]",
    "/data/data/dev.nxnative.android.peanuts/files/keys/prod.keys",
    "[0400]"
+  ]
+ },
+ "dev.nxnative.android.thormesh": {
+  "name": "Alpine",
+  "layout": "peanuts",
+  "platforms": [
+   "switch-2",
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nup",
+    "nsp"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[UnreadSaves(pattern=saves/[0-9A-Fa-f]{16}_user_[0-9a-f]{32}/.+, note=Alpine has saves of more than one user. SaveHalla backs up the first user's only.)]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "dev.vitanative.library": {
+  "name": "Vita Native",
+  "layout": "vitanative",
+  "platforms": [
+   "psvita"
+  ],
+  "extensions": {
+   "psvita": [
+    "vpk"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[fs/app0/sce_sys/param.sfo]",
+   "[games]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "emu.x360mobile.com": {
+  "name": "X360 Mobile",
+  "layout": "xenia_edge",
+  "platforms": [
+   "xbox360"
+  ],
+  "extensions": {
+   "xbox360": [
+    "iso",
+    "xex",
+    "zar"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "fr.portnatif.ctrnative": {
+  "name": "ctrnative",
+  "layout": "azahar",
+  "platforms": [
+   "3ds"
+  ],
+  "extensions": {
+   "3ds": [
+    "3ds",
+    "cci"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
   ]
  },
  "info.cemu.cemu": {
@@ -805,6 +1792,64 @@
    "[]"
   ]
  },
+ "io.github.exaltds": {
+  "name": "3comp",
+  "layout": "azahar",
+  "platforms": [
+   "3ds"
+  ],
+  "extensions": {
+   "3ds": [
+    "3ds",
+    "cci",
+    "cia",
+    "zcci",
+    "zcia"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "io.github.gopher64.gopher64": {
+  "name": "Gopher64",
+  "layout": "mupen64plus_standalone",
+  "platforms": [
+   "n64"
+  ],
+  "extensions": {
+   "n64": [
+    "n64",
+    "z64",
+    "v64"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.state(?<slot>\\d+)$, id=CONTENT_STEM)]",
+   "io.github.gopher64.gopher64",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file=null, placeKey=null, places={}, place=APP, folderKey=null, chosenSubfolder=null, unchosen=BESIDE_GAME, appFolder={android_data}/files/data/saves, appStates=states, movesOut=false, otherLayout=null, stateLocationKey=null, searchDirsKey=null, profile=null, cores={}, workingCopies=null, search=null, name=N64_HASH, archives=true))",
+   "null",
+   "null",
+   "[]",
+   "[n64]",
+   "null",
+   "[]"
+  ]
+ },
  "io.github.lime3ds.android": {
   "name": "Azahar",
   "layout": "azahar",
@@ -821,12 +1866,84 @@
     "z3ds",
     "zcci",
     "zcxi",
-    "zcia"
+    "zcia",
+    "bcci",
+    "bcxi"
    ]
   },
   "rest": [
    "[StateRule(folder=states, pattern=^(?<id>[0-9A-F]{16})\\.(?<slot>\\d{2})\\.cst$, id=TITLE_ID)]",
    "io.github.lime3ds.android",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "io.github.maddex712.wiids": {
+  "name": "WiiDS",
+  "layout": "dolphin_standalone",
+  "platforms": [
+   "wii",
+   "gamecube"
+  ],
+  "extensions": {
+   "wii": [
+    "iso",
+    "wbfs",
+    "gcz",
+    "ciso",
+    "wia",
+    "rvz"
+   ],
+   "gamecube": [
+    "iso",
+    "gcm",
+    "gcz",
+    "rvz",
+    "wia",
+    "ciso"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "InParts",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "io.github.pocketnative": {
+  "name": "Pocket Native",
+  "layout": "azahar",
+  "platforms": [
+   "3ds"
+  ],
+  "extensions": {
+   "3ds": [
+    "3ds",
+    "cci",
+    "cia",
+    "zcci",
+    "zcia"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
    "false",
    "[]",
    "[]",
@@ -855,7 +1972,9 @@
     "z3ds",
     "zcci",
     "zcxi",
-    "zcia"
+    "zcia",
+    "bcci",
+    "bcxi"
    ]
   },
   "rest": [
@@ -865,6 +1984,85 @@
    "[]",
    "[]",
    "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "io.wip.pico8": {
+  "name": "PICO-8",
+  "layout": "pico8",
+  "platforms": [
+   "pico"
+  ],
+  "extensions": {
+   "pico": [
+    "p8",
+    "p8.png"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "me.magnum.melonds": {
+  "name": "melonDS",
+  "layout": "melonds",
+  "platforms": [
+   "nds"
+  ],
+  "extensions": {
+   "nds": [
+    "nds"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "melonds",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file={app_data}/shared_prefs/{package}_preferences.xml, placeKey=use_rom_dir, places={false=CHOSEN}, place=BESIDE_GAME, folderKey=sram_dir, chosenSubfolder=null, unchosen=BESIDE_GAME, appFolder={android_data}/files/saves, appStates=null, movesOut=false, otherLayout=OtherLayout(key=save_file_use_srm_extension, layout=libretro, perGame=null), stateLocationKey=save_state_location, searchDirsKey=rom_search_dirs, profile=null, cores={}, workingCopies=null, search=null, name=GAME_FILE, archives=true))",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "me.magnum.melonds.nightly": {
+  "name": "melonDS",
+  "layout": "melonds",
+  "platforms": [
+   "nds"
+  ],
+  "extensions": {
+   "nds": [
+    "nds"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=, pattern=^(?<id>.+)\\.ml(?<slot>\\d)$, id=CONTENT_STEM)]",
+   "melonds",
+   "false",
+   "[]",
+   "[]",
+   "FileNamed(saves=FileSaves(file={app_data}/shared_prefs/{package}_preferences.xml, placeKey=use_rom_dir, places={false=CHOSEN}, place=BESIDE_GAME, folderKey=sram_dir, chosenSubfolder=null, unchosen=BESIDE_GAME, appFolder={android_data}/files/saves, appStates=null, movesOut=false, otherLayout=OtherLayout(key=save_file_use_srm_extension, layout=libretro, perGame=null), stateLocationKey=save_state_location, searchDirsKey=rom_search_dirs, profile=null, cores={}, workingCopies=null, search=null, name=GAME_FILE, archives=true))",
    "null",
    "null",
    "[]",
@@ -951,6 +2149,33 @@
    "[]"
   ]
  },
+ "net.rpcsx": {
+  "name": "RPCSX",
+  "layout": "rpcs3",
+  "platforms": [
+   "ps3"
+  ],
+  "extensions": {
+   "ps3": [
+    "iso",
+    "pkg"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[PS3_GAME/PARAM.SFO, PARAM.SFO]",
+   "[dev_hdd0/game]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
  "org.azahar_emu.azahar": {
   "name": "Azahar",
   "layout": "azahar",
@@ -967,7 +2192,9 @@
     "z3ds",
     "zcci",
     "zcxi",
-    "zcia"
+    "zcia",
+    "bcci",
+    "bcxi"
    ]
   },
   "rest": [
@@ -983,6 +2210,90 @@
    "[]",
    "null",
    "[]"
+  ]
+ },
+ "org.citra.emu": {
+  "name": "Citra MMJ",
+  "layout": "citra",
+  "platforms": [
+   "3ds"
+  ],
+  "extensions": {
+   "3ds": [
+    "3ds",
+    "cci",
+    "cxi",
+    "app",
+    "cia"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "org.citron.citron_emu": {
+  "name": "Citron Neo",
+  "layout": "citron",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/org.citron.citron_emu/files/keys/prod.keys",
+   "[0400]"
+  ]
+ },
+ "org.citron.citron_emu.ea": {
+  "name": "Citron Neo",
+  "layout": "citron",
+  "platforms": [
+   "switch"
+  ],
+  "extensions": {
+   "switch": [
+    "nsp",
+    "xci"
+   ]
+  },
+  "rest": [
+   "[]",
+   "null",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files/keys/prod.keys",
+   "[0400]"
   ]
  },
  "org.dolphinemu.dolphinemu": {
@@ -1101,6 +2412,59 @@
   "rest": [
    "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
    "ppsspp",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "org.ppsspp.ppsspplegacy": {
+  "name": "PPSSPP",
+  "layout": "ppsspp_standalone",
+  "platforms": [
+   "psp"
+  ],
+  "extensions": {
+   "psp": [
+    "iso",
+    "cso",
+    "chd",
+    "pbp"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=PSP/PPSSPP_STATE, pattern=^(?<id>[A-Z]{4}\\d{5})_\\d\\.\\d{2}_(?<slot>\\d+)\\.ppst$, id=TITLE_ID)]",
+   "ppsspp",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "null",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "org.scummvm.scummvm": {
+  "name": "ScummVM",
+  "layout": "scummvm",
+  "platforms": [
+   "scummvm"
+  ],
+  "extensions": {
+   "scummvm": []
+  },
+  "rest": [
+   "[]",
+   "null",
    "false",
    "[]",
    "[]",
@@ -1241,6 +2605,38 @@
   "rest": [
    "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
    "nethersx2",
+   "false",
+   "[]",
+   "[]",
+   "Plain",
+   "GameSettingsFiles(folder=gamesettings, naming=SERIAL_CRC, moves=[], shipped=null, gameList={app_data}/cache/gamelist.cache, sectionsIn=null)",
+   "null",
+   "[]",
+   "[]",
+   "null",
+   "[]"
+  ]
+ },
+ "xyz.aethersx2.tturnip": {
+  "name": "NetherSX2-Turnip",
+  "layout": "pcsx2_standalone",
+  "platforms": [
+   "ps2"
+  ],
+  "extensions": {
+   "ps2": [
+    "iso",
+    "chd",
+    "cso",
+    "zso",
+    "gz",
+    "bin",
+    "cue"
+   ]
+  },
+  "rest": [
+   "[StateRule(folder=sstates, pattern=^(?<id>[A-Z]{4}-\\d{5}) \\([0-9A-F]{8}\\)\\.(?<slot>\\d{2})\\.p2s$, id=TITLE_ID)]",
+   "nethersx2-turnip",
    "false",
    "[]",
    "[]",

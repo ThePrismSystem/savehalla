@@ -1,0 +1,119 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/dev.nxnative.android.mali/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  }
+ },
+ {
+  "name": "default folder /data/data/dev.nxnative.android.mali/files",
+  "folders": [
+   "/data/data/dev.nxnative.android.mali/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/dev.nxnative.android.mali/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/dev.nxnative.android.mali/files"
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/data/data/dev.nxnative.android.mali/files",
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  ],
+  "files": {
+   "/data/data/dev.nxnative.android.mali/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  }
+ },
+ {
+  "name": "global",
+  "folders": [
+   "/data/data/dev.nxnative.android.mali/files",
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  ],
+  "files": {
+   "/data/data/dev.nxnative.android.mali/shared_prefs/peanuts.xml": "<map><string name=\"save_dir\">/storage/1234-ABCD/moved0</string></map>",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files/saves/0100F2C0115B6000/0/file": "",
+   "/storage/1234-ABCD/moved0/0100000000010000/0/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files",
+   "redirects": {
+    "saves": "/storage/1234-ABCD/moved0",
+    "saves/0100F2C0115B6000": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files/saves/0100F2C0115B6000",
+    "saves/0100F2C0115B6000_device": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files/saves/0100F2C0115B6000_device"
+   }
+  }
+ },
+ {
+  "name": "a folder of a game",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  ],
+  "files": {
+   "/data/data/dev.nxnative.android.mali/shared_prefs/launcher.xml": "<map><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/own/</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files",
+   "redirects": {
+    "saves/0100F2C0115B6000": "/storage/1234-ABCD/own",
+    "saves/0100F2C0115B6000_device": "/storage/1234-ABCD/own_device"
+   }
+  }
+ },
+ {
+  "name": "all settings",
+  "folders": [
+   "/data/data/dev.nxnative.android.mali/files",
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/moved0",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  ],
+  "files": {
+   "/data/data/dev.nxnative.android.mali/shared_prefs/peanuts.xml": "<map><string name=\"save_dir\">/storage/1234-ABCD/moved0</string></map>",
+   "/data/data/dev.nxnative.android.mali/shared_prefs/launcher.xml": "<map><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/own/</string></map>",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files/saves/0100F2C0115B6000/0/file": "",
+   "/storage/1234-ABCD/moved0/0100000000010000/0/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files",
+   "redirects": {
+    "saves": "/storage/1234-ABCD/moved0",
+    "saves/0100F2C0115B6000": "/storage/1234-ABCD/own",
+    "saves/0100F2C0115B6000_device": "/storage/1234-ABCD/own_device"
+   }
+  }
+ },
+ {
+  "name": "all settings, without the SD card",
+  "folders": [
+   "/data/data/dev.nxnative.android.mali/files",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files"
+  ],
+  "files": {
+   "/data/data/dev.nxnative.android.mali/shared_prefs/peanuts.xml": "<map><string name=\"save_dir\">/storage/1234-ABCD/moved0</string></map>",
+   "/data/data/dev.nxnative.android.mali/shared_prefs/launcher.xml": "<map><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/own/</string></map>",
+   "/storage/emulated/0/Android/data/dev.nxnative.android.mali/files/saves/0100F2C0115B6000/0/file": ""
+  },
+  "found": {
+   "error": "Can't find Valhall Native's saves in /storage/1234-ABCD/moved0. Put back the SD card they're on, then sync again."
+  }
+ }
+]

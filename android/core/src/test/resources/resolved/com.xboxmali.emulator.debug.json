@@ -1,0 +1,32 @@
+[
+ {
+  "name": "default folder /data/data/com.xboxmali.emulator.debug/files/native/hdd/Partition1",
+  "folders": [
+   "/data/data/com.xboxmali.emulator.debug/files/native/hdd/Partition1",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/com.xboxmali.emulator.debug/files/native/hdd/Partition1/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/com.xboxmali.emulator.debug/files/native/hdd/Partition1"
+  }
+ },
+ {
+  "name": "games",
+  "folders": [
+   "/data/data/com.xboxmali.emulator.debug/files/native/hdd/Partition1",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/com.xboxmali.emulator.debug/shared_prefs/x1box_prefs.xml": "<map><string name=\"gamesFolders\">content://com.android.externalstorage.documents/tree/1234-ABCD%3AXbox&#10;content://com.android.externalstorage.documents/tree/primary%3AXbox</string></map>"
+  },
+  "found": {
+   "root": "/data/data/com.xboxmali.emulator.debug/files/native/hdd/Partition1",
+   "games": [
+    "/storage/1234-ABCD/Xbox",
+    "/storage/emulated/0/Xbox"
+   ]
+  }
+ }
+]

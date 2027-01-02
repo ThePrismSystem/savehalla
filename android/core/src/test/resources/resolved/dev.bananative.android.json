@@ -86,5 +86,39 @@
   "found": {
    "error": "Can't find Banana Native's saves in /storage/1234-ABCD/own. Put back the SD card they're on, then sync again."
   }
+ },
+ {
+  "name": "a folder for all games",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/Saves",
+   "/storage/1234-ABCD/Zelda",
+   "/storage/emulated/0/Android/data/dev.bananative.android/files"
+  ],
+  "files": {
+   "/data/data/dev.bananative.android/shared_prefs/launcher.xml": "<map><string name=\"folder_saves_root\">/storage/1234-ABCD/Saves</string><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/Zelda</string></map>"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/dev.bananative.android/files",
+   "redirects": {
+    "saves": "/storage/1234-ABCD/Saves",
+    "saves/0100F2C0115B6000": "/storage/1234-ABCD/Zelda",
+    "saves/0100F2C0115B6000_device": "/storage/1234-ABCD/Zelda_device"
+   }
+  }
+ },
+ {
+  "name": "a folder for all games, gone",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/Zelda",
+   "/storage/emulated/0/Android/data/dev.bananative.android/files"
+  ],
+  "files": {
+   "/data/data/dev.bananative.android/shared_prefs/launcher.xml": "<map><string name=\"folder_saves_root\">/storage/1234-ABCD/Saves</string><string name=\"folder_save_0100F2C0115B6000\">/storage/1234-ABCD/Zelda</string></map>"
+  },
+  "found": {
+   "error": "Can't find /storage/1234-ABCD/Saves, where Banana Native saves. Choose the folder again in Banana Native, then sync."
+  }
  }
 ]

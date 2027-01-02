@@ -1,0 +1,32 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/org.citron.citron_emu.ea/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files"
+  }
+ },
+ {
+  "name": "a save folder",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/1234-ABCD/C/nand/user/save",
+   "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files/config/config.ini": "[UI]\nPaths\\save_directory=/storage/1234-ABCD/Eden\n[Data%20Storage]\nglobal_custom_save_path=/storage/1234-ABCD/C/nand\n"
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/org.citron.citron_emu.ea/files",
+   "redirects": {
+    "nand/user/save": "/storage/1234-ABCD/C/nand/user/save"
+   }
+  }
+ }
+]

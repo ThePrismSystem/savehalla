@@ -1,0 +1,42 @@
+[
+ {
+  "name": "default folder /storage/emulated/0/Android/data/com.retroarch.quest/files",
+  "folders": [
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.retroarch.quest/files"
+  ],
+  "files": {
+   "/storage/emulated/0/Android/data/com.retroarch.quest/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.retroarch.quest/files"
+  }
+ },
+ {
+  "name": "default folder /data/data/com.retroarch.quest/files",
+  "folders": [
+   "/data/data/com.retroarch.quest/files",
+   "/storage/1234-ABCD"
+  ],
+  "files": {
+   "/data/data/com.retroarch.quest/files/x/file": ""
+  },
+  "found": {
+   "root": "/data/data/com.retroarch.quest/files"
+  }
+ },
+ {
+  "name": "both default folders",
+  "folders": [
+   "/data/data/com.retroarch.quest/files",
+   "/storage/1234-ABCD",
+   "/storage/emulated/0/Android/data/com.retroarch.quest/files"
+  ],
+  "files": {
+   "/data/data/com.retroarch.quest/files/x/file": ""
+  },
+  "found": {
+   "root": "/storage/emulated/0/Android/data/com.retroarch.quest/files"
+  }
+ }
+]
