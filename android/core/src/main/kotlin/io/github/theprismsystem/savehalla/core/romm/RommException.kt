@@ -62,13 +62,21 @@ sealed class RommException(
     /** Android doesn't trust the certificate of the server, so nothing was sent to it. */
     val isUntrusted: Boolean
         get() =
-            generateSequence(cause) { it.cause }.any {
+            cause?.let(::causes).orEmpty().any {
                 it is CertificateException || it is CertPathValidatorException || it is SSLPeerUnverifiedException
             }
 
     internal companion object {
         const val TOO_MANY = 429
         private const val SERVER_ERROR = 500
+
+        /**
+         * This failure and all below it. If a server has more than one address, OkHttp throws the first failure,
+         * and the others are suppressed in it.
+         */
+        private fun causes(e: Throwable): Sequence<Throwable> =
+            generateSequence(e) { it.cause }.flatMap { sequenceOf(it) + it.suppressed.asSequence().flatMap(::causes) }
+
         private val OK_CODES = 200..299
 
         /** Request Timeout, Too Early and Too Many Requests. */

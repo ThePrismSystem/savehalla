@@ -3,10 +3,12 @@ package io.github.theprismsystem.savehalla.core.romm
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import java.io.IOException
+import java.net.InetAddress
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -162,7 +164,7 @@ class RommRedirectTest {
                         RommClient(
                             secure.url("/"),
                             { null },
-                            OkHttpClient(),
+                            OkHttpClient.Builder().dns(closedFirst).build(),
                         ).heartbeat()
                     }
                 assertTrue(e.isUntrusted)
@@ -172,5 +174,8 @@ class RommRedirectTest {
 
     private companion object {
         const val TOKEN = "rmm_device_token"
+
+        /** A server with two addresses, where nothing listens on the first. */
+        val closedFirst = Dns { listOf(InetAddress.getByName("127.0.0.2"), InetAddress.getByName("127.0.0.1")) }
     }
 }
