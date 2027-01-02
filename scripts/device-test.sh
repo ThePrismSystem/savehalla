@@ -233,12 +233,18 @@ romm_has_save() {
 # Signs the release build that smoke_release started in to the RomM test server, and waits until it has
 # backed up a save. It reads the folders, the card file and the disc, and uploads, all after R8.
 sync_release() {
-  local work tries settings
+  local tries settings
+  if [[ -n "$(apk_of "$KNOWN_EMULATOR")" ]]; then
+    echo "$KNOWN_EMULATOR is installed on this device, so the release build's sync can't use its name" >&2
+    exit 1
+  fi
+  # Not local: the trap needs it after this function has ended.
   work="$(mktemp -d)"
+  trap 'stop_helper; rm -rf "$work"; "$ADB" uninstall "$RELEASE_PKG" >/dev/null' EXIT
   "$ROOT/scripts/test-disc.sh" "$work/$SYNC_DISC"
-  trap 'stop_helper; "$ADB" shell rm -rf "$SYNC_GAMES"; "$ADB" uninstall "$KNOWN_EMULATOR" >/dev/null; "$ADB" uninstall "$RELEASE_PKG" >/dev/null' EXIT
-  # Over the real emulator this fails, as its key is another.
   gradle :fake-emulator:installDebug "-Psavehalla.standIn=$KNOWN_EMULATOR"
+  # Only now, so that what it uninstalls is always the stand-in.
+  trap 'stop_helper; rm -rf "$work"; "$ADB" shell rm -rf "$SYNC_GAMES"; "$ADB" uninstall "$KNOWN_EMULATOR" >/dev/null; "$ADB" uninstall "$RELEASE_PKG" >/dev/null' EXIT
   "$ADB" shell mkdir -p "$SYNC_GAMES"
   "$ADB" push "$work/$SYNC_DISC" "$SYNC_GAMES/" >/dev/null
 
@@ -258,7 +264,6 @@ sync_release() {
   wait_until "RomM takes the approval" approve_sign_in
   for tries in 1 2 3 4 5 6; do
     if wait_until "the release build's save is in RomM (try $tries)" romm_has_save "$work/save.gci"; then
-      rm -rf "$work"
       return 0
     fi
   done

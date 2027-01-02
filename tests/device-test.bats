@@ -124,6 +124,18 @@ screen_with() {
   [ "$status" -ne 0 ]
 }
 
+@test "sync_release leaves a device alone that has the real emulator" {
+  local calls="$BATS_TEST_TMPDIR/calls"
+  with_emulator() {
+    echo "$*" >>"$calls"
+    [ "$2" != pm ] || echo "package:/data/app/base.apk"
+  }
+  ADB=with_emulator run sync_release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"is installed on this device"* ]]
+  [ "$(cat "$calls")" = "shell pm path org.dolphinemu.dolphinemu" ]
+}
+
 @test "main refuses an argument it doesn't know" {
   ADB=false run main everything
   [ "$status" -eq 2 ]
