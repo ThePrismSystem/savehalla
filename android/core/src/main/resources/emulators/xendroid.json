@@ -42,12 +42,25 @@
       }
     ]
   },
+  "gameFolders": [
+    {
+      "file": "{app_data}/files/datastore/xendroid_prefs.preferences_pb",
+      "format": "datastore",
+      "key": "game_dir_paths"
+    },
+    {
+      "file": "{app_data}/files/datastore/xendroid_prefs.preferences_pb",
+      "format": "datastore",
+      "key": "game_dir_path"
+    }
+  ],
   "sources": [
     "emulator-core/src/main/java/xendroid/compose/Application.java: the storage root is getExternalFilesDir(\"compose\")",
     "argosy-sigil 2.0.0 docs/platforms/xbox360.md: layout xendroid, saves under content/<XUID>/<title id>/00000001/",
     "emulator-core/src/main/java/xendroid/compose/Application.java get_global_config_file: settings are xenia-canary.config.toml in the storage root, written by toml++",
     "xenia/kernel/xam/content_manager.cc and content_manager.h SelectContentRoot: [Storage] content_root_secondary is a second content root; a <XUID>/<title id>/<content type> folder is read from it while the content root has none",
     "xenia/app/xenia_main.cc: [Storage] content_root moves the content folder, below the storage root when relative; XenDroid's storage root is getExternalFilesDir(\"compose\") (Utils.get_storage_root_path)",
-    "xenia/kernel/title_id_utils.h and xenia/emulator.cc: content/<XUID>/FFFE07D1/00010000/<XUID> holds the profile of a player, with a file for each game played, and no save"
+    "xenia/kernel/title_id_utils.h and xenia/emulator.cc: content/<XUID>/FFFE07D1/00010000/<XUID> holds the profile of a player, with a file for each game played, and no save",
+    "app/src/main/java/xendroid/compose/data/PreferencesStore.kt and LibraryRoots.kt: the game folder is game_dir_path in the DataStore xendroid_prefs. XenDroid+ has more than one, in game_dir_paths with one in each line"
   ]
 }

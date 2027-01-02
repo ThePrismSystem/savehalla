@@ -593,12 +593,18 @@ class DefinitionFixturesTest {
 
     @Test
     fun asterwakeAndBananaNativeKeepPeanutsSaves() {
-        for ((id, pkg) in listOf("asterwake" to "dev.asterwake.android", "banana-native" to "dev.bananative.android")) {
+        val apps =
+            listOf(
+                "asterwake" to listOf("dev.asterwake.android"),
+                "banana-native" to listOf("dev.bananative.android", "dev.bananative.app"),
+            )
+        for ((id, packages) in apps) {
             val definition = definition(id)
-            assertEquals(listOf(pkg), definition.packages)
+            assertEquals(packages, definition.packages)
+            assertEquals(listOf("switch-2", "switch"), definition.platforms)
             assertEquals("peanuts", definition.layout)
             assertEquals(listOf("{android_data}/files", "{app_data}/files"), definition.saveRoot)
-            assertEquals(listOf("nup", "nsp"), definition.extensions["switch"])
+            assertEquals(listOf("nup", "nsp"), definition.extensions["switch"]?.take(2))
             assertEquals("folder_save_", definition.saveFolders?.perGame?.keyPrefix)
         }
     }

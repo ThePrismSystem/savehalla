@@ -6,8 +6,23 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SaveHalla now supports Iron Lemon, aPS3e Premium, Eden Optimized Nightly and Eden Legacy Nightly.
+- SaveHalla now finds the new version of Banana Native, which has a different package name.
+- SaveHalla now syncs Azahar and PokeDaisy games in `.bcci` and `.bcxi` files.
+- SaveHalla now syncs Asterwake games in `.xci`, `.nsz` and `.xcz` files.
+- SaveHalla now finds PlayStation games in `.bin` files without a `.cue` file for DuckStation.
+- SaveHalla now looks for games in the game folders that you chose in hakuX, XenDroid and XenDroid+.
+
 ### Fixed
 
+- If you chose one save folder for all games in Alpine or Banana Native, SaveHalla now uses the saves in it.
+  Before, it used the old saves in the folder of the app. If that folder is not there, SaveHalla now tells you.
+- If you chose a save folder in Citron Neo, SaveHalla now finds the users of Citron Neo too.
+- If DolphinCS has no access to all files, SaveHalla now uses the same save folder as DolphinCS.
+- If Pocket Native has not moved a save from an older version yet, SaveHalla now leaves that game alone and
+  tells you to open Pocket Native.
 - SaveHalla no longer puts the large game data of Monster Hunter Freedom Unite (Europe) and Metal Gear Solid:
   Peace Walker (USA) in the PSP save. After the update, it uploads the save of each of these games one more
   time, without this data. Update SaveHalla on all your devices before you sync these games again.
