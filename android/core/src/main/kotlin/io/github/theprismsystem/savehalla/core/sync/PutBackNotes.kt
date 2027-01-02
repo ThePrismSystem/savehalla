@@ -26,6 +26,11 @@ internal fun PutBacks.Done.note(): String? =
                 "syncs the game there. You find the save from before the restore in Status, under Older saves of the " +
                 "game."
         },
+        stopped(emulatorGone)?.let {
+            "$it, and its emulator was no longer on this device when SaveHalla tried to put back the save from " +
+                "before it. The save that is there now can be damaged, so check it in the game. You find the save " +
+                "from before the restore in Status, under Older saves of the game."
+        },
         stopped(onDrive)?.let {
             "$it. SaveHalla can't remove what it wrote to the Xbox drive, so restore the save again."
         },

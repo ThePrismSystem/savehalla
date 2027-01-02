@@ -21,6 +21,7 @@ import io.github.theprismsystem.savehalla.core.helper.RunningPackages
 import io.github.theprismsystem.savehalla.core.helper.Watch
 import io.github.theprismsystem.savehalla.core.helper.sees
 import io.github.theprismsystem.savehalla.core.helper.seesBeforeWrite
+import io.github.theprismsystem.savehalla.core.helper.seesBesides
 import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,7 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
                 // Other tests' running checks add their packages to the helper's watch, so only FAKE's presence counts.
                 assertTrue(FAKE in assertIs<RunningPackages>(session.call { Running(it) }.first).packages)
+                assertFalse(session.seesBesides(pid, setOf(FAKE)), "the held process counts as another one")
                 // The signal that stops it takes a moment to reach a process that is on a core.
                 while (state(pid) != "T") delay(POLL_MS)
                 // Held all along, and still once the helper would have let an unanswered start go.
@@ -94,6 +96,23 @@ class HelperHoldDeviceTest {
                 assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
                 assertEquals(pid, released.await().pid)
                 while (session.saveSize() == null) delay(POLL_MS)
+            }
+        }
+
+    /** Android logs the end of a process before it is gone, so the helper can still know the last one. */
+    @Test
+    fun aStartRightAfterAnEndIsTheOnlyProcess() =
+        runBlocking {
+            withTimeout(TIMEOUT_MS) {
+                repeat(QUICK_STARTS) {
+                    val held = next(session, EventType.HELD)
+                    shell("am start -n $FAKE/.WriteSavesActivity")
+                    val pid = held.await().pid
+                    assertIs<Ok>(session.call { Ack(it, FAKE, pid) }.first)
+                    assertFalse(session.seesBesides(pid, setOf(FAKE)), "the ended process counts as a running one")
+                    assertIs<Ok>(session.call { Resume(it, FAKE, pid) }.first)
+                    shell("am force-stop $FAKE")
+                }
             }
         }
 
@@ -152,6 +171,7 @@ class HelperHoldDeviceTest {
     private fun state(pid: Int): String = shell("cat /proc/$pid/stat").substringAfter(") ").take(1)
 
     private companion object {
+        const val QUICK_STARTS = 5
         const val TIMEOUT_MS = 30_000L
         const val PAST_ANSWER_MS = 4_000L
         const val POLL_MS = 200L

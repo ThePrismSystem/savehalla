@@ -178,10 +178,18 @@ abstract class ShareFixture {
     protected fun definitionOf(pkg: String) =
         definitions.single { it.id == pkg }.let { if (pkg == ARMS) it.copy(layout = layoutOfArms) else it }
 
+    /** The games that another emulator's stopped restore left half written, by package. */
+    protected val halfRestored = mutableMapOf<String, Set<String>>()
+
+    private fun left(
+        pkg: String,
+        game: String,
+    ) = GameKey(pkg, game) !in records.read().pendingPutBacks && game !in halfRestored[pkg].orEmpty()
+
     protected fun glance(pkg: String): LaunchGlance {
         val root = root(pkg)
         val targets =
-            games.filter { GameKey(pkg, it) !in records.read().pendingPutBacks }.map {
+            games.filter { left(pkg, it) }.map {
                 val name = File(it).nameWithoutExtension
                 val identity = GameIdentity("psx", name, name, name, 0).takeIf { pkg !in withoutId }
                 GameTarget(LocalGame(it, 0, 0, "psx", identity, null), 1, it)
@@ -223,6 +231,7 @@ abstract class ShareFixture {
                 emptyList(),
                 entries,
             ),
+            halfRestored[pkg].orEmpty(),
         )
     }
 

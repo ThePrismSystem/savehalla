@@ -3,7 +3,13 @@ package io.github.theprismsystem.savehalla.files
 import com.nendo.sigil.PosixFileAccess
 import com.nendo.sigil.SigilFileAccess
 import com.nendo.sigil.SigilFileEntry
+import io.github.theprismsystem.savehalla.core.helper.Hello
+import io.github.theprismsystem.savehalla.core.helper.HelperProtocol
 import io.github.theprismsystem.savehalla.core.sync.Redirects
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -72,6 +78,25 @@ class RedirectedFileAccessTest {
         assertEquals("new", File(global, "0100B/main").readText())
         access.remove(root.path, "saves/0100B/main")
         assertFalse(File(global, "0100B/main").exists())
+    }
+
+    @Test
+    fun aSaveFolderThatTheNewSaveLacksGoesThroughTheHelper() {
+        val pkg = "xyz.aethersx2.android"
+        val inHelper = "/storage/emulated/0/Android/data/$pkg/files"
+        val card = File(dir, "data/media/0/Android/data/$pkg/files/memcards/Mcd001.ps2")
+        val save = File(card, "BASLUS-1").apply { mkdirs() }
+        val helper = FakeHelper(dir, setOf(pkg), CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        try {
+            runBlocking { helper.session.call { Hello(it, HelperProtocol.VERSION, 1, listOf(pkg)) } }
+            val plain = RootFileAccess(helper.session)
+            val access = RedirectedFileAccess(Redirects(mapOf("memcards" to "$inHelper/memcards"))) { plain }
+            assertTrue(access.remove(inHelper, "memcards/Mcd001.ps2/BASLUS-1/"))
+            assertFalse(save.exists())
+            assertTrue(card.exists())
+        } finally {
+            helper.close()
+        }
     }
 
     @Test

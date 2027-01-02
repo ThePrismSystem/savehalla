@@ -35,6 +35,15 @@ class OpenAppsTest {
     }
 
     @Test
+    fun aProcessInUseIsNeitherCachedNorGone() {
+        assertEquals(true, apps.anyInUse(setOf(1, 3)))
+        assertEquals(false, apps.anyInUse(setOf(1, 4)))
+        // Android let go of it just now.
+        assertEquals(false, apps.anyInUse(setOf(99)))
+        assertEquals(false, apps.anyInUse(emptySet()))
+    }
+
+    @Test
     fun aCachedProcessWithoutAnActivityIsClosed() {
         assertEquals(emptySet(), open("org.left" to setOf(1)))
         assertEquals(emptySet(), open("org.left" to setOf(1, 4)))

@@ -146,7 +146,7 @@ class EmulatorSync(
         sharing.filter { it.second.isNotEmpty() }.forEach { (place, games) ->
             val cards = place.cards(collector)
             val snapshot = place.look(place.folders(collector), place.reach(access))
-            val (_, plan) = PlaceScan(stores, place, access, games, cards::ids).placed(snapshot, pkg)
+            val plan = PlaceScan(stores, place, access, games, cards::ids).placed(snapshot, pkg).plan
             games.forEach { files[it.game.path] = plan.filesOf(it) }
             if (snapshot.truncated || cards.unreadable.isNotEmpty()) isSure = false
         }
@@ -180,7 +180,11 @@ class EmulatorSync(
             val watch = WalkWatch(access)
             val run = place.runOf(place.definition.runOf(pkg, root, snapshot, watch, scanned.targets), games)
             val cut = watch.cut.firstOrNull()?.also { problem(unreadFolder(it)) }
-            if (cut == null) LaunchGlance(run, scanned.targets, profiled(run, scanned)) else null
+            if (cut == null) {
+                LaunchGlance(run, scanned.targets, profiled(run, scanned), scanned.halfRestored.keys)
+            } else {
+                null
+            }
         }
     }
 
@@ -323,7 +327,7 @@ class EmulatorSync(
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
         val told =
-            notes + listOfNotNull(byAbsenceNote(scanned.held)) + run.unreadNotes(snapshot.files) +
+            notes + stores.records.read().heldNotes(scanned, definitions) + run.unreadNotes(snapshot.files) +
                 listOfNotNull(result.fallback)
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told.joinToString(" ").ifEmpty { null })
     }

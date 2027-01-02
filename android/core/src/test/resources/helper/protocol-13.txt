@@ -9,7 +9,7 @@ read(id: kotlin.Long, path: kotlin.String, offset: kotlin.Long, length: kotlin.I
 readText(id: kotlin.Long, path: kotlin.String)
 remove(id: kotlin.Long, path: kotlin.String)
 resume(id: kotlin.Long, pkg: kotlin.String, pid: kotlin.Int)
-running(id: kotlin.Long, look: kotlin.collections.ArrayList<kotlin.String>, end: kotlin.Boolean)
+running(id: kotlin.Long, look: kotlin.collections.ArrayList<kotlin.String>, end: kotlin.Boolean, besides: kotlin.Int?)
 set-boot-line(id: kotlin.Long, enabled: kotlin.Boolean)
 stat(id: kotlin.Long, path: kotlin.String)
 stop(id: kotlin.Long)

@@ -139,7 +139,8 @@ class SafetyCopies(
      * first saw them, as [CopyAges] counts it, whatever the device's clock shows. Those in [pending] stay, as a
      * stopped restore still needs them. One from before a reset stays too: the player chose for how long back then.
      * A copy named with a time no clock should have shown gets the one of its age, so the list of
-     * older saves keeps its order.
+     * older saves keeps its order. One that is new here keeps its name for now: a restore can have begun since [pending]
+     * was read, and it finds its copy by that name.
      */
     fun prune(pending: Set<String> = emptySet()) {
         val now = now()
@@ -151,10 +152,11 @@ class SafetyCopies(
         val age = ages.of(known.map { it.first.name }, now)
         val keep = keepMs() ?: return
         known.filter { it.first.path !in pending }.forEach { (folder, atMs) ->
-            if (age.getValue(folder.name) >= keep) {
+            val ageMs = age.getValue(folder.name)
+            if (ageMs >= keep) {
                 folder.deleteRecursively()
-            } else if (now >= EARLIEST && atMs !in EARLIEST..now) {
-                val madeMs = maxOf(now - age.getValue(folder.name), EARLIEST)
+            } else if (ageMs >= IN_USE_MS && now >= EARLIEST && atMs !in EARLIEST..now) {
+                val madeMs = maxOf(now - ageMs, EARLIEST)
                 val named = freeName("$madeMs-${folder.name.substringAfter('-')}", folder.parentFile)
                 if (folder.renameTo(named)) ages.rename(folder.name, named.name)
             }
@@ -181,6 +183,9 @@ class SafetyCopies(
 
         /** How long a copy stays private after it is made. The restore it is for notes it well before. */
         const val SETTLED_MS = 60_000L
+
+        /** Far longer than a restore takes from its copy to the note of it. */
+        private const val IN_USE_MS = 60L * 60 * 1_000
 
         /** The start of 2025, before SaveHalla existed: a clock that shows an earlier time isn't set yet. */
         const val EARLIEST = 1_735_689_600_000L

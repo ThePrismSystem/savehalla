@@ -22,7 +22,7 @@ class HelperRequestHandlerTest {
     private val files = File(root, "data/data/org.pkg/files")
     private var watch: Watch? = null
     private var looked: Collection<String>? = null
-    private var ends: Boolean? = null
+    private var ends: Pair<Boolean, Int?>? = null
     private val held = mutableSetOf("org.pkg" to 7)
     private val resumed = mutableListOf<Pair<String, Int>>()
     private var overlays = 0
@@ -53,9 +53,10 @@ class HelperRequestHandlerTest {
                     override fun running(
                         look: Collection<String>,
                         end: Boolean,
+                        besides: Int?,
                     ) = setOf("org.pkg").also {
                         looked = look
-                        ends = end
+                        ends = end to besides
                     }
 
                     override fun ack(
@@ -290,6 +291,7 @@ class HelperRequestHandlerTest {
         override fun running(
             look: Collection<String>,
             end: Boolean,
+            besides: Int?,
         ) = emptySet<String>()
 
         override fun ack(
@@ -779,9 +781,9 @@ class HelperRequestHandlerTest {
     fun runningLooksAtTheNamedPackagesWithoutChangingTheWatch() {
         handler.handle(Running(8, listOf("org.emu")))
         assertEquals(listOf("org.emu"), looked)
-        assertEquals(false, ends)
-        handler.handle(Running(9, listOf("org.emu"), end = true))
-        assertEquals(true, ends)
+        assertEquals(false to null, ends)
+        handler.handle(Running(9, listOf("org.emu"), end = true, besides = 41))
+        assertEquals(true to 41, ends)
         assertNull(watch)
     }
 

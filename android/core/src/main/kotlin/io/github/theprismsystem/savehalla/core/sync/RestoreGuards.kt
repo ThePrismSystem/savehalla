@@ -15,14 +15,14 @@ import java.io.IOException
 /**
  * What a restore of [request]'s game must not write over in [pass]: a file that goes by another spelling, which
  * sigil takes for a missing one, one that the look at the folder missed, and the save of another maker's game.
- * Copies of those go in [folder]. Nor are the files at the paths [waiting], which still have to go back after another
- * game's restore stopped, and [namesakes], where this run restored the save of another game with the same ID.
+ * Copies of those go in [folder]. Nor are the files at the real paths [waiting], which still have to go back after
+ * another restore stopped, and [namesakes], where this run restored the save of another game with the same ID.
  */
 internal class RestoreGuards(
     private val pass: PullPass,
     private val request: CollectRequest,
     private val folder: File,
-    private val waiting: Set<String>,
+    private val waiting: Map<String, GameKey>,
     private val namesakes: Set<String>,
 ) {
     /** Thrown in place of a write. */
@@ -57,7 +57,7 @@ internal class RestoreGuards(
     ) {
         // After its first write, the file is the restore's own.
         if (written.put(at, path) != null) return
-        if (path in waiting) refuse(halfRestored(path.substringAfterLast('/')))
+        pass.halfRestored(listOf(path), waiting)?.let(::refuse)
         if (path in namesakes) refuse(ONE_SAVE)
         val isOthers = isOthers(at)
         if (request.game.platform !in FOLDER_SAVES && !isListed(at)) {
@@ -107,10 +107,6 @@ internal class RestoreGuards(
             "SaveHalla wrote nothing. Rename the file to $name, then sync again."
     }
 
-    private fun halfRestored(name: String) =
-        "A restore of another game stopped partway, and SaveHalla first has to put $name back. It tries that at each " +
-            "sync."
-
     private fun unseen(name: String) =
         "SaveHalla didn't see the file $name when it read the save folder of $app. The file can have saves of other " +
             "games, so SaveHalla wrote nothing. Sync again."
@@ -140,11 +136,31 @@ internal fun SafetyCopy.filesFor(
     return all.filterValues { !target.isGciOfOtherMaker(it) }
 }
 
-/** The full paths of the files that still have to go back after stopped restores of games other than [key]'s. */
-internal fun SyncRecords.waitingFiles(key: GameKey): Set<String> =
+/**
+ * The real paths of the files that still have to go back after stopped restores, apart from that of [key], each with
+ * the game of that restore. Those of every emulator count, as two can save in one folder.
+ */
+internal fun SyncRecords.waitingFiles(key: GameKey? = null): Map<String, GameKey> =
     pendingPutBacks
-        .filterKeys { it.pkg == key.pkg && it != key }
-        .values
-        .map { KeptCopy(File(it)) }
-        .flatMap { kept -> kept.whole()?.let { it.origins.values + kept.added() }.orEmpty() }
-        .toSet()
+        .filterKeys { it != key }
+        .flatMap { (of, copy) -> KeptCopy(File(copy)).realFiles().map { it to of } }
+        .toMap()
+
+/**
+ * The game whose restore left the file at [path] among those [waiting], or null. A copy of an earlier version only has
+ * the path of the layout.
+ */
+internal fun SaveRootAccess.waitsFor(
+    waiting: Map<String, GameKey>,
+    path: String,
+): GameKey? = waiting[path] ?: waiting[DocumentTree.real(realPath(path))]
+
+/** Why nothing may be written at [paths], full paths, when one of them is among the files [waiting] to go back. */
+internal fun PullPass.halfRestored(
+    paths: Collection<String>,
+    waiting: Map<String, GameKey>,
+): String? =
+    paths.firstOrNull { access.waitsFor(waiting, it) != null }?.let {
+        "A restore of this or another game stopped partway, and SaveHalla first has to put " +
+            "${it.substringAfterLast('/')} back. It tries that at each sync."
+    }

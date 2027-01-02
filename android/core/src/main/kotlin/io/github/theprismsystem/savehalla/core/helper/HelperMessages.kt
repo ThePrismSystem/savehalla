@@ -10,7 +10,7 @@ import java.io.IOException
 
 object HelperProtocol {
     /** Raised whenever a request or response changes shape, or what it holds. */
-    const val VERSION = 12
+    const val VERSION = 13
 }
 
 /** Requests from the app. The helper answers each with a [HelperResponse] carrying the same [id]. */
@@ -170,7 +170,7 @@ data class AllowOverlay(
  * Which watched emulators are open, also in the background, answered with [RunningPackages]. The helper starts
  * watching [look] first, so a helper that has only just started sees those packages' processes. It
  * changes no client's watch and no launch holds. With [end], for when saves are to be written now, a package in
- * [look] that closed but still has a process loses it.
+ * [look] that closed but still has a process loses it. The process [besides] doesn't count, as the helper holds it.
  */
 @Serializable
 @SerialName("running")
@@ -178,6 +178,7 @@ data class Running(
     override val id: Long,
     val look: List<String> = emptyList(),
     val end: Boolean = false,
+    val besides: Int? = null,
 ) : ControlRequest
 
 /**

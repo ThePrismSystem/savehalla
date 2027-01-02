@@ -17,6 +17,7 @@ internal data class Placement(
     val saves: String,
     val states: String,
     val options: Map<String, String>,
+    val loadsAutoState: Boolean = true,
 ) {
     /** Both folders sit below the group's root, so neither is the root itself. */
     fun group(
@@ -34,7 +35,9 @@ internal data class Placement(
         val root = if (shared == saves || shared == states) shared.substringBeforeLast('/') else shared
         val saveFolder = saves.removePrefix("$root/")
         val stateFolder = states.removePrefix("$root/")
-        val core = definition.copy(layout = core, states = definition.states.map { it.copy(folder = stateFolder) })
+        val rules =
+            definition.states.map { it.copy(folder = stateFolder, auto = it.auto.takeIf { loadsAutoState }) }
+        val core = definition.copy(layout = core, states = rules)
         val standsIn = standIns.any { states == it || states.startsWith("$it/") }
         return CoreGroup(core, root, saveFolder, paths, options, contents, standsIn)
     }
@@ -84,6 +87,7 @@ internal class Placer(
             saves,
             used.states.folderFor(content, library),
             if (older) options + CoreSaves.olderSaturn else options,
+            used.loadsAutoState,
         )
     }
 

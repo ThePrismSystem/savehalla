@@ -686,6 +686,7 @@ class PullRunnerTest : PullRunnerFixture() {
     @Test
     fun restoreCutOffByTheProcessDyingIsPutBackNext() {
         restorer.writes = "half written"
+        restorer.notes = File(root, gci(gshe)).path
         // An Error, unlike an exception, ends the restore without any handling, as a killed process does.
         restorer.dies = OutOfMemoryError("killed")
         assertFailsWith<OutOfMemoryError> { pullSave() }

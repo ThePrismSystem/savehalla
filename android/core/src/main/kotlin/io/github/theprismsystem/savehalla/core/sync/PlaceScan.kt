@@ -21,13 +21,22 @@ internal class Scanned(
     val settled: OneFilePerRom.Settled,
     /** Games with a save that waits, by path. */
     val held: Set<String> = emptySet(),
+    /** Games left out, by path, each with the game whose stopped restore left their files half written. */
+    val halfRestored: Map<String, GameKey> = emptyMap(),
 ) {
     /** This after a look that missed something: a file waits when another one of its game can have a save too. */
     fun partly(): Scanned {
         val held = settled.byAbsence
-        return Scanned(targets.filter { it.game.path !in held }, plan.without(held), settled, held)
+        return Scanned(targets.filter { it.game.path !in held }, plan.without(held), settled, held, halfRestored)
     }
 }
+
+/** Where the games' saves are. The [halfRestored] games, by path, are in neither [targets] nor [plan]. */
+internal class Placed(
+    val targets: List<GameTarget>,
+    val plan: BackupPlan,
+    val halfRestored: Map<String, GameKey>,
+)
 
 /** Places the matched games' saves in a snapshot of the save root and plans their backup. */
 internal class PlaceScan(
@@ -44,12 +53,13 @@ internal class PlaceScan(
         snapshot: SaveSnapshot,
         pkg: String,
     ): Scanned {
-        val (targets, plan) = placed(snapshot, pkg)
-        val settled = OneFilePerRom.settle(targets, plan::filesOf)
+        val placed = placed(snapshot, pkg)
+        val settled = OneFilePerRom.settle(placed.targets, placed.plan::filesOf)
         return Scanned(
-            targets.filter { it.game.path !in settled.leftOut },
-            plan.without(settled.leftOut),
+            placed.targets.filter { it.game.path !in settled.leftOut },
+            placed.plan.without(settled.leftOut),
             settled,
+            halfRestored = placed.halfRestored,
         )
     }
 
@@ -57,7 +67,7 @@ internal class PlaceScan(
     suspend fun placed(
         snapshot: SaveSnapshot,
         pkg: String,
-    ): Pair<List<GameTarget>, BackupPlan> {
+    ): Placed {
         // A game whose half-restored save is still waiting for its safety copy is left alone.
         val records = stores.records.read()
         val ready = matched.filter { GameKey(pkg, it.game.path) !in records.pendingPutBacks }
@@ -88,7 +98,9 @@ internal class PlaceScan(
             BackupPlanner {
                 access.sha256("${place.root}/$it")
             }.plan(definition, targets, located, snapshot, records.forPackage(pkg))
-        return targets to plan
+        val waiting = records.waitingFiles()
+        val half = plan.halfRestored(targets) { access.waitsFor(waiting, "${place.root}/$it") }
+        return Placed(targets.filter { it.game.path !in half }, plan.without(half.keys), half)
     }
 }
 

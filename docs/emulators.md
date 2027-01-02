@@ -603,7 +603,15 @@ SaveHalla does not scan these archives:
 - `.7z` archives that have a password
 - `.7z` archives that need more than 72 MB of memory to unpack
 
-SaveHalla does not back up RetroArch's automatic states (`.state.auto`).
+SaveHalla does not back up RetroArch's automatic states (`.state.auto`). If "Auto Load State" is on,
+RetroArch loads such a state at the start of a game, and the state hides a newer save. Thus, when SaveHalla
+puts another save in place, it moves the automatic state of that game to the backup of the earlier save. The
+Status screen then tells you. The state can have progress that is not in a save. To get the state back, restore
+that backup from Older saves. SaveHalla deletes the backup, with the state, after 30 days.
+
+SaveHalla reads "Auto Load State" from RetroArch's settings and override files. If it is off, SaveHalla leaves
+the automatic states alone. If the settings do not contain it, SaveHalla moves the state. If two games use the
+same names for their states, SaveHalla also leaves the states alone. Then turn off "Auto Load State" in RetroArch.
 
 RetroArch's own cloud sync can send saves to the RetroArch sync path of the same RomM server. In this
 case, SaveHalla does not sync RetroArch. Sigil 2.3.0 finds the saves of SNES, NES, PC Engine, Neo Geo

@@ -13,6 +13,12 @@ class OpenApps(
     private val adjOf: (Int) -> Int?,
     private val activities: () -> String?,
 ) {
+    /**
+     * Whether one of the processes [pids] is in use. A game can run in a process of its own, which goes on when Android
+     * ends the emulator's main one.
+     */
+    fun anyInUse(pids: Set<Int>): Boolean = pids.any { pid -> adjOf(pid)?.let { it < CACHED_ADJ } == true }
+
     /** The packages in [processes] that are open. One that can't be told counts as open. */
     fun of(processes: Map<String, Set<Int>>): Set<String> {
         val cached = processes.filterValues { pids -> pids.all { (adjOf(it) ?: 0) >= CACHED_ADJ } }.keys
