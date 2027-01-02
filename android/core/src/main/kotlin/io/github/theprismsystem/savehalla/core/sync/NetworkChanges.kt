@@ -17,6 +17,11 @@ class NetworkChanges(
         captive: Boolean,
         nowMs: Long,
     ): Boolean {
+        if (captive) {
+            // Android sees this only some seconds after it gave the network out, so that try was in vain.
+            current = null
+            triedAtMs = null
+        }
         if (captive || network == current) return false
         current = network
         val isSoon = triedAtMs?.let { nowMs - it < EVERY_MS } == true

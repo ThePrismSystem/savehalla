@@ -211,11 +211,43 @@ class EmulatorSyncGroupsTest : RetroArchSyncFixture() {
         val asked = Conflict(game.path, 9, raPkg, remoteId = 70)
         records.update { it.withConflict(asked) }
         cutFolders += "${ra.path}/saves/mGBA"
+        saves.clear()
         sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
         assertEquals(asked, records.read().conflicts[asked.key])
+        // The hidden save can be one of this game too, and the two would replace each other.
+        settings.update { it.copy(mode = SyncMode.BACKUP_ONLY) }
+        val cut = assertIs<SyncResult.Ran>(sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay()))
+        assertEquals(emptyList(), saves)
+        assertTrue("Quest (Europe) waits too" in cut.fallback.orEmpty(), cut.fallback)
         cutFolders.clear()
         sync(listOf(dolphin, retroarch), forPackage = raPkg, twoWay = twoWay())
         assertEquals(null, records.read().conflicts[asked.key])
+        assertEquals(1, saves.size)
+    }
+
+    /** As above, for two files in the folder of one core. */
+    @Test
+    fun aCutFolderHoldsBackTheOnlyFileOfAGameWithASave() {
+        val game = retroArchGame()
+        val copy = File(games, "Quest (Europe).gba").apply { writeText("rom 2") }
+        identities[copy.name] = quest
+        File(raData, "content_history.lpl").writeText(
+            listOf(game, copy).joinToString(",", "{\"items\":[", "]}") {
+                "{\"path\":\"${it.path}\",\"core_path\":\"/cores/mgba_libretro_android.so\"}"
+            },
+        )
+        write("saves/mGBA/Quest (USA).srm", under = ra)
+        raSync()
+        File(ra, "saves/mGBA/Quest (USA).srm").delete()
+        write("saves/mGBA/Quest (Europe).srm", under = ra)
+        saves.clear()
+        cutFolders += "${ra.path}/saves/mGBA"
+        val cut = assertIs<SyncResult.Ran>(raSync())
+        assertEquals(emptyList(), saves)
+        assertTrue("Quest (Europe) waits too" in cut.fallback.orEmpty(), cut.fallback)
+        cutFolders.clear()
+        raSync()
+        assertEquals(1, saves.size)
     }
 
     @Test

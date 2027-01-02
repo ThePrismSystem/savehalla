@@ -109,6 +109,14 @@ class EmulatorSyncPutBacksTest : EmulatorSyncFixture() {
     }
 
     @Test
+    fun theSyncThatFollowsTellsOfTheSave() {
+        cutOffRestore()
+        assertNull(runBlocking { WaitingPutBacks(stores, listOf(dolphin)).putBack(pkg, access, twoWay(), true) })
+        assertEquals("before the restore", File(root, gci).readText())
+        assertTrue("under Older saves" in assertIs<SyncResult.Ran>(sync(twoWay = twoWay())).fallback.orEmpty())
+    }
+
+    @Test
     fun aSaveWaitsWhileItsEmulatorRunsOrIsGone() {
         assertNull(putBack())
         cutOffRestore()

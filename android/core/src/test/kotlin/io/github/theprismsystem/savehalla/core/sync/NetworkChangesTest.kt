@@ -21,6 +21,15 @@ class NetworkChangesTest {
         assertTrue(changes.isWorthATry(AWAY, captive = false, nowMs = 1))
     }
 
+    /** Android hands out the network some seconds before it finds the sign-in page. */
+    @Test
+    fun aTryBeforeTheSignInPageShowedDoesntCount() {
+        val changes = NetworkChanges(null)
+        assertTrue(changes.isWorthATry(AWAY, captive = false, nowMs = 0))
+        assertFalse(changes.isWorthATry(AWAY, captive = true, nowMs = 1))
+        assertTrue(changes.isWorthATry(AWAY, captive = false, nowMs = 2))
+    }
+
     /** Each try starts the waits over, which would never grow on a device that hops between networks. */
     @Test
     fun aDeviceThatHopsIsNotTriedAtEachHop() {

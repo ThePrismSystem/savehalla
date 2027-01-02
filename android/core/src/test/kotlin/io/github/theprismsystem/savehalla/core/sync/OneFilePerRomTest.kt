@@ -55,7 +55,7 @@ class OneFilePerRomTest {
     @Test
     fun betweenEqualsTheOnlyOneWithSavesSyncs() {
         assertEquals(
-            OneFilePerRom.Settled(setOf("/a")),
+            OneFilePerRom.Settled(setOf("/a"), byAbsence = setOf("/b")),
             settle(target("/a") to emptySet(), target("/b") to setOf("b")),
         )
         assertEquals(OneFilePerRom.Settled(setOf("/b")), settle(target("/b") to emptySet(), target("/a") to emptySet()))

@@ -32,19 +32,31 @@ internal fun BackupPlan.withoutOld(
 
 /**
  * What of this plan goes up in two-way sync while it can't be weighed against what RomM has. States wait: RomM
- * keeps one per name, and a newer one there would be lost. So do the saves that the player is asked about. RomM
- * would refuse them, which takes away the question's details and the player's answer.
+ * keeps one per name, and a newer one there would be lost. So do the saves that the player is asked about, or has
+ * answered for, in whichever file the game is. RomM would refuse them, which takes away the question's details and
+ * the answer.
  */
 internal fun BackupPlan.unweighed(
     run: EmulatorRun,
     records: SyncRecords,
 ): BackupPlan {
+    val known = records.forPackage(run.pkg)
     val asked =
-        records.conflicts.keys
+        (records.conflicts.keys + records.answers.keys)
             .filter { it.statePath == null && it.game.pkg == run.pkg }
             .map { it.game.path }
-    val kept = withoutOld(run, records.forPackage(run.pkg))
-    return kept.copy(collect = kept.collect.filter { it.game.path !in asked }, states = emptyList())
+            .toSet()
+    val roms =
+        records.conflicts
+            .filterKeys { it.game.path in asked }
+            .values
+            .map { it.romId } +
+            asked.mapNotNull { known[it]?.romId }
+    val kept = withoutOld(run, known)
+    return kept.copy(
+        collect = kept.collect.filter { it.game.path !in asked && it.romId !in roms },
+        states = emptyList(),
+    )
 }
 
 /** The path of a state can change with its folder, so it goes by its file name, as in RomM. */

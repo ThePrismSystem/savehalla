@@ -59,9 +59,11 @@ internal class GroupedRun(
                 val moved = places.flatMap { it.redirects.outside(it.root) } + at.redirects.outside(root)
                 stores.noteFolders(pkg, places.map(SyncPlace::folder).toSet() + moved + root, runner.stop)
                 val settled = sync.settleAcross(places, all, pkg, access)
-                if (settled.isSure) stores.dropQuestions(pkg, settled.leftOut)
+                val isWhole = settled.isSure && short.isEmpty()
+                if (isWhole) stores.dropQuestions(pkg, settled.leftOut)
+                val held = if (isWhole) emptySet() else settled.byAbsence
                 val results = mutableListOf<SyncResult.Ran>()
-                val waiting = places.map { it.copy(leftOut = settled.leftOut, cut = short) }.iterator()
+                val waiting = places.map { it.copy(leftOut = settled.leftOut + held, cut = short) }.iterator()
                 // A core that stops (signed out, retry, a question) stops the rest, which would only hear the same.
                 while (waiting.hasNext() && isOn() && results.all { it.outcome is BackupOutcome.Done }) {
                     results += waiting.next().let { sync.backUp(it, pkg, it.reach(access), runner) }
@@ -69,6 +71,7 @@ internal class GroupedRun(
                 stores.records.update { it.copy(saveRoots = it.saveRoots + (pkg to root)) }
                 val ran = SyncResult.merge(results, needsAnswer + settled.ask + results.flatMap { it.needsAnswer })
                 listOfNotNull(
+                    byAbsenceNote(held),
                     plan.unusable.takeIf { it.isNotEmpty() }?.let(::unusableFoldersNote),
                     plan.missingCards.takeIf { it.isNotEmpty() }?.let(::missingCardsNote),
                 ).foldRight(ran) { note, told -> told.telling(note) }

@@ -12,19 +12,21 @@ class WaitingPutBacks(
 ) {
     /**
      * Puts back [pkg]'s saves and returns what to tell the player, if anything. This needs no RomM, no sign-in and
-     * no emulator that is turned on. Those of an emulator that runs wait until it closes.
+     * no emulator that is turned on. Those of an emulator that runs wait until it closes. When a sync follows at once
+     * ([syncFollows]), it is the one to tell of a save that went back over newer files.
      */
     suspend fun putBack(
         pkg: String,
         access: SaveRootAccess,
         twoWay: TwoWay,
+        syncFollows: Boolean = false,
     ): String? {
         val definition = definitions.forPackage(pkg)?.takeIf { stores.hasPutBack(pkg) }
         val root = definition?.let { stores.rootOfRun(it, pkg, access) } ?: return null
         val redirects = access.redirectsFor(definition, pkg, root)
         access.homesOnMissingCard(definition, pkg, stores.records.read(), redirects)
         val done = putBack(Installed(definition, pkg, root, redirects), access, twoWay)
-        return done.copy(replaced = stores.putBackOver(pkg)).note()
+        return (if (syncFollows) done else done.copy(replaced = stores.putBackOver(pkg))).note()
     }
 
     /**

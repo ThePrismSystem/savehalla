@@ -118,24 +118,31 @@ class PartlyReadSyncTest : EmulatorSyncFixture() {
         sync(twoWay = twoWay())
         val asked = assertNotNull(records.read().conflicts[saveKey])
         assertTrue(asked.rommSideKnown)
-        records.update {
-            it.copy(
-                answers =
-                    mapOf(
-                        saveKey to Answer(Choice.KEEP_DEVICE, asked.local, asked.remoteId, asked.remoteUpdatedAt),
-                    ),
-            )
-        }
+        records.update { assertNotNull(Conflicts.answer(it, asked, Choice.KEEP_DEVICE)) }
         truncateWalks = true
         uploadFailure = RommException.Conflict("newer save")
         sync(twoWay = twoWay())
-        assertEquals(asked, records.read().conflicts[saveKey])
+        assertNull(records.read().conflicts[saveKey])
         assertEquals(setOf(saveKey), records.read().answers.keys)
+        assertEquals(emptyList(), saves)
         truncateWalks = false
         uploadFailure = null
         sync(twoWay = twoWay())
         assertEquals(listOf(true), saves.map { it.overwrite })
         assertNull(records.read().conflicts[saveKey])
+    }
+
+    @Test
+    fun aCutListingKeepsTheQuestionAboutASave() {
+        bothWays()
+        write(gci)
+        remoteSaves = listOf(save(9, "theirs", "2026-12-23T11:00:00"))
+        sync(twoWay = twoWay())
+        val asked = assertNotNull(records.read().conflicts[saveKey])
+        truncateWalks = true
+        uploadFailure = RommException.Conflict("newer save")
+        sync(twoWay = twoWay())
+        assertEquals(asked, records.read().conflicts[saveKey])
     }
 
     @Test
