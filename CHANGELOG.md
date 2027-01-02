@@ -6,8 +6,37 @@ All notable changes to SaveHalla are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SaveHalla now accepts the certificate of your own authority for RomM, if you installed that authority on the
+  device. If Android does not trust a certificate, SaveHalla now tells you, and it does not offer `http://`.
+- SaveHalla now finds games on RomM's systems New Nintendo 3DS, Nintendo DSi and PSP Minis.
+
+### Changed
+
+- If only one of two files with the same game ID or name is a hack, a beta, a demo or a prototype, SaveHalla now
+  asks "Which game is this?" before it syncs the save.
+
 ### Fixed
 
+- SaveHalla no longer takes one Dreamcast game for another because their `.gdi` files are the same. This also
+  applies to `.cue` and `.m3u` files. If beta.1 synced such a game as the wrong one, SaveHalla now corrects
+  that. Your answers to "Which game is this?" stay.
+- SaveHalla now reads short regions in file names, such as `(U)`, `(E)` and `(J)`. Before, a Japanese game could
+  match the American one in RomM.
+- If RomM's `http://` address leads to `https://`, SaveHalla now uses `https://`. Before, the sign-in failed, or
+  SaveHalla was signed out after it.
+- SaveHalla never sends your sign-in or your saves to a different server because of a redirect.
+- You can now paste the address of a page in RomM, such as the sign-in page.
+- If you approve the sign-in without a permission that SaveHalla needs, it now tells you which one.
+- SaveHalla now stays signed in if a firewall in front of RomM refuses a request.
+- If RomM has too many requests, SaveHalla now tries again later.
+- SaveHalla no longer stops when you sign in after a reset of Android's keystore.
+- If the upload of a disc to RomM stops between two tracks, SaveHalla now sends the other tracks later.
+- If RomM has a different file with the same name as your game, the game now shows a note. Before, SaveHalla took it
+  for uploaded.
+- SaveHalla now reads RomM's list of games again if RomM sends an empty page before the end.
+- SaveHalla no longer asks you to choose between two entries of one game if only one of them has a file in RomM.
 - If the clock of the device was ahead and you set it back, SaveHalla now finds new games again at the next sync.
   Before, it waited until the date caught up.
 - If SaveHalla cannot write to the folder for its data, for example because the SD card is full, it now tries
