@@ -57,6 +57,14 @@ class RetroArchConfigTest {
     }
 
     @Test
+    fun theAutomaticStateLoadsUnlessTheSettingIsOff() {
+        assertEquals(true, parse("").loadsAutoState)
+        assertEquals(true, parse("savestate_auto_load = \"odd\"\n").loadsAutoState)
+        assertEquals(true, parse("savestate_auto_load = \"true\"\n").loadsAutoState)
+        assertEquals(false, parse("savestate_auto_load = \"false\"\n").loadsAutoState)
+    }
+
+    @Test
     fun emptySaveFolderMeansTheContentsFolder() {
         val config = parse("savefile_directory = \"\"\n")
         assertEquals("/roms/snes/Snes9x", config.saves.folderFor("/roms/snes/Game.sfc", "Snes9x"))

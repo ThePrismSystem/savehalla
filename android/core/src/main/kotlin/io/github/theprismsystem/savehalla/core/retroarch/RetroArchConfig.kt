@@ -68,6 +68,8 @@ data class RetroArchConfig(
     /** Whether RetroArch loads override files. */
     val overrides: Boolean,
     val coreOptions: CoreOptionFiles,
+    /** Whether a game starts from its automatic state. Without the setting that isn't known, and counts as on. */
+    val loadsAutoState: Boolean,
 ) {
     companion object {
         /** RetroArch's history playlist, named in the config or in its default folder. */
@@ -158,6 +160,7 @@ data class RetroArchConfig(
                     perCore = !settings.flag("global_core_options", false),
                     perGame = settings.flag("game_specific_options", true),
                 ),
+                settings.flag("savestate_auto_load", true),
             )
         }
 
