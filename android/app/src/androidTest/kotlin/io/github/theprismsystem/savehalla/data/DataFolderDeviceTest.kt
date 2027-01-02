@@ -1,6 +1,5 @@
 package io.github.theprismsystem.savehalla.data
 
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.theprismsystem.savehalla.core.data.DataChoice
@@ -13,6 +12,7 @@ import io.github.theprismsystem.savehalla.core.sync.CopyTrust
 import io.github.theprismsystem.savehalla.core.sync.SafetyCopies
 import io.github.theprismsystem.savehalla.core.sync.SharedCopies
 import io.github.theprismsystem.savehalla.core.sync.Uptime
+import io.github.theprismsystem.savehalla.shell
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,12 +52,7 @@ class DataFolderDeviceTest {
 
     @Before
     fun allowFiles() {
-        ParcelFileDescriptor
-            .AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand(
-                    "appops set ${app.packageName} MANAGE_EXTERNAL_STORAGE allow",
-                ),
-            ).use { it.readBytes() }
+        shell("appops set ${app.packageName} MANAGE_EXTERNAL_STORAGE allow")
         assertTrue(privateDir.mkdirs())
         assertTrue(picked.mkdirs())
     }

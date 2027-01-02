@@ -24,6 +24,24 @@ WatermelonDS, and saves in a folder that you chose in an emulator.
    the helper starts again, and for an emulator when you turn it on. The check skips an emulator
    that is running, because the emulator can be writing a save.
 
+SaveHalla also syncs on a network without internet, if RomM answers there. If RomM does not answer, each
+try waits longer than the one before, to a maximum of 5 hours. SaveHalla tries again immediately when you
+open the app. It also does this if the device connects to a different network while the app runs, but at most one time in
+15 minutes. On a network where Android did not find the internet, SaveHalla first checks that RomM itself answers.
+It sends your sign-in only after that, so the sign-in page of a hotel does not get it.
+
+Android limits the background work of an app that you do not open for many days. A sync can then start
+late, in rare cases a day. To prevent this, open the Android settings for SaveHalla, select the battery
+settings, and select "Unrestricted". The names are different on some devices. SaveHalla does not change this
+setting.
+
+If SaveHalla can read only some of the saves of an emulator, it still uploads the saves that changed. In
+two-way sync, the save states and the questions about different saves then wait until it can read all of them.
+If two of your files are the same game in RomM and SaveHalla finds a save for only one, that save waits too.
+
+If a restore stops before it is complete, SaveHalla puts back the save from before it. This does not need a
+network or RomM, and it also occurs for an emulator that you turned off.
+
 A settings file can tell SaveHalla where the saves are. If SaveHalla cannot read that file, or
 cannot open the folder that the file names, it stops the sync. The Status screen then shows the
 problem. SaveHalla does not use the emulator's default folder in this case, because that folder
@@ -405,6 +423,9 @@ package.
 - The app connects only to a helper that runs as root and has the same version as the app. After
   an update, the app stops the old helper and starts a new one. When you uninstall SaveHalla, the
   helper stops in less than one minute. It also stops if you install SaveHalla again in that time.
+  Before it stops, it removes its line in the firmware's boot script and the start file, if they are
+  there. If the helper does not run when you uninstall SaveHalla, they stay. The line then does nothing,
+  because the APK that it names is gone. You can delete `Download/SaveHalla`.
 - The helper can list folders, read file details, and read files and small text files. It can
   report when emulators start and close, and which folders an emulator has permission for. It can
   stop itself.
@@ -426,15 +447,22 @@ package.
   of an Xbox save also get the times that they had at the backup.
 - The helper reads and writes only in the folders of one emulator package. These are its private
   folder and its `Android/data` folder on each storage volume. The app names the package when it
-  connects, and it makes a new connection for each emulator that it syncs.
+  connects, and it makes a new connection for each emulator that it syncs. The helper refuses a
+  connection that names more than one package.
 - The helper resolves symlinks and `..` before it checks a path. It refuses a path that goes out of
   the emulator's folders.
 - The emulator owns those folders and can replace a folder with a symlink after the check. Thus
   the helper opens each folder in the path without links. It makes a new file itself, and sets the
-  owner through the open file.
+  owner through the open file. It also refuses a symlink in the place of the emulator's own folder,
+  unless it goes to the folder of the same emulator on another storage volume.
 - To see emulators start and close, the helper reads the system event log (`logcat -b events`). It
   also checks `/proc` every 2 seconds, and before SaveHalla writes a save. A process counts as an
-  emulator only if it has the user ID of the emulator's package.
+  emulator only if it has the user ID of the emulator's package. A copy of the emulator in a second
+  Android user or a work profile does not count, because SaveHalla does not read the saves of that
+  user.
+- Before the helper pauses an emulator, it notes this in `/dev`, where only root can write. If
+  something ends the helper then, the next helper lets that emulator continue. It does not touch a game
+  that another tool paused.
 
 ### How the helper starts
 
@@ -442,23 +470,36 @@ SaveHalla starts the helper with one of these methods, which depends on the devi
 
 - su, through [libsu](https://github.com/topjohnwu/libsu), for Magisk, KernelSU and APatch. Your
   root manager asks you to allow SaveHalla. Magisk 31.1 and newer do not ask: open Magisk, go to
-  Superuser and turn on SaveHalla. Android hides the private folders of other apps from
-  each app, so SaveHalla asks su for a shell that can see them. If the folders are still hidden, the
-  helper does not start, and SaveHalla tells you.
+  Superuser and turn on SaveHalla. KernelSU and APatch do not ask, and they hide su from SaveHalla
+  until you allow it: open the app of your root manager, allow SaveHalla, then go back to SaveHalla.
+  Android hides the private folders of other apps from each app, so SaveHalla asks su for a shell
+  that can see them. If the folders are still hidden, the helper does not start, and SaveHalla tells
+  you.
 - The Thor's root service. The AYN Thor's firmware supplies it to run commands as root.
 - The firmware's Run script as Root menu, on devices that have one.
 
 For the menu, SaveHalla writes `Download/SaveHalla/start-savehalla.sh`. This file has one line, which
 starts the helper the same way as the other methods. You choose the file in the menu. SaveHalla
-makes a new file each time that you must start the helper, and deletes it when the helper runs.
+makes a new file only when you press the button to start the helper. It deletes the file when the
+helper runs, or after 5 minutes. If the helper stops at another time, a notification asks you to open
+SaveHalla and start it. SaveHalla uses this method if you chose it in the setup, or if the
+device has no other method. If root does not start the helper, the Status screen and Settings show the
+reason and a Run script as Root button. If the helper then starts from the file, SaveHalla
+continues to use this method.
 
 > [!WARNING]
-> Choose the file immediately after SaveHalla asks for it. The menu runs the file as root, and an
-> app with access to `Download` can change the file before you choose it.
+> First press the button to start the helper in SaveHalla. Then choose the file immediately. The menu
+> runs the file as root, and an app with access to `Download` can change the file before you choose
+> it. Do not choose a file that was there before.
 
 If Start at boot is on, SaveHalla starts the helper again after each restart of the device. If the
 helper stops, the Status screen tells you and shows a button to start it. The notification also
-tells you. Tap it to open SaveHalla. SaveHalla removes a notification when its problem is solved.
+tells you. Tap it to open SaveHalla. If a start fails, the notification, the Status screen and
+Settings show the reason. If you must do something first, such as allow root, SaveHalla does not
+keep asking your root manager. SaveHalla removes a notification when its problem is solved.
+
+If Start at boot is off, SaveHalla does not see that you close a game until the helper starts. The
+check every 6 hours also starts the helper, if it can do this without you.
 
 The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 `/data/boot_start.sh` as root at boot, so the helper uses that file:
@@ -469,10 +510,10 @@ The Run script as Root menu cannot start a script at boot. AYN's firmware runs
 - SaveHalla changes the file only if root or Android itself owns it.
 - The line names SaveHalla's installed APK file. Android deletes that file when you update or
   uninstall the app, so the line cannot run other code as root.
-- After an update, start the helper one time from the menu. The helper then changes the line to
-  name the new APK.
+- After an update, open SaveHalla, press Start root helper and choose the file in the menu one time.
+  The helper then changes the line to name the new APK.
 - If the device does not have the file, a notification after a restart tells you how to start the
-  helper from the menu.
+  helper from the menu. Open SaveHalla first, and press Start root helper.
 
 ## Which game a file is
 

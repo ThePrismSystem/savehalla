@@ -31,18 +31,19 @@ class StartHelperWorker(
     override suspend fun doWork(): Result =
         coroutineScope {
             val graph = SyncGraph.get(applicationContext)
-            val settings = graph.settings.read()
             // With nothing to hold or watch any more, a helper that isn't running is as good as told.
             val launched =
                 if (inputData.getBoolean(KEY_IF_RUNNING, false)) {
                     graph.launcher(this).attach() ?: return@coroutineScope Result.success()
                 } else {
-                    graph.startHelper(this)
+                    // A later try can run when the player has left.
+                    val byPlayer = inputData.getBoolean(KEY_BY_PLAYER, false) && runAttemptCount == 0
+                    graph.startHelper(this, null, byPlayer, inputData.getString(KEY_STARTER).takeIf { byPlayer })
                 }
             when {
                 launched is LaunchResult.Running -> {
                     try {
-                        tell(launched.session, settings)?.let {
+                        tell(launched.session, graph.settings.read())?.let {
                             graph.notifier.attention(AttentionKind.HELPER_REFUSED, null, it)
                         }
                     } finally {
@@ -74,6 +75,8 @@ class StartHelperWorker(
     companion object {
         const val NAME = "start-helper"
         private const val KEY_IF_RUNNING = "if-running"
+        private const val KEY_BY_PLAYER = "by-player"
+        private const val KEY_STARTER = "starter"
 
         /** How often a start is tried again. The next check or a tap tries after that. */
         private const val TRIES = 5
@@ -81,16 +84,24 @@ class StartHelperWorker(
         /**
          * Starts the helper and hands it the watch and hold lists. A start asked for while one runs, as
          * after a setting change during a root prompt, runs again after it with the settings then. With
-         * [ifRunning] a helper that isn't running is left alone.
+         * [ifRunning] a helper that isn't running is left alone. [byPlayer] is for the player's tap on Start,
+         * with the [starter] they chose there, if any.
          */
         fun enqueue(
             context: Context,
             ifRunning: Boolean = false,
+            byPlayer: Boolean = false,
+            starter: String? = null,
         ) {
             val request =
                 OneTimeWorkRequestBuilder<StartHelperWorker>()
-                    .setInputData(workDataOf(KEY_IF_RUNNING to ifRunning))
-                    .build()
+                    .setInputData(
+                        workDataOf(
+                            KEY_IF_RUNNING to ifRunning,
+                            KEY_BY_PLAYER to byPlayer,
+                            KEY_STARTER to starter,
+                        ),
+                    ).build()
             WorkManager.getInstance(context).join(NAME, request)
         }
     }

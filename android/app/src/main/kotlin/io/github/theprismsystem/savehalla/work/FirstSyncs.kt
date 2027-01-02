@@ -29,7 +29,13 @@ internal fun SyncGraph.firstSync(
     // One without a job yet hasn't been tried either.
     val untried = (jobs.untriedPackages() intersect watched) + (watched - jobs.flatMap(::packagesOf).toSet())
     val done = finished || (queued && scan == null && untried.isEmpty())
-    val failed = records.read().emulatorErrors.keys
+    // One that finished can have a note for the player all the same.
+    val failed =
+        records
+            .read()
+            .emulatorErrors
+            .filterValues { !it.ran }
+            .keys
     val progress =
         watched
             .map { EmulatorProgress(nameOf(it), jobs.phaseOf(it, it in failed), steps[it]) }

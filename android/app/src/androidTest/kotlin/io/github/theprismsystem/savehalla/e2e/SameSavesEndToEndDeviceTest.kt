@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.R
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import io.github.theprismsystem.savehalla.core.share.CopyOutcome
 import io.github.theprismsystem.savehalla.core.share.SameSaves
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.work.ShareSavesWorker
 import io.github.theprismsystem.savehalla.work.SyncEmulatorWorker
 import kotlinx.coroutines.runBlocking
@@ -46,7 +47,7 @@ class SameSavesEndToEndDeviceTest {
         same: Boolean,
     ) {
         e2e.startSyncing(e2e.admin(), mode)
-        e2e.shell("mkdir -p $SECOND_FILES/GC/USA")
+        shell("mkdir -p $SECOND_FILES/GC/USA")
         e2e.graph.settings.update {
             it.copy(watched = setOf(STAND_IN_PACKAGE, SECOND_PACKAGE), sameSaves = SameSaves(all = same))
         }

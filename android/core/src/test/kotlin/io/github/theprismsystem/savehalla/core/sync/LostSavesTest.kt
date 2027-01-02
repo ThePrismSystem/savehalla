@@ -6,6 +6,7 @@ import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
 import io.github.theprismsystem.savehalla.core.helper.FileEntry
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.romm.RommException
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.romm.RommState
 import io.github.theprismsystem.savehalla.core.romm.SaveSource
@@ -13,14 +14,18 @@ import io.github.theprismsystem.savehalla.core.settings.Settings
 import io.github.theprismsystem.savehalla.core.share.SameSaves
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class LostSavesTest {
     private val settings = Settings(serverUrl = "http://romm", deviceId = "dev-1", backupStarted = true)
     private val asked = mutableListOf<Pair<List<Int>, String>>()
     private var listed = emptyList<RommSave>()
+    private var failure: RommException? = null
 
     private val source =
         object : SaveSource {
@@ -28,7 +33,10 @@ class LostSavesTest {
                 romIds: List<Int>,
                 slot: String,
                 deviceId: String,
-            ): List<RommSave> = listed.also { asked += romIds to slot }
+            ): List<RommSave> {
+                failure?.let { throw it }
+                return listed.also { asked += romIds to slot }
+            }
 
             override suspend fun states(romIds: List<Int>): List<RommState> = error("not asked")
 
@@ -59,7 +67,7 @@ class LostSavesTest {
         targets: List<GameTarget>,
         records: Map<GameTarget, GameRecord>,
     ): BackupPlan =
-        runBlocking { plan.withLost(source, targets, records.mapKeys { it.key.game.path }, settings, "eden") }
+        runBlocking { plan.withLost(source, targets, records.mapKeys { it.key.game.path }, settings, "eden").first }
 
     @Test
     fun onlyUnchangedSavesThatWentUpAreLookedFor() {
@@ -98,14 +106,29 @@ class LostSavesTest {
     }
 
     @Test
+    fun onlyAFailureThatStaysIsTold() {
+        val plan = planOf(game(1))
+        val records = mapOf("/g/1" to GameRecord(romId = 1, contentHash = "a", slot = "Thor"))
+
+        fun told(e: RommException): String? {
+            failure = e
+            val (lost, told) = runBlocking { plan.withLost(source, listOf(game(1)), records, settings, "eden") }
+            assertEquals(emptyList(), lost.collect)
+            return told
+        }
+        assertNull(told(RommException.Unreachable(IOException("down"))))
+        assertTrue("422" in told(RommException.Http(422, "slot")).orEmpty())
+    }
+
+    @Test
     fun nothingIsAskedWithoutABackup() {
         val plan = planOf(game(1))
         val records = mapOf("/g/1" to GameRecord(romId = 1, contentHash = "a", slot = "Thor"))
         val off = settings.copy(backupStarted = false)
         runBlocking {
-            assertSame(plan, plan.withLost(null, listOf(game(1)), records, settings, "eden"))
-            assertSame(plan, plan.withLost(source, listOf(game(1)), records, off, "eden"))
-            assertSame(plan, plan.withLost(source, listOf(game(1)), records, Settings(), "eden"))
+            assertSame(plan, plan.withLost(null, listOf(game(1)), records, settings, "eden").first)
+            assertSame(plan, plan.withLost(source, listOf(game(1)), records, off, "eden").first)
+            assertSame(plan, plan.withLost(source, listOf(game(1)), records, Settings(), "eden").first)
         }
         assertEquals(emptyList(), asked)
     }
@@ -119,7 +142,7 @@ class LostSavesTest {
         val known = mapOf(game.game.path to record)
 
         fun sent(settings: Settings) =
-            runBlocking { planOf(game).withLost(source, listOf(game), known, settings, "eden") }.collect
+            runBlocking { planOf(game).withLost(source, listOf(game), known, settings, "eden").first }.collect
         assertEquals(emptyList(), sent(same))
         assertEquals(listOf(game), sent(settings))
         val own = mapOf(game to record.copy(syncedLayout = "eden"))

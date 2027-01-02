@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.theprismsystem.savehalla.MainActivity
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
+import io.github.theprismsystem.savehalla.shell
 import io.github.theprismsystem.savehalla.ui.status.OlderSave
 import io.github.theprismsystem.savehalla.ui.versions.VersionsMessage
 import io.github.theprismsystem.savehalla.ui.versions.VersionsViewModel
@@ -73,7 +74,7 @@ class VersionsEndToEndDeviceTest {
             try {
                 runBlocking { held.await() }
                 e2e.closeStandIn()
-                e2e.await("the stand-in to stop") { e2e.shell("pidof $STAND_IN_PACKAGE").isBlank() }
+                e2e.await("the stand-in to stop") { shell("pidof $STAND_IN_PACKAGE").isBlank() }
                 rule.runOnUiThread { open.restore(asked) }
                 Thread.sleep(LOCKED_MS)
                 assertIs<VersionsMessage.Working>(open.state.value?.message)
