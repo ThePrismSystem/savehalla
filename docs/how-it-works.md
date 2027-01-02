@@ -239,7 +239,8 @@ play the game before that sync. Thus SaveHalla first makes a backup of the files
 tells you.
 
 If SaveHalla cannot restore the files at that sync, it tells you why and tries again at each sync. Do not
-play the game until the save is back.
+play the game until the save is back. If you play it, SaveHalla keeps your files, and tells you if the
+save can be a mix of two saves.
 
 Older saves lists the backups of a game and can restore them. SaveHalla deletes them after 30 days,
 unless you set "Keep backups" to Forever in Settings. The clock of the device does not change this,

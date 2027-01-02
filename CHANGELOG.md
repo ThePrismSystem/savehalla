@@ -16,6 +16,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
 - If you set the clock of your device ahead, SaveHalla no longer deletes the backups of your saves.
 - If a restore stops partway and SaveHalla can then put back only some files of the old save, it puts back the
   others at the next sync. Before, it could keep and upload a mix of the two saves.
+- If you play a game before SaveHalla has put back all files of its old save, SaveHalla keeps your files. It now
+  tells you that the save can be a mix, so you can check it.
 - If SaveHalla cannot put back a save after a restore that stopped, it now tells you why at each sync.
 - If you try to restore a save again before SaveHalla has put back the old one, it now tells you to wait for the
   next sync. Before, it told you to play the game.
@@ -27,7 +29,8 @@ All notable changes to SaveHalla are documented in this file. The format follows
   your answer.
 - If you start an emulator while SaveHalla prepares to write a save state, it no longer replaces the state.
 - If EmuCoreX has no memory card in use, SaveHalla no longer downloads a save to a card that EmuCoreX ignores. It
-  tells you to start a game in EmuCoreX once, or to pick a memory card.
+  tells you to start a game in EmuCoreX once, or to pick a memory card. If you have the card
+  `no card in use.ps2` from version 0.1.0-beta.1, select it in EmuCoreX. Your downloaded saves are on it.
 
 ## [0.1.0-beta.1] - 2027-01-02
 
