@@ -13,6 +13,7 @@ import io.github.theprismsystem.savehalla.core.sync.DocumentTree
 import io.github.theprismsystem.savehalla.core.sync.FileTooLarge
 import io.github.theprismsystem.savehalla.core.sync.Redirects
 import io.github.theprismsystem.savehalla.core.sync.SaveRootAccess
+import io.github.theprismsystem.savehalla.core.sync.missingCard
 import io.github.theprismsystem.savehalla.core.sync.reaches
 
 /**
@@ -204,12 +205,7 @@ class RetroArchPlanner(
          * what another folder has may be old.
          */
         suspend fun isOnMissingCard(folder: String): Boolean =
-            cardIsMissing(folder).also { if (it) missingCards += CARD.find(folder)?.value.orEmpty() }
-
-        private suspend fun cardIsMissing(path: String): Boolean {
-            val card = CARD.find(path)?.value ?: return false
-            return card !in access.cards() && !access.exists(card)
-        }
+            access.missingCard(folder)?.also { missingCards += it } != null
 
         private suspend fun grants(): FolderGrants? {
             if (!asked) granted = access.grants(pkg)
@@ -231,7 +227,7 @@ class RetroArchPlanner(
                 when {
                     // The content's folder, the default one and those below the config's own aren't chosen folders.
                     value.isEmpty() || value == "default" || value.startsWith(":") || path == null -> true
-                    cardIsMissing(path) -> true
+                    access.missingCard(path) != null -> true
                     grants()?.reaches(value) == false -> false
                     else -> access.exists(path)
                 }
@@ -413,7 +409,6 @@ class RetroArchPlanner(
         const val BESIDE_THE_GAME = "the game's folder"
 
         /** Where Android mounts an SD card. */
-        val CARD = Regex("^/storage/[0-9A-F]{4}-[0-9A-F]{4}(?=/|$)", RegexOption.IGNORE_CASE)
     }
 }
 

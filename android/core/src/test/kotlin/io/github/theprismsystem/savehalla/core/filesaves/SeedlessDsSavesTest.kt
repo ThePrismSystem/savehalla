@@ -15,7 +15,7 @@ class SeedlessDsSavesTest {
     private val files = mutableMapOf<String, String>()
     private val access =
         object : SaveRootAccess by LocalRootAccess() {
-            override suspend fun exists(path: String) = path in files
+            override suspend fun exists(path: String) = path in files || path in FOLDERS
 
             override suspend fun readText(path: String) = files[path]
 
@@ -110,6 +110,9 @@ class SeedlessDsSavesTest {
         const val DATA = "/data/data/$PKG"
         const val USER = "$DATA/files/SeedlessDS/user"
         const val ROMS = "/storage/SD/roms/nds"
+
+        /** The SD card, and the folder that a test chooses. */
+        val FOLDERS = setOf("/storage/SD", "/storage/emulated/0/Saves")
         const val TREE = "content://com.android.externalstorage.documents/tree"
         const val ON = """<boolean name="_HasPerGame" value="true" />"""
         const val RAW = """<boolean name="_RawSavFormat" value="true" />"""

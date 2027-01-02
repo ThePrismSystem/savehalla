@@ -21,6 +21,13 @@ internal suspend fun SaveRootAccess.readSettings(path: String): String? {
     return readText(backup) ?: readText(path) ?: readText(backup)
 }
 
+/** As the other [readSettings], of the file that the [PathTemplate] [template] gives for [pkg] and its save [root]. */
+internal suspend fun SaveRootAccess.readSettings(
+    template: String,
+    pkg: String,
+    root: String? = null,
+): String? = readSettings(PathTemplate.resolve(template, pkg, root = root))
+
 /** A save root. [named] when the emulator's own settings name it. */
 internal class FoundRoot(
     val path: String,
@@ -58,7 +65,7 @@ private suspend fun SaveRootAccess.rootHolding(
     source: SaveRootSource,
     pkg: String,
 ): String? =
-    readSettings(PathTemplate.resolve(source.file, pkg))
+    readSettings(source.file, pkg)
         ?.let(source::read)
         ?.takeIf { exists(it) }
         ?.let(source::folderOfFile)
@@ -69,7 +76,7 @@ private suspend fun SaveRootAccess.rootFrom(
     name: String,
     pkg: String,
 ): String? {
-    val text = readSettings(PathTemplate.resolve(source.file, pkg))
+    val text = readSettings(source.file, pkg)
     val folder = source.folder?.takeIf { text != null && source.read(text) != null }
     if (folder == null) return if (source.folder == null) text?.let(source::rootFrom) else null
     val card = if (PathTemplate.SD_CARD in folder) cards().firstOrNull() ?: throw noCard(name) else ""

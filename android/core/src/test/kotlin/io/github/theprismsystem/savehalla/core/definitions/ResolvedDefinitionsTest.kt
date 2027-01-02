@@ -92,7 +92,7 @@ class ResolvedDefinitionsTest {
 
             override suspend fun remove(path: String) = error("not written")
 
-            override suspend fun cards() = listOf("/storage/1234-ABCD")
+            override suspend fun cards() = listOf("/storage/1234-ABCD").filter { exists(it) }
         }
 
     private fun foundOn(

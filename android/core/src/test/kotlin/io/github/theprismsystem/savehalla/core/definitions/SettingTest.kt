@@ -158,7 +158,9 @@ class SettingTest {
         val setting = Setting("p.xml", SettingFormat.PREFS_OBJECT, key = "card", section = "config")
         val field = { json: String -> setting.value("<map><string name=\"config\">$json</string></map>") }
         assertEquals("a.ps2", field("""{"card":"a.ps2"}"""))
-        listOf("""{"other":1}""", """{"card":{}}""", "[]", "not json").forEach { assertNull(field(it)) }
+        listOf("""{"other":1}""", """{"card":{}}""", "[]").forEach { assertNull(field(it)) }
+        // Taken for none, a card that the player chose would be another one.
+        assertFailsWith<IOException> { field("""{"card":"a""") }
         assertNull(setting.value("<map/>"))
     }
 

@@ -25,4 +25,12 @@ class EmulatorProblemTest {
         assertEquals(EmulatorProblem.Gone, SyncResult.Skipped(SkipReason.SYNCS_ITSELF).problemOf())
         assertEquals(EmulatorProblem.Unchanged, SyncResult.Skipped(SkipReason.RUNNING).problemOf())
     }
+
+    @Test
+    fun whatEachGroupSaysIsToldOnce() {
+        val said = listOf("One.", null, "Two.", "One.")
+        val runs = said.map { SyncResult.Ran(BackupOutcome.Done(1, 0), emptyList(), fallback = it) }
+        assertEquals("One. Two.", SyncResult.merge(runs, emptyList()).fallback)
+        assertEquals(null, SyncResult.merge(runs.filter { it.fallback == null }, emptyList()).fallback)
+    }
 }

@@ -49,6 +49,13 @@ All notable changes to SaveHalla are documented in this file. The format follows
   keep for the other games on that card.
 - If SaveHalla cannot read a file of one hakuX game, it now skips only that game and shows an error for it.
   Before, the sync of all hakuX games stopped.
+- If two emulators use one memory card folder that you set in them, SaveHalla now knows that they share it. It
+  no longer syncs one of them while the other runs.
+- If the SD card with the save folder of WatermelonDS or melonDS is out, SaveHalla now tells you. Before, it
+  acted as if there were no saves.
+- If a restore stops and you then take the SD card out, SaveHalla now waits for the card and puts the save back.
+- If you choose a new, empty save folder in Eden, SaveHalla now uses that folder immediately.
+- The Status screen now shows all notes of an emulator. Before, it showed only the first one.
 - SaveHalla no longer holds a full hakuX save in memory, so large saves do not fill the memory.
 
 ## [0.1.0-alpha.13] - 2027-01-01

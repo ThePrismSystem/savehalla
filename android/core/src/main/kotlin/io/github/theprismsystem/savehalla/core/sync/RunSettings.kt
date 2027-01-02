@@ -28,11 +28,11 @@ internal suspend fun EmulatorDefinition.runOf(
             .map { it.setting.file }
             .distinct()
             .associateWith {
-                access.readSettings(PathTemplate.resolve(it, pkg, root = root))
+                access.readSettings(it, pkg, root = root)
             }
     val profile =
         definition.profileFrom?.let { source ->
-            access.readSettings(PathTemplate.resolve(source.file, pkg, root = root))?.let(source::value)
+            access.readSettings(source.file, pkg, root = root)?.let(source::value)
         }
     val gameSettings = access.gameSettings(definition, pkg, root)
     val options = definition.readOptions { optionTexts[it] }
@@ -48,7 +48,7 @@ internal suspend fun EmulatorDefinition.runOf(
             .toSet()
     val ownCards =
         definition.ownCards?.let { own ->
-            access.readSettings(PathTemplate.resolve(own.file, pkg, root = root))?.let { preferenceValue(it, own.key) }
+            access.readSettings(own.file, pkg, root = root)?.let { preferenceValue(it, own.key) }
         } == "true"
     return EmulatorRun(
         pkg,
@@ -64,7 +64,7 @@ internal suspend fun EmulatorDefinition.runOf(
         gamePreferences =
             definition.gamePreferences
                 ?.let { own ->
-                    access.readSettings(PathTemplate.resolve(own.file, pkg))?.let(own::read)
+                    access.readSettings(own.file, pkg)?.let(own::read)
                 }.orEmpty(),
     )
 }
@@ -80,7 +80,7 @@ internal suspend fun SaveRootAccess.gameSettings(
         if (own.sectionsIn == null) {
             settingsFiles("$root/${own.folder}")
         } else {
-            val text = readSettings(PathTemplate.resolve(own.sectionsIn, pkg, root = root)).orEmpty()
+            val text = readSettings(own.sectionsIn, pkg, root = root).orEmpty()
             IniFile.gameSections(text).mapKeys { "${it.key}.ini" }
         }
     val list = own.gameList?.takeIf { files.isNotEmpty() }?.let { PathTemplate.resolve(it, pkg) }
@@ -91,7 +91,8 @@ internal suspend fun SaveRootAccess.gameSettings(
     }
 }
 
-private suspend fun SaveRootAccess.settingsFiles(folder: String): Map<String, String> =
+/** The INI files directly in [folder], name to text. */
+internal suspend fun SaveRootAccess.settingsFiles(folder: String): Map<String, String> =
     walk(folder, 1)
         ?.entries
         .orEmpty()

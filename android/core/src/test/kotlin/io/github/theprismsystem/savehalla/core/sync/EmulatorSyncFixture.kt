@@ -442,6 +442,9 @@ abstract class EmulatorSyncFixture {
     /** Runs when a sync looks at the clock, which it does before it scans the game folders. */
     protected var onClock: () -> Unit = {}
 
+    /** Whether a run stops when it finds saves in folders that weren't known. */
+    protected var newFoldersStop = false
+
     protected fun sync(
         definitions: List<EmulatorDefinition> = listOf(dolphin),
         hashLimit: Long = LibraryScanner.DEFAULT_HASH_LIMIT,
@@ -471,7 +474,7 @@ abstract class EmulatorSyncFixture {
                 sleeps += it
                 onSleep()
             }),
-        ).sync(forPackage, access, runner, twoWay, unlessRunning)
+        ).sync(forPackage, access, runner, twoWay, StopWhen(unlessRunning, newFoldersStop))
     }
 
     protected fun write(

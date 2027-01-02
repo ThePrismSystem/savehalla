@@ -1,5 +1,7 @@
 package io.github.theprismsystem.savehalla.core.filesaves
 
+import io.github.theprismsystem.savehalla.core.backup.LeftOut
+import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.definitions.EmulatorDefinition
 import io.github.theprismsystem.savehalla.core.definitions.FileSaves
 import io.github.theprismsystem.savehalla.core.definitions.IdForm
@@ -65,6 +67,39 @@ class FileSavePlannerTest {
         const val LIBRARY = """<set name="rom_search_dirs"><string>$TREE/SD%3Aroms%2Fnds</string></set>"""
     }
 
+    /** The folders that aren't there. */
+    private var gone = emptyList<String>()
+
+    private val chosen =
+        arrayOf(
+            """<boolean name="use_rom_dir" value="false" />""",
+            """<set name="sram_dir"><string>$TREE/SD%3Asaves%2Fnds</string></set>""",
+        )
+
+    @Test
+    fun aChosenFolderThatIsGoneIsToldAndNotTakenForEmpty() {
+        gone = listOf("/storage/SD")
+        assertTrue("Put back the SD card" in assertFailsWith<IOException> { plan(prefs(*chosen)) }.message.orEmpty())
+        gone = listOf("/storage/SD/saves")
+        assertTrue("Choose the folder again" in assertFailsWith<IOException> { plan(prefs(*chosen)) }.message.orEmpty())
+    }
+
+    @Test
+    fun anN64GameThatCantBeReadIsNamed() {
+        val gopher = DefinitionLoader.loadAll().single { it.id == "gopher64" }
+        val game = LocalGame("/g/Kart.z64", 1, 1, "n64", null, null)
+        val plan =
+            runBlocking { FileSavePlanner(LocalRootAccess(), gopher, gopher.packages.first()).plan(listOf(game)) }
+        assertEquals(mapOf(game.path to LeftOut.NO_ID), plan.leftOut)
+        assertEquals(emptyList(), plan.groups)
+    }
+
+    @Test
+    fun gamesOnACardThatIsOutWait() {
+        gone = listOf("/storage/SD")
+        assertEquals(emptyList(), plan(prefs()))
+    }
+
     private fun prefs(vararg lines: String) = lines.joinToString("", "<map>$LIBRARY", "</map>")
 
     private fun plan(settings: String?) =
@@ -72,6 +107,8 @@ class FileSavePlannerTest {
             val access =
                 object : SaveRootAccess by LocalRootAccess() {
                     override suspend fun readText(path: String) = settings
+
+                    override suspend fun exists(path: String) = gone.none { path.startsWith(it) }
                 }
             FileSavePlanner(access, definition, "me.magnum.melondualds").plan(listOf(kart, dogs)).groups
         }

@@ -218,6 +218,8 @@
     <string name="reason_newer_in_app">Newer save in the emulator</string>
     <string name="reason_no_card">SD card not in</string>
     <string name="games_no_card">The save of this game can be on an SD card that isn\'t in the device. Put the card in, then sync again. If you no longer use the card, remove its folder from the emulator\'s settings.</string>
+    <string name="reason_archive">In a ZIP or 7Z file</string>
+    <string name="games_archive">This emulator names the save after the game inside the ZIP or 7Z file, and SaveHalla doesn\'t read that name. Extract the game to back up its save.</string>
     <string name="reason_other_format">Other save format</string>
     <string name="games_newer_in_app">The emulator has a newer save of this game that isn\'t in your save folder yet. Start the game in the emulator and close it, then sync again.</string>
     <string name="games_other_format">Your save folder keeps saves in a format that SaveHalla can\'t read. In the emulator\'s settings, change the save format to RetroArch, then sync again.</string>

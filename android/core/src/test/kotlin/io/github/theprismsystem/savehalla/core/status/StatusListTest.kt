@@ -62,8 +62,9 @@ class StatusListTest {
                 game("f", leftOut = LeftOut.NEWER_IN_APP),
                 game("g", leftOut = LeftOut.OTHER_FORMAT),
                 game("h", leftOut = LeftOut.NO_CARD),
-                game("i", noCore = true),
-                game("j", MatchResult.NotInRomm),
+                game("i", leftOut = LeftOut.ARCHIVE),
+                game("j", noCore = true),
+                game("k", MatchResult.NotInRomm),
             )
         val rows = StatusRows.all(emptyList(), emptyList(), reasons)
         // A save the player gave no game has a row of its own.

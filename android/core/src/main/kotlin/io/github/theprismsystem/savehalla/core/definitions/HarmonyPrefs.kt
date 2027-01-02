@@ -1,11 +1,5 @@
 package io.github.theprismsystem.savehalla.core.definitions
 
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.IOException
@@ -38,15 +32,11 @@ object HarmonyPrefs {
         data: String,
         key: String,
     ): String? =
-        try {
-            ((Json.parseToJsonElement(data) as? JsonObject)?.get("data") as? JsonArray)
-                .orEmpty()
-                .filterIsInstance<JsonObject>()
-                .lastOrNull { (it["key"] as? JsonPrimitive)?.contentOrNull == key }
-                ?.let { (it["value"] as? JsonPrimitive)?.contentOrNull }
-        } catch (e: SerializationException) {
-            throw IOException("An emulator's settings can't be read", e)
-        }
+        jsonObject(data)
+            ?.objects("data")
+            .orEmpty()
+            .lastOrNull { it.text("key") == key }
+            ?.text("value")
 
     /** The settings that a change sets, null for one it removes. It can remove all earlier ones first. */
     private class Change(

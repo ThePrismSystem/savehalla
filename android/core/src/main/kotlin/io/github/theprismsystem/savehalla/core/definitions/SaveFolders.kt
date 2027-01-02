@@ -32,7 +32,9 @@ data class SaveFolders(
         val resolved = linkedMapOf<String, String>()
         for (place in places.filter { it.depth == null }) {
             val base = place.relativeTo?.let { resolved[it] ?: if (it.isEmpty()) root else "$root/$it" }
-            named(place, base, read)?.takeIf { !place.onlyIfThere || isThere(it) }?.let { resolved[place.at] = it }
+            // The emulator looks for the folder that the player chose, and makes the one below it when it first saves.
+            val chosen = if (place.onlyIfThere) named(place, base, read, isWhole = false) else null
+            if (chosen == null || isThere(chosen)) named(place, base, read)?.let { resolved[place.at] = it }
         }
         return resolved
     }
@@ -45,8 +47,13 @@ data class SaveFolders(
         place: Place,
         base: String?,
         read: suspend (String) -> String?,
+        isWhole: Boolean = true,
     ): String? =
-        place.from.firstNotNullOfOrNull { source -> read(source.file)?.let { source.rootFrom(it, base) } }?.trimEnd('/')
+        place.from
+            .firstNotNullOfOrNull { source ->
+                val used = if (isWhole) source else source.copy(subfolder = null)
+                read(source.file)?.let { used.rootFrom(it, base) }
+            }?.trimEnd('/')
 
     companion object {
         /** The folder with a folder for each game. A setting can move all of it. */
