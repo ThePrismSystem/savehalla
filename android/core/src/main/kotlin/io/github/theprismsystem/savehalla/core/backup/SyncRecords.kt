@@ -78,6 +78,10 @@ data class SyncRecords(
      * device's files, so it outlives a change of server.
      */
     val putBackNews: Map<GameKey, PutBackNews> = emptyMap(),
+    /** Why the last try to put back a safety copy in [pendingPutBacks] failed. */
+    val putBackTrouble: Map<GameKey, String> = emptyMap(),
+    /** Games whose automatic state went to the safety copy with the save, until a finished run tells of it. */
+    val movedStates: Set<GameKey> = emptySet(),
 )
 
 /** Why SaveHalla can't back up a game that is in RomM. */
@@ -164,7 +168,7 @@ data class PutBackNews(
 )
 
 /** How a safety copy's wait ended, where the player should know. PutBacks.Done says what each one means. */
-enum class PutBackEnd { LOST, REPLACED, MIXED, ON_DRIVE, PLAYED_ON, CARD_GONE }
+enum class PutBackEnd { LOST, REPLACED, MIXED, ON_DRIVE, PLAYED_ON, CARD_GONE, EMULATOR_GONE }
 
 /** What stopped an emulator's last sync run, or what a run that finished says the player should look at, and when. */
 @Serializable

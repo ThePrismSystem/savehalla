@@ -21,8 +21,8 @@ internal class Scanned(
     val settled: OneFilePerRom.Settled,
     /** Games with a save that waits, by path. */
     val held: Set<String> = emptySet(),
-    /** Games left out as a stopped restore, also of another emulator, left their files half written. */
-    val halfRestored: Set<String> = emptySet(),
+    /** Games left out, by path, each with the game whose stopped restore left their files half written. */
+    val halfRestored: Map<String, GameKey> = emptyMap(),
 ) {
     /** This after a look that missed something: a file waits when another one of its game can have a save too. */
     fun partly(): Scanned {
@@ -35,7 +35,7 @@ internal class Scanned(
 internal class Placed(
     val targets: List<GameTarget>,
     val plan: BackupPlan,
-    val halfRestored: Set<String>,
+    val halfRestored: Map<String, GameKey>,
 )
 
 /** Places the matched games' saves in a snapshot of the save root and plans their backup. */
@@ -99,8 +99,8 @@ internal class PlaceScan(
                 access.sha256("${place.root}/$it")
             }.plan(definition, targets, located, snapshot, records.forPackage(pkg))
         val waiting = records.waitingFiles()
-        val half = plan.halfRestored(targets) { access.isAmong(waiting, "${place.root}/$it") }
-        return Placed(targets.filter { it.game.path !in half }, plan.without(half), half)
+        val half = plan.halfRestored(targets) { access.waitsFor(waiting, "${place.root}/$it") }
+        return Placed(targets.filter { it.game.path !in half }, plan.without(half.keys), half)
     }
 }
 

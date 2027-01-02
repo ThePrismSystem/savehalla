@@ -22,7 +22,7 @@ internal class RestoreGuards(
     private val pass: PullPass,
     private val request: CollectRequest,
     private val folder: File,
-    private val waiting: Set<String>,
+    private val waiting: Map<String, GameKey>,
 ) {
     /** Thrown in place of a write. */
     private class Unsafe(
@@ -129,28 +129,30 @@ internal fun SafetyCopy.filesFor(
 }
 
 /**
- * The real paths of the files that still have to go back after stopped restores, apart from that of [key]. Those of
- * every emulator count, as two can save in one folder.
+ * The real paths of the files that still have to go back after stopped restores, apart from that of [key], each with
+ * the game of that restore. Those of every emulator count, as two can save in one folder.
  */
-internal fun SyncRecords.waitingFiles(key: GameKey? = null): Set<String> =
+internal fun SyncRecords.waitingFiles(key: GameKey? = null): Map<String, GameKey> =
     pendingPutBacks
         .filterKeys { it != key }
-        .values
-        .flatMap { KeptCopy(File(it)).realFiles() }
-        .toSet()
+        .flatMap { (of, copy) -> KeptCopy(File(copy)).realFiles().map { it to of } }
+        .toMap()
 
-/** Whether the file at [path] is one of [waiting]. A copy of an earlier version only has the path of the layout. */
-internal fun SaveRootAccess.isAmong(
-    waiting: Set<String>,
+/**
+ * The game whose restore left the file at [path] among those [waiting], or null. A copy of an earlier version only has
+ * the path of the layout.
+ */
+internal fun SaveRootAccess.waitsFor(
+    waiting: Map<String, GameKey>,
     path: String,
-): Boolean = path in waiting || DocumentTree.real(realPath(path)) in waiting
+): GameKey? = waiting[path] ?: waiting[DocumentTree.real(realPath(path))]
 
 /** Why nothing may be written at [paths], full paths, when one of them is among the files [waiting] to go back. */
 internal fun PullPass.halfRestored(
     paths: Collection<String>,
-    waiting: Set<String>,
+    waiting: Map<String, GameKey>,
 ): String? =
-    paths.firstOrNull { access.isAmong(waiting, it) }?.let {
+    paths.firstOrNull { access.waitsFor(waiting, it) != null }?.let {
         "A restore of this or another game stopped partway, and SaveHalla first has to put " +
             "${it.substringAfterLast('/')} back. It tries that at each sync."
     }

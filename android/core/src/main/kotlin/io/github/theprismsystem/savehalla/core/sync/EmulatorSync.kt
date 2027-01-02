@@ -181,7 +181,7 @@ class EmulatorSync(
             val run = place.runOf(place.definition.runOf(pkg, root, snapshot, watch, scanned.targets), games)
             val cut = watch.cut.firstOrNull()?.also { problem(unreadFolder(it)) }
             if (cut == null) {
-                LaunchGlance(run, scanned.targets, profiled(run, scanned), scanned.halfRestored)
+                LaunchGlance(run, scanned.targets, profiled(run, scanned), scanned.halfRestored.keys)
             } else {
                 null
             }
@@ -327,7 +327,7 @@ class EmulatorSync(
         val needs = (if (group == null) needsAnswer else emptyList()) + scanned.settled.ask
         val notes = placeNotes(definition.name, short, cards.unreadable, shared, pulls)
         val told =
-            notes + listOfNotNull(byAbsenceNote(scanned.held)) + run.unreadNotes(snapshot.files) +
+            notes + stores.records.read().heldNotes(scanned, definitions) + run.unreadNotes(snapshot.files) +
                 listOfNotNull(result.fallback)
         return SyncResult.Ran(outcome, needs, result.pulled, result.deferred, told.joinToString(" ").ifEmpty { null })
     }

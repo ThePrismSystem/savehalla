@@ -1,15 +1,21 @@
 package io.github.theprismsystem.savehalla.core.sync
 
+import io.github.theprismsystem.savehalla.core.backup.CollectResult
+import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameTarget
+import io.github.theprismsystem.savehalla.core.backup.SaveChange
 import io.github.theprismsystem.savehalla.core.definitions.DefinitionLoader
 import io.github.theprismsystem.savehalla.core.library.LocalGame
+import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** RetroArch's automatic state of a game, which it loads after the save, when another save comes in place. */
@@ -110,5 +116,88 @@ class AutoStateTest : RetroArchSyncFixture() {
             shipped.autoStatesOf(set),
         )
         assertEquals(emptyList(), shipped.copy(states = emptyList()).autoStatesOf(one))
+    }
+
+    /** Closed without a save in the game, so that only the automatic state has the last hours. */
+    @Test
+    fun theRunSaysWhereItWent() {
+        val game = played()
+        settings.update { it.copy(mode = SyncMode.TWO_WAY) }
+        answer = CollectResult.Collected("save.srm", "content", SaveChange.UNCHANGED, byteArrayOf(1))
+        remoteSaves = listOf(version(9, "mgba", "content"))
+        sync(definitions, forPackage = raPkg, twoWay = twoWay())
+        records.update { all ->
+            all.copy(
+                games =
+                    all.games.mapValues { (_, record) ->
+                        record.copy(
+                            contentHash = "content",
+                            slot = "autosave",
+                            syncedSaveAt = "2026-12-23T10:00:00",
+                            syncedLayout = "mgba",
+                        )
+                    },
+            )
+        }
+        write("states/mGBA/Quest (USA).state.auto", "ten more hours", ra)
+        remoteSaves = listOf(version(9, "mgba", "other").copy(id = 71, updatedAt = "2030-01-01T10:00:00Z"))
+        val told = assertIs<SyncResult.Ran>(sync(definitions, forPackage = raPkg, twoWay = twoWay())).fallback
+        assertFalse(auto.exists())
+        assertContains(told.orEmpty(), "Quest (USA)")
+        assertContains(told.orEmpty(), "Older saves")
+        assertTrue(
+            safety
+                .of(game.path)
+                .first()
+                .folder
+                .walk()
+                .any { it.isFile && it.readText() == "ten more hours" },
+        )
+        // Once is enough.
+        assertEquals(emptySet(), records.read().movedStates)
+        assertNull(assertIs<SyncResult.Ran>(sync(definitions, forPackage = raPkg, twoWay = twoWay())).fallback)
+    }
+
+    @Test
+    fun aRestoreLeavesTheWordToTheNextRun() {
+        val game = played()
+        restore(definitions, raPkg, game, version(9, "mgba"))
+        val key = GameKey(raPkg, game.path)
+        assertEquals(setOf(key), records.read().movedStates)
+        records.update { it.copy(movedStates = emptySet()) }
+        // Nothing is there to move now.
+        restoreBackup(game)
+        assertEquals(emptySet(), records.read().movedStates)
+        restoreBackup(game)
+        assertEquals(setOf(key), records.read().movedStates)
+    }
+
+    @Test
+    fun itStaysWhenRetroArchDoesNotLoadIt() {
+        val game = played(raConfig + "savestate_auto_load = \"false\"\n")
+        assertEquals(RestoreOutcome.Restored, restore(definitions, raPkg, game, version(9, "mgba")))
+        assertEquals("early state", auto.readText())
+        assertEquals(emptySet(), records.read().movedStates)
+    }
+
+    @Test
+    fun theOverrideOfTheCoreSaysWhetherRetroArchLoadsIt() {
+        write("config/mGBA/mGBA.cfg", "savestate_auto_load = \"true\"\n", ra)
+        val game = played(raConfig + "savestate_auto_load = \"false\"\n")
+        assertEquals(RestoreOutcome.Restored, restore(definitions, raPkg, game, version(9, "mgba")))
+        assertFalse(auto.exists())
+    }
+
+    @Test
+    fun aBackupOfOnlyTheStateBringsItBackBesideTheNewerSave() {
+        val game = played()
+        save.delete()
+        assertEquals(RestoreOutcome.Restored, restore(definitions, raPkg, game, version(9, "mgba")))
+        assertFalse(auto.exists())
+        assertEquals(listOf(auto.name), safety.of(game.path).single().fileNames)
+        val pulled = save.readText()
+        assertEquals(RestoreOutcome.Restored, restoreBackup(game))
+        assertEquals("early state", auto.readText())
+        assertEquals(pulled, save.readText())
     }
 }

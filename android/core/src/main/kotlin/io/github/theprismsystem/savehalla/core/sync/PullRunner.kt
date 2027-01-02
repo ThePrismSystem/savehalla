@@ -206,7 +206,8 @@ class PullRunner(
         val root = pass.run.saveRoot
         val files = copy.filesFor(target, root)
         val there = copy.paths.filter { it in files }.filter { pass.access.exists("$root/$it") }
-        val waiting = records.read().waitingFiles(GameKey(pass.run.pkg, target.game.path))
+        val key = GameKey(pass.run.pkg, target.game.path)
+        val waiting = records.read().waitingFiles(key)
         val unusable =
             whyUnusable(copy, files)
                 ?: pass.halfRestored(files.values + replaced.map { "$root/$it" }, waiting)
@@ -222,9 +223,10 @@ class PullRunner(
             else -> {
                 val onDrive = pass.onDrive(game, environment.drives)
                 replace.run(onDrive, target, (there + replaced).distinct(), { all, _ ->
-                    all.withGame(target.game.path, target.romId, pass.run.pkg) {
-                        it.restoredFrom(copy, isState)
-                    }
+                    all
+                        .withGame(target.game.path, target.romId, pass.run.pkg) {
+                            it.restoredFrom(copy, isState)
+                        }.withStateMoved(key, replaced.filter { it in pass.run.definition.autoStatesOf(target) })
                 }) { note ->
                     files.forEach { (name, path) ->
                         note(path, false)
@@ -333,7 +335,9 @@ class PullRunner(
         return replace.run(pass.onDrive(save.identity, environment.drives), save.target, files, { all, done ->
             val profile = settings().profileOf(run.pkg, run.profile).orEmpty()
             restored(all, run, save, done, environment.now()).let { now ->
-                now.withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
+                now
+                    .withGame(save.target.game.path, save.target.romId, run.pkg) { it.copy(profile = profile) }
+                    .withStateMoved(GameKey(run.pkg, save.target.game.path), auto)
             }
         }) { note ->
             val isOver = records.read().isReplacedUnasked(run, save)

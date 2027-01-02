@@ -4,14 +4,17 @@ import io.github.theprismsystem.savehalla.core.backup.CollectResult
 import io.github.theprismsystem.savehalla.core.backup.GameKey
 import io.github.theprismsystem.savehalla.core.backup.GameRecord
 import io.github.theprismsystem.savehalla.core.backup.SaveChange
+import io.github.theprismsystem.savehalla.core.backup.stemOf
 import io.github.theprismsystem.savehalla.core.romm.RommSave
 import io.github.theprismsystem.savehalla.core.settings.SyncMode
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -123,7 +126,6 @@ class SharedFolderPutBackTest : EmulatorSyncFixture() {
     fun theSaveOfARemovedEmulatorStillGoesBack() {
         isTwoWay(true)
         twinStops(path = "/twin/GC/USA/Card A/save.gci", from = "/twin")
-        val removed = listOf(dolphin.copy(packages = listOf(twin), saveRoot = listOf("$dir/gone")))
         val waiting = WaitingPutBacks(stores, removed)
         running = true
         assertNull(runBlocking { waiting.putBack(twin, access, twoWay()) })
@@ -139,7 +141,6 @@ class SharedFolderPutBackTest : EmulatorSyncFixture() {
         isTwoWay(true)
         records.update { it.copy(saveRoots = mapOf(twin to "$dir/gone")) }
         twinStops()
-        val removed = listOf(dolphin.copy(packages = listOf(twin), saveRoot = listOf("$dir/gone")))
         assertFailsWith<IOException> {
             runBlocking { WaitingPutBacks(stores, removed).putBack(twin, access, twoWay()) }
         }
@@ -168,5 +169,142 @@ class SharedFolderPutBackTest : EmulatorSyncFixture() {
         File(kept, gci).delete()
         runBlocking { WaitingPutBacks(stores, emptyList()).putBack(twin, access, twoWay()) }
         assertEquals(emptyMap(), records.read().pendingPutBacks)
+    }
+
+    private val own get() = GameKey(pkg, disc.path)
+    private val removed = listOf(dolphin.copy(packages = listOf(twin), saveRoot = listOf("$dir/gone")))
+
+    private fun told() = assertIs<SyncResult.Ran>(sync(both, twoWay = twoWay())).fallback.orEmpty()
+
+    private fun putBackOfRemoved(isRemoved: Boolean = true) =
+        runBlocking { WaitingPutBacks(stores, emptyList()).putBack(twin, access, twoWay(), isRemoved = isRemoved) }
+
+    /** An earlier version didn't hold this emulator back, so it noted the new save as synced. */
+    private fun syncedByBoth(folderOfTwin: String = root.path) {
+        isTwoWay(true)
+        val new = GameRecord(7, contentHash = "new", slot = "autosave", layout = "dolphin_standalone", pulledSaveId = 9)
+        records.update {
+            it.copy(
+                games = mapOf(own to new, GameKey(twin, disc.path) to new.copy(contentHash = "old")),
+                saveRoots = mapOf(pkg to root.path, twin to folderOfTwin),
+            )
+        }
+        remoteSaves = remote("new")
+    }
+
+    @Test
+    fun afterAnEarlierVersionTheOldSaveDoesNotGoUpFromTheOtherBuild() {
+        syncedByBoth()
+        twinStops(notesPlaces = false)
+        putBackOfTwin()
+        assertEquals("before the restore", File(root, gci).readText())
+        assertNull(records.read().games[own]?.contentHash)
+        holds("old")
+        sync(both, twoWay = twoWay())
+        assertEquals(emptyList(), sent())
+    }
+
+    @Test
+    fun theSaveOfAnEmulatorWithAFolderOfItsOwnStaysSynced() {
+        syncedByBoth()
+        val apart = File(dir, "apart").path
+        records.update { it.copy(saveRoots = mapOf(pkg to apart, twin to root.path)) }
+        twinStops(notesPlaces = false)
+        putBackOfTwin()
+        assertEquals("new", records.read().games[own]?.contentHash)
+        assertEquals(9, records.read().games[own]?.pulledSaveId)
+    }
+
+    @Test
+    fun aCopyWithPlacesKeepsWhatTheOtherBuildSynced() {
+        syncedByBoth()
+        twinStops()
+        putBackOfTwin()
+        assertEquals("new", records.read().games[own]?.contentHash)
+    }
+
+    @Test
+    fun whatALostCopyLeavesIsNotTakenForTheSyncedSave() {
+        syncedByBoth()
+        File(twinStops(), gci).delete()
+        putBackOfTwin()
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
+        assertNull(records.read().games[own]?.contentHash)
+    }
+
+    @Test
+    fun theRunNamesTheGameAndTheEmulatorItWaitsFor() {
+        isTwoWay(false)
+        twinStops()
+        val note = told()
+        assertContains(note, "doesn't sync ${stemOf(disc.path)} yet")
+        assertContains(note, "in Dolphin stopped partway")
+        putBackOfTwin()
+        assertEquals("", told())
+    }
+
+    @Test
+    fun theRunSaysWhyTheSaveCannotGoBack() {
+        isTwoWay(false)
+        twinStops()
+        val stuck =
+            object : SaveRootAccess by access {
+                override suspend fun write(
+                    path: String,
+                    from: File,
+                ): Unit = throw IOException("no space left")
+            }
+        putBackOfTwin(stuck)
+        assertContains(told(), "(no space left)")
+        putBackOfTwin()
+        assertEquals(emptyMap(), records.read().putBackTrouble)
+        assertEquals("", told())
+    }
+
+    @Test
+    fun anUnknownEmulatorIsNamedByItsPackage() {
+        isTwoWay(false)
+        twinStops()
+        val ran = sync(listOf(dolphin.copy(packages = listOf(pkg))), twoWay = twoWay())
+        assertContains(assertIs<SyncResult.Ran>(ran).fallback.orEmpty(), "in $twin stopped partway")
+    }
+
+    /** An earlier version didn't note where the files were, and nothing else tells. */
+    @Test
+    fun aRemovedEmulatorIsNotWaitedForForGood() {
+        isTwoWay(false)
+        records.update { it.copy(saveRoots = mapOf(pkg to root.path, twin to root.path)) }
+        val kept = twinStops(notesPlaces = false)
+        putBackOfRemoved(isRemoved = false)
+        assertContains(told(), "can't find the save folder")
+        assertEquals(emptyList(), sent())
+        putBackOfRemoved()
+        assertEquals(emptyMap(), records.read().pendingPutBacks)
+        assertEquals("half written", File(root, gci).readText())
+        assertTrue(kept.isDirectory)
+        assertContains(told(), "its emulator was no longer on this device")
+        assertEquals(1, sent().size)
+        assertEquals("", told())
+    }
+
+    @Test
+    fun theReasonTheFolderIsNotFoundIsTold() {
+        isTwoWay(false)
+        records.update { it.copy(saveRoots = mapOf(twin to "$dir/gone")) }
+        twinStops(notesPlaces = false)
+        assertFailsWith<IOException> {
+            runBlocking { WaitingPutBacks(stores, removed).putBack(twin, access, twoWay()) }
+        }
+        val why = records.read().putBackTrouble[GameKey(twin, disc.path)]
+        assertTrue(!why.isNullOrEmpty())
+        assertContains(told(), "($why)")
+    }
+
+    @Test
+    fun aRemovedEmulatorWithItsSdCardOutIsStillWaitedFor() {
+        isTwoWay(true)
+        twinStops(path = "/storage/1234-ABCD/$gci", from = "/storage/1234-ABCD", notesPlaces = false)
+        putBackOfRemoved()
+        assertEquals(1, records.read().pendingPutBacks.size)
     }
 }

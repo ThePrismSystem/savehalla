@@ -71,7 +71,8 @@ class PutBacks(
      * the Xbox drive can't be removed. Those of [waiting] couldn't go back yet, each with the reason.
      * The player saved over some files of those of [playedOn], and the others are of another save. [cards]
      * are the files that went back in [replaced] and hold saves of other games too. Those of [cardGone] are of files
-     * on an SD card that is out, and the emulator now saves somewhere else.
+     * on an SD card that is out, and the emulator now saves somewhere else. Those of [emulatorGone] are of an emulator
+     * that isn't on the device any more, and nothing tells where its files were.
      */
     data class Done(
         val lost: List<String> = emptyList(),
@@ -82,6 +83,7 @@ class PutBacks(
         val playedOn: List<String> = emptyList(),
         val cards: Set<String> = emptySet(),
         val cardGone: List<String> = emptyList(),
+        val emulatorGone: List<String> = emptyList(),
     )
 
     /** Writes back [pkg]'s safety copies that didn't go back when their restore stopped. */
@@ -162,7 +164,7 @@ class PutBacks(
         if (outcome == Outcome.PlayedOn || outcome == Outcome.Mixed) safety.ages.forget(kept.folder.name)
         records.update { all ->
             val news = outcome.end?.let { PutBackNews(it, cards.takeIf { outcome == Outcome.Replaced }.orEmpty()) }
-            val settled = all.after(outcome, key)
+            val settled = all.after(outcome, key).comparingAnew(key.path, all.mistakenSharers(outcome, key, kept))
             if (news == null) settled else settled.copy(putBackNews = settled.putBackNews + (key to news))
         }
         return outcome
@@ -352,8 +354,21 @@ private fun SyncRecords.after(
         Outcome.Mixed -> withoutPutBack(key, COPY_MIXED)
         Outcome.OnDrive -> withoutPutBack(key, LEFT_ON_DRIVE)
         Outcome.Replaced, Outcome.Settled, Outcome.PlayedOn -> withoutPutBack(key)
-        is Outcome.Waiting -> withPutBackWaiting(key)
+        is Outcome.Waiting -> withPutBackWaiting(key).withPutBackTrouble(key, outcome.why)
     }
+
+/**
+ * The other emulators whose last synced save of [key]'s game can be another one than is there now. They didn't wait for
+ * a copy without places, of an earlier version. What a lost copy leaves there can be damaged.
+ */
+private fun SyncRecords.mistakenSharers(
+    outcome: Outcome,
+    key: GameKey,
+    kept: KeptCopy,
+): Set<String> {
+    val isMistaken = outcome == Outcome.Lost || CopyPlaces(kept.folder).read().isEmpty()
+    return if (isMistaken && outcome !is Outcome.Waiting) sharersOf(key, kept.realFiles()) else emptySet()
+}
 
 /** Whether [kept] has saves of several Switch games, or its restore added them. */
 private fun holdsOthers(
@@ -395,6 +410,7 @@ internal fun SyncRecords.withoutPutBack(
     copy(
         pendingPutBacks = pendingPutBacks - key,
         unfinished = unfinished - key,
+        putBackTrouble = putBackTrouble - key,
         sigilState = sigilState + listOfNotNull(unfinished[key]?.takeIf { error != null }?.let { it.key to it.state }),
         games = games[key]?.let { games + (key to it.copy(errors = it.errors.copy(pull = error))) } ?: games,
     )
